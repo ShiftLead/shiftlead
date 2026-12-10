@@ -33,6 +33,7 @@ from markupsafe import Markup
 
 from sessionorc import board as board_mod
 from sessionorc import briefs, gitinfo, hosts, logins, mail, naming, paths, roomwait, teamstore, workorders
+from sessionorc import director_work as director_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
@@ -6352,6 +6353,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     got.get("director"),
                     local_files["repos"],
                     repo_roots(readings),
+                    # the seat's name as `ao status` lists it, else the org's fixed one (§4.9b, TD-3131)
+                    setmod.director_grants(readings, director_mod.seat_name(fleet) or orgmod.DIRECTOR_NAME),
                 ),
                 "you": term,
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone

@@ -26,6 +26,7 @@ import yaml
 from sessionorc import agent_ids as ids_mod
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
+from sessionorc import director_work as director_mod
 from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
@@ -4788,7 +4789,9 @@ def cmd_board_show(args: argparse.Namespace) -> int:
 def cmd_board_list(args: argparse.Namespace) -> int:
     """`ao board list [--repo <name>] [--json]` (design §4.7, §4.9b *Woken by the home*, TD-1934): every registered
     repo's open board lines, or one repo's, from the host agent's `boards` reading — one a line, its key, kind, due and
-    bold head; `--json` each line's `{key, repo, kind, due, text, context}`. A decided or done line is not listed.
+    bold head; `--json` each line's `{key, repo, kind, due, text, context, scope, granted}` — `scope` its `Scope:`, and
+    `granted` whether its board's `Delegates:` line grants the director seat (its name as `ao status` lists it) that
+    scope for a person (TD-3131). A decided or done line is not listed.
     A read for any session; with the host agent down it exits 3, as every read of its readings does."""
     repos = call_sync("repos")
     if args.repo and not any(
@@ -4796,14 +4799,44 @@ def cmd_board_list(args: argparse.Namespace) -> int:
         for r in (repos or {}).values()
     ):
         return fail(args, f"no registered repo is named {args.repo!r}", 1)
-    got = workorders.open_lines(repos, args.repo)
+    try:
+        seat = director_mod.seat_name(call_sync("list") or [])
+    except AgentError:
+        seat = None  # no records read: no line is granted (`granted` false with no director seat, TD-3131)
+    got = workorders.open_lines(repos, args.repo, seat)
 
     def prose() -> None:
         if not got:
             print("no open board lines")
         for it in got:
             due = f" due {it['due']}" if it.get("due") else ""
-            print(f"{it['key']}  {it['repo']}  {it.get('kind') or 'line'}{due}  {workorders.head(it['text'])}")
+            scope = f" scope {it['scope']}{' (granted)' if it.get('granted') else ''}" if it.get("scope") else ""
+            print(f"{it['key']}  {it['repo']}  {it.get('kind') or 'line'}{due}{scope}  {workorders.head(it['text'])}")
+
+    return emit(args, got, prose)
+
+
+def cmd_board_decide(args: argparse.Namespace) -> int:
+    """`ao board decide <repo> board:<key> --answer "<label>" --for person --why "<line>"` (design §4.7, §4.9b *Acting
+    by delegation*, *`decide`*, TD-3131): the director seat's answer to a board `decide` item for the person, where the
+    item's board grants it, which the host agent writes and lands by the write-back's PR and records; a refusal names
+    why."""
+    try:
+        got = call_sync(
+            "board_decide",
+            repo=str(args.repo),
+            key=str(args.key),
+            answer=str(args.answer or ""),
+            why=str(args.why or ""),
+            for_=str(args.for_ or ""),
+        )
+    except AgentError as e:
+        return fail(args, str(e), 1)
+
+    def prose() -> None:
+        pr = f" · PR #{got['pr']}" if got.get("pr") else ""
+        print(f"decided {got['repo']} {got['key']} ({got['id']}) for {got['person']}: {got['answer']}{pr}")
+        print(f"act record {got['act']}")
 
     return emit(args, got, prose)
 
@@ -7785,9 +7818,28 @@ def build_parser() -> argparse.ArgumentParser:
     q = bsub.add_parser("list", help="every registered repo's open board lines, from the host agent's reading")
     q.add_argument("--repo", help="one registered repo's name (default: every repo)")
     q.add_argument(
-        "--json", action="store_true", default=argparse.SUPPRESS, help="[{key, repo, kind, due, text, context}]"
+        "--json",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="[{key, repo, kind, due, text, context, scope, granted}]",
     )
     q.set_defaults(fn=cmd_board_list)
+    q = bsub.add_parser(
+        "decide",
+        help="the director's: answer a decide line for the person where its board's Delegates: line grants it",
+    )
+    q.add_argument("repo", help="the registered repo whose board holds the line")
+    q.add_argument("key", metavar="board:key", help="the line's id, board: and eight hex digits")
+    q.add_argument("--answer", required=True, help="one of the line's own answers, word for word (Go on a gated line)")
+    q.add_argument(
+        "--for", dest="for_", required=True, choices=["person"], help="person, for whom the director answers"
+    )
+    q.add_argument("--why", required=True, help="the preference or decision that covers the answer, on the act record")
+    q.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS,
+        help="{repo, key, id, person, scope, answer, commit, message, pr, act}",
+    )  # fmt: skip
+    q.set_defaults(fn=cmd_board_decide)
     q = bsub.add_parser(
         "edit", help="a session's own done or snooze of one line, committed on the branch it is on (not pushed)"
     )

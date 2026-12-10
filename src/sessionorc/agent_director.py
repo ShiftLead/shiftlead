@@ -14,7 +14,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, director_merge, director_work, reports
+from sessionorc import board as board_mod
+from sessionorc import cadence, director_merge, director_work, reports, workorders
 from sessionorc import held as held_mod
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
@@ -230,6 +231,52 @@ class DirectorMixin:
             return director_merge.OUTSIDE.format(file=out)
         return None
 
+    # -- ao board decide --------------------------------------------------------------------------------------------
+
+    async def rpc_board_decide(
+        self, repo: str, key: str, answer: str = "", why: str = "", for_: str = "", caller: Any = None
+    ) -> dict[str, Any]:
+        """`ao board decide <repo> board:<key> --answer "<label>" --for person --why "<line>"` (design §4.7, §4.9b
+        *Acting by delegation*, *`decide`*, §4.4 *A delegated answer*, TD-3131): the director seat's alone, under the
+        `work` grant and the `decide` delegation. Refused, naming why, in §4.7's order: *not the director*, *decide not
+        delegated*, *director.work is off*, *no board*; then on the item, found on origin's head as the write-back
+        finds it (`board.delegated_decide`): *no line board:<key> …*, *not a decide*, *already decided*, *hidden until
+        <date>*, *you replied*, *not an offered answer*, *a form needs your words*, *for whom: <names>*, and
+        ledgerboard's `delegate_problem()` rule verbatim. Written as the write-back writes the person's Decide, in the
+        delegated form, `plan_edit` given `by` the person and `delegate` the seat's name, and landed by the
+        write-back's own PR; on success the act record, a `note --shows act` from the seat to the person, `--about
+        board:<key>`."""
+        me = self._graph().get(str(caller)) if caller is not None else None  # type: ignore[attr-defined]
+        if me is None or not director_work.director_seat(me):
+            raise RpcError(board_mod.NOT_DIRECTOR)
+        doc = settings_mod.load()
+        if "decide" not in settings_mod.director(doc)["delegate"]:
+            raise RpcError(board_mod.DECIDE_NOT_DELEGATED)
+        if not settings_mod.director_works(doc) or not has_work(me.capabilities):
+            raise RpcError(director_work.WORK_OFF)
+        if for_ != PERSON:
+            raise RpcError("ao board decide answers --for person (design §4.7)")
+        why = " ".join(str(why or "").split())
+        if not why:
+            raise RpcError("ao board decide needs --why: the preference or decision that covers it (design §4.7)")
+        if not " ".join(str(answer or "").split()):
+            raise RpcError("ao board decide needs --answer: one of the item's own answers (design §4.7)")
+        r = director_work.by_name(self._repos).get(str(repo))  # type: ignore[attr-defined]
+        root = str((r or {}).get("root") or "")
+        if r is None or not root or not Path(root).is_dir() or workorders.board_path(root)[1] is None:
+            raise RpcError(f"{board_mod.NO_BOARD}: {repo} (design §4.9b)")
+        self._board_served(Path(root))  # type: ignore[attr-defined]
+        name = str(me.name or me.id)
+        try:
+            done = await asyncio.to_thread(board_mod.delegated_decide, root, str(key or ""), str(answer), name)
+        except board_mod.Refused as e:
+            raise RpcError(str(e)) from None
+        log.info("board %s: %s (the director, for %s)", root, done["message"], done["person"])
+        await self._reread_board(root)  # type: ignore[attr-defined]
+        ref = str(done.get("key") or key)
+        mid = self._decide_record(me, r, ref, why, done)
+        return {**done, "repo": str(r.get("name")), "act": mid}
+
     # -- the act record and the digest ------------------------------------------------------------------------------
 
     def _director_note(self, me: Session, text: str, shows: str, about: str | None, **extra: Any) -> MailEntry:
@@ -262,6 +309,21 @@ class DirectorMixin:
         person, `--about` the PR, its text the act and the director's `--why`, then the PR, linked. Its id."""
         pr = f"[{ref}]({url})" if url else ref
         text = f"merged for you: {why}\n\n{pr} {title}".rstrip()
+        return self._director_note(me, text, "act", ref).id
+
+    def _decide_record(self, me: Session, r: dict[str, Any], ref: str, why: str, done: dict[str, Any]) -> str:
+        """The act record of a delegated answer (§4.9b *How the person sees the acts*, TD-3131): a `note --shows act`
+        from the seat to the person, `--about board:<key>`, its text *answered for you: "<answer>" — <why>*, then the
+        line's words and the write-back PR that landed it, linked where the repo is on GitHub, which the digest's link
+        reads. Its id."""
+        pr = done.get("pr")
+        slug = director_merge.slug(str(r.get("remote") or "")) or ""
+        landed = ""
+        if pr:
+            name = f"{r.get('name')}#{pr}"
+            # github.com's slug is OWNER/REPO; another host's carries its host, and is named without a link
+            landed = f"[{name}](https://github.com/{slug}/pull/{pr})" if slug.count("/") == 1 else name
+        text = f'answered for you: "{done["answer"]}" — {why}\n\n{ref} {done.get("text") or ""} {landed}'.rstrip()
         return self._director_note(me, text, "act", ref).id
 
     async def _director_digest(self, now: datetime) -> None:
