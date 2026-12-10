@@ -277,10 +277,10 @@ def test_a_closed_unmerged_handed_pr_moves_read_from_back_and_a_merged_one_drops
 
 
 def test_a_closed_items_read_from_that_is_not_older_leaves_read_from(store):
-    store.put_audit("t", "docs", _ended("b2", [{"pr": 7, "read_from": "b4"}]))
+    store.put_audit("t", "docs", _ended("b2", [{"pr": 7, "read_from": "b4"}], given_back=6))
     stage_audit_pass.audit_pass(store, ap.facts(), _reach({7: "CLOSED"}, ap.World(merged=0)))
     run = store.audit("t", "docs")
-    assert run["read_from"] == "b2" and "handed" not in run
+    assert run["read_from"] == "b2" and "handed" not in run and run["given_back"] == 6
 
 
 def test_handed_prs_are_not_acted_on_while_a_run_holds_the_lease_or_is_measured(store):
@@ -292,6 +292,48 @@ def test_handed_prs_are_not_acted_on_while_a_run_holds_the_lease_or_is_measured(
         store.put_audit("t", "docs", _ended("b5", [{"pr": 8, "read_from": "b2"}], measure=word))
         stage_audit_pass.audit_pass(store, ap.facts(), _reach({8: "CLOSED"}, ap.World(merged=0)))
         assert store.audit("t", "docs")["read_from"] == "b5", word
+
+
+def _old_copy_ended(outcome: str = "nothing-found") -> dict:
+    """A run started under TD-3037's code (base b5, reading from b1) and ended by a copy older than it, after a
+    rollback: the old end writes `ended` and leaves `read_from` as the start set it (TD-3122)."""
+    run = stage_audit.started("s-1", "b5", ap.NOW, read_from="b1")
+    return {**stage_audit.finished(run, outcome, "r", ap.NOW), "read_from": "b1"}
+
+
+@pytest.mark.parametrize("outcome", ["findings-filed", "nothing-found"])
+def test_a_read_end_an_old_copy_wrote_reads_from_its_base_at_the_next_start(store, outcome):
+    old = _old_copy_ended(outcome)
+    assert stage_audit.read_from_of(old) == "b5", "the base of the run that read its range, not the start's read_from"
+    store.put_audit("t", "docs", old)
+    (got,) = stage_audit_pass.audit_pass(store, ap.facts(), _reach({}, ap.World(head="b6", merged=20)))
+    run = store.audit("t", "docs")
+    assert got.act.name == "start" and got.made.made
+    assert (run["read_from"], run["base"]) == ("b5", "b6"), "the next run reads b5..b6, not b1..b6"
+
+
+def test_an_other_or_lost_end_an_old_copy_wrote_keeps_its_read_from():
+    run = stage_audit.started("s-1", "b5", ap.NOW, read_from="b1")
+    assert stage_audit.read_from_of(stage_audit.finished(run, "other", "why", ap.NOW)) == "b1"
+    rested = stage_audit.rested(run, stage_audit.AuditAct("rest", "lost"), "b9", ap.NOW)
+    assert stage_audit.read_from_of(rested) == "b1"
+
+
+def test_a_range_given_back_after_a_read_end_is_marked_and_the_next_start_reads_from_it(store):
+    store.put_audit("t", "docs", _ended("b5", [{"pr": 8, "read_from": "b2"}]))
+    stage_audit_pass.audit_pass(store, ap.facts(), _reach({8: "CLOSED"}, ap.World(merged=0)))
+    run = store.audit("t", "docs")
+    assert (run["read_from"], run["given_back"]) == ("b2", 8) and stage_audit.read_from_of(run) == "b2"
+    (got,) = stage_audit_pass.audit_pass(store, ap.facts(), _reach({}, ap.World(head="b6", merged=20)))
+    run = store.audit("t", "docs")
+    assert got.made.made and (run["read_from"], run["base"]) == ("b2", "b6") and "given_back" not in run
+
+
+def test_an_old_copys_read_end_with_a_handed_pr_closed_gives_back_against_its_base(store):
+    store.put_audit("t", "docs", {**_old_copy_ended(), "handed": [{"pr": 8, "read_from": "b3"}]})
+    stage_audit_pass.audit_pass(store, ap.facts(), _reach({8: "CLOSED"}, ap.World(merged=0)))
+    run = store.audit("t", "docs")
+    assert (run["read_from"], run["given_back"]) == ("b3", 8), "b3 is older than the base b5, not than b1"
 
 
 def test_a_start_carries_the_handed_items_to_the_new_run(store):
