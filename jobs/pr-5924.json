@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5924",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-11T00:05:17.867991+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "PR #5924 was already closed unmerged (2026-12-11); TD-3074 is no longer in docs/ledger on origin/main (archived by #5925, the live check holds), so its until-gate lift is moot.",
+   "by": "ao-shiftlead-job-pr-5924",
+   "to": "closed",
+   "head": "88b5fd1c56e5c308f4155e522315871a0701ceb7",
+   "at": "2026-12-11T04:02:13Z"
+  }
+ ],
+ "closed_at": "2026-12-11T04:02:13Z",
+ "closed_holder": "ao-shiftlead-job-pr-5924"
 }
