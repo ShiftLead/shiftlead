@@ -395,6 +395,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     origin_case,  # noqa: F401
     origin_firsts,  # noqa: F401
     origin_note,  # noqa: F401
+    orphan_then,  # noqa: F401
     promote_rows,  # noqa: F401
     pull_tail,  # noqa: F401
     rail_counts,  # noqa: F401
@@ -2098,6 +2099,8 @@ class Readings:
                 e["from_name"] = str((e.get("orphaned") or {}).get("name") or e["from_name"])
                 e["from_open"] = ""
                 e["standing"] = standing
+                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861)
+                    e["then"] = inbox_mod.orphan_then(e, fleet)
             e["age"] = _age(e.get("at"), at)  # the client keeps it ticking; this is what it opens on
             # §4.5 screen 6 *Layout* (TD-082): a duration is words from here, never a `…` the
             # client fills in — `left` for a `steer`'s bound, `until_words` for a snoozed entry,

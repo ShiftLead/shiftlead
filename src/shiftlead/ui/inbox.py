@@ -49,7 +49,7 @@ from sessionorc.models import (
     PERSON,
     normalize_ref,
 )
-from sessionorc.work import manager_of, wound_down
+from sessionorc.work import DEAD, manager_of, wound_down
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
 from shiftlead.ending import clock as ending_clock
@@ -2447,6 +2447,35 @@ def _team_wound(team: str, records: Collection[Mapping[str, Any]]) -> bool:
     return wound_down(mine, {str(r.get("name") or "") for r in mine if r.get("seat")}) is not None
 
 
+def orphan_then(
+    e: Mapping[str, Any], records: Collection[Mapping[str, Any]], on_work: Callable[[str], str] | None = None
+) -> str:
+    """What an orphaned `steer`'s bound will do, in its row's time text (design §4.5a *Inbox row: orphaned
+    question*; §4.10 *An orphaned `steer` lapses to its default*, TD-2861): *then its default stands*, and where the
+    asker's team (`orphaned.team`) is **wound down** — the one case §6 rule 8 *A question's end is work* writes work
+    for — what its `on_work` (`on_work`, the setting as `uiconf` last read it) does with that: *… and ao-grind is
+    asked to start* under `ask`, *… and ao-grind is started* under `start`, *… and ao-grind waits for Start* under
+    `off` or on a team stopped rather than wound down (§6 *A team that stopped*, TD-781). A team with a live record
+    runs on and a question with no team names none, as a build stage's look names none: the default stands alone.
+    Read from the fleet the page already holds; display only, the lapse being the home's."""
+    said = "then its default stands"
+    o = e.get("orphaned") if isinstance(e.get("orphaned"), Mapping) else {}
+    team = str(o.get("team") or "")
+    if not team or (e.get("standing") or {}).get("build"):
+        return said
+    mine = [dict(r) for r in records if isinstance(r, Mapping) and r.get("team") == team and not teamrun.persons(r)]
+    if any(r.get("state") not in DEAD for r in mine):
+        return said
+    seats = {str(r.get("name") or "") for r in mine if r.get("seat")}
+    if mine and wound_down(mine, seats) is not None:
+        how = (on_work or uiconf.team_on_work)(team)
+        if how == "ask":
+            return f"{said} and {team} is asked to start"
+        if how == "start":
+            return f"{said} and {team} is started"
+    return f"{said} and {team} waits for Start"
+
+
 def _record_name(addr: str, records: Collection[Mapping[str, Any]]) -> str:
     """The name of the record at `addr` (its `id`, `id@host` for a node's, as `ao status` gives it), else the
     address itself."""
@@ -3065,9 +3094,10 @@ def _trail_rows(trail: Collection[dict[str, Any]], now: datetime) -> list[dict[s
 
 
 def _orphan_held(e: dict[str, Any]) -> bool:
-    """An orphaned `steer` whose bound the home cleared (design §4.10 *An orphaned `steer` does not
-    lapse*): nobody is left to take its default, so from its bound it waits on the person — under
-    *Needs you* and counted, as a paused one is. With its clock still running it is *Steering*."""
+    """An orphaned `steer` whose bound the older rule cleared (design §4.10 *An orphaned `steer` lapses to its
+    default*: until TD-271 the home cleared the bound rather than lapse it): a question with no clock, under *Needs
+    you* and counted, as a paused one is, until the person answers or deletes it. One with its clock running is
+    *Steering*, and lapses to its default at its bound."""
     return e.get("kind") == "steer" and bool(e.get("orphaned")) and not e.get("bound")
 
 
