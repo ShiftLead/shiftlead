@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-pr-5924",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-11T00:05:17.867991+00:00",
@@ -16,17 +16,6 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "closed-unmerged",
-   "reason": "TD-3074 archived on main (#5925); gate gone from Blocked by",
-   "by": "ao-shiftlead-job-pr-5924",
-   "to": "closed",
-   "head": "88b5fd1c56e5c308f4155e522315871a0701ceb7",
-   "at": "2026-12-11T03:58:38Z"
-  }
- ],
- "closed_at": "2026-12-11T03:58:38Z",
- "closed_holder": "ao-shiftlead-job-pr-5924"
+ "history": [],
+ "closed_at": null
 }
