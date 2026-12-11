@@ -325,7 +325,8 @@ def test_a_team_with_no_flows_plans_as_before_and_its_slots_take_their_kind(worl
 
 @pytest.mark.unit
 def test_every_template_carries_the_path_slots_and_the_path_words_moved_beside_it():
-    # §4.9c *A brief has three layers*: every role template gains `{flow}` and `{stage}`; the path
+    # §4.9c *What this replaces*, the first shape's "A brief has three layers": every role template gains `{flow}` and
+    # `{stage}`; the path
     # words a team with no flow is told ship as `<role>.stage.md` and fill its `{stage}`
     for name, preset in repoconfig.PRESETS.items():
         if preset.get("brief"):
@@ -362,7 +363,8 @@ def test_under_a_flow_a_member_reads_its_path_line_and_its_stage_brief():
     )
     assert f"**This team's flow:** {line}" in text
     assert "A `design-first` entry is the design stage's" in text
-    # §4.9c *The words* (TD-315): the build brief asks the reader `ao pr held` names, not the techlead by id
+    # §4.9c *What this replaces*, the first shape's "The words" (TD-315): the build brief asks the reader `ao pr held`
+    # names, not the techlead by id
     assert "ask the reader it names" in text and "A PR with a reader still to read is never yours to merge" in text
     assert made["slots"]["{stage}"] == {"file": str(flowdefs.PACKAGE_DIR / "td" / "build.md")}
     assert made["slots"]["{flow}"] == {"text": line}
@@ -410,7 +412,8 @@ def test_a_session_started_into_a_team_reads_its_current_flow(world, tmp_path): 
     )
     text, made = repoconfig.resolve_role(cfg, "grinder").compose(**ids)
     assert made["slots"]["{stage}"] == {"file": str(flowdefs.PACKAGE_DIR / "build-review" / "build.md")}
-    assert "ask the reader it names" in text  # `ao pr held` names the reader (§4.9c *The words*, TD-315)
+    # `ao pr held` names the reader (§4.9c *What this replaces*, the first shape's "The words", TD-315)
+    assert "ask the reader it names" in text
     # without the role and repo, or for a team with no flows, nothing of a flow: `{flow}` reads none
     assert "flow" not in teams.brief_ids(org, "ao-grind", HOST)
     assert "flow" not in teams.brief_ids(_with(tmp_path, flows=[]), "ao-grind", HOST, "grinder", cfg)
@@ -547,7 +550,8 @@ def test_a_start_under_a_flow_compiles_lanes_the_reader_and_the_path(world, tmp_
 
 
 def test_a_member_the_current_flow_does_not_use_sits_out(world, tmp_path):  # noqa: F811
-    """§4.9c *Members the flow does not use sit out*: a designer, a stage of `td` and of no stage of
+    """§4.9c *What this replaces*, the first shape's "Members the flow does not use sit out": a designer, a stage of
+    `td` and of no stage of
     `build-review`, is not started while `build-review` is current, and is under `td`."""
     (tmp_path / "shiftlead" / ".shiftlead.yml").write_text("held: [src/sessionorc/**]\n")
     doc = _team_doc(tmp_path)
@@ -588,7 +592,8 @@ def test_a_session_started_into_a_team_takes_the_flows_reader(world, tmp_path): 
 
 
 def test_remove_refuses_the_last_member_of_a_role_a_listed_flow_needs(world, tmp_path):  # noqa: F811
-    """§4.9c *Every listed flow must be followable*: **Remove** refuses the last designer while `td`
+    """§4.9c *What this replaces*, the first shape's "Every listed flow must be followable": **Remove** refuses the last
+    designer while `td`
     is listed, naming the flow, and leaves the file as it was; a line of two grinders goes whole, so it is
     refused where it holds every grinder (TD-1165), and goes beside another grinder line."""
     from test_cli_teams import org_doc
@@ -647,7 +652,8 @@ def test_the_flow_setting_is_a_name_the_agent_takes_without_a_definition():
 
 
 def test_the_person_picks_a_listed_flow_and_an_unlisted_pick_reads_as_the_first(world, tmp_path):  # noqa: F811
-    """§4.9c *A team lists its flows, and the person picks one*: `teams.<team>.flow` turns the team
+    """§4.9c *What this replaces*, the first shape's "A team lists its flows, and the person picks one":
+    `teams.<team>.flow` turns the team
     to a flow it lists; absent, the first; a value it no longer lists reads as the first, said."""
     (tmp_path / "shiftlead" / ".shiftlead.yml").write_text("held: [src/sessionorc/**]\n")
     doc = _team_doc(tmp_path)
@@ -710,7 +716,8 @@ def test_ao_team_flow_lists_the_flows_and_writes_the_pick(world, tmp_path, capsy
 
 
 def test_ao_team_list_carries_the_flows_and_the_feature_role(world, tmp_path, capsys):  # noqa: F811
-    """§4.9c *What is shown*: `ao team list` and its `--json` carry `flows`, `flow` and why a flow
+    """§4.9c *What this replaces*, the first shape's "What is shown": `ao team list` and its `--json` carry `flows`,
+    `flow` and why a flow
     cannot be followed; `entries.feature` reads as the current flow fills it."""
     from shiftlead import cli
 
@@ -775,7 +782,8 @@ def test_a_flow_file_that_cannot_be_read_is_a_problem_of_the_flow_not_a_crash(tm
 
 
 def test_ao_org_check_warns_of_each_key_the_flow_fills_the_same(world, tmp_path, capsys):  # noqa: F811
-    """§4.9c *What is shown*: `ao org check` warns, per team, of each key it writes that its current
+    """§4.9c *What this replaces*, the first shape's "What is shown": `ao org check` warns, per team, of each key it
+    writes that its current
     flow would fill with the same value — a lane in its written order, `entries.feature`, a stage
     role's `review:` in the repo's `roles:` with `held` as a set — and fails on none of them."""
     from shiftlead import cli
@@ -1038,7 +1046,8 @@ def test_apply_leaves_a_persons_session_and_an_unreachable_member_and_says_so(
 
 
 def test_a_flow_named_is_written_and_nothing_more(world, tmp_path, capsys, monkeypatch):  # noqa: F811
-    """§4.7, §4.9c *A switch takes one gate, Apply* (TD-356, TD-359): `ao team flow <team> <flow>`
+    """§4.7, §4.9c *What this replaces*, the first shape's "A switch takes one gate, Apply" (TD-356, TD-359): `ao team
+    flow <team> <flow>`
     writes the setting, relaunches nothing, and prints the differences as the bare form does, ending
     with the hint; picking the old flow back reads nothing changed."""
     from shiftlead import cli
@@ -1075,7 +1084,8 @@ def test_a_pick_says_what_add_entrys_feature_now_opens(world, tmp_path, monkeypa
 
 
 def test_a_switch_says_which_prs_stay_with_their_reader(world, tmp_path, capsys, monkeypatch):  # noqa: F811
-    """§4.9c *What a switch leaves alone*: a PR already asked of the techlead stays its, and the
+    """§4.9c *What this replaces*, the first shape's "What a switch leaves alone": a PR already asked of the techlead
+    stays its, and the
     apply says so from the seat's `prs_waiting.asks` (TD-333) — the sender by its name, an address
     this home does not list as given."""
     from shiftlead import cli
@@ -1326,7 +1336,7 @@ def test_ao_org_lists_every_role_directory_and_check_fails_on_one_not_whole(worl
 
 @pytest.mark.unit
 def test_held_may_be_a_mapping_of_named_path_sets(tmp_path):
-    # §4.9c *A repo names its path sets*: a list as before, or named sets — `held` then their union
+    # §4.9c *What is the repo's: `held:`*: a list as before, or named sets — `held` then their union
     cfg = cfg_with(tmp_path, "held:\n  core: [src/sessionorc/**, docs/briefs/**]\n  ui: src/shiftlead/ui/**\n")
     assert cfg.held_sets == {"core": ["src/sessionorc/**", "docs/briefs/**"], "ui": ["src/shiftlead/ui/**"]}
     assert cfg.held == ["src/sessionorc/**", "docs/briefs/**", "src/shiftlead/ui/**"]
@@ -1344,7 +1354,7 @@ def test_held_may_be_a_mapping_of_named_path_sets(tmp_path):
 
 @pytest.mark.unit
 def test_a_review_stage_of_any_seat_is_staffed_by_one_seat_on_asks(tmp_path):
-    # §4.9c *A review stage names any seat role*: the techlead seat for `techlead`, else exactly one
+    # §4.9c *A review stage any seat may hold*: the techlead seat for `techlead`, else exactly one
     # `seats:` entry of the role on `asks`; a stage's `held:` names a set its repo defines
     stages = [
         {"name": "build", "role": "grinder", "lane": ["free-pick"], "brief": "b.md"},
@@ -1373,7 +1383,7 @@ def test_a_review_stage_of_any_seat_is_staffed_by_one_seat_on_asks(tmp_path):
 
 @pytest.mark.unit
 def test_a_review_stage_naming_the_fact_checker_is_not_followable(tmp_path):
-    # §4.9c *A review stage names any seat role* but `fact-checker` (TD-1576): its seat answers no
+    # §4.9c *A review stage any seat may hold* but `fact-checker` (TD-1576): its seat answers no
     # --verdict, so the stage says that alone — no seat-count, pool or held reason beside it
     flow = flowdefs.Flow(
         name="fc-flow",
@@ -1391,7 +1401,8 @@ def test_a_review_stage_naming_the_fact_checker_is_not_followable(tmp_path):
 
 
 def test_the_compile_writes_the_chain_in_the_flows_order(world, tmp_path):  # noqa: F811
-    # §4.9c *The record carries the chain*: one link per review stage, its seat's name and its set's
+    # §4.9c *What this replaces*, the first shape's "The record carries the chain": one link per review stage, its
+    # seat's name and its set's
     # paths; a flow whose review is the techlead on every held path keeps the older shape
     root = tmp_path / "shiftlead"
     (root / ".shiftlead.yml").write_text("held: {core: [src/sessionorc/**], ui: [src/shiftlead/ui/**]}\n")
@@ -1421,7 +1432,8 @@ def test_the_compile_writes_the_chain_in_the_flows_order(world, tmp_path):  # no
 
     assert normalize_review(chain) == chain  # the host agent takes it as the compile writes it
     assert teams.chain_line(chain) == "ui-reader-ao on src/shiftlead/ui/**, then techlead-ao on src/sessionorc/**"
-    # §4.9c *The words* (TD-315 slice 5): `{flow}` draws every review stage with its seat and its paths
+    # §4.9c *What this replaces*, the first shape's "The words" (TD-315 slice 5): `{flow}` draws every review stage with
+    # its seat and its paths
     assert grinder.prompt_from["slots"]["{flow}"]["text"] == (
         f"td-ui: **build** (grinder) → ui-review (ui-reader-ao, on src/shiftlead/ui/**) → review "
         f"({p.techlead_id}, on src/sessionorc/**) → you, through {p.techlead_id}."

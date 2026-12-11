@@ -106,7 +106,8 @@ def lane_stage(lane: Iterable[str]) -> str | None:
 
 def review_links(review: Any) -> list[dict[str, str]]:
     """A record's review stages, `[{stage, reader}]` in the chain's order: its `chain`, or the one-link
-    form `{reader}` as a stage called `review` (§4.9c *The record carries the chain*)."""
+    form `{reader}` as a stage called `review` (§4.9c *What this replaces*, the first shape's "The record carries the
+    chain")."""
     if not isinstance(review, Mapping):
         return []
     chain = review.get("chain")

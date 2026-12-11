@@ -503,7 +503,8 @@ def manager_id(org: orgmod.Org, team: orgmod.TeamDef, host: str, here: str) -> s
 
 
 def current_flow(team: orgmod.TeamDef) -> str | None:
-    """The flow `team` runs now (design §4.9c *A team lists its flows*): the person's pick,
+    """The flow `team` runs now (design §4.9c *What this replaces*, the first shape's "A team lists its flows"): the
+    person's pick,
     `teams.<team>.flow` (`orgmod.with_settings` puts it on the team), where the team lists it; else the
     first of `flows:` — or None for a team with no flow."""
     if not team.flows:
@@ -513,7 +514,7 @@ def current_flow(team: orgmod.TeamDef) -> str | None:
 
 def flow_unlisted(team: orgmod.TeamDef) -> str:
     """What the card and `ao team flow` say when the setting names a flow the definition no longer
-    lists (§4.9c: it *reads as the first, said on the card*), or ""."""
+    lists (§4.9c *What this replaces*: the first shape read it as the first, said on the card), or ""."""
     if not team.flow or team.flow in team.flows:
         return ""
     if not team.flows:
@@ -854,9 +855,9 @@ class Compiled:
         """The reader a member stage's role gets (item 2): the techlead on the repos' `held:` when the
         flow holds a review stage the team can staff — never a `review:` with no `held:`, which would
         hold every path — else None. A flow whose review is more than the techlead on every held path
-        — another seat's stage, a stage naming a path set, more than one — gives the chain (§4.9c *The
-        record carries the chain*, TD-315): one link per review stage in the flow's order, `reader` the
-        seat's name, `held` that stage's paths; None where a stage has no reader or nothing to hold,
+        — another seat's stage, a stage naming a path set, more than one — gives the chain (§4.9c *What this replaces*,
+        the first shape's "The record carries the chain", TD-315): one link per review stage in the flow's order,
+        `reader` the seat's name, `held` that stage's paths; None where a stage has no reader or nothing to hold,
         which the start refuses in its own words."""
         stages = self.flow.review_stages
         if not stages:
@@ -875,7 +876,8 @@ class Compiled:
 
     def sits_out(self, role: str) -> bool:
         """A member of `role` sits out: its role is a member stage's of another listed flow and of no
-        stage of the current one (§4.9c *Members the flow does not use sit out*)."""
+        stage of the current one (§4.9c *What this replaces*, the first shape's "Members the flow does not use sit
+        out")."""
         if self.flow.stage_of(role) is not None:
             return False
         return any(f.stage_of(role) is not None for f in self.listed if f.name != self.flow.name)
@@ -930,7 +932,8 @@ def _readers(team: orgmod.TeamDef) -> dict[str, str]:
 
 def flow_needs(org: orgmod.Org, team: orgmod.TeamDef, role: str, host: str, here: str, files: Files | None) -> str:
     """The first listed flow with a member stage of `role`, or "" — what **Members…** names when it
-    refuses to remove that role's last member (design §4.9c *Every listed flow must be followable*).
+    refuses to remove that role's last member (design §4.9c *What this replaces*, the first shape's "Every listed flow
+    must be followable").
     A flow that cannot be read needs nothing here: the start says what is wrong with it."""
     if not team.flows:
         return ""
@@ -964,7 +967,8 @@ def entry_role(
 def flow_redundant(
     org: orgmod.Org, team: orgmod.TeamDef, host: str, here: str, files: Files | None = None
 ) -> list[str]:
-    """What `ao org check` warns of, per team, under its current flow (design §4.9c *What is shown*):
+    """What `ao org check` warns of, per team, under its current flow (design §4.9c *What this replaces*, the first
+    shape's "What is shown"):
     each key written that the flow would fill with the same value — what a repo may delete. A
     member's `lane:` equal to its stage's, compared in its written order (its pick order);
     `entries.feature` equal to the role of the stage whose lane holds `design-first` (item 4); and a
@@ -1037,7 +1041,8 @@ def _launch(  # noqa: PLR0913 — every argument is a distinct part of one defin
         role = repoconfig.resolve_role(cfg, role_name, org.roles)
     except (KeyError, ValueError, OSError) as e:
         raise TeamError(f"{where}: {str(e).strip(chr(34))}") from None
-    # §4.9c *Roles and flows are orthogonal* (TD-309): a slot takes the kind it names — `manager:` a
+    # §4.9c *What this replaces*, the first shape's "Roles and flows are orthogonal" (TD-309): a slot takes the kind it
+    # names — `manager:` a
     # manager role, a member a worker, the techlead seat and each `seats:` entry a seat
     want = "manager" if lead else "seat" if seat else "worker"
     if role.kind != want:

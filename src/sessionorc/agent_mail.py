@@ -3596,7 +3596,8 @@ class MailMixin:
         }
 
     async def rpc_pr_reads(self, id: str, pr: int, caller: Any = None) -> dict[str, Any]:
-        """`pr_reads {id, pr}` (design §4.9c *Whose turn it is*, TD-315 slice 2): the `ask`s session
+        """`pr_reads {id, pr}` (design §4.9c *What this replaces*, the first shape's "Whose turn it is", TD-315 slice
+        2): the `ask`s session
         `id` sent carrying `pr`, oldest first, each one's addressees, time, whether it is open, and
         the `verdict` of its last reply with that reply's time — structured fields and never text, as
         `prs_waiting` is. Answered to the author itself, to a session one of those asks is addressed

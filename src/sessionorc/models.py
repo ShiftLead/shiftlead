@@ -522,7 +522,8 @@ class MailEntry:
     # author's `ask` puts in front of its reader, an integer so a row can link it and a header can
     # count it — the text stays the author's summary. Only an `ask` carries one.
     pr: int | None = None
-    # A reader's verdict (design §4.9c *The reader's answer carries a verdict*, TD-315 slice 1): on a
+    # A reader's verdict (design §4.9c *What this replaces*, the first shape's "The reader's answer carries a verdict",
+    # TD-315 slice 1): on a
     # reply to an `ask` that carries `pr`, one of `VERDICTS` — a word on the envelope, never read out
     # of the text. Required of a session's such reply, refused on any other.
     verdict: str | None = None
