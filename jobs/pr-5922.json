@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5922",
+ "holder": null,
  "branch": "lift/TD-1572/until-2026-12-11",
  "pr": 5922,
- "entered_at": "2026-12-11T03:54:03Z",
+ "entered_at": "2026-12-11T03:55:22Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "1642b901807bc20ebb0a5252065a6c5c6a1536f2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1642b901807bc20ebb0a5252065a6c5c6a1536f2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "1642b901807bc20ebb0a5252065a6c5c6a1536f2",
    "at": "2026-12-11T03:54:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1642b901: the diff is docs/ledger/TD-1572.md alone, removing 'Blocked by: until 2026-12-11' (its only gate) and adding the Log line in the sweep's shape; the UTC day is reached (commit 2026-12-11T00:00:54Z), so design \u00a74.4's until lift merges on the cadence; entry otherwise unchanged, precheck green",
+   "by": "ao-shiftlead-protected-read-job-pr-5922",
+   "to": "merge",
+   "head": "1642b901807bc20ebb0a5252065a6c5c6a1536f2",
+   "at": "2026-12-11T03:55:22Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "1642b901807bc20ebb0a5252065a6c5c6a1536f2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
