@@ -2,22 +2,29 @@
  "id": "TD-3149",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3149",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3149",
  "pr": 5921,
- "entered_at": "2026-12-10T21:22:10Z",
+ "entered_at": "2026-12-11T03:51:30Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "891b758b15d8b0c504197fc73b0af1d600c0caaf",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-10T21:22:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 891b758. Blocking: the new *Inbox row: another login's PR* (\u00a74.5a) fires 'whatever its checks', but *Inbox row: red PR* is not amended to leave out another login's PR, so in an unserved repo a red or conflicting outside PR gets both rows (red PR: 'no team services', never a draft; the fork row avoids this by being green-only). Say which row owns a red outside PR (or exclude outside from red_pr's row) in \u00a74.5a and 4.4, so TD-3151 does not choose. Nit: the design text carries a dated attribution ('Paul, 2026-12-10: ...') in 4.4; AGENTS.md puts the dated fact in docs/history/TD-3149.md only. Otherwise checked and fine: precheck green, synopsis shape (28 lines, no backticks), history and review record present, one author test shared with sync.decline (author is already in the PR reading), fails closed, builds TD-3150/3151 filed with Part of, \u00a74.5a rows added for the Repo tag and the Inbox row, no primer change needed (no fork rule there).",
+   "by": "ao-shiftlead-first-read-td-3149",
+   "to": "design",
+   "head": "891b758b15d8b0c504197fc73b0af1d600c0caaf",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3149",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.345 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-11T03:50:36Z",
+    "ended": "2026-12-11T03:51:30Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-11T03:51:30Z"
   }
  ],
  "intent": null,
