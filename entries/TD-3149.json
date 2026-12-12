@@ -2,19 +2,20 @@
  "id": "TD-3149",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3149",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3149",
  "pr": 5921,
- "entered_at": "2026-12-12T16:55:40Z",
+ "entered_at": "2026-12-12T16:59:48Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "d9d25a7b2a9c19e6832331817abaca79b8fcba09",
+   "head": "5391434eae785025dc443dfc189f2420a51161c2",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -445,6 +446,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T16:55:40Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at 5391434ea (design only; cadence/precheck success on that head, mergeable, the head the first read shipped). Read: the whole diff of \u00a74.4, \u00a74.4a, \u00a74.5, \u00a74.5a, \u00a74.7, \u00a74.8, \u00a74.9b\u2013e, \u00a74.10, \u00a76, the history, the synopsis, the review record and TD-3149/3150/3151/3162, against the entry's Done when and the code the design names. Nothing blocks: the design says which PRs no session works because of their author and how the person hands one over; the one test, its three answers and every reader are named; Hand over, the Repo page tag and the Queue card rows are in \u00a74.5a; dated facts are in docs/history/TD-3149.md only; the code names the builds cite exist at this head (sync.decline, gh_login, person_only, seams.unserved in sessionorc, stage_work.may_be_work/entry_work, the stage/job/audit ends, workorders' order tests, PR_VIEW_FIELDS in reports.py). The agent_sync pass already judges nothing while the login is unread, so the new third answer contradicts no built behaviour. Four findings, none blocking; the first three are the first read's, still open at this head and confirmed: 1. Which match makes an entry wait is said two ways: \u00a74.4 *An entry waits for another login's PR* makes it wait while any such PR is open; \u00a74.9e and TD-3150 only where the NEWEST match is another login's, which is what stage_work.entry_work does (max by created). Say \"newest match\" in \u00a74.4, or make any unhanded match a wait in \u00a74.9e and TD-3150. 2. Nothing in the new design text says *designed, not built* with its build (TD-3150/3151/3162), the mark this design uses elsewhere (TD-1951, TD-2728; tests/test_design_doc.py holds some): the added lines hold no such mark and name no build id. Until the builds land \u00a74.4 reads as if another login's PR were already left alone and \u00a74.5a as if Hand over existed. 3. The test reads the PR's author alone, so commits another account pushes onto a PR the org opened are prechecked and worked unread; the design does not list this among its accepted costs, and the synopsis does not tell the person. 4. New: the synopsis leaves out \u00a74.4a's rule that a node's GitHub token must be made on the home's own account, which is the person's to do at provisioning; with another account's token every PR that node's sessions open is another login's and no stage can end on it. One line under *The key choices* would carry it.",
+   "by": "ao-shiftlead-second-read-td-3149",
+   "to": "fact-check",
+   "head": "5391434eae785025dc443dfc189f2420a51161c2",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3149",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T16:56:29Z",
+    "ended": "2026-12-12T16:59:48Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1623041,
+      "cache_write": 106902,
+      "input": 34,
+      "output": 10591,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0737
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 54,
+      "output": 24642,
+      "cache_read": 2788808,
+      "cache_write": 122194,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3737
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T16:59:48Z"
   }
  ],
  "intent": null,
