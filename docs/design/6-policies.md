@@ -1671,7 +1671,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          since the switch-over each entry has one record and one holder, which is the simpler claim model his
          Hold on TD-1470 waited for). Before the cut-over no pull request is read (TD-1571). After it, every `open` row of a served
          repo's pull request reading is work, but a **draft** (parked on purpose: *no order while a draft*,
-         §4.4), a **fork's** (`fork`: the person's alone, TD-1285, its Review row saying so) and **one a
+         §4.4), a **fork's** (`fork`: the person's alone, TD-1285, its Review row saying so; another login's is
+         the person's too until handed over, and is *Left to the person*, below) and **one a
          board answers job carries** (its `pr`: the decided line is read through that job already, as
          §4.9e *Rule 13* says, so the pull request would be the same cause twice). An unserved repo (§5
          *The seams*) is the person's whole, and none of its pull requests is read. Its key is
@@ -1747,7 +1748,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
            person*, below), and the first tick it is neither moves `at` to that tick: the home has a whole wait to
            offer it.
          - **A pull request no record carries** — one a session or the person opened outside a flow, a
-           cloud session's, another login's, and a seat's order before its job is written — is read against
+           cloud session's, another login's once handed over (§4.4 *What a hand-over gives*), and a seat's order
+           before its job is written — is read against
            its **holders**: each record of the repo that `workorders.holds_pr` finds, the one test the red-PR
            orders and the Repo page's *held by <name>* use, so the two pages never disagree. A live record
            that has not declared itself out of work holds it when any of its `progress` entries names it
@@ -1793,8 +1795,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          stored before the field was) is treated as a repo not read: nothing of it opens, and its entries stand as
          stored, until the next reading brings one.
 
-         **Left to the person.** A pull request is not read while the person already has it on their card: one
-         need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
+         **Left to the person.** A pull request is not read while the person already has it, on its entry's card or
+         on an Inbox row: one need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
          names none has only its own number. It is left to the person while any of these holds:
          - the record that carries it waits on the person;
@@ -1809,7 +1811,30 @@ block. A policy is agent code and needs no grant; a session doing the same work 
            entry's own row asks for it, and an answer not yet applied is a decided line, work of its own here;
          - an open, undecided board item of its repo, of any kind but `watch` and `fyi`, names its entry in its
            `Context:` or `Parts:`, or, its `Context:` naming no entry, the pull request itself
-           (`queue.context_pr`). Its `Due:` does not matter: a line dated ahead is a park its date brings back.
+           (`queue.context_pr`). Its `Due:` does not matter: a line dated ahead is a park its date brings back;
+         - **an Inbox row of the person's names it already**, whatever carries or holds it:
+           - it is **another login's**, not handed over (the reading's `outside`, §4.4 *Another login's PR is no work
+             order either*, TD-3149), whose one row is *Inbox row: another login's PR*. A hand-over ends that, and the
+             pull request is then read as the org's own;
+           - it has an ***Inbox row: red PR*** (§4.5a): an order the reading lists for it, but a filing one, in a repo
+             no team services (`teamrun.serviced`) — red or conflicting past `ORPHAN_AFTER`, a sync, one the gate
+             sweep opened, or one handed over. One function says which orders have that row, over the repo's reading
+             and the home's records, and the row and this rule both call it, so the two never disagree. One there that has no such row yet (red
+             for less than the hour, green, or a filing one, which draws none) is read as any, and its stuck row
+             goes when the red row comes. In a repo a team services such an order is the seat's, and is read;
+           - an ***Inbox row: CI not starting*** lists it: a standing spell on `host` (`ci_spells`) has it among its
+             row's items, by root and number. Nothing on it can merge until the account's Actions start.
+
+           **A snoozed row counts as a row.** The person set that pull request aside by their own press, and the snooze
+           ends by its time, so no second row takes its place meanwhile; a snoozed question (*Never stuck*, below)
+           is another matter, since it was asked by a session that waits. The two rows a member's pull request could
+           have, *cadence check failed* and *merged without its read*, come from rules 10 and 11, which act on no
+           member after the cut-over (§4.9e).
+
+         **While the home's login is unread** (§4.4 of that name) the row of a pull request not handed over, a fork's
+         aside, does not say whose it is: it is treated as one of a repo not read, so nothing of it opens and its
+         entries stand as stored until a reading says, but for one the reading lists open no longer, which drops as
+         any does.
 
          The home keeps when that ends as the pull request's **`stuck_open`** entry, `{at, repo, asked?}` under its
          key, moved by the line's own rule (*The clock*, below; `stuck.opened` with no holder): written the first
