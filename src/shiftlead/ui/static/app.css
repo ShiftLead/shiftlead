@@ -1718,12 +1718,12 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .cardpage .qgrip { visibility: hidden; }  /* its grid column kept: the header's place and words stay where they are */
 .cardpage .qgroup { border: 0; padding: 0; }
 
-/* the settings area (design §4.9d *Where the settings pages sit*, TD-2059): a rail left of the page, a row on a phone */
+/* the settings area (design §4.9d *Where the settings pages sit*, TD-2059): a rail left of the page, a row above it on a phone and in the middle */
 .setarea { display: flex; align-items: flex-start; gap: 24px; max-width: 1140px; margin: 0 auto; padding: 0 16px; }
 .setarea > .page { flex: 1; min-width: 0; margin: 0; }
 .teamstate { color: var(--muted); font-weight: 600; }
 .teamstate.running { color: var(--ok, #1f8a4c); }
-@media (max-width: 720px) {
+@media (max-width: 1100px) {
   .setarea { display: block; padding: 0; }
 }
 .teampage .input[hidden] { display: none; }
@@ -1804,7 +1804,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .kshape.ks-audit { display: inline-block; box-sizing: border-box; width: .74em; height: .74em; border: max(1.5px, .1em) solid var(--k); border-radius: 50%; background: conic-gradient(var(--k) 0 90deg, transparent 90deg); color: transparent; overflow: hidden; line-height: 1; vertical-align: -.02em; }
 .flstrip .ks-audit { align-self: center; margin: 0 .04em; }  /* a flex item: centred on the glyphs beside it */
 .flcols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; }
-/* the flow list: each flow a strip of its stages in their kinds' hues and shapes; on a phone a pick (§4.5 screen 16) */
+/* the flow list: each flow a strip of its stages in their kinds' hues and shapes; on a phone and in the middle a pick (§4.5 screen 16) */
 .fllist h4, .flpal h4 { margin: 28px 0 10px; font-size: var(--t-title); font-weight: 600; color: var(--fg); }  /* a section head (§4.5 screen 16) */
 .fllist .flitems > h4:first-child { margin-top: 0; }
 .fllist .flpick { display: none; }
@@ -1946,15 +1946,16 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flbar span { display: block; height: 100%; background: var(--fg); }
 @media (max-width: 1100px) {
   .flhrow, .flerow { grid-template-columns: 120px minmax(0, 1fr) 210px; }
+  /* the flow list a pick above the page, the palette and + Add a stage under the stages */
   .flcols { grid-template-columns: minmax(0, 1fr); }
-}
-/* on a phone: the flow list a pick above the page, the palette and + Add a stage under the stages, two stops to a
-   row, and the outcome grid two columns, the check under the outcome and Next right-aligned, its header not sticky */
-@media (max-width: 720px) {
   .fllist .flitems { display: none; }
   .fllist .flpick { display: flex; gap: 8px; align-items: center; }
   .fllist .flpick select { flex: 1 1 auto; }
   .fladd .flpal { display: block; width: 100%; }
+}
+/* on a phone: two stops to a row, and the outcome grid two columns, the check under the outcome and Next
+   right-aligned, its header not sticky */
+@media (max-width: 720px) {
   .flstops { gap: 6px 18px; }
   .flstop { flex: 0 0 calc(50% - 9px); min-width: 0; max-width: none; box-sizing: border-box; }
   .flstop:nth-child(odd)::before { display: none; }
@@ -2061,16 +2062,16 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* the delete row: the page's last, behind a rule, an outlined danger button */
 .setarea .setdelete { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px; }
 .setarea .setdelete .btn.danger { background: transparent; }
-@media (max-width: 720px) {
-  .setarea { display: block; padding: 0; }
+/* on a phone and in the middle (§4.5 *Widths*, TD-3169) */
+@media (max-width: 1100px) {
   /* the rail is a row that scrolls sideways, not sticky: the current page underlined, a hairline between the groups,
      no labels, and a fade at an edge with more beyond it (`AO.railFade`) */
   .setrail { position: static; width: auto; max-height: none; flex-direction: row; align-items: stretch; gap: 0; padding: 4px 8px 0; overflow-x: auto; scrollbar-width: none;
     border-bottom: 1px solid var(--line); }
   .setrail::-webkit-scrollbar { display: none; }
-  .setrail.fade-r { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-  .setrail.fade-l { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
-  .setrail.fade-l.fade-r { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  :is(.setrail, .setchips).fade-r { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  :is(.setrail, .setchips).fade-l { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+  :is(.setrail, .setchips).fade-l.fade-r { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
   .setrail .railgroup { flex-direction: row; gap: 0; }
   .setrail .railgroup + .railgroup { border-left: 1px solid var(--line); margin: 8px 0; padding-left: 4px; }
   .setrail .railgroup + .railgroup a { margin-top: -8px; margin-bottom: -8px; }
@@ -2078,7 +2079,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setrail a { display: inline-flex; align-items: center; white-space: nowrap; border-radius: 0; }
   .setrail a:hover { background: none; }
   .setrail a.on { background: none; box-shadow: inset 0 -2px 0 var(--link); border-radius: 0; }
-  .setarea > .page { padding-left: 16px; padding-right: 16px; }
+  .setarea > .page { max-width: none; padding-left: 16px; padding-right: 16px; }  /* the window's whole width */
+}
+@media (max-width: 720px) {
   .sethead .setheadright { flex-basis: 100%; }
   /* the tab strip scrolls sideways, its + New pinned at the right */
   .teamtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -2186,7 +2189,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 
 /* ---- design §4.5 screen 16 **Settings** and *What moves* (TD-2894, built by TD-2903) ----
    Two bands, *Set here* then *Read from files*, each section under a section head; the section index under the rail's
-   Settings link (chips under the head on a phone); Repos one table; a card the person changes here filled, a file's
+   Settings link (chips under the head on a phone and in the middle); Repos one table; a card the person changes here filled, a file's
    values flat; the disabled Save outlined, a card holding a change amber-edged with *n changes not saved*. */
 .setrail .railsecs { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 6px 10px; padding-left: 0; border-left: 1px solid var(--line); }
 .setrail .railsecgroup { display: flex; flex-direction: column; gap: 1px; }
@@ -2238,13 +2241,15 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .toolspage .toolsmaxage .input { width: 5.5em; }
 .toolspage .toolsmaxsaid { font-size: var(--t-small); }
 .toolspage .toolsmaxsaid.refused { color: var(--stalled); }
-@media (max-width: 720px) {
-  .setrail .railsecs { display: none; }  /* on a phone the rail lists no sections: the chips under the head do */
+@media (max-width: 1100px) {
+  .setrail .railsecs { display: none; }  /* where the rail is a row it lists no sections: the chips under the head do */
   .setchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
   .setchips::-webkit-scrollbar { display: none; }
   .setchips a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 20px; color: var(--fg); text-decoration: none; white-space: nowrap; }
   .setarea .page .setchips a:not(.btn) { padding-block: 0; }
   .setchips a.on { border-color: var(--fg); background: var(--hover); font-weight: 600; }
+}
+@media (max-width: 720px) {
   /* a Repos row is a card of its columns' label and control pairs, its folded values under it */
   .setpage .setrepohead { display: none; }
   .setpage .setrepo, .setpage .setrepos.swept .setrepo { grid-template-columns: minmax(0, 1fr); gap: 8px; }

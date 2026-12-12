@@ -1,7 +1,7 @@
 {#- design §4.9d *Where the settings pages sit* (TD-2059), §4.5 screen 16 *The rail* (TD-2899): the six pages in screen
-    15's order under two small-print group labels; the current page carries `aria-current`. On a phone the labels go and
+    15's order under two small-print group labels; the current page carries `aria-current`. On a phone and in the middle (§4.5 *Widths*) it is a row: the labels go and
     a hairline stands between the groups. On Settings its sections are listed under its link (screen 16 *The section
-    index*); on a phone the rail lists no sections -#}
+    index*); where it is a row it lists no sections -#}
 <nav class="setrail" aria-label="Settings pages">
 {%- for group, pages in [("This install", [("Settings", "/settings"), ("Tools", "/tools")]), ("How work runs", [("Flows", "/flows"), ("Briefs", "/briefs"), ("Teams", "/teams"), ("Built-in seats", "/builtins")])] %}
 <div class="railgroup"><span class="raillabel">{{ group }}</span>{% for label, href in pages %}<a href="{{ href }}"{% if label == rail_on %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
