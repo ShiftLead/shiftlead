@@ -159,7 +159,7 @@ def container_nodes() -> dict[str, ContainerNode]:
                 name,
                 Path(c["devcontainer"].strip()).expanduser().resolve(),
                 volatile=hosts._flag(flags.get("volatile")),
-                identity=str(flags.get("identity") or "").strip().lower(),
+                identity=hosts._identity(flags.get("identity")),
                 person=None if flags.get("person") is None else hosts.person_flag(flags["person"], f"nodes: {name}"),
             )
     return out
