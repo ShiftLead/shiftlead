@@ -1,5 +1,7 @@
-"""TD-3041, design §4.9c *Where flows and roles live*, *The built-in flows*: shiftlead's own flow for ao-grind passes
-`ao flow check`, narrows its two audits to the paths each reads, fixes the docs wording itself and measures coverage."""
+"""Design §4.9c *A repo sets a built-in flow's audits without copying it*, *The built-in flows* (TD-3041, TD-3179): what
+this repo's `.shiftlead.yml` sets of `design-wise`'s two audits passes `ao flow check`, narrows each to the paths it
+reads, lets the docs audit fix the docs wording itself and measures coverage, and is the flow of shiftlead's own copy,
+`design-wise-shiftlead`, which stands until TD-3180."""
 
 from __future__ import annotations
 
@@ -13,11 +15,31 @@ from shiftlead import coverage as cov
 
 ROOT = Path(__file__).resolve().parents[1]
 FILE = ROOT / ".shiftlead" / "flows" / "design-wise-shiftlead" / flow3.FILE
+BUILTIN = "design-wise"
+
+
+def as_set() -> dict:
+    """`design-wise` as this repo sets it: the text a team's copy would hold."""
+    text = (flow3.PACKAGE_DIR / BUILTIN / flow3.FILE).read_text(encoding="utf-8")
+    laid = flow3.lay(BUILTIN, text, flow3.repo_flows_in(ROOT), repo_root=ROOT)
+    assert not laid.problems, laid.problems
+    return yaml.safe_load(laid.text)
 
 
 def audits() -> dict[str, dict]:
-    doc = yaml.safe_load(FILE.read_text(encoding="utf-8"))
-    return {a["name"]: a for a in doc["audits"]}
+    return {a["name"]: a for a in as_set()["audits"]}
+
+
+def test_the_builtin_as_this_repo_sets_it_passes_ao_flow_check(capsys):
+    assert cli.main(["flow", "check", BUILTIN, "--repo", str(ROOT)]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("OK")
+
+
+def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
+    got, copy = as_set(), yaml.safe_load(FILE.read_text(encoding="utf-8"))
+    assert got.pop(flow3.REPO_SET) == {"docs-audit": ["touching", "fixes"], "tests-audit": ["touching", "coverage"]}
+    assert (got.pop("name"), copy.pop("name")) == (BUILTIN, FILE.parent.name)
+    assert got == copy
 
 
 def test_the_repo_flow_passes_ao_flow_check(capsys):
