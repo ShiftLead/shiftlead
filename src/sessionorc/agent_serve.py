@@ -33,6 +33,7 @@ from sessionorc import held as held_mod
 from sessionorc.agent_common import (
     BRIEF_CLAUSE,
     FLOW_CLAUSE,
+    LOGIN_ACTS,
     NODE_READS,
     PUSH_OPEN,
     RpcError,
@@ -770,7 +771,8 @@ class ServeMixin:
                 # executed by that host's node, its verdict returned — or refused as unreachable.
                 if name in NODE_READS:
                     return {"id": rid, "result": await self._route_read(str(name), params, target)}
-                return {"id": rid, "result": await self._route_act(str(name), params, caller, target)}
+                route = self._route_login_act if name in LOGIN_ACTS else self._route_act
+                return {"id": rid, "result": await route(str(name), params, caller, target)}
             if "caller" in inspect.signature(method).parameters:
                 # The methods that need to know who called (`create` seeds the new record's
                 # controllers with its creator; `send` and `keys` record who typed; `msg` and
