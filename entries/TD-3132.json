@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3132",
+ "holder": null,
  "branch": "build-td-3132",
  "pr": 5956,
  "entered_at": "2026-12-12T17:52:23Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "b80768d1ee052af0622d49a26fced065a424aeeb",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b80768d1ee052af0622d49a26fced065a424aeeb",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T17:52:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b80768d1ee052af0622d49a26fced065a424aeeb. Ship. The held file src/sessionorc/director_merge.py: authors() ranks (branch or entry is the PR's) > (took no pr:<n> order) > newest, which is what the new sentence in design \u00a74.4 'The director's ready fields' says; the history line is in docs/history/TD-3132.md under \u00a74.4; no control, page or primer is touched. Both callers (rpc_pr_merge's refusal, the tick's waits_merge) take only the first author, and a merge is refused wherever it was before. Checked by running: against the merge-base's code the new tests fail 4 (three unit cases and test_each_merge_refusal, 'held by author'), as the PR says; at the head the file passes 27 of 27 in the default and in the reversed order, and the head's cadence/precheck (the whole suite, -n 8) is green. I could not run -n 8 myself (the checkout's venv has no xdist), so the three whole-suite runs rest on the PR's word and that precheck. One finding, not blocking: the archived entry's Resolved line names the test file and the design but not src/sessionorc/director_merge.py, where the fix is.",
+   "by": "ao-shiftlead-protected-read-td-3132",
+   "to": "merge",
+   "head": "b80768d1ee052af0622d49a26fced065a424aeeb",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3132",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T17:54:53Z",
+    "ended": "2026-12-12T17:57:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 649452,
+      "cache_write": 73972,
+      "input": 18,
+      "output": 5904,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9372
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T17:57:31Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3132": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b80768d1ee052af0622d49a26fced065a424aeeb",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
