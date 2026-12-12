@@ -124,19 +124,20 @@ class SyncMixin:
     async def _stamp_handed(self, remote: str, name: str, n: int) -> None:
         """The kept readings' row of a PR just handed over, in every checkout its reading is shared by, as the next PR
         pass will stamp it, and that pass asked for now: one that began before the press stamps the old word."""
-        for root, r in list(self._repos.items()):
-            if Path(root).name != name and not (remote and r.get("remote") == remote):
-                continue
+        since = {n: str(self.attention_store.handed[f"{name}#{n}"]["at"])}
+        same = [r for r, v in self._repos.items() if Path(r).name == name or (remote and v.get("remote") == remote)]
+        for root in same:  # every one before the first await: a pass that lands meanwhile is never written over
+            r = self._repos[root]
             prs = r.get("prs") or {}
-            since = {n: str((self.attention_store.handed.get(f"{name}#{n}") or {}).get("at") or "")}
             rows = [
                 reports.stamp_outside([p], lambda: None, since)[0] if p.get("number") == n else p
                 for p in prs.get("open") or ()
             ]
             self._repos[root] = {**r, "prs": self._fork_lines(root, {**prs, "open": rows})}
-            await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
         self.repos_store.save(self._repos)
         self._repos_fresh = True
+        for root in same:
+            await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
 
     def _drop_handed(self, closed: list[tuple[str, dict[str, Any]]]) -> None:
         """The hand-overs whose PR a pass read closed or merged leave the store, so one opened again is the person's
