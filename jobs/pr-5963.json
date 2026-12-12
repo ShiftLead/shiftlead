@@ -5,18 +5,36 @@
  "object": "5963",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-5963",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261212T175949Z",
  "pr": 5963,
- "entered_at": "2026-12-12T18:19:21Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-12T18:23:12Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "b7f34b13716df1dfb27785b1fb60b143c332a869",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at b7f34b13. One sentence says more than the code does; every other changed sentence matches it. The finding is wording only and the code need not answer it. 1. (blocking) docs/design/6-policies.md, \u00a76 rule 7: \"A manager is under rule 5's context bound too (\u00a74.8 The manager's restart at the bound): a crash, this rule and its own restart at that bound are what restart it.\" This holds for a standing manager only. \u00a74.8, which the sentence cites, says the restart at the bound is a standing manager's (`on_call: false`). A manager on call is the default (`org.ON_CALL_DEFAULT`) and is a seat: rule 5 returns early for a seat (`sessionorc/agent_tick.py`, `s.seat is not None`), a seat gets no default bound (`shiftlead/teams.py`, `None if seat and role.context_default`), and this rule never restarts a seat (\"Never a seat\", two sentences above). Fix: \"A standing manager (`on_call: false`) is under rule 5's context bound too \u2026\".",
+   "by": "ao-shiftlead-fact-check-job-pr-5963",
+   "to": "build",
+   "head": "b7f34b13716df1dfb27785b1fb60b143c332a869",
+   "at": "2026-12-12T18:23:12Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
