@@ -190,6 +190,7 @@ input.denywhy { height: 26px; font-size: var(--t-small); padding: 0 6px; border:
 .field { display: flex; flex-direction: column; gap: 5px; } .field[hidden], .promptchips[hidden], #dirfield[hidden], #wtchips[hidden], #whenfields[hidden], #memberfield[hidden], #linepick[hidden] { display: none; }  /* a shell's Role and Lane (TD-284); the member line's pick and tick (TD-1167) */ .field > label { font-size: var(--t-cap); font-weight: 600; color: var(--strong); text-transform: uppercase; letter-spacing: .04em; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .grid2 > .span2 { grid-column: 1 / -1; }
+@media (max-width: 720px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }  /* the New-session form, one column of fields (§4.5 *Widths*) */
 /* New session's **More ▸** (TD-277): Grants and the Resume id, folded */
 details#morefields > summary { list-style: none; }
 details#morefields > summary::-webkit-details-marker { display: none; }
@@ -1020,25 +1021,26 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .tsum .lv, .tsum .wv, .tsum .fv, .tsum .mv { display: flex; flex-direction: column; gap: 5px; }
 .tsum .lv[hidden], .tsum .wv[hidden], .tsum .fv[hidden], .tsum .mv[hidden] { display: none; }
 /* the Org rollup (§4.5a *Sessions: rollup*, *rollup: press and menus*; TD-1203, built by TD-1204): a table of the
-   page's teams and repos, a row each, then the totals line; below 720 px a row is three lines */
+   page's teams and repos, a row each, then the totals line; below 720 px a row is three lines. Drawn as one grid, whose
+   columns every row shares: a table's columns hold their longest word, and would widen the page (§4.5 *Widths*, TD-3168) */
 .rollup { margin: 12px 0 18px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
 .rollup .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.rollup-list { width: 100%; border-collapse: collapse; table-layout: auto; }
 .rollup-list th { font-size: var(--t-cap); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); text-align: left; padding: 8px 10px 4px; white-space: nowrap; }
-.rollup-list td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+.rollup-list td { padding: 6px 10px; min-width: 0; }
 .rollup-list th:first-child, .rollup-list td:first-child { padding-left: 14px; }
 .rollup-list .ru-r { text-align: right; }
+.rollup-list tbody > tr { border-top: 1px solid var(--line); }
 .rollup-list .ru-row { position: relative; cursor: pointer; }
 .rollup-list .ru-row:hover { background: var(--hover); }
-.rollup-list .ru-row.ru-attn > td:first-child { box-shadow: inset 3px 0 0 var(--needs); }  /* *answer needed* above 0 */
+.rollup-list .ru-row.ru-attn { box-shadow: inset 3px 0 0 var(--needs); }  /* *answer needed* above 0 */
 .rollup-list .ru-go { display: flex; align-items: baseline; gap: 8px; color: var(--fg); text-decoration: none; white-space: nowrap; min-width: 0; }
+.rollup-list :is(.ru-rp, .ru-tm, .ru-who) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }  /* a name is cut to its room */
 .rollup-list .ru-rp { color: var(--link); font-weight: 600; }
 .rollup-list .ru-rp.ru-plain { color: var(--fg); }  /* a repo this host does not read */
 .rollup-list .ru-tm { font-family: "JetBrains Mono", monospace; font-size: var(--t-mono-s, var(--t-small)); color: var(--strong); }
 .rollup-list .ru-tm.ru-only { padding-left: 0; }
 .rollup-list .ru-tm.ru-none { font-family: inherit; font-style: italic; color: var(--muted); }
 .rollup-list .ru-sub { padding-left: 18px; }
-.rollup-list .ru-debt { width: 34%; min-width: 220px; }
 .rollup-list .ru-debt .bar { height: 14px; gap: 1px; }
 .rollup-list .ru-debt .bseg { font-size: var(--t-cap); min-width: 16px; padding: 0 3px; }
 .rollup-list .ru-debt .bseg.ru-bare { min-width: 4px; padding: 0; color: transparent; }  /* too narrow for its count */
@@ -1046,8 +1048,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .rollup-list .ru-open { font-variant-numeric: tabular-nums; color: var(--muted); font-size: var(--t-small); }
 .rollup-list .ru-mem { white-space: nowrap; }
 .rollup-list .ru-mem, .rollup-list .ru-lw { font-size: var(--t-small); color: var(--muted); }
-.rollup-list .ru-blocks { display: inline-flex; align-items: flex-end; gap: 2px; height: 20px; vertical-align: middle; margin-right: 8px; }
-.rollup-list .ru-blocks i { width: 7px; height: 9px; border-radius: 2px; }
+.rollup-list .ru-blocks { display: inline-flex; align-items: flex-end; gap: 2px; flex-wrap: wrap; max-width: 324px; vertical-align: middle; margin-right: 8px; }
+.rollup-list .ru-blocks i { width: 7px; height: 9px; border-radius: 2px; flex: none; }
 .rollup-list .ru-blocks i.s-working { height: 20px; background: var(--working); }
 .rollup-list .ru-blocks i.s-needs { height: 20px; background: var(--needs); }
 .rollup-list .ru-blocks i.s-waiting { height: 14px; background: transparent; box-shadow: inset 0 0 0 2px var(--waiting); }
@@ -1055,12 +1057,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .rollup-list .ru-blocks i.s-oncall { height: 6px; background: transparent; outline: 1px dashed var(--ended-fg); outline-offset: -1px; }
 .rollup-list .ru-blocks i.ru-stub { height: 4px; background: var(--line2); box-shadow: inset 0 0 0 1px var(--border); }
 .rollup-list .ru-n b { color: var(--working); font-weight: 700; }
-.rollup-list .ru-lw { white-space: nowrap; }
+.rollup-list .ru-lw { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .rollup-list .ru-age { font-family: "JetBrains Mono", monospace; color: var(--strong); }
 .rollup-list .ru-who { font-family: "JetBrains Mono", monospace; text-decoration: underline dotted var(--border); text-underline-offset: 3px; }
 .rollup-list .ru-c { min-width: 28px; font: inherit; font-size: var(--t-small); font-weight: 600; color: var(--needs-fg); background: var(--needs-bg); border: 0; border-radius: 3px; padding: 2px 8px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .rollup-list .ru-c.ru-ans { background: var(--needs); color: var(--bg); }  /* solid while an answer is needed */
-.rollup-list .ru-more { width: 28px; text-align: right; }
+.rollup-list .ru-more { text-align: right; }
 .rollup-list .ru-dots-btn { background: none; border: 1px solid transparent; color: var(--muted); border-radius: 4px; width: 26px; height: 24px; font-size: var(--t-title); line-height: 1; cursor: pointer; }
 .rollup-list .ru-row:hover .ru-dots-btn, .rollup-list .ru-dots-btn[aria-expanded="true"] { border-color: var(--line); color: var(--fg); }
 .rollup-list .ru-menu { position: absolute; right: 14px; top: calc(100% - 4px); z-index: 20; background: var(--card); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); padding: 4px 0; min-width: 220px; font-size: var(--t-small); text-align: left; cursor: default; }
@@ -1073,7 +1075,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .rollup-list .ru-menu .ru-h { padding: 6px 14px 4px; font-size: var(--t-cap); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .rollup-list .ru-menu .ru-cnt { color: var(--needs-fg); font-weight: 600; min-width: 14px; text-align: right; }
 .rollup-list .ru-menu .ru-k { margin-left: auto; color: var(--muted); font-family: "JetBrains Mono", monospace; }
-.rollup-list .ru-legend td { border-top: 1px solid var(--line); padding-top: 6px; padding-bottom: 8px; }
+.rollup-list .ru-legend td { padding-top: 6px; padding-bottom: 8px; }
 .rollup .ru-tot { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; border-top: 1px solid var(--line); padding: 10px 14px; font-size: var(--t-small); color: var(--muted); }
 .rollup:not(:has(.rollup-list)) .ru-tot { border-top: 0; }  /* the flat page: the totals line alone */
 .rollup .ru-tot .kind { font-size: var(--t-cap); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--strong); margin-right: 4px; }
@@ -1082,17 +1084,37 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .rollup button.pill { border: 0; cursor: pointer; font-family: inherit; font-size: var(--t-cap); }
 /* the press's landing (§4.5a *rollup: press and menus*): the Inbox's edge, 1.2 s, none under reduced motion */
 #groups .landed { box-shadow: inset 3px 0 0 var(--link); }
+@media (min-width: 721px) {
+  /* a desk: the names and the doer share what the fixed columns leave, each cut under its longest; the bar takes the rest */
+  .rollup-list { display: grid; grid-template-columns: minmax(240px, max-content) minmax(160px, 1fr) max-content max-content minmax(105px, max-content) max-content max-content; }
+  .rollup-list :is(thead, tbody, tr) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .rollup-list :is(th, td) { align-self: center; }
+  .rollup-list .ru-legend td:empty { display: none; }
+  .rollup-list .ru-legend td { grid-column: 2 / 4; }
+}
+@media (min-width: 721px) and (max-width: 1100px) {
+  /* the middle: the team under its repo, the members' blocks wrapping, the last work its age alone */
+  .rollup-list { grid-template-columns: minmax(170px, max-content) minmax(160px, 1fr) min-content minmax(90px, max-content) min-content min-content min-content; }
+  .rollup-list th { white-space: normal; align-self: end; }
+  .rollup-list .ru-go { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+  .rollup-list :is(.ru-rp, .ru-tm) { max-width: 100%; }
+  .rollup-list .ru-mem { white-space: normal; }
+  .rollup-list .ru-n { white-space: nowrap; } .rollup-list .ru-n.ru-word { white-space: normal; }
+  .rollup-list .ru-who { display: none; }
+  .rollup-list .ru-legend td { grid-column: 2 / -1; }
+}
 @media (max-width: 720px) {
   .rollup-list thead { display: none; }
+  .rollup-list .ru-mem { white-space: normal; }
   .rollup-list, .rollup-list tbody { display: block; }
-  .rollup-list .ru-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "nm nm ny more" "debt debt debt open" "mem mem lw lw"; gap: 6px 10px; padding: 8px 14px; border-top: 1px solid var(--line); }
-  .rollup-list .ru-row > td { border: 0; padding: 0; }
-  .rollup-list .ru-nm { grid-area: nm; } .rollup-list .ru-debt { grid-area: debt; width: auto; min-width: 0; }
+  .rollup-list .ru-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "nm nm ny more" "debt debt debt open" "mem mem lw lw"; gap: 6px 10px; padding: 8px 14px; }
+  .rollup-list .ru-row > td { padding: 0; }
+  .rollup-list .ru-nm { grid-area: nm; } .rollup-list .ru-debt { grid-area: debt; }
   .rollup-list .ru-open { grid-area: open; } .rollup-list .ru-mem { grid-area: mem; } .rollup-list .ru-ny { grid-area: ny; }
   .rollup-list .ru-lw { grid-area: lw; justify-self: end; } .rollup-list .ru-more { grid-area: more; }
   .rollup-list .ru-who { display: none; }  /* the doer dropped; the age stays */
   .rollup-list .ru-debt:empty, .rollup-list .ru-open:empty { display: none; }
-  .rollup-list .ru-legend { display: block; padding: 6px 14px; } .rollup-list .ru-legend td { display: block; border: 0; padding: 0; }
+  .rollup-list .ru-legend { display: block; padding: 6px 14px; } .rollup-list .ru-legend td { display: block; padding: 0; }
   .rollup-list .ru-menu { right: 8px; }
 }
 .bseg.phase { border-radius: 2px; }
@@ -1493,6 +1515,7 @@ details.qdots { display: inline-block; }
 .qmail .cardline > summary { cursor: pointer; list-style: none; flex-wrap: nowrap; min-width: 0; }
 .qmail .cardline > summary::-webkit-details-marker { display: none; }
 .qmail .cardline > summary .subj { font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 720px) { .qmail .cardline > summary { flex-wrap: wrap; } .qmail .cardline > summary .subj { order: 1; flex: 1 1 100%; } }  /* a Read item's line on a line of its own, under who and when */
 .qmail .cardline[open] > summary { border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 4px; }
 .qmail .sentence { font-weight: 600; }
 .qmail ul.leads { margin: 2px 0; padding-left: 2ch; }
@@ -1582,19 +1605,35 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .qring { outline: 2px solid var(--needs-fg); outline-offset: 2px; border-radius: 4px; }
 .qother { display: flex; gap: 10px; align-items: baseline; padding: 8px 14px 8px 17px; border-top: 1px solid var(--line); font-size: var(--t-small); }
 @media (max-width: 720px) {
-  .qhead { grid-template-columns: 1em 1.6em minmax(0, 1fr); column-gap: 6px; }
-  .qcards.multi .qhead { grid-template-columns: 1em 4.5em minmax(0, 1fr); }
+  /* a card's head is one wrapping row at the card's padding: the grip, the place, the moves, the id and the priority;
+     then its title across the card, its controls and words, its notes and items (§4.5 *Widths*, TD-3168). The columns'
+     boxes are let go (`display: contents`), so nothing under the first line stands in a column of it */
+  .qhead { display: flex; flex-wrap: wrap; gap: 2px 6px; padding: 9px 14px; }
+  .qhead > .qmain, .qhead > .qmain > .qright { display: contents; }
+  .qhead > .qmain > * { order: 7; }
+  .qhead > .qmain > .qright > *, .qwait > :not(.qn) { order: 5; }
+  .qhead > .qmain > .qright > * { font-size: var(--t-small); }
+  .qhead > .qmain > .qright > .qmoves { order: 1; }
+  .qhead > .qmain > .qid { order: 2; white-space: normal; overflow-wrap: anywhere; min-width: 0; flex: 0 1 auto; }
+  .qhead > .qmain > .qpri { order: 3; } .qhead > .qmain > .qtitle { order: 4; }
+  .qhead > .qmain > .qheldw { order: 6; }  /* after the controls, since its room is kept while it is not drawn */
+  .qhead > :is(.qgrip, .qplace):empty, .cardpage .qgrip { display: none; }
   .qplace { font-size: calc(var(--t-body) * 1.4); }
-  .qwaits .qhead, .qwaits.multi .qhead { grid-template-columns: 1.4em 6em minmax(0, 1fr); }
+  .qmoves { gap: 0; }
+  .qpn { flex-direction: row; align-items: baseline; gap: 4px; }
+  .qplace:is(.multi, .qwait) { display: contents; } .qwait > .qn { line-height: 1; } .qwouldbe { text-align: left; }
+  .qpn:only-child .qprepo, .qwait > .qprepo:nth-last-child(2):nth-child(2) { display: none; }  /* the id beside it names the repo */
   .qtitle { flex: 1 1 0; min-width: 8em; }
   /* a card's title under its id, the card's full width, never squeezed beside it (§4.5 screen 12 *The Queue's
      words: On a phone*, TD-1809) */
-  .qhead .qtitle { flex: 1 1 100%; min-width: 0; }
+  .qhead .qtitle, .qdhead .qtitle { flex: 1 1 100%; min-width: 0; }
+  .qage { min-width: 0; } .qdbody { padding-left: 14px; }
   .qright { margin-left: 0; justify-content: flex-start; flex-basis: 100%; }
   .qbuilds, .qnote { padding-left: 0; }
   /* a card's items take the card's width, as the notes do: no desktop indent under the number (TD-985) */
-  .qsech, .qmail, .qrows > .qsec .qsech, .qrows > .qsec .qmail, .qread > summary.qsech,
-  .qread .qsec .qsech, .qread .qsec .qmail { padding-left: 0; }
+  .qsech, .qmail, .qread .qsec .qsech, .qread .qsec .qmail { padding-left: 0; }
+  .qrows > .qsec, .qrows > .qread { padding-inline: 14px; }
+  .qrows > .qsec .qsech, .qrows > .qsec .qmail, .qread > summary.qsech { padding-left: 0; }
   /* the top section at phone width (TD-1293, TD-1311): the control line wraps — the heading and the chips, no
      divider, *no team* and its repos as one unit, then the switch, then find across the width; the rule and the
      summary line follow */
@@ -1602,8 +1641,8 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
   .qfind { flex-basis: 100%; }
   .qfind input { width: 100%; min-width: 0; box-sizing: border-box; }
   .qtdiv { display: none; }
-  .qrow { padding-left: calc(2.6em + var(--qd, 1) * 1ch); }
-  .qrail { left: calc(2.6em + var(--ql, 1) * 1ch - .6ch); }
+  .qrow { padding-left: calc(14px + var(--qd, 1) * 1ch); }
+  .qrail { left: calc(14px + var(--ql, 1) * 1ch - .6ch); }
 }
 
 /* the Spend page (design §4.5 screen 13, §4.5a *Spend page*; TD-832): one centred column, the picks a row of
@@ -1661,7 +1700,21 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 @media (max-width: 720px) {
   .spendpage .spbar .sptotal { display: none; }
   .spendpage .spbars { gap: 1px; }
-  .spendpage .spfold { display: none; }
+  /* a date under every fifth bar and the picked one, over its neighbours' room, since a bar is narrower than a date */
+  .spendpage .spbar .splabel { display: flex; justify-content: center; overflow: visible; visibility: hidden; }
+  .spendpage .spbar.tick .splabel { visibility: visible; }
+  /* a table's row is its name and figure, then its other cells, then the folded ones, each with its column's word */
+  .spendpage .sptable thead { display: none; }
+  .spendpage .sptable :is(table, tbody) { display: block; }
+  .spendpage .sptable tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 8px 14px; border-bottom: 1px solid var(--line2); }
+  .spendpage .sptable tr:last-child { border-bottom: 0; } .spendpage .spsubtotal { background: var(--hover); }
+  .spendpage .sptable td { padding: 0; border: 0; order: 2; min-width: 0; overflow-wrap: anywhere; } .spendpage .sptable td:empty { display: none; }
+  .spendpage .sptable td:first-child { order: 0; flex: 1 1 calc(100% - 9em); }
+  .spendpage .sptable .spfig { order: 1; flex: 0 1 auto; margin-left: auto; white-space: normal; }
+  .spendpage .spentries td:nth-child(2) { flex: 1 0 100%; }
+  .spendpage .sptable tr::after { content: ""; order: 2; flex: 1 0 100%; }
+  .spendpage .sptable .spfold { order: 3; color: var(--muted); }
+  .spendpage .sptable td[data-l]::before { content: attr(data-l) " "; color: var(--muted); font-family: "IBM Plex Sans", sans-serif; font-weight: 400; }
   .spendpage .spnav { margin-left: 0; }
   .spendpage .splegend .spright { margin-left: 0; }
   .spendpage .shrole { grid-template-columns: 1fr auto; }
@@ -1712,6 +1765,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* A card's page (design §4.5 screen 12 *The card's page*, §4.5a *Card page*; TD-1762): its line, then the one card;
    the Queue's own move controls are not drawn here */
 .cardpage .cardline { align-items: baseline; margin: 4px 0 2px; }
+@media (max-width: 720px) { .cardpage .cardline { flex-wrap: wrap; } .cardpage .cardline > .grow { display: none; } }
 .cardpage .cardback { font-weight: 600; }
 .cardpage .cardlive { color: var(--working-fg); }
 .cardpage .qmoves { display: none; }
@@ -2283,6 +2337,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 
   .rollup-list :is(.ru-go, .ru-dots-btn) { min-height: 40px; }
   .rail .railline { align-items: center; }
+  .mrow .mwho .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }  /* a box of its own here, so it cuts itself */
 
   /* presses drawn small: the margins are the room the `::after` covers, so no two overlap */
   :is(.imark, .helpmark, button.badge, a.badge, .pill[data-act], button.pill, button.unseen-n, .ru-c, .boardkey):where(:not(.topbar *, .setarea *)) { position: relative; overflow: visible; }

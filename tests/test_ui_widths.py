@@ -144,3 +144,48 @@ def test_a_script_that_turns_a_control_off_writes_its_reason():
         assert js.count(f'AO.offWhy($("{"#" if name == "base.html" else "."}{box}"') == 1, box
         page = (TEMPLATES / name).read_text("utf-8")
         assert re.search(rf'<span class="offwhy[^>]*{box}[^>]* hidden></span>', page), box
+
+
+# ---- the pages outside the settings area (TD-3168) ----
+
+
+def _blocks(query: str) -> str:
+    """Every rule under this query, the blocks together."""
+    out = []
+    for part in STYLE.split("\n@media " + query + " {")[1:]:
+        line, _, rest = part.partition("\n")
+        out.append(line if line.strip() else rest.split("\n}", 1)[0])
+    assert out, query
+    return "\n".join(out)
+
+
+def test_the_rollups_names_give_way_and_its_bar_takes_the_rest():
+    """§4.5a *Sessions: rollup*, *In the middle*: one grid whose columns each row shares; a name is cut, never its
+    column's floor, and the debt bar is 140 px at least (160 with its cell's padding)."""
+    desk = _rule(".rollup-list", _blocks("(min-width: 721px)"))
+    middle_block = _blocks("(min-width: 721px) and (max-width: 1100px)")
+    middle = _rule(".rollup-list", middle_block)
+    for columns in (desk, middle):
+        assert "minmax(160px, 1fr)" in columns
+        names = re.search(r"grid-template-columns: minmax\((\d+)px, max-content\)", columns)
+        assert names and int(names[1]) <= 240
+    assert "text-overflow: ellipsis" in _rule(".rollup-list :is(.ru-rp, .ru-tm, .ru-who)")
+    assert "grid-template-columns: subgrid" in _rule(
+        ".rollup-list :is(thead, tbody, tr)", _blocks("(min-width: 721px)")
+    )
+    assert "flex-direction: column" in _rule(".rollup-list .ru-go", middle_block)
+    assert "display: none" in _rule(".rollup-list .ru-who", middle_block)
+    assert "flex-wrap: wrap" in _rule(".rollup-list .ru-blocks")
+
+
+def test_the_new_session_form_is_one_column_on_a_phone():
+    assert ".grid2 { grid-template-columns: minmax(0, 1fr); }" in _blocks("(max-width: 720px)")
+    assert 'class="grid2"' in (TEMPLATES / "new.html").read_text(encoding="utf-8")
+
+
+def test_spends_folded_cells_are_drawn_on_a_phone_and_a_date_only_where_one_fits():
+    phone = _blocks("(max-width: 720px)")
+    assert "order: 3" in _rule(".spendpage .sptable .spfold", phone)
+    assert not re.search(r"\.spfold[^{]*\{[^}]*display: none", STYLE)
+    assert "visibility: hidden" in _rule(".spendpage .spbar .splabel", phone)
+    assert "visibility: visible" in _rule(".spendpage .spbar.tick .splabel", phone)

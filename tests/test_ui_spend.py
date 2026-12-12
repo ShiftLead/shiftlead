@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from sessionorc import seats
 from sessionorc.client import AgentError
-from shiftlead.ui.spend import money, period_label, spend_picks, spend_query, spend_view
+from shiftlead.ui.spend import _chart, money, period_label, spend_picks, spend_query, spend_view
 
 pytestmark = pytest.mark.unit
 
@@ -168,6 +168,46 @@ def test_the_chart_stacks_by_team_outlines_the_picked_bar_and_dashes_the_bars_be
     assert len(week) == 12 and "partial: the ledger begins 2026-10-16" in week[-1]["title"]
 
 
+def test_a_phone_dates_every_fifth_bar_from_the_newest_and_the_picked_one():
+    """TD-3168 (design §4.5 *Widths*, screen 13 *Narrow*): the bars a phone draws a date under are every fifth from
+    the newest and the picked one, a fifth beside the picked one leaving its own out; every bar stays a link."""
+
+    def ticks(picked: int) -> list[int]:
+        at = [f"2026-09-{d:02}" for d in range(1, 31)]
+        got = {"begins": "2026-09-01", "at": at[picked], "series": [{"at": d, "figure": 1.0} for d in at]}
+        bars = _chart(got, {"window": "day", "team": "", "at": at[picked]}, "", date(2026, 9, 30))["bars"]
+        return [i for i, b in enumerate(bars) if b["tick"]]
+
+    assert ticks(29) == [4, 9, 14, 19, 24, 29]
+    assert ticks(15) == [4, 9, 15, 19, 24, 29]  # beside the fourteenth, whose date it would touch
+    assert ticks(17) == [4, 9, 14, 17, 19, 24, 29]
+
+
+def test_a_phones_folded_cells_carry_their_columns_word(tmp_path, monkeypatch):
+    """TD-3168: a phone draws a table's row as lines with no headings, so each cell a heading explained names it."""
+    for url in ("/spend", "/spend?team=ao-grind"):
+        html = client(monkeypatch, tmp_path, fake()).get(url).text
+        for table in re.findall(r"<thead>.*?</tbody>", html, re.S):
+            heads = [re.sub(r"\s+", " ", h) for h in re.findall(r"<th(?: [^>]*)?>(.*?)</th>", table)]
+            rows = [r for r in table.split("<tr")[2:] if "colspan" not in r]
+            assert rows
+            for r in rows:
+                cells = re.findall(r"<td([^>]*)>", r)
+                assert len(cells) == len(heads)
+                for head, attrs in zip(heads, cells, strict=True):
+                    said = re.search(r'data-l="([^"]*)"', attrs)
+                    if said:
+                        assert said[1] == head
+                    else:
+                        assert "spfold" not in attrs and head.split()[-1] in (
+                            "team",
+                            "session",
+                            "seat",
+                            "role",
+                            "figure",
+                        )
+
+
 def test_a_team_draws_its_line_by_seat_with_a_role_subtotal_and_its_finished_entries():
     picks = spend_picks({"team": "ao-grind"})
     titles = {"TD-813": "The page's send lands once"}
@@ -259,7 +299,7 @@ def _tables(html: str) -> dict[str, object]:
             head,
             [[re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)] for r in rows],
         )
-        out[m[1] + " titles"] = re.findall(r'<td class="spfold mono" title="([^"]+)">', m[2])
+        out[m[1] + " titles"] = re.findall(r'<td class="spfold mono" title="([^"]+)" data-l="tokens">', m[2])
     return out
 
 
@@ -300,7 +340,7 @@ def test_the_page_draws_the_reading_and_a_pick_re_reads_its_body(tmp_path, monke
     assert "By team" in html and "Top sessions" in html and "Over time" in html
     assert "≈ API-equivalent at your weights" in html and 'id="usagechip" href="/spend"' in html
     assert re.search(r'<a href="/spend\?window=week" data-spend aria-pressed="false">Week</a>', html)
-    assert 'class="spbar picked"' in html and 'class="spbar before"' in html
+    assert re.search(r'class="spbar picked( tick)?"', html) and re.search(r'class="spbar before( tick)?"', html)
     calls.clear()
     part = c.get("/spend?team=ao-grind&window=week&part=1").text
     assert calls[0] == {"window": "week", "team": "ao-grind"} and calls[1] == {"window": "week"}  # the chips' teams
