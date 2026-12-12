@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, identity, paths, seams, teamstore, work, yamltext
+from sessionorc import hosts, identity, paths, seams, teamstore, work, workorders, yamltext
 from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
@@ -1082,14 +1082,56 @@ def sweep_card(
     }
 
 
+# the Director card's **review** picks, each with what the person sees (§4.9b *How the person sees the acts*, TD-1936)
+REVIEW_MEANS = {
+    "none": "each act under Read on its card",
+    "digest": "also once a day, a digest in your Inbox",
+    "each": "every act needs your Seen",
+}
+
+
+def _paths_text(v: Any) -> str:
+    """`director.merge_paths` as the card's field holds it: empty for `docs`, else the globs space-separated."""
+    if v in (None, settings_mod.MERGE_PATHS_DOCS) or not isinstance(v, list):
+        return ""
+    return " ".join(str(g) for g in v)
+
+
+def director_grants(readings: Any, seat: str | None) -> list[dict[str, Any]]:
+    """Under the Director card's *decide* tick, read-only (§4.5a *Settings page: Director card*, §4.9b *Acting by
+    delegation*, *`decide`*, TD-3131): each registered repo whose board's `Delegates:` line grants the director seat,
+    by the name `ao status` lists it under (`seat`, case-folded), each `{repo, grants: [{person, scopes}]}`, repos by
+    name; none with no seat. A faulty line grants nothing, so it is not listed (`workorders.delegates`)."""
+    out: list[dict[str, Any]] = []
+    rows = [r for r in (readings.values() if isinstance(readings, Mapping) else ()) if isinstance(r, Mapping)]
+    for r in sorted(rows, key=lambda r: str(r.get("name") or Path(str(r.get("root") or "")).name)):
+        got = r.get("boards") if isinstance(r.get("boards"), Mapping) else {}
+        grants = [
+            g
+            for b in (got.get("boards") or () if "error" not in got else ())
+            if isinstance(b, Mapping)
+            for g in workorders.grants_of(b, seat)
+        ]
+        if grants:
+            out.append({"repo": str(r.get("name") or Path(str(r.get("root") or "")).name), "grants": grants})
+    return out
+
+
 def director_card(
-    defined: bool, reading: Any, checkouts: list[str], names: Mapping[str, str] | None = None
+    defined: bool,
+    reading: Any,
+    checkouts: list[str],
+    names: Mapping[str, str] | None = None,
+    grants: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The **Director** card (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*;
     TD-662), drawn only where `org.yml` defines `director:` (`defined`): the org's **level** (each of the three with
     its one-line meaning), each registered repo's pick (*as the org* or a level), **groom every** (`7d` when empty), the
     **work** toggle and **watch every** (`1h` when empty; §4.9b *The director works for the person*, TD-1934), the
-    **delegate** tick *direct* and **Brief me** while work is on (§4.9b *Acting by delegation*, *Brief me*, TD-1938),
+    **delegate** ticks *merge*, with its **merge paths** (*docs* when empty), *direct*, and *decide*, with under it,
+    read-only, the boards that grant the director seat (`grants`, `director_grants`'; TD-3131), **review** with the
+    digest's time, and **Brief me** while work is on (§4.9b *Acting by delegation*, *How the person sees the acts*,
+    *Brief me*, TD-1936, TD-1938),
     and under them, display only, the layers in the order the director reads them (`prefs.listing`), each with its
     file. Each repo is named as the repo readings name it (`names`, `{name: root}`, `queue.repo_roots`'), else by its
     directory's last component — the name its override is kept under and the director's reads look it up by (TD-1509).
@@ -1112,9 +1154,18 @@ def director_card(
         "work": d.get("work") == "on",
         "watch": "" if d.get("watch") in (None, settings_mod.WATCH_EVERY) else str(d["watch"]),
         "watch_default": settings_mod.WATCH_EVERY,
-        # delegate (§4.9b *Acting by delegation*): the *direct* tick (TD-1938), the rest kept as the file has it
-        "direct": "direct" in list(d.get("delegate") or []),
-        "delegate_kept": [x for x in list(d.get("delegate") or []) if x != "direct"],
+        # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*, TD-1936, TD-1938): the merge
+        # tick and its paths (empty: docs), the direct tick, and how the acts are shown
+        "merge": "merge" in (d.get("delegate") or ()),
+        "direct": "direct" in (d.get("delegate") or ()),
+        # the decide tick and, read-only under it, the boards whose Delegates: line grants the seat (TD-3131)
+        "decide": "decide" in (d.get("delegate") or ()),
+        "grants": list(grants or []),
+        "merge_paths": _paths_text(d.get("merge_paths")),
+        "review": str(d.get("review") or settings_mod.REVIEWS[0]),
+        "reviews": [{"name": n, "means": REVIEW_MEANS[n]} for n in settings_mod.REVIEWS],
+        "digest_at": "" if d.get("digest_at") in (None, settings_mod.DIGEST_AT) else str(d["digest_at"]),
+        "digest_default": settings_mod.DIGEST_AT,
         "repos": [{"name": n, "level": str(over.get(n) or "")} for n in named],
         "layers": [layer.as_dict() for layer in prefs.listing(checkouts)],
     }

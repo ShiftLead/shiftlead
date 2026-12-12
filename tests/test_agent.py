@@ -2713,3 +2713,18 @@ async def test_a_session_started_without_a_name_exports_the_one_it_was_given(age
             await asyncio.sleep(0.1)
         assert s["name"] and out.read_text().strip() == s["name"]
         await c.call("kill", id=s["id"])
+
+
+async def test_a_wait_of_0_holds_the_record_no_longer_than_the_hook(agent, hookstub, tmp_path):
+    """TD-2721, design §4.2a: a wait of 0 was read as none given, holding the record's prompt to a 600-second
+    deadline after the tool's own dialog had taken it; now record and hook share the one deadline, at once."""
+    async with LocalClient() as c:
+        s = await c.call("create", name="t", dir=str(tmp_path), adapter=hookstub.name)
+        sid = s["id"]
+        t0 = time.monotonic()
+        res = await asyncio.wait_for(
+            c.call("hook", session=sid, kind="permission", text="Edit: x", tool_use_id="tu0", wait_seconds=0), 5
+        )
+        assert res is None and time.monotonic() - t0 < 5
+        st = await c.call("get", id=sid)
+        assert st["state"] == "needs-you" and st["pending"]["kind"] == "question", "fell through to the dialog"

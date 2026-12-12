@@ -221,8 +221,8 @@ def test_the_plain_port_refuses_each_proxy_header(home):
         assert "tailscale serve --https=443 off" in r.text and "127.0.0.1:8766" in r.text
 
 
-def test_the_interim_serve_gets_the_route_port_page_not_a_421(home):
-    """§4.5b *Until the route port exists*: a `tailscale serve` aimed at 8765 sends its identity and a
+def test_a_serve_on_the_plain_port_gets_the_route_port_page_not_a_421(home):
+    """§4.5b *The plain port refuses what a proxy sends*: a `tailscale serve` aimed at 8765 sends its identity and a
     `*.ts.net` Host; the proxy refusal is judged first, so the phone reads the steps that move it."""
     r = _plain().get("/", headers={"host": "home.tail1234.ts.net", **ID})
     assert r.status_code == 403 and "route port" in r.text

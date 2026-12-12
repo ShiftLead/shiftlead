@@ -1,6 +1,6 @@
 ---
 name: shiftlead-td-grind-mechanics
-description: "Gotchas for scripted ledger edits, PR comments and merging in ShiftLead (post comments from a file, a review comment after the merge never counts, kill by pid); the ledger habits point at cadence §2.5, §2.8, §2.12, §4.8"
+description: "Gotchas for scripted ledger edits, PR comments and merging in ShiftLead (the gate is the precheck, not CI; post comments from a file, a review comment after the merge never counts, kill by pid); the ledger habits point at cadence §2.5, §2.8, §2.12, §4.8"
 metadata: 
   node_type: memory
   type: project
@@ -12,10 +12,10 @@ Learned running the 2026-09-09/10 unattended TD grind in agentorc (session tdgri
 
 - A scripted ledger edit parses through `ledger.py` or ledgerboard, never a hand regex on
   `## TD-NNN:` — the template comment is itself headed `## TD-001` (cadence §2.12, TD-137).
-- A merge (cadence step 5's line) is silently refused while CI is still pending (`mergeStateStatus`
-  UNSTABLE); `gh pr view N --json state` then still says OPEN. Poll
-  `gh pr view N --json statusCheckRollup` for `SUCCESS` first. `gh pr checks` output has a
-  space in the check name, so `awk '{print $2}'` is wrong.
+- A PR of this repo gets no CI run: `.github/workflows/ci.yml` runs only on a fork's PR or by hand,
+  and is not a required check. The merge gate reads the `cadence/precheck` status, which you record
+  yourself with `agent-cadence run precheck.py --pr N` (minutes; run it in the background) once the
+  PR is open (AGENTS.md); a stage's session never merges (the home does). Never wait on a CI run.
 - An entry's conflict: take main's copy and run the `ledger.py` command again on it; the rebase right before the merge: cadence §2.5.
 - The archive's label is cadence §2.8's and the review comment's shape is §4.9's; run
   `tests/test_ledger.py` before pushing even a doc-only ledger PR.

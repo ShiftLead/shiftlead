@@ -227,15 +227,16 @@ def person_fyi_kept(e: MailEntry) -> bool:
     that retention counts from a time of its own (`kept_since`) — a closed question keeps its 12 hours and is
     deleted, never archived. A note the page draws under an open question is kept too: a director's `recommend`
     (`shows`, TD-1934) until its question closes and closes it; a director's `watch` until it closes (§4.9b *What
-    closes them*), since its Read, its `done`, the one-open-copy check and the outbox copy look for it here; the act
-    record awaiting **Seen** and its digest once TD-1936 builds their marks. A director's `fyi` is not kept."""
+    closes them*), since its Read, its `done`, the one-open-copy check and the outbox copy look for it here; and the
+    director's act record, awaiting its Dismiss or **Seen** or its seven days, and its digest, awaiting **Dismiss
+    all** (TD-1936). A director's `fyi` is not kept."""
     o = e.outcome or {}
     return (
         e.open
         or e.owes_for(session_inbox=False)
         or (o.get("state") == "blocked" and not o.get("replied"))
         or kept_since(e, inbox=True) is not None
-        or (e.shows in ("recommend", "watch") and not e.closed_reason)
+        or (e.shows in ("recommend", "watch", "act", "digest") and not e.closed_reason)
     )
 
 
@@ -3407,12 +3408,16 @@ class MailMixin:
                         boards[e.id] = name if root else ""
                     if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
                         live.add(e.id)
+                review = settings_mod.director(settings_mod.load())["review"]
                 return {
                     "id": PERSON,
                     "entries": [
                         {
                             **mail.read_answers(e.to_dict()),  # labels and consequences (§4.10, TD-913)
                             "from_role": mail.from_role(self._graph(), PERSON, e.from_, controllers=self._ctl),
+                            # the director's act record drawn as `director.review` says, read at this draw (§4.9b *How
+                            # the person sees the acts*, TD-1936)
+                            **({"review": review} if e.shows == "act" else {}),
                             # a question a reply to which fills its seat — on a handed entry's thread
                             # (TD-218) or a seat's own (TD-1051): the Reply composer's line is `refill`
                             "on_handed": e.open

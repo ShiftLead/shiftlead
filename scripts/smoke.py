@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """This repo's smoke (design §6 *The smoke*, *This repo's smoke*; TD-812): once a promote's `check` reads
-the new commit live, load every page and read `ao` against the live copy, so a build that breaks on the
-person's real state is put back within minutes. `.shiftlead.yml`'s `smoke:` runs it in the tree, under
-the live venv's interpreter.
+the new commit live, load five pages (`PAGES`: Sessions, Inbox, Queue, one Repo page, Settings) and read `ao`
+against the live copy, so a build that breaks on the person's real state is put back within minutes.
+`.shiftlead.yml`'s `smoke:` runs it in the tree, under the live venv's interpreter.
 
 It presses nothing and changes nothing: GETs and reads only. It loads no Focus — opening one is the
 person's *seen* (§4.2) and its attach sizes the pane (§4.6) — and never runs `ao inbox`, which marks

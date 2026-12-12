@@ -565,6 +565,31 @@ async def test_a_join_that_empties_an_account_moves_its_reserve(agent, tmp_path)
     assert files == ["settings.yml"]
 
 
+async def test_a_logins_write_waits_its_turn_on_the_committer_s_lock(monkeypatch):
+    """TD-2790, design §4.2b: `_login_write` makes its `logins:` commit under the home's one committer's lock, so a
+    reserve's detached `settings:` commit never meets it on git's index lock (TD-2471). The two-commit test above
+    fails only when that race happens to occur; this one fails on every run if the lock is dropped: while the lock is
+    held the write does not begin, and the edit runs only with the lock taken."""
+    import asyncio
+
+    from sessionorc import agent as agent_mod
+
+    ag = agent_mod.HostAgent.__new__(agent_mod.HostAgent)
+    ag._defs_lock = asyncio.Lock()
+    ag._tools_gen, ag._tools_kept = 0, {"tools": []}
+    held = []
+    monkeypatch.setattr(logins, "update", lambda edit: held.append(ag._defs_lock.locked()) or "a change")
+
+    async with ag._defs_lock:  # a `settings:` commit in hand
+        write = asyncio.create_task(ag._login_write(lambda d: "a change"))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        assert held == [] and not write.done()  # it waits for the lock
+    assert await write == {"change": "a change"}
+    assert held == [True]  # the edit and its commit ran under the lock
+    assert ag._tools_gen == 1 and ag._tools_kept is None
+
+
 @pytest.mark.integration
 async def test_a_reserve_moves_commit_line_tells_the_account_left_by_its_label(agent):
     """TD-2465, the read at 3cd4b927: the account a join empties loses its `logins.yml` entry with the join, so the

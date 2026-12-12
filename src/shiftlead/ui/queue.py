@@ -49,7 +49,7 @@ from sessionorc.queue import refs as _refs
 from shiftlead import review as review_mod
 from shiftlead.org import DIRECTOR_TRIGGER
 
-from .common import _age, _instant, close_state, editor_file_link, promote_reading
+from .common import _age, _instant, card_path, close_state, editor_file_link, promote_reading
 
 # Recently completed's window picker (§4.5 screen 12, §4.5a *Queue page, Recently completed*): its
 # words, in order, and how far back each reaches; *day* is drawn first (26–69 entries close in a day)
@@ -343,8 +343,15 @@ def _item_home(
 
 
 # the director's notes to the person that draw on a card under **Read** (§4.9b *What it tells the person is a Queue
-# item*, §4.5 screen 6, TD-1934); `act` and `digest` are the host agent's (TD-1936)
-DIRECTOR_SHOWS = ("fyi", "watch", "recommend")
+# item*, §4.5 screen 6, TD-1934); `act` and `digest` are the host agent's (TD-1936): an act record under **Read** but
+# under `director.review: each`, a digest in the Inbox under *Needs you*
+DIRECTOR_SHOWS = ("fyi", "watch", "recommend", "act", "digest")
+
+
+def director_needs(e: Mapping[str, Any]) -> bool:
+    """A director note that needs the person (§4.9b *How the person sees the acts*, TD-1936): the digest, and an act
+    record under `director.review: each` (its `review`, stamped at the read), each under *Needs you*, counted."""
+    return e.get("shows") == "digest" or (e.get("shows") == "act" and e.get("review") == "each")
 
 
 def director_item(e: Mapping[str, Any]) -> bool:
@@ -384,6 +391,41 @@ def director_home(
     else:
         return inbox
     return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "about", "ref": ref}}
+
+
+_MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+
+
+def digest_acts(sections: Mapping[str, list[dict[str, Any]]]) -> None:
+    """Each act a director's digest lists (§4.9b *How the person sees the acts*, §4.5a *Inbox row: the director's
+    digest*, TD-1936), over the homed rows, in place: a digest row gains `digest_acts`, `[{id, ref, text, href}]` in
+    its `acts` order — `text` the act's first line, `href` the act's card where it is drawn on one, else its PR's
+    address from the act's own words — and `dismiss_all`, its own id and every listed act's, which its **Dismiss all**
+    sends to `inbox_dismiss`. An act no longer held is left out of both."""
+    acts = {str(e["id"]): e for got in sections.values() for e in got if e.get("shows") == "act" and e.get("id")}
+    for got in sections.values():
+        for e in got:
+            if e.get("shows") != "digest":
+                continue
+            listed = []
+            for aid in e.get("acts") or ():
+                a = acts.get(str(aid))
+                if a is None:
+                    continue
+                text = str(a.get("text") or "")
+                link = _MD_LINK.search(text)
+                ref = (a.get("abouts") or [a.get("about") or ""])[0]
+                href = card_path(a["on_card"]) if a.get("home") == "queue" and a.get("on_card") else None
+                listed.append(
+                    {
+                        "id": str(aid),
+                        "ref": str(ref or (link[1] if link else "")),
+                        "text": (text.splitlines() or [""])[0],
+                        "href": href or (link[2] if link else ""),
+                    }
+                )
+            e["digest_acts"] = listed
+            e["dismiss_all"] = [str(e["id"]), *(x["id"] for x in listed)]
 
 
 def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
@@ -879,8 +921,10 @@ def want_of(e: Mapping[str, Any], sec: str) -> str:
     its answer), a gated `Owner: paul` entry, a red PR nobody holds, and what else needs the person (a blocked
     outcome); `read` — what is answered, waits on others or is for reading. A fourth, `with_you` — the person's
     entry their own session holds, no want (TD-1281) — is `attach`'s, read from the card, never from the row."""
+    if director_needs(e):
+        return "do"  # the digest, and an act record under `review: each`, with its Seen (§4.9b, TD-1936)
     if sec in READ_LINES or e.get("shows") in DIRECTOR_SHOWS:
-        return "read"  # a director's report, wait or recommendation is never counted (§4.9b, TD-1934)
+        return "read"  # a director's report, wait, recommendation or act record is never counted (§4.9b, TD-1934)
     out = e.get("outcome")
     if isinstance(out, Mapping) and out.get("state") == "blocked":
         # a blocked outcome rides on the ask or steer it settles, yet is never a decision (§4.10 *Outcomes*, TD-1695)

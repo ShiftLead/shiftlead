@@ -36,7 +36,7 @@ def test_delegate_is_empty_by_default_and_direct_needs_work():
     assert not settings_mod.director_directs({"director": {"work": "off", "delegate": ["direct"]}})
     assert not settings_mod.director_directs({"director": {"work": "on", "delegate": ["merge"]}})
     with pytest.raises(ValueError, match="director.delegate is a list of merge, direct"):
-        settings_mod.parse_director({"delegate": ["decide"]})
+        settings_mod.parse_director({"delegate": ["approve"]})
 
 
 def _ask(at: datetime, about: str = ABOUT, frm: str = "d1") -> MailEntry:
@@ -110,9 +110,9 @@ def test_the_director_cards_delegate_and_brief_me():
     )  # fmt: skip
     assert "`ao director brief`" in row and "drawn only while **work** is on" in row
     card = director_card(True, {"level": "conservative", "work": "on", "delegate": ["merge", "direct"]}, [])
-    assert (card["direct"], card["delegate_kept"]) == (True, ["merge"])
+    assert (card["direct"], card["merge"]) == (True, True)
     off = director_card(True, {"level": "conservative"}, [])
-    assert (off["work"], off["direct"], off["delegate_kept"]) == (False, False, [])
+    assert (off["work"], off["direct"], off["merge"]) == (False, False, False)
 
 
 def test_the_settings_template_draws_brief_me_only_while_work_is_on():

@@ -4,21 +4,20 @@
      Format:  - [Title](file.md) — one-line hook
      Group under ## headers by topic as the list grows. -->
 - [Unattended workers run inside ShiftLead](unattended-workers-run-inside-shiftlead.md) — launch one by hand with `ao new --unattended --role grinder --lane TD-n`, roles' files in docs/briefs/
-- [TD-grind mechanics in ShiftLead](shiftlead-td-grind-mechanics.md) — post comments from a file; a review comment after the merge never counts; kill by pid; the ledger habits are cadence §2.5, §2.8, §2.12
+- [TD-grind mechanics in ShiftLead](shiftlead-td-grind-mechanics.md) — the merge gate is the precheck, not CI; post comments from a file; a review comment after the merge never counts; kill by pid; the ledger habits are cadence §2.5, §2.8, §2.12
 - [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsubmitted prompt; check `capture-pane -e`
 - [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions' (cadence §3.7); tool wiring in adapters
 - [No VS Code windows for agent worktrees](no-vscode-windows-for-agent-worktrees.md) — cadence §1.1: open_worktree.sh is for the person; git worktree add for a session's own
-- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — round counts are cadence §4.8 (Fable and Sonnet iterate until they agree); a mechanism that keeps failing rounds: ask if it is needed
-- [Alternate review rounds](alternate-review-rounds.md) — cadence §4.8: Sonnet, fix, Fable, fix; never both at once on the same text (Paul, 2026-10-19)
+- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — round counts are cadence §4.8 outside a flow, the flow's review stages under one (design §4.9c); a mechanism that keeps failing rounds: ask if it is needed
+- [Alternate review rounds](alternate-review-rounds.md) — under a flow its review stages read, no order by round (design §4.9c); outside one, cadence §4.8: Sonnet, fix, Fable, fix (Paul, 2026-10-19)
 - [Agree the layout before model reviews](agree-the-layout-before-model-reviews.md) — in a UI round with Paul, no Sonnet/Fable rounds until he and the session agree on the mockups (2026-10-21)
 - [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home` fits a socket; nothing written to ~/.cache, /var/tmp or ~/ao-shots
-- [How a design round runs from a cloud session](cloud-design-round.md) — park on the board first, propose in chat, Sonnet rounds to READY, fact-check on the PR, one branch
+- [How a design round runs from a cloud session](cloud-design-round.md) — ask Paul for a board park first, propose in chat, Sonnet rounds to READY, builds listed for the reader to file, one branch
 - [Check open PRs before a design round](check-open-prs-before-a-design-round.md) — cadence §2.9 `forge.py in-flight`; a restarted run's own open design PRs too; reconcile, never design twice
 - [A park is a merged PR, not an open one](a-park-is-a-merged-pr.md) — cadence §3.6: a park holds once merged; §2.9: re-search the id's PRs in every state before the round
 - [Check in-flight work before a TD step](check-in-flight-before-a-td-step.md) — cadence §2.9 `forge.py in-flight`; conformance-read a held step; `ao msg` for leads, never a peer message
 - [Headless screenshots on kmaster](headless-screenshots-on-kmaster.md) — Playwright (`~/ao-shots/pwlib`, read) with Chromium; script and shots in `$SHIFTLEAD_SCRATCH/shots/`; read-only against the live UI
 - [Open the PR before writing its number](open-the-pr-before-writing-its-number.md) — cadence §2.8: a PR number is the forge's; `ao progress done --pr N` too
-- [pdm run fmt sweeps other sessions' files](pdm-run-fmt-sweeps-other-sessions-files.md) — it formats the whole repo; `git add -A` after it steals a sibling's merged files into your PR
 - [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` lets bash run its backticks; use `--body-file`
 - [Dates are local, PR numbers are real](dates-and-pr-numbers-are-local-and-real.md) — `date` before a dated ledger edit (kmaster is local time); PR numbers: cadence §2.8
 - [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a stage's session never merges; a session with no stage merges a protected change only after the person's read or Go (interim, TD-2869), never after an ask (AGENTS.md)
@@ -28,11 +27,11 @@
 - [Scratch-worktree tests import the main checkout](scratch-worktree-tests-import-main-checkout.md) — run a branch's tests with `PYTHONPATH=$PWD/src` and the main venv
 - [Retarget a stacked PR with the API](retarget-a-stacked-pr-with-the-api.md) — `gh pr edit` (--base, --body-file) fails on projectCards; PATCH pulls/N, rebase --onto, delete the base last
 - [Ledger conflicts resolve by the helper](summary-table-conflicts-resolve-row-wise.md) — since TD-1195 the ledger is one file per entry; an entry's conflict: main's copy, then the `ledger.py` command again
-- [Designer run lessons 2026-09-25](designer-run-lessons-2026-09-25.md) — a steer, and a techlead reply with `--source`, is refused when the person inbox is full (board line / `Source:` first line instead); reviewer agents read refs (cadence §4.8); a build entry's id from `ao td reserve`
+- [Designer run lessons 2026-09-25](designer-run-lessons-2026-09-25.md) — a steer is refused when the person inbox's open questions are full, a `--source` reply when its FYIs are (board line / `Source:` first line instead); reviewer agents read refs (cadence §4.8); a build entry's id from `ao td reserve`
 - [An interactive UI/UX review makes the change visible](ui-review-screenshots.md) — significant UI changes reviewed with Paul always come with something to look at: screenshots, renderings or a design page (one per compared shape), kept under docs/mockups/reviews/ and sent into the chat
-- [Design help text is bound to help.py](design-help-text-is-bound-to-help-py.md) — a design PR never rewords §4.5a's help list; the wording goes in the build entry; run the doc-bound tests before pushing
+- [Design help text is bound to help.py](design-help-text-is-bound-to-help-py.md) — a design PR never rewords §4.5a's help list; the wording goes in the build entry; run `pdm run test-docs` before pushing
 - [Delete only your own branches, by name](delete-only-your-own-branches-by-name.md) — `git branch` is every session's; never loop a delete over it (2026-09-27 incident, refs/recovered)
-- [Designer run lessons 2026-09-28](designer-run-lessons-2026-09-28.md) — `ao msg`'s id is `.entry.id` and a warning is not a refusal; run test_ledger.py; a renumber's id from `ao td reserve`; the host agent never moves the person's checkout
+- [Designer run lessons 2026-09-28](designer-run-lessons-2026-09-28.md) — `ao msg`'s id is `.entry.id`, a warning is not a refusal, a duplicate ask or steer is withdrawn; run test_ledger.py; a renumber's id from `ao td reserve`; the host agent never moves the person's checkout
 - [Gate everything after a merge on its state](gate-everything-after-a-merge-on-its-state.md) — cadence §1.4: `MERGED` before deleting or reporting; a closed PR comes back by pushing the same sha and reopening
 - [The primer is a held path](primer-is-a-held-path.md) — docs/briefs/techlead-context.md is under docs/briefs/**; a design PR leaves it to the build entry's briefs slice, read on the build route
 - [ao msg: read the whole reply](ao-msg-options-before-recipients.md) — a send piped through `tail` hid a usage error (options-first is retired since TD-1001); read `delivered`
@@ -44,7 +43,7 @@
 - [Designer run lessons 2026-10-04](designer-run-lessons-2026-10-04.md) — a history line goes to its own entry's `docs/history/TD-<n>.md` (design-history.md is frozen); ids from `ao td reserve`; the tree stays put while a reviewer reads (cadence §4.8)
 - [Memory edits block auto promote](memory-edits-block-auto-promote.md) — a memory write lands in the main checkout; a changed tracked file holds the precheck on main, and so auto promote (the promote itself no longer reads the checkout); land it by PR
 - [Read the claim's reply](read-the-claims-reply.md) — `ao progress claim` can be refused; never send it to /dev/null, check your record before the first step (TD-152 pressed twice, 2026-10-05)
-- [Designer run lessons 2026-10-05](designer-run-lessons-2026-10-05.md) — a steer's first paragraph is warned past ~100 words (read the reply past the warning line); the manager is a seat on call, never mailed news; a fact-check by commit ref frees the worktree
+- [Designer run lessons 2026-10-05](designer-run-lessons-2026-10-05.md) — a steer's first paragraph is warned past ~100 words (read the reply as ao-msg-warning-precedes-json says); the manager is a seat on call, never mailed news; a fact-check by commit ref frees the worktree
 - [Unused weekly tokens are lost velocity](unused-weekly-tokens-are-lost-velocity.md) — the weekly window does not carry over; near the reset keep every session busy, never defer to "save" it
 - [Designer run lessons 2026-10-06](designer-run-lessons-2026-10-06.md) — a steer needs `--default`; a build number taken mid-PR: squash, rebase once, renumber in the one resolution
 - [ao msg's warning precedes its JSON](ao-msg-warning-precedes-json.md) — a jq parse error on the reply is not a failed send; strip the warning line, check `entry.id` or `ao inbox --sent` before resending
@@ -58,13 +57,14 @@
 - [Replace the span, not the lead](replace-the-span-not-the-lead.md) — an edit that swaps a section's lead sentence leaves its old items standing; replace from the lead to the next survivor, then grep for the old items (#2154, 2026-10-18)
 - [Walk an unregistered adapter](walk-an-unregistered-adapter.md) — conformance walk on an adapter with no entry point (Gemini before TD-785): a scratch `*.dist-info` on `PYTHONPATH`, nothing installed
 - [Prefer standard practice before custom design](prefer-standard-practice-before-custom-design.md) — find the tool's own check (git branch -d, worktree remove, reflog fork-point) before inventing one; TD-978 rounds 8–11 reinvented git cherry (2026-10-23)
-- [`!` commands run as this session](bang-commands-run-as-this-session.md) — person-only acts (`ao promote`, `clear`) are refused from a `!` line; `ao service install` sets `XDG_RUNTIME_DIR` itself since TD-2420
+- [`!` commands run as this session](bang-commands-run-as-this-session.md) — person-only acts (`ao promote`) are refused from a `!` line; `ao service install` sets `XDG_RUNTIME_DIR` itself since TD-2420
 - [Shiftlead is pinned: run agent-cadence's scripts](shiftlead-is-pinned-run-dev-cadence-scripts.md) — since #2391 no `scripts/ledger.py`/`check_cadence.py`/`precheck.py`; `agent-cadence run <script>`
 - [Precheck and merge in one command](precheck-and-merge-in-one-command.md) — the precheck takes minutes and main moves the ledger under it; precheck, gate and merge as one background command
 - [Show the unconstrained design pass](show-the-unconstrained-design-pass.md) — frontend-design on a mockup: render the skill's own pick beside the house-style refinement (TD-1203, 2026-10-28)
 - [Mockup from a static copy](mockup-from-a-static-copy.md) — edit a script-free copy of the live page in Playwright; prefix the mockup's classes, never nest links
 - [Work open asks before idle](work-open-asks-before-idle.md) — never end a turn on a list of open asks; the doorbell never rings a read ask again (TD-1435, 2026-11-06)
 - [Decided in the filing PR](decided-in-the-filing-pr.md) — a decide answered before the filing PR merges: `board_edit.py decide --id <id>`, then remove each entry's Ask and drop the board item's file; ledger.py refuses bold paragraph openers
+- [A merge outside the flow leaves its ask](a-merge-outside-the-flow-leaves-its-ask.md) — a stage PR merged by hand leaves its "what next?" decide on the Queue; Paul answers it, recorded by `board_edit.py decide` (`--board-only` once archived), in a PR titled `board: …`
 - [Board changes: close and add](board-changes-close-and-add.md) — a changed decide item is `done` then `add`, by `--id`; never restore an item's file (#3447, 2026-11-11)
 - [Review rounds count once the design holds](review-rounds-count-once-the-design-holds.md) — reads while Paul still reshapes a design are not the capped rounds; round 1 starts when he says it is settled (TD-1953, 2026-11-18)
 - [Review what is written after the last round](review-what-is-written-after-the-last-round.md) — fixes, build entries and board questions written after a READY round get a round of their own (TD-1954 rounds 7–9, 2026-11-21)

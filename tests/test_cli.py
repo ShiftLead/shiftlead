@@ -987,6 +987,15 @@ def test_the_skill_and_the_presets_say_waiting_on_mail_is_ending_the_turn():
             assert said in text, p.name
 
 
+def test_the_skill_asks_for_no_loop_on_ao_status():
+    """TD-2742 (design §4.10 *Waiting on mail is ending the turn*): *Verify every send* once told a
+    session to poll `ao status --json` without `--wait`, against the skill's own rule under *Mail*."""
+    skill = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "skill.md").read_text()
+    flat = " ".join(skill.split())
+    assert "poll" not in flat.lower()
+    assert "read `ao status --json` once on a later turn, never in a loop" in flat
+
+
 def test_the_grinder_preset_says_a_board_line_is_named_with_its_due_date():
     """TD-220 slice 5 (design §4.5 screen 6 *The board's horizon*): the Inbox draws a line not yet due
     only as far as the person's mode reaches, so a worker that names one says when it is due."""

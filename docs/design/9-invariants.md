@@ -1,6 +1,10 @@
 ## 9. Invariants
 
-1. Only the host agent creates, kills, or sends keys to an `ao-*` tmux session.
+1. Only the host agent creates, kills, or sends keys to an `ao-*` tmux session. The one other process that
+   runs anything against one is the terminal's (the UI's pty bridge, and `ao focus`'s attach), and only what
+   §4.6 *What the terminal runs against a session* lists: the `tmux attach` that carries the person's own keys,
+   copy mode and its moves for scrollback and a jump, reads of the window and the pane, and `resize-window`
+   for **Fit to window**. It creates and kills nothing, and sets no option.
 2. A directory has at most one agent session (`kind: interactive`, adapter other than `shell`;
    main checkout, worktree, or plain directory). Shells and command sessions are exempt. No seat runs in a main checkout (§4.9b *No anchor seat*): the one agent there is the person's own session, the anchor session.
 3. Every session has a run log. One shiftlead starts has it from its first byte; one the tick
@@ -30,7 +34,7 @@
    interactive shell (§4.1); tmux, not the host agent, holds the process, and on the installed home
    the tmux server runs outside the user manager's subtree (§4.1), so no stop of the host agent, the
    UI or the person's user manager ends a session.
-9. Nothing keys on a session's role, team or project: policies key on `unattended`, `supervised` (§6), the
+9. Nothing keys on a session's role, team or project but what this invariant names: policies key on `unattended`, `supervised` (§6), the
     schedule and a team's own settings (§5 `teams.<team>`: the stop time, the reserve, `on_work` — the badge says which sessions a person's setting is about, and grants nothing), and so do the person's `permissions:` rules per role (§5, §4.9b *The director seat*: the role badge only selects which rule applies to an unattended member's prompt, the host answers the prompt, and the session is granted nothing — a preset still sets nothing on the record beyond its start defaults), acting RPCs key on grants and `controllers`, displays key on the report channels
    (§4.8). A preset sets defaults at start and is a badge afterwards; `team` and `project` are
    badges from the start (§4.9), and the Sessions page's grouping is derived from `controllers` and
@@ -46,6 +50,22 @@
    the field, `supervised`); of the target (whose agent the send path checks first) its `seat`'s trigger and, when the sender names a
    controller, the same own-end fields; of a reply, the replied entry's sender read the same way (TD-1116),
    fields a start writes, never a role, team or project.
+   **What `role` is read for** (TD-2711). The invariant forbids a grant: a role hands a session no right
+   and no act, and a session with a role can do nothing the same record without it could not. A display
+   prints a role as a label and decides nothing by it (a card's icon, §4.5 *The card's anatomy*; a stage's name on the
+   Shape view and the Spend page's series by role, §4.5 screen 13; the source of an *Answered for you* note, §4.9b). Besides
+   the `permissions:` rules above, the host agent reads `role` in four places, each named here and none a grant:
+   - **an `ask` carrying a PR to a fact-check seat is refused** — to a record whose role is
+     `fact-checker`, whoever sends it (§4.9b *The fact-check*, *What it does*): it takes a road away;
+   - **a leftover anchor record is retired** — the tick closes and forgets a record whose role is
+     `anchor`, the migration of §4.9 *A definition written before TD-722* and §4.9b *No anchor seat*;
+   - **the held-PR readings count a `techlead` record as a reader** — the asks carrying a PR in its
+     inbox are read as a seat's (§4.4 *Asked, remembered*), so a techlead the person drives with no
+     `seat` is read as the seat it stands in for; it reads mail, and grants the record nothing;
+   - **the person's own shell has no role** — a shell session with a role is not the person's own
+     (§4.8 *The person's own shell is the person*): the role takes the person's standing away, never
+     gives it.
+   A new read of `role` that acts is a change to this list first.
    **A stage is on a record of its own, never on a session's** (§4.9c *The stage record*, TD-1954):
    where an entry is in its flow is one file per entry on the repo's `shiftlead/state` branch,
    written only by the home, which the end-of-stage command calls, and the tick

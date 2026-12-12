@@ -211,6 +211,7 @@ HOME_OWNED = frozenset(
         "seat_count",
         "seat_filled",
         "watch_seen",
+        "last_digest",
         "idle_open",
         "builtin",
         "seat_model",
@@ -634,6 +635,11 @@ class MailEntry:
     shows: str | None = None
     abouts: list[str] = field(default_factory=list)
     joins: str | None = None
+    # The director's acts (design §4.9b *How the person sees the acts*, TD-1936), written by the host agent alone: on a
+    # digest (`shows: digest`) `acts`, the act records it lists, by id; on an act record (`shows: act`) `listed`, the
+    # digest that listed it, so the next day's lists only those none has.
+    acts: list[str] = field(default_factory=list)
+    listed: str | None = None
     # A director *File this?* ask the person answered *File it* and `ao td add --approved` filed (design §4.9b *A gap
     # becomes a File this? question*, TD-1937): the handed ask's mail id, or the `board:<key>` of the `act` line where
     # the repo has no question seat. Written on every copy by that filing alone, never taken from a caller; a second
@@ -1608,6 +1614,9 @@ class Session:
     # watch fill's time, the digest of what it watched then (`director_work.watch_digest`) and the one before it,
     # which a fill whose send to the person was refused for its depth puts back. The home's.
     watch_seen: dict[str, Any] | None = None
+    # The director's digest (§4.9b *How the person sees the acts*, TD-1936): `{at}`, the last digest the host agent
+    # wrote from this seat, so one is written once a day. The home's.
+    last_digest: dict[str, Any] | None = None
     # `{at, ref}` on a supervised member, not a seat, still hook-confirmed idle `IDLE_NUDGE` after
     # rule 4's nudge with work open (§6 rule 3, TD-259): *idle · open work*, the one reading the
     # card's slot, a manager on call's `open` trigger and the person-led team's Inbox row draw.

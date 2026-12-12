@@ -254,7 +254,17 @@ def test_the_designs_call_by_call_table_names_every_call_a_node_refuses():
     head = text.index("**What a node answers while it cannot reach home, call by call**")
     rows = re.search(r"\n((?:\|.*\n)+)", text[head:]).group(1)
     named = set(re.findall(r"`([a-z_]+)`", rows))
-    sets = modes.HOME_READS | modes.MAILBOX | modes.HOME_EDITS | modes.STAGES | modes.REPORTS | modes.IDS | modes.RANKS
+    sets = (
+        modes.HOME_READS
+        | modes.MAILBOX
+        | modes.HOME_EDITS
+        | modes.STAGES
+        | modes.MERGES
+        | modes.DECIDES
+        | modes.REPORTS
+        | modes.IDS
+        | modes.RANKS
+    )
     assert not sorted(sets - named), "calls a node refuses offline that §4.4a's table does not name"
 
 

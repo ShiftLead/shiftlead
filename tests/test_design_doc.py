@@ -407,3 +407,100 @@ def test_td_2740_ready_to_close_passages_say_they_are_not_built(num, named):
 def test_td_2740_the_skill_names_the_checklist_not_ready_when():
     skill = (pathlib.Path(__file__).parents[1] / "src/shiftlead/skill.md").read_text(encoding="utf-8")
     assert "ready_when" not in skill and "**Ready to close** checklist" in skill
+
+
+def test_td_2711_every_role_the_host_agent_acts_on_is_named_in_invariant_9():
+    """§9 invariant 9 names each read of `role` that acts (TD-2711): every `.role == "<name>"` (or `!=`) in
+    `src/sessionorc` compares against a role the invariant names, and the person's own shell's *no role* is named."""
+    src = pathlib.Path(__file__).parents[1] / "src/sessionorc"
+    found = {
+        m.group(1)
+        for path in src.rglob("*.py")
+        for m in re.finditer(r"\.role\s*[!=]=\s*\"([^\"]+)\"", path.read_text(encoding="utf-8"))
+    }
+    assert found == {"fact-checker", "anchor", "techlead"}, f"name each in §9 invariant 9: {found}"
+    inv = section("9")
+    start = inv.index("**What `role` is read for** (TD-2711)")
+    named = inv[start : inv.index("A new read of `role` that acts is a change to this list first.", start)]
+    for role in sorted(found):
+        assert f"`{role}`" in named, f"§9 invariant 9 does not name the read of role {role!r}"
+    assert "**the person's own shell has no role**" in named
+    assert "and not record.role" in (src / "mail.py").read_text(encoding="utf-8")
+
+
+def test_td_2783_glossary_and_ui_name_settings_writers_as_section_5_does():
+    # TD-2783: §5 lists several writers of settings.yml (set_reach, the team page's calls, the person's hand), so
+    # neither the glossary's *setting* nor §4.5 screen 8 may say every setting is written only through set_settings.
+    five = re.sub(r"\s+", " ", section("5"))
+    assert "**`set_reach`**" in five and "**The person's hand**" in five and "never by `set_settings`" in five
+    glossary = (DIR.parent / "glossary.md").read_text(encoding="utf-8")
+    entry = re.sub(r"\s+", " ", glossary[glossary.index("- **setting** —") :].split("\n- **", 1)[0])
+    assert "written only through `set_settings`" not in entry
+    assert "the writers §5 lists" in entry and "`set_reach`" in entry and "hand" in entry
+    ui = re.sub(r"\s+", " ", section("4.5"))
+    assert "(§5), written only through `set_settings`" not in ui
+    assert "which this page writes only through `set_settings` (§5 lists the file's other writers)" in ui
+
+
+def test_td_2810_glossary_early_names_what_restart_reading_reads_not_early():
+    # TD-2810: `_restart_reading` reads a pushed commit and a context reading over its bound as not early, and a
+    # repeat of a reported `done` as early even after a push; the glossary's *early* says the same.
+    src = (DIR.parent.parent / "src" / "sessionorc" / "agent_common.py").read_text(encoding="utf-8")
+    assert "not early: pushed " in src and '"not early: context over its bound"' in src
+    glossary = (DIR.parent / "glossary.md").read_text(encoding="utf-8")
+    entry = re.sub(r"\s+", " ", glossary[glossary.index("- **early** —") :].split("\n- **", 1)[0])
+    assert "TD-249 lands" not in entry
+    assert "*A pushed commit is new work*" in entry and "*not early: pushed <sha> this run*" in entry
+    assert "*three runs running*" in entry and "reported `done` stays early" in entry
+    assert "*A run past its context bound is not early*" in entry and "*not early: context over its bound*" in entry
+
+
+@pytest.mark.parametrize("num", ["4.4", "4.8", "4.9b"])
+def test_td_2836_design_names_cadence_scripts_as_agent_cadences_not_this_repos(num):
+    # This repo pins agent-cadence: `check_cadence.py` and `ledger.py` run as `agent-cadence run …`, and no
+    # `scripts/` copy of either is synced here (§4.7 is TD-2660's; the id script's passages are TD-2651's).
+    text = section(num)
+    named = re.findall(r"(?<!files/)scripts/(?:check_cadence|ledger)\.py", text)
+    assert not named, f"§{num} names {named} as a file of this repository"
+    synced = re.findall(r"synced[^.]{0,40}`ledger\.py`|`(?:scripts/)?ledger\.py`[^.]{0,40}synced", text)
+    assert not synced, f"§{num} calls ledger.py synced: {synced}"
+
+
+@pytest.mark.parametrize("num", ["5", "6"])
+def test_td_2836_served_repo_passages_name_scripts_paths_only_for_synced_copies(num):
+    # §5 and §6 speak of every served repo: a `scripts/` path of the gate or the ledger script is given only
+    # beside the synced copies it belongs to, or in an unserved repo's error text, never as every repo's form.
+    text = " ".join(section(num).split())
+    for m in re.finditer(r"(?<!files/)scripts/(?:check_cadence|ledger)\.py", text):
+        near = text[max(0, m.start() - 300) : m.end() + 100]
+        assert re.search(r"synced copies|unserved|no gate|reads its path in the checkout", near), (
+            f"§{num} gives {m.group()} unqualified: …{text[max(0, m.start() - 120) : m.end() + 40]}…"
+        )
+
+
+def test_td_2836_layout_slots_passage_names_the_forms_repoconfig_fills(tmp_path):
+    # §5 *The layout slots* and the `ledger:` key say what `repoconfig.layout` fills in a pinned repo and in one
+    # with synced copies: the resolver's commands there, `python3 scripts/…` only here.
+    from shiftlead import repoconfig
+
+    (tmp_path / "docs").mkdir()
+    synced = repoconfig.layout(repoconfig.load_text(None, tmp_path))
+    (tmp_path / "docs" / "cadence.toml").write_text(f'[agent-cadence]\nsource = "/src"\nref = "{"a" * 40}"\n')
+    cfg = repoconfig.load_text(None, tmp_path)
+    cfg.venv = "/v"
+    pinned = repoconfig.layout(cfg)
+    said = " ".join(section("5").split())
+    for slot, words in (
+        ("{gate}", "agent-cadence run check_cadence.py"),
+        ("{merge}", "agent-cadence run forge.py"),
+        ("{ledger_check}", "agent-cadence run ledger.py --check"),
+    ):
+        assert f"/v/bin/{words}" in pinned[slot] and f"*{words}" in said, slot
+    for slot, words in (
+        ("{gate}", "python3 scripts/check_cadence.py"),
+        ("{merge}", "python3 scripts/forge.py"),
+        ("{ledger_check}", "python3 scripts/ledger.py --check"),
+    ):
+        at = [m.start() for m in re.finditer(re.escape(f"`{words}"), said)]
+        assert words in synced[slot] and at, slot
+        assert all("synced copies" in said[max(0, i - 80) : i] for i in at), slot

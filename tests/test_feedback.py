@@ -509,4 +509,8 @@ def test_step_seven_states_the_not_clear_count_and_report_mode_reads_none():
     ):
         assert phrase in s7, phrase
     assert "not_clear" not in part("Report mode")
-    assert "not_clear" not in section(2)
+    # step 2 names `not_clear` only in the index's shape and as step 7's alone (TD-2782)
+    s2 = section(2)
+    shape = "not_clear: {read, presses}}`, its `not_clear` read by file mode's report at step 7 alone."
+    assert shape in s2
+    assert "not_clear" not in s2.replace(shape, "")

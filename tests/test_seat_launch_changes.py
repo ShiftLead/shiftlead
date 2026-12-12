@@ -145,7 +145,7 @@ class Home:
             return {"id": params["id"], "launch_slots": self.slots}
         assert method == "create", method
         self.created.append(params)
-        self.slots = {k: params["prompt_from"]["slots"][k] for k in ("{repo}", "{context}")}
+        self.slots = dict(params["prompt_from"]["slots"])
         return {"id": f"ao-r-{params['name']}"}
 
 
@@ -266,7 +266,7 @@ def test_a_seat_on_a_node_is_read_and_written_there(world):
     assert home.created[0]["keep_mail"] is True
 
 
-def test_the_sweeper_takes_a_change_and_the_prompts_seat_takes_none(world):
+def test_the_sweeper_takes_a_change(world):
     org, team, root = world
     org.director = None
     _roles(root, "{}", "{brief: null}")
@@ -276,8 +276,52 @@ def test_the_sweeper_takes_a_change_and_the_prompts_seat_takes_none(world):
     on = {"on": True, "every": "7d", "off": []}
     assert stage_seats.write_sweepers(home, org, {"t": {}}, {sw.id: sw}, STARTED, "h", on) == ["ao-r-sweeper-r"]
     assert home.created[0]["builtin"] == "sweeper" and home.created[0]["keep_mail"] is True
-    home = Home({"{repo}": {"text": "something else"}, "{context}": {"text": "none"}})
-    pr = record(id="ao-r-prompts-r", name="prompts-r", team="", builtin="prompts")
+
+
+def _prompts(**kw) -> Session:
+    return record(id="ao-r-prompts-r", name="prompts-r", team="", builtin="prompts", **kw)
+
+
+def test_an_ended_prompts_seat_whose_paragraph_differs_is_written_again_its_mail_kept(world):
+    """§4.9d *A change of either reaches the seat's record* (TD-3083): the prompts seat on its own slot, `{org}`; a
+    launch record carrying no `{org}` (written before it) is written again once."""
+    org, team, _root = world
+    org.director = None
+    now = stage_seats.prompts_launch(org, team, host="h", here="h").prompt_from["slots"]["{org}"]
+    for had in ({"{org}": {"text": "an older paragraph"}}, {"{repo}": None, "{context}": None}):
+        home = Home(had)
+        pr = _prompts()
+        assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == ["ao-r-prompts-r"], had
+        [made] = home.created
+        assert (made["keep_mail"], made["held"], made["builtin"], made["name"]) == (True, True, "prompts", "prompts-r")
+        assert made["prompt_from"]["slots"]["{org}"] == now
+        assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == [], "found as written"
+
+
+def test_a_prompts_seat_whose_paragraph_matches_is_left_whatever_its_other_slots(world):
+    org, team, _root = world
+    org.director = None
+    now = stage_seats.prompts_launch(org, team, host="h", here="h").prompt_from["slots"]["{org}"]
+    home = Home({"{org}": now, "{repo}": {"text": "something else"}, "{context}": {"text": "other"}})
+    pr = _prompts()
+    assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == []
+    assert home.created == [] and home.got == [pr.id]
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"state": "idle"},
+        {"suspended": {"at": "2026-11-25T10:00:00Z", "by": "person"}},
+        {"restart_ceiling": {"at": "2026-11-25T10:00:00Z", "count": 3}},
+    ],
+    ids=["live", "suspended", "past-its-ceiling"],
+)
+def test_a_live_suspended_or_past_its_ceiling_prompts_seat_is_left(world, over):
+    org, _team, _root = world
+    org.director = None
+    home = Home({"{org}": {"text": "an older paragraph"}})
+    pr = _prompts(**over)
     assert stage_seats.write_prompts(home, org, {"t": {}}, {pr.id: pr}, STARTED, "h") == []
     assert home.created == [] and home.got == []
 

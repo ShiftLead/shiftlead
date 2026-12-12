@@ -140,8 +140,9 @@ search and no reports.
 
 Run `ao feedback digest <seat>… --since <since> --until <until> --out <dir> --json [--skip <conversation>]…`,
 `<dir>` a directory under the session's scratch directory. It prints the index:
-`{since, until, records: [{seat, id, marks_errors, conversations, parts, bytes, error, failed}]}`. A
-reports-only run (step 1) runs neither this step nor step 3.
+`{since, until, records: [{seat, id, marks_errors, conversations, parts, bytes, error, failed}], not_clear: {read,
+presses}}`, its `not_clear` read by file mode's report at step 7 alone. A reports-only run (step 1) runs
+neither this step nor step 3.
 
 - A seat listed with `marks_errors: false` is named in the report as one whose failed calls the digest cannot
   show.

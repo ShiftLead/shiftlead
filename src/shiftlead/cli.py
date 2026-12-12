@@ -26,6 +26,7 @@ import yaml
 from sessionorc import agent_ids as ids_mod
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
+from sessionorc import director_work as director_mod
 from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
@@ -3953,6 +3954,14 @@ def cmd_pr(args: argparse.Namespace) -> int:
     a PR is held when the record has a `review` and one of its files is under `held:`."""
     from shiftlead import review as reviewmod
 
+    if args.action == "show":
+        return _pr_show(args)
+    if args.action == "merge":
+        return _pr_merge(args)
+    try:
+        args.n = int(str(args.n).lstrip("#"))
+    except ValueError:
+        return fail(args, f"ao pr {args.action} takes the pull request's number, not {args.n!r}", 2)
     if args.action == "wait":
         return _pr_wait(args)
     if teamstore.first_shape_off():  # §4.9e: no reader chain runs after the marker
@@ -4018,6 +4027,47 @@ def cmd_pr(args: argparse.Namespace) -> int:
             print(out["repo_hold"])
 
     return emit(args, out, prose)
+
+
+def _pr_show(args: argparse.Namespace) -> int:
+    """`ao pr show <repo>#<n> [--json]` (design §4.7, TD-1936): a plain read of one PR from the forge — its state,
+    title, body, head, files and diff (cut at 200 KB) — with its open row's ready fields from the home's reading."""
+    try:
+        got = call_sync("pr_show", pr=str(args.n))
+    except AgentError as e:
+        return fail(args, str(e), 1)
+
+    def show() -> None:
+        print(f"{got['repo']}#{got['pr']} {got['state']} · {got['title']}")
+        print(f"head {got['head']} · base {got.get('base') or '?'}" + (" · a fork's" if got.get("fork") else ""))
+        if got.get("ready") is not None or got.get("waits_merge") is not None:
+            print(
+                f"waits on your merge: {got.get('waits_merge')} · evidence {got.get('evidence') or 'none'} · "
+                f"reader's pass {got.get('reader_pass')} · ready {got.get('ready')} (read at {got.get('read_head')})"
+            )
+        print(f"{len(got['files'])} file(s):")
+        for f in got["files"]:
+            print(f"  {f}")
+        if got.get("body"):
+            print("\n" + str(got["body"]).rstrip())
+        print("\n" + str(got.get("diff") or "").rstrip())
+        if got.get("truncated"):
+            print("\n(the diff is cut at 200 KB: truncated)")
+
+    return emit(args, got, show)
+
+
+def _pr_merge(args: argparse.Namespace) -> int:
+    """`ao pr merge <repo>#<n> --head <sha> --for person --why "<line>"` (design §4.7, §4.9b *Acting by delegation*,
+    TD-1936): the director seat's merge in the person's merge line, which the host agent runs and records; a refusal
+    names why."""
+    try:
+        got = call_sync(
+            "pr_merge", pr=str(args.n), head=str(args.head or ""), why=str(args.why or ""), for_=str(args.for_ or "")
+        )
+    except AgentError as e:
+        return fail(args, str(e), 1)
+    return emit(args, got, lambda: print(f"merged {got['pr']} at {str(got['head'])[:12]} · act record {got['act']}"))
 
 
 def _pr_wait_root(args: argparse.Namespace) -> str | None:
@@ -4739,7 +4789,9 @@ def cmd_board_show(args: argparse.Namespace) -> int:
 def cmd_board_list(args: argparse.Namespace) -> int:
     """`ao board list [--repo <name>] [--json]` (design §4.7, §4.9b *Woken by the home*, TD-1934): every registered
     repo's open board lines, or one repo's, from the host agent's `boards` reading — one a line, its key, kind, due and
-    bold head; `--json` each line's `{key, repo, kind, due, text, context}`. A decided or done line is not listed.
+    bold head; `--json` each line's `{key, repo, kind, due, text, context, scope, granted}` — `scope` its `Scope:`, and
+    `granted` whether its board's `Delegates:` line grants the director seat (its name as `ao status` lists it) that
+    scope for a person (TD-3131). A decided or done line is not listed.
     A read for any session; with the host agent down it exits 3, as every read of its readings does."""
     repos = call_sync("repos")
     if args.repo and not any(
@@ -4747,14 +4799,44 @@ def cmd_board_list(args: argparse.Namespace) -> int:
         for r in (repos or {}).values()
     ):
         return fail(args, f"no registered repo is named {args.repo!r}", 1)
-    got = workorders.open_lines(repos, args.repo)
+    try:
+        seat = director_mod.seat_name(call_sync("list") or [])
+    except AgentError:
+        seat = None  # no records read: no line is granted (`granted` false with no director seat, TD-3131)
+    got = workorders.open_lines(repos, args.repo, seat)
 
     def prose() -> None:
         if not got:
             print("no open board lines")
         for it in got:
             due = f" due {it['due']}" if it.get("due") else ""
-            print(f"{it['key']}  {it['repo']}  {it.get('kind') or 'line'}{due}  {workorders.head(it['text'])}")
+            scope = f" scope {it['scope']}{' (granted)' if it.get('granted') else ''}" if it.get("scope") else ""
+            print(f"{it['key']}  {it['repo']}  {it.get('kind') or 'line'}{due}{scope}  {workorders.head(it['text'])}")
+
+    return emit(args, got, prose)
+
+
+def cmd_board_decide(args: argparse.Namespace) -> int:
+    """`ao board decide <repo> board:<key> --answer "<label>" --for person --why "<line>"` (design §4.7, §4.9b *Acting
+    by delegation*, *`decide`*, TD-3131): the director seat's answer to a board `decide` item for the person, where the
+    item's board grants it, which the host agent writes and lands by the write-back's PR and records; a refusal names
+    why."""
+    try:
+        got = call_sync(
+            "board_decide",
+            repo=str(args.repo),
+            key=str(args.key),
+            answer=str(args.answer or ""),
+            why=str(args.why or ""),
+            for_=str(args.for_ or ""),
+        )
+    except AgentError as e:
+        return fail(args, str(e), 1)
+
+    def prose() -> None:
+        pr = f" · PR #{got['pr']}" if got.get("pr") else ""
+        print(f"decided {got['repo']} {got['key']} ({got['id']}) for {got['person']}: {got['answer']}{pr}")
+        print(f"act record {got['act']}")
 
     return emit(args, got, prose)
 
@@ -7736,9 +7818,28 @@ def build_parser() -> argparse.ArgumentParser:
     q = bsub.add_parser("list", help="every registered repo's open board lines, from the host agent's reading")
     q.add_argument("--repo", help="one registered repo's name (default: every repo)")
     q.add_argument(
-        "--json", action="store_true", default=argparse.SUPPRESS, help="[{key, repo, kind, due, text, context}]"
+        "--json",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="[{key, repo, kind, due, text, context, scope, granted}]",
     )
     q.set_defaults(fn=cmd_board_list)
+    q = bsub.add_parser(
+        "decide",
+        help="the director's: answer a decide line for the person where its board's Delegates: line grants it",
+    )
+    q.add_argument("repo", help="the registered repo whose board holds the line")
+    q.add_argument("key", metavar="board:key", help="the line's id, board: and eight hex digits")
+    q.add_argument("--answer", required=True, help="one of the line's own answers, word for word (Go on a gated line)")
+    q.add_argument(
+        "--for", dest="for_", required=True, choices=["person"], help="person, for whom the director answers"
+    )
+    q.add_argument("--why", required=True, help="the preference or decision that covers the answer, on the act record")
+    q.add_argument(
+        "--json", action="store_true", default=argparse.SUPPRESS,
+        help="{repo, key, id, person, scope, answer, commit, message, pr, act}",
+    )  # fmt: skip
+    q.set_defaults(fn=cmd_board_decide)
     q = bsub.add_parser(
         "edit", help="a session's own done or snooze of one line, committed on the branch it is on (not pushed)"
     )
@@ -8020,14 +8121,21 @@ def build_parser() -> argparse.ArgumentParser:
     p = add(
         "pr",
         help="held: whether a PR waits for this session's reader (design §4.9b *The reader*); "
-        "wait: block until its checks leave pending (§4.7)",
+        "wait: block until its checks leave pending (§4.7); show: one PR from the forge with its ready fields; "
+        "merge: the director's merge in your merge line (§4.9b *Acting by delegation*)",
     )
-    p.add_argument("action", choices=["held", "wait"])
-    p.add_argument("n", type=int, metavar="N", help="the pull request's number")
+    p.add_argument("action", choices=["held", "wait", "show", "merge"])
+    p.add_argument("n", metavar="N", help="the pull request's number; show and merge: <repo>#<n>")
     p.add_argument("--id", help="another session's record (default: this session's own)")
     p.add_argument("--timeout", type=float, default=1800.0, help="wait: seconds before it gives up, exit 4 (1800)")
     p.add_argument("--fresh", action="store_true", help="wait: have the home re-read the PRs, and count only that read")
-    p.add_argument("--head", metavar="SHA", help="wait: count only a reading of this commit (after a push: HEAD's)")
+    p.add_argument(
+        "--head",
+        metavar="SHA",
+        help="wait: count only a reading of this commit (after a push: HEAD's); merge: the full sha you judged",
+    )
+    p.add_argument("--for", dest="for_", metavar="WHOM", help="merge: person, for whom the director acts")
+    p.add_argument("--why", help="merge: the class and why it is in the merge line, written on the act record")
     p.set_defaults(fn=cmd_pr)
 
     p = add("migrate", help="once, with no session running: move ~/.agentorc and the old units to shiftlead's names")

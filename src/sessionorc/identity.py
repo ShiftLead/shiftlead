@@ -67,6 +67,7 @@ READS = frozenset(
         "usage",
         "repos",
         "pr_wait",
+        "pr_show",
         "doing_log",
         "queue",
         "stage_show",
@@ -648,6 +649,35 @@ def judge(channel: Channel, claimed: str | None, rpc: str, *, hook_session: str 
 
 
 OTHERS = "(others)"  # the `claimed` of the one entry that stands for every distinct alarm past the list's room
+
+
+def alarm_words(a: dict[str, Any]) -> str:
+    """One alarm in words (design §4.8a: `{channel, claimed, rpc, count, at, last}`), the one wording the
+    home's `suspended.why`, the alarm's Inbox row and its trail entry, and the card's mark all use (TD-2709).
+    The `(others)` entry stands for every distinct alarm past the list's room and names no rpc, so it is said
+    as what it is rather than printed as a row with empty fields."""
+    try:
+        n = max(1, int(a.get("count") or 1))
+    except (TypeError, ValueError):
+        n = 1
+    claimed = str(a.get("claimed") or "")
+    if claimed == OTHERS:
+        return f"and {n} more distinct claim{'' if n == 1 else 's'}"
+    channel = str(a.get("channel") or "an unknown channel")
+    rpc = str(a.get("rpc") or "a request")
+    who = f"claimed to be {claimed}" if claimed else "sent no caller"
+    return f"{channel} {who} on {rpc}{'' if n == 1 else f' ×{n}'}"
+
+
+def newest_alarm(alarms: Any) -> dict[str, Any] | None:
+    """The alarm seen last (design §4.8a: *the newest alarm in words*): the entry whose `last` (else `at`)
+    is latest, ties to the later `at`. The list keeps the first alarms in order and counts repeats in place
+    (`coalesce`), so its last entry is not the newest. Tolerant: anything that is not a dict is skipped, and
+    None means there is none."""
+    rows = [a for a in alarms if isinstance(a, dict)] if isinstance(alarms, list) else []
+    if not rows:
+        return None
+    return max(rows, key=lambda a: (str(a.get("last") or a.get("at") or ""), str(a.get("at") or "")))
 
 
 def coalesce(alarms: list[dict[str, Any]], entry: dict[str, Any], at: str) -> list[dict[str, Any]]:

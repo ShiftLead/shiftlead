@@ -254,7 +254,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      up to it is open in its inbox, and by **`groom`** (*designed, not built*, TD-663: no fill is raised by it yet) once `director.groom` has passed since its last
      groom pass concluded (with none concluded, at once) or at a press of **Groom now**, never while
      its proposal stands, §4.9b *The director answers what is passed
-     up to it*, TD-657; and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR *designed, not built*, TD-1936) once `director.watch` has passed since its
+     up to it*, TD-657; and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
      last watch fill's close (`seat_filled.at`, as `swept`'s; with none, at once) and the `repos` or `boards`
      reading or its inbox has changed since (`watch_seen`, a digest over the fields §4.9b names, left as it
      was by a fill whose send to the person was refused for its depth; the cause carries `since`, the
@@ -617,14 +617,16 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   5. **Context bound.** A supervised member whose **context reading** (§4.3 `context`, on the
      record as `context: {tokens, at, window}` — the window kept beside the tokens, since the
      model may change mid-run) is over its role's **bound** (§4.8 `context: {bound}`; 300k for
-     every built-in that writes a bound — grinder, hunter, auditor, sweeper, fact-checker, reviewer — and for every role that sets none,
-     a seat excepted, and a repo's own number under its `.shiftlead.yml`, §4.8 *The bound has two
-     layers*) is told so **once it is hook-confirmed `idle` and holds no claim in progress** —
+     every built-in preset that writes one — grinder, hunter, auditor, sweeper, fact-checker, reviewer, as `PRESETS` has
+     them — and for every role that sets none, a seat taking no default, and a repo's own number under its `.shiftlead.yml`,
+     §4.8 *The bound has two layers*) is told so **once it is hook-confirmed `idle` and holds no claim in progress** —
      between entries, never mid-turn — by **one fixed line** through `send`'s path, as rule 4's
      is: *[shiftlead] context 231k, over your 200k bound — take nothing new: push, ledger, then
      `ao progress restart --why "context bound"`*, with *; #2015, #2018 carry over* when it holds
      waiting claims; `context_sent_at` marks it, and it is sent again after twenty minutes if the
-     member is still idle and over. **A waiting claim is not in progress, for this rule and rule 4**
+     member is still idle and over. **A seat is never sent the line**: an `auditor`, `sweeper` or `fact-checker` seat keeps
+     the bound its preset writes, and it shows on its card and on its `ao` replies, but a seat is not a member and ends by
+     its own outcome. **A waiting claim is not in progress, for this rule and rule 4**
      (TD-820; and for rule 7's boundary, TD-1485; rules 9 and 3, the flow's restart (§4.9c) and §4.10 still count it as in progress):
      a claim whose PR is open (the claim's `pr` or `review_pr`, TD-814) **and**
      whose next move is someone else's — the *waiting* reading of §4.2: an open `ask` or `steer` of
@@ -1432,9 +1434,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      status -v` prints the record's last check per PR; a member on a node is checked as any (the
      script runs at the home) and told by the clause alone, as rule 5 tells it. **Not this
      rule's**: a PR from a session with no `progress` entry naming it (a person's anchor — the
-     cadence is theirs to run). **The gate is agent-cadence's `check_cadence.py`** (§5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2; TD-1011): `scripts/check_cadence.py --pr <n> --json`, run by the shell in
-     the checkout (under dev-cadence TD-129, the resolver's command, §5 *How the readers find
-     agent-cadence*), its rows kept as above, and a run that does not end in the script's time is no
+     cadence is theirs to run). **The gate is agent-cadence's `check_cadence.py`** (§5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md), *Decision* 2; TD-1011): `check_cadence.py --pr <n> --json`, run in
+     the checkout (`cadence.check`) — in a repo that pins agent-cadence (dev-cadence TD-129) the pinned tree's,
+     through the resolver (`agent-cadence run check_cadence.py`, §5 *How the readers find agent-cadence*), and
+     only in a repo that keeps synced copies its own `scripts/check_cadence.py` — its rows kept as above, and a run that does not end in the script's time is no
      reading. There is no `gate:` key and no repo without a gate: a repo that lacks the script is
      unserved (§5), so the home runs no gate there and its review stage never merges; the Repo page
      and `ao doctor` say *unserved: no gate*, and nothing is written on the record.
@@ -3170,8 +3173,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      step 4's are. Once reviewed, the bump goes on to step 4. A bump is the only mechanical PR since the
      lock's road left, so the home posts no SHIP comment of its own on any PR: `sync-check` signs only the
      gate's BLOCK (step 4).
-  4. **The gate** is rule 10's: `scripts/check_cadence.py --pr <n>`. It is run in the
-     registry checkout, as rule 10 runs it: the default branch's copy of the script. In a repo whose tree is older than
+  4. **The gate** is rule 10's: agent-cadence's `check_cadence.py --pr <n>`. It is run in the
+     registry checkout, as rule 10 runs it: in a pinned repo the tree the registry checkout's pin names, through
+     the resolver (`agent-cadence run check_cadence.py`), and in a repo that keeps synced copies the default
+     branch's copy of the script, `scripts/check_cadence.py`. In a repo whose tree is older than
      `OLDEST` the script is older than the shapes this build reads, so its exit code alone judges and
      its rows are kept only when they parse. **Where the repo sets `precheck`** (agent-cadence §4.12)
      and the head carries no `cadence/precheck` status, step 4 first starts `precheck.py

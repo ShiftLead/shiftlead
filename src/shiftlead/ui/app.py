@@ -33,6 +33,7 @@ from markupsafe import Markup
 
 from sessionorc import board as board_mod
 from sessionorc import briefs, gitinfo, hosts, logins, mail, naming, paths, roomwait, teamstore, workorders
+from sessionorc import director_work as director_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
@@ -94,7 +95,6 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     alarm_note,  # noqa: F401
     alarm_to_view,  # noqa: F401
     alarm_view,  # noqa: F401
-    alarm_words,  # noqa: F401
     answerable,  # noqa: F401
     brief_changed_view,  # noqa: F401
     brief_unsent,  # noqa: F401
@@ -395,6 +395,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     origin_case,  # noqa: F401
     origin_firsts,  # noqa: F401
     origin_note,  # noqa: F401
+    orphan_then,  # noqa: F401
     promote_rows,  # noqa: F401
     pull_tail,  # noqa: F401
     rail_counts,  # noqa: F401
@@ -2098,6 +2099,8 @@ class Readings:
                 e["from_name"] = str((e.get("orphaned") or {}).get("name") or e["from_name"])
                 e["from_open"] = ""
                 e["standing"] = standing
+                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861)
+                    e["then"] = inbox_mod.orphan_then(e, fleet)
             e["age"] = _age(e.get("at"), at)  # the client keeps it ticking; this is what it opens on
             # §4.5 screen 6 *Layout* (TD-082): a duration is words from here, never a `…` the
             # client fills in — `left` for a `steer`'s bound, `until_words` for a snoozed entry,
@@ -6353,6 +6356,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     got.get("director"),
                     local_files["repos"],
                     repo_roots(readings),
+                    # the seat's name as `ao status` lists it, else the org's fixed one (§4.9b, TD-3131)
+                    setmod.director_grants(readings, director_mod.seat_name(fleet) or orgmod.DIRECTOR_NAME),
                 ),
                 "you": term,
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone
@@ -6508,14 +6513,23 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         level, groom = str(body.get("level") or "").strip(), str(body.get("groom") or "").strip()
         picks = body.get("repos") if isinstance(body.get("repos"), dict) else {}
         if not level:
-            raise HTTPException(400, "director: send {level, groom, work, watch, repos: {<repo>: <level> or empty}}")
+            raise HTTPException(
+                400,
+                "director: send {level, groom, work, watch, delegate, merge_paths, review, digest_at, "
+                "repos: {<repo>: <level> or empty}}",
+            )
         repos = {str(n): {"director": {"level": str(v)} if v else None} for n, v in picks.items()}
         held: dict[str, Any] = {"level": level, "groom": groom or None}
         if "work" in body:  # the work toggle and watch every (§4.9b *The director works for the person*, TD-1934)
             held["work"] = "on" if body.get("work") in (True, "on") else "off"
             held["watch"] = str(body.get("watch") or "").strip() or None
-        if isinstance(body.get("delegate"), list):  # §4.9b *Acting by delegation* (TD-1938): the ticks, as a list
-            held["delegate"] = [str(x) for x in body["delegate"]] or None
+        if "delegate" in body:  # acting for you (§4.9b *Acting by delegation*, *How the person sees the acts*)
+            got = body.get("delegate")
+            held["delegate"] = ([str(x) for x in got] if isinstance(got, list) else []) or None
+            globs = str(body.get("merge_paths") or "").replace(",", " ").split()
+            held["merge_paths"] = None if globs in ([], ["docs"]) else globs
+            held["review"] = str(body.get("review") or "").strip() or None
+            held["digest_at"] = str(body.get("digest_at") or "").strip() or None
         return answer(await call("set_settings", director=held, repos=repos or None))
 
     @app.post("/api/director/brief")

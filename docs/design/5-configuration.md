@@ -3,7 +3,7 @@
 - Hosts: `~/.shiftlead/hosts.yml` on every host — the UI host's copy lists the hosts; each host
   agent's copy carries its own `local` entry and, on a node, `home:` (§4.4a). The `local` entry's
   fields: `name`, `vscode_host`, `local: true|false` (`vscode://file` links, for a UI on the machine
-  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root`, `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626; `/var/tmp` by default, `''` off), `scratch_keep_hours`,
+  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists, on the default home alone — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root`, `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626; `/var/tmp` by default, `''` off), `scratch_keep_hours`,
   `worktree_keep_days` (also the age the disk sweep's *branches* rule reads, TD-2104) and `cache_keep_days` (§4.6 *A session's scratch*, *The disk sweep*, TD-1921; each
   shown read-only on the Settings page's Hosts card as `runs_keep_days` is, `settings_page.host_card`), `identity` (§4.8a)
   and `person` (§4.4a); the top-level keys are `home:`, `nodes:` and `link:` (§4.4a). There are
@@ -52,8 +52,8 @@
     account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
     joined, kept or dropped.
   - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, and `director`'s fields but `level` and
-    `groom` (`work` and `watch`, TD-1934; `delegate`, TD-1938; `merge_paths`, `review`, `digest_at`, designed, not built:
-    TD-1936, and today the reader keeps `level`, `groom`, `work`, `watch` and `delegate` and drops the rest), which no call writes; and
+    `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
+    TD-1938), which no call writes; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
     person to every route (`ao connect cloudflare` is not built, TD-656). A hand
     edit of any key is read on the next tick, each key as written: a plain `on:` or `off:` is the key `on` or `off`,
@@ -99,7 +99,7 @@ permissions:                                  # TD-636, §4.9b *The director sea
   grinder: {allow: ["Bash(pdm run test:*)", "Bash(gh pr view:*)"], deny: ["Bash(rm -rf:*)"]}
 scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per host, the most live sessions of every kind on it, past which no td-max extra starts and an idle extra seat is closed for a start that needs the room; absent, the machine's (half its memory at ~0.5 GB a session, capped at twice its cores); `scale.migrated: <date>`, home-owned, stamped by the one-time write of `max: off` for the teams defined before td-max, so it never runs twice; `scale.suites: {<host>: <n>}` (TD-2511, §6 *Suites at once*): per host, the most full test suites at a time, 1 or more; absent, the smaller of half the sessions' unit's memory limit over 3 GB and its cores over 4, never below one
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
-director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (saved, printed by `ao prefs` and drawn by the Director card; nothing acts on it until TD-663 builds the groom pass). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `delegate` by TD-1938; the rest designed, not built: TD-1936, and today the reader drops every key below but those three): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct; merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
+director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (saved, printed by `ao prefs` and drawn by the Director card; nothing acts on it until TD-663 builds the groom pass). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
 repos:                                        # per registered checkout, by its directory name
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
 person:                                       # the person's own — nothing here reaches a policy
@@ -163,8 +163,8 @@ reach:                                        # §4.5b *The setting*: the person
   last settings a node was sent stay in force until its next dial; `set_settings` at a node is
   forwarded while the link is up and refused offline in the words the home-owned edits use.
   **`ui.yml` is retired**: its one key, `open_in:`, lives under `person:`; a `ui.yml` still on disk
-  is not read: the agent's `settings` read names it (`migrate`), and the Sessions page's teams line — the
-  Settings page too, once built — says *migrate: ui.yml is no longer read*. The UI reads
+  is not read: the agent's `settings` read names it (`migrate`), and the Sessions page's teams line and the
+  Settings page say *migrate: ui.yml is no longer read*. The UI reads
   `person:` through that read, at most every five seconds, before it serves a request, and keeps the
   last answer when a read fails. What `person.open_in` takes is what `ui.yml` took, the editor button of the card and of the
   Focus Session card, the Commands page's *edit yml* (designed, not built: §4.5 screen 5), the Settings page's **Open file**, the Focus pane's file link and the Session
@@ -214,7 +214,10 @@ reach:                                        # §4.5b *The setting*: the person
 - Repos: **ShiftLead's own roster**, `repos.txt` under the home (one main-checkout path per line, `#`
   comments), read first; **agent-cadence's `~/.config/agent-cadence/repos.txt` is imported** into the
   reading when it exists, so a host that runs the cadence lists both and one without it lists what
-  ShiftLead was given; `hosts.yml`'s `repos_registry` names one file in place of the home's
+  ShiftLead was given. The import is the default home's alone (`~/.shiftlead`, or a link to it): any other
+  `SHIFTLEAD_HOME`, a scratch home or a test's, reads its own roster only, and so never reads, pulls or promotes the
+  machine's real checkouts unasked (`hosts.default_repos_import`, TD-298). The roster is a list of what to serve, not
+  a dependency: what a served repo requires of agent-cadence is *The seams*, below; `hosts.yml`'s `repos_registry` names one file in place of both
   ([ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md), *Its own roster*; TD-584, built by TD-590). A repo is
   registered with `ao repo add` (§4.7, TD-1010), which offers agent-cadence's adoption as a PR for a repo
   without it, and a registered repo that lacks what *The seams*, below, require is unserved until it has
@@ -245,7 +248,7 @@ roles:                                # §4.8 presets; every key optional, built
 controllers: [manager-ao-1]           # §4.8: who may act on a session started here (a preset may
                                       # override it with its own `controllers:`); omitted = nobody
 # ledger:                             # unset: docs/ledger where that is a directory, else docs/technical_debt.md (§4.4 *Either layout*) — what a TD-NNN reference resolves to: a ledger in ledgerboard format (*The seams*)
-board: docs/user_attention.md         # the person's board, agent-cadence's seed (*The seams*); missing: a warning, the Inbox the channel
+board: docs/user_attention.md         # the person's board (*The seams*); unset: docs/user_attention.md, else docs/user_attention/; missing: a warning, the Inbox the channel
 worktree_setup: scripts/hydrate_worktree.sh   # run in every new worktree (*The seams*)
 held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
 
@@ -363,16 +366,24 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   as in any directory (New session takes a path). No reader degrades silently and no slot has a
   sentence for agent-cadence's absence. An external tracker is mapped *into* the ledger by an importer,
   never read in its place. The rest are keys of this file, each with a default:
-  - **`board:`** — the person's board, default `docs/user_attention.md`, agent-cadence's seed.
-    The Inbox reads it in-process through `sessionorc.ledgerboard` — the checkout's file and
-    `origin/<default>`'s after the host's own fetch, the origin note derived from the two (§4.5 screen 6
-    *Boards are read against origin*) — and runs no agent-cadence script. A board missing at its path is
-    a warning, never a lack (*no board at docs/user_attention.md*, on the Repo page and in `ao doctor`),
+  - **`board:`** — the person's board, relative to the repo. Unset, it has two defaults, agent-cadence's seeds:
+    the file `docs/user_attention.md` (a ledgerboard v3 board's stub, or a v2 board file) where it is there,
+    else the directory `docs/user_attention/` (ledgerboard v3.0, TD-1881) where only that is; the file wins
+    where both are, as in a split repo, whose stub names the directory (`workorders.board_path`). A brief's
+    `{board}` reads the other way: the directory wherever the checkout holds its `README.md`, even beside the
+    stub, else the file (`repoconfig.layout`). The Inbox reads it in-process through `sessionorc.ledgerboard`
+    — the checkout's board and `origin/<default>`'s after the host's own fetch, the origin note derived from
+    the two (§4.5 screen 6 *Boards are read against origin*) — and runs no agent-cadence script. A board
+    missing at its path is a warning, never a lack (*no board at <the set path>*, or *no board at
+    docs/user_attention.md* when the key is unset and neither default is there, on the Repo page and in `ao doctor`),
     and the Inbox is then that repo's one channel to the person (`workorders.board_path`, built by
     TD-587). A session's own edit of a line is `ao board edit` on its branch (§4.7); the person's
     presses are the write-back (§4.4).
-  - **The gate is no key** (TD-1011): it is `python3 scripts/check_cadence.py --pr {pr} --json`, run in
-    the checkout and judged by its exit code, its rows kept on the record's checks entry (§6 rule 10).
+  - **The gate is no key** (TD-1011): it is agent-cadence's `check_cadence.py --pr {pr} --json`, run in
+    the checkout and judged by its exit code — in a repo that pins agent-cadence the pinned tree's, through the
+    resolver (said *agent-cadence run check_cadence.py*, *How the readers find agent-cadence*), in agent-cadence's
+    own source its `files/` copy, and only in a repo that keeps synced copies `python3 scripts/check_cadence.py`
+    (`cadence.check`) — its rows kept on the record's checks entry (§6 rule 10).
     A repo's own extra check is agent-cadence's precheck (cadence §4.12), which the gate reads. A `gate:`
     left in a `.shiftlead.yml` is read by nothing, and `ao org check` names it (*gate: is gone — a
     repo's extra check is agent-cadence's precheck*).
@@ -390,14 +401,23 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     (TD-1044), and a pin the launcher refuses fails the create in its words; unset and
     absent, nothing runs and the Repo page says *no worktree setup* (TD-589). A setup that fails
     leaves the worktree and fails the create with its own words.
-  - **`ledger:`** carries, beside the ledger, the `{ledger_check}` the briefs name: `python3
-    scripts/ledger.py --check`, agent-cadence's, which every tree at or after `OLDEST` ships.
+  - **`ledger:`** carries, beside the ledger, the `{ledger_check}` the briefs name: agent-cadence's `ledger.py
+    --check`, which every tree at or after `OLDEST` ships — in a pinned repo the resolver's command as the session
+    types it (`cadence.typed`, said *agent-cadence run ledger.py --check*), and only in a repo that keeps synced
+    copies `python3 scripts/ledger.py --check` (under `files/` in agent-cadence's source; `repoconfig.layout`).
   **The layout slots** a built-in brief names (`repoconfig.layout`, TD-588) are `{gate}` (the gate,
-  `python3 scripts/check_cadence.py --pr {pr}`, the `{pr}` filled as `<n>` after the rest), `{merge}`
-  (cadence step 5's line, TD-1412: `m=$(mktemp -d); python3 scripts/check_cadence.py --pr {pr} --trailers
-  "$m/gate"; python3 scripts/forge.py squash-message {pr} --gate "$m/gate" --out "$m" && gh pr merge {pr}
-  --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" --body-file "$m/body"`,
-  one command whose squash ends in the `Merged-by:` trailer. The slot is filled without reading the tree,
+  `<check> --pr {pr}`, the `{pr}` filled as `<n>` after the rest), `{merge}`
+  (cadence step 5's line, TD-1412: `m=$(mktemp -d); <check> --pr {pr} --trailers
+  "$m/gate"; <forge> squash-message {pr} --gate "$m/gate" --out "$m" && gh pr merge {pr}
+  --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" --body-file "$m/body"; r=$?;
+  rm -rf "$m"; (exit $r)`,
+  where `<check>` and `<forge>` are agent-cadence's `check_cadence.py` and `forge.py` as the session types them:
+  in a repo that pins agent-cadence the resolver's commands (`cadence.typed`, said *agent-cadence run
+  check_cadence.py* and *agent-cadence run forge.py*, under a container node's own venv there, TD-1014), and only
+  in a repo that keeps synced copies `python3 scripts/check_cadence.py` and `python3 scripts/forge.py` (under
+  `files/` in agent-cadence's source);
+  one command whose squash ends in the `Merged-by:` trailer, and whose ending removes `$m` and keeps the merge's
+  exit status (agent-cadence TD-298). The slot is filled without reading the tree,
   so it adds no read to a brief's composition, a container node's included. Its text carries the old pin's
   cure in one sentence after the line: *where the line is refused because `--trailers` is unrecognized or `squash-message` is not
   a choice (a pin older than agent-cadence TD-233), merge with `gh pr merge {pr} --squash`*. That fallback lasts only until the repo's
@@ -406,9 +426,10 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   that has a session merge a PR names `{merge}`, never a bare `gh pr merge`, and says it is typed whole as
   one command, since `$m` does not survive a tool's separate calls: a line split at its `;` fails at
   `squash-message`, which finds no gate file, and nothing merges. That is never a cue to fall back to
-  the bare merge. The merge stays the literal `gh pr merge` at the line's end, which a guard on that
+  the bare merge. The merge stays the literal `gh pr merge` before the line's ending, which a guard on that
   command still sees), `{board}`
-  (the board's path, whether or not the file is there: a missing board is the Repo page's warning,
+  (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
+  holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
   and the board's own reader says the Inbox is then the channel), `{ledger}` (the resolved ledger, a file or a
   v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (*read docs/cadence.md §1–§4*) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —

@@ -24,8 +24,8 @@ identity on one host are built, each with the parts still open under its ledger 
 [`docs/ledger/`](docs/ledger/README.md).
 
 Grew out of [samscrape](https://github.com/eyecantell/samscrape)'s `tdgrind` worker supervisor
-and the [agent-cadence](https://github.com/eyecantell/agent-cadence) working-cadence system, whose
-repo registry it depends on.
+and the [agent-cadence](https://github.com/ShiftLead/agent-cadence) working-cadence system, which every repo it
+serves must run (*Requirements*).
 
 ## Sessions outside tmux
 
@@ -50,8 +50,15 @@ consumer appears (docs/design.md §10).
 ## Requirements
 
 Python 3.12+, tmux 3.2+ (`new-session -e`, bracketed `paste-buffer -p`; kmaster has 3.5a), and
-on each session host a user systemd session with `loginctl enable-linger` so the agent and its
-tmux server survive logout and reboot.
+on each session host a user systemd session with `loginctl enable-linger`, so the host agent and the UI
+survive logout and reboot. The tmux server is kept by a system unit of its own, `shiftlead-tmux.service`,
+installed once by you as root (*Run it* below): linger alone does not protect it, since a server under the
+user manager ends, with every session in it, whenever `systemd --user` stops (design §4.1).
+
+Every repo ShiftLead serves runs [agent-cadence](https://github.com/ShiftLead/agent-cadence): its tree
+(synced, or pinned in `docs/cadence.toml`), its merge gate and a ledger in ledgerboard format (design §5
+*The seams*). `ao repo add` offers the adoption as a pull request to a repo without it, and a registered repo that
+lacks one of the three is not served until it has it.
 
 ## Run it (one host)
 
@@ -64,6 +71,23 @@ pdm run ao service install             # instead of the two `serve`/`ui` termina
                                        # (survive logout and reboot with linger; `ao service status`)
 ```
 
+**Once, as root: the tmux server's system unit.** `ao service install` writes the user units, and where the
+system units are missing or out of date it stages them under `~/.shiftlead/systemd/` and prints one line for you
+to run, `sudo /full/path/to/ao service install --system` (it names `ao` by its full path, since root's `PATH` has
+no venv). That line installs `shiftlead-tmux.service`, the tmux server outside the user manager so a stop of
+`systemd --user` ends no session, and `shiftlead-watch.timer`, which tells you when the home itself is down
+(design §4.1, §4.10). It is **refused while a tmux server not the unit's answers on your default socket**, and
+the host agent starts one at its own startup — under `serve` or the installed user unit — even with no session.
+So close any sessions first, stop that server, then run the printed line:
+
+```bash
+tmux kill-server                       # ends every session on your default socket
+sudo /full/path/to/ao service install --system   # the line `ao service install` printed, as it printed it
+```
+
+`ao service status` and `ao doctor tmux` then say *system unit*; *under the user manager* is the warning that
+this step is still to do.
+
 To work on ShiftLead *with* ShiftLead, keep the running copy separate from the checkout: install
 a stable, non-editable copy and point the units at it, then promote a merge deliberately.
 
@@ -71,6 +95,8 @@ a stable, non-editable copy and point the units at it, then promote a merge deli
 python3 -m virtualenv ~/.local/share/shiftlead-venv          # (pipx works the same way, if you have it)
 ~/.local/share/shiftlead-venv/bin/pip install '/path/to/shiftlead[ui]'
 ~/.local/share/shiftlead-venv/bin/ao service install          # units now run the stable copy; restarts them
+# first time only: close sessions, `tmux kill-server`, then the sudo line it printed (above):
+sudo ~/.local/share/shiftlead-venv/bin/ao service install --system
 # after a merge you want live:
 ~/.local/share/shiftlead-venv/bin/pip install --upgrade '/path/to/shiftlead[ui]' && ~/.local/share/shiftlead-venv/bin/ao service install
 ```
@@ -173,10 +199,12 @@ carries it, so hooks inside find the right agent). Profiles: `~/.shiftlead/profi
 `local: true` when the UI runs on the machine you sit at (`vscode://file/…` links). Without the
 file the machine's hostname is used, which is rarely what VS Code can resolve. The same entry
 takes `volatile: true` (a laptop: an unreachable agent is asleep, not an alert), `repos_registry`
-(one file in place of the default: `~/.shiftlead/repos.txt`, then agent-cadence's
-`~/.config/agent-cadence/repos.txt` when it exists; their repos head the New session directory list) and
+(one file in place of the default: ShiftLead's own roster, `repos.txt` under the home, then agent-cadence's
+`~/.config/agent-cadence/repos.txt` when it exists, imported on the default home `~/.shiftlead` alone, never under
+another `SHIFTLEAD_HOME`; their repos head the New session directory list) and
 `runs_keep_days` (default 30; run logs of exited/closed sessions older than that are deleted on
-the agent's tick, `0` keeps all) — the full shape is in `sessionorc/hosts.py`. A top-level `home: <host>` makes this
+the agent's tick; `0` turns off the age rule alone, and `runs_keep_mb`, default 2000, still deletes the oldest ended runs'
+logs and attachments past it, `0` for no bound) — the full shape is in `sessionorc/hosts.py`. A top-level `home: <host>` makes this
 host agent a *node* of that home (design §4.4a); leave it out on a single machine.
 
 **Linking a second machine to the home** (design §4.4a). Once the link is up the home holds the org: its

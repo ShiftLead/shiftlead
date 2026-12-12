@@ -7,7 +7,7 @@ metadata:
 
 Three things from the designer run of 2026-10-05 (PRs #1141, #1142):
 
-- **`ao msg` warns when the first paragraph is long** — *the person reads the first paragraph: 110 words — say what it is about, what you decided or ask, what they must do*. A warning, the mail still goes (its `entry.id` follows the line), but the line breaks `--json` parsing: read the reply with `tail -n +2 | jq`, and keep the first paragraph to three plain sentences, the reading after the blank line.
+- **`ao msg` warns when the first paragraph is long** — *the person reads the first paragraph: 110 words — say what it is about, what you decided or ask, what they must do*. A warning, the mail still goes; the warning goes to standard error, so read the `--json` reply as [[ao-msg-warning-precedes-json]] says, and keep the first paragraph to three plain sentences, the reading after the blank line.
 - **The manager may be a seat with no session.** `ao msg ao-agentorc-manager-ao-1 "done: …"` answered *no session ao-agentorc-manager-ao-1* with the manager on call (design §6 rule 3, glossary *manager*). Since 2026-10-12 no brief sends that mail: a member's `ao progress` and `ao doing` are its report, and the seat reads the record.
 - **A fact-check given a commit ref frees the worktree.** The reviewer read `git diff <base>...<sha>` and `git show <sha>:<path>` instead of the working tree, so the branch could be switched to the next entry's while it read (the 2026-10-04 lesson's *hold the worktree still* applies only when the reviewer reads files from the tree).
 

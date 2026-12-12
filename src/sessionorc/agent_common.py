@@ -26,7 +26,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, link, logins, mail, paths
+from sessionorc import adapters, identity, link, logins, mail, paths
 from sessionorc.gitinfo import absolute_git_dir, toplevel
 from sessionorc.models import (
     GRANTS,
@@ -939,10 +939,10 @@ def _alarm_report(s: Session, mode: str | None) -> str:
 
 
 def _alarm_words(s: Session) -> str:
-    """What an identity-alarm row says, in one line: the first alarm's own words, as §4.8a has the
-    list keep the first and count the rest."""
-    first = (s.identity_alarms or [{}])[0]
-    return str(first.get("words") or first.get("claimed") or "an identity alarm")
+    """The record's newest identity alarm in words (design §4.8a, TD-2709): what `suspend` writes as
+    `suspended.why` and what the alarm's Inbox row and trail entry say, worded as the card's mark words it."""
+    newest = identity.newest_alarm(s.identity_alarms)
+    return identity.alarm_words(newest) if newest else "an identity alarm"
 
 
 def _older(stamp: Any, now: datetime) -> bool:
