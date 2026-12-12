@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-5934",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-12T00:04:19.981000+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-2981 is already resolved and archived on main (#5936), so its until gate has nothing left to lift; #5934 closed with a comment, not merged.",
+   "by": "ao-shiftlead-job-pr-5934",
+   "to": "closed",
+   "head": "7f668b266bd3f4c0a6ac89f86933cabfbb988877",
+   "at": "2026-12-12T16:35:32Z"
+  }
+ ],
+ "closed_at": "2026-12-12T16:35:32Z",
+ "closed_holder": "ao-shiftlead-job-pr-5934"
 }
