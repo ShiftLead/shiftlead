@@ -1215,6 +1215,7 @@ def test_the_foot_is_quiet_and_only_allow_is_filled(tmp_path, monkeypatch):
     # the default card is dirty: Close in more is disabled, and says why
     why = "not ready to close — agent working — wait or Wrap up, tree clean"
     assert f'data-confirm="Close w?" disabled title="{why}' in working
+    assert f'<span class="offwhy">{why}' in working  # a touch screen shows no title (§4.5 *Widths*)
     clean = {"branch": "w", "dirty": 0, "unpushed": 0}
     closes = 'title="Kills the session; the record reads closed.">Close</button>'  # TD-167, TD-979
     assert f'data-confirm="Close w?" {closes}' in foot(_card(git=clean))

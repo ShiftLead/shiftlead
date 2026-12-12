@@ -348,6 +348,9 @@
   // The folded Focus's terminal height: from its top to the bar (and the page's foot under it), never
   // under the 360px floor. `top` is the terminal's top in the document, `below` what stands under it.
   AO.termFill = (viewport, top, below) => Math.max(360, Math.floor(viewport - top - below));
+  // A disabled control's reason beside it (design §4.5 *Widths*, TD-3166): the stylesheet draws `.offwhy` on a phone or a
+  // touch screen, where no `title` is ever read.
+  AO.offWhy = (el, why) => { if (!el) return; const t = why || ""; if (el.textContent !== t) el.textContent = t; el.hidden = !t; };
   // ---- the phone's Focus (design §4.5 *Phone layout*, TD-003, built by TD-1299) ----
   // **The narrow query**, the one `focus.html` reads before the first paint and app.css's `html.phonefocus` stands
   // for: a phone upright (720 px and below), or on its side (a coarse pointer under 500 px of height).
@@ -5396,6 +5399,7 @@
       const empty = !$("#entrywhat").value.trim();
       hand.disabled = busy || !!handWhy || empty;
       hand.title = handWhy || (empty ? "write what the entry is first" : "");
+      AO.offWhy($("#entryhandoff"), handWhy ? "" : hand.title);  // a seat's own reason is the line under it
     };
     $("#entrywhat").oninput = handState;
     // no read of the plan blanks a line (TD-1190): each is written from the answer, and only where its text changed
@@ -11148,9 +11152,9 @@
       if (save) save.disabled = !dirty && !$(".setstale", f);
       if (cancel) cancel.hidden = !dirty;
       // **Send a test** sends the saved values, so not while the card holds others (§4.5a **You**: **Telegram**)
-      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; }
+      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; AO.offWhy($(".settgoff", f), dirty ? test.title : ""); }
       // **Make key** waits while the Push card holds changes not yet saved (§4.5a **You**: **Push**)
-      const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; }
+      const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; AO.offWhy($(".setpushoff", f), make.title); }
       // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
       // ticked, so both are set in one edit, and hides again when Cancel puts the toggle back
       const dirWork = f.elements.director_work, dirWatch = $(".setdirwatch", f); if (dirWork && dirWatch) dirWatch.hidden = !dirWork.checked;

@@ -136,7 +136,8 @@ def test_the_stylesheet_holds_the_bar_and_the_rails_ride_under_it():
     assert "html:has(.topbar.away) { scroll-padding-top: 8px; }" in css
     assert "html:has(body.popped) { --barh: 0px; }" in css
     assert ".rail { position: sticky; top: calc(var(--barh) + 12px);" in css
-    phone = css.split("@media (max-width: 720px) {", 1)[1].split("\n}\n", 1)[0]
+    (phone,) = [b for b in css.split("@media (max-width: 720px) {")[1:] if ".topbar.away {" in b.split("\n}\n", 1)[0]]
+    phone = phone.split("\n}\n", 1)[0]
     assert ".topbar.away { transform: translateY(-100%); transition: transform .15s ease-out; }" in phone
     assert "@media (prefers-reduced-motion: reduce) { .topbar.away { transition: none; } }" in css
     js = (UI / "static" / "app.js").read_text()

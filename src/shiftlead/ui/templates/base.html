@@ -198,7 +198,7 @@
       <input type="file" id="entryattachfile" multiple hidden>
       <button type="button" class="btn sm ghost hidden" id="entryattachcancel" title="cancel this upload: nothing of it is kept" aria-label="cancel the upload">✕</button>
       <span class="note" id="entryattachnote">or paste a screenshot, or drop a file on the box.</span></div>
-    {#- Type and Priority each a row of bordered options; below 640px the options share one row in equal columns -#}
+    {#- Type and Priority each a row of bordered options; at 720px and below the options share one row in equal columns -#}
     <div class="field"><span class="fieldcap">Type</span><div class="entryopts" role="radiogroup" aria-label="Type" style="--n: 2;">
       <label class="entryopt"><input type="radio" name="entrytype" value="debt" checked><span class="entryword"><span>debt</span><span class="note">something wrong now</span></span></label>
       <label class="entryopt"><input type="radio" name="entrytype" value="feature"><span class="entryword"><span>feature</span><span class="note">something new</span></span></label>
@@ -212,9 +212,10 @@
     {#- §4.5a *Add entry form: Hand to the techlead* (TD-740): where two or more teams service the repo, the
         optional **Team** pick — blank hands to the first with a techlead seat, a pick to that team's -#}
     <div class="row gap wrap" id="entryteamrow" hidden><label class="fieldcap" for="entryteam">Team</label><select class="input" id="entryteam" style="width: auto; flex: none;"></select><span class="note">Its techlead takes the entry.</span></div>
-    {#- the two ways out side by side under a rule, Hand on the left; stacked, Hand first, below 640px -#}
+    {#- the two ways out side by side under a rule, Hand on the left; stacked, Hand first, at 720px and below -#}
     <div class="entryways">
       <div class="entryway"><div class="row gap wrap"><button class="btn primary" type="button" id="entryhand" disabled>Hand to the techlead</button><span class="mono" id="entryseat"></span></div>
+        <span class="offwhy" id="entryhandoff" hidden></span>
         <span class="note" id="entryhandwhat">Drafts the entry and lands it by PR; its questions and the result come to your Inbox.</span>
         <span class="note" id="entrywhen"></span></div>
       <div class="entryway"><div class="row gap entrynamed"><button class="btn" type="button" id="entrygo" title="what the session is told besides is on its Focus, in the Session card under told at start">Open a session</button>

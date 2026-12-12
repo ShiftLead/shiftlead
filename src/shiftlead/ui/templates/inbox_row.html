@@ -1462,6 +1462,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <button class="btn sm primary" data-act="promote" data-id="person" data-repo="{{ e.repo }}" title="{{ help_title('promote-now') }}">Promote now</button>
   {%- else %}
   <button class="btn sm primary" data-act="promote" data-id="person" data-repo="{{ e.repo }}"{% if e.inflight %} disabled title="a promote is in flight"{% else %} title="{{ help_title('promote') }}"{% endif %}>Promote</button>
+  {%- if e.inflight %}<span class="offwhy">a promote is in flight</span>{% endif %}
   {%- endif %}
   {%- if not e.inflight %}
   {%- if not drawn_on_queue %}

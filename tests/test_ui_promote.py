@@ -182,6 +182,7 @@ def test_the_smoke_reads_checking_live_and_a_smoke_hold_reads_rolled_back_by_the
     html = templates.get_template("inbox_rows.html").render(rows=[r], section="fyi")
     assert 'checking 9999999 live · started <span class="localtime" data-at="2026-09-29T11:55:00+00:00">' in html
     assert "promoting 9999999" not in html and 'disabled title="a promote is in flight"' in html
+    assert '<span class="offwhy">a promote is in flight</span>' in html  # a touch screen shows no title (§4.5 *Widths*)
     why = "smoke failed on 9999999: the UI did not answer"
     held = {"sha": LIVE, "from": MAIN, "main": MAIN, "at": "2026-09-29T09:00:00+00:00", "by": "smoke", "why": why}
     (r,) = promote_rows({"shiftlead": reading(held=held)}, now)
