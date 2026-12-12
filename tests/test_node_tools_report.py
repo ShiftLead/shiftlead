@@ -478,7 +478,7 @@ def _answer(host, link_, **over):
     return got
 
 
-def test_the_page_draws_a_part_per_node_after_the_homes_with_no_control_but_keep_back(monkeypatch):
+def test_the_page_draws_a_part_per_node_after_the_homes_with_its_controls_but_the_shells(monkeypatch):
     far = _answer("Beta", DOWN)
     far["tools"][0]["accounts"][0]["key"] = "claude-code:other"
     for lg in far["tools"][0]["logins"]:
@@ -499,8 +499,13 @@ def test_the_page_draws_a_part_per_node_after_the_homes_with_no_control_but_keep
     alpha = _part(text, "alpha")
     assert "reported" in alpha and "unreachable" not in alpha
     assert alpha.count("its gauge is under") == 2 and 'class="toolgauges"' not in alpha  # the home draws both
-    for control in ("data-tool-act", "tooldots", "toolinstall", "tooladd", "toolsettings", "Check again</button>"):
-        assert control not in alpha and control not in _part(text, "Beta"), control
+    for part in (alpha, _part(text, "Beta")):  # the home's controls, sent to the node (TD-2768)
+        for act in ("label", "settings", "note", "forget"):
+            assert f'data-tool-act="{act}"' in part, act
+        assert "tooladdform" in part and "toolsettings" in part
+        for control in ('data-tool-act="shell"', "toolinstall", ">Sign in<", "Open a shell here"):
+            assert control not in part, control
+    assert "toolsnodecheck" in alpha and "toolsnodecheck" not in _part(text, "Beta")  # its link is down
     assert 'sign in inside <span class="mono">alpha</span>: <span class="mono">ao login shell claude-heather' in alpha
     assert "ao login shell gemini-paul" in alpha and "ao login shell claude-paul" not in alpha
     assert "cm</a>, the director's list" in alpha
@@ -549,7 +554,7 @@ def test_the_settings_page_keeps_a_node_only_accounts_card_until_its_node_report
     assert 'data-account="claude-code:far"' not in _page(monkeypatch, {"alpha": held}, "/settings", replies=replies)
 
 
-def test_ao_tools_host_prints_a_nodes_read_and_check_stays_the_hosts_own(monkeypatch, capsys):
+def test_ao_tools_host_prints_a_nodes_read(monkeypatch, capsys):
     from shiftlead import cli
 
     asked, reply = [], _answer("box", DOWN)
@@ -566,5 +571,3 @@ def test_ao_tools_host_prints_a_nodes_read_and_check_stays_the_hosts_own(monkeyp
     assert "the director's list" in out.out
     reply = {"host": "box", "reported": False, "link": DOWN}
     assert run("--host", "box")[1].out == "box has not reported its logins: its link is down, gone\n"
-    code, out = run("--host", "box", "check")
-    assert code == 2 and "that host's own shell" in out.err and len(asked) == 2

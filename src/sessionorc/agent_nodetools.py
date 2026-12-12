@@ -16,7 +16,7 @@ import time
 from collections.abc import Coroutine
 from typing import Any
 
-from sessionorc import agent_common, builtinstore, link, logins
+from sessionorc import agent_common, builtinstore, containers, link, logins, tools
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.models import now_iso
@@ -31,9 +31,16 @@ class NodeToolsMixin:
     # -- the node's half ------------------------------------------------------------------------
 
     def _node_bg(self, coro: Coroutine[Any, Any, Any]) -> None:
-        task = asyncio.ensure_future(coro)
+        self._node_report_task = task = asyncio.ensure_future(coro)
         self._bg.add(task)
         task.add_done_callback(self._bg.discard)
+
+    async def _node_report_settled(self) -> None:
+        """Wait until what the last write or read owes the home is sent (§4.2b *The report*, TD-2768): the full read
+        after a write, the one after a join, then the report. A step that fails ends the wait, the act's reply going
+        as it is; the next pass tries again."""
+        while (task := self._node_report_task) is not None and not task.done():
+            await asyncio.wait({task})
 
     def _node_hello(self) -> dict[str, Any]:
         """What else the node's `hello` says, read at each dial: whether it is switched (§4.9e). Kept, as it is the
@@ -245,12 +252,9 @@ class NodeToolsMixin:
                         seen["prices"] = prices
         return out
 
-    async def _node_tools_read(self, host: str) -> dict[str, Any]:
-        """`tools {host}` for a node (§4.2b *The home's read of a node*): its last report, with the home's gauges,
-        `limited` and lists, the director's among them where its record on that node lists the login; else what stands
-        in a report's place (`tools.unreported` gives its words)."""
-        if self.mode != "home":
-            raise RpcError(f"{self.host} is a node of {self.home}: it reads its own tools alone, ask at the home")
+    def _node_tools_held(self, host: str) -> dict[str, Any]:
+        """What the home holds of a node's report, less the read: `{host, link, passed_at}`, with `too_large`, or
+        `reported: false`, where there is no read (`tools.unreported` gives either's words)."""
         if not self._registered_node(host):
             raise RpcError(f"unknown host {host}: not under `nodes:` in {self.host}'s hosts.yml")
         state = self.links.get(host) or {"up": False, "since": None, "why": "not connected since the home started"}
@@ -262,6 +266,40 @@ class NodeToolsMixin:
             return {**about, "too_large": True}
         if "read" not in held:
             return {**about, "reported": False, **({"switched": False} if state.get("switched") is False else {})}
+        return about
+
+    async def _route_login_act(self, method: str, params: dict[str, Any], caller: Any, host: str) -> Any:
+        """One of the eight acts on a node's logins, sent to the node (§4.2b *A change is sent to the node*, TD-2768):
+        refused here before anything crosses to a caller that is not the person, while no report of the node is held,
+        and, a Forget, while a home's list names the login for that node. The node makes the write and sends its
+        report before it replies, so the report held is the new one when this answers; Check again's answer is the
+        home's own read of it."""
+        agent_common.person_only(caller, *agent_common.LOGIN_ACTS[method], self._graph())
+        if self.mode != "home":
+            raise RpcError(f"{self.host} is a node of {self.home}: it changes its own logins alone, ask at the home")
+        if why := tools.unreported(self._node_tools_held(host)):
+            raise RpcError(why)
+        if method == "login_forget" and (held := self._login_listed_on(str(params.get("login") or ""), host)):
+            raise RpcError(f"{params.get('login')} cannot be forgotten while {', '.join(sorted(set(held)))} use it")
+        if method == "login_add":
+            params = {**params, "shell": False}  # a tools shell is a pane on its host: the home opens none on a node
+            name = str(params.get("name") or "").strip()
+            if not params.get("path") and logins.valid_name(name) and host in containers.container_nodes():
+                # only `/shiftlead` outlives `ao host rebuild`: the folder provisioning gives a login (§4.4a)
+                params["path"] = f"{containers.INSIDE_PROFILES}/{name}"
+        got = await self._route_act(method, params, caller, host)
+        return await self._node_tools_read(host) if method == "tools_check" else got
+
+    async def _node_tools_read(self, host: str) -> dict[str, Any]:
+        """`tools {host}` for a node (§4.2b *The home's read of a node*): its last report, with the home's gauges,
+        `limited` and lists, the director's among them where its record on that node lists the login; else what stands
+        in a report's place (`tools.unreported` gives its words)."""
+        if self.mode != "home":
+            raise RpcError(f"{self.host} is a node of {self.home}: it reads its own tools alone, ask at the home")
+        about = self._node_tools_held(host)
+        if tools.unreported(about):
+            return about
+        held = self._node_tools[host]
         lists = self._login_lists_on(host)
         if lists is not None:
             for lk in self._director_logins(self.remote.get(host, {}).values()):

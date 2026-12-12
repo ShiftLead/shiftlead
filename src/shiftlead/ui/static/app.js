@@ -6503,8 +6503,13 @@
   // install line waits typed for the person's Enter. A refusal is the host agent's words, in place.
   AO.tools = function () {
     const page = $("#toolspage"); if (!page) return;
-    const said = $("#toolssaid", page);
-    const say = (text) => { said.textContent = text; said.hidden = false; said.classList.add("warn"); };
+    // a press in a node's part sends its `host` and is answered there (§4.2b *A node's logins*, TD-2768)
+    const part = (el) => (el && el.closest("[data-node]")) || null;
+    const at = (el) => (part(el) ? { host: part(el).dataset.node } : {});
+    const say = (text, el) => {
+      const said = (part(el) && $(".toolssaid", part(el))) || $("#toolssaid", page);
+      said.textContent = text; said.hidden = false; said.classList.add("warn");
+    };
     const post = async (path, body) => {
       const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
       if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
@@ -6531,12 +6536,11 @@
       maxAge.addEventListener("input", () => { refused = false; words(); });
       maxAge.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); send(); } });
     }
-    const check = $("#toolscheck", page);
-    if (check) check.addEventListener("click", async () => {
+    $$("#toolscheck, .toolsnodecheck", page).forEach((check) => check.addEventListener("click", async () => {
       check.disabled = true; check.textContent = "Checking…";
-      try { await post("/api/tools/check"); location.reload(); }
-      catch (e) { say(e.message); check.disabled = false; check.textContent = "Check again"; }
-    });
+      try { await post("/api/tools/check", at(check)); location.reload(); }
+      catch (e) { say(e.message, check); check.disabled = false; check.textContent = "Check again"; }
+    }));
     $$(".toolinstall", page).forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { const s = await post("/api/tools/install", { tool: b.dataset.tool }); location.href = "/focus/" + encodeURIComponent(s.id); }
@@ -6581,10 +6585,10 @@
       } else return;
       b.disabled = true;
       try {
-        const got = await post(path, body);
+        const got = await post(path, { ...body, ...at(b) });
         if (what === "shell" && got && got.id) location.href = "/focus/" + encodeURIComponent(got.id);
         else location.reload();
-      } catch (e) { say(e.message); b.disabled = false; }
+      } catch (e) { say(e.message, b); b.disabled = false; }
     };
     $$(".toollogin [data-tool-act], .toolacct [data-tool-act]", page).forEach((b) => b.addEventListener("click", () => {
       const d = b.closest("details.more"); if (d) d.open = false;
@@ -6594,13 +6598,13 @@
     const sent = async (path, body, b) => {
       b.disabled = true;
       try {
-        const got = await post(path, body);
+        const got = await post(path, { ...body, ...at(b) });
         if (got && got.shell && got.shell.id) {
           if (got.billing_error) alert(got.billing_error);  // the login was added and its shell opened: say, then go
           location.href = "/focus/" + encodeURIComponent(got.shell.id);
         }
         else { if (got && got.shell_error) alert(got.shell_error); location.reload(); }
-      } catch (e) { say(e.message); b.disabled = false; }
+      } catch (e) { say(e.message, b); b.disabled = false; }
     };
     // an account's keep-back field (§4.2b *The gauge*, TD-1975): `ao gate`'s forms written to the home's settings.yml
     // through the Settings card's own write, on Enter or on leaving the field; Remove clears a reserve on a window
@@ -6608,7 +6612,7 @@
     const keep = async (box, label, value, b) => {
       if (b) b.disabled = true;
       try { await post("/api/settings/usage", { account: box.dataset.account, reserves: { [label]: value } }); location.reload(); }
-      catch (e) { say(e.message); if (b) b.disabled = false; }
+      catch (e) { say(e.message, box); if (b) b.disabled = false; }
     };
     $$(".toolgauges", page).forEach((box) => {
       $$("input.toolkeep", box).forEach((x) => {

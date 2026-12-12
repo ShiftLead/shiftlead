@@ -102,9 +102,9 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     CREATE_GRACE,  # noqa: F401
     DEAD_SETTLE,  # noqa: F401
     DERIVE_EVERY,  # noqa: F401
+    DIGEST_ACTS,  # noqa: F401
     DIGEST_READS,  # noqa: F401
     DIGEST_TIMEOUT,
-    DISK_ACTS,  # noqa: F401
     DISPATCH_POLL,  # noqa: F401
     DISPATCH_SLOW,  # noqa: F401
     DOORBELL_RETRY,  # noqa: F401
@@ -1345,6 +1345,7 @@ class HostAgent(
         self._node_tell_lock = asyncio.Lock()
         self._node_pass_at = float("-inf")
         self._node_pass_task: asyncio.Task[Any] | None = None
+        self._node_report_task: asyncio.Future[Any] | None = None  # the last step a write or a read owes the home
         # the home's: each node's last report, in memory alone, and the wait for one after a snapshot
         self._node_tools: dict[str, dict[str, Any]] = {}
         self._node_tools_due: dict[str, asyncio.TimerHandle] = {}
@@ -5182,9 +5183,10 @@ class HostAgent(
                     self._read_joins_moved(emptied)
         return await self._tools_gauges(got)
 
-    async def rpc_tools_check(self, caller: Any = None) -> dict[str, Any]:
+    async def rpc_tools_check(self, host: str | None = None, caller: Any = None) -> dict[str, Any]:
         """`ao tools check`, the Tools page's **Check again** (design §4.2b, TD-1973): read this host's tools again
-        — the PATH, the versions, the default homes — and keep it. A person's own act."""
+        — the PATH, the versions, the default homes — and keep it. A person's own act. `host`: one naming another
+        host never reaches here (`_route_login_act`, TD-2768)."""
         agent_common.person_only(caller, "check this host's tools again", "§4.2b *The page*", self._graph())
         return await self._tools_gauges(await self._tools_reread())
 
