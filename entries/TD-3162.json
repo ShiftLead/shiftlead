@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3162",
+ "holder": null,
  "branch": "build-td-3162",
  "pr": 5968,
  "entered_at": "2026-12-12T19:13:49Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "aea9b3aca5b621b29336d45f784d28ceeda88990",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "aea9b3aca5b621b29336d45f784d28ceeda88990",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:13:49Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at aea9b3ac: ready. The held paths (src/sessionorc: workorders, reports, agent_sync) do what \u00a74.4 'What a hand-over gives' says: one handed order at the first reading, green or red, keyed on handed_since, before the filing and red rules; a draft, pending and not_run wait unless conflicting; a sync or gate-sweep head keeps its own kind; an unserved repo keeps none. The five touched test files pass (240) and would fail without the change; both screenshots match the UI check's lines. Two findings, neither blocking, both as the Review stage found. (1) workorders.red_holders skips a handed row that is_handed_order does not pass, so a handed PR that is a red draft held by a live session loses its 'held by <name>' on the Repo page and reads 'no order while a draft' (teamrun.red_prs falls to the draft words). (2) \u00a74.5 screen 11 now names two handed tags for one PR row: this build's 'handed <age> \u00b7 <whose>' in the red tag's place, and TD-3149's plain 'handed' in place of the <login>'s tag (\u00a74.5a row 'Repo page, Review', not yet built); the design should say how they sit together before TD-3151 builds the second.",
+   "by": "ao-shiftlead-protected-read-td-3162",
+   "to": "merge",
+   "head": "aea9b3aca5b621b29336d45f784d28ceeda88990",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3162",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:14:33Z",
+    "ended": "2026-12-12T19:17:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1305293,
+      "cache_write": 122105,
+      "input": 26,
+      "output": 6972,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1173
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:17:05Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3162": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "aea9b3aca5b621b29336d45f784d28ceeda88990",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
