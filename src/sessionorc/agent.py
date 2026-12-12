@@ -136,6 +136,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     LINKS_EVERY,  # noqa: F401
     LOG_RETRY,  # noqa: F401
     LOG_STAMP_LEAD,  # noqa: F401
+    LOGIN_ACTS,  # noqa: F401
     MODE_VIAS,
     MODEL_EVERY,  # noqa: F401
     MODEL_FILE,  # noqa: F401
