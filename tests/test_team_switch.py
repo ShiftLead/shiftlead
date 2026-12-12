@@ -160,7 +160,7 @@ def test_a_node_teams_repo_flow_is_judged_by_what_the_nodes_checkout_holds(monke
     assert team_show.node_flow_paths("t", _doc(), "home", ["/x/shiftlead"]) == {}, "a team here asks no node"
 
     def pick(on_node):
-        return {c["name"]: c["cannot_run"] for c in team_show.choices("t", doc, {}, "home", ["/x"], on_node)}
+        return {c["name"]: c["cannot_run"] for c in team_show.choices("t", doc, None, "home", ["/x"], on_node)}
 
     held = pick({"merged": True, "branch": False})
     assert (

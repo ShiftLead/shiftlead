@@ -33,6 +33,21 @@ def _reading(root: str, rows: list[dict], at: datetime) -> dict:
     return {"name": "r", "root": root, "prs": {"open": rows, "at": at.isoformat()}, "at": at.isoformat()}
 
 
+def _looks(monkeypatch, at: datetime) -> list[str]:
+    """One item per look a wait takes at the reading of `at` from here on. Two looks say the home's wait has
+    begun and its first look did not answer (TD-2870)."""
+    looks: list[str] = []
+    real = reports._when
+
+    def counting(value):
+        if value == at.isoformat():
+            looks.append(value)
+        return real(value)
+
+    monkeypatch.setattr(reports, "_when", counting)
+    return looks
+
+
 def test_the_word_puts_a_conflict_first_and_reads_not_run_as_red():
     assert reports.pr_wait_word(_row(checks="pending", conflicting=True)) == "conflicting"
     assert reports.pr_wait_word(_row(checks="none", conflicting=True)) == "conflicting"
@@ -107,6 +122,45 @@ async def test_where_the_repo_sets_precheck_a_head_without_it_stays_none_with_it
         assert (got["word"], got["precheck"]) == ("green", None)
 
 
+async def test_a_wait_gives_another_logins_pr_no_line_and_waits_while_the_login_is_unread(agent, tmp_path, monkeypatch):
+    """TD-3150, design §4.7: another login's, as a fork's, on the forge's checks alone; while the home's login is
+    unread an unprechecked head is *none*, never *green*, with the reason in the line's place; handed over, as ours."""
+    await park_ticks(agent)
+    root = str(tmp_path)
+    sets: list[tuple[str | None, str | None]] = [("pdm run test", None)]
+    monkeypatch.setattr(cadence, "precheck_command", lambda r, rev: sets[0])
+    theirs = "author mallory is not the home's"
+
+    async def wait(**row):
+        rows = [{**_row(checks="green"), "prechecked": False, **row}]
+        agent._repos[root] = _reading(root, rows, datetime.now(UTC))
+        async with LocalClient() as c:
+            got = await c.call("pr_wait", root=root, pr=7, timeout=5)
+        return got["word"], got["precheck"], got["precheck_unread"], got["outside"]
+
+    line = "python3 scripts/precheck.py --pr 7"
+    assert await wait(outside=theirs) == ("green", None, None, theirs)
+    assert await wait(outside=theirs, checks="none") == ("none", None, None, theirs)
+    assert await wait(outside=reports.LOGIN_UNREAD) == ("none", None, reports.LOGIN_UNREAD, reports.LOGIN_UNREAD)
+    assert await wait(outside=reports.LOGIN_UNREAD, prechecked=True) == ("green", None, None, reports.LOGIN_UNREAD)
+    assert await wait(handed=True) == ("none", line, None, None)
+    sets[0] = (None, None)  # a repo that sets none: whose it is changes nothing
+    assert await wait(outside=reports.LOGIN_UNREAD) == ("green", None, None, reports.LOGIN_UNREAD)
+    assert await wait(outside=reports.LOGIN_UNREAD, checks="none") == ("none", None, None, reports.LOGIN_UNREAD)
+
+
+def test_ao_pr_wait_says_the_login_is_unread_in_the_lines_place(monkeypatch, capsys):
+    from shiftlead import cli
+
+    got = {**_row(checks="green"), "pr": 7, "word": "none", "precheck": None, "precheck_unread": reports.LOGIN_UNREAD}
+    monkeypatch.setattr("shiftlead.cli._pr_wait_root", lambda args: "/r")
+    monkeypatch.setattr("shiftlead.cli._pr_wait_call", lambda *a, **k: (got, 0))
+    args = argparse.Namespace(n=7, timeout=5, fresh=False, head=None, json=False)
+    assert cli._pr_wait(args) == 3
+    out = capsys.readouterr().out
+    assert "the home's login is unread, so whose PR this is is not known: wait again" in out and "run `" not in out
+
+
 def test_the_open_reading_says_whether_a_head_carries_a_precheck():
     pre = {"__typename": "StatusContext", "context": "cadence/precheck", "state": "FAILURE"}
     assert reports.prechecked([pre]) and not reports.prechecked([{"name": "test"}]) and not reports.prechecked(None)
@@ -145,7 +199,7 @@ def test_the_precheck_line_is_the_layouts(tmp_path, monkeypatch):
     assert cadence.precheck_typed(tmp_path, 9) == cadence.typed("run", "precheck.py", "--pr", "9")
 
 
-async def test_a_settled_reading_answers_at_once_and_fresh_waits_for_a_later_read(agent, tmp_path):
+async def test_a_settled_reading_answers_at_once_and_fresh_waits_for_a_later_read(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     agent.PR_WAIT_STEP = 0.05
     root = str(tmp_path)
@@ -155,24 +209,27 @@ async def test_a_settled_reading_answers_at_once_and_fresh_waits_for_a_later_rea
         got = await c.call("pr_wait", root=root, pr=7, timeout=5)
         assert got["word"] == "green"
         agent._repos_read_at = 0.0
+        looks = _looks(monkeypatch, old)
         call = asyncio.create_task(c.call("pr_wait", root=root, pr=7, timeout=10, fresh=True))
-        await asyncio.sleep(0.2)
-        assert not call.done(), "fresh: the reading before the call does not count"
+        begun = await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02)
+        assert begun and not call.done(), "fresh: the reading before the call does not count"
         assert agent._repos_fresh is True, "fresh makes the next tick's PR pass due"
         agent._repos[root] = _reading(root, [_row(checks="pending", conflicting=True)], datetime.now(UTC))
         got = await asyncio.wait_for(call, 5)
     assert got["word"] == "conflicting"
 
 
-async def test_a_number_the_reading_does_not_hold_is_gone_only_after_a_later_read(agent, tmp_path):
+async def test_a_number_the_reading_does_not_hold_is_gone_only_after_a_later_read(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     agent.PR_WAIT_STEP = 0.05
     root = str(tmp_path)
-    agent._repos[root] = _reading(root, [], datetime.now(UTC) - timedelta(minutes=2))
+    old = datetime.now(UTC) - timedelta(minutes=2)
+    agent._repos[root] = _reading(root, [], old)
+    looks = _looks(monkeypatch, old)
     async with LocalClient() as c:
         call = asyncio.create_task(c.call("pr_wait", root=root, pr=8, timeout=10))
-        await asyncio.sleep(0.2)
-        assert not call.done(), "a PR opened a minute ago is not yet in the reading before the call"
+        begun = await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02)
+        assert begun and not call.done(), "a PR opened a minute ago is not yet in the reading before the call"
         agent._repos[root] = _reading(root, [_row(n=7)], datetime.now(UTC))
         got = await asyncio.wait_for(call, 5)
         assert got["word"] == "gone" and got["head"] is None

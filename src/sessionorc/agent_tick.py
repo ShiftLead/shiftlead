@@ -4736,7 +4736,7 @@ class TickMixin:
             with contextlib.suppress(Exception):  # an unreadable launch record fails below, as before
                 sent = self._read_launch(address)
             # a launch record sending the list as names (§4.9e): the set's mark for what it sends holds it
-            if sent.get("login_list") and not sent.get("login") and self._node_seat_list(s, sent) is None:
+            if sent.get("login_list") and not sent.get("login") and await self._node_seat_list(s, sent) is None:
                 return  # nothing sent, nothing counted (§4.9d *How each one runs*)
         try:
             params = {**self._read_launch(address), **extra, "supervised": True}
@@ -5674,14 +5674,15 @@ class TickMixin:
         record or the director's, on the home's own host or on a node (where the node's own launch picks)."""
         return bool(self._first_shape_off and (BUILTIN_SEAT_KEYS.get(str(s.builtin or "")) or _director(s)))
 
-    def _node_seat_list(self, s: Session, sent: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    async def _node_seat_list(self, s: Session, sent: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
         """A built-in seat's or the director's fill on a node (§4.9d *Where a seat's session launches*, §4.9e *A team
         on a node*, TD-2068): the `create` arguments that send the list as names and the seat's model with no login,
         so the node's own launch takes its first usable login offering the model. None, `unfillable` *cannot run*,
-        where the list is empty, the record names no model, or the home holds the seat's model back on that node
-        after the node's *no login offers* (`teamstore.NODE_HOLDS`, with its back-off, TD-2582; the set's mark,
-        `builtins_node_cannot`, is the page's alone). A replay's check passes `sent`, its launch record, whose list
-        and model are what it sends."""
+        where the list is empty, the record names no model, the node's report offers the model on no login of a set's
+        list (TD-2769; with none held the node's own refusal is the check), or the home holds the seat's model back on
+        that node after the node's *no login offers* (`teamstore.NODE_HOLDS`, with its back-off, TD-2582; the set's
+        mark, `builtins_node_cannot`, is the page's alone). A replay's check passes `sent`, its launch record, whose
+        list and model are what it sends."""
         if _director(s):
             order, held, where, marked = list(s.login_list or ()), str(s.seat_model or ""), "the director's list", None
         else:
@@ -5691,6 +5692,8 @@ class TickMixin:
             if sent is not None:
                 order, held = [str(x) for x in sent.get("login_list") or ()], str(sent.get("seat_model") or "")
             marked = teamstore.NODE_HOLDS.held(teamstore.seat_owner(name, key), str(s.host), held) if held else None
+        if marked is None and not _director(s) and order and held:
+            marked = await self._node_offers_none(str(s.host), order, held)
         if marked or not order or not held:
             self.unfillable[s.id] = "cannot run"
             why = marked or ("its list is empty" if not order else "its record names no model")
@@ -5698,6 +5701,20 @@ class TickMixin:
             return None
         # `login` None: a login a launch record kept from an earlier launch is never sent with the list
         return {"profile": "", "login": None, "seat_model": held, "login_list": order}
+
+    async def _node_offers_none(self, host: str, order: list[str], model: str) -> str | None:
+        """The words where node `host`'s report, as the home holds it, offers `model` on no login of `order`; None where
+        one does, where a usable one's models were not read, and with no report held (§4.9d, TD-2769). The gauges and
+        the gate are read only where no login offers it, so an ordinary fill reads the report alone."""
+        read = (self._node_tools.get(host) or {}).get("read")
+        if not read:
+            return None
+        rows = teamstore.login_rows(read, {})
+        if any(teamstore.offers(rows.get(lk) or {}, model) for lk in order):
+            return None
+        got = await self._host_logins(host, settings_mod.load())
+        none = got.held and got.pick(order, model)["state"] == "none"
+        return f"no login in its list offers {model} on {host}" if none else None
 
     def _seat_set(self, s: Session) -> tuple[str, str]:
         """The built-in set a seat's record fills from, by its repo, and its seat key."""
@@ -5772,7 +5789,7 @@ class TickMixin:
         if not self._on_set_login(s):
             return {}
         if s.host and s.host != self.host:
-            return self._node_seat_list(s)
+            return await self._node_seat_list(s)
         doc = settings_mod.load()
         if not shared or self._login_read is None:
             got = await self._tools_fresh(), await self.rpc_gate()  # a pick's read (§4.2b, TD-2734)
@@ -5911,8 +5928,11 @@ class TickMixin:
             got = {}
             # the archive's entries each ledger read gave (`_archived`), and the branch names a fetch found moved
             side: dict[str, Any] = {"archived": {}, "branches": dict(self._ledger_branch), "moved": set()}
+            closed: list[tuple[str, dict[str, Any]]] = []  # the hand-overs whose PR the pass reads closed (TD-3150)
+            side["stamp"] = self._outside_stamp(closed)
             if todo:
                 got = await asyncio.to_thread(read, todo, prev, full, roots, live, ledgers, boards, keys, emit, side)
+            self._drop_handed(closed)
             for r in side["moved"]:
                 self._ledger_branch.pop(r, None)
             if due:
@@ -6227,8 +6247,8 @@ class TickMixin:
 
     def ready_in_paths(self) -> list[str]:
         """The PRs the director's `merge` may wake on (§6 rule 3, §4.9b, TD-1936): each open PR read `ready` and
-        waiting on the person's merge, every file it changes in `director.merge_paths` as read in its repo, not a
-        fork's — `<repo>#<n>`, in order."""
+        waiting on the person's merge, every file it changes in `director.merge_paths` as read in its repo, none
+        outside the org's (§4.4, TD-3150) — `<repo>#<n>`, in order."""
         out: list[str] = []
         for r in director_work.by_name(self._repos).values():
             bound = r.get("merge_bound")
@@ -6236,7 +6256,7 @@ class TickMixin:
                 continue
             b = director_merge.Bound.of(bound)
             for p in ((r.get("prs") or {}).get("open") or []) if isinstance(r.get("prs"), dict) else []:
-                if not isinstance(p, dict) or not p.get("ready") or not p.get("waits_merge") or p.get("fork"):
+                if not isinstance(p, dict) or not p.get("ready") or not p.get("waits_merge") or workorders.theirs(p):
                     continue
                 if b.outside(p.get("files") or []) is None:
                     out.append(f"{r.get('name')}#{p['number']}")
@@ -6567,7 +6587,7 @@ class TickMixin:
         `side`, where given, is what the pass hands back beside the readings (TD-1471): under `archived` each root's
         archive entries its ledger read gave (`ledger.archived`, kept by the host agent as `_archived`, never in the
         reading), from `branches` each root's default branch's name as the tick keeps it, and into `moved` the
-        roots whose fetch found that name moved."""
+        roots whose fetch found that name moved; its `stamp` is the pass's `_outside_stamp` (TD-3150)."""
         now = datetime.now(UTC)
         stamp = now.isoformat()
         by_remote: dict[str, dict[str, Any]] = {}
@@ -6583,7 +6603,7 @@ class TickMixin:
                 out[root], arch, fetched = TickMixin._read_repo(
                     root, old, root in full, now, by_remote, resolve, reader, ledger=led, boards=boards,
                     held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
-                    branch=((side or {}).get("branches") or {}).get(root),
+                    branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
                 )  # fmt: skip
                 if side is not None:
                     if arch is not None:
@@ -6656,6 +6676,7 @@ class TickMixin:
         roster: list[str] | None = None,
         emit: Callable[[str, str, str, datetime], None] | None = None,
         branch: str | None = None,
+        stamp: Callable[..., Any] | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]] | None, workorders.Fetched | None]:
         """One checkout's reading (`_read_repos`), the archive's entries its ledger read gave (None: not read, or
         failed) and the outcome of its fetch (None: none run): `by_remote` holds the PR readings taken in this
@@ -6663,8 +6684,9 @@ class TickMixin:
         ledger as it stands (a pass for the board alone); `boards` is the board's clock (`_read_boards`);
         `roster` the registry's checkouts, where the seams find agent-cadence's (§5 *Which agent-cadence*).
         A due pass fetches the default branch (`branch`, the tick's name for it) **before** it reads the ledger,
-        and the board's read reuses that fetch (§4.4 *The ledger is read against origin*, TD-1471)."""
-        stamp = now.isoformat()
+        and the board's read reuses that fetch (§4.4 *The ledger is read against origin*, TD-1471). `stamp` says whose
+        each open PR is (`_outside_stamp`, TD-3150), a reading that failed stamped again as it stands."""
+        at = now.isoformat()
         remote = reports._git(root, "remote", "get-url", "origin") if due else None
         remote = (remote or "").strip() if due else str(old.get("remote") or "")
         fetched = workorders.fetch_origin(root, branch) if due and remote else None
@@ -6687,7 +6709,9 @@ class TickMixin:
                 fresh = reports.pr_reading(
                     root, now, old=prs, held=held, remote=remote, emit=emit, filing=filing, ready=ready
                 )
-                prs = {**(prs or {}), "error": fresh["error"], "failed_at": stamp} if "error" in fresh else fresh
+                prs = {**(prs or {}), "error": fresh["error"], "failed_at": at} if "error" in fresh else fresh
+                if stamp is not None:
+                    prs = stamp(root, remote, prs, "error" not in fresh)
                 if remote:
                     by_remote[remote] = prs
             prs = TickMixin._fork_lines(root, prs)  # this checkout's own copy (§4.5 screen 11, TD-1292)
@@ -6705,7 +6729,7 @@ class TickMixin:
                 log.exception("reading the seams of %s failed", root)
             seams = seams_mod.with_adoption(seams, root, prs)  # *adoption PR #n open* (§5 *The seams*, TD-1010)
         TickMixin._settle_ledger(root, remote, led, seams, now, fresh=ledger and "error" not in led)
-        bds, wos = TickMixin._read_boards(root, old, due, boards, stamp, fetched=fetched)
+        bds, wos = TickMixin._read_boards(root, old, due, boards, at, fetched=fetched)
         merge_bound = old.get("merge_bound")
         if due:  # `director.merge_paths` read against this repo's own globs (§4.9b, §5, TD-1936)
             merge_bound = TickMixin._merge_bound(root)
@@ -6722,7 +6746,7 @@ class TickMixin:
             **({"merge_bound": merge_bound} if merge_bound else {}),
             # what closed, and by which PR (§4.4 *Repo facts*, TD-604): the history's and the PRs' join
             "completed": ledger_mod.completed(led.get("recent"), (prs or {}).get("recent")),
-            "at": stamp if due else str(old.get("at") or stamp),
+            "at": at if due else str(old.get("at") or at),
         }
         return reading, archived, fetched
 

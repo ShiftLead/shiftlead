@@ -30,12 +30,13 @@
       {% if s.director %}<span class="note">the director answers these</span>{% else %}<span class="bpick"><select class="input setin" data-seat="{{ s.key }}" aria-label="{{ s.name }} model">{% for m in s.options %}<option value="{{ m }}"{% if m == s.model %} selected{% endif %}>{{ m }}</option>{% endfor %}</select> <span class="note">{{ s.on_login }}</span>{% for w in s.on_nodes %}<span class="note bnode">{{ w }}</span>{% endfor %}</span>{% endif %}
       <span class="note">{{ s.does }} · acts for {{ s.for }}</span>
     </div>{% endfor %}</div>
+    {% for n in b.node_notes %}<div class="note bnodenote">{{ n }}</div>{% endfor %}
   </section>
   <section class="isec"><div class="h2">Logins, in the order they are tried</div>
     <div class="note">A built-in seat starts on the first login here that offers its model and is usable right now. This list is the set's own; no team's list is used.</div>
     {% if not b.logins %}<div class="note">No logins yet, so this set cannot run.</div>{% endif %}
     <div class="card teamcard teamlogincard">
-    {% with band = {"logins": b.logins, "where": "", "idle": "no seat of this set runs on its models"} %}{% include "login_rows.html" %}{% endwith %}
+    {% with band = {"logins": b.logins, "unread": "not read here", "idle": "no seat of this set runs on its models"} %}{% include "login_rows.html" %}{% endwith %}
     {#- the footer: the pick, then the typed field *or a node's login [tool:name]*; either is sent by **Add a login** (§4.5 screen 16) -#}
     <div class="teamcardfoot baddrow"><select class="input setin" id="baddpick" aria-label="A login to add"{% if not b.can_add %} disabled{% endif %}>{% for o in b.can_add %}<option value="{{ o.key }}">{{ o.shown }}</option>{% else %}<option value="">no other login on this host</option>{% endfor %}</select><label class="note baddor">or a node's login <input class="input setin" id="baddtyped" placeholder="tool:name" aria-label="A node's login, typed" autocomplete="off" spellcheck="false"></label><button class="btn sm" type="button" id="badd">Add a login</button><a class="teamlink teamtools" href="/tools">Tools</a></div>
     </div>

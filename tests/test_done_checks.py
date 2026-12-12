@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 from conftest import park_ticks
 
-from sessionorc import cadence, reports
+from sessionorc import cadence, reports, sync
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import report_line
 
@@ -35,6 +36,7 @@ def _view(*checks: dict, state: str = "OPEN", merged: str | None = None) -> dict
         "headRefOid": SHA,
         "baseRefName": "main",
         "statusCheckRollup": list(checks),
+        "author": {"login": "home"},
     }
 
 
@@ -175,6 +177,7 @@ async def worker(agent, tmp_path, monkeypatch):
     """A session on a checkout the home reads, `gh pr view` answered from `views` (a `str` is a read
     that failed), and `main` requiring `test` — what the repo reading would hold."""
     await park_ticks(agent)
+    agent._logins[("github", "")] = "home"  # the home's own login, as `gh api user` gives it (TD-3150)
     views: dict[int, dict | str] = {}
     monkeypatch.setattr(reports, "pr_view", lambda root, pr, timeout=30.0: views.get(pr, "no such PR"))
     # the repo's `precheck` on origin/<default> (TD-1036): none set unless a test says, under `PRECHECK`
@@ -323,6 +326,56 @@ async def test_a_forks_pr_is_judged_on_the_forges_ci_and_never_given_the_prechec
         await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
     assert "still running on 9c1e0f2: test" in str(e.value) and "precheck" not in str(e.value)
     views[842] = {**_view(_run("test")), "isCrossRepository": True}
+    got = await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
+    assert got["checks_said"] == "PR #842: checks green on 9c1e0f2"
+
+
+async def test_another_logins_pr_is_judged_on_the_forges_ci_until_the_person_hands_it_over(worker, agent):
+    """TD-3150, design §4.4, §4.8: not asked for `cadence/precheck` nor told its line; handed over, as the org's own."""
+    w, sid, rec, views = worker
+    await w.call("progress", id=sid, ref="TD-1")
+    views[PRECHECK] = ("pdm run test", None)
+    views[842] = {**_view(_run("test", "IN_PROGRESS", "")), "author": {"login": "mallory"}}
+    with pytest.raises(AgentError) as e:
+        await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
+    assert "still running on 9c1e0f2: test" in str(e.value) and "precheck" not in str(e.value)
+    views[842] = {**_view(_run("test")), "author": {"login": "mallory"}}
+    agent.attention_store.handed = {f"{Path(rec.repo).name}#842": {"at": "2026-12-12T00:00:00Z", "head": SHA}}
+    with pytest.raises(AgentError, match=r"carries no cadence/precheck — run `python3 scripts/precheck.py --pr 842`"):
+        await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
+    agent.attention_store.handed = {}
+    got = await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
+    assert got["checks_said"] == "PR #842: checks green on 9c1e0f2"
+
+
+async def test_while_the_homes_login_is_unread_a_done_still_wants_the_precheck_and_is_told_no_line(
+    worker, agent, monkeypatch
+):
+    """TD-3150, design §4.8: refused unprechecked with the reason in the line's place, an `ask` too; accepted with a
+    green one; the login is asked again by each call, and once read the line is told again."""
+    w, sid, rec, views = worker
+    asked: list[str] = []
+    login: list[str | None] = [None]
+    monkeypatch.setattr(sync, "gh_login", lambda host="": asked.append(host) or login[0])
+    agent._logins.clear()
+    await w.call("progress", id=sid, ref="TD-1")
+    views[PRECHECK] = ("pdm run test", None)
+    views[842] = _view(_run("test"))
+    with pytest.raises(
+        AgentError,
+        match=r"PR #842's head 9c1e0f2 carries no cadence/precheck, and whose PR it is is not known while the home's "
+        r"login is unread — report done again \(.*\) in a few minutes$",
+    ) as e:
+        await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
+    assert "precheck.py" not in str(e.value) and rec.progress[0].status == "claimed" and asked == [""]
+    with pytest.raises(AgentError, match="login is unread — ask again in a few minutes"):
+        await w.call("msg", to=["person"], text="read it?", kind="ask", pr=842)
+    login[0] = "home"
+    with pytest.raises(AgentError, match=r"run `python3 scripts/precheck.py --pr 842`"):
+        await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
+    login[0] = None
+    agent._logins.clear()
+    views[842] = _view(_run("test"), _status(reports.PRECHECK_CONTEXT, "SUCCESS"))
     got = await w.call("progress", id=sid, ref="TD-1", status="done", pr=842)
     assert got["checks_said"] == "PR #842: checks green on 9c1e0f2"
 

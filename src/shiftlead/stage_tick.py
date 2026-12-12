@@ -41,6 +41,7 @@ from shiftlead import (
     stage_audit_pass,
     stage_audit_start,
     stage_end,
+    stage_job,
     stage_job_pass,
     stage_job_tick,
     stage_merge,
@@ -314,6 +315,11 @@ def run(
             if branches is None:  # a moved entry whose branch cannot be seen is not offered afresh in its place
                 log.warning("the stage pass of %s: origin's branches could not be read", root)
                 return None
+        try:
+            jobs = stage_job.named_prs(store.jobs())
+        except (StateError, ValueError):  # an entry whose pull request a job may hold is not told from one that waits
+            log.exception("the stage pass of %s: the job records could not be read", root)
+            return None
         return stage_pass.repo_facts(
             root,
             ref,
@@ -336,6 +342,7 @@ def run(
             named=named,
             limits=stage_size.limits(teams.get(team)),
             gates=served,
+            jobs=jobs,
         )
 
     held: list[orgmod.Org | None] = []
@@ -582,7 +589,7 @@ def _jobs(
         may_start=bool(started),
         gate_land=gate_land,
         waits=waits,
-        cannot=lambda: board_cannot_run(call, repo),
+        cannot=lambda: board_cannot_run(call, repo, hosts.get(started[0], "") if started else "", local),
         reread=stage_merge.head_of(root),
     )
 
@@ -632,9 +639,12 @@ def unteamed_waits(
     return stage_job_tick.board_waits(records, orders, f, local=local, cannot=lambda: None)
 
 
-def board_cannot_run(call: Callable[..., Any], repo: str) -> str | None:
-    """The *cannot run board answers* words of the built-in set `repo` uses, as the Built-in seats page reads them of
-    the home's logins (`builtins_show`), or None: it can, or the reading failed (TD-2539)."""
+def board_cannot_run(call: Callable[..., Any], repo: str, host: str = "", local: str = "") -> str | None:
+    """The *cannot run board answers* words of the built-in set `repo` uses, as the Built-in seats page reads them
+    (`builtins_show`) of the logins of the host its job launches on — `host`, the first started team's, a node's from
+    its report or its mark (§4.9d *Where a seat's session launches*, TD-2769), else the home's — or None: it can, or
+    the reading failed (TD-2539). An empty list runs nothing on any host and is the set's own reading, on no node's
+    line (`team_show.set_node_cannot_run`), so it is said of a node's job too."""
     try:
         name = builtinstore.repo_set(settings_mod.read() or {}, repo)
         got = call("builtins_show", set=name)
@@ -643,7 +653,9 @@ def board_cannot_run(call: Callable[..., Any], repo: str) -> str | None:
         return None
     for row in (got or {}).get("seats") or ():
         if isinstance(row, Mapping) and row.get("key") == "board-answers":
-            return str(row["cannot_run"]) if row.get("cannot_run") else None
+            away = host and host != local and got.get("order")
+            words = (row.get("node_cannot_run") or {}).get(host) if away else row.get("cannot_run")
+            return str(words) if words else None
     return None
 
 

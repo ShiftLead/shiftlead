@@ -1730,12 +1730,16 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     for line in (got.get("cannot_run"), unserved, got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)
+    for line in got.get("builtins_cannot_run") or ():
+        print(line)
+    if got.get("builtins_note"):
+        print(f"built-in set {got['builtins']}: {got['builtins_note']}")
     flow = got.get("flow")
     if flow:
         print(f"flow: {flow['name']}" + ("" if flow["read"] else " (not read)"))
         for s in flow["stages"]:
             lk = s["now"]["login"]
-            now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS.get(s["now"]["state"], "not read")
+            now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS.get(s["now"]["state"], "not checked")
             number = f"  at most {s['at_once']}" if s.get("at_once") else ""
             held = ", ".join(str(e["id"]) + _WAITS.get(str(e["waits"]), "") for e in s["entries"])
             print(f"  {s['name']} [{s['does']}]  {s['model']} on {now}{number}" + (f"  {held}" if held else ""))
@@ -1745,6 +1749,9 @@ def _team_show_prose(got: dict[str, Any]) -> None:
         now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
         print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
     for lg in got.get("logins") or ():
+        if lg["state"] in ("not_read", "absent"):  # a node's report that is not held, or does not hold it (TD-2769)
+            print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg.get('why') or 'not reported yet'}")
+            continue
         why = f" ({lg['why']})" if lg.get("why") else ""
         idle = "  its models are in no stage, so nothing runs on it yet" if lg.get("runs_nothing") else ""
         print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg['state']}{why}{idle}")
@@ -1794,19 +1801,23 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
         print(f"  {s['name']}  {s['model']} on {now}  acts for {s['for']}")
         for line in (s.get("node_cannot_run") or {}).values():
             print(f"    {line}")
+    for line in got.get("node_notes") or ():
+        print(line)
     for lg in got.get("logins") or ():
         why = f" ({lg['why']})" if lg.get("why") else ""
         state = "not read here" if lg["state"] == "not_read" else lg["state"]
-        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}")
+        on = f"  on {lg['on']}" if lg.get("on") else ""  # only that node's report holds it (TD-2769)
+        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}{on}")
     for r in got.get("repos") or ():
         print(f"repo {r['repo']}: {_shown_as(r['set'], r.get('set_label'))}")
 
 
 def cmd_builtins_show(args: argparse.Namespace) -> int:
     """`ao builtins show [<set>]` (§4.9d *The built-in seats and their page*, TD-2066): what the page shows; `--json` is
-    the host agent's `builtins_show` read, the one the page draws from, less the `tools` read it carries for it."""
+    the host agent's `builtins_show` read, the one the page draws from, less the `tools` reads it carries for it."""
     got = call_sync("builtins_show", set=args.set or "default")
     got.pop("tools", None)
+    got.pop("node_tools", None)
     return emit(args, got, lambda: _builtins_show_prose(got))
 
 
@@ -2717,11 +2728,11 @@ def _repo_list(e: dict[str, Any]) -> str:
 def _lifts(r: dict[str, Any]) -> dict[str, list[int]]:
     """Each live check's open lift PRs (§4.7 `ao repo`, §4.9b, TD-1452), by entry id, from the repo reading's
     open-PR list — the list the work orders read, no new forge call: a PR whose branch is
-    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or a fork's left out as the orders leave
-    them out."""
+    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or one outside the org's left out as the
+    orders leave them out."""
     out: dict[str, list[int]] = {}
     for p in (r.get("prs") or {}).get("open") or []:
-        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or p.get("fork"):
+        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or workorders.theirs(p):
             continue
         if (got := reports.lift_of(p.get("branch"))) and got[2]:  # a live check's gate alone (TD-1854)
             out.setdefault(got[0], []).append(int(p["number"]))
@@ -4189,6 +4200,8 @@ def _pr_wait(args: argparse.Namespace) -> int:
         print(f"PR #{args.n} {word}{tail}")
         if got.get("precheck"):
             print(f"run `{got['precheck']}` (in the background): nothing else checks this head")
+        elif got.get("precheck_unread"):
+            print(f"{got['precheck_unread']}, so whose PR this is is not known: wait again")
         if got.get("read_error"):
             print(f"the home's last read of the PRs failed: {got['read_error']}")
 

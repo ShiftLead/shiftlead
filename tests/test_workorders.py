@@ -11,7 +11,7 @@ from _v3board import load as load_board  # noqa: E402 — tests/ is on the path
 from _v3board import ref_of, write_board  # noqa: E402
 
 from sessionorc import ledger as ledger_mod
-from sessionorc import workorders
+from sessionorc import reports, workorders
 from sessionorc.models import Session
 
 FORMAT = (
@@ -539,6 +539,37 @@ def test_a_red_forks_pr_is_no_order_and_no_note_held_or_not():
     assert workorders.red_prs([fork], [holder], T0 + HOUR, {}, HOUR) == ([], {}, [])
     assert workorders.red_prs([fork], [holder], T0 + 3 * HOUR, {}, HOUR) == ([], {}, [])
     assert [o["id"] for o in workorders.red_prs([_red(fork=False)], [], T0 + 3 * HOUR, {}, HOUR)[0]] == ["pr:1573"]
+
+
+OUTSIDE = ("author mallory is not the home's", reports.LOGIN_UNREAD)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("why", OUTSIDE)
+def test_a_pr_outside_the_orgs_is_no_order_of_any_kind_and_no_note(why):
+    """TD-3150, design §4.4 *Another login's PR is no work order either*, *While the home's login is unread*: red past
+    the bound, a sync red or green, a lift, a sweep or a filing PR, held or not; the same rows with no `outside` are
+    each an order, and a fork's sync stays the person's."""
+    later, stamp = T0 + 3 * HOUR, T0.isoformat()
+    gate = {"url": "", "title": "", "checks": "green", "failing": [], "head": "h"}
+    rows = [
+        _red(),
+        _sync(2),
+        _sync(3, checks="red", failing=["test"], red_since=stamp),
+        {**gate, "number": 4, "branch": "lift/TD-7/live", "lift": True, "lift_since": stamp},
+        {**gate, "number": 5, "branch": "sweep/2026-12-12", "sweep": "sweep", "sweep_since": stamp},
+        {**gate, "number": 6, "branch": "file-it", "filing": True, "filing_head": "h", "created": stamp},
+    ]
+    kw = {"filing_after": HOUR, "key": []}
+    assert len(workorders.red_prs(rows, [], later, {}, HOUR, **kw)[0]) == len(rows)
+    for row in rows:
+        theirs = {**row, "outside": why}
+        assert workorders.red_prs([theirs], [], later, {}, HOUR, **kw) == ([], {}, []), row
+        holder = _rec(git={"branch": row["branch"]})
+        orders, _, notes = workorders.red_prs([theirs], [holder], later, {}, HOUR, **kw)
+        assert (orders, notes) == ([], []), row
+    (o,) = workorders.red_prs([_sync(7, fork=True, outside=reports.FORKED)], [], T0, {}, HOUR)[0]
+    assert o["sync"] and o["fork"]
 
 
 @pytest.mark.unit

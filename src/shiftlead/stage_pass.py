@@ -581,6 +581,7 @@ def repo_facts(
     named: Callable[[str], Mapping[str, Any] | None] | None = None,
     limits: stage_size.Limits | None = None,
     gates: bool = True,
+    jobs: Collection[int] = (),
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -589,7 +590,7 @@ def repo_facts(
     line on open pull requests is offered no new entry (`holds_new`); its entries already in a stage carry on. None:
     the pull requests could not be read, so no entry of the team can be told from one whose work is in flight.
     `limits` are the team's numbers, from which each offer's room is counted; without them `within_size` is taken as
-    given."""
+    given. `jobs` are the pull requests the repo's open job records name (`stage_job.named_prs`)."""
     wanted = sorted(
         {
             r["pr"]
@@ -614,6 +615,7 @@ def repo_facts(
         teams=teams_on(read),
         rows=rows,
         held=held_read(rows, sessions, checkouts, local=local),
+        jobs=jobs,
         branches=branches,
         protected=protected,
         sessions=seen.sessions,

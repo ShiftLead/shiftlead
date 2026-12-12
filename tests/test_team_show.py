@@ -27,6 +27,9 @@ FLOW = {
 HEAD = {"word": "running", "sessions": 2, "by": None}
 
 
+NOT_CHECKED = "not checked: node1 has not reported its logins"
+
+
 def _doc(**team):
     entry = {"repo": "shiftlead", "host": "home", "flow": "build", "logins": ["claude:a", "claude:b"], **team}
     return {"cut_over": "2026-12-01", "teams": {"t": entry}}
@@ -203,9 +206,9 @@ def test_a_model_offered_only_by_unusable_logins_waits():
     assert got["cannot_run"] is None and got["flow"]["stages"][0]["now"]["state"] == "waits"
 
 
-def test_a_team_on_a_node_makes_no_check_of_its_logins():
+def test_a_team_on_a_node_with_no_report_held_makes_no_check_of_its_logins():
     got = team_show.view("t", _doc(host="node1"), {}, HEAD, "home", FLOW, ())
-    assert got["cannot_run"] is None and got["note"] == team_show.NODE_NOTE
+    assert got["cannot_run"] is None and got["note"] == NOT_CHECKED
     assert got["logins"][0] == {"login": "claude:a", "tool": None, "name": "a", "state": "not_read"}
     assert got["flow"]["stages"][0]["now"]["state"] == "not_read"
 
@@ -427,7 +430,7 @@ def test_a_team_on_a_node_cannot_run_while_the_homes_mark_names_its_list_and_flo
     mark = {"model": "opus", "logins": ["claude:a", "claude:b"], "flow": "build", "at": _TWO_HOURS_AGO}
     got = team_show.view("t", _doc(host="node1"), {}, HEAD, "home", FLOW, (), node_mark=mark)
     assert got["cannot_run"] == "t cannot run build: no login in its list offers opus on node1"
-    assert got["note"] == team_show.NODE_NOTE
+    assert got["note"] == NOT_CHECKED
     for changed in ({"logins": ["claude:b"]}, {"flow": "other"}, {"model": ""}):
         again = team_show.view("t", _doc(host="node1"), {}, HEAD, "home", FLOW, (), node_mark={**mark, **changed})
         assert again["cannot_run"] is None, changed

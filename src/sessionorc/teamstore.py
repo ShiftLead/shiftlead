@@ -13,7 +13,7 @@ import hashlib
 import json
 import threading
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -501,17 +501,20 @@ HOLD_MOST = timedelta(hours=2)  # and twice as long after each refusal that foll
 
 @dataclass
 class Hold:
-    """One model held back on one node (`NodeHolds`): the node's words, how many refusals in a row, and till when."""
+    """One model held back on one node (`NodeHolds`): the node's words, how many refusals in a row, till when, and
+    when the last refusal was, which a report that ends the hold is later than (TD-2769)."""
 
     words: str
     refusals: int
     until: datetime
+    refused_at: datetime
 
 
 class NodeHolds:
     """The home's memory of a node's *no login offers <model>* (§4.9d *A team on a node*, *Where a seat's session
     launches*, TD-2582): per owner (a team, or a built-in set's seat), node and model, held back with a back-off —
-    `HOLD_FIRST`, doubled after each refusal that follows, up to `HOLD_MOST` — and ended by a launch the node takes.
+    `HOLD_FIRST`, doubled after each refusal that follows, up to `HOLD_MOST` — and ended by a launch the node takes,
+    a changed list, or a later report of the node's in which a login of the list offers the model (TD-2769).
     Kept in memory alone, so a restart of the home starts with none. The stage pass and the tick's fill both read it,
     from their own threads, so every read and write takes the lock."""
 
@@ -531,8 +534,13 @@ class NodeHolds:
         with self._lock:
             n = (got.refusals if (got := self._held.get((owner, host, model))) is not None else 0) + 1
             span = min(HOLD_FIRST * (2 ** min(n - 1, 16)), HOLD_MOST)
-            hold = self._held[(owner, host, model)] = Hold(words, n, when + span)
+            hold = self._held[(owner, host, model)] = Hold(words, n, when + span, when)
             return hold
+
+    def on(self, host: str) -> list[tuple[str, str, datetime]]:
+        """Each hold on `host`: its owner, its model and when its last refusal was."""
+        with self._lock:
+            return [(o, m, h.refused_at) for (o, at, m), h in self._held.items() if at == host]
 
     def drop(self, owner: str) -> int:
         """End every hold of `owner` on every node and model: its list changed, so the node is asked afresh."""
@@ -581,6 +589,95 @@ def drop_changed_holds(before: Mapping[str, Any], doc: Mapping[str, Any]) -> lis
                 if NODE_HOLDS.drop(seat_owner(name, seat)):
                     gone.append(seat_owner(name, seat))
     return gone
+
+
+def drop_cured_holds(doc: Mapping[str, Any], host: str, read: Mapping[str, Any], passed_at: Any) -> list[str]:
+    """End each hold on node `host` that its report cures (§4.9d *A team on a node*, TD-2769): `read`, stamped
+    `passed_at`, came strictly after the hold's last refusal and a login of the owner's list offers the model in it.
+    The owners whose holds went."""
+    at = _instant(passed_at)
+    held = NODE_HOLDS.on(host)
+    if at is None or not held:
+        return []
+    rows = login_rows(read, {})
+    lists: dict[str, Any] = {}
+    teams, sets = doc.get("teams"), doc.get("builtins")
+    for name, e in teams.items() if isinstance(teams, Mapping) else ():
+        lists[team_owner(str(name))] = e.get("logins") if isinstance(e, Mapping) else None
+    for name, e in sets.items() if isinstance(sets, Mapping) else ():
+        for seat in builtins_seat_keys():
+            lists[seat_owner(str(name), seat)] = e.get("logins") if isinstance(e, Mapping) else None
+    gone = []
+    for owner, model, refused_at in held:
+        order = lists.get(owner)
+        if at <= refused_at or not isinstance(order, list):
+            continue
+        if any(offers(rows.get(str(lk)) or {}, model) for lk in order) and NODE_HOLDS.clear(owner, host, model):
+            gone.append(owner)
+    return gone
+
+
+def _instant(value: Any) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+@dataclass
+class HostLogins:
+    """A host's logins as the home reads them (§4.9d *A team on a node*, TD-2769): `rows` (`login_rows`) and the
+    `tools` read they come from, the home's own or a node's last report, which carries `passed_at` and whether the
+    node's link is `up`. `read` is None where the home holds no report of the node, `why` then saying so."""
+
+    host: str
+    rows: dict[str, dict[str, Any]] = field(default_factory=dict)
+    read: Mapping[str, Any] | None = None
+    why: str = ""
+    passed_at: str | None = None
+    up: bool = True
+
+    def __post_init__(self) -> None:
+        if self.read is None and not self.why:
+            self.why = f"{self.host} has not reported its logins"
+
+    @property
+    def held(self) -> bool:
+        return self.read is not None
+
+    def absent(self, lk: str) -> str | None:
+        """Why a login of a list is in no row of this report, or None where it is in one: its tool is a supported one
+        the host has not installed (a read draws no login of a tool it does not find), else it is not there."""
+        if lk in self.rows:
+            return None
+        tool = logins.split(lk)[0]
+        missing = any(
+            c.get("adapter") == tool and c.get("supported") and not c.get("installed")
+            for c in (self.read or {}).get("not_ready") or ()
+            if isinstance(c, Mapping)
+        )
+        return f"{tool} is not installed on {self.host}" if missing else f"not on {self.host}"
+
+    def pick(self, order: Iterable[str], model: str, *, unasked: bool = False) -> dict[str, Any]:
+        """`pick` on this host's rows, as a node's own pick answers it: where no login offers `model` and a usable one
+        has not had its account's models read, it waits, never *none* (§4.9d)."""
+        order = list(order)
+        if not self.held:
+            return {"login": None, "state": "not_read", "why": f"not checked: {self.why}"}
+        got = pick(order, model, self.rows, unasked=unasked)
+        if got["state"] == "none" and (unread := models_unread(order, self.rows)):
+            why = "; ".join(f"{lk}: its models are not read" for lk in unread)
+            return {"login": None, "state": "waits", "why": why}
+        return got
+
+    def cures(self, at: Any, order: Iterable[str], model: str) -> bool:
+        """Whether this report leaves a mark written `at` unread: it came strictly later, and a login of the list
+        offers the mark's model in it."""
+        passed, marked = _instant(self.passed_at), _instant(at)
+        if not self.held or passed is None or marked is None or passed <= marked:
+            return False
+        return any(offers(self.rows.get(lk) or {}, model) for lk in order)
 
 
 def builtins_seat_keys() -> tuple[str, ...]:
@@ -636,14 +733,23 @@ def next_login(
 
 
 def cannot_run(
-    team: str, flow: str, models: Iterable[str], order: Iterable[str], rows: Mapping[str, Mapping[str, Any]]
+    team: str,
+    flow: str,
+    models: Iterable[str],
+    order: Iterable[str],
+    rows: Mapping[str, Mapping[str, Any]],
+    *,
+    host: str = "",
 ) -> str | None:
     """Why a team cannot run its flow, in the page's words (§4.9d *A team that cannot run says why*), or None. A model
-    offered only by logins unusable right now is a wait, not this."""
+    offered only by logins unusable right now is a wait, not this. `host` names the node the rows are a report of
+    (§4.9d *A team on a node*): there a usable login whose account's models were not read is a wait too."""
     listed = list(order)
     if not listed:
         return f"{team} cannot run {flow}: its login list is empty"
+    if host and models_unread(listed, rows):
+        return None
     for model in models:
         if not any(offers(rows.get(lk) or {}, model) for lk in listed):
-            return f"{team} cannot run {flow}: no login in its list offers {model}"
+            return f"{team} cannot run {flow}: no login in its list offers {model}{f' on {host}' if host else ''}"
     return None

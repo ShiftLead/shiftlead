@@ -227,8 +227,10 @@ On the team's page, under **Logins, in the order they are tried**: **Add a login
 host's logins not yet in the list; ▲ and ▼ reorder, × removes. Every launch takes the first usable login
 of the list that offers its stage's model, and a session whose login stops being usable moves down
 the list (design §4.9d *The logins, in order*). A login marked *spends money* is metered. A change
-applies at each next launch and moves no running session. **For a team on a node** the home does not
-read the node's logins: **Add a login** takes a typed `<tool>:<name>`, and nothing is checked here; the
+applies at each next launch and moves no running session. **For a team on a node** the page reads
+the node's logins from its last report to the home: **Add a login** picks one of them, or takes a typed
+`<tool>:<name>`, and the page says the team *cannot run* where none offers a stage's model. Until the node
+has reported, the page says *not checked* and only the typed one is taken. The
 node gets each one by `ao host up` and its sign-in inside it (step 0d). The person may also give the list
 from their own shell, `ao team set <team> --logins <tool>:<name>,…`, the whole list in its order (design §4.7
 *`ao team set`*).

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from sessionorc import hosts
 from sessionorc import settings as settings_mod
 from sessionorc import teamstore as ts
 from sessionorc.agent_common import RpcError
@@ -240,7 +241,7 @@ def test_a_saved_rename_reaches_the_teams_numbers(agent):
 
 def test_team_show_reads_this_hosts_logins_with_the_teams_reserve(agent, monkeypatch):
     doc = settings_mod.load()
-    doc["teams"]["a"].update(logins=["claude:x"], reserve=10)
+    doc["teams"]["a"].update(logins=["claude:x"], reserve=10, host=hosts.local_host().name)
     settings_mod.save(doc)
     account = {"key": "acct", "models": {"families": ["opus"]}}
     login = {"name": "x", "account": "acct", "state": "signed_in"}
@@ -799,7 +800,7 @@ def test_a_failed_save_puts_back_the_teams_record_and_a_sets_earlier_marks(agent
 
 def test_builtins_show_hands_the_sets_node_marks_to_its_reading(agent, monkeypatch):
     seen = {}
-    body = SimpleNamespace(builtins_view=lambda **kw: seen.update(kw) or {"set": kw["name"]})
+    body = SimpleNamespace(builtins_view=lambda **kw: seen.update(kw) or {"set": kw["name"], "nodes": []})
     a = _agent_on(monkeypatch, body)
     mark = {"sweeper": {"n": {"model": "haiku", "logins": []}}}
     other = {"tech-lead": {"m": {"model": "opus", "logins": []}}}
@@ -814,10 +815,9 @@ def test_builtins_show_hands_the_sets_node_marks_to_its_reading(agent, monkeypat
     a.rpc_tools, a.rpc_gate = tools, gate
     a._projected = lambda *_a: {}
     asyncio.run(a.rpc_builtins_show(set="cheap"))
-    assert seen["node_marks"] == mark
     assert seen["set_marks"] == {"cheap": mark, "default": other}, "every set's marks, for its tab's dot"
     asyncio.run(a.rpc_builtins_show(set=""))
-    assert seen["name"] == "default" and seen["node_marks"] == other
+    assert seen["name"] == "default"
 
 
 # ── `team_set` with several keys (§4.9d *Controls and verbs*, §4.7 *`ao team set`*, TD-3001) ──

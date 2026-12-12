@@ -439,6 +439,7 @@ class EntryFacts:
     teams: Collection[str] = ()
     rows: tuple[Mapping[str, Any], ...] = ()
     held: Collection[int] = ()
+    jobs: Collection[int] = ()
     branches: Collection[str] = ()
     was: Mapping[str, Any] | None = None
     session: Session | None = None
@@ -494,7 +495,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
     if live is None:
         return Reading(
             pickable=f.entry is not None and pickable_on(f.entry, f.team),
-            work=entry_work(f.tid, f.rows, held=f.held),
+            work=entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs),
             carried_open=record is not None and carried_on(record, f.text, f.rows, f.branches),
             **common,
         )
@@ -508,6 +509,6 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         nothing_to_read=nothing_to_read_on(live, f.doc, forge.head, f.read_at, f.files, f.protected),
         holder=holder_on(f.session, f.tid, f.now, open_ask=f.open_ask) if live.get("holder") else None,
         # a record naming no pull request reads the forge's find, which reconcile writes on it (TD-2643)
-        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, f.rows, held=f.held),
+        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs),
         **common,
     )

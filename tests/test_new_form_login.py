@@ -37,6 +37,8 @@ READ = {
 # `last_login` answers newest line first: grok's was the person's last create on a login
 LAST = {"grok": "grok:main", "claude-code": "claude-code:main"}
 
+HERE = f'data-host="{uiapp.host_name()}"'  # the option's host, whose logins are listed while it is picked
+
 
 def test_the_login_choices_put_the_newest_line_first_and_draw_each_logins_account_and_models():
     opts = uiapp.login_options(READ, LAST)
@@ -136,18 +138,18 @@ def test_after_the_cut_over_the_form_draws_a_login_pick_and_before_it_the_profil
     c, _calls, _tmp, state = page
     html = c.get("/new").text
     assert "<label>Login</label>" in html and "<label>Profile</label>" not in html
-    assert '<option value="grok:main" data-here="1" data-models="grok-4" selected>grok:main · acct-x</option>' in html
+    assert f'<option value="grok:main" {HERE} data-models="grok-4" selected>grok:main · acct-x</option>' in html
     assert ">claude-code:pinned · Paul (Max)</option>" in html and "shell (no agent)" in html
     assert 'name="model"' in html and "the login's pin, else the tool's default" in html
     assert 'from <span class="mono">logins.yml</span>' in html and "profiles.yml" not in html
     # a record's profile is the login's name: Resume with changes… lands on that login
     assert (
-        '<option value="claude-code:pinned" data-here="1" data-models="sonnet" selected>'
+        f'<option value="claude-code:pinned" {HERE} data-models="sonnet" selected>'
         in c.get("/new", params={"profile": "pinned"}).text
     )
     # a filled-in record of one tool never lands on another tool's login
     assert (
-        '<option value="claude-code:main" data-here="1" data-models="opus,sonnet,haiku" selected>'
+        f'<option value="claude-code:main" {HERE} data-models="opus,sonnet,haiku" selected>'
         in c.get("/new", params={"adapter": "claude-code", "prefilled": "1"}).text
     )
     state["off"] = False
@@ -194,9 +196,9 @@ def test_a_resumes_form_selects_its_tools_last_login_not_its_first(page):
     c, _calls, _tmp, state = page
     state["last"] = {"grok": "grok:main", "claude-code": "claude-code:pinned"}
     html = c.get("/new", params={"adapter": "claude-code", "prefilled": "1", "profile": "gone"}).text
-    assert '<option value="claude-code:pinned" data-here="1" data-models="sonnet" selected>' in html
-    assert '<option value="claude-code:main" data-here="1" data-models="opus,sonnet,haiku" selected>' not in html
-    assert '<option value="grok:main" data-here="1" data-models="grok-4" selected>' not in html
+    assert f'<option value="claude-code:pinned" {HERE} data-models="sonnet" selected>' in html
+    assert f'<option value="claude-code:main" {HERE} data-models="opus,sonnet,haiku" selected>' not in html
+    assert f'<option value="grok:main" {HERE} data-models="grok-4" selected>' not in html
 
 
 def test_a_host_agent_that_refuses_a_read_still_draws_the_form(page):
@@ -212,7 +214,7 @@ def test_a_host_agent_that_refuses_a_read_still_draws_the_form(page):
     r = c.get("/new")
     assert r.status_code == 200, r.text
     assert "<label>Login</label>" in r.text and "did not serve its logins" not in r.text
-    assert '<option value="claude-code:main" data-here="1" data-models="opus,sonnet,haiku" selected>' in r.text
+    assert f'<option value="claude-code:main" {HERE} data-models="opus,sonnet,haiku" selected>' in r.text
 
 
 def test_a_nodes_record_fills_the_typed_login_and_this_hosts_leaves_it_empty(page):

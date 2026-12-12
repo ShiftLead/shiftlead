@@ -48,19 +48,21 @@ function select(options, index) {
       set: (v) => { at = list.findIndex((o) => o.value === v); } },
     innerHTML: { get: () => "", set: (html) => { list = opts(html); at = list.length ? 0 : -1; } },
   });
+  for (const o of list) Object.defineProperty(o, "selected", { set: () => { at = list.indexOf(o); } });
   s.appendChild = (o) => { o.hidden = !!o.hidden; o.disabled = !!o.disabled; list.push(o); };
   return s;
 }
 const login = select([
-  opt("claude-code:first", { here: "1", models: "opus,sonnet" }),
-  opt("claude-code:second", { here: "1", models: "haiku" }),
+  opt("claude-code:first", { host: "home", models: "opus,sonnet" }),
+  opt("claude-code:second", { host: "home", models: "haiku" }),
   Object.assign(opt("", { typed: "1" }), { hidden: true }),
   opt("shell", { adapter: "shell" }),
+  Object.assign(opt("claude-code:first", { host: "node-b", models: "haiku" }), { hidden: true, disabled: true }),
 ], 0);
 const typedField = { hidden: true };
 const typedIn = el({ parentElement: typedField, disabled: true });
 const model = el(), models = el();
-const host = select([opt("home"), opt("node-a")], 0);
+const host = select([opt("home"), opt("node-a"), opt("node-b")], 0);
 const role = select([opt("", { interactive: "1" }), opt("worker")], 0);
 const lines = JSON.stringify([{ role: "worker", line: "w" }]);
 const team = select([opt(""), opt("t", { lines, dirs: '["/r"]', roles: "worker" })], 0);
@@ -98,8 +100,8 @@ global.fetch = async (url) => {
 eval(fs.readFileSync(process.argv[2], "utf8"));
 const AO = window.AO;
 const read = () => ({
-  value: login.value, disabled: login.disabled,
-  here: login.options.filter((o) => o.dataset.here).map((o) => [o.hidden, o.disabled]),
+  value: login.value, at: login.selectedIndex, node_b: login.options[4].hidden, disabled: login.disabled,
+  here: login.options.filter((o) => o.dataset.host === "home").map((o) => [o.hidden, o.disabled]),
   typed_option_hidden: login.options[2].hidden,
   typed: { shown: !typedField.hidden, disabled: typedIn.disabled, required: typedIn.required },
   model_disabled: model.disabled, models: models.innerHTML,
@@ -111,6 +113,8 @@ async function run() {
   out.here = read();
   host.selectedIndex = 1; host.dispatchEvent(new Event("change")); await tick(); await tick();
   out.away = read();
+  host.selectedIndex = 2; host.dispatchEvent(new Event("change")); await tick(); await tick();
+  out.reported = read();
   host.selectedIndex = 0; host.dispatchEvent(new Event("change")); await tick(); await tick();
   out.back = read();
   login.value = "shell"; login.dispatchEvent(new Event("change")); await tick();
@@ -151,8 +155,13 @@ def test_the_login_pick_follows_the_host_the_shell_and_a_member_line(tmp_path):
     assert got["away"]["here"] == [[True, True], [True, True]]
     assert got["away"]["value"] == "" and got["away"]["typed_option_hidden"] is False
     assert got["away"]["typed"] == {"shown": True, "disabled": False, "required": True}
+    # a node whose report the home holds: its own logins listed, its login picked over this host's of the same key
+    assert got["reported"]["here"] == [[True, True], [True, True]] and got["reported"]["node_b"] is False
+    assert (got["reported"]["value"], got["reported"]["at"]) == ("claude-code:first", 4)
+    assert got["reported"]["models"] == '<option value="haiku">' and got["reported"]["typed_option_hidden"] is True
+    assert got["reported"]["typed"] == {"shown": False, "disabled": True, "required": False}
     # this host again: its logins back, the first picked, the typed field hidden and not required
-    assert got["back"]["here"] == [[False, False], [False, False]] and got["back"]["value"] == "claude-code:first"
+    assert got["back"]["here"] == [[False, False], [False, False]] and got["back"]["at"] == 0
     assert got["back"]["typed"] == {"shown": False, "disabled": True, "required": False}
     # a shell takes no Model; a login again offers its own models
     assert got["shell"]["model_disabled"] is True and got["shell"]["models"] == ""

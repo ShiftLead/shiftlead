@@ -7,7 +7,8 @@ changes nothing.
 The match is the **branch name** holding the entry's id as a whole token, whatever its case; the title is not read. A
 fork's pull request, a filing pull request (the gate sweep's and a sync's among them, which only touch records) and a
 branch holding two entries' ids are never an entry's work. Of several matches the newest is taken. Where that one is
-a draft or is held by a live session the entry waits, offered to nobody.
+a draft, is held by a live session or named by an open job record, or is another login's the person has not handed over
+(TD-3150), the entry waits, offered to nobody; so it does while its files, or the home's login, are unread.
 """
 
 from __future__ import annotations
@@ -29,14 +30,16 @@ class EntryWork:
     """What an entry's open pull requests mean for its offer.
 
     `none`: no pull request is its work, so it is offered afresh. `take`: `pr` is its work, and its first record carries
-    that branch and number. `wait`: `pr` is its work and is a draft or held by a live session, so it is offered to
-    nobody while that lasts. `unread`: whether `pr` is a filing pull request is not known at its head yet, so nothing is
-    decided on this reading.
+    that branch and number. `wait`: `pr` is its work and is a draft, held by a live session, an open job's or another
+    login's, so it is offered to nobody while that lasts. `unread`: whether `pr` is a filing pull request is not known
+    at its head yet, or whose it is while the home's login is unread, so nothing is decided on this reading. `ours`
+    False: `pr` is another login's or a job's, which no record of the entry may take as its own.
     """
 
     state: State
     pr: Mapping[str, Any] | None = None
     why: str = ""
+    ours: bool = True
 
 
 def branch_ids(branch: object) -> frozenset[str]:
@@ -59,8 +62,8 @@ def _newest(row: Mapping[str, Any]) -> tuple[str, int]:
 
 def may_be_work(row: Mapping[str, Any]) -> bool:
     """Whether an open pull request's row may be some entry's work at all: not a fork's, a sync's, the gate sweep's,
-    or a filing pull request's as read at its head. The switch-over's check reads the same test for the branches it
-    names nobody's work."""
+    or a filing pull request's as read at its head. Another login's may be: its entry waits for it (§4.9e). The
+    switch-over's check reads the same test for the branches it names nobody's work."""
     return (
         isinstance(row.get("number"), int)
         and row.get("state") == "open"
@@ -71,10 +74,13 @@ def may_be_work(row: Mapping[str, Any]) -> bool:
     )
 
 
-def entry_work(tid: str, prs: Iterable[Mapping[str, Any]], *, held: Collection[int] = ()) -> EntryWork:
+def entry_work(
+    tid: str, prs: Iterable[Mapping[str, Any]], *, held: Collection[int] = (), jobs: Collection[int] = ()
+) -> EntryWork:
     """What `tid`'s open pull requests mean for its offer. `prs` are the repo's rows and `held` the numbers of those a
     live session holds, which the caller reads with its own view of who is live (the switch-over's check passes the
-    view with every session it will have ended taken as gone)."""
+    view with every session it will have ended taken as gone). `jobs` are the numbers an open job record names
+    (`stage_job.named_prs`)."""
     matches = [row for row in prs if may_be_work(row) and branch_ids(row.get("branch")) == {tid}]
     if not matches:
         return EntryWork("none")
@@ -82,6 +88,13 @@ def entry_work(tid: str, prs: Iterable[Mapping[str, Any]], *, held: Collection[i
     number = row["number"]
     if _filing(row) is None:
         return EntryWork("unread", row, f"#{number}'s files have not been read at its head")
+    whose = row.get("outside")
+    if whose == reports.LOGIN_UNREAD:
+        return EntryWork("unread", row, f"#{number}: {whose}, so whose it is is not known", ours=False)
+    if whose:
+        return EntryWork("wait", row, f"#{number} is {row.get('author') or '(unknown)'}'s, not handed over", ours=False)
+    if number in jobs:
+        return EntryWork("wait", row, f"#{number} is an open job's", ours=False)
     if number in held:
         return EntryWork("wait", row, f"#{number} is held by a live session")
     if row.get("draft"):

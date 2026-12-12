@@ -50,6 +50,7 @@ from shiftlead.stage_end import (
     _check_read,
     _review_body,
     destination,
+    not_ours,
     unheld,
 )
 from shiftlead.stage_job_start import job_stage, lane_of
@@ -114,6 +115,8 @@ def _check_pushed(record: Mapping[str, Any], facts: Any, board: str) -> PullRequ
         raise Refused(f"the branch {branch} has no open pull request of this repo: open it, then end the job")
     if pr.fork or pr.state != "OPEN":
         raise Refused(f"pull request #{pr.number} is not open on this repo")
+    if why := not_ours(pr):
+        raise Refused(why)
     if given is not None and pr.number != given:
         raise Refused(f"pull request #{pr.number} is not #{given}, the one this job was given")
     if facts.worktree_head() != pr.head:

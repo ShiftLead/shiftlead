@@ -25,7 +25,6 @@ from shiftlead.stage_read import flow_on
 from shiftlead.stagerecord import StageStore, StateError
 
 RUNNING_KEYS = ("schedule", "until", "reserve", "balance", "on_work")
-NODE_NOTE = "not checked: a node's logins are not read here"
 UNREADABLE = (StateError, ValueError, OSError, yaml.YAMLError)
 
 
@@ -48,10 +47,26 @@ def _maps(value: Any) -> list[Mapping[str, Any]]:
     return [x for x in value if isinstance(x, Mapping)] if isinstance(value, list) else []
 
 
-def _now_on(order: list[str], model: Any, rows: Mapping[str, Mapping[str, Any]], on_node: bool) -> dict[str, Any]:
-    if on_node:
-        return {"login": None, "state": "not_read", "why": NODE_NOTE}
-    return teamstore.pick(order, str(model), rows)
+def _now_on(
+    order: list[str], model: Any, rows: Mapping[str, Mapping[str, Any]], node: teamstore.HostLogins | None
+) -> dict[str, Any]:
+    return teamstore.pick(order, str(model), rows) if node is None else node.pick(order, str(model))
+
+
+def node_note(node: teamstore.HostLogins, now: datetime | None = None) -> str | None:
+    """What a band read from a node's report says of the report (§4.9d *A team on a node*): that none is held, or,
+    the node's link down, how old it is; None where the link is up."""
+    if not node.held:
+        return f"not checked: {node.why}"
+    if node.up:
+        return None
+    try:
+        at = datetime.fromisoformat(str(node.passed_at).replace("Z", "+00:00"))
+    except ValueError:
+        return f"as {node.host} last reported"
+    secs = max(0, int(((now or datetime.now(UTC)) - at).total_seconds()))
+    n, unit = next(((secs // s, u) for s, u in ((86400, "d"), (3600, "h"), (60, "m")) if secs >= s), (secs, "s"))
+    return f"as {node.host} reported {n}{unit} ago"
 
 
 def _entry(r: Mapping[str, Any]) -> dict[str, Any]:
@@ -76,11 +91,17 @@ def _entries(records: Iterable[Mapping[str, Any]], team: str, key: str) -> list[
 
 
 def _login_row(
-    lk: str, rows: Mapping[str, Mapping[str, Any]], names: set[str], on_node: bool, why: str | None
+    lk: str,
+    rows: Mapping[str, Mapping[str, Any]],
+    names: set[str],
+    node: teamstore.HostLogins | None,
+    why: str | None,
 ) -> dict[str, Any]:
     tool, name = logins.split(lk)
-    if on_node:
+    if node is not None and not node.held:
         return {"login": lk, "tool": None, "name": name, "state": "not_read"}
+    if node is not None and (absent := node.absent(lk)):
+        return {"login": lk, "tool": tool, "name": name, "state": "absent", "why": absent}
     row = rows.get(lk) or {}
     return {
         "login": lk,
@@ -89,7 +110,8 @@ def _login_row(
         "label": row.get("label"),
         "state": row.get("state") or "unknown",
         "account": row.get("account"),
-        "models": list(row.get("models") or ()),
+        "pin": row.get("pin"),
+        "models": [m for m in row.get("models") or () if teamstore.offers(row, m)],
         "why": why,
         "runs_nothing": bool(names) and not any(teamstore.offers(row, m) for m in names),
     }
@@ -115,16 +137,20 @@ def view(
     director: bool = False,
     rounds: Mapping[str, str] | None = None,
     node_mark: Mapping[str, Any] | None = None,
+    set_marks: Mapping[str, Any] | None = None,
+    node: teamstore.HostLogins | None = None,
     no_precheck: bool = False,
     unserved: Iterable[str] = (),
 ) -> dict[str, Any]:
     """The reply, from what was read. A team not switched has no flow or logins to show yet. `rounds` is when each
-    audit, by key, next comes round (`audit_rounds`); one not read is drawn with none. A team on a node is *cannot
-    run* where `node_mark` stands (`node_cannot_run`). `no_precheck` marks a repo that sets no `precheck`
-    (`cadence.sets_no_precheck`, TD-2421), said with its cure beside *cannot run*, which it is not: the team runs,
-    and its pull requests cannot finish. `unserved` is the lack's words where the home reads the team's repo as
-    unserved (`seams.unserved`), carried as a list, empty for a served repo: the head's line and its Start's refusal
-    (§4.9d *A team whose repo is unserved is not started*, TD-2936), not *cannot run*."""
+    audit, by key, next comes round (`audit_rounds`); one not read is drawn with none. A team on a node is read from
+    `node`, the node's report as the home holds it, in place of `rows`, the home's own (§4.9d *A team on a node*,
+    TD-2769): *cannot run* where the report says so, or where `node_mark` stands (`node_cannot_run`); with no report
+    held the page makes no check. `set_marks` is the home's marks of every built-in set, by name. `no_precheck` marks a
+    repo that sets no `precheck` (`cadence.sets_no_precheck`, TD-2421), said with its cure beside *cannot run*, which it
+    is not: the team runs, and its pull requests cannot finish. `unserved` is the lack's words where the home reads the
+    team's repo as unserved (`seams.unserved`), carried as a list, empty for a served repo: the head's line and its
+    Start's refusal (§4.9d *A team whose repo is unserved is not started*, TD-2936), not *cannot run*."""
     teams = doc.get("teams")
     entry: Mapping[str, Any] = (teams.get(team) if isinstance(teams, Mapping) else None) or {}
     switched = teamstore.switched(doc, team)
@@ -149,10 +175,20 @@ def view(
         "cannot_run": None,
         "no_precheck": None,
         "unserved": [],
+        "on_node": False,  # its host is not the home's
+        "builtins_note": None,  # its set was not read on its node, and why
         "note": None if switched else teamstore.BEFORE,
     }
     if not switched:
         return out
+    host = str(entry.get("host") or here)
+    if host == here:
+        node = None
+    else:
+        node = node or teamstore.HostLogins(host)
+        rows = node.rows
+    out["on_node"] = node is not None
+    out["login_label"] = _schedule_label(entry.get("schedule"), rows)
     if lack := [str(x) for x in unserved if x]:
         out["unserved"] = lack
     if no_precheck:
@@ -161,10 +197,13 @@ def view(
     out["builtins"] = builtinstore.repo_set(doc, str(entry["repo"]))
     out["builtins_label"] = builtinstore.sets(doc)[out["builtins"]]["label"]
     order = [str(lk) for lk in entry.get("logins") or ()]
-    on_node = str(entry.get("host") or here) != here
-    if not on_node:  # a team on a node says *not checked* instead (§4.9d *The login a seat starts on*)
-        held_set = builtinstore.sets(doc)[out["builtins"]]
+    held_set = builtinstore.sets(doc)[out["builtins"]]
+    if node is None or not held_set["logins"]:  # an empty list runs nothing on any host
         out["builtins_cannot_run"] = builtinstore.cannot_run(out["builtins"], held_set, rows, director=director)
+    else:
+        marks = (set_marks or {}).get(out["builtins"])
+        out["builtins_cannot_run"] = _set_node_words(out["builtins"], held_set, marks, director, {host: node})
+        out["builtins_note"] = None if node.held else node_note(node)
     name = str(entry.get("flow") or "")
     good = isinstance(flow_doc, Mapping)
     stages = _maps(flow_doc.get("stages")) if good else []
@@ -187,7 +226,7 @@ def view(
                 "does": s.get("does"),
                 "only_when": s.get("only-when"),
                 "model": s.get("model"),
-                "now": _now_on(order, s.get("model"), rows, on_node),
+                "now": _now_on(order, s.get("model"), rows, node),
                 "at_once": numbers.get(key),
                 "entries": _entries(held, team, key),
             }
@@ -201,16 +240,16 @@ def view(
             "model": a.get("model"),
             "every": a.get("every"),
             "next": (rounds or {}).get(flow3.key_of(a.get("name"))) or None,
-            "now": _now_on(order, a.get("model"), rows, on_node),
+            "now": _now_on(order, a.get("model"), rows, node),
         }
         for a in audits
     ]
     whys = teamstore.reasons(order, rows)
-    out["logins"] = [_login_row(lk, rows, set(models), on_node, whys[lk]) for lk in order]
-    if on_node:
-        out["note"] = NODE_NOTE
-        host = str(entry.get("host") or "")
-        out["cannot_run"] = node_cannot_run(team, name, order, node_mark, host, models if good else None)
+    out["logins"] = [_login_row(lk, rows, set(models), node, whys[lk]) for lk in order]
+    if node is not None:
+        out["note"] = node_note(node)
+        read = teamstore.cannot_run(team, name, models, order, rows, host=host) if good and node.held else None
+        out["cannot_run"] = read or node_cannot_run(team, name, order, node_mark, node, models if good else None)
     elif good:
         out["cannot_run"] = teamstore.cannot_run(team, name, models, order, rows)
     return out
@@ -221,49 +260,67 @@ def node_cannot_run(
     flow: str,
     order: list[str],
     mark: Mapping[str, Any] | None,
-    host: str,
+    node: teamstore.HostLogins,
     models: list[str] | None = None,
 ) -> str | None:
     """A team on a node *cannot run* while the home's mark stands (§4.9d *A team on a node*, §4.9e, TD-2068): the node
     reported that no login of the list offers a model, and the mark holds until the team's list or its flow changes,
     so a mark written for another list or flow is read as none — and so is one whose model no stage or audit of the
-    flow asks for any longer (`models`, the flow's as read; None, a flow not read, leaves the mark standing)."""
+    flow asks for any longer (`models`, the flow's as read; None, a flow not read, leaves the mark standing), and one
+    a later report of the node's cures (`HostLogins.cures`, TD-2769)."""
     if not isinstance(mark, Mapping) or not mark.get("model"):
         return None
     if str(mark.get("flow") or "") != flow or [str(x) for x in mark.get("logins") or ()] != order:
         return None
     if models is not None and str(mark["model"]) not in models:
         return None
-    return f"{team} cannot run {flow}: no login in its list offers {mark['model']} on {host}"
+    if node.cures(mark.get("at"), order, str(mark["model"])):
+        return None
+    return f"{team} cannot run {flow}: no login in its list offers {mark['model']} on {node.host}"
 
 
 def set_node_cannot_run(
-    name: str, words: str, order: list[str], model: str, marks: Mapping[str, Any] | None
+    name: str,
+    words: str,
+    order: list[str],
+    model: str,
+    marks: Mapping[str, Any] | None,
+    nodes: Mapping[str, teamstore.HostLogins],
 ) -> dict[str, str]:
-    """A built-in set's seat on a node *cannot run* while the home's mark for that node stands (§4.9d *Where a seat's
-    session launches*, §4.9e, TD-2068): `{node: words}`, a mark written for another list or another model read as
-    none, so a changed list or a changed seat model clears it."""
+    """The nodes of `nodes` a built-in set *cannot run* a seat on, `{node: words}` (§4.9d *Where a seat's session
+    launches*, §4.9e, TD-2068, TD-2769): where the node's report holds no login of the list offering the seat's model,
+    or the home's mark for that node stands — one written for another list or another model is read as none, and so is
+    one a later report cures. An empty list is the set's own reading, on no node's line."""
     out: dict[str, str] = {}
-    for host, mark in (marks or {}).items() if isinstance(marks, Mapping) else ():
-        if not isinstance(mark, Mapping) or mark.get("model") != model:
-            continue
-        if [str(x) for x in mark.get("logins") or ()] != order:
-            continue
-        out[str(host)] = f"{name} cannot run {words}: no login in its list offers {model} on {host}"
+    if not order:
+        return out
+    for host, node in nodes.items():
+        mark = marks.get(host) if isinstance(marks, Mapping) else None
+        stands = (
+            isinstance(mark, Mapping)
+            and mark.get("model") == model
+            and [str(x) for x in mark.get("logins") or ()] == order
+            and not node.cures(mark.get("at"), order, model)
+        )
+        if stands or node.pick(order, model)["state"] == "none":
+            out[host] = f"{name} cannot run {words}: no login in its list offers {model} on {host}"
     return out
 
 
-def _set_node_words(name: str, entry: Mapping[str, Any], marks: Any, director: bool) -> list[str]:
-    """The words of every node mark still standing on a set (§4.9d *The page*: its tab's dot), seat by seat in the
-    page's order; the prompts seat's are not read where the org has a director, as the home's own reading is not."""
-    if not isinstance(marks, Mapping):
-        return []
+def _set_node_words(
+    name: str, entry: Mapping[str, Any], marks: Any, director: bool, nodes: Mapping[str, teamstore.HostLogins]
+) -> list[str]:
+    """The words of every seat a set cannot run on a node of `nodes` (§4.9d *The page*: its tab's dot), seat by seat
+    in the page's order; the prompts seat's are not read where the org has a director, as the home's own reading is
+    not."""
+    held = marks if isinstance(marks, Mapping) else {}
     order = list(entry.get("logins") or ())
     out: list[str] = []
     for key, _shown, words, _does, _for in builtinstore.SEATS:
         if director and key == builtinstore.PROMPTS:
             continue
-        out.extend(set_node_cannot_run(name, words, order, builtinstore.model(entry, key), marks.get(key)).values())
+        model = builtinstore.model(entry, key)
+        out.extend(set_node_cannot_run(name, words, order, model, held.get(key), nodes).values())
     return out
 
 
@@ -283,14 +340,21 @@ def builtins_view(
     rows: Mapping[str, Mapping[str, Any]],
     roots: Iterable[str | Path],
     director: bool | None = None,
-    node_marks: Mapping[str, Any] | None = None,
     set_marks: Mapping[str, Any] | None = None,
+    nodes: Mapping[str, teamstore.HostLogins] | None = None,
+    here: str = "",
 ) -> dict[str, Any]:
-    """`ao builtins show [<set>]` and the Built-in seats page's read (§4.9d *The page*), of the home's logins alone.
-    `node_marks` is the home's mark, per seat and node, that a node found no login of the set's list offering the
-    seat's model (`builtins_node_cannot`); each seat's `node_cannot_run` holds the words of those still standing.
-    `set_marks` is every set's, by name, so each set's row (the page's tab) also carries `node_cannot_run`, the words
-    of each mark still standing on it."""
+    """`ao builtins show [<set>]` and the Built-in seats page's read (§4.9d *The page*): `rows` are the home's logins,
+    and `nodes` each node's report as the home holds it, by node (TD-2769). A set is read on each node a switched team
+    of a repo using it runs on (`builtinstore.set_nodes`): each seat's `node_cannot_run` holds the words per node it
+    cannot run on, by the report or by the home's mark there (`builtins_node_cannot`, `set_marks` every set's by name),
+    and `node_now` the pick on each node's report, which a job's launch reads. Each set's row (the page's tab) carries
+    the words of all its seats. `node_notes` says which of the set's nodes were not read, or how old a report is."""
+    held_nodes = nodes or {}
+
+    def nodes_of(n: str) -> dict[str, teamstore.HostLogins]:
+        return {h: held_nodes.get(h) or teamstore.HostLogins(h) for h in builtinstore.set_nodes(doc, n, here)}
+
     has_director = _has_director() if director is None else director
     every = builtinstore.sets(doc)
     if name not in every:
@@ -302,6 +366,9 @@ def builtins_view(
     models = {builtinstore.model(entry, s[0]) for s in builtinstore.SEATS}
     cut = teamstore.cut_over(doc)
     cannot = builtinstore.cannot_run(name, entry, rows, director=has_director)
+    on = nodes_of(name)
+    marks = (set_marks or {}).get(name)
+    marks = marks if isinstance(marks, Mapping) else {}
     seats = []
     for key, shown, words, does, acts_for in builtinstore.SEATS:
         by_director = has_director and key == builtinstore.PROMPTS
@@ -318,7 +385,10 @@ def builtins_view(
                 "cannot_run": next((c for c in cannot if c.startswith(f"{name} cannot run {words}:")), None),
                 "node_cannot_run": {}
                 if by_director
-                else set_node_cannot_run(name, words, order, model, (node_marks or {}).get(key)),
+                else set_node_cannot_run(name, words, order, model, marks.get(key), on),
+                "node_now": {}
+                if by_director
+                else {h: n.pick(order, model, unasked=key == builtinstore.PROMPTS) for h, n in on.items()},
             }
         )
     return {
@@ -332,7 +402,7 @@ def builtins_view(
                 "name": n,
                 "label": e["label"],
                 "cannot_run": builtinstore.cannot_run(n, e, rows, director=has_director),
-                "node_cannot_run": _set_node_words(n, e, (set_marks or {}).get(n), has_director),
+                "node_cannot_run": _set_node_words(n, e, (set_marks or {}).get(n), has_director, nodes_of(n)),
             }
             for n, e in every.items()
         ],
@@ -340,7 +410,12 @@ def builtins_view(
         "named_by": builtinstore.named_by(doc, name),
         "stored_models": dict(entry["models"]),  # what a model pick sends back, a seat with no pick kept
         "seats": seats,
-        "logins": [_login_row(lk, rows, models, False, whys[lk]) if lk in rows else _unread_login(lk) for lk in order],
+        "logins": [
+            _login_row(lk, rows, models, None, whys[lk]) if lk in rows else _node_login(lk, order, models, on)
+            for lk in order
+        ],
+        "nodes": list(on),
+        "node_notes": [n for node in on.values() if (n := node_note(node))],
         "order": order,
         "repos": [
             {"repo": r, "set": (s := builtinstore.repo_set(doc, r)), "set_label": every[s]["label"]} for r in repos
@@ -349,8 +424,14 @@ def builtins_view(
     }
 
 
-def _unread_login(lk: str) -> dict[str, Any]:
-    """A login the home does not hold, a node's typed by name: drawn *not read here* (§4.9d *The page*)."""
+def _node_login(
+    lk: str, order: list[str], models: set[str], nodes: Mapping[str, teamstore.HostLogins]
+) -> dict[str, Any]:
+    """A login of a set's list the home does not hold: drawn from the first of the set's nodes whose report holds it,
+    `on` naming the node, else, a name no report holds, *not read here* (§4.9d *The page*)."""
+    for host, node in nodes.items():
+        if lk in node.rows:
+            return {**_login_row(lk, node.rows, models, node, teamstore.reasons(order, node.rows)[lk]), "on": host}
     tool, name = logins.split(lk)
     return {"login": lk, "tool": tool, "name": name, "state": "not_read"}
 
@@ -425,10 +506,13 @@ def call(
     roots: Iterable[str | Path],
     entries: bool = True,
     node_mark: Mapping[str, Any] | None = None,
+    set_marks: Mapping[str, Any] | None = None,
+    node: teamstore.HostLogins | None = None,
     unserved: Iterable[str] = (),
 ) -> dict[str, Any]:
     """The `team_show` RPC's body, in a thread of the host agent. `node_mark` is the home's *cannot run* mark of a
-    team on a node (§4.9d *A team on a node*), as the host record keeps it. A state branch that cannot be read costs
+    team on a node (§4.9d *A team on a node*), as the host record keeps it, `set_marks` its marks of the built-in sets,
+    and `node` the node's logins as it last reported them. A state branch that cannot be read costs
     the entries and the team's own copy of its flow, said in `unread`, and never the rest of the read."""
     where = [Path(r).expanduser() for r in roots]
     if not teamstore.switched(doc, team):
@@ -457,7 +541,7 @@ def call(
     bare = root is not None and cadence.sets_no_precheck(root)
     reply = view(
         team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,
-        no_precheck=bare, unserved=unserved,
+        set_marks=set_marks, node=node, no_precheck=bare, unserved=unserved,
     )  # fmt: skip
     return {**reply, "unread": unread}
 
@@ -491,11 +575,12 @@ def cannot_pick(
     team: str,
     row: Mapping[str, Any],
     entry: Mapping[str, Any],
-    rows: Mapping[str, Any],
+    rows: Mapping[str, Any] | None,
     here: str,
     on_node: OnNode = None,
 ) -> Any:
-    """Why `team` cannot run the flow of `row`, *cannot run here: …*, or None. For a team on a node, a repo flow is
+    """Why `team` cannot run the flow of `row`, *cannot run here: …*, or None. `rows` are the logins of the team's
+    host, None for a node whose logins are not read, so its models are not checked. For a team on a node, a repo flow is
     judged by `on_node` (§4.9c *An org flow or role is not usable by a team on a node*): which of the repo's flows the
     node's checkout holds, as the host agent read them there (`node_flow_paths`), or why they were not read."""
     if row["problems"]:
@@ -513,13 +598,16 @@ def cannot_pick(
                 return f"unknown: {on_node}"
             if not on_node.get(str(row["name"])):
                 return f"not followable: {row['name']} is not in {node}'s checkout of {entry.get('repo')} yet"
+        if rows is None:
             return None
-        return None  # a package flow rides the wheel; a node's logins are not read here
     doc = row["doc"]
     models = list(
         dict.fromkeys(str(x["model"]) for x in (*_maps(doc.get("stages")), *_maps(doc.get("audits"))) if x.get("model"))
     )
-    why = teamstore.cannot_run(team, str(row["name"]), models, [str(x) for x in entry.get("logins") or ()], rows)
+    why = teamstore.cannot_run(
+        team, str(row["name"]), models, [str(x) for x in entry.get("logins") or ()], rows or {},
+        host=node if node != here else "",
+    )  # fmt: skip
     return f"cannot run here: {why}" if why else None
 
 
@@ -560,7 +648,7 @@ def node_checkout(team: str, doc: Mapping[str, Any], repos_of: orgmod.ReposOf) -
 def choices(
     team: str,
     doc: Mapping[str, Any],
-    rows: Mapping[str, Mapping[str, Any]],
+    rows: Mapping[str, Mapping[str, Any]] | None,
     here: str,
     roots: Iterable[str | Path],
     on_node: OnNode = None,
@@ -653,7 +741,7 @@ def switch_preview(
     team: str,
     flow: str,
     doc: Mapping[str, Any],
-    rows: Mapping[str, Mapping[str, Any]],
+    rows: Mapping[str, Mapping[str, Any]] | None,
     here: str,
     roots: Iterable[str | Path],
     live: Iterable[str] = (),
@@ -699,7 +787,7 @@ def switch_push(
     team: str,
     flow: str,
     doc: Mapping[str, Any],
-    rows: Mapping[str, Mapping[str, Any]],
+    rows: Mapping[str, Mapping[str, Any]] | None,
     here: str,
     roots: Iterable[str | Path],
     check: bool = True,

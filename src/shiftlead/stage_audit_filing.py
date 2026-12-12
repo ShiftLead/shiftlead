@@ -40,6 +40,7 @@ class Filing:
     head: str
     fork: bool
     added: tuple[str, ...]
+    theirs: str | None = None  # why it is not the org's own (`stage_end.not_ours`, TD-3150)
 
 
 def _flat(text: str) -> str:
@@ -111,6 +112,8 @@ def refusal(
         return f"#{number} is no pull request the forge reads"
     if pr.fork:
         return f"#{number} is a fork's: the filing pull request is the run's own"
+    if pr.theirs:
+        return pr.theirs
     if pr.state == "MERGED":
         return (
             f"#{number} is merged already: under `batch:` the end comes before the merge, and the home merges it "

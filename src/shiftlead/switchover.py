@@ -659,7 +659,7 @@ def teams(
             continue
         # a login the home lacks is its own blocker above, so the models are read of the logins it would have
         known = plan.logins if on_node else [lk for lk in plan.logins if lk in rows]
-        why = team_show.cannot_pick(name, row, {"host": host, "logins": known}, rows, here)
+        why = team_show.cannot_pick(name, row, {"host": host, "logins": known}, None if on_node else rows, here)
         if why == team_show.NODE_REPO_FLOW:
             plan.note = f"not checked: {host}'s checkout of {team.repo} is not read here"
         elif why and not (known == [] and why.endswith("its login list is empty")):
@@ -1162,21 +1162,35 @@ class Flight:
     at: str | None = None  # when the home read the repo's pull requests
 
 
+def _job_prs(root: str) -> frozenset[int]:
+    """The pull requests the repo's open job records name (`stage_job.named_prs`); none where the repo has no readable
+    state branch, as before the window, when no job has started."""
+    from shiftlead import stage_job
+    from shiftlead.stagerecord import StageStore, StateError
+
+    try:
+        return stage_job.named_prs(StageStore(root).jobs()) if Path(root).is_dir() else frozenset()
+    except (StateError, ValueError, OSError):
+        return frozenset()
+
+
 def in_flight(
     readings: Mapping[str, Mapping[str, Any]],
     org: Any,
     *,
     branches_of: Callable[[str], frozenset[str] | None] | None = None,
+    jobs_of: Callable[[str], frozenset[int]] | None = None,
 ) -> list[Flight]:
     """Each repo of `org`'s teams, from the home's last repo reading (`readings`, `repos.json` by checkout), with what
     `stage_work.entry_work` — the Offer act's own function — gives each entry a team's lane may pick, every session
     the window ends taken as gone (no pull request is held). A branch of a pull request that may be work
     (`stage_work.may_be_work`) holding two entries' ids is nobody's work, and a pushed branch holding the id of an
     entry of the reading, with no open pull request of the repo's own, is read by nothing (`branches_of`, origin's
-    branches by `git ls-remote`; None, not read). A person's own session's hold is not read here."""
+    branches by `git ls-remote`; None, not read). `jobs_of` gives the pull requests the repo's open job records name,
+    for which an entry waits. A person's own session's hold is not read here."""
     from shiftlead import stage_fetch, stage_read, stage_work
 
-    branches_of = branches_of or stage_fetch.pushed_branches
+    branches_of, jobs_of = branches_of or stage_fetch.pushed_branches, jobs_of or _job_prs
     by_repo: dict[str, list[str]] = {}
     for name in sorted(org.teams):
         if name not in getattr(org, "unlanded", {}):
@@ -1201,11 +1215,12 @@ def in_flight(
         flight.at = str(prs["at"]) if prs.get("at") else None
         rows = [r for r in prs["open"] if isinstance(r, Mapping)]
         entries = (reading.get("ledger") or {}).get("entries") or []
+        jobs = jobs_of(str(root))
         for e in entries:
             tid = str(e.get("id") or "")
             if not tid or not any(stage_read.pickable_on(dict(e), team) for team in names):
                 continue
-            work = stage_work.entry_work(tid, rows)
+            work = stage_work.entry_work(tid, rows, jobs=jobs)
             if work.state == "take" and work.pr is not None:
                 flight.taken.append((tid, int(work.pr["number"]), str(work.pr.get("branch") or "")))
             elif work.state == "wait":
