@@ -34,6 +34,15 @@ def client(subprocess_agent):
         yield c
 
 
+@pytest.fixture
+def own_client(own_subprocess_agent):
+    """`client` on a home of this test's own, for a number counted over the whole home (TD-3093)."""
+    from shiftlead.ui.app import create_app
+
+    with TestClient(create_app()) as c:
+        yield c
+
+
 def wait_state(client, sid, state, timeout=6.0):
     for _ in range(int(timeout / 0.1)):
         s = next(x for x in client.get("/api/sessions").json() if x["id"] == sid)
@@ -1335,42 +1344,31 @@ def test_the_inbox_panel_the_unread_chip_message_reply_and_delete(client, tmp_pa
         client.post(f"/api/sessions/{sid}/kill")
 
 
-def test_the_top_bar_person_inbox_lists_replies_and_deletes(client, tmp_path):
+def test_the_top_bar_person_inbox_lists_replies_and_deletes(own_client, tmp_path):
     """TD-052 step 8, design §4.5a Sessions top bar **Inbox** (§4.10): the Sessions page renders the top
     bar's number — the **Needs you** count since TD-069 step 1, so one open `ask` to the person
     makes it 1; the feed lists an entry a session sent with `ao msg person`, with its sender's id
     and name, as a person's read (no `read_at`); **Reply** lands a `reply` from the person in the
     sender's inbox and closes its `ask`; delete removes the entry from the person inbox and leaves
-    the sender's copy."""
+    the sender's copy. On a home of its own (TD-3093): the number counts every row of the home."""
     import asyncio
 
     from sessionorc.client import LocalClient
 
+    client = own_client
     # an agent stand-in: a reply lands in its inbox, and nothing reads a shell's (design §4.3)
     r = client.post(
         "/new", data={"dir": str(tmp_path), "name": "asker", "adapter": "agentshell"}, follow_redirects=False
     )
     sender = r.headers["location"].rsplit("/", 1)[-1]
-    # what the module's shared home already counts (another test's dead pane reads as a sessions killed row, TD-2820)
-    # is the baseline; the test's own ask adds one to it (TD-3065)
-    counts = client.get("/api/person/inbox?counts=1").json()
-    base = counts["needs"] - counts["queue_n"]  # the badge's own number: Needs you less the Queue's (app.py)
-
-    def badge(n: int) -> str:
-        return (
-            'class="badge needs hidden" id="personneeds"></span>'
-            if n == 0
-            else f'class="badge needs" id="personneeds">{n}</span>'
-        )
-
-    assert badge(base) in client.get("/").text  # the baseline, hidden at zero
+    assert 'class="badge needs hidden" id="personneeds"></span>' in client.get("/").text  # hidden at zero
 
     async def as_sender(**kw):
         async with LocalClient(caller=sender) as c:
             return await c.call("msg", to="person", **kw)
 
     ask = asyncio.run(as_sender(text="merge PR 9?", kind="ask", about="TD-052"))["entry"]["id"]
-    assert badge(base + 1) in client.get("/").text
+    assert 'class="badge needs" id="personneeds">1</span>' in client.get("/").text
 
     got = client.get("/api/person/inbox").json()
     [e] = got["entries"]
