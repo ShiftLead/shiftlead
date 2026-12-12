@@ -105,6 +105,30 @@ async def test_the_view_carries_agent_and_the_host_types_nothing_into_a_shell(ag
 
 
 @pytest.mark.integration
+async def test_a_send_to_a_busy_shell_goes_into_the_running_command(agent, tmp_path):
+    """§4.3 *Prompt injection is core*, §4.5a *A record with no agent* (TD-2920): a running foreground
+    process refuses no send — the line is that command's input."""
+    got = tmp_path / "got"
+    async with LocalClient() as person:
+        sid = (
+            await person.call(
+                "create", name="sh", dir=str(tmp_path), adapter="shell", argv=["bash", "--norc", "--noprofile"]
+            )
+        )["id"]
+        # `ready` is written by the command itself, so the second line cannot reach bash's own prompt
+        await person.call("send", id=sid, text='(touch ready; read -r line; echo "read:$line" > got)')
+        assert await agent._poll(lambda: _exists(tmp_path / "ready"), 10)
+        agent.sessions[sid].set_state("working", confidence="scraped")
+        await person.call("send", id=sid, text="echo hello")
+        assert await agent._poll(lambda: _exists(got, "read:echo hello\n"), 10)
+        await person.call("kill", id=sid)
+
+
+async def _exists(path, text=""):
+    return path.exists() and (not text or path.read_text() == text)
+
+
+@pytest.mark.integration
 async def test_a_shells_stop_time_kills_it_with_nothing_typed(agent, tmp_path):
     """§6 *Stop time*: a record with no agent is killed at once — no wrap-up, no grace — and the usage
     gate never marks one."""
