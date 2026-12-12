@@ -852,8 +852,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      `create`; where `base` is the package's template (its `slots` name `{repo}`), any placeholder
      of `base` (lower-case letters alone between `{` and `}`) the record's `slots` do not name is
      filled from the file beside `base` named `<base's stem>.<slot>.md` where there is one, else
-     `none`, so a template that gains a slot never replays it literally (§4.9c item 5); a **layout
-     slot** (§5 *The seams*: `{gate}`, `{test}` …) left in the filled text that `slots` does not name
+     `none`, so a template that gains a slot never replays it literally (§4.9c *What this replaces*);
+     a **layout slot** (§5 *The seams*: `{gate}`, `{test}` …) left in the filled text that `slots` does not name
      makes the record's replay take the stored prompt instead, since one repo's layout is no file
      beside the package's template (TD-588); such a member keeps its old brief, stage-brief edits
      included, until the team's next start or Apply. A record
@@ -895,9 +895,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      started again, not rung*: the doorbell hands it a member idle past the cache lifetime with a
      long context, and the entry reads `why: cache`. Never a seat, never — for `brief_changed` — a
      member that declared `out_of_work`, never an interactive session, never past a stop time, into
-     a wrap-up, a gate pause or a suspension, and not on a node yet, as rule 4's nudge is not. **The
-     manager stays outside rule 5's context bound** (§4.8): this rule and a crash are what restart
-     it, and its reading is drawn for a person to judge. **Not covered, on purpose**: a team's first
+     a wrap-up, a gate pause or a suspension, and not on a node yet, as rule 4's nudge is not. **A manager is
+     under rule 5's context bound too** (§4.8 *The manager's restart at the bound*): a crash, this rule and its own
+     restart at that bound are what restart it. **Not covered, on purpose**: a team's first
      start still reads a `brief:` from the checkout's working tree (§4.9); when that differs from
      what is merged, the record says *brief changed* ten minutes later and the rule above brings the
      merged text. `org.yml` is not a brief's file: a changed lane, profile or member is a person's
@@ -2892,8 +2892,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
     a holder are the common ancestors of `/proc/self/cgroup` and `/proc/<its pid>/cgroup` that set a numeric
     `memory.max`; a holder that cannot be read counts on the machine only. So a run with a limit of its own (the
     home's, TD-2577) is not asked for another's. Free memory under a limit is the limit less what it holds and has not
-    freely reclaimable (as `sessionorc.memory` reads it). It is one check, not a watch. Active file cache counts as
-    held, so after a large `pdm sync` the second slot can be refused, which the wait line says with the numbers, and so
+    freely reclaimable, of which only `inactive_file` counts (the room test of §4.6 counts more). It is one check, not a
+    watch. Active file cache counts as held, so after a large `pdm sync` the second slot can be refused, which the wait line says with the numbers, and so
     do the Settings page and `ao doctor` (TD-2892), from the waiter's `wait-<pid>` file.
   - **The wait.** With no slot free a run looks again every 5 s, says so at once and each minute, *waiting for a suite
     slot, 2 of 2 held (shiftlead #5021, 4m; samscrape main, 1m), 3m so far*, or *short of memory, 2.1 GB free of 4
