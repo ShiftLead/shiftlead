@@ -127,3 +127,121 @@ def test_delete_is_the_last_row_disabled_with_its_reason_where_the_read_shows_a_
         t = (TEMPLATES / f).read_text(encoding="utf-8")
         row = t.split('<section class="isec setdelete">')[1].split("</section>")[0]
         assert btn in row and 'class="btn sm danger"' in row and '<span class="note">' in row, f
+
+
+# ---- TD-3157: the fields, heads and tap targets left to draw as screen 16 says ----
+
+TOUCH = "@media (max-width: 720px), (pointer: coarse) {"
+FIELD = (
+    ".setarea .page :is(input.input, select.input, input.setin, select.setin)"
+    ':not([type="checkbox"]):not([type="radio"])'
+)
+
+
+def _blocks(head: str) -> list[str]:
+    """The body of every `head { … }` block at a line's start, each closed by a `}` at a line's start."""
+    return [part.split("\n}\n", 1)[0] for part in CSS.split("\n" + head)[1:]]
+
+
+def _area_touch() -> str:
+    """The hit-area rule's query: the settings area's one block for a phone or a touch screen."""
+    (block,) = [b for b in _blocks(TOUCH) if ".setarea :is(.btn" in b]
+    return block
+
+
+def test_the_flow_lists_heads_are_section_heads():
+    rule = _rule(".fllist h4, .flpal h4")
+    for part in ("margin: 28px 0 10px", "font-size: var(--t-title)", "font-weight: 600", "color: var(--fg)"):
+        assert part in rule, part
+    assert "uppercase" not in rule and "letter-spacing" not in rule
+    assert "margin-top: 0" in _rule(".fllist .flitems > h4:first-child")
+
+
+SETTINGS_TEMPLATES = (
+    "settings.html", "tools.html", "briefs.html", "flows.html", "team.html", "team_switched.html", "login_rows.html",
+    "builtins.html", "settings_head.html", "settings_rail.html",
+)  # fmt: skip
+
+
+def test_every_field_takes_the_compact_field():
+    """A field with neither `input` nor `setin` as a class is drawn in the browser's own look, and zooms an iPhone."""
+    seen = 0
+    for path in [*(TEMPLATES / f for f in SETTINGS_TEMPLATES), STATIC / "flows.js"]:
+        for tag in re.findall(
+            r"<(?:input|select)\b(?:\{%.*?%\}|\$\{[^}]*\}|[^>{$])*", path.read_text(encoding="utf-8")
+        ):
+            if re.search(r'type="(checkbox|radio|hidden)"', tag):
+                continue
+            seen += 1
+            classes = re.search(r'class="([^"]*)', tag)
+            assert classes and {"input", "setin"} & set(re.split(r"[\s$]", classes.group(1))), (path.name, tag[:120])
+    assert seen > 60, "the pattern still finds the fields"
+    # the keep-back field keeps its figure at the right, the forms' mono fields their face, a path its 40 em
+    assert "text-align: right" in _rule(".toolspage .toolkeep") and "width" not in _rule(".toolspage .toolkeep")
+    assert "JetBrains Mono" in _rule(".toolspage .input.mono:is(.toolkeep, .toolpanel *)")
+    assert "width: min(40em, 100%)" in _rule(".setarea .page.toolspage .toolpanel label.wide input.input")
+
+
+def test_a_touch_screens_fields_do_not_zoom_the_page():
+    block = _area_touch()
+    assert FIELD + " { height: 40px; font-size: var(--t-field); }" in block
+    assert ".setarea .page textarea:is(.input, .mono) { font-size: var(--t-field); }" in block
+    assert CSS.count("height: 40px; font-size: var(--t-field); }") == 1, "one query says a phone's field size"
+    assert (
+        ".briefspage textarea" in CSS
+        and '<textarea class="mono" name="text"' in (TEMPLATES / "briefs.html").read_text()
+    )
+
+
+def test_an_unsaved_flows_name_keeps_its_size():
+    rule = ".setarea .page.flowspage .flhead input.input.flname"
+    assert "font-size: var(--t-title)" in _rule(rule) and "font-weight: 600" in _rule(".flhead .flname")
+    # it outranks the compact field: six classes over that rule's five
+    assert rule.count(".") > 2 + 1 + FIELD.count(":not(")
+
+
+def test_the_small_cards_rows_are_one_column_on_a_phone():
+    (block,) = [b for b in _blocks("@media (max-width: 720px) {") if ".setpage .setrow, .setpage .setvals" in b]
+    assert ".setpage .setpair .setrow { grid-template-columns: minmax(0, 1fr); }" in block
+    assert ".setpage .setpair .setrow > .note { grid-column: auto; }" in block
+
+
+def test_hit_areas_are_forty_pixels_on_a_touch_screen():
+    block = _area_touch()
+    for rule in (
+        '.setarea input[type="checkbox"]::after { content: ""; position: absolute; inset: -12px -5px; }',  # 16 + 24
+        '.setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }',  # 14 + 26
+        '.setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }',
+        ".setarea .page details.more .menu button { min-height: 40px; }",
+        ".setarea .flmove button { min-width: 40px; min-height: 40px; }",
+        ".setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em;"
+        " min-height: 40px; }",
+        ".setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }",
+        ".setarea .page .toollists a:not(.btn):not(.teamtab) { display: inline-block; padding-block: 0;"
+        " line-height: 40px; }",
+    ):
+        assert rule in block, rule
+
+
+def test_a_narrow_card_is_drawn_as_a_phone_draws_it():
+    (phone,) = [b for b in _blocks("@media (max-width: 720px) {") if ".flhrow { display: none; }" in b]
+    (narrow,) = _blocks("@container flmain (max-width: 639.98px) {")
+    assert "container: flmain / inline-size" in _rule(".flmain")
+    assert phone.endswith(narrow), "the two say the same rules: a change to one is a change to both"
+    assert ".flrec.edit .flnext { flex-wrap: wrap;" in narrow
+    # no pick wider than its card, an audit's touching included
+    assert "max-width: 100%" in _rule(".flfields label") and "min-width: 0" in _rule(
+        ".flfields label > :is(input, select)"
+    )
+    assert "70vw" not in CSS
+    # a team's reading goes under its control where the three columns do not fit
+    (team,) = _blocks("@container teamcard (max-width: 679.98px) {")
+    assert ".teampage form.setcard > .setrow > .note { grid-column: 2; }" in team
+    assert "container: teamcard / inline-size" in CSS
+
+
+def test_the_rail_scrolls_inside_the_window():
+    rail = _rule(".setrail")
+    assert "max-height: calc(100dvh - var(--barh) - 12px)" in rail and "overflow-y: auto" in rail
+    (phone,) = [b for b in _blocks("@media (max-width: 720px) {") if ".setrail { position: static;" in b]
+    assert "max-height: none" in phone, "on a phone it is a row, not held"

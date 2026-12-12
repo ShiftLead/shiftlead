@@ -6390,6 +6390,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # each node's report, whose accounts are the Tools page's too while it is held (§4.2b *A node's logins*)
         of_nodes = [r for _, r in await node_tools(call)] if setmod.tools_accounts(own) is not None else []
         home_keys = setmod.tools_accounts(own, of_nodes)
+        # a switched home's Usage cards are the `gate` reply's accounts alone, less the Tools page's (§4.2b *The
+        # gauge*): `profiles.yml`, or the placeholder standing for a missing one, names no account there (TD-3163)
+        accounts, on_file = got.get("usage_accounts"), profiles
+        if home_keys is not None:
+            accounts, on_file = setmod.switched_accounts(accounts, own, home_keys), {}
         org, local = local_files["org"], local_files["local"]
         notes: list[str] = [why] if why else []
         notes += profile_notes + local_files["notes"]
@@ -6401,9 +6406,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "settings.html",
             {
                 "usage_cards": [
-                    c | {"under": setmod.drawn_under((got.get("usage_accounts") or {}).get(c["account"]), of_nodes)}
-                    for c in setmod.usage_cards(profiles, got.get("usage_accounts"), usage)
-                    if home_keys is None or c["account"] not in home_keys  # on the Tools page (§4.2b *The gauge*)
+                    c | {"under": setmod.drawn_under((accounts or {}).get(c["account"]), of_nodes)}
+                    for c in setmod.usage_cards(on_file, accounts, usage)
                 ],
                 "usage_moved": home_keys is not None,
                 # past the cut-over the Teams section is not drawn (§4.5 screen 16 *What moves*, TD-2903)

@@ -1168,7 +1168,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .toolspage .gauge.stale .used { opacity: .5; }
 .toolspage .glegend { margin-top: 4px; font-size: var(--t-body); align-items: baseline; }
 .toolspage .glegend .k { display: inline-flex; gap: 6px; align-items: baseline; }
-.toolspage .toolkeep { width: 64px; text-align: right; }
+.toolspage .toolkeep { text-align: right; }
 .toolspage .toolstale { color: var(--warn-fg); }
 /* a login's row: label ✎ and name | folder and its lines | state | actions, two lines at least */
 .toolspage .toollogin, .toolspage .toolnr { display: grid; grid-template-columns: var(--tl-cols); gap: 4px 16px; align-items: start;
@@ -1199,7 +1199,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .toolspage .toolfields { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
 .toolspage .toolpanel label { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-small); color: var(--muted); min-width: 0; }
 .toolspage .toolpanel label.wide { flex-basis: 100%; }
-.toolspage .toolpanel label.wide input { width: 100%; max-width: 100%; box-sizing: border-box; }
+.setarea .page.toolspage .toolpanel label.wide input.input { width: min(40em, 100%); }  /* a path or JSON: 40 em at most, over the compact field's `auto` */
+.toolspage .input.mono:is(.toolkeep, .toolpanel *) { font-family: "JetBrains Mono", ui-monospace, monospace; }  /* `.input` takes the page's face */
 .toolspage .toolpanel :is(input, select) { min-width: 0; }
 .toolspage .toolpanel[hidden] { display: none; }
 /* the found row: a small line at the section's foot */
@@ -1233,7 +1234,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setpage .setrow[hidden] { display: none; }  /* .setrow sets display, which beats [hidden]: the Director card's **watch every** showed with **work** off (TD-1934) */
 .setpage .setpullcol { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; align-items: baseline; min-width: 0; }  /* the pull row's note and its reading, one column (TD-296 #17) */
 .setpage .setage { grid-column: 3; margin-top: -8px; }  /* the reading's age under its line (TD-233) */
-.setpage .setpicks { display: flex; flex-direction: column; gap: 4px; } .setpage .setpicks label { white-space: nowrap; } .setpage .setnum, .setpage .setin.setnum { width: 4.5em; display: inline-block; padding: 1px 4px; } /* board items shown (TD-220); `.setin`'s 100% below widened the page (TD-296 #9) */
+.setpage .setpicks { display: flex; flex-direction: column; gap: 4px; } .setpage .setpicks label { white-space: nowrap; max-width: 100%; } .setpage .setpicks label .note { white-space: normal; }
 .setpage .setlabel { font-size: var(--t-body); font-weight: 500; color: var(--fg); padding-top: 2px; }
 .setpage .setin { width: auto; max-width: 100%; }  /* as wide as its content, never the column (§4.5 screen 16) */
 .setpage .setrow.setschedule { grid-template-columns: 160px auto minmax(0, 1fr); } .setpage .setschedule .setpicks { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 16px; } .setpage .setschedule .setin { width: auto; display: inline-block; } /* **schedule**: switch, profile and window in a line, as the mockup (TD-1346) */
@@ -1253,7 +1254,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setpage .setfoot .note { overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .setpage .setrow, .setpage .setvals { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .setpage .setrow.setschedule { grid-template-columns: minmax(0, 1fr); }
+  .setpage .setrow.setschedule, .setpage .setpair .setrow { grid-template-columns: minmax(0, 1fr); }
+  .setpage .setpair .setrow > .note { grid-column: auto; }  /* **settle**, **keep ended sessions**: one column, the note under the field */
   .setpage .setage { grid-column: auto; margin-top: 0; }
   .setpage .setweight { grid-template-columns: repeat(4, minmax(0, 1fr)) 2em; }
   .setpage .setweight > :first-child { grid-column: 1 / -1; }
@@ -1765,7 +1767,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flstrip .ks-audit { align-self: center; margin: 0 .04em; }  /* a flex item: centred on the glyphs beside it */
 .flcols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; }
 /* the flow list: each flow a strip of its stages in their kinds' hues and shapes; on a phone a pick (§4.5 screen 16) */
-.fllist h4 { margin: 14px 0 4px; font-size: var(--t-cap); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.fllist h4, .flpal h4 { margin: 28px 0 10px; font-size: var(--t-title); font-weight: 600; color: var(--fg); }  /* a section head (§4.5 screen 16) */
 .fllist .flitems > h4:first-child { margin-top: 0; }
 .fllist .flpick { display: none; }
 .fllist button.fl { display: block; width: 100%; text-align: left; margin-bottom: 2px; padding: 6px 9px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--fg); font-size: var(--t-mono); cursor: pointer; overflow-wrap: anywhere; }
@@ -1787,6 +1789,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .flhead .flname { font-size: var(--t-title); font-weight: 600; max-width: 100%; }
 .flhead input.flname { flex: 0 1 16rem; min-width: 8rem; }
+.setarea .page.flowspage .flhead input.input.flname { font-size: var(--t-title); }  /* an unsaved flow's name: a compact field's height, a flow's name in it */
 .flhead .act { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fltag { border: 1px solid var(--line); border-radius: 10px; padding: 0 8px; font-size: var(--t-small); color: var(--muted); }
 .fltag.unsaved { border-color: var(--warn-line); }
@@ -1837,10 +1840,12 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flmove button:hover { color: var(--fg); }
 .flsub { padding: 0 12px 8px 46px; margin-top: -4px; font-size: var(--t-small); color: var(--muted); }
 .flfields { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 0 12px 8px 46px; font-size: var(--t-small); color: var(--muted); }
-.flfields label { display: inline-flex; align-items: center; gap: 6px; }
+.flfields label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.flfields label > :is(input, select) { min-width: 0; }  /* a pick shrinks to its card, never past it */
 .flfields label span { color: var(--fg); }
 .setarea .page.flowspage .flfields input.input[type=number] { width: 58px; }
-.setarea .page.flowspage .flfields input.input.fltouch { width: min(40em, 70vw); }  /* an audit's touching: globs, TD-3037 */
+.flfields label:has(> .fltouch) { flex: 1 1 100%; }
+.setarea .page.flowspage .flfields input.input.fltouch { flex: 0 1 40em; }  /* an audit's touching: globs, TD-3037 */
 .flkeys .mono { color: var(--fg); }  /* an audit's batch:, fixes: and coverage: line, TD-3089 */
 .flpad { padding: 0 12px; }
 .flouts { padding: 0 12px 6px; border-top: 1px solid var(--line2); }
@@ -1924,6 +1929,19 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .flerow .flnext { justify-content: flex-end; }
   .flarow > .flwhy { padding-left: 12px; }
 }
+/* a stage card under 640 px wide in a wider window (a phone on its side) is drawn as a phone draws it: the same rules as above */
+.flmain { container: flmain / inline-size; }
+@container flmain (max-width: 639.98px) {
+  .flsub, .flfields { padding-left: 12px; }
+  .flhrow { display: none; }
+  .flerow, .flrec.edit .flerow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "oc to" "ck to"; gap: 2px 10px; }
+  .flrec.edit .flerow { grid-template-columns: minmax(0, 1fr); grid-template-areas: "oc" "ck" "to"; }
+  .flrec.edit .flerow .to { text-align: left; justify-self: start; max-width: none; }
+  .flrec.edit .flnext { flex-wrap: wrap; justify-content: flex-start; }
+  .flerow .oc { grid-area: oc; } .flerow .ck { grid-area: ck; } .flerow .to { grid-area: to; text-align: right; justify-self: end; max-width: 60vw; }
+  .flerow .flnext { justify-content: flex-end; }
+  .flarow > .flwhy { padding-left: 12px; }
+}
 
 /* a switched team's page (§4.9d *The page*, TD-2060) */
 .teampage .teammap { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px; min-width: 0; }
@@ -1958,7 +1976,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .setarea > .page { gap: 18px; }
 #teamset, #bset { display: contents; }  /* their sections take the page's gap, which the wrappers swallowed */
 /* the rail: two groups under small-print labels; the current page the hover's fill, weight 600 and a 2 px bar */
-.setrail { flex: none; width: 170px; display: flex; flex-direction: column; gap: 14px; padding-top: 18px; position: sticky; top: calc(var(--barh) + 12px); }
+.setrail { flex: none; width: 170px; display: flex; flex-direction: column; gap: 14px; padding-top: 18px; position: sticky; top: calc(var(--barh) + 12px);
+  box-sizing: border-box; max-height: calc(100vh - var(--barh) - 12px); max-height: calc(100dvh - var(--barh) - 12px); overflow-y: auto; scrollbar-width: thin; }  /* a phone on its side: it scrolls inside itself */
 .setrail .railgroup { display: flex; flex-direction: column; gap: 2px; }
 .setrail .raillabel { padding: 0 10px 2px; font-size: var(--t-small); color: var(--muted); }
 .setrail a { padding: 6px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
@@ -1983,8 +2002,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .teamdot { margin-right: 6px; color: var(--stalled); font-weight: 700; }
 .teamtabs .tabnew { display: inline-flex; }
 /* a compact field inside a card: 26 px at --t-small, as .btn.sm, as wide as its content */
-.setarea .page :is(input.input, select.input, input.setin, select.setin, .toolkeep):not([type="checkbox"]):not([type="radio"]) {
+.setarea .page :is(input.input, select.input, input.setin, select.setin):not([type="checkbox"]):not([type="radio"]) {
   display: inline-block; height: 26px; padding: 0 6px; font-size: var(--t-small); width: auto; max-width: 100%; }
+.setarea .page.setpage :is(input.input, input.setin).setnum:not([type="checkbox"]) { width: 6em; }  /* a number or a short label, over the `auto` above */
 .setarea .btn.link { background-color: transparent; border-color: transparent; color: var(--link); padding: 0 4px; }
 .setarea .warn-word, .setarea .unsaved { color: var(--warn-fg); }
 /* a setting that is on or off is a switch */
@@ -1997,6 +2017,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 @media (prefers-reduced-motion: reduce) { .setarea input[type="checkbox"], .setarea input[type="checkbox"]::before { transition: none; } }
 /* focus and hover: one ring on every control, the borderless and text-only ones included; a hover changes colour only */
 .setarea :is(a, button, select, input, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.setarea .setrail a:focus-visible { outline-offset: -2px; }  /* inside the link: the rail scrolls, so it clips what is outside */
 /* the delete row: the page's last, behind a rule, an outlined danger button */
 .setarea .setdelete { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px; }
 .setarea .setdelete .btn.danger { background: transparent; }
@@ -2004,7 +2025,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setarea { display: block; padding: 0; }
   /* the rail is a row that scrolls sideways, not sticky: the current page underlined, a hairline between the groups,
      no labels, and a fade at an edge with more beyond it (`AO.railFade`) */
-  .setrail { position: static; width: auto; flex-direction: row; align-items: stretch; gap: 0; padding: 4px 8px 0; overflow-x: auto; scrollbar-width: none;
+  .setrail { position: static; width: auto; max-height: none; flex-direction: row; align-items: stretch; gap: 0; padding: 4px 8px 0; overflow-x: auto; scrollbar-width: none;
     border-bottom: 1px solid var(--line); }
   .setrail::-webkit-scrollbar { display: none; }
   .setrail.fade-r { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
@@ -2023,15 +2044,29 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .teamtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .teamtabs .teamtab { white-space: nowrap; }
   .teamtabs .tabnew { position: sticky; right: 0; background: var(--bg); padding-left: 6px; }
-  .setarea .page :is(input.input, select.input, input.setin, select.setin, .toolkeep):not([type="checkbox"]):not([type="radio"]) { height: 40px; font-size: var(--t-field); }
 }
 /* on a phone or a touch screen every control's hit area is 40 px high, by padding where it is drawn smaller */
 @media (max-width: 720px), (pointer: coarse) {
   .setarea :is(.btn, .setrail a, .teamtab, .fltabs button, .fllink, summary) { min-height: 40px; }
   .setarea .btn.sm.link, .setarea .btn.sm.ghost { min-width: 40px; justify-content: center; }
   .setarea .teamtab, .setarea .setrail a { display: inline-flex; align-items: center; }
-  .setarea .page a:not(.btn):not(.teamtab) { padding-block: 10px; }
-  .setarea input[type="checkbox"] { margin-block: 11px; }
+  .setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }  /* positioned: over the words beside it, which would take its press */
+  .setarea .page .toollists a:not(.btn):not(.teamtab) { display: inline-block; padding-block: 0; line-height: 40px; }  /* links that wrap: lines 40 px apart, so none covers the next */
+  .setarea .page a.teampill:not(.btn):not(.teamtab) { padding-block: 1px; }  /* drawn as it is, its press an `::after` in the room between the rows */
+  .setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }
+  .setarea .page .teampills { gap: 22px 4px; margin-block: 14px 12px; }
+  .setarea .page details.more .menu button { min-height: 40px; }
+  .setarea .flmove button { min-width: 40px; min-height: 40px; }
+  /* a switch and an *i* mark keep their size; what takes the press is an `::after` over the room round them */
+  .setarea input[type="checkbox"] { margin-block: 11px; vertical-align: -15px; }  /* the margin is below the baseline too, so it stays level with its words */
+  .setarea input[type="checkbox"]::after { content: ""; position: absolute; inset: -12px -5px; }
+  .setarea .page .imark { position: relative; margin-block: 12px; }
+  .setarea .page .sechead .imark { margin-block: 0; }  /* centred on its head's name, which has the room */
+  .setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }
+  .setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 40px; }  /* a radio's press is its label's */
+  /* a field is 40 px high at --t-field, so no touch screen zooms on focus; a box of several lines keeps its height */
+  .setarea .page :is(input.input, select.input, input.setin, select.setin):not([type="checkbox"]):not([type="radio"]) { height: 40px; font-size: var(--t-field); }
+  .setarea .page textarea:is(.input, .mono) { font-size: var(--t-field); }
 }
 
 /* ---- design §4.5 screen 16 *A team and the built-in seats* (TD-2894, built by TD-2902) ----
@@ -2099,11 +2134,17 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 }
 .teampage form.setcard > .setrow, .teampage form.setcard > .setrow.setschedule { grid-template-columns: 160px minmax(0, 1.5fr) minmax(0, 1fr); }
 .teampage form.setcard .setpicks { align-items: flex-start; }
+.teampage form.setcard { container: teamcard / inline-size; }
+@container teamcard (max-width: 679.98px) {  /* too narrow for the three columns: a row's reading goes under its control */
+  .teampage form.setcard > .setrow, .teampage form.setcard > .setrow.setschedule { grid-template-columns: 160px minmax(0, 1fr); }
+  .teampage form.setcard > .setrow > .note { grid-column: 2; }
+}
 .teampage form.setcard > .setrow > .setin { justify-self: start; }
 /* a field the page hides stays hidden: the compact field's display above would draw it */
 .setarea .page :is(input.input, select.input, input.setin, select.setin)[hidden]:not([type="checkbox"]):not([type="radio"]) { display: none; }
 @media (max-width: 720px) {
   .teampage form.setcard > .setrow, .teampage form.setcard > .setrow.setschedule { grid-template-columns: minmax(0, 1fr); }
+  .teampage form.setcard > .setrow > .note { grid-column: auto; }
 }
 
 /* ---- design §4.5 screen 16 **Settings** and *What moves* (TD-2894, built by TD-2903) ----

@@ -111,6 +111,31 @@ def test_section_4_5_draws_no_due_strip_as_present():
         assert not_built.search(after), f"§4.5 draws the Due strip as present: …{text[m.start() - 80 : m.end() + 60]}…"
 
 
+def test_sections_4_4_and_4_5a_draw_no_due_strip_as_present():
+    """§4.4 and §4.5a name the Due strip only as not built (TD-2866), or inside a row's name they cite.
+
+    A row scoped to the strip alone says so itself; one naming it beside a built surface is covered by the
+    one paragraph above §4.5a's table."""
+    cited = re.compile(r"\*(Inbox row / Queue card / )?Due strip( / Inbox\s+board row)?[^*]*\*(?!\*)")
+    assert "due strip" not in cited.sub("", section("4.4")).lower()
+
+    intro, table = section("4.5a").split("| Where | Control | Does |", 1)
+    assert "The **Due strip** is not built (§7" in intro
+    shared = 0
+    for line in table.splitlines():
+        if not line.startswith("| "):
+            assert "due strip" not in line.lower(), line
+            continue
+        where, rest = line[1:].split(" | ", 1)
+        if where.strip() == "Due strip":
+            assert "Not built, as the strip" in rest, line
+        elif "Due strip" in where:
+            assert " / " in where, line
+            shared += 1
+        assert "due strip" not in cited.sub("", rest).lower(), f"a row draws the Due strip as present: {line[:120]}"
+    assert shared, "no row names the Due strip beside another surface: the paragraph above the table is stale"
+
+
 # §4.7's commands and flags whose builds are open (TD-2610): each is in the parser, or a paragraph that names it says
 # *designed, not built* with the build that brings it.
 _UNBUILT_47 = [
