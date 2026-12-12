@@ -16,7 +16,7 @@ import yaml
 from conftest import kill_private_server, scratch_dir, wait_for
 from test_link import Home, node_agent, until
 
-from sessionorc import teamstore
+from sessionorc import logins, teamstore
 from sessionorc.adapters import LaunchSpec
 from sessionorc.agent_nodetools import NodeToolsMixin
 from sessionorc.client import AgentError, LocalClient
@@ -234,19 +234,21 @@ async def test_a_nodes_report_stops_a_launch_before_it_is_sent_and_a_cleared_pin
     home, hookstub, launched, tmp_path, monkeypatch
 ):
     """TD-2769's Done when over the real link: the node's report pins every login of the list to another family, so the
-    team reads *cannot run* before any launch and the home sends none; the report after one pin is cleared lets it run,
-    and the launch is sent and made there."""
+    team reads *cannot run* before any launch and the home sends none; **Clear pin** on one, sent to the node
+    through the home at the version the page read (TD-2770), lets it run, and the launch is sent and made there."""
     (tmp_path / "laptop").mkdir()
-    (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump(LOGINS))
-    pins = dict.fromkeys(ORDER, "sonnet")
+    pinned = {lk: {**e, "pin": "sonnet"} for lk, e in LOGINS["logins"].items()}
+    (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump({**LOGINS, "logins": pinned}))
     families = {"families": ["opus", "sonnet"]}
 
     def read(self, kept):
+        held = logins.load()["logins"]
         return {"host": "laptop", "switched": True, "read_at": "now", "not_ready": [], "tools": [{
             "adapter": "hookstub", "label": "Stub", "installed": True, "supported": True, "found": [],
             "accounts": [{"key": f"acct-{i}", "billing": "subscription", "models": families} for i in (1, 2, 3)],
             "logins": [{"name": lk.partition(":")[2], "account": f"acct-{i}", "state": "signed_in", "settings": {},
-                        "pin": pins[lk]} for i, lk in enumerate(ORDER, 1)]}]}  # fmt: skip
+                        "pin": held[lk].get("pin"), "version": logins.version(held[lk])}
+                       for i, lk in enumerate(ORDER, 1)]}]}  # fmt: skip
 
     monkeypatch.setattr(NodeToolsMixin, "_node_read", read)
     words = "t cannot run build: no login in its list offers opus on laptop"
@@ -271,10 +273,16 @@ async def test_a_nodes_report_stops_a_launch_before_it_is_sent_and_a_cleared_pin
         assert "node_cannot_run" not in json.dumps((await home.host_rpc()).get("teams") or {}), "no mark: the report's"
         _rows(monkeypatch)  # the node's own pick would take it: what stops it is the report
         assert await _start(home, tmp_path, hookstub, got) is None and not node.sessions, "nothing crosses"
-        pins["hookstub:second"] = None  # the pin cleared on the node
-        node._node_told = None
-        await node._tools_tell()
-        await reads(None)
+        named = {x["login"]: x for x in seen["cure"]["logins"]}
+        assert list(named) == ORDER and {(x["kind"], x["pin"]) for x in named.values()} == {("pin", "sonnet")}
+        one = named["hookstub:second"]
+        clear = {"login": one["login"], "key": "pin", "value": "", "host": one["host"]}
+        with pytest.raises(AgentError, match="changed since"):
+            await asyncio.to_thread(call, "login_set", **clear, version="older")
+        assert (await shown())["cannot_run"] == words
+        await asyncio.to_thread(call, "login_set", **clear, version=one["version"])
+        assert (await reads(None))["cure"] is None, "the line goes at the next read"
+        assert logins.load()["logins"]["hookstub:second"].get("pin") is None
         made = await _start(home, tmp_path, hookstub, got)
         assert made["id"].endswith("@laptop") and len(launched) == 1
         async with LocalClient(sock=home.dir / "agent.sock") as person:

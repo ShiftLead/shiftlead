@@ -347,7 +347,8 @@ def test_ao_team_show_and_ao_org_say_what_the_page_says(capsys, monkeypatch):
     assert "not checked: laptop has not reported its logins" in out and "not reported yet" in out
     monkeypatch.setattr(cli.settings_mod, "read", _doc)
     monkeypatch.setattr(cli, "call_sync", lambda m, **kw: _view(_node({"t:grind": _row(["sonnet"])})))
-    assert cli._cannot_run() == {"cm": WORDS}, "`ao org`'s line, before any launch"
+    line = f"{WORDS} — add a login whose account offers opus"
+    assert cli._cannot_run() == {"cm": line}, "`ao org`'s line, before any launch"
 
 
 @pytest.mark.unit

@@ -1167,6 +1167,16 @@ class SettingsMixin:
             host, rows, read, passed_at=read.get("passed_at"), up=bool((read.get("link") or {}).get("up"))
         )
 
+    async def _logins_elsewhere(self, host: str | None) -> set[str]:
+        """The logins every host but `host` (None, this one) holds, as the home reads them: a built-in set's list names
+        logins of several hosts, and one held elsewhere is not missing here (§4.9d *A team that cannot run says why*).
+        """
+        out = set(await self._login_keys()) if host is not None else set()
+        for node, held in self._node_tools.items():
+            if node != host:
+                out |= set(teamstore.login_rows(held.get("read") or {}, {}))
+        return out
+
     def _set_marks(self) -> dict[str, Any]:
         """The home's *cannot run* marks of every built-in set, by name (`rpc_builtins_node_cannot`)."""
         held = self._host_rec.get("builtins") or {}
@@ -1468,6 +1478,7 @@ class SettingsMixin:
                 set_marks=self._set_marks(),
                 nodes=nodes,
                 here=here,
+                own=own,
             )
             reports = {n: nodes[n].read for n in view["nodes"] if nodes[n].held}
             return {**view, "tools": own.read, "node_tools": reports}
@@ -1564,6 +1575,8 @@ class SettingsMixin:
             doc=doc,
             rows=got.rows,
             node=got if node else None,
+            own=None if node else got,
+            elsewhere=await self._logins_elsewhere(node),
             head=self._team_head(name, doc),
             entries=entries,
             here=hosts.local_host().name,

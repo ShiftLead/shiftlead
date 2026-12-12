@@ -196,6 +196,7 @@
     const key = (typed ? typed.value.trim() : "") || (pick ? pick.value : "");
     if (key) send({ logins: [...order, key] });
   });
+  AO.cures(box, { say: (words) => shout(said, words), add: (key) => send({ logins: [...order, key] }) });
   box.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b || b.disabled) return;
