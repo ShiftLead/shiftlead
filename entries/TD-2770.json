@@ -2,22 +2,29 @@
  "id": "TD-2770",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2770",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2770",
  "pr": 5969,
- "entered_at": "2026-12-12T19:00:54Z",
+ "entered_at": "2026-12-12T19:04:51Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "eb0553f4a5887e5e2fb503fb751ec4e40117353a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:00:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at eb0553f4a: ship. The cure lines, Clear pin through the home at the version read, the design and \u00a74.5a rows and the four screenshots match the entry's Done when; precheck green. Two nits, neither blocking. (1) templates/cure.html: a node's sign-in cure prints 'ao login shell <bare name>', which the node refuses when two tools there share the name (logins.resolve); 'ao show' words() prints the full <tool>:<name>. The design's own example is the bare name. (2) ui/help.py: the new 'Clear pin' paragraph is listed under the Help page's Tools screen, though the press is on the Team and Built-in seats pages.",
+   "by": "ao-shiftlead-review-td-2770",
+   "to": "protected-read",
+   "head": "eb0553f4a5887e5e2fb503fb751ec4e40117353a",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2770",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:01:17Z",
+    "ended": "2026-12-12T19:04:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1709871,
+      "cache_write": 140454,
+      "input": 30,
+      "output": 16663,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0705
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:04:51Z"
   }
  ],
  "intent": null,
