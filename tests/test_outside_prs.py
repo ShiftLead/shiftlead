@@ -8,11 +8,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks
 
-from sessionorc import reports, seams, sync
+from sessionorc import reports, seams, sync, workorders
 from sessionorc.agent_tick import ORPHAN_AFTER, TickMixin
 from sessionorc.store import AttentionStore
-from shiftlead import cli
+from shiftlead import cli, teamrun
 from shiftlead.ui.inbox import red_pr_rows
+from shiftlead.ui.org import repo_facet
 
 MALLORY = "author mallory is not the home's"
 REMOTE = "git@github.com:o/r.git"
@@ -122,6 +123,7 @@ async def test_the_reading_stamps_whose_each_open_pr_is_and_asks_the_login_once(
     assert "outside" not in got[1] and "handed" not in got[1]
     assert (got[2]["outside"], got[3]["outside"]) == (MALLORY, reports.FORKED)
     assert got[4]["handed"] is True and "outside" not in got[4]
+    assert got[4]["handed_since"] == "t" and all("handed_since" not in got[n] for n in (1, 2, 3))
     read()
     assert state["asked"] == 1
 
@@ -194,3 +196,46 @@ def test_ao_repo_names_no_lift_outside_the_orgs():
     assert cli._lifts({"prs": {"open": [lift]}}) == {"TD-7": [9]}
     for over in ({"fork": True}, {"outside": MALLORY}, {"outside": reports.LOGIN_UNREAD}):
         assert cli._lifts({"prs": {"open": [{**lift, **over}]}}) == {}
+
+
+async def test_a_handed_green_pr_is_an_order_at_the_next_reading_and_on_the_inbox_until_a_team_services_it(
+    home, monkeypatch
+):
+    """TD-3162, §4.4 *What a hand-over gives*: the press's time is the row's stamp, no hour is waited, and the *Inbox
+    row: red PR* stands in a repo no team services alone."""
+    agent, root, state, read = home
+    monkeypatch.setattr(seams, "unserved", lambda r, but=(): [])
+    now = datetime.now(UTC)
+    at = (now - timedelta(minutes=5)).isoformat()
+    state["open"] = [_pr(5, "mallory"), _pr(6)]
+    agent.attention_store.handed = {"r#5": {"at": at, "head": "h"}}
+    read()
+    await agent._red_prs(now)
+    (order,) = agent._repos[root]["pr_orders"]["orders"]
+    assert (order["id"], order["handed"], order["handed_since"]) == ("pr:5", True, at)
+    (row,) = red_pr_rows(agent._repos, [], now)
+    assert row["text"] == "r #5 · handed 5m · review and merge it · mallory" and row["at"] == at
+    member = {"id": "g1", "name": "g1", "team": "grind", "repo": root}
+    assert red_pr_rows(agent._repos, [member], now, cut_over=True) == [] == red_pr_rows(agent._repos, [member], now)
+    # an unserved repo: no session works any PR, so no order of any kind
+    monkeypatch.setattr(seams, "unserved", lambda r, but=(): ["ledger"])
+    await agent._red_prs(now)
+    assert agent._repos[root]["pr_orders"]["orders"] == [] == agent._repos[root]["pr_orders"]["person"]
+
+
+@pytest.mark.unit
+def test_the_pages_name_a_handed_pr_and_the_facet_counts_only_a_red_one():
+    now = datetime.now(UTC)
+    over = {"handed": True, "handed_since": (now - timedelta(hours=2)).isoformat(), "created": now.isoformat()}
+    red = {"checks": "red", "failing": ["test"], "red_since": (now - timedelta(days=2)).isoformat()}
+    prs = [_pr(5, "mallory", **over), _pr(6, "mallory", **over, **red), _pr(7, "mallory", checks="pending", **over)]
+    r = {"name": "r", "root": "/r", "prs": {"open": prs}, "pr_orders": {"orders": [], "held": {"6": ["g1"]}}}
+    r["pr_orders"]["orders"] = [workorders.pr_order(prs[0])]
+    member = {"id": "g1", "name": "g1", "team": "grind", "repo": "/r"}
+    got = {x["number"]: (x["word"], x["what"], x["whose"], x["since"]) for x in teamrun.red_prs(r, [member], now)}
+    since = over["handed_since"]
+    assert got == {
+        5: ("handed", "review and merge it", "nobody's — the grinders' order", since),
+        6: ("handed", "test", "held by g1", since),
+    }
+    assert [x["number"] for x in repo_facet(r, now, fleet=[member])["prs"]["red"]] == [6]

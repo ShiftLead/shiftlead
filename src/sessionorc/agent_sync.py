@@ -62,9 +62,10 @@ class SyncMixin:
 
     def _outside_stamp(self, closed: list[tuple[str, dict[str, Any]]]) -> Callable[..., Any]:
         """One PR pass's stamp, `stamp(root, remote, prs, read)`, run in its thread: the reading's open rows stamped
-        `outside` and `handed` (`reports.stamp_outside`), the login asked once a host. Where the open PRs were `read`,
-        a handed PR they lack is asked for by its number, since their list is capped, and one read closed or merged has
-        its line added to `closed` for the tick to drop; one that could not be read keeps its line."""
+        `outside`, `handed` and `handed_since` (`reports.stamp_outside`), the login asked once a host. Where the open
+        PRs were `read`, a handed PR they lack is asked for by its number, since their list is capped, and one read
+        closed or merged has its line added to `closed` for the tick to drop; one that could not be read keeps its
+        line."""
         asked: dict[tuple[str, str], str | None] = {}
 
         def stamp(root: str, remote: str, prs: Any, read: bool) -> Any:
@@ -83,7 +84,11 @@ class SyncMixin:
                     asked[key] = self._home_login(remote)
                 return asked[key]
 
-            return {**prs, "open": reports.stamp_outside(prs["open"], login, handed)}
+            lines = self.attention_store.handed
+            # two checkouts of the remote may each hold a line: the first press is the one that counts
+            ats = {n: [str(at) for k in keys if (at := (lines.get(k) or {}).get("at"))] for n, keys in handed.items()}
+            since = {n: min(got, default="") for n, got in ats.items()}
+            return {**prs, "open": reports.stamp_outside(prs["open"], login, since)}
 
         return stamp
 

@@ -855,7 +855,8 @@ def red_holders(
     `holds_pr` finds, for the pages' *held by <name>* (TD-652; the reading carries them, so no page
     re-derives the test). A PR nobody holds, or not yet red for `after`, is not listed. With
     `filing_after`, a filing row is gated by `is_filing_order` in place of `red_since` (§4.4 *A filing PR
-    nobody holds is a work order*, TD-1811); absent, no filing row is read. A PR the gate sweep opened
+    nobody holds is a work order*, TD-1811); absent, no filing row is read. A handed-over PR (`handed_row`) is
+    listed while `is_handed_order` passes it, with no `after` (TD-3162). A PR the gate sweep opened
     (`reports.gate_head`) is listed while `is_gate_order` passes it, keyed on its stamp with no `after` and
     whatever its checks, in an unserved repo too, and is never read as red or filing (TD-1854)."""
     out: dict[str, list[str]] = {}
@@ -864,6 +865,10 @@ def red_holders(
             continue
         if reports.gate_head(pr.get("branch")):
             if is_gate_order(pr, reads) and (held := [str(r.name or r.id) for r in records if holds_pr(r, pr)]):
+                out[str(pr["number"])] = held
+            continue
+        if handed_row(pr):
+            if is_handed_order(pr) and (held := [str(r.name or r.id) for r in records if holds_pr(r, pr)]):
                 out[str(pr["number"])] = held
             continue
         if filing_after is not None and is_filing_order(pr, now, filing_after, key, reads):
@@ -955,12 +960,36 @@ def _instant(stamp: Any) -> datetime | None:
     return at.replace(tzinfo=UTC) if at.tzinfo is None else at
 
 
+def handed_row(pr: dict[str, Any]) -> bool:
+    """Another login's PR the person handed over that no head claims (§4.4 *What a hand-over gives*, TD-3162): the
+    reading's `handed` with a readable `handed_since`, not a sync PR nor one on a head the gate sweep opens. The
+    filing and the red rule leave it alone, whether or not `is_handed_order` passes it now, so it is one order."""
+    if pr.get("sync") or reports.gate_head(pr.get("branch")) or theirs(pr):
+        return False
+    return pr.get("handed") is True and _instant(pr.get("handed_since")) is not None
+
+
+def is_handed_order(pr: dict[str, Any]) -> bool:
+    """The one test of a handed-over PR's order (§4.4 *What a hand-over gives*, TD-3162): a `handed_row`, green or red,
+    at once. A draft waits until it is ready, and *pending* and `not_run` wait as a sync's do, unless it is
+    conflicting. Pure: the row's stamps alone."""
+    if not handed_row(pr) or pr.get("draft"):
+        return False
+    return pr.get("checks") not in ("pending", "not_run") or bool(pr.get("conflicting"))
+
+
+def handed_reason(pr: dict[str, Any]) -> str:
+    """What a handed-over PR waits on, in its order's words: the failing checks, *conflicting*, else its review."""
+    why = [*(pr.get("failing") or []), *(["conflicting"] if pr.get("conflicting") else [])]
+    return ", ".join(why) or ("a check failed" if pr.get("checks") == "red" else "review and merge it")
+
+
 def filing_row(pr: dict[str, Any]) -> bool:
     """A row the filing rule reads rather than the red rule (§4.4 *A filing PR nobody holds is a work order*,
     TD-1811): stamped `filing` true, not a sync PR nor one on a head the gate sweep opens (`reports.gate_head`,
-    TD-1854), its checks neither *red* nor `not_run`, and not conflicting — a red or conflicting filing PR is
-    the red rule's alone, one order, never two."""
-    if pr.get("filing") is not True or pr.get("sync") or reports.gate_head(pr.get("branch")):
+    TD-1854) nor handed over (`handed_row`, TD-3162), its checks neither *red* nor `not_run`, and not conflicting —
+    a red or conflicting filing PR is the red rule's alone, one order, never two."""
+    if pr.get("filing") is not True or pr.get("sync") or reports.gate_head(pr.get("branch")) or handed_row(pr):
         return False
     return pr.get("checks") not in ("red", "not_run") and not pr.get("conflicting")
 
@@ -1036,6 +1065,9 @@ def pr_note(pr: dict[str, Any]) -> str:
     if is_sweep_order(pr):
         since, (word, what) = pr.get("sweep_since"), sweep_words(pr)
         return f"{word} PR #{pr['number']} has been open since {since}: {what} — take it or say why"
+    if is_handed_order(pr):
+        since, why = pr.get("handed_since"), handed_reason(pr)
+        return f"PR #{pr['number']} was handed to the sessions at {since}: {why} — take it or say why"
     if filing_row(pr):
         return f"filing PR #{pr['number']} has been open since {pr.get('created')}: merge it or say why"
     why = ", ".join(pr.get("failing") or []) or ("conflicting with its base" if pr.get("conflicting") else "red")
@@ -1052,14 +1084,19 @@ def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> di
     from `priorities` (the repo's ledger, by id, lower-case as the reading keeps it), High where it is not there,
     and its `Context` the URL and the gate. A sweep PR's (TD-1854) is marked `sweep`, with `sweep_since`,
     Medium, its `Context` the URL and *the gate sweep's board items*; a record PR's (TD-2222) the same, its mark
-    `record` and its `Context` *the gate sweep's record of designs' Go* (`sweep_words`)."""
+    `record` and its `Context` *the gate sweep's record of designs' Go* (`sweep_words`). A handed-over PR's (TD-3162)
+    is marked `handed`, with `handed_since` and its `reason` (`handed_reason`), High, its `Context` the URL and *handed
+    over: <reason>*."""
     failing = list(pr.get("failing") or [])
     sync = is_sync_order(pr)
     lift = not sync and is_lift_order(pr)
     sweep = not sync and not lift and is_sweep_order(pr)
-    filing = not sync and not lift and not sweep and filing_row(pr)
+    handed = not sync and not lift and not sweep and is_handed_order(pr)
+    filing = not sync and not lift and not sweep and not handed and filing_row(pr)
     since = str(pr.get("created") or "")
     why = sync_reason(pr) if sync else lift_context(pr) if lift else sweep_words(pr)[1] if sweep else ""
+    if handed:
+        why = f"handed over: {handed_reason(pr)}"
     if filing:
         why = f"filing, open since {since[:10]}, nobody holds it: review and merge it, or close it if superseded"
     tid, gate, _ = (reports.lift_of(pr.get("branch")) or ("", "", False)) if lift else ("", "", False)
@@ -1067,7 +1104,8 @@ def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> di
     priority = "Medium" if filing or sweep else priority
     red = [", ".join(failing), "conflicting" * bool(pr.get("conflicting"))]
     red += ["CI never ran"] if pr.get("checks") == "not_run" else []  # ordered by its conflict alone (TD-686)
-    context = " · ".join(filter(None, [str(pr.get("url") or ""), *([why] if sync or lift or sweep or filing else red)]))
+    own = sync or lift or sweep or handed or filing  # every kind but a red one words itself
+    context = " · ".join(filter(None, [str(pr.get("url") or ""), *([why] if own else red)]))
     return {
         "id": f"{PR_PREFIX}{pr['number']}",
         "title": str(pr.get("title") or ""),
@@ -1098,6 +1136,7 @@ def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> di
         **({"lift": True, "lift_since": pr.get("lift_since"), "entry": tid, "gate": gate} if lift else {}),
         # the mark's value, `sweep_of`'s (sweep, notices, record: each truthy), so a reader picks its words by it
         **({"sweep": pr.get("sweep") or True, "sweep_since": pr.get("sweep_since")} if sweep else {}),
+        **({"handed": True, "handed_since": pr.get("handed_since"), "reason": handed_reason(pr)} if handed else {}),
         **({"filing": True, "filing_since": since} if filing else {}),
     }
 
@@ -1139,6 +1178,9 @@ def red_prs(
     order*, TD-1285): its fix is its author's, and running its code here is the person's call. Nor is another login's
     the person has not handed over, a sync's included, nor any while the home's login is unread (`outside`, TD-3150).
 
+    One the person handed over (`handed_row`, §4.4 *What a hand-over gives*, TD-3162) is an order the way a sync PR is,
+    keyed on `handed_since`, while `is_handed_order` passes it, green or red, and never a red or filing order.
+
     With `filing_after` (absent: none), a filing PR (`filing_row`) is one too (§4.4 *A filing PR nobody holds
     is a work order*, TD-1811): its spell's stamp is its `created`, kept while the row stays a filing row
     whether or not it passes; it is read once `is_filing_order` passes it (`key` and `reads` its held key and
@@ -1156,9 +1198,11 @@ def red_prs(
             continue  # the gate sweep's head, not its order now: never a red or filing order (TD-1854)
         lift = gate and is_lift_order(pr)
         sweep = gate and not lift
+        handed = not sync and not gate and handed_row(pr)
         filing = not sync and not gate and filing_after is not None and filing_row(pr)
         since = pr.get("sync_since") if sync else pr.get("lift_since") if lift else pr.get("red_since")
         since = pr.get("sweep_since") if sweep else pr.get("created") if filing else since
+        since = pr.get("handed_since") if handed else since
         if not since:
             continue
         try:
@@ -1176,10 +1220,12 @@ def red_prs(
             continue  # a draft is no order and no note, its memory kept for when it is ready (TD-745)
         if theirs(pr) and not sync:
             continue  # outside the org's: no order and no note, its precheck the person's (TD-1285, TD-3150)
+        if handed and not is_handed_order(pr):
+            continue  # its checks run, or never started (the person's): its spell's memory kept (TD-3162)
         if filing and not is_filing_order(pr, now, filing_after or after, key, reads):
             continue  # not yet, or not now: its spell's memory kept while it is a filing row (TD-1811)
         holders = [r for r in records if holds_pr(r, pr)]
-        if not holders and (sync or gate):
+        if not holders and (sync or gate or handed):
             orders.append(pr_order(pr, priorities))
             continue
         if not filing and now - red_since < after:

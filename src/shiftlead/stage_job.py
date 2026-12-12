@@ -36,7 +36,7 @@ from shiftlead.stagerecord import JOB_KEY
 SEATS = ("board-answers", "unheld-pull-requests")
 
 JobActName = Literal["reconcile", "offer", "offer-again"]
-PR_KINDS = ("red", "filing", "sync", "lift", "sweep", "record", "fix")  # the orders a pull request's job is (§4.9c)
+PR_KINDS = ("red", "filing", "handed", "sync", "lift", "sweep", "record", "fix")  # a pull request's job's (§4.9c)
 FIX = "fix"  # an audit's fix pull request's job, written at the run's end, never by the trigger (TD-3039)
 
 
@@ -308,9 +308,10 @@ def pr_objects(
 ) -> dict[str, PrObject]:
     """The trigger of the seat for pull requests nobody holds (design §4.9c *Two of the five are not seats today*): of
     a repo reading's pull request orders (`teamrun.pr_orders`, each unheld and past its bound), the key of each red,
-    filing, sync, lift or sweep pull request that asks for a job, with when it asked, on its kind's own stamp
-    (`red_since`, `filing_since`, `sync_since`, `lift_since`, `sweep_since`). A fork's sync is left out (`fork_sync`,
-    a sync row with no `fork` read as a fork's), so a stranger's pull request never reaches a session; another
+    filing, handed, sync, lift or sweep pull request that asks for a job, with when it asked, on its kind's own stamp
+    (`red_since`, `filing_since`, `handed_since`, `sync_since`, `lift_since`, `sweep_since`).
+    A fork's sync is left out (`fork_sync`, a sync row with no `fork` read as a fork's), so a stranger's pull request
+    never reaches a session; another
     login's sync is an order only once the person handed it over (`workorders.is_sync_order`), and is then the seat's as
     a sync draft is, and a lift or sweep order is never a fork's or a draft's. A pull
     request an open stage record names (`entries`), or a board answer's open job (`jobs`), is that record's; one in
@@ -335,7 +336,7 @@ def pr_objects(
         key = f"pr-{num}"
         if not JOB_KEY.fullmatch(key):
             continue  # no pull request's number: never a job, and never a raise that stops the pass
-        kind = next((k for k in ("sync", "lift", "sweep", "filing") if o.get(k)), "red")
+        kind = next((k for k in ("sync", "lift", "sweep", "handed", "filing") if o.get(k)), "red")
         reason = str(o.get("reason") or "") if kind == "sync" else ""
         since = str(o.get(f"{kind}_since") or "")
         if kind == "sweep" and o.get("sweep") == "record":

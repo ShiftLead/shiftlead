@@ -2584,11 +2584,13 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         sweeps = [e for e in gates if e.get("sweep") and e.get("sweep") != "record"]
         records = [e for e in gates if e.get("sweep") == "record"]  # the sweep's record PRs, counted apart (TD-2225)
         filings = [e for e in reds if e.get("filing")]  # and a filing PR's, apart from the red ones (TD-1811)
-        n = len(reds) - len(syncs) - len([e for e in reds if e.get("lift") or e.get("sweep")]) - len(filings)
+        handed = [e for e in reds if e.get("handed")]  # one the person handed over, green or red, apart too (TD-3162)
+        n = len([e for e in reds if not any(e.get(k) for k in ("sync", "lift", "sweep", "handed", "filing"))])
         decided += f", {len(syncs)} sync PR{'' if len(syncs) == 1 else 's'} to land" if syncs else ""
         decided += f", {len(lifts)} lift PR{'' if len(lifts) == 1 else 's'} to take" if lifts else ""
         decided += f", {len(sweeps)} sweep PR{'' if len(sweeps) == 1 else 's'} to take" if sweeps else ""
         decided += f", {len(records)} record PR{'' if len(records) == 1 else 's'} to take" if records else ""
+        decided += f", {len(handed)} handed PR{'' if len(handed) == 1 else 's'} to take" if handed else ""
         decided += f", {n} red PR{'' if n == 1 else 's'} nobody holds" if n else ""
         decided += f", {len(filings)} filing PR{'' if len(filings) == 1 else 's'} nobody holds" if filings else ""
         orders = [*orders, *reds]
@@ -3022,6 +3024,8 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 if e.get("sweep"):  # the gate sweep's board PR or its record PR (§4.4, TD-1854, TD-2225)
                     word, what = workorders.sweep_words(e)
                     said = f" · {word} since {e.get('sweep_since') or '?'}: {what}"
+                if e.get("handed"):  # another login's PR the person handed over (§4.4, TD-3162)
+                    said = f" · handed since {e.get('handed_since') or '?'}: {e.get('reason') or ''}"
                 if e.get("filing"):  # a filing PR nobody holds, after the red and lift ones (§4.4, TD-1811)
                     said = f" · filing, open since {str(e.get('filing_since') or '?')[:10]}: nobody holds it"
                 prio = str(e.get("priority") or "High")
