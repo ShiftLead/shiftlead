@@ -2,22 +2,29 @@
  "id": "TD-2981",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2981",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2981",
  "pr": 5936,
- "entered_at": "2026-12-12T06:47:14Z",
+ "entered_at": "2026-12-12T06:58:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a0d827dc81472cfe614504410fc309ef16a52041",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T06:47:14Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a0d827dc8. One blocking finding: docs/ledger/TD-3153.md is filed as Kind: evaluation, which no lane takes (design \u00a74.4 Repo facts; ledger.lane_matches is False for free-pick and design-first; ledger.flags says 'TD-3153: no lane takes an evaluation \u2014 write it as a build whose Fix is the write-up, or as design-first'). So the busy-org reading that this PR hands off from TD-2981 would never be picked up, even after the 2026-12-14 gate. Make it Kind: build (ledger.py set TD-3153 --kind build); its Fix already ends in a write-up. The rest holds: I recomputed the history file's figures from the journal (156 lines to 23:31, hourly range 770\u2013817 MiB from hour 7, slopes, trim average 278 MiB, earlier runs, merge counts) and they match, TD-2981's Done when is met, and VmSwap is 0 now.",
+   "by": "ao-shiftlead-review-td-2981",
+   "to": "build",
+   "head": "a0d827dc81472cfe614504410fc309ef16a52041",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2981",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T06:57:10Z",
+    "ended": "2026-12-12T06:58:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 303108,
+      "cache_write": 69871,
+      "input": 10,
+      "output": 5923,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3994
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T06:58:24Z"
   }
  ],
  "intent": null,
