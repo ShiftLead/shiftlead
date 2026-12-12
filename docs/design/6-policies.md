@@ -895,9 +895,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      started again, not rung*: the doorbell hands it a member idle past the cache lifetime with a
      long context, and the entry reads `why: cache`. Never a seat, never — for `brief_changed` — a
      member that declared `out_of_work`, never an interactive session, never past a stop time, into
-     a wrap-up, a gate pause or a suspension, and not on a node yet, as rule 4's nudge is not. **A manager is
-     under rule 5's context bound too** (§4.8 *The manager's restart at the bound*): a crash, this rule and its own
-     restart at that bound are what restart it. **Not covered, on purpose**: a team's first
+     a wrap-up, a gate pause or a suspension, and not on a node yet, as rule 4's nudge is not. **A standing manager
+     (`on_call: false`) is under rule 5's context bound too** (§4.8 *The manager's restart at the bound*): a crash, this
+     rule and its own restart at that bound are what restart it. **Not covered, on purpose**: a team's first
      start still reads a `brief:` from the checkout's working tree (§4.9); when that differs from
      what is merged, the record says *brief changed* ten minutes later and the rule above brings the
      merged text. `org.yml` is not a brief's file: a changed lane, profile or member is a person's
