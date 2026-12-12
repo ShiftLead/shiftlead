@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2895",
+ "holder": null,
  "branch": "design-td-2895",
  "pr": 5958,
  "entered_at": "2026-12-12T18:42:21Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "8fa15bf358f855fe4faee77ab0383e36593b4bee",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "8fa15bf358f855fe4faee77ab0383e36593b4bee",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T18:42:21Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 8fa15bf35. Ready: nothing blocks. Checked against the code and it holds: app.css's six widths and two container queries, AO.holdBar's and the Inbox sheet's matchMedia, AO.NARROW_Q beside AO.isNarrow (so TD-3167's change of query is safe off Focus), fitUsage and the chip's data-pct/data-near, the smoke's verdict line, and the two shots. Five small findings. New (1): \u00a74.5 Widths says '*narrow* anywhere in this section and \u00a74.5a mean a phone as it is said here', a window at most 720 px, but \u00a74.5 and \u00a74.5a also use narrow for Phone layout's narrow query, which takes in a phone on its side (the narrow Focus, 'Focus, narrow: the sheet', 'this browser's narrow screen'); say narrow except where it is Phone layout's query or Focus's narrow screen. The other four are the earlier reads', confirmed still open at this head: (2) the mid-word break rule and the cut line that wraps on touch are in no build's Done when, and page_widths reads neither (add to TD-3166); (3) \u00a76 says the too-wide report is on the smoke's last line 'one line a page', but that is one line joined by '; ', so say one item a page (TD-3170's Fix repeats it); (4) the synopsis heading says 'few are drawn for a phone', not the entry's title; (5) docs/history/TD-2895.md has no \u00a74.9d section for the changed settings-rail sentence.",
+   "by": "ao-shiftlead-fact-check-td-2895",
+   "to": "merge",
+   "head": "8fa15bf358f855fe4faee77ab0383e36593b4bee",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2895",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T18:42:55Z",
+    "ended": "2026-12-12T18:45:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1520228,
+      "cache_write": 144364,
+      "input": 28,
+      "output": 12115,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0027
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T18:45:32Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-2895": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8fa15bf358f855fe4faee77ab0383e36593b4bee",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
