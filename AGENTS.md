@@ -51,8 +51,9 @@ change in behaviour is a change to the design first, and the dated fact goes to 
 - Python **3.12+** (kmaster runs 3.13), managed with **pdm**; `requires-python >= 3.12`.
 - **ruff** at line length 120 for lint and format.
 - One distribution, `shiftlead`, with an `[ui]` extra; two import packages: `sessionorc`
-  (tmux, hosts, ssh, pty bridge, run logs, the `shell` adapter) and `shiftlead` (hook adapters,
-  profiles, policies, Ready to close, the board). `sessionorc` never imports `shiftlead`.
+  (the host agent: tmux, hosts, ssh, run logs, the `shell` adapter, the tick's policies, the board's
+  reader and writer) and `shiftlead` (the `ao` command, hook adapters, profiles, the stage pass, the
+  web pages with their pty bridge, Ready to close). `sessionorc` never imports `shiftlead`.
 - Adapters live under `shiftlead/adapters/<tool>/`; core never imports tool-specific names
   outside the adapter (design §4.3).
 - `pdm run test` (private tmux sockets, temp `SHIFTLEAD_HOME`; never the user's server),
