@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-1572",
+ "holder": null,
  "branch": "td-1572-design",
  "pr": 5933,
  "entered_at": "2026-12-12T18:16:33Z",
@@ -16,7 +16,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "9174d642f9e9610af4be0baeff4bef4fe4b242f8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "9174d642f9e9610af4be0baeff4bef4fe4b242f8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -830,6 +835,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T18:16:33Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 9174d642f9e9610af4be0baeff4bef4fe4b242f8 against TD-1572's Done when, TD-3152 and the code the design names (stuck.py, holds_pr, red_pr_rows, serviced, board_waits, entries_work, stage_size.Room, offer_stage, pickable_on, reference_of, queue.pr_refs and context_pr, the record's waits values). The names exist and behave as the design describes where checked; the synopsis fits its README's length and width; cadence/precheck is green. No blocking finding. 3 non-blocking. 1. TD-3152 Done when, the other-login bullet: 'once handed over has a whole STUCK_PR_AFTER first', in a serviced repo and in one no team services, does not hold for the second. There the hand-over makes a handed order drawn on Inbox row: red PR (4.4 What a hand-over gives; inbox.red_pr_rows draws every non-filing order of an unserviced repo), so rule 13 never reads it. In a serviced repo the STUCK_PR_AFTER holds only until the seat's job carries it, then STUCK_ORDER_AFTER. Word the case by case. 2. 4.9e Rule 13 still says a repo no team names is read 'from its work orders and boards alone, never its pull requests', while rule 13 and TD-3152 now have pr_waits read such a repo 'as _board_waits is (4.9e Rule 13)'. Mark that sentence designed, not built, or name it in TD-3152 among what the build rewrites. 3. 6-policies rule 13, the new bullet 'An open pull request, after the cut-over', writes a dated fact into the design ('Paul, 2026-12-10: since the switch-over each entry has one record ... his Hold on TD-1470 waited for'). AGENTS.md keeps dated lines out of the design; docs/history/TD-1572.md already carries this one, so drop the parenthesis's dated part.",
+   "by": "ao-shiftlead-fact-check-td-1572",
+   "to": "merge",
+   "head": "9174d642f9e9610af4be0baeff4bef4fe4b242f8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-1572",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T18:17:14Z",
+    "ended": "2026-12-12T18:19:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1644004,
+      "cache_write": 149292,
+      "input": 28,
+      "output": 12065,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0467
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T18:19:28Z"
   }
  ],
  "intent": null,
@@ -878,6 +924,10 @@
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "9174d642f9e9610af4be0baeff4bef4fe4b242f8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
