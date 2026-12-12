@@ -729,7 +729,7 @@ def focus_session_card(profile, adapter_id, tmux, started, last, mode, stops, lo
         <dt>last output</dt><dd>{last}</dd>
         <dt>mode</dt><dd>{mode}</dd>
         <dt>stops</dt><dd><span class="badge" title="click to set or change it, empty to clear">{stops}</span></dd>
-        <dt>run log</dt><dd class="mono" style="font-size: 12px;">{log}</dd>
+        <dt>run log</dt><dd class="mono" style="font-size: 12px;"><a href="#" title="~/.shiftlead/runs/{log} — opens the pane's raw output in VS Code, control codes and all (design §4.5a, TD-3184)">{log}</a></dd>
         {recent_row}
         {links_row}
         <dt>rounds</dt><dd class="mono" style="font-size: 12px;" title="the session's round log (ao log), display only (design §4.8, TD-175)">20:14 round 41: two claims re-checked · 20:02 round 40: #811 in review</dd>
@@ -2597,7 +2597,7 @@ def focus_ended():
       <span style="font-size: 15px; font-weight: 600; color: #7c3d00;">closed by you · 18:42</span>
       <span style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="btn sm primary">Resume</span><span class="btn sm">Resume with changes…</span><span class="btn sm">New session here</span><span class="btn sm ghost" title="forget the record: it, its report line and its mail go; the worktree, run log and conversation stay&#10;forgotten by itself a day after the close">Forget</span></span>
       <span style="flex-grow: 1;"></span>
-      <span class="btn sm link" title="A closed record is forgotten by itself a day after the close; its run log and transcript stay readable until then. Resume starts it again under its own name, attended." style="min-width: 26px; padding: 0 6px; font-style: italic; font-family: Georgia, serif;">i</span>
+      <span class="btn sm link" title="A closed record is forgotten by itself a day after the close; its run log stays on its host after that, until the disk sweep takes it. Resume starts it again under its own name, attended." style="min-width: 26px; padding: 0 6px; font-style: italic; font-family: Georgia, serif;">i</span>
     </div>
     {ending_card()}
     <div class="note">Was: <i>closed by you · 18:42 — This session's process has closed. Its pane is gone (killed, or the tmux server restarted); the run log stays readable — or read its transcript.</i> a dead terminal and a composer with nothing to type to; the composer is not drawn now. The cause's guess stays only where the record names none (a pane found gone, a close with no closer). dc-paul is Paul's interactive session in dc-grind and not supervised, so no Restart; a supervised member's banner adds <b>Restart</b> after Resume. The card is the session's own story: the day around it is the Spend page's, the windows the top bar's chip.</div>
