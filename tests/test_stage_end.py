@@ -558,6 +558,9 @@ class _Agent(agent_stage.StageMixin):
     def _address(self, s):
         return s.id
 
+    def _outside(self, _root, _pr):
+        return None
+
 
 def test_only_the_session_itself_ends_its_stage(monkeypatch):
     monkeypatch.setattr(agent_stage, "stage_calls", lambda: pytest.fail("the body was reached"))

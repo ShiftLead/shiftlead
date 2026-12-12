@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks
 
-from sessionorc import reports, sync
+from sessionorc import reports, seams, sync
 from sessionorc.agent_tick import ORPHAN_AFTER, TickMixin
 from sessionorc.store import AttentionStore
 from shiftlead import cli
@@ -160,10 +160,11 @@ async def test_a_hand_over_is_dropped_only_once_its_pr_is_read_closed(home):
     assert read()[4]["outside"] == MALLORY
 
 
-async def test_another_logins_red_pr_is_no_order_until_handed_over_and_draws_no_red_row(home):
+async def test_another_logins_red_pr_is_no_order_until_handed_over_and_draws_no_red_row(home, monkeypatch):
     """Past `ORPHAN_AFTER`, in a repo no team services: no order, no note and no *Inbox row: red PR*; handed over, an
     order and that row, as the org's own; while the login is unread, the org's own gives none either."""
     agent, root, state, read = home
+    monkeypatch.setattr(seams, "unserved", lambda r, but=(): [])  # a served repo, with no team
     now = datetime.now(UTC)
     red = {"checks": "red", "failing": ["test"], "red_since": (now - 3 * ORPHAN_AFTER).isoformat()}
     state["open"] = [_pr(5, "mallory", **red)]
