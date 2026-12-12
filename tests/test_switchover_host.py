@@ -186,8 +186,14 @@ def test_move_host_json_prints_one_reply(node, capsys):
     """TD-2706, §4.7: `move --host --json` prints one JSON reply on stdout naming the host, the steps done and the
     backup."""
     h, calls = node
+    doc = yaml.safe_load((h / "profiles.yml").read_text())
+    doc["profiles"]["p"]["model"] = "claude-opus-4-1"
+    (h / "profiles.yml").write_text(yaml.safe_dump(doc))
     assert cli.main(["switch-over", "move", "--host", "--json"]) == 0, capsys.readouterr().err
     got = json.loads(capsys.readouterr().out)
     assert got["host"] == "n1" and got["switched"] and got["backup"]
     assert got["done"] == list(sm.HOST_STEPS)
+    assert got["models_left"] == [
+        "n1: login claude-code:paul: p ran claude-opus-4-1, family opus: pin opus on the login's Settings to keep it"
+    ]
     assert calls == [("stop", {}), ("start", {})]

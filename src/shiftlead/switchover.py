@@ -7,8 +7,8 @@ A host gains a login for each distinct folder among its profiles, and its blocke
 - profiles on one folder that give more than one key;
 - two keys whose folders read one identity, or one key whose folders read two;
 - a name the rules refuse, or two names of one tool with one fold;
-- one folder reached both as a `config_dir` and as the tool's default;
-- a pinned model the adapter's table cannot map.
+- one folder reached both as a `config_dir` and as the tool's default.
+A profile's model makes no pin and blocks nothing: `uncarried` names each one the login does not carry (TD-2771).
 Each login is named by the answers file (`~/.shiftlead/switch-over/answers.yml`), which `read_answers` reads, and a
 folder it names nothing for is a blocker (`unnamed`). `teams` gives each team of the org the flow, logins and counts the
 answers give it, with §4.9e *Blockers*' team cases: no flow, a flow the team's host cannot follow, an empty list, a
@@ -63,6 +63,16 @@ class Blocker:
     day: bool = False
 
 
+@dataclass(frozen=True)
+class Ran:
+    """A model the profiles on one folder named, which the login made from them does not carry: `family` the one the
+    adapter's table maps it to, None where it has none (§4.2b *What the switch-over makes*)."""
+
+    model: str
+    family: str | None
+    profiles: tuple[str, ...]
+
+
 @dataclass
 class Login:
     """A login the move would make on a host, from the profiles on one folder (§4.2b *What the switch-over makes*)."""
@@ -73,10 +83,10 @@ class Login:
     profiles: list[str]
     keys: list[str]
     settings: dict[str, Any] = field(default_factory=dict)
-    pin: str | None = None
     match: str | None = None  # who the folder is signed in as, salted (§4.2b), None where it cannot be read
-    models: list[str] = field(default_factory=list)  # the families its account offers, before the pin narrows them
+    models: list[str] = field(default_factory=list)  # the families its account offers
     asks: bool | None = None  # its `unattended_args` leave its prompts on; None where the adapter names no skip_args
+    ran: list[Ran] = field(default_factory=list)  # the models its profiles named, which it does not carry
 
     @property
     def key(self) -> str:
@@ -233,19 +243,10 @@ def host_logins(
                     "in profiles.yml give them one account:, and merge their reserves by hand",
                 )
             )
-        models = {p.model for p in profs}
-        pin = None
-        if len(models) == 1 and None not in models:
-            model = str(next(iter(models)))
-            pin = _family(tools[tool], model)
-            if pin is None:
-                blockers.append(
-                    Blocker(
-                        where,
-                        f"{at} pins {model}, which the {tool} adapter's table cannot map to a family",
-                        "in profiles.yml name a model the adapter knows, or none",
-                    )
-                )
+        named: dict[str, list[str]] = {}
+        for p in profs:
+            if p.model:
+                named.setdefault(str(p.model), []).append(p.name)
         name = str(names.get(at) or profs[0].name)
         read_at = outside(folder) if outside is not None else folder
         ident = _identity(tools[tool], read_at, salt) if read_at is not None else {}
@@ -258,10 +259,10 @@ def host_logins(
                 [p.name for p in profs],
                 keys,
                 settings,
-                pin,
                 match if isinstance(match, str) and match else None,
                 _offer(tools[tool], read_at, ident.get("plan")) if read_at is not None else [],
                 _asks(tools[tool], settings.get("unattended_args")),
+                [Ran(model, _family(tools[tool], model), tuple(by)) for model, by in named.items()],
             )
         )
 
@@ -597,7 +598,7 @@ def teams(
         nodes = hosts.nodes()
     where_roots = list(roots)
     offered = offered or (lambda repo: team_show.offered(repo, where_roots))
-    rows = {lg.key: {"models": lg.models, "pin": lg.pin} for lg in made}
+    rows = {lg.key: {"models": lg.models} for lg in made}
     picks = _under(answers, "teams")
     plans: list[TeamPlan] = []
     out: list[Blocker] = []
@@ -774,7 +775,7 @@ def builtin_set(
         if plans and (listed is None or listed == []):  # a list that is not one is its own blocker
             out.append(Blocker(SET, "its login list is empty", "list a login in builtins.default.logins"))
         return plan, out
-    rows = {lg.key: {"models": lg.models, "pin": lg.pin} for lg in made}
+    rows = {lg.key: {"models": lg.models} for lg in made}
     ssh = sorted(
         {
             p.host
@@ -882,7 +883,7 @@ def director(
     if not plan.logins:
         out.append(Blocker(DIRECTOR, "its login list is empty", f"list a login in director.logins: {shape}"))
         return plan, out
-    rows = {lg.key: {"models": lg.models, "pin": lg.pin} for lg in made}
+    rows = {lg.key: {"models": lg.models} for lg in made}
     out += [
         Blocker(DIRECTOR, f"lists {lk}, a login the home would not have", "take it out of director.logins")
         for lk in plan.logins
@@ -943,6 +944,16 @@ def team_lines(plans: Iterable[TeamPlan]) -> list[str]:
     return lines
 
 
+def uncarried(login: Login) -> list[str]:
+    """A line for each model `login`'s profiles named and it does not carry, with the pin that would keep it (§4.2b
+    *What the switch-over makes*): the family the model maps to, or the model alone where it has none."""
+    out = []
+    for r in login.ran:
+        family, pin = (f", family {r.family}", r.family) if r.family else ("", "a family")
+        out.append(f"{', '.join(r.profiles)} ran {r.model}{family}: pin {pin} on the login's Settings to keep it")
+    return out
+
+
 def report(
     host: str,
     made: Iterable[Login],
@@ -961,8 +972,8 @@ def report(
         lines.append(f"{at}: logins the move would make" + ("" if at == host else ", a container node"))
         got = list(got)
         for login in got:
-            pin = f", pinned to {login.pin}" if login.pin else ""
-            lines.append(f"  {login.tool}:{login.name}  {shown(login.folder)}  from {', '.join(login.profiles)}{pin}")
+            lines.append(f"  {login.tool}:{login.name}  {shown(login.folder)}  from {', '.join(login.profiles)}")
+            lines += [f"    {line}" for line in uncarried(login)]
         if not got:
             lines.append("  none: no profile here names a registered tool")
     if plans is not None:
