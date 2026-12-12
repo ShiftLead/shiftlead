@@ -6631,7 +6631,8 @@ class TickMixin:
     def _fork_lines(root: str, prs: Any) -> Any:
         """The PR reading as `root`'s checkout gives it (design §4.5 screen 11 *Review*, TD-1292): each
         fork's PR row carries `precheck_line`, the person's `--fork-ok` line led by `cd <root>`
-        (`cadence.precheck_person`), for this checkout's own root. The reading is shared by every checkout
+        (`cadence.precheck_person`), for this checkout's own root, and another login's not handed over the same
+        line without `--fork-ok` (`reports.another_login`, TD-3151). The reading is shared by every checkout
         of one remote (`by_remote`), so the rows are copied, never written in place; a GitLab reading's
         rows, which carry no `prechecked`, get none."""
         rows = prs.get("open") if isinstance(prs, dict) else None
@@ -6639,9 +6640,11 @@ class TickMixin:
             return prs
         out: list[Any] = []
         for p in rows:
-            if isinstance(p, dict) and (p.get("fork") or "precheck_line" in p):
+            if isinstance(p, dict) and (p.get("fork") or reports.another_login(p) or "precheck_line" in p):
                 p = {k: v for k, v in p.items() if k != "precheck_line"}
-                line = cadence_mod.precheck_person(root, p["number"]) if p.get("fork") and "prechecked" in p else None
+                fork = bool(p.get("fork"))
+                theirs = (fork or reports.another_login(p)) and "prechecked" in p
+                line = cadence_mod.precheck_person(root, p["number"], fork=fork) if theirs else None
                 if line:
                     p["precheck_line"] = line
             out.append(p)

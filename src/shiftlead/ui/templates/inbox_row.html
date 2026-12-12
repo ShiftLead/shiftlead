@@ -647,8 +647,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {# §4.5 screen 12 *One answer set* (§4.5a *Queue card: the answer bar*; TD-1832, built by TD-1842): on the Queue and a
    card's page every Decide, Do and grey item ends in one bar, its slots in order — the item's answers (the recommended
    outlined), **Answer…**, Start session / Open session after a thin rule (`item_start`'s `.qrule`), a gap, then the
-   right group: **Dismiss** (a `blocked` outcome or an exited asker's owed question alone), a fork's PR's **Copy**,
-   **Open**, **⋯**. `left` is the item's answer row (`answer_row`, its `.qanswers` kept so its roads and the press's
+   right group: **Dismiss** (a `blocked` outcome or an exited asker's owed question alone), a fork's PR's or another login's
+   PR's **Copy**, **Open**, **⋯**. `left` is the item's answer row (`answer_row`, its `.qanswers` kept so its roads and the press's
    draw are as they were), `right` the right group; a slot the item has no use for is not drawn. The Inbox's own rows,
    the message page, the Repo page and the Read fold's items never draw it. -#}
 {% macro bar(left='', right='') -%}
@@ -1554,6 +1554,51 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- endif %}
 {%- endmacro %}
 
+{# ── design §4.5a **Inbox row: another login's PR** (§4.4 *Another login's PR is no work order either*, TD-3149,
+   built by TD-3151) ── A PR another account opened from a branch of the repo's own, not handed over: no session
+   works it, so it is the person's. **Hand over** (`pr_hand`) gives it to the sessions, and is not drawn in an
+   unserved repo (`e.hand` none); its precheck line with **Copy** while its head has none; **Open** is the PR's diff,
+   read first; **Snooze ▾** by time alone, keyed `login_pr:<repo>:<n>`. On a Queue card it is a Do item, **Hand over**
+   in its bar's first slot, never outlined, with no Start session and no ⋯. #}
+{% macro hand_over(e) -%}
+{%- if e.hand %}<button class="btn sm" type="button" data-act="pr_hand" data-id="person" data-repo="{{ e.repo }}" data-n="{{ e.pr }}" data-head="{{ e.hand.head }}" data-toast="{{ e.hand.toast }}" title="{{ e.hand.title }}">Hand over</button>{% endif %}
+{%- endmacro %}
+{% macro login_pr_row(e, section) -%}
+<div class="row gap wrap mhead">
+  <span class="ref" title="{{ e.repo }}: another account opened this PR, so no session works it until you hand it over (design §4.4)">{{ e.repo }}</span>
+  <span class="badge kindmark k-promote">{% call cap() %}another login's PR{% endcall %}</span>
+  <span class="grow"></span>
+  {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="opened">{{ e.age or '' }}</span>{% endif %}
+</div>
+{{ subj(e) }}
+<div class="body">{{ e.text }}{% if e.title %} — {{ e.title }}{% endif %}</div>
+{%- if e.line %}
+<div class="body forkline"><span class="meta">yours, after reading the diff:</span> <code class="mono" title="{{ e.line_title }}">{{ e.line }}</code></div>
+{%- endif %}
+{%- set copy %}{% if e.line %}<button class="btn sm ghost" type="button" data-copy="{{ e.line }}" title="puts the line on the clipboard; nothing is run">Copy</button>{% endif %}{% endset %}
+{%- if card_whole(mode, e) %}{% set right %}{{ copy }}{% if e.url %}<a class="btn sm ghost" href="{{ e.url }}" target="_blank" rel="noopener" title="the PR's diff, on its forge: read it before you hand it over">Open</a>{% endif %}{% endset %}{{ bar(hand_over(e), right) }}{% else %}
+<div class="row gap wrap mfoot">
+  {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
+  <span class="grow"></span>
+  {%- if not drawn_on_queue %}
+  <details class="more"><summary class="btn sm ghost" title="set this row aside until a day you pick; the PR is untouched">Snooze ▾</summary>
+    <div class="menu">
+      {%- if e.snoozed_until %}
+      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="login_pr" data-when="now" title="clear the snooze: back in its section">now</button>
+      {%- endif %}
+      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="login_pr" data-when="1d">+1 day</button>
+      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="login_pr" data-when="1w">+1 week</button>
+      <button data-act="attention_snooze" data-id="person" data-sid="{{ e.sid }}" data-row="login_pr" data-when="pick">pick a date…</button>
+    </div>
+  </details>
+  {%- endif %}
+  {{ copy }}
+  {{ hand_over(e) }}
+  {%- if e.url %}<a class="btn sm primary" href="{{ e.url }}" target="_blank" rel="noopener" title="the PR's diff, on its forge: read it before you hand it over">Open</a>{% endif %}
+</div>
+{%- endif %}
+{%- endmacro %}
+
 {# ── design §4.5a **Inbox row: CI not starting** (§4.4 *CI that never started is the person's*, TD-687) ──
    One row per account whose CI never starts, for the home's spell's life: its PRs and default
    branches, each PR a link. **Open** is the account's billing page; **Re-run** the person's own,
@@ -2081,6 +2126,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- elif e.row in ('work', 'lanes') %}{{ work_row(e, section) }}
 {%- elif e.row == 'red_pr' %}{{ red_pr_row(e, section) }}
 {%- elif e.row == 'fork_pr' %}{{ fork_pr_row(e, section) }}
+{%- elif e.row == 'login_pr' %}{{ login_pr_row(e, section) }}
 {%- elif e.row == 'ci_not_run' %}{{ ci_not_run_row(e, section) }}
 {%- elif e.row == 'disk_low' %}{{ disk_low_row(e, section) }}
 {%- elif e.row == 'memory_low' %}{{ memory_low_row(e, section) }}

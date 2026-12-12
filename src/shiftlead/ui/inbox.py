@@ -30,6 +30,7 @@ from sessionorc import mail as mail_mod
 from sessionorc import notify as notify_mod
 from sessionorc import promote as promote_mod
 from sessionorc import queue as queue_mod
+from sessionorc import reports as reports_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import shots as shots_mod
@@ -983,6 +984,89 @@ def fork_pr_rows(
                     "line": str(p["precheck_line"]),
                     "line_title": f"type it in a terminal on {home or 'the home'}, where {where} is",
                     "find": " ".join(x for x in (repo, f"#{n}", "fork's PR", str(p.get("title") or ""), text) if x),
+                }
+            )
+    return out
+
+
+def login_pr_state(p: Mapping[str, Any], now: datetime) -> str:
+    """Another login's PR's state in its Inbox row's words (§4.5a *Inbox row: another login's PR*, TD-3151): a sync's
+    *sync · <reason>*, else *conflicting <age>* first, *red <age> · <the failing checks>*, or what its CI reads."""
+    checks, conflicting = p.get("checks"), p.get("conflicting")
+    waits = {"pending": "checks pending", "not_run": "CI never ran", "none": "no CI on this head yet"}
+    if p.get("sync"):
+        # the red PR row's reason; a head whose checks have not finished is no order there, so it has no word for one
+        unread = "" if conflicting or p.get("sync_why") else waits.get(str(checks), "")
+        return f"sync · {unread or workorders_mod.sync_reason(dict(p))}"
+    age = _age(str(p.get("red_since") or ""), now)
+    if conflicting:
+        return f"conflicting {age}".strip()
+    if checks == "red":
+        return " · ".join(x for x in (f"red {age}".strip(), ", ".join(p.get("failing") or [])) if x)
+    return "CI green" if checks == "green" else waits.get(str(checks), waits["none"])
+
+
+HAND_TITLE = (
+    "read the diff first: once handed over, sessions fix, precheck, review and merge it, its author's later pushes too"
+)
+
+
+def login_pr_rows(
+    repos: Mapping[str, Any] | None,
+    records: Collection[Mapping[str, Any]],
+    home: str = "",
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: another login's PR** (§4.4 *Another login's PR is no work order either*, TD-3149,
+    built by TD-3151): one row per open PR of the repo's own branches another account opened
+    (`reports.another_login`), not a draft and not handed over, whatever its checks and its branch, in every repo,
+    serviced or not — under *Needs you*, counted: *`<repo>` #<n> · <author>'s · <its state>*, its age the PR's own,
+    then the person's precheck line while its head has none (`teamrun.precheck_by_hand`). **Hand over** (`hand`,
+    `{title, toast, head}`) gives it to the sessions, its words saying so where no team services the repo, and is None
+    in an unserved repo, where no session works any PR (§5 *The seams*). **Open** is the PR's diff, **Snooze ▾** by
+    time alone, keyed `login_pr:<repo>:<n>`. `branch` places it on a card (`queue.item_home`)."""
+    at = now or datetime.now(UTC)
+    out: list[dict[str, Any]] = []
+    for root, r in sorted((repos or {}).items()):
+        if not isinstance(r, dict):
+            continue
+        repo = str(r.get("name") or Path(str(root)).name)
+        where = str(r.get("root") or root)
+        team = teamrun.serviced(where, records)
+        for p in ((r.get("prs") or {}).get("open")) or []:
+            if not isinstance(p, dict) or not reports_mod.another_login(p) or p.get("draft"):
+                continue
+            n = p["number"]
+            since = str(p.get("created") or "")
+            text = f"{repo} #{n} · {p.get('author') or '(unknown)'}'s · {login_pr_state(p, at)}"
+            out.append(
+                {
+                    "row": "login_pr",
+                    "sid": f"login_pr:{repo}:{n}",
+                    "id": f"login_pr:{repo}:{n}",
+                    "name": repo,
+                    "repo": repo,
+                    "pr": n,
+                    "url": f"{str(p.get('url') or '').rstrip('/')}/files",
+                    "title": str(p.get("title") or ""),
+                    "branch": str(p.get("branch") or ""),
+                    "subject": kind_subject("another login's PR", f"{repo} #{n}"),
+                    "team": "",
+                    "at": since,
+                    "age": _age(since, at),
+                    "text": text,
+                    "line": teamrun.precheck_by_hand(p),
+                    "line_title": f"type it in a terminal on {home or 'the home'}, where {where} is",
+                    "hand": None
+                    if seams_mod.unserved(r)
+                    else {
+                        "title": HAND_TITLE if team else f"{HAND_TITLE}, once a team takes it",
+                        "toast": "handed to the sessions" if team else f"handed over: no team services {repo} yet",
+                        "head": str(p.get("head") or ""),
+                    },
+                    "find": " ".join(
+                        x for x in (repo, f"#{n}", "another login's PR", str(p.get("title") or ""), text) if x
+                    ),
                 }
             )
     return out

@@ -14,12 +14,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, hosts, reports, workorders
+from sessionorc import agent_common, cadence, hosts, reports, workorders
 from sessionorc import promote as promote_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
-from sessionorc.agent_common import log
+from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_stage import JOB_PRS, home_call
 from sessionorc.mail import PERSON
 from sessionorc.models import now_iso
@@ -91,6 +91,52 @@ class SyncMixin:
             return {**prs, "open": reports.stamp_outside(prs["open"], login, since)}
 
         return stamp
+
+    async def rpc_pr_hand(self, repo: str, n: int, head: str = "", caller: Any = None) -> dict[str, Any]:
+        """**Hand over** on another login's PR (design §4.4 *Another login's PR is no work order either*, *The person's
+        row*, TD-3151): the person, having read the diff, gives PR `n` of `repo` (its checkout's name) to the sessions.
+        Writes `<repo>#<n>` with the time and the head it was read at into the attention store's `handed`, which a
+        later press leaves as it stands; the kept reading's row is stamped at once, so the Inbox row leaves with the
+        press, and the next tick reads the PRs again. Refused in an unserved repo, and for a PR that is not another
+        login's. The person's own, refused to every session; served at the home, and forwarded from a node."""
+        agent_common.person_only(caller, "hand a pull request over", "§4.4", self._graph())
+        name, key = str(repo or ""), f"{repo}#{n}"
+        r = seams_mod.reading_named(self._repos, name)
+        if r is None:
+            raise RpcError(f"{name!r} is no repo this home reads")
+        if seams_mod.unserved(r):
+            raise RpcError("no team can take a pull request of this repo")
+        row = next((p for p in (r.get("prs") or {}).get("open") or () if p.get("number") == n), None)
+        if row is None:
+            raise RpcError(f"{key} is not among the open pull requests the home last read")
+        if not row.get("handed"):
+            if row.get("outside") == reports.LOGIN_UNREAD:
+                raise RpcError(f"{reports.LOGIN_UNREAD}: try again")
+            if not reports.another_login(row):
+                whose = "a fork's" if row.get("fork") else "the org's own"
+                raise RpcError(f"{key} is {whose}: only another login's is handed over")
+            self.attention_store.handed[key] = {"at": now_iso(), "head": str(head or row.get("head") or "")}
+            self.attention_store.save(self.trail, self.attention_snoozed)
+            log.info("%s: handed to the sessions by the person (%s)", key, row["outside"])
+            await self._stamp_handed(str(r.get("remote") or ""), name, n)
+        return {"repo": name, "pr": n, **self.attention_store.handed.get(key, {})}
+
+    async def _stamp_handed(self, remote: str, name: str, n: int) -> None:
+        """The kept readings' row of a PR just handed over, in every checkout its reading is shared by, as the next PR
+        pass will stamp it, and that pass asked for now: one that began before the press stamps the old word."""
+        for root, r in list(self._repos.items()):
+            if Path(root).name != name and not (remote and r.get("remote") == remote):
+                continue
+            prs = r.get("prs") or {}
+            since = {n: str((self.attention_store.handed.get(f"{name}#{n}") or {}).get("at") or "")}
+            rows = [
+                reports.stamp_outside([p], lambda: None, since)[0] if p.get("number") == n else p
+                for p in prs.get("open") or ()
+            ]
+            self._repos[root] = {**r, "prs": self._fork_lines(root, {**prs, "open": rows})}
+            await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
+        self.repos_store.save(self._repos)
+        self._repos_fresh = True
 
     def _drop_handed(self, closed: list[tuple[str, dict[str, Any]]]) -> None:
         """The hand-overs whose PR a pass read closed or merged leave the store, so one opened again is the person's

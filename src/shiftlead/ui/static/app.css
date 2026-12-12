@@ -1083,6 +1083,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .repopage .tag.notrun { border-color: var(--alarm); color: var(--alarm-fg); background: var(--alarm-bg); cursor: help; }  /* CI never ran: the person's (TD-686) */
 .repopage .tag.fork { cursor: help; }  /* a fork's PR: in no lane, its precheck the person's (TD-1292) */
 .repopage .forkline { gap: 8px; padding-left: 16px; flex-wrap: wrap; }  /* its --fork-ok line, Copy and diff (TD-1292) */
+.repopage .rrow.forkline > .meta { white-space: normal; flex: 0 1 auto; }  /* its lead is read whole in a narrow column (TD-3151) */
 .forkline code { overflow-wrap: anywhere; min-width: 0; }  /* the --fork-ok line, on the Repo page and the Inbox (TD-1292) */
 .repopage .rrow .p-high { color: var(--stalled-fg); }
 .repopage .rrow.buildsline { border-top: 0; padding: 0 14px 8px 76px; margin-top: -6px; font-size: var(--t-small); }  /* a design's builds line, under its row (TD-693) */
