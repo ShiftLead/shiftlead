@@ -1,18 +1,6 @@
 {
- "base": "10f3a2e427ad06dbbf124179f44b431fcd06b593",
- "ended": {
-  "at": "2026-12-10T19:37:49Z",
-  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-3146, TD-3147, TD-3148"
- },
- "filing": 5914,
- "filing_gate": {
-  "at": "2026-12-10T19:37:20Z",
-  "outcome": "refused",
-  "reason": "the merge gate failed on review"
- },
- "filing_head": "04f97634ca7d05b92ccfe3fe89ee0cf92ec4a442",
+ "base": "645b14e9e080beb370634696b7e217ed31ed3f66",
+ "ended": null,
  "handed": [
   {
    "pr": 5780,
@@ -24,7 +12,9 @@
   }
  ],
  "holder": null,
- "offers": 1,
+ "measure": "queued",
+ "measure_by": "2026-12-12T17:36:23Z",
+ "offers": 0,
  "read_from": "10f3a2e427ad06dbbf124179f44b431fcd06b593",
- "started_at": "2026-12-10T19:28:07Z"
+ "started_at": "2026-12-12T18:08:59Z"
 }
