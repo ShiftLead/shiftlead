@@ -2,17 +2,17 @@
  "id": "TD-1572",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-1572",
+ "stage": "design",
+ "holder": null,
  "branch": "td-1572-design",
  "pr": 5933,
- "entered_at": "2026-12-12T07:02:35Z",
+ "entered_at": "2026-12-12T07:14:04Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ff7a410a7a37d599705591c7c06e0e9059a56d33",
+   "head": "37eab82371b43f4e2578d0bc0546cae9874a15cd",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T07:02:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 37eab8237. The earlier 8 findings are answered. 3 new findings, 1 blocking. BLOCKING 1. A pull request no record carries is reported although the person is already asked about its entry (6-policies.md rule 13, \"A pull request the person is asked about\"). The mute is a question about \"its record's entry or its own ref (pr:<n>)\". An uncarried PR has no record, so an open ask or steer about TD-n does not mute it, yet its stuck row is homed on \"the entry the pull request names\": two needs on one card, against rule 13's \"one need for one entry\". The same holds where TD-n is gated `decision (<person>)` with no stage record, or a board line naming the PR or TD-n waits on the person: after a day it reads \"no session holds it and no flow carries it\". The synopsis promises the opposite (\"its entry waits on you, or you have an open question about it\"). Mute on the named entry too and say what board lines and gates do (or say they do not mute, in the design and the synopsis), with a matching Done-when in TD-3152. NOT BLOCKING 2. \"So a move and the person's answer on an entry start the wait again by the record's own row\" is not so for the answer *Try the merge again*. stage_make._merge_again writes waits=merging with no history row and no entered_at, and the home's question was a board item, not a person-inbox entry. The newest instant is then the old `ask` row, so while the record stays merging the PR reads \"stuck <days>: its pull request waits on the home's merge\" right after the person pressed. Have that answer write an instant (and add it to TD-3152), or name another clock for it. 3. TD-3152's Fix, \"The reading\", says \"Its actors are the record's holder, else the records workorders.holds_pr finds\". The design reads a carried PR with no holder against its record's reason (merging, parts, stopped, cannot_run, next), using holds_pr there only to skip one the person's own session holds. Built as the entry says, an idle session with an old claim on the PR would replace \"<team> is not started\". Say holders are holds_pr's for an uncarried PR alone.",
+   "by": "ao-shiftlead-first-read-td-1572",
+   "to": "design",
+   "head": "37eab82371b43f4e2578d0bc0546cae9874a15cd",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-1572",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T07:11:27Z",
+    "ended": "2026-12-12T07:14:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1163557,
+      "cache_write": 159280,
+      "input": 22,
+      "output": 18946,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0594
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 21213,
+      "cache_read": 2455641,
+      "cache_write": 168776,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3784
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T07:14:04Z"
   }
  ],
  "intent": null,
