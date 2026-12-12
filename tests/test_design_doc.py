@@ -504,3 +504,31 @@ def test_td_2836_layout_slots_passage_names_the_forms_repoconfig_fills(tmp_path)
         at = [m.start() for m in re.finditer(re.escape(f"`{words}"), said)]
         assert words in synced[slot] and at, slot
         assert all("synced copies" in said[max(0, i - 80) : i] for i in at), slot
+
+
+ROOT = INDEX.parent.parent
+# a `§4.9c *…*` citation, and the italics listed after it (`*A*, *B*`, `*A* and *B*`, `act 5 *A*`)
+CITE_4_9C = re.compile(r"§4\.9c(?: act \d+)? (\*[^*]+\*(?:(?:, | and )\*[^*]+\*)*)")
+
+
+def _flat(text: str) -> str:
+    """`text` with a wrap's newline, indent and comment hash read as one space, and a string literal's implicit
+    join (`"… " "…"`) as none, as a citation is read."""
+    return re.sub(r'"\s+f?"', "", re.sub(r"\n[ \t]*(?:# ?)?", " ", text))
+
+
+def test_td_2862_every_4_9c_citation_in_code_and_tests_names_a_passage_of_4_9c():
+    # TD-2862: a `§4.9c *…*` under src/ or tests/ names text §4.9c has, an elided `*… …*` each of its parts; a
+    # first-shape rule TD-1954 removed is cited as *What this replaces*, its old name in plain words.
+    # test_design_prep.py's citations are made-up fixtures.
+    said = " ".join(re.sub(r"[*`\\]", "", section("4.9c")).split())
+    stale = []
+    for path in sorted([*(ROOT / "src").rglob("*"), *(ROOT / "tests").glob("*.py")]):
+        if path.suffix not in {".py", ".md", ".html", ".js", ".yml"} or path.name == "test_design_prep.py":
+            continue
+        for m in CITE_4_9C.finditer(_flat(path.read_text(encoding="utf-8"))):
+            for cite in re.findall(r"\*([^*]+)\*", m.group(1)):
+                parts = [p.strip(" .,") for p in re.split(r"…", " ".join(re.sub(r"[`\\]", "", cite).split()))]
+                if not all(p in said for p in parts if p):
+                    stale.append(f"{path.relative_to(ROOT)}: *{cite}*")
+    assert not stale, "\n".join(stale)

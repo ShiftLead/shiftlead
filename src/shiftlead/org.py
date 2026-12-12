@@ -261,7 +261,7 @@ class TeamDef:
 
     def staffed(self) -> set[str]:
         """The roles the definition **and its sizes** start a member of — a line sized 0 starts none
-        (§4.9c *Every listed flow must be followable*, §4.9 *A team's size*)."""
+        (§4.9c *What this replaces*, the first shape's "Every listed flow must be followable", §4.9 *A team's size*)."""
         return {m.role for m in self.members if m.role and m.names()}
 
     def unsized(self) -> list[str]:
@@ -765,8 +765,8 @@ def with_repos(
 
 
 def with_settings(org: Org, teams: Mapping[str, Any] | None) -> Org:
-    """`org` with each team's `teams.<team>.flow` from the home's `settings.yml` (§4.9c *A team lists
-    its flows, and the person picks one*), as the agent's `settings` read gives `teams`, and its
+    """`org` with each team's `teams.<team>.flow` from the home's `settings.yml` (§4.9c *What this replaces*, the first
+    shape's "A team lists its flows, and the person picks one"), as the agent's `settings` read gives `teams`, and its
     `teams.<team>.size` on the team and each member line it names, whatever flow is picked (§4.9 *A team's
     size*, TD-1164), and its `teams.<team>.max` on the team (§4.9 *Scaling with the work*). A copy: the
     definition is read and cached elsewhere, and a setting is never written into it. A flow the team no

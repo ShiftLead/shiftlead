@@ -119,7 +119,8 @@ def test_ao_pr_held_reads_a_flows_chain(monkeypatch, capsys):
 
 
 def test_the_walk_says_whose_turn_it_is(monkeypatch, capsys):
-    # §4.9c *Whose turn it is* (TD-315 slice 4): each link's state from the author's asks, the
+    # §4.9c *What this replaces*, the first shape's "Whose turn it is" (TD-315 slice 4): each link's state from the
+    # author's asks, the
     # first not passed its turn, the last its merger; a reader asks with `--id <the asker>`
     links = [
         {"stage": "ui-review", "reader": "ui-reader-ao", "paths": ["src/shiftlead/ui/app.py"]},
@@ -172,7 +173,8 @@ def test_the_walk_says_whose_turn_it_is(monkeypatch, capsys):
 
 
 def test_the_standing_names_each_reader_and_says_its_verdict():
-    """TD-315 slice 5b, TD-704 (design §4.9c *What is shown*): the PR standing worded from
+    """TD-315 slice 5b, TD-704 (design §4.9c *What this replaces*, the first shape's "What is shown"): the PR standing
+    worded from
     `pr_orders.reads` — one word per addressee, by its state and verdict, in the order the asks were
     sent, a seat by its record's name; the person's entry *waiting on you* and *with you*."""
 

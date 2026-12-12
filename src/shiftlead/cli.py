@@ -1886,7 +1886,8 @@ def cmd_team_list(args: argparse.Namespace) -> int:
         started = teamstore.started(home.get("team_marks"), r["name"])
         on = r["live"] or (teamstore.switched(held_doc, r["name"]) and started)
         r["balance"] = marks.get(r["name"]) if on else None
-    # the team's flows (§4.9c *What is shown*, TD-309 slice 6): each listed flow, the current one, its
+    # the team's flows (§4.9c *What this replaces*, the first shape's "What is shown", TD-309 slice 6): each listed
+    # flow, the current one, its
     # strip and why the team cannot follow it, and `entries.feature` as the current flow fills it
     for r in rows:
         t = org.teams.get(r["name"])
@@ -2611,7 +2612,8 @@ def _board_due(r: dict[str, Any]) -> dict[str, Any]:
 
 
 def _pr_standing(r: dict[str, Any], fleet: list[dict[str, Any]]) -> dict[str, str]:
-    """Each PR's standing with its readers (§4.9c *What is shown*, TD-704), by number: the repo reading's
+    """Each PR's standing with its readers (§4.9c *What this replaces*, the first shape's "What is shown", TD-704), by
+    number: the repo reading's
     `pr_orders.reads` worded by `review.standing`, the page's words — the reading is the home's, so a
     session's `ao repo` prints it as the page does."""
     from shiftlead import review as reviewmod
@@ -4166,7 +4168,8 @@ def _pr_wait(args: argparse.Namespace) -> int:
 
 
 def _link_state(row: dict[str, Any], walked: dict[str, Any]) -> str:
-    """One link's standing in `ao pr held`'s words (§4.9c *Whose turn it is*): *passed 14:02*,
+    """One link's standing in `ao pr held`'s words (§4.9c *What this replaces*, the first shape's "Whose turn it is"):
+    *passed 14:02*,
     *asked 13:40*, *findings 13:55*, *your turn to ask*, *later*; the last link's *— it merges*."""
     at = str(row.get("at") or "")
     when = f" {at[11:16]} UTC" if len(at) >= 16 else ""

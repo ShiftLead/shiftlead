@@ -394,7 +394,8 @@ def send_folds(
 
 
 def pr_standing(reads: dict[str, Any] | None, names: dict[str, str], now: datetime) -> dict[int, dict[str, Any]]:
-    """Each PR's standing with its readers (§4.5 screen 11, §4.9c *What is shown*, TD-704): the repo
+    """Each PR's standing with its readers (§4.5 screen 11, §4.9c *What this replaces*, the first shape's "What is
+    shown", TD-704): the repo
     reading's `pr_orders.reads` worded by `review.standing`, the words `ao repo` prints too, a seat
     named by `names`, aged against `now`."""
     return review.standing(reads, names, lambda at: _age(at, now))
@@ -775,7 +776,8 @@ def team_groups(
     …* from its records' `restarts` (§4.5a team card **work waiting** note).
 
     `flows` is each team's `teamrun.flow_view`, read when the page was drawn and not per delta
-    (§4.9c *What is shown*): the header's flow and strip, the lines under it while the definition
+    (§4.9c *What this replaces*, the first shape's "What is shown"): the header's flow and strip, the lines under it
+    while the definition
     cannot follow its flow, and, on a live team, *flow changed — Apply* (`flow_head`).
 
     `balance` is the home's balance marks by team (`host`'s `balance`, §6 *Balance*, TD-330): every
