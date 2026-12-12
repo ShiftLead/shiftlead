@@ -32,12 +32,12 @@ daily, so read this as of 2026-12-12.
 | | [T3 Code](https://github.com/pingdotgg/t3code) (`e9eb84cf3f`) | [FirstMate](https://github.com/kunchenguid/firstmate) (`5091e53005`) |
 |---|---|---|
 | Who | T3 Tools Inc.; MIT source, trademarked name; since 2026-02-08; 97,760 stars; v0.1.16 on 2026-12-12 | Kun Chen; MIT; since 2026-06-12; 9,549 stars; no releases, a clone that updates itself |
-| In its words | *"The best way to control Claude Code, Codex and more from any computer or phone"* | *"Talk to one agent. Ship with a crew."* |
+| In its words | *"The best way to control Claude Code, Codex and more from any computer or phone"* (its GitHub description) | *"Talk to one agent. Ship with a crew."* |
 | Shape | a server on each machine; desktop, web, iOS and Android clients | an *"agent distro"*: an `AGENTS.md`, skills and about 150k lines of shell that the person's own agent runs inside. *"There is no app to install"* |
 | Runs the agents by | their programmatic interfaces, drawing its own chat: the Claude Agent SDK, Codex's app-server, ACP | their ordinary terminal programs, in tmux (the default), Herdr, or an experimental backend, T3 Code among them |
 | Agents | Claude Code, Codex, Grok Build, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx, any ACP agent | nine can lead, Claude Code, Codex and Grok among them; more can be crew |
 | Machines | several in one client, over LAN, Tailscale, ssh or its relay; a thread can move between machines | one, plus whole *secondmate* homes over ssh; *"does not support placing an individual worker remotely"* |
-| The person's view | threads: Pinned, Active, Working, Snoozed, Settled | one chat with the first mate; the crew's windows are there to watch |
+| The person's view | threads: Pinned, Active, Working, Snoozed, Settled | one chat with the first mate, and on request a browser board (`/bearings`) whose cards take the person's decisions; the crew's windows are there to watch |
 | Many agents | subagents handed to another model or machine; scheduled tasks; **Workflows** (Labs): durable TypeScript with agent steps, triggers and questions to the person | one first mate over many workers, with a backlog, dependencies and capacity caps; a deliberately flat tree |
 | Price | free; its relay takes 3 machines, more with a paid T3 Chat plan; telemetry on by default | free; no telemetry found |
 
@@ -50,7 +50,7 @@ daily, so read this as of 2026-12-12.
 | Take over the agent's live terminal | **no**: a chat and approval cards; its terminals are the person's own shells | yes, in tmux | yes, in the browser; **not** on a machine node |
 | Runs on the person's subscription | yes | yes | yes |
 | Codex | yes | yes | **no adapter** (Claude Code, Gemini CLI and Grok Build are built) |
-| Several machines, live | yes | through secondmates | a container node is in use; a machine node has never run live |
+| Several machines, live | yes | through secondmates | **not yet**: the one node in use is a container on the home's own machine; a second machine has never run live |
 | Phone | native apps with push | none: *"there is no phone channel"* | phone layout, home-screen push, Telegram |
 | Usage limits | after a limit: **Resume at reset**, opt-in as a default; pooled quota across machines | before a task: picks by quota left; optional wake below 10% | before a limit: **pauses every unattended session at the account's reserve**, resumes after |
 | Permission prompts | four modes, default **Full access**; cards on any device | workers skip prompts by default | unattended sessions skip by default; otherwise written rules, a director seat, the browser |
@@ -63,9 +63,11 @@ Three things in that table correct what is easy to assume:
 
 1. **Subscriptions no longer set shiftlead apart.** Paul named them a big differentiator on 2026-10-13
    ([lessons ADR](2026-10-13-agent-product-lessons.md)), and against Grok Bot, Muse and Hermes they were. Both of
-   these tools run on them. Anthropic planned to bill the Agent SDK separately from June 2026, then paused it:
-   *"Claude Agent SDK, `claude -p`, and third-party app usage still draw from your subscription limits"*
+   these tools run on them. Anthropic announced separate billing for the Agent SDK, to start on 2026-06-15
+   ([Zed's account](https://zed.dev/blog/anthropic-subscription-changes)), and paused it that day: *"For now, nothing
+   has changed: Claude Agent SDK, `claude -p`, and third-party app usage still draw from your subscription limits"*
    ([help page](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)).
+   Its update of 2026-10-07 adds API credits for use with a Console key and says nothing changes for a plan login.
    The plan is paused, not withdrawn, and Anthropic's
    [legal page](https://code.claude.com/docs/en/legal-and-compliance) bars third-party developers from routing
    requests through plan credentials while allowing a person to sign in to the unmodified Claude Code. So
@@ -83,7 +85,8 @@ Three things in that table correct what is easy to assume:
 - **FirstMate** is for one person who would rather talk to one agent than watch many. Its
   [vision](https://github.com/kunchenguid/firstmate/blob/main/VISION.md) says dashboards solve the wrong problem:
   they *"make it easier to see those sessions and jump between them, but the context switch remains the captain's
-  burden"*. shiftlead's Queue answers the same complaint in a different way, with ranked cards instead of a chat.
+  burden"*. shiftlead's Queue answers the same complaint with ranked cards that are always there, where
+  FirstMate builds its board when asked.
 - **shiftlead** is for a person who wants work to go on for days without them, across repos, under rules they wrote
   and can check, and who wants to step into any session when it goes wrong.
 
