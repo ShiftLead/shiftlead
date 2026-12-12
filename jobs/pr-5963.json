@@ -6,23 +6,23 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-5963",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261212T175949Z",
  "pr": 5963,
- "entered_at": "2026-12-12T18:54:53Z",
+ "entered_at": "2026-12-12T18:57:40Z",
  "counts": {
   "fact-check:changes-wanted": 2,
   "build:work-pushed": 2
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "b808d661f97f16e0f5755255e3cbb49053919c7e",
+   "head": "a7518171d3cc2e649639d361652799c05f55ab17",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -61,6 +61,15 @@
    "to": "fact-check",
    "head": "a7518171d3cc2e649639d361652799c05f55ab17",
    "at": "2026-12-12T18:54:53Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at a7518171d: every changed sentence in \u00a74.4, \u00a74.5, \u00a74.5a, \u00a74.9, \u00a74.9b and \u00a76 matches the code (no pr_hand, login_pr or handed order is built; the switched-home Usage cards, the standing manager's context bound and suite_slot.py's inactive_file all as written). One non-blocking finding, in sentences this PR does not change: unbuilt TD-3151/TD-3162 behaviour still reads as built, without the mark, e.g. \u00a74.5a 'Inbox row: red PR' (a handed-over PR has this row) and the Queue card rows (Hand over in the answer bar), \u00a74.5 screen 12's another-login Do item, and \u00a74.7's 'login PR <repo>#<n>' listing.",
+   "by": "ao-shiftlead-fact-check-job-pr-5963",
+   "to": "merge",
+   "head": "a7518171d3cc2e649639d361652799c05f55ab17",
+   "at": "2026-12-12T18:57:40Z"
   }
  ],
  "closed_at": null,
@@ -70,5 +79,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-12T18:19:21Z"
+ "opened_at": "2026-12-12T18:19:21Z",
+ "merging": {
+  "head": "a7518171d3cc2e649639d361652799c05f55ab17",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
