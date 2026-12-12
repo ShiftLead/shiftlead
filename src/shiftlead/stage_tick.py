@@ -636,7 +636,8 @@ def board_cannot_run(call: Callable[..., Any], repo: str, host: str = "", local:
     """The *cannot run board answers* words of the built-in set `repo` uses, as the Built-in seats page reads them
     (`builtins_show`) of the logins of the host its job launches on — `host`, the first started team's, a node's from
     its report or its mark (§4.9d *Where a seat's session launches*, TD-2769), else the home's — or None: it can, or
-    the reading failed (TD-2539)."""
+    the reading failed (TD-2539). An empty list runs nothing on any host and is the set's own reading, on no node's
+    line (`team_show.set_node_cannot_run`), so it is said of a node's job too."""
     try:
         name = builtinstore.repo_set(settings_mod.read() or {}, repo)
         got = call("builtins_show", set=name)
@@ -645,8 +646,8 @@ def board_cannot_run(call: Callable[..., Any], repo: str, host: str = "", local:
         return None
     for row in (got or {}).get("seats") or ():
         if isinstance(row, Mapping) and row.get("key") == "board-answers":
-            on_node = (row.get("node_cannot_run") or {}).get(host) if host and host != local else None
-            words = on_node if host and host != local else row.get("cannot_run")
+            away = host and host != local and got.get("order")
+            words = (row.get("node_cannot_run") or {}).get(host) if away else row.get("cannot_run")
             return str(words) if words else None
     return None
 

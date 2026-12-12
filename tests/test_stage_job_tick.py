@@ -437,6 +437,25 @@ def test_a_job_that_launches_on_a_node_reads_the_sets_words_there(monkeypatch):
     row = {"key": "board-answers", "cannot_run": "home words", "node_cannot_run": {"box": "box words"}}
 
     def read(host):
-        return stage_tick.board_cannot_run(lambda *_a, **_k: {"seats": [row]}, "r", host, "home")
+        return stage_tick.board_cannot_run(lambda *_a, **_k: {"seats": [row], "order": ["t:a"]}, "r", host, "home")
 
     assert (read("box"), read("other"), read("home"), read("")) == ("box words", None, "home words", "home words")
+
+
+def test_a_set_with_an_empty_list_says_so_for_a_job_on_a_node_too(monkeypatch):
+    """An empty list is the set's own reading, on no node's line, and nothing starts on it there either (TD-2769): the
+    reply is `builtins_view`'s own."""
+    from shiftlead import stage_tick, team_show
+
+    doc = {
+        "cut_over": True,
+        "teams": {"t": {"repo": "r", "host": "box", "flow": "build", "logins": ["claude-code:grind"]}},
+        "builtins": {"default": {"logins": []}},
+    }
+    shown = team_show.builtins_view(name="default", doc=doc, rows={}, roots=["/x/r"], director=False, here="home")
+    seat = next(s for s in shown["seats"] if s["key"] == "board-answers")
+    assert (shown["nodes"], shown["order"], seat["node_cannot_run"]) == (["box"], [], {})
+
+    monkeypatch.setattr(stage_tick.settings_mod, "read", lambda: doc)
+    said = stage_tick.board_cannot_run(lambda *_a, **_k: shown, "r", "box", "home")
+    assert said == "default cannot run board answers: its login list is empty"
