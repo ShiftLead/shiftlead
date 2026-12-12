@@ -1743,6 +1743,33 @@ def test_the_card_and_the_focus_git_line_read_one_measure_of_pushed(tmp_path, mo
     assert "unpushed" in js and "pushed_against" in js
 
 
+def test_a_long_name_is_cut_and_never_the_state_beside_it(tmp_path, monkeypatch):
+    """TD-3182, design §4.5 *The card's anatomy* row 1: on a full and a compact card the name is cut with an
+    ellipsis, whole on hover, and the pill and the marks beside it never shrink."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    from shiftlead.ui.app import templates, view
+
+    name = "look-shell-whose-name-outgrows-a-narrow-window-too"
+    v = view({
+        "id": "ao-x-9", "name": name, "kind": "agent", "adapter": "claude-code", "dir": str(tmp_path),
+        "state": "idle", "since": "2026-09-19T16:00:00Z", "confidence": "hook", "pane": True, "tail": ["…"],
+        "created": "2026-09-19T15:00:00Z",
+    })  # fmt: skip
+    for compact in (False, True):
+        html = templates.get_template("card.html").render(s={**v, "compact": compact, "compact_line": ""})
+        head = html[html.index('class="row r1"') : html.index('class="row r2"')]
+        assert f'<a class="name" href="/focus/ao-x-9" title="{name}">{name}</a>' in head
+        assert head.index('class="name"') < head.index('class="pill') < head.index('class="unseenmark"')
+
+    css = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.css").read_text()
+    assert ".sc .r1 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }" in css
+    (fixed,) = [ln for ln in css.splitlines() if ln.startswith(".sc .r1 .pill,") and "flex-shrink: 0" in ln]
+    assert ".sc .r1 .unseenmark" in fixed and ".sc .r1 .mine" in fixed and ".name" not in fixed
+    assert ".sc .r1 .tool-title { flex: 1 1 0; }" in css  # the title takes only the room the name leaves
+    # the title has a cap of its own and stands in for the spacer, so the pill is what holds the right edge past it
+    assert ".sc .r1 .tool-title ~ .pill { margin-left: auto; }" in css
+
+
 def test_the_card_and_focus_show_the_tools_own_title_beside_the_name(tmp_path, monkeypatch):
     """TD-074 step 3, design §4.5a **title**: the session's name as its tool holds it, shown beside
     shiftlead's own name on the card and in the Focus header — always when there is one, since it is
