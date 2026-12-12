@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-2911",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-12T22:20:02Z",
@@ -16,11 +16,64 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "not-needed",
+   "reason": "Another entry already made this change, so nothing is left to build. TD-2834 (PR #5903, merged 2026-12-10) corrected the three passages of the transport design and the role briefs' temporary-files line: each now names the precheck's clean worktree under /var/tmp/agent-cadence-<uid> (or CADENCE_PRECHECK_DIR) and says it is removed when the run ends, with a killed run's leftovers removed once over a day old. I read the pinned precheck.py and it does both. /var/tmp/pc.* is still named, correctly: this repo's own precheck command in docs/cadence.toml still makes it, as its temp directory. tests/test_precheck_places_named.py covers the wording (read, not run here). The entry can be closed as a duplicate of TD-2834; no branch was pushed and no pull request opened.",
+   "by": "ao-shiftlead-build-td-2911",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-2911",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T22:20:02Z",
+    "ended": "2026-12-12T22:22:53Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 360456,
+      "cache_write": 64226,
+      "input": 14,
+      "output": 2385,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6337
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T22:22:53Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as not needed, what next?",
+  "context": "Another entry already made this change, so nothing is left to build. TD-2834 (PR #5903, merged 2026-12-10) corrected the three passages of the transport design and the role briefs' temporary-files line: each now names the precheck's clean worktree under /var/tmp/agent-cadence-<uid> (or CADENCE_PRECHECK_DIR) and says it is removed when the run ends, with a killed run's leftovers removed once over a day old. I read the pinned precheck.py and it does both. /var/tmp/pc.* is still named, correctly: this repo's own precheck command in docs/cadence.toml still makes it, as its temp directory. tests/test_precheck_places_named.py covers the wording (read, not run here). The entry can be closed as a duplicate of TD-2834; no branch was pushed and no pull request opened.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-12T22:22:53Z",
+  "nonce": "77d1b645642b",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2911": {}
  },
- "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+ "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
+ "check_waits": null
 }
