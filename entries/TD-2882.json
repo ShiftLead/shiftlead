@@ -2,22 +2,29 @@
  "id": "TD-2882",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2882",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2882",
  "pr": 5979,
- "entered_at": "2026-12-12T20:35:58Z",
+ "entered_at": "2026-12-12T20:38:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "61c70c38babebe8c72156e37a0065ca49f21c9f4",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T20:35:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 61c70c38babebe8c72156e37a0065ca49f21c9f4: TD-2882's Done when is met, and both package descriptions match the source. One finding, not blocking: the PR also meets TD-2964's Done when (neither README.md nor AGENTS.md places the terminal bridge in sessionorc), but TD-2964 is still Open and the PR body does not name it. After the merge, someone should archive TD-2964 as resolved by PR #5979 so no build session is started on it.",
+   "by": "ao-shiftlead-review-td-2882",
+   "to": "protected-read",
+   "head": "61c70c38babebe8c72156e37a0065ca49f21c9f4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2882",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T20:37:16Z",
+    "ended": "2026-12-12T20:38:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 624173,
+      "cache_write": 68833,
+      "input": 18,
+      "output": 5517,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4554
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T20:38:15Z"
   }
  ],
  "intent": null,
