@@ -2,22 +2,29 @@
  "id": "TD-2895",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2895",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2895",
  "pr": 5958,
- "entered_at": "2026-12-12T17:51:21Z",
+ "entered_at": "2026-12-12T17:55:01Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "afb98297390f5f56a07e09865006fb70d57f0d61",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T17:51:21Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at afb982973. Two to fix before build, three smaller. 1 (blocking). The check cannot see the widths the rules are about. docs/design/4.5-ui.md Widths promises no sideways scroll from 360 px up and says a shape's narrow end decides a row, but scripts/page_widths.py reads only 390, 844, 820 and 1440 (TD-3170) and the smoke only 390, 820 and 1440 (section 6). Settings scrolling sideways up to 774 px, one of the faults the history entry reports, passes all of them; so does anything confined to 360-389, 721-774 or 1101-1139 (Sessions scrolled to 1139). TD-3167 and TD-3168 ask for 360 px with no tool that reads it. Add 360, 721 and 1101 px, at least for the sideways-scroll reading, in Widths, TD-3170 and section 6 (or say why not and narrow the synopsis's 'at a width nobody looked at'). 2 (blocking). The phone's usage chip contradicts the chip's own row and TD-3167 points the builder at code that does otherwise. 4.5a 'the bar's three groups' now says: one number, the account nearest its line, +n for the others, then line and +n dropped. The 'usage chip' row, unchanged, says an account at or near a cap is never collapsed. TD-3167 item 2 calls the chip to keep 'the chip fitUsage already keeps last', but fitUsage (app.js) never drops a near account, so two near ones both stay, and among the rest it keeps the highest data-pct, not the smallest gap to its line. Say in both rows what a phone does with a second near account, define 'nearest its line', and drop or correct the parenthesis. 3. 4.5-ui 'The top bar is held' now lets the bar go on a phone on its side (844 px), but the same bullet still says 'Wide (above 720 px)' it stays, that 'a window that crosses 720 px either way shows it' (it is the narrow query now), and that 'on a phone none sticks' of the rails: on a side-held phone the Inbox rail is drawn and sticky at top calc(--barh + 12px), and nothing says what it does while the bar is away. 4. 4.5-ui screen 16's opening still says the rail is 'a row above the page on a phone'; it is in the middle too. 5. TD-3166's Done when covers the queries, field sizes and press areas only, so it can close with fix items 4 (a disabled control's reason drawn on touch) and 5 (a tall sticky rail scrolls inside itself) undone; page_widths.py reads neither. Name them in Done when.",
+   "by": "ao-shiftlead-first-read-td-2895",
+   "to": "design",
+   "head": "afb98297390f5f56a07e09865006fb70d57f0d61",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2895",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T17:52:56Z",
+    "ended": "2026-12-12T17:55:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1211847,
+      "cache_write": 161053,
+      "input": 22,
+      "output": 9733,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.984
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T17:55:01Z"
   }
  ],
  "intent": null,
