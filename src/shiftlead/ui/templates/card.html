@@ -17,7 +17,7 @@
      state glyph), one line of its own, and the foot below. The team's summary says the rest. #}
   <div class="sc-body">
     <div class="row r1">
-      <a class="name" href="/focus/{{ s.id }}">{{ s.name }}</a>{% if s.taken_over %}<span class="mine"{{ taken_attrs }}>{{ role_svg('person') }}</span>{% elif not s.unattended %}<span class="mine" title="yours: an interactive session — no policy acts on it">{{ role_svg('person') }}</span>{% endif %}
+      <a class="name" href="/focus/{{ s.id }}" title="{{ s.name }}">{{ s.name }}</a>{% if s.taken_over %}<span class="mine"{{ taken_attrs }}>{{ role_svg('person') }}</span>{% elif not s.unattended %}<span class="mine" title="yours: an interactive session — no policy acts on it">{{ role_svg('person') }}</span>{% endif %}
       <span class="grow"></span>
       <span class="pill nog s-{{ s.state_class }}{% if s.scraped %} scraped{% endif %}"
             title="{{ s.pill_title }}">{{ s.state_label }}{% import "lanecount.html" as lcm %}{{ lcm.span(s.lane_count) }}</span>
@@ -37,7 +37,7 @@
     {# (1) name and state: the name once, the tool's title only when it differs (§4.5a **title**,
        TD-074: display only, set in the tool), and the pill — the state and nothing else — at the right #}
     <div class="row r1">
-      <a class="name" href="/focus/{{ s.id }}">{{ s.name }}</a>
+      <a class="name" href="/focus/{{ s.id }}" title="{{ s.name }}">{{ s.name }}</a>
       {% if s.title_shown %}<span class="meta tool-title" title="the session's name as its tool holds it (design §4.5a) — set in the tool, not in shiftlead: {{ s.title_shown }}">{{ s.title_shown }}</span>{% endif %}
       <span class="grow"></span>
       <span class="pill s-{{ s.state_class }}{% if s.scraped %} scraped{% endif %}"

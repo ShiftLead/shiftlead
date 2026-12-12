@@ -489,11 +489,15 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .sc[hidden] { display: none; }  /* .sc sets display, which beats [hidden]: a filter left the cards it hid drawn beside a match (TD-379) */
 /* design §4.5 *The card's anatomy* (TD-095): six rows, the same on every card, **at one height** —
    so every row is one line that never wraps, and what does not fit is clipped with the whole of it
-   on hover. The name, the pill and the clock never shrink; the long derived strings do. */
+   on hover. The pill, the marks and the clock never shrink; the long derived strings do, and the name last
+   of all: the tool's title takes only the room the name leaves, so the name is cut where it alone is too
+   long (TD-3182), and the state always shows. */
 .sc-body { display: flex; flex-direction: column; gap: 8px; } .sc-slot { display: flex; flex-direction: column; gap: 4px; } .sc-foot { display: flex; gap: 6px; align-items: center; height: var(--foot); }
 .sc-body > .row { height: var(--row); flex-wrap: nowrap; overflow: hidden; } .sc-body > .row.r1 { height: var(--row1); }
 .sc-body > .row > * { flex: 0 1 auto; min-width: 0; } .sc-body > .row > .grow { flex: 1 1 0; }
-.sc .r1 .name, .sc .r1 .pill, .sc .r2 .age, .sc .r3 .flag, .sc .r2 .flag { flex-shrink: 0; }
+.sc .r1 .pill, .sc .r1 .unseenmark, .sc .r1 .mine, .sc .r2 .age, .sc .r3 .flag, .sc .r2 .flag { flex-shrink: 0; }
+.sc .r1 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc .r1 .tool-title { flex: 1 1 0; } .sc .r1 .tool-title + .grow { display: none; }  /* the title is the row's spare room */
 .sc .badge { white-space: nowrap; }
 .sc .r2 .mode { font-size: var(--t-small); } .sc .r2 .mode.mine { color: var(--fg); font-weight: 600; } .sc .r2 .mode .ricon { vertical-align: -2px; margin-right: 3px; }
 .sc .r3 .under { flex-shrink: 0; }
