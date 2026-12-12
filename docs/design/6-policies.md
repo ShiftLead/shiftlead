@@ -120,7 +120,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      the tool left on its own, or a signal ended it (`ended.how: signal`, §4.2 *A session the machine ended*, a crash
      to this rule, counted toward the ceiling as any crash, so a host short of memory cannot restart a member into it
      without bound, TD-2641) — with **no declaration** (`out_of_work` and `restart_wanted` both
-     absent), **no wrap-up asked** (`wrapup_at` and `wrapup_sent_at` empty), **no stop time
+     absent), **not winding down** (`wrapup_at`, `wrapup_sent_at` and `wind_down` all empty, §4.9a), **no stop time
      passed**, **not gated** (§6 *Usage gate*: a paused profile is not restarted into a pause)
      and **not suspended** is restarted on the next tick — but not within `RESTART_SETTLE` (60 s)
      of a restart of its own that succeeded, and an exit event carrying another tool session id
@@ -1375,9 +1375,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      `wound_down_by` (§4.9a *The manager is not marked*); after the line, the check that takes the manager's
      wind-down back passes over a marked member. Every pass that holds off a record under a wrap-up
      reads one predicate, `winding` (`wrapup_at`, `wrapup_sent_at` or a `wind_down`), rule 7's changed-brief restart
-     (`_brief_restart`) and rule 1's lost-brief replay (`_lost_brief`) among them;
-     rule 1's `_crashed` already holds off a wrap-up and reads the predicate, and rule 2, which holds off
-     none today, gains it, so neither restarts a marked record.
+     (`_brief_restart`), rule 1's lost-brief replay (`_lost_brief`) and its restart (`_crashed`), and rule 2's
+     wanted restart (`_wanted_restart`) among them, so none of them restarts a marked record.
 
   10. **The cadence check** (`sessionorc.cadence`; the Inbox row from `ui/inbox.py`
      `cadence_marks`). The script's verdict needs no reader, so the home runs it, not the
