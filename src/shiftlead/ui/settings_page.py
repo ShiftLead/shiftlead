@@ -445,8 +445,7 @@ def team_cards(
     return out
 
 
-NODE_LOGINS = "a node's logins are not read here"  # why a node's team has no schedule at a reset (§4.9d)
-NODE_NOTE = "not checked: a node's logins are not read here"  # `team_show`'s words, read to know a node's team
+NODE_LOGINS = "not for a team on a node"  # why a node's team has no schedule at a reset (§4.9d *When it runs*)
 
 
 def team_tabs(defs: Mapping[str, Any], switched: Mapping[str, str] | None = None) -> list[str]:
@@ -540,7 +539,7 @@ def _on_login(model: Any, now: Mapping[str, Any] | None, shown: Mapping[str, str
     state, login = got.get("state"), str(got.get("login") or "")
     if state == "usable":
         return f"{model} on {shown.get(login) or login.partition(':')[2] or login}"
-    word = {"waits": "waits for a usable login", "none": "no login offers it", "not_read": "not read here"}.get(
+    word = {"waits": "waits for a usable login", "none": "no login offers it", "not_read": "not checked"}.get(
         str(state)
     )
     return f"{model} · {word}" if word else str(model or "")
@@ -595,16 +594,37 @@ def _band_rows(
     return rows
 
 
-def builtins_page(show: Mapping[str, Any]) -> dict[str, Any]:
-    """What the Built-in seats page draws (§4.9d *The page*, TD-2066), from `builtins_show` and the home's `tools` read
-    it carries. A seat's pick lists the models the Tools page lists, with the one it holds kept among them."""
-    cards = list((show.get("tools") or {}).get("tools") or ())
+def _known(
+    read: Mapping[str, Any] | None,
+) -> tuple[dict[str, Mapping[str, Any]], dict[str, Mapping[str, Any]]]:
+    """A host's `tools` read as the logins band looks it up: its accounts by key, and its logins by `<tool>:<name>`."""
+    cards = list((read or {}).get("tools") or ())
     accounts = {str(a.get("key")): a for c in cards for a in c.get("accounts") or ()}
-    known = {f"{c.get('adapter')}:{lg.get('name')}": lg for c in cards for lg in c.get("logins") or ()}
+    return accounts, {f"{c.get('adapter')}:{lg.get('name')}": lg for c in cards for lg in c.get("logins") or ()}
+
+
+def _can_add(known: Mapping[str, Any], held: Any, on: str = "") -> list[dict[str, str]]:
+    """**Add a login**'s picks: the logins of `known` not in the list, `on` naming the node they are reported by."""
+    at = f", {on}" if on else ""
+    return [
+        {"key": k, "shown": f"{lg.get('label') or lg.get('name')} ({k.partition(':')[0]}{at})"}
+        for k, lg in known.items()
+        if k not in held
+    ]
+
+
+def builtins_page(show: Mapping[str, Any]) -> dict[str, Any]:
+    """What the Built-in seats page draws (§4.9d *The page*, TD-2066), from `builtins_show`, the home's `tools` read it
+    carries and the reports of the nodes the set is read on (`node_tools`, TD-2769). A seat's pick lists the models the
+    Tools page lists, with the one it holds kept among them."""
+    accounts, known = _known(show.get("tools"))
+    reports = {str(n): _known(read) for n, read in (show.get("node_tools") or {}).items()}
     listed = list(
         dict.fromkeys(str(m) for a in accounts.values() for m in (a.get("models") or {}).get("families") or ())
     )
-    rows = _band_rows(show.get("logins") or (), accounts, known)
+    rows = []
+    for lg in show.get("logins") or ():  # one only a node reports is drawn from that node's report
+        rows += _band_rows([lg], *(reports.get(str(lg.get("on"))) or (accounts, known)))
     labels = {str(lg.get("login")): str(lg.get("shown") or "") for lg in rows}
     seats = []
     for s in show.get("seats") or ():
@@ -615,18 +635,21 @@ def builtins_page(show: Mapping[str, Any]) -> dict[str, Any]:
                 **s,
                 "options": list(dict.fromkeys([*listed, *([s["model"]] if s.get("model") else [])])),
                 "on_login": words,
-                "on_nodes": list((s.get("node_cannot_run") or {}).values()),  # each node the set's mark names
+                "on_nodes": list((s.get("node_cannot_run") or {}).values()),  # each node it cannot run the seat on
             }
         )
     name = str(show.get("set"))
     using = list(show.get("named_by") or ())
     held = {str(lg.get("login")) for lg in rows}
+    can_add = _can_add(known, held)
+    for node, (_accounts, logins_there) in reports.items():  # a key is one entry, wherever it is first held
+        can_add += _can_add(logins_there, held | {o["key"] for o in can_add}, node)
     return {
-        **{k: v for k, v in show.items() if k != "tools"},
+        **{k: v for k, v in show.items() if k not in ("tools", "node_tools")},
         "title": show.get("label") or name,
         "name_beside": name if show.get("label") else None,
         "label": show.get("label") or "",
-        # a set's dot is the home's reading and the home's marks of a node's report (§4.9d *The page*)
+        # a set's dot is the home's reading of its own logins and of each node it is read on (§4.9d *The page*)
         "tabs": [
             {"name": x["name"], "dot": "; ".join([*(x.get("cannot_run") or ()), *(x.get("node_cannot_run") or ())])}
             for x in show.get("sets") or ()
@@ -634,11 +657,7 @@ def builtins_page(show: Mapping[str, Any]) -> dict[str, Any]:
         "seats": seats,
         "models": dict(show.get("stored_models") or {}),
         "logins": rows,
-        "can_add": [
-            {"key": k, "shown": f"{lg.get('label') or lg.get('name')} ({k.partition(':')[0]})"}
-            for k, lg in known.items()
-            if k not in held
-        ],
+        "can_add": can_add,
         "delete_why": "The default set always exists."
         if name == "default"
         else f"Used by {', '.join(using)}: move their pick first."
@@ -648,13 +667,12 @@ def builtins_page(show: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def switched_team(show: Mapping[str, Any], tools: Mapping[str, Any] | None) -> dict[str, Any]:
-    """What the team page draws of a switched team (§4.9d *The page*, TD-2060), from `team_show` and the host's `tools`
-    read: the head, the login rows with each account's gauge, the logins that can be added, and the numbers."""
-    cards = list((tools or {}).get("tools") or ())
-    accounts = {str(a.get("key")): a for c in cards for a in c.get("accounts") or ()}
-    known = {f"{c.get('adapter')}:{lg.get('name')}": lg for c in cards for lg in c.get("logins") or ()}
+    """What the team page draws of a switched team (§4.9d *The page*, TD-2060), from `team_show` and its host's `tools`
+    read, a node's the home's answer over its last report (TD-2769): the head, the login rows with each account's gauge,
+    the logins that can be added, and the numbers."""
+    accounts, known = _known(tools)
     flow = show.get("flow") or {}
-    on_node = any(lg.get("state") == "not_read" for lg in show.get("logins") or ()) or show.get("note") == NODE_NOTE
+    on_node = bool(show.get("on_node"))
     rows = _band_rows(show.get("logins") or (), accounts, known)
     listed = {str(lg.get("login")) for lg in rows}
     at = datetime.now(UTC)
@@ -688,16 +706,13 @@ def switched_team(show: Mapping[str, Any], tools: Mapping[str, Any] | None) -> d
         "unread": show.get("unread"),
         "builtins": show.get("builtins"),
         "builtins_cannot_run": show.get("builtins_cannot_run") or [],
+        "builtins_note": show.get("builtins_note"),
         "flow": flow.get("name"),
         "flow_read": bool(flow.get("read")),
         "on_node": on_node,
         "logins": rows,
         "order": [str(lg.get("login")) for lg in rows],
-        "can_add": [
-            {"key": k, "shown": f"{lg.get('label') or lg.get('name')} ({k.partition(':')[0]})"}
-            for k, lg in known.items()
-            if k not in listed
-        ],
+        "can_add": _can_add(known, listed),
         "stages": stages,
         "lines": _route(flow, stages),
         "gone": [_pill(e, repo, at) for e in flow.get("gone") or ()],
@@ -831,7 +846,8 @@ def switched_schedule(rule: Any, sw: Mapping[str, Any]) -> dict[str, Any]:
     """A switched team's **Starts** row (§4.9d *When it runs*, TD-2091), in `schedule_card`'s shape, from the team's
     login rows: a pick of its logins, a metered one disabled, and the windows its account reports. A rule whose login
     left the list reads the first, and the row says so; an empty list, or a metered first login, starts nothing and
-    the row says why. A team on a node cannot set one, since its logins are not read here."""
+    the row says why. A team on a node cannot set one: the home may hold no report of its login when the reset
+    comes."""
     rows = list(sw.get("logins") or ())
     shown = {str(r.get("login")): str(r.get("shown") or r.get("name")) for r in rows}
     metered = {str(r.get("login")) for r in rows if r.get("metered")}

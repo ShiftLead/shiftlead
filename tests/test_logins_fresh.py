@@ -159,7 +159,9 @@ async def test_a_pass_a_logins_write_overtook_is_not_kept_and_sets_no_time(agent
 
 async def test_team_show_and_builtins_show_make_the_pass_only_with_fresh(agent, logins, monkeypatch):
     await park_ticks(agent)
-    body = SimpleNamespace(call=lambda **kw: {"rows": kw["rows"]}, builtins_view=lambda **kw: {"rows": kw["rows"]})
+    body = SimpleNamespace(
+        call=lambda **kw: {"rows": kw["rows"]}, builtins_view=lambda **kw: {"rows": kw["rows"], "nodes": []}
+    )
     monkeypatch.setattr("sessionorc.agent_settings.home_call", lambda name: body)
     monkeypatch.setattr(agent, "_team_head", lambda *_a: {})
     logins.states["hookstub:first"] = "not_signed_in"

@@ -427,3 +427,16 @@ def test_the_sets_cannot_run_words_are_the_board_answers_rows(monkeypatch, reply
 
     assert stage_tick.board_cannot_run(call, "r") == expected
     assert asked == [{"method": "builtins_show", "set": "default"}]
+
+
+def test_a_job_that_launches_on_a_node_reads_the_sets_words_there(monkeypatch):
+    """§4.9d *Where a seat's session launches* (TD-2769): the first started team's host is where the job runs."""
+    from shiftlead import stage_tick
+
+    monkeypatch.setattr(stage_tick.settings_mod, "read", lambda: {})
+    row = {"key": "board-answers", "cannot_run": "home words", "node_cannot_run": {"box": "box words"}}
+
+    def read(host):
+        return stage_tick.board_cannot_run(lambda *_a, **_k: {"seats": [row]}, "r", host, "home")
+
+    assert (read("box"), read("other"), read("home"), read("")) == ("box words", None, "home words", "home words")

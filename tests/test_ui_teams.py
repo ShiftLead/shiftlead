@@ -1629,7 +1629,7 @@ def test_the_starts_row_of_a_switched_team():
     assert "is metered" in setmod.switched_schedule(rule, _sw(m, a))["starts"]
     assert setmod.switched_schedule(None, _sw(("c:n", False, [])))["window"] == "week", "no reading: it saves"
     node = setmod.switched_schedule(None, _sw(a, on_node=True))
-    assert node["can"] is False and node["starts"] == "a node's logins are not read here"
+    assert node["can"] is False and node["starts"] == "not for a team on a node"
 
 
 def test_a_switched_teams_page_draws_starts_and_saves_a_login(world, client, monkeypatch):

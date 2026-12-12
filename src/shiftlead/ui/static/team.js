@@ -191,8 +191,9 @@
   });
   const add = document.getElementById("teamadd");
   if (add) add.addEventListener("click", () => {
-    const from = document.getElementById("teamaddpick") || document.getElementById("teamaddtyped");
-    const key = from.value.trim();
+    // a node team's typed login where one is typed, else the pick (§4.5 screen 16)
+    const typed = document.getElementById("teamaddtyped"), pick = document.getElementById("teamaddpick");
+    const key = (typed ? typed.value.trim() : "") || (pick ? pick.value : "");
     if (key) send({ logins: [...order, key] });
   });
   box.addEventListener("click", (ev) => {

@@ -3261,9 +3261,10 @@ def tool_profile(profs: Mapping[str, profiles_mod.Profile], default: str, adapte
 
 def login_options(read: Mapping[str, Any] | None, last: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """The **Login** pick's choices after the cut-over (§4.5a New session **the form**, §4.9e *A session the person
-    starts*, TD-2068): each login of the home's own host's `tools` read as `<tool>:<name> · <account>`, with the model
-    families its account offers, narrowed by its pin. The login on `last_login`'s newest line comes first — the login
-    last used for any tool, since the form has no tool pick — and the rest keep the read's order."""
+    starts*, TD-2068): each login of a host's `tools` read, the home's own or a node's last report (TD-2769), as
+    `<tool>:<name> · <account>`, with the model families its account offers, narrowed by its pin. The login on
+    `last_login`'s newest line comes first — the login last used for any tool, since the form has no tool pick — and the
+    rest keep the read's order."""
     opts: list[dict[str, Any]] = []
     for card in (read or {}).get("tools") or ():
         tool = str(card.get("adapter") or "")
@@ -3597,7 +3598,12 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 last = await call("last_login") if read is not None else {}
             except HTTPException:
                 last = {}
-            login_opts = login_options(read, last)
+            login_opts = [{**o, "host": host_name()} for o in login_options(read, last)]
+            for node, got in await node_tools(call):  # a node's, from its last report (§4.2b, TD-2769)
+                if not isinstance(got, HTTPException):
+                    login_opts += [{**o, "host": node} for o in login_options(got, {})]
+        picked_host = away_host(host) or host_name()
+        host_opts = [o for o in login_opts if o["host"] == picked_host]
         # registered repos (design §5 *Repos*: the home's roster and agent-cadence's, or `repos_registry`) first,
         # then recent directories; phase 1 reads the local host's file directly
         repos = hosts.local_host().repos()
@@ -3647,6 +3653,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "control_holders": control_holders,
                 "on_login": on_login,
                 "login_opts": login_opts,
+                "login_host": picked_host,
+                "login_here": bool(host_opts),  # the picked host has logins to pick, so none is typed
                 "logins_why": logins_why,
                 # design §4.5a New session **Grants** checkboxes: the grants a record may hold
                 # (`sessionorc.models.GRANTS`, the same list `ao new --grant` offers), each with
@@ -3678,12 +3686,18 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     "why": why,
                     "prompt": prompt,
                     "press": press,
-                    "login": login_prefill(login_opts, login, profile, adapter if prefilled == "1" else "", last)
+                    "login": login_prefill(
+                        host_opts,
+                        login,
+                        profile,
+                        adapter if prefilled == "1" else "",
+                        last if picked_host == host_name() else {},
+                    )
                     if on_login
                     else "",
                     # another host's record: its login typed, as its profile names it (§4.9e *A record's `profile`*)
                     "login_typed": (login or (profile if ":" in profile else f"{adapter}:{profile}"))
-                    if on_login and away_host(host) and (login or profile) and adapter != "shell"
+                    if on_login and not host_opts and away_host(host) and (login or profile) and adapter != "shell"
                     else "",
                 },
             },
@@ -6261,6 +6275,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if isinstance(show, HTTPException):
                 notes = [*notes, f"the team could not be read: {show.detail}"]
             else:
+                if show.get("on_node"):  # the node's last report, the one the reading was made of (TD-2769)
+                    tools = await read("tools", host=str(show.get("host") or ""))
                 switched = setmod.switched_team(show, None if isinstance(tools, HTTPException) else tools)
                 switched.update(setmod.flow_pick(pick, switched["flow"]))
                 rule = ((got.get("teams") or {}).get(team) or {}).get("schedule")

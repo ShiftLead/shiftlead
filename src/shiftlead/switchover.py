@@ -659,7 +659,7 @@ def teams(
             continue
         # a login the home lacks is its own blocker above, so the models are read of the logins it would have
         known = plan.logins if on_node else [lk for lk in plan.logins if lk in rows]
-        why = team_show.cannot_pick(name, row, {"host": host, "logins": known}, rows, here)
+        why = team_show.cannot_pick(name, row, {"host": host, "logins": known}, None if on_node else rows, here)
         if why == team_show.NODE_REPO_FLOW:
             plan.note = f"not checked: {host}'s checkout of {team.repo} is not read here"
         elif why and not (known == [] and why.endswith("its login list is empty")):

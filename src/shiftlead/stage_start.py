@@ -356,8 +356,11 @@ def on_login(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
 def on_node(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
     """A team on a node (§4.9e *A team on a node*, TD-2068): the launch goes with the team's list as names and the
     model, and the node's own pick takes the login (`create` with no login). `{}` for a team the home's reading does
-    not show switched, None for one whose list is empty. The team's *cannot run* mark is the page's alone, and holds
-    back no launch: a model the node refused is held back in the home's memory instead (`NODE_HOLDS`, TD-2582)."""
+    not show switched, None for one whose list is empty or where the node's report offers the stage's or the audit's
+    model on no login of it, as `on_login` starts nothing on the home's own host (TD-2769); a reading that waits, or
+    none held, is sent, the node's refusal being the wait or the check. The team's *cannot run* mark
+    is the page's alone, and holds back no launch: a model the node refused is held back in the home's memory instead
+    (`NODE_HOLDS`, TD-2582)."""
     shown = call("team_show", team=team, entries=False) or {}
     if not shown.get("switched"):
         return {}
@@ -365,13 +368,22 @@ def on_node(call: Any, team: str, got: StageLaunch) -> dict[str, Any] | None:
     if not listed:
         log.info("team %s: nothing starts on its node — its list is empty", team)
         return None
+    kind, key = got.pick or ("", "")
+    rows = (shown.get("flow") or {}).get("stages") if kind == "stages" else shown.get("audits")
+    row = next(
+        (r for r in rows or () if (flow3.key_of(r.get("name")) if kind == "audits" else r.get("key")) == key), None
+    )
+    if ((row or {}).get("now") or {}).get("state") == "none":
+        log.info("team %s: nothing starts on %s — no login in its list offers %s", team, got.launch.host, got.model)
+        return None
     return {"profile": "", "seat_model": got.model, "login_list": listed}
 
 
 def on_set_node(call: Any, got: StageLaunch, seat: str) -> dict[str, Any] | None:
     """A job's session on a node (§4.9e *A team on a node*, §4.9d *Where a seat's session launches*, TD-2068): the
     launch goes with the built-in set's list as names and the seat's model, and the node's own pick takes the login.
-    `{}` before the cut-over, None where the set's list is empty or its reading names no such seat. The set's mark
+    `{}` before the cut-over, None where the set's list is empty, its reading names no such seat, or the node's report
+    offers the seat's model on no login of the list (TD-2769). The set's mark
     for the seat on that node is the page's alone (`builtins_node_cannot`): a refused model is held back in the
     home's memory (`NODE_HOLDS`, TD-2582)."""
     name = got.on_set or builtinstore.DEFAULT
@@ -384,6 +396,9 @@ def on_set_node(call: Any, got: StageLaunch, seat: str) -> dict[str, Any] | None
     if row is None or not listed:
         why = "its list is empty" if row is not None else f"its reading names no seat {seat!r}"
         log.info("built-in set %s: nothing starts for %s on %s — %s", name, seat, host, why)
+        return None
+    if ((row.get("node_now") or {}).get(host) or {}).get("state") == "none":
+        log.info("built-in set %s: nothing starts for %s on %s — no login offers %s", name, seat, host, got.model)
         return None
     return {"profile": "", "seat_model": got.model, "login_list": listed}
 

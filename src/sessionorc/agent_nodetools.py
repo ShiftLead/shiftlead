@@ -16,7 +16,7 @@ import time
 from collections.abc import Coroutine
 from typing import Any
 
-from sessionorc import agent_common, builtinstore, containers, link, logins, tools
+from sessionorc import agent_common, builtinstore, containers, link, logins, teamstore, tools
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.models import now_iso
@@ -224,6 +224,16 @@ class NodeToolsMixin:
         self._node_tools_timer(host)
         if state is not None:
             state["switched"] = True  # only a switched node sends a report
+        self._node_holds_cured(host)
+
+    def _node_holds_cured(self, host: str) -> None:
+        """A pass of a node's report, changed or not, ends the holds it cures (§4.9d *A team on a node*, TD-2769): the
+        home then asks the node again, so at most once a pass where the node and its report disagree."""
+        held = self._node_tools.get(host) or {}
+        if "read" not in held or not teamstore.NODE_HOLDS.on(host):
+            return
+        for owner in teamstore.drop_cured_holds(settings_mod.read() or {}, host, held["read"], held["passed_at"]):
+            log.info("%s: %s reports a login that offers the model it refused, so it is asked again", owner, host)
 
     def _login_lists_on(self, host: str) -> dict[str, dict[str, Any]] | None:
         """Each login the home's lists for `host` name (`builtinstore.login_lists`). None at a node, which cannot read
