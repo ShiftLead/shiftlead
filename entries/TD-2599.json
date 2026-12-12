@@ -2,18 +2,19 @@
  "id": "TD-2599",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2599",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2599",
  "pr": 5935,
- "entered_at": "2026-12-12T07:58:46Z",
+ "entered_at": "2026-12-12T08:02:28Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "a6d76317f5eb921287647d56b33256c2572231c1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "a6d76317f5eb921287647d56b33256c2572231c1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -374,6 +380,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T07:58:46Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #5935 at a6d76317f against TD-2599's Done when, design \u00a74.9c act 5 (An ended session is closed once nothing names it; A design entry archives with its last build), \u00a74.4 (An ended unattended record goes by how it ended) and docs/synopses/README.md. Ready. Checked: the three parts (TD-2679, TD-2680, TD-3049) are archived at the head and on main, so the parent's archive is due; #5604, #5610 and #5624 merged 2026-12-09 and the Go item reads Decided 2026-12-08, as the history line says; the archived entry has the helper's form (Status Resolved, one Resolved line naming each build and its PR, the why on the Log). The synopsis keeps the shape (35 non-blank lines, none over 120 columns, no code or paths) and each changed sentence matches the design at the head: a clean end goes in a minute or two, an abnormal one after the 30-minute setting, a day for held mail or a kept worktree; what waits for Forget (the person's own, a built-in seat's, work left, a home not cut over); twenty runs and ninety days. The live home today reads as the body says: 9 exited, all attended; 14 closed unattended (10 seats', 4 with a kept worktree); no unattended exited. Precheck green on the head. Two findings, neither blocking: (1) not this diff's, but met on the way: \u00a74.9c act 5 (What stays until Forget) lists the director's among the closed records that go a day after their close, while \u00a74.4 (A closed record's holds end at a day) and agent_forget.py keep the director's closed record; the synopsis follows \u00a74.4 and the code, so the \u00a74.9c phrase wants a ledger entry. (2) The history line is dated 2026-12-11 and says the entry is archived, but the archive is dated 2026-12-12; the 2026-12-11 date is the live reading's.",
+   "by": "ao-shiftlead-second-read-td-2599",
+   "to": "fact-check",
+   "head": "a6d76317f5eb921287647d56b33256c2572231c1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T08:00:18Z",
+    "ended": "2026-12-12T08:02:28Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 748326,
+      "cache_write": 99103,
+      "input": 18,
+      "output": 7630,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5508
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T08:02:28Z"
   }
  ],
  "intent": null,
