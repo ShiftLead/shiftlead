@@ -2,18 +2,18 @@
  "id": "TD-3170",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3170",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3170",
  "pr": 5973,
- "entered_at": "2026-12-12T20:28:45Z",
+ "entered_at": "2026-12-12T20:36:49Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "eb53d3f6fffeaa1fe55142e2d7504f262252e89a",
+   "head": "35a4454e520e555e98e5d4744509a5838dbd62a0",
    "stage": "review",
    "outcome": "ship"
   },
@@ -199,6 +199,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T20:28:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 35a4454e5. Ready: page_widths.py, the smoke's width line, the long-named fixtures, both briefs and the design marks match TD-3170's Done when. Ran: the four related test files, 81 passed (the real-browser one too); the script on a --v2 scratch home, exit 1, 171 findings on 15 pages; the smoke's browser half there. Two non-blocking: (1) scripts/smoke.py reads widths with a mouse, so an overflow that needs touch is not told: on that home the script found /settings 52 px too wide at 721 with touch, the smoke read 721 of 721. This follows design \u00a76 as written. (2) page_widths.py transcript_link, the live copy's only way to a transcript page (design \u00a74.5 How it is checked), has no test.",
+   "by": "ao-shiftlead-review-td-3170",
+   "to": "protected-read",
+   "head": "35a4454e520e555e98e5d4744509a5838dbd62a0",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3170",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T20:29:03Z",
+    "ended": "2026-12-12T20:36:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1376614,
+      "cache_write": 124597,
+      "input": 26,
+      "output": 10658,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8803
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 21917,
+      "cache_read": 3283316,
+      "cache_write": 143480,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4499
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T20:36:49Z"
   }
  ],
  "intent": null,
