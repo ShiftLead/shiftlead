@@ -154,6 +154,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     NEAR_CAP,  # noqa: F401
     NO_CONTROLLERS,  # noqa: F401
     NO_GRANTS,  # noqa: F401
+    NO_NUMBER,  # noqa: F401
     PLACE_TTL,  # noqa: F401
     PLACE_WAIT,  # noqa: F401
     TOPBAR_TITLES,  # noqa: F401

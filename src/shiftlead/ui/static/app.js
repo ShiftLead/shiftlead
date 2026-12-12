@@ -859,13 +859,20 @@
   // where a card starts to count as in view: under the following bar and its 5 px edge, else the viewport's top
   AO.qbarEdge = (bar) => (bar && bar.classList.contains("qwaits") ? bar.getBoundingClientRect().bottom + 5 : 0);
   // `--barh` follows the bar's height (the scroll padding and every rail's `top` read it); on a wide screen
-  // `decide` returns at once, so a window narrowed into a phone's width mid-session is already wired.
+  // `decide` returns at once, so a window narrowed into a phone's width mid-session is already wired. The same observer
+  // fits the readings when the bar's width changes, or the bar is drawn again (a Focus leaving its phone's screen).
   AO.holdBar = function () {
     const bar = $(".topbar");
     if (!bar || !window.matchMedia) return;
     const root = document.documentElement;
-    if (window.ResizeObserver) new window.ResizeObserver(() => root.style.setProperty("--barh", `${bar.offsetHeight}px`)).observe(bar);
-    const phone = window.matchMedia("(max-width: 720px)");
+    if (window.ResizeObserver) {
+      let width = bar.offsetWidth;
+      new window.ResizeObserver(() => {
+        if (bar.offsetWidth !== width) { width = bar.offsetWidth; AO.fitBar(); }
+        root.style.setProperty("--barh", `${bar.offsetHeight}px`);
+      }).observe(bar);
+    }
+    const phone = window.matchMedia(AO.NARROW_Q);  // a phone held either way (§4.5 *Phone layout*)
     let away = false, anchorY = 0;
     const clampedY = () => Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight));
     const held = () => {
@@ -2815,7 +2822,7 @@
     if (Array.isArray(got.answered_marks)) { answeredMarks = got.answered_marks; syncAnsweredMarks(); }
     // the Org rollup's *m overdue* (TD-178): `null` is not known, and the rollup keeps what it showed
     if (typeof got.overdue_n === "number") { overdueN = got.overdue_n; if (typeof syncSummaries === "function") syncSummaries(); }
-    if (got.build_chip) drawBuildChip(got.build_chip);
+    if (got.build_chip) { drawBuildChip(got.build_chip); fitUsage(); }
     return got;
   };
   // A page whose `/events` stream is up draws the counts it pushes and polls nothing (§4.4, TD-616);
@@ -2832,9 +2839,12 @@
     const md = `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
     return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}-${md}`;
   }
+  // On a phone the time is left out where `data-rest` says anything (*main +14*, *held*), and the `title` keeps it (TD-3167).
+  let buildTitle = null;
   function drawBuildChip(c) {
     const el = $("#buildchip");
     if (!el) return;
+    if (c || buildTitle === null) buildTitle = (c ? c.title : el.title) || "";
     if (c) {
       el.className = `mono ${c.cls || ""}`; el.title = c.title || "";
       if (c.at) { el.dataset.at = c.at; el.dataset.rest = c.rest || ""; } else { delete el.dataset.at; delete el.dataset.rest; }
@@ -2842,8 +2852,11 @@
     }
     const when = el.dataset.at ? buildStamp(el.dataset.at) : "";
     // at load with no `data-at` the server's own rendering stands
-    const full = when ? `live ${when}${el.dataset.rest || ""}` : c ? c.text || "" : null;
-    if (full === null) return;
+    const whole = when ? `live ${when}${el.dataset.rest || ""}` : c ? c.text || "" : null;
+    if (whole === null) return;
+    const short = !!when && !!el.dataset.rest && barShape() === "phone";
+    const full = short ? el.dataset.rest.replace(/^ · /, "") : whole;
+    el.title = short ? `${whole}\n${buildTitle}` : buildTitle;
     const link = el.dataset.link, href = el.dataset.href;
     if (link && href && full.endsWith(link)) {
       el.textContent = full.slice(0, -link.length);
@@ -3181,10 +3194,12 @@
     const sharing = usageProfiles(u);
     if (sharing) title += `\n\n${sharing}`;
     const near = n >= NEAR_CAP;
-    return { text, title, pct: n, cls: n >= 100 ? "cap" : near ? "near" : "", near };
+    const num = spend(worst), line = amount(worst);
+    return { text, title, pct: n, cls: n >= 100 ? "cap" : near ? "near" : "", near, num, short: line ? `${num} / ${line}` : num, gap: line && pct(worst) !== null ? 100 - n : null };
   }
   // How old a reading may be before the chip says so (§4.5a *The age*, TD-233 slice 1), in seconds:
   // `USAGE_AGED` and the rest in app.py are the same three numbers.
+  const NO_NUMBER = { num: "usage ?", short: "usage ?", gap: null };  // a phone's chip with no number to offer (TD-3167)
   const USAGE_AGED = 5 * 60, USAGE_FRESH = 15 * 60, USAGE_UNKNOWN = 3 * 3600;
   const USAGE_SOURCE = { asked: "asked of the endpoint", reported: "reported by a session" };
   // An instant off a record, or null for what `_instant` would not read: an ISO date, a naive one UTC.
@@ -3215,7 +3230,7 @@
       if (typeof u.retry_after === "number") why += `, which asked to be left ${Math.max(1, Math.ceil(u.retry_after / 60))} min`;
     }
     const sharing = usageProfiles(u);
-    if (!windows.length) return { text: `${profile}: no reading yet`, title: `no usage reading for ${profile} yet — ${why}` + (sharing ? `\n\n${sharing}` : ""), pct: 0, cls: "unknown", near: false };
+    if (!windows.length) return { text: `${profile}: no reading yet`, title: `no usage reading for ${profile} yet — ${why}` + (sharing ? `\n\n${sharing}` : ""), pct: 0, cls: "unknown", near: false, ...NO_NUMBER };
     now = typeof now === "number" ? now : Date.now();
     const at = instant(u.fetched), secs = at === null ? null : Math.max(0, (now - at) / 1000);
     const read = at === null ? null : { secs, age: usageAge(secs), clock: usageClock(at, now), source: USAGE_SOURCE[String(u.source || "asked")] || String(u.source) };
@@ -3235,7 +3250,7 @@
     if (gone.has(worst) || (projected === null && read && read.secs > USAGE_UNKNOWN)) {
       // the number is no longer offered as the account's (§4.5a *The age*); it stays on the hover
       const since = gone.has(worst) ? instant(worst.resets) : at;
-      return { text: `${profile} · ${worst.label} unknown since ${usageClock(since, now)} (was ${worst.pct}%)`, title, pct: 0, cls: "unknown", near: false };
+      return { text: `${profile} · ${worst.label} unknown since ${usageClock(since, now)} (was ${worst.pct}%)`, title, pct: 0, cls: "unknown", near: false, ...NO_NUMBER };
     }
     const n = shown([worst, row]);
     const near = n >= 100 || (row ? n >= row.line - 10 : n >= NEAR_CAP);
@@ -3245,7 +3260,7 @@
     if (read && read.secs > USAGE_AGED) text += ` · ${read.age}`;  // *Claude · paul · week 88% · 6h* (TD-230)
     if (row && projected !== null) text += ` · projected ${projected}% / ${row.line}%`;  // *week 88% · 2h · projected 96% / 95%* (TD-233)
     if (read && read.secs > USAGE_FRESH) cls = (cls + " old").trim();  // still red at a cap
-    return { text, title, pct: n, cls, near };
+    return { text, title, pct: n, cls, near, num: `${n}%`, short: row ? `${n}% / ${row.line}%` : `${n}%`, gap: (row ? row.line : 100) - n };
   };
   function onUsage(ev) {
     const chip = $("#usagechip"); if (!chip) return;
@@ -3264,10 +3279,14 @@
   function drawUsage(el, c) {
     el.dataset.pct = c.pct;
     el.dataset.near = c.near ? "1" : "";
+    el.dataset.gap = c.gap === null ? "" : c.gap; el.dataset.short = c.short; el.dataset.num = c.num;
     el.textContent = c.text;
     el.className = c.cls;
     el.title = c.title;
+    wholeUsage.set(el, { text: c.text, title: c.title });
   }
+  // each account's whole reading, which a phone's one number stands for and its `title` keeps
+  const wholeUsage = new WeakMap();
   // A reading ages with no event to say so — the endpoint refusing is exactly when none comes — so
   // each chip is drawn again once a minute from the reading it holds (`data-usage`, TD-233 slice 1).
   function ageUsage() {
@@ -3280,25 +3299,69 @@
     fitUsage();
   }
   setInterval(ageUsage, 60e3);
-  // Chips side by side while they fit; past that the worst accounts and `+n`, which shows the rest
-  // on hover. No rotation: a display that rotates hides the number at the moment it is looked at,
-  // and the one that matters may be the one off screen (TD-073, decided by Paul 2026-09-19).
+  // The one account a phone's chip draws (§4.5a **usage** *On a phone*, TD-3167), as an index into `list`, the chips in
+  // the order they are drawn: one at or near a cap first, then the smallest gap to its line, then the higher number;
+  // one with no number to offer (`gap` null) after every one that has one.
+  AO.nearestAccount = function (list) {
+    const none = (c) => (c.gap === null || c.gap === undefined ? 1 : 0);
+    const before = (a, b) => none(a) - none(b) || (b.near ? 1 : 0) - (a.near ? 1 : 0) || (none(a) ? 0 : a.gap - b.gap || b.pct - a.pct);
+    let best = list.length ? 0 : -1;
+    list.forEach((c, i) => { if (before(c, list[best]) < 0) best = i; });
+    return best;
+  };
+  // The shape the bar has by the window's width (§4.5 *Widths*): `phone`, `middle` or `desk`.
+  function barShape() {
+    if (!window.matchMedia) return "desk";
+    return window.matchMedia("(max-width: 720px)").matches ? "phone" : window.matchMedia("(max-width: 1100px)").matches ? "middle" : "desk";
+  }
+  // What the readings draw in the room they have (§4.5a *the bar's three groups* **Widths**, **usage**; TD-3167).
+  // A desk: chips side by side while they fit, past that the worst accounts and `+n`, which shows the rest on
+  // hover, and never one at or near a cap in it. The middle: the host's name goes first, then that same collapse, then
+  // the phone's one number where the near accounts alone do not fit. A phone: the one number, and where the strip has
+  // no room its line goes, then a `+n` that counts no near account, then the build chip's words are cut. No rotation: a
+  // display that rotates hides the number at the moment it is looked at (TD-073, decided by Paul 2026-09-19).
   function fitUsage() {
     const chip = $("#usagechip"); if (!chip) return;
-    const more = $("#usagemore"), spans = [...chip.querySelectorAll("[data-account]")];
-    spans.forEach((s) => s.classList.remove("hidden"));
-    if (!more) return;
-    more.classList.add("hidden"); more.textContent = ""; more.title = "";
-    // Hide the least important first: lowest worst-window percentage, and never one at or near a cap
-    // — near its line where a profile on the account has a reserve (TD-100), which is the chip's own `near`.
-    const droppable = spans.filter((s) => !s.dataset.near).sort((a, b) => (+a.dataset.pct || 0) - (+b.dataset.pct || 0));
-    const hidden = [];
-    while (chip.scrollWidth > chip.clientWidth + 1 && droppable.length) {
-      const s = droppable.shift(); s.classList.add("hidden"); hidden.push(s);
-      more.textContent = `+${hidden.length}`; more.classList.remove("hidden");
+    const more = $("#usagemore"), strip = $("#readings"), spans = [...chip.querySelectorAll("[data-account]")];
+    const whole = (s) => { if (!wholeUsage.has(s)) wholeUsage.set(s, { text: s.textContent, title: s.title }); return wholeUsage.get(s); };
+    spans.forEach((s) => { const w = whole(s); s.classList.remove("hidden"); if (s.textContent !== w.text) s.textContent = w.text; s.title = w.title; });
+    if (!more || !strip) return;
+    const shape = barShape();
+    strip.classList.remove("nohost"); strip.classList.remove("cut");
+    const count = (hidden) => {
+      const worst = hidden.some((s) => s.classList.contains("cap")) ? "cap" : hidden.some((s) => s.dataset.near) ? "near" : "";
+      more.className = hidden.length ? worst : "hidden";
+      more.textContent = hidden.length ? `+${hidden.length}` : "";
+      more.title = hidden.map((s) => `${whole(s).text} — ${whole(s).title}`).join("\n\n");  // a chip's title is lines now: a blank line between chips (TD-270)
+    };
+    count([]);
+    const fits = shape === "desk" ? () => chip.scrollWidth <= chip.clientWidth + 1 : () => strip.scrollWidth <= strip.clientWidth + 1;
+    if (shape !== "phone") {
+      if (fits()) return;
+      if (shape === "middle") strip.classList.add("nohost");
+      // Hide the least important first: lowest worst-window percentage, and never one at or near a cap
+      // — near its line where a profile on the account has a reserve (TD-100), which is the chip's own `near`.
+      const droppable = spans.filter((s) => !s.dataset.near).sort((a, b) => (+a.dataset.pct || 0) - (+b.dataset.pct || 0));
+      const hidden = [];
+      while (!fits() && droppable.length) { const s = droppable.shift(); s.classList.add("hidden"); hidden.push(s); count(hidden); }
+      if (shape === "desk" || fits()) return;
     }
-    if (hidden.length) more.title = hidden.map((s) => `${s.textContent} — ${s.title}`).join("\n\n");  // a chip's title is lines now: a blank line between chips (TD-270)
+    const one = spans[AO.nearestAccount(spans.map((s) => ({ near: !!s.dataset.near, pct: +s.dataset.pct || 0, gap: s.dataset.gap ? +s.dataset.gap : null })))];
+    if (one) {
+      const rest = spans.filter((s) => s !== one);
+      one.classList.remove("hidden"); rest.forEach((s) => s.classList.add("hidden"));
+      one.textContent = one.dataset.short; one.title = `${whole(one).text}\n${whole(one).title}`;
+      count(rest);
+      if (!fits()) one.textContent = one.dataset.num;
+      if (!fits() && !rest.some((s) => s.dataset.near)) {
+        count([]);
+        if (rest.length) one.title += `\n\n${rest.map((s) => `${whole(s).text} — ${whole(s).title}`).join("\n\n")}`;  // the +n's list, with nothing else to hold it
+      }
+    }
+    if (!fits()) strip.classList.add("cut");
   }
+  // The readings redrawn for the window they are in: a crossing of 720 px changes the build chip's words too.
+  AO.fitBar = function () { drawBuildChip(null); fitUsage(); };
   // design §4.5 *The host agent's down banner* (TD-372): drawn only once the socket has stayed
   // down for `AO.DOWN_GRACE`, so a navigation or a promote's two-second restart draws nothing; any
   // message clears it at once. A close while one is already pending or shown keeps the first.
@@ -10877,7 +10940,8 @@
 
   // The top bar is on every page and its chips are rendered server-side, so the fit is set up here
   // rather than in any one page's init (the script tag is at the end of the body: the DOM is up).
-  window.addEventListener?.("resize", fitUsage);  // `?.`: the node probe of test_ui_inbox has no real window
+  window.addEventListener?.("resize", AO.fitBar);  // `?.`: the node probe of test_ui_inbox has no real window
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitUsage);  // the strip is measured in its own face
   fitUsage();
   AO.holdBar();
   AO.railFade($(".setrail"));

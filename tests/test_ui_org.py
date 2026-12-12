@@ -595,7 +595,8 @@ def test_a_refused_usage_poll_keeps_the_held_reading_and_its_age_says_how_old_it
     got = {k: usage_chip("grind", u, USAGE_NOW) for k, u in USAGE_CASES.items()}
     read = f"read at {_clock('2026-09-20T20:00:00Z')}, 3m ago, asked of the endpoint"
     assert got["fresh"] == {"text": "grind · week 88%", "title": f"{read}\nweek 88% (resets ?)\n5h 19% (resets r1)",
-                            "pct": 88, "cls": "near", "near": True}  # fmt: skip
+                            "pct": 88, "cls": "near", "near": True,
+                            "num": "88%", "short": "88%", "gap": 12}  # fmt: skip
     assert got["legacy"]["text"] == "grind · day 40%" and got["legacy"]["cls"] == ""  # no time on it: no age
     held = got["held_429"]  # three minutes old and refused since: no mark, the why on hover
     assert held["text"] == "grind · week 49%" and held["cls"] == "" and held["pct"] == 49
@@ -619,7 +620,7 @@ def test_a_refused_usage_poll_keeps_the_held_reading_and_its_age_says_how_old_it
         "text": f"grind · week unknown since {_clock('2026-09-20T16:00:00Z')} (was 88%)",
         "title": f"read at {_clock('2026-09-20T16:00:00Z')}, 4h ago, asked of the endpoint\nthe last poll was"
         " refused: rate-limited by the usage endpoint\nweek 88% (resets 2026-09-25T00:00:00Z)",
-        "pct": 0, "cls": "unknown", "near": False,
+        "pct": 0, "cls": "unknown", "near": False, "num": "usage ?", "short": "usage ?", "gap": None,
     }  # fmt: skip
     days = datetime(2026, 9, 18, 16, tzinfo=UTC).astimezone().strftime("%a %H:%M")
     assert got["aged_2d"]["text"] == f"grind · week unknown since {days} (was 88%)"  # a day old: the day too
@@ -742,6 +743,27 @@ def test_the_usage_chip_is_one_per_account_and_names_the_tool_and_the_account():
     )
     assert usage_chip("old", got["old"])["text"] == "old · 5h 3%"
     assert usage_accounts(None) == {}
+
+
+def test_the_usage_chip_says_its_short_form_and_its_gap():
+    """design §4.5a **usage** *On a phone* (TD-3167): the number and its line, the number alone, and how far it stands
+    from the line; the projection while the gate projects, a metered account's spend, and *usage ?* with no number."""
+    from shiftlead.ui.app import usage_chip
+
+    want = {
+        "fresh": ("88%", "88%", 12),
+        "lined": ("61% / 70%", "61%", 9),
+        "unreserved_outranks": ("97%", "97%", 3),
+        "projected": ("96% / 95%", "96%", -1),
+        "projected_under": ("62.5% / 95%", "62.5%", 32.5),
+        "never_read": ("usage ?", "usage ?", None),
+        "aged_4h": ("usage ?", "usage ?", None),
+        "all_reset": ("usage ?", "usage ?", None),
+        "metered_paced": ("$3.20 / $5", "$3.20", 36),
+        "metered_unpriced": ("900 tok", "900 tok", None),
+    }
+    got = {k: usage_chip("grind", USAGE_CASES[k], USAGE_NOW) for k in want}
+    assert {k: (c["short"], c["num"], c["gap"]) for k, c in got.items()} == want
 
 
 def test_the_usage_chip_rule_is_the_same_in_the_page_and_in_app_js(tmp_path):
