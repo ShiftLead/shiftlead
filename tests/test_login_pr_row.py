@@ -22,13 +22,17 @@ from shiftlead.ui.inbox import fork_pr_rows, login_pr_rows, red_pr_rows
 ROOT = "/r/samscrape"
 LINE = "cd /r/samscrape && agent-cadence run precheck.py --pr 901"
 WHOSE = "author mallory is not the home's"
-RED = {"checks": "red", "failing": ["test"], "red_since": (now() - timedelta(hours=3)).isoformat()}
 
 
 def pr(n: int = 901, **kw) -> dict:
     """Another login's open PR, not handed over, as the reading leaves it."""
     row = {"author": "mallory", "outside": WHOSE, "fork": False, "branch": "patch-1", "head": "h1"}
     return fork_row(n, **{**row, "title": "a fix", "precheck_line": LINE.replace("901", str(n)), **kw})
+
+
+def red() -> dict:
+    """Red for three hours as of the call: a time taken at import ages through a long suite."""
+    return {"checks": "red", "failing": ["test"], "red_since": (now() - timedelta(hours=3)).isoformat()}
 
 
 def rows(*prs: dict, fleet=(), **over) -> list[dict]:
@@ -201,7 +205,7 @@ def test_on_a_card_it_says_whose_its_state_and_yours_to_read():
 
     for kw, state in (
         ({}, "CI green"),
-        (RED, "red 3h 0m · test"),
+        (red(), "red 3h 0m · test"),
         ({"sync": True, "checks": "pending"}, "sync · checks pending"),
     ):
         (e,) = rows(pr(**kw))
@@ -221,7 +225,7 @@ async def home(agent, monkeypatch):
     agent._repos = {
         ROOT: reading(
             ROOT,
-            pr(**RED),
+            pr(**red()),
             pr(902, outside=None),
             pr(903, fork=True, outside=reports.FORKED),
             pr(904, outside=reports.LOGIN_UNREAD),
@@ -250,7 +254,7 @@ async def test_a_red_one_nobody_services_has_this_row_alone_then_the_red_row_onc
     assert await drawn() == ([], [901])
     async with LocalClient() as person:  # a second press leaves the first's line
         assert (await person.call("pr_hand", repo="samscrape", n=901, head="h2"))["head"] == "h1"
-        home._repos[ROOT]["prs"]["open"][0] = pr(**RED)  # a pass begun before the press lands the old word over it
+        home._repos[ROOT]["prs"]["open"][0] = pr(**red())  # a pass begun before the press lands the old word over it
         assert await drawn() == ([901], [])
         again = await person.call("pr_hand", repo="samscrape", n=901, head="h2")
     assert (again["at"], again["head"]) == (got["at"], "h1")
