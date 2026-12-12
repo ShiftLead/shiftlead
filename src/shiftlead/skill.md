@@ -112,7 +112,7 @@ composer, and a second paste appends to it. Without `--wait`, conclude nothing f
 - Never send to, pause, or kill an interactive session (§9 invariant 5), including "are you done?";
   the host agent refuses it, so a refusal naming invariant 5 means stop, not retry.
 - Never `send` into `needs-you` (refused while a permission or question is pending), `limited`
-  (nothing stops you, and the prompt fails or queues behind the cap), or `unreachable` (exit 3).
+  (nothing stops you, and the prompt fails or queues behind the cap), or `unreachable` (its machine's link is down: refused, not queued, exit 1).
 - Never edit `~/.claude/settings.json`, `~/.claude.json`, or anything under `~/.shiftlead`; never
   start, stop, or restart `shiftlead-agent` / `shiftlead-ui`. The host agent's state is not yours.
 - **Signal only a pid you started and still hold** (`$!`, a background task's id) — never a parent, never by matching a name across the machine (`pkill -f`, `killall`, `kill $(ps …)`): the user manager, the tmux server and the host agent are what such a kill reaches (design §4.8, TD-489). A helper you start gets a bound at birth (`timeout`), so nothing is left to hunt.
