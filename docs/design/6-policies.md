@@ -65,9 +65,16 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   round, are policies of the host agent's tick; the manager preset is silent on them. **Scope: a
   session is *supervised* when its record says `unattended: true` and `supervised: true`.**
   `supervised` is a home-owned intent field (§4.4a), set by `ao team start` on **every session it
-  creates — the manager, the seats and the members alike** — and by `ao new --supervised`, and by
-  nothing else; a person's New session form does not offer it (not built). It says *someone chose
-  to keep this session running*, which is the whole of what the rules act on. **It is cleared by
+  creates — the manager, the seats and the members alike**, one member started from the form among them
+  (§4.9 *A member started from the form*) — by `ao new --supervised`, **and by the home on every session and seat
+  record it makes itself**: a stage's, an audit's and a job's session (§4.9c *The home acts only where no session
+  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it;
+  a person's New session form offers no tick for it on a session of their own (not built). From a person it says
+  *someone chose to keep this session running*, which is the whole of what the rules act on. **On a session the home
+  made for a stage, an audit or a job it asks for no restart**: none of rules 1 to 5 acts on one (§4.9e *What
+  decides which shape runs*), and the mark there keeps the session's
+  launch record, which a move down its login list replays (§4.9e *A session moves down the list*), and says the
+  session is no person's own (`by_person`, §4.10). **It is cleared by
   nothing but Forget**: it is inert while the session is interactive (below) and live again when a
   person hands it back, and every Resume carries it as it carries `controllers` — the one-press
   Resume starts an attended session, where it is inert until a person flips the mode; *Resume with
@@ -77,15 +84,20 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   `manager: person` team's members are supervised exactly as a manager's are. An interactive
   session is never supervised (§9 invariant 5: **Take over** on Focus takes a member out of these
   rules on the next tick, and **Hand back** returns it); a suspended record never is (§4.8a).
-  **A restart is not a start.** The host agent still starts nothing *new* by itself, and what it
+  **A restart is not a start.** The rules here start nothing *new*. What does is the home's stage pass, for a
+  switched team: it starts a stage's, an audit's and a job's session and writes the built-in seats' records, only
+  while a team of the repo is started (§4.9c *The home acts only where no session will*, §4.9d *When it runs*,
+  *When they run*) — the person's standing word, given by a Start or a schedule — and it writes the director's record
+  wherever `org.yml` has a `director:`. Under the first shape the host agent starts nothing new by itself, and what it
   starts again without a press at the time is a person's standing word — a schedule, or rule 8's
   `on_work: start`, which starts the team, or one member of a team that runs on, or a team's `max`
   (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`, Apply's *starts*) already wrote held under a `max` not
   written `off`, as a Start writes a manager on call; a schedule is a person's to turn on and is off by default,
   and a `max` is on by default only for a team defined after td-max lands (§4.9 *On by default*). A restart re-creates a session the person or
-  `ao team start` already chose to run — same name, directory, worktree, profile, brief, lane,
-  role, badges and `controllers` — and supersedes its record in place (§4.1), so nothing appears on
-  the Sessions page that a person did not put there. It replays the session's **launch record**: at every
+  `ao team start` already chose to run, or fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
+  role, badges and `controllers` — and supersedes its record in place (§4.1), so a restart
+  puts nothing on the Sessions page that was not there before it; what the home puts there itself is the stage
+  pass's, above. It replays the session's **launch record**: at every
   create whose record carries `supervised` — attended or not, so a *Resume with changes…* that
   leaves *Unattended* off still writes one and a later Hand back replays the person's latest
   choices — the host agent writes `launch/<id>.json` under its home — the adapter, the profile, the

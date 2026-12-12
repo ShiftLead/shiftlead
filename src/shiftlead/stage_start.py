@@ -120,9 +120,10 @@ class StageLaunch:
     prompts: str | None = None
 
     def create_params(self, controllers: list[str]) -> dict[str, Any]:
-        """The `create` RPC's arguments: a team session's, supervised, so the tick's nudge and context bound reach it
-        and the home never reads it as one the person started (`by_person`); `stage`, the launch's kind, which the
-        record keeps and for which its create reads its tool's version (§4.3, TD-2158, TD-2562)."""
+        """The `create` RPC's arguments: a team session's, supervised, so it has a launch record, which a move down
+        its login list replays (§4.9e), and the home never reads it as one the person started (`by_person`); `stage`,
+        the launch's kind, which the record keeps and for which its create reads its tool's version (§4.3, TD-2158,
+        TD-2562)."""
         return {**self.launch.create_params(controllers), "stage": self.kind or True}
 
 
