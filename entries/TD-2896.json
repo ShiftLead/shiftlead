@@ -2,22 +2,29 @@
  "id": "TD-2896",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2896",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2896",
  "pr": 5985,
- "entered_at": "2026-12-12T21:36:34Z",
+ "entered_at": "2026-12-12T21:38:20Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e543e3bb6b38bc0a480b79f494b51375c04ac0f1",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T21:36:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e543e3bb. TD-2896's Done when holds: the three builds are in the code and the changed wording matches it (killed.machine_ended, signal_words and closer_words, pane=True for a dead pane against False for Kill and gone, DEAD_SETTLE, rule 1). cadence/precheck is green. One nit, not blocking: the new lead of \u00a74.2 'A session the machine ended' says a signal-ended session reads killed and 'the person is told' without qualification. The person's own quit (SIGHUP, SIGINT, prompt_input_exit, logout) is not told, and tmux 3.2 reads a pane ending; both are stated in later bullets, so 'and, unless the quit was theirs, the person is told' would make the lead exact.",
+   "by": "ao-shiftlead-review-td-2896",
+   "to": "protected-read",
+   "head": "e543e3bb6b38bc0a480b79f494b51375c04ac0f1",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2896",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T21:37:17Z",
+    "ended": "2026-12-12T21:38:20Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 406957,
+      "cache_write": 86527,
+      "input": 12,
+      "output": 4431,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4718
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T21:38:20Z"
   }
  ],
  "intent": null,
