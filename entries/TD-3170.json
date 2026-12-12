@@ -2,17 +2,18 @@
  "id": "TD-3170",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3170",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3170",
  "pr": 5973,
- "entered_at": "2026-12-12T19:54:09Z",
+ "entered_at": "2026-12-12T19:56:55Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "eb53d3f6fffeaa1fe55142e2d7504f262252e89a",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eb53d3f6fffeaa1fe55142e2d7504f262252e89a",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:54:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at eb53d3f6f. Two findings, one blocking. 1 (blocking). A read of the live copy still tells the home the person is looking, which the design, the history, the script's docstring and the pull request's body all say it does not. The script answers the /events socket in the browser, but lets every GET through, and each page with a top bar asks `GET /api/person/inbox?counts=1&watching=1` at its load (src/shiftlead/ui/static/app.js:2855, the `watching=1` at :2776 whenever `document.visibilityState === \"visible\"`; the Inbox page's own full read does the same). A headless Chromium page under the smoke venv's Playwright reads `visible` (measured). The UI hands that to the home (src/shiftlead/ui/app.py:7134 to `inbox \u2026 watching=True`), which sets `_notify_watched_at` (src/sessionorc/agent_notify.py:375); for two minutes after it a note that falls due is marked notified and never told on Telegram or push (agent_notify.py:291-297). So a run on the live copy, eleven loads of each page over some minutes, drops every note that falls due in the run and the two minutes after it, which is what docs/history/TD-3170.md says the socket was closed off to prevent, and TD-3171 runs it on the live copy. The browser test's /sound page dials /events and posts, and asks nothing with `watching`, so it passes with the fault. Wanted: the script keeps `watching` from reaching the server (drop the parameter in the route handler, or have the page read as hidden), a test that a page's GET with `watching=1` never arrives so, and the design's sentence in \u00a74.5 *How it is checked* naming it beside the event stream. 2 (not blocking, carried from the review stage). The script probes at most forty press areas of one class on a page and says nothing of those it skipped; design \u00a74.5 *How it is checked* names no cap. The rest reads right: both briefs match the script and \u00a74.9b (the widths, the venv's path, what is fixed and what is filed), the smoke's reading and its last line match \u00a76, the *designed, not built* marks are gone, no control and no page changes, and the fixtures and their tests hold.",
+   "by": "ao-shiftlead-protected-read-td-3170",
+   "to": "build",
+   "head": "eb53d3f6fffeaa1fe55142e2d7504f262252e89a",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3170",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:54:28Z",
+    "ended": "2026-12-12T19:56:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 762436,
+      "cache_write": 96715,
+      "input": 18,
+      "output": 4613,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3557
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:56:55Z"
   }
  ],
  "intent": null,
