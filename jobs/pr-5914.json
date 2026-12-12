@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5914",
+ "holder": null,
  "branch": "td3146-tests-audit-timing",
  "pr": 5914,
- "entered_at": "2026-12-12T16:39:24Z",
+ "entered_at": "2026-12-12T16:41:42Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "eb35ef8686415d783ae80734b019475bbeb55593",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eb35ef8686415d783ae80734b019475bbeb55593",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "eb35ef8686415d783ae80734b019475bbeb55593",
    "at": "2026-12-12T16:39:24Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at eb35ef8686415d783ae80734b019475bbeb55593; ledger files only (TD-3146, TD-3148), no held path, design, control or UI file touched. Checked against the code at that head: tests/test_ui_events_readings.py 24-25, 68, 75-76 and 81 are what TD-3146's findings say; fanout.py imports HEADS_EVERY by name from org (line 35) and _flush sleeps on it (line 364), so the Fix's patch target is the right one; #5910 and #5895 added the tests. TD-3148: line 87 is the two-second assertion, and _committed's message prints the bound, not the time waited, so the Why's account of what dropping it gives up holds. The test files and fanout.py/org.py are unchanged between this head and origin/main. Precheck status on the head is green. Not re-run by me: the timings and the mutant runs, which the review stage measured on a clone; the Fix's last variant (wait on the first message) was timed by the job alone, and the entry's Done when holds the builder to it. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-5914",
+   "to": "merge",
+   "head": "eb35ef8686415d783ae80734b019475bbeb55593",
+   "at": "2026-12-12T16:41:42Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "eb35ef8686415d783ae80734b019475bbeb55593",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
