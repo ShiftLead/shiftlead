@@ -1,16 +1,15 @@
 # ADR 2026-12-12: T3 Code and FirstMate — how much of shiftlead they now cover, and what is left
 
-Status: survey (2026-12-12, at Paul's request). **Nothing here changes what shiftlead does.** It says what
-each tool is, whether shiftlead is still different from it, and what is worth borrowing. Two questions at the
-end are Paul's.
+Status: survey, answered (2026-12-12, at Paul's request). It says what each tool is, whether shiftlead is still
+different from it, and what is worth borrowing. Paul's answers are under *Decided*.
 
 ## The answer
 
-**shiftlead is still different, but by less than its design says.**
+**shiftlead is still different, but by less than its design said.**
 
 - **T3 Code** covers the *desk*: many vendors' agents, on several of the person's machines, in one view, from a
   phone, on their own subscriptions. It does that part more broadly than shiftlead, and with about 98k stars.
-  §4.5c says nobody sells *"one neutral view across tools … on machines you own"*. T3 Code now gives that away.
+  §4.5c said, until this survey, that nobody sells *"one neutral view across tools … on machines you own"*. T3 Code now gives that away.
 - **FirstMate** covers the *crew*: one agent that hands out work, watches it, and brings back pull requests, with
   the mechanics in scripts. It is the nearest thing yet to shiftlead's unattended side.
 - **FirstMate can already run its crew as T3 Code threads** (experimental). The pair is closer to shiftlead than
@@ -100,7 +99,7 @@ Three things in that table correct what is easy to assume:
 
 ## What to learn
 
-For discussion. None is filed.
+Lessons 1 and 2 are taken (*Decided*); 3 to 5 are notes.
 
 1. **A Codex adapter.** Both tools treat Codex as a first-class agent and shiftlead has none. This is the widest
    gap in the neutrality claim. T3 Code shows a structured source, Codex's app-server; FirstMate shows the
@@ -133,8 +132,12 @@ open issues include repeated lock and watcher faults, which is what supervision 
 - **The lead can close.** T3 Code's Workflows already has stages, triggers and a *Needs you* list. Nobody has
   shipped grants or an enforced independent review on top of it, as far as was found, but the parts are there.
 
-**For Paul:** (1) Should §4.5c lead with the organisation and stop calling neutrality the moat? (2) Which of the
-five lessons, if any, become entries? The recommendation is yes to the first, and lessons 1 and 2 from the second.
+## Decided (Paul, 2026-12-12)
+
+- **§4.5c leads with the organisation**, and neutrality is what it stands on rather than the moat: **yes**.
+- **Lesson 1, a Codex adapter: yes**, filed as TD-3159. *"We definitely need a codex adapter and I have a plan (in
+  my head) to do that later"*, so it waits for that plan.
+- **Lesson 2, the diff: yes** in principle; its shape is being agreed with Paul before it is filed.
 
 ## What was checked
 
@@ -156,4 +159,4 @@ a search found nothing, not that it was proved.
 
 ## What this ADR does not do
 
-It files nothing and leaves §4.5c as it is. The §3 table gains two rows, and its opening sentence is corrected.
+It designs nothing. The §3 table gains two rows and a corrected opening sentence, and §4.5c is reworded as decided.
