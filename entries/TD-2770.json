@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2770",
+ "holder": null,
  "branch": "build-td-2770",
  "pr": 5969,
  "entered_at": "2026-12-12T19:04:51Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "eb0553f4a5887e5e2fb503fb751ec4e40117353a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eb0553f4a5887e5e2fb503fb751ec4e40117353a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:04:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at eb0553f4a: ship. The held paths (src/sessionorc/teamstore.py, agent_settings.py) change little: login_rows gains each login's version and host, cannot_run and absent are split into unoffered and not_installed with the same behaviour, and _logins_elsewhere reads what other hosts hold; sessionorc imports nothing of shiftlead. Clear pin goes by the Tools page's own settings road to login_set, person-only, at the version read, on the login's host; a stale version is refused (test_node_login_walk crosses a real link). cure.py's endings match the entry's Done when and \u00a74.9d; the \u00a74.5a row reads built, the history carries the dated lines, the help text is in help.py, and the four screenshots show what the UI check says. Precheck green on this head. Two nits, neither blocking, both the review stage's and both confirmed in the code: (1) templates/cure.html prints a node's sign-in as 'ao login shell <bare name>', which logins.resolve refuses where two tools share the name, while cure.words prints the full key; (2) help.py lists clear-pin under the Help page's Tools screen though a Team page screen exists and the press is on the Team and Built-in seats pages.",
+   "by": "ao-shiftlead-protected-read-td-2770",
+   "to": "merge",
+   "head": "eb0553f4a5887e5e2fb503fb751ec4e40117353a",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2770",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:05:22Z",
+    "ended": "2026-12-12T19:08:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 848946,
+      "cache_write": 100853,
+      "input": 20,
+      "output": 6814,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5702
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:08:10Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2770": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "eb0553f4a5887e5e2fb503fb751ec4e40117353a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
