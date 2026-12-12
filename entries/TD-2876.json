@@ -2,17 +2,18 @@
  "id": "TD-2876",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2876",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2876",
  "pr": 5967,
- "entered_at": "2026-12-12T19:32:29Z",
+ "entered_at": "2026-12-12T19:34:45Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "caa6ac4bb3982c672338d59c208edd8f51b73485",
+   "head": "09778a5802ce7fe58496f7232eb904b502efd826",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:32:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 09778a580. The claims about who sets supervised and what the mark does on a stage, audit or job session check out against the code (create, _rules_reach, _prompt_causes, _movable, _restart_check, stage_seats). Docs and comments only; merges clean with main. One non-blocking finding: in docs/design/6-policies.md, A restart is not a start, \"A restart re-creates a session the person or `ao team start` already chose to run, or fills a seat whose record the home wrote\" leaves out the stage, audit and job sessions the home itself started, which the paragraph above says a login move and a person's Restart replay.",
+   "by": "ao-shiftlead-review-td-2876",
+   "to": "protected-read",
+   "head": "09778a5802ce7fe58496f7232eb904b502efd826",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2876",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:32:53Z",
+    "ended": "2026-12-12T19:34:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 521589,
+      "cache_write": 97701,
+      "input": 14,
+      "output": 5636,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5515
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 56,
+      "output": 23499,
+      "cache_read": 2594629,
+      "cache_write": 215411,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6157
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:34:45Z"
   }
  ],
  "intent": null,
