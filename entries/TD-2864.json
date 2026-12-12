@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2864",
+ "holder": null,
  "branch": "build-td-2864",
  "pr": 5928,
  "entered_at": "2026-12-12T06:50:31Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "15948fc89b89b67b7955b9c5c01b0ec3d24d7299",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "15948fc89b89b67b7955b9c5c01b0ec3d24d7299",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,35 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T06:50:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5928 at 15948fc89b89. Comments and docstrings only, no behaviour change, so no design or \u00a74.5a change is owed. All three citations now name passages that exist in the section named: \u00a74.4 'The same pass records a design's Go' (4.4-host-agent.md:446) and \u00a74.9a 'Early is decided from the record, not from the clock alone' (4.9a-winding-down.md:751, which is the passage that states the restarts entry's done/left that _reported and the test build). Neither old name remains under src/, tests/ or docs/design. The held path touched is src/sessionorc/ (two comment edits); no import changes. Ledger entry archived in the helper's shape. Precheck green on this head.",
+   "by": "ao-shiftlead-protected-read-td-2864",
+   "to": "merge",
+   "head": "15948fc89b89b67b7955b9c5c01b0ec3d24d7299",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2864",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T07:14:17Z",
+    "ended": "2026-12-12T07:15:02Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T07:15:02Z"
   }
  ],
  "intent": null,
@@ -101,5 +135,10 @@
   "ao-shiftlead-protected-read-td-2864": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "15948fc89b89b67b7955b9c5c01b0ec3d24d7299",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
