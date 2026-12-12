@@ -729,7 +729,7 @@ def focus_session_card(profile, adapter_id, tmux, started, last, mode, stops, lo
         <dt>last output</dt><dd>{last}</dd>
         <dt>mode</dt><dd>{mode}</dd>
         <dt>stops</dt><dd><span class="badge" title="click to set or change it, empty to clear">{stops}</span></dd>
-        <dt>run log</dt><dd><a href="#">{log}</a></dd>
+        <dt>run log</dt><dd class="mono" style="font-size: 12px;">{log}</dd>
         {recent_row}
         {links_row}
         <dt>rounds</dt><dd class="mono" style="font-size: 12px;" title="the session's round log (ao log), display only (design §4.8, TD-175)">20:14 round 41: two claims re-checked · 20:02 round 40: #811 in review</dd>
@@ -823,8 +823,7 @@ def focus():
         <div><span style="color: #065f46;">M</span> scripts/recover_stuck_notices.py</div>
         <div><span style="color: #065f46;">M</span> tests/test_scripts/test_recover_stuck_notices.py</div>
         <div><span style="color: #1f5fa8;">A</span> docs/claude-memory/project_td301.md</div>
-      </div>
-      <div style="display: flex; gap: 6px; margin-top: 10px;"><span class="btn" style="height: 24px; font-size: 12px;">diff</span><span class="btn" style="height: 24px; font-size: 12px;">log</span><span class="btn" style="height: 24px; font-size: 12px;">PRs</span></div>''')}
+      </div>''')}
     <div class="card" style="padding: 12px;">
       <div class="side-h"><span class="chev">▾</span><span>Reports</span><span style="flex-grow: 1;"></span><span class="meta">1/3 done · 2 filed</span></div>
       <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; margin-top: 8px;">
@@ -837,7 +836,7 @@ def focus():
       <div class="note" style="margin-top: 8px;">Both channels, as the session declared them or the agent derived them from the branch and its PRs (dashed). <b>Drop</b> records the person's decision as a declaration, so the next tick cannot put the claim back.</div>
     </div>
     {side_card("Ready to close", '<span class="btn sm" style="opacity: .5;">Close</span>', "", open_=False)}
-    {focus_session_card("claude-code · grind (pro) · sonnet", "1c8e0b2f…f42a", "ao-samscrape-tdgrind-1", "2026-09-04 20:02 MDT · 3h 14m", "14 s ago", "unattended", "stops 06:00", "tdgrind-1-20260904.log · 1.2 MB", "none", "under orc-1 ×", open_=True, files=(("scripts/recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/scripts/recover_stuck_notices.py", "20:11", True), ("tests/test_scripts/test_recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/tests/test_scripts/test_recover_stuck_notices.py", "20:09", True), ("docs/technical_debt.md", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/docs/technical_debt.md", "19:52", False)), links=(("eyecantell/samscrape#811", "https://github.com/eyecantell/samscrape/pull/811", "20:03"), ("github.com/eyecantell/samscrape/actions/runs/38071…/job/114281…", "https://github.com/eyecantell/samscrape/actions/runs/38071122904/job/114281004412", "20:05"), ("docs.pytest.org/en/stable/how-to/capture-warnings.html", "https://docs.pytest.org/en/stable/how-to/capture-warnings.html", "19:48")))}
+    {focus_session_card("claude-code · grind (pro) · sonnet", "1c8e0b2f…f42a", "ao-samscrape-tdgrind-1", "2026-09-04 20:02 MDT · 3h 14m", "14 s ago", "unattended", "stops 06:00", "tdgrind-1-20260904.log", "none", "under orc-1 ×", open_=True, files=(("scripts/recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/scripts/recover_stuck_notices.py", "20:11", True), ("tests/test_scripts/test_recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/tests/test_scripts/test_recover_stuck_notices.py", "20:09", True), ("docs/technical_debt.md", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/docs/technical_debt.md", "19:52", False)), links=(("eyecantell/samscrape#811", "https://github.com/eyecantell/samscrape/pull/811", "20:03"), ("github.com/eyecantell/samscrape/actions/runs/38071…/job/114281…", "https://github.com/eyecantell/samscrape/actions/runs/38071122904/job/114281004412", "20:05"), ("docs.pytest.org/en/stable/how-to/capture-warnings.html", "https://docs.pytest.org/en/stable/how-to/capture-warnings.html", "19:48")))}
   </div>
 </div>
 </div>
