@@ -1287,6 +1287,84 @@ def test_a_switched_home_leaves_its_accounts_usage_cards_to_the_tools_page(
     assert real(seen[0]) is None  # the agent's own read: not switched
 
 
+@pytest.fixture
+def switched_home(client, subprocess_agent, monkeypatch, tmp_path):
+    """The module's agent on a switched home with no `profiles.yml`, the `tools` read made afresh: `switch(logins,
+    settings)` writes both files. Put back after, and read again, the agent being shared (TD-2246)."""
+    from sessionorc import logins
+
+    home = subprocess_agent.home
+    files = {n: (home / n).read_text() if (home / n).exists() else None for n in ("settings.yml", "logins.yml")}
+    assert not (home / "profiles.yml").exists()
+
+    def switch(rows: dict[str, str | None], settings: str) -> str:
+        data = logins.empty()
+        for name, account in rows.items():
+            folder = tmp_path / name
+            folder.mkdir()
+            (folder / ".credentials.json").write_text('{"claudeAiOauth": {"accessToken": "x"}}')
+            logins.add(data, "claude-code", folder, name, account)
+        logins.save(data, "test", home)
+        (home / "settings.yml").write_text(settings)
+        got = client.post("/api/tools/check")
+        assert got.status_code == 200, got.text
+        return client.get("/settings").text
+
+    try:
+        yield switch
+    finally:
+        for n, was in files.items():
+            (home / n).write_text(was) if was is not None else (home / n).unlink(missing_ok=True)
+        assert client.post("/api/tools/check").status_code == 200
+
+
+def _usage_keys(page: str) -> list[str]:
+    return re.findall(r'data-section="usage" data-account="([^"]+)"', page)
+
+
+def test_a_switched_home_s_usage_cards_are_the_gate_s_accounts_never_the_placeholder_s(
+    client, subprocess_agent, switched_home
+):
+    """§4.5 screen 16 *What moves* (TD-3163), with the real `tools` read and `tools_accounts`: with no `profiles.yml`
+    and the login `claude-code:default` on `claude-code:paul`, no card is keyed from the placeholder `default` and
+    none is the Tools page's `claude-code:paul`; a reserve left under a key no login is on keeps its card, to be
+    cleared. Before the switch the placeholder's card is drawn."""
+    from sessionorc.client import call_sync
+
+    assert "claude-code:default" in _usage_keys(client.get("/settings").text)  # not switched: as before
+    page = switched_home(
+        {"paul": None, "default": "paul"}, "usage_gate:\n  claude-code:paul: {week: 20}\n  claude-code:grind: {week: 5}\n"
+    )
+    assert setmod.tools_accounts(call_sync("tools")) == {"claude-code:paul"}
+    assert "claude-code:default" not in call_sync("gate")["accounts"]
+    assert _usage_keys(page) == ["claude-code:grind"]
+    assert 'name="week" value="5"' in page
+
+
+def test_a_switched_home_with_every_account_on_the_tools_page_draws_no_usage_section(client, switched_home):
+    """TD-3163: with no login named `default` the `gate` reply lists the placeholder's account; knowing nothing of it
+    but the name, the page draws no card for it, so the section goes (§4.5 screen 16 *What moves*)."""
+    from sessionorc.client import call_sync
+
+    page = switched_home({"paul": None}, "usage_gate:\n  claude-code:paul: {week: 20}\n")
+    assert "claude-code:default" in call_sync("gate")["accounts"]
+    assert _usage_keys(page) == [] and 'id="sec-usage"' not in page
+
+
+@pytest.mark.unit
+def test_the_placeholder_s_account_keeps_its_card_once_anything_is_known_of_it():
+    """`switched_accounts` (TD-3163): a reserve, a reading, a node, a record with no profile, or a login of the name
+    keeps the card of `claude-code:default`; an account the Tools page draws is left out whatever it holds."""
+    key, bare = "claude-code:default", {"profiles": ["default"], "billing": "subscription", "reserves": {}}
+    read = {"switched": True, "tools": [{"logins": [{"name": "paul"}]}]}
+    assert setmod.switched_accounts({key: bare}, read, set()) == {}
+    for known in ({"reserves": {"week": 5}}, {"fetched": "x"}, {"nodes": ["n"]}, {"profiles": ["", "default"]}):
+        assert list(setmod.switched_accounts({key: bare | known}, read, set())) == [key], known
+        assert setmod.switched_accounts({key: bare | known}, read, {key}) == {}
+    named = {"switched": True, "tools": [{"logins": [{"name": "default"}]}]}  # signed out, its account is its own
+    assert list(setmod.switched_accounts({key: bare}, named, set())) == [key]
+
+
 def test_teams_opens_the_first_tab_and_an_undefined_team_is_no_page(client, subprocess_agent, monkeypatch):
     """§4.9d *The page* (TD-2059): the tabs run by repo then name, and `/teams` opens the first."""
     from types import SimpleNamespace
