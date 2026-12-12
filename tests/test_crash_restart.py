@@ -209,9 +209,9 @@ async def test_a_teams_reserve_priority_holds_its_crashed_member_where_a_plain_o
 
 
 async def test_a_replays_entry_carries_what_the_run_it_replaced_reported(agent, tmp_path):
-    """TD-249 slice 1, design §4.9a *early from the record*, §6 rule 1: `done: [{ref, pr}]` since the
-    record's `created` and `left: [ref]`, its declared claims not closed — on a failed replay too,
-    and on the new record, which keeps none of the old one's `progress`."""
+    """TD-249 slice 1, design §4.9a *Early is decided from the record, not from the clock alone*, §6 rule 1:
+    `done: [{ref, pr}]` since the record's `created` and `left: [ref]`, its declared claims not closed — on a
+    failed replay too, and on the new record, which keeps none of the old one's `progress`."""
     await park_ticks(agent)
     now = datetime.now(UTC)
     async with LocalClient() as person:

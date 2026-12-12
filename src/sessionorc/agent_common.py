@@ -1323,10 +1323,10 @@ def _recent(at: Any, now: datetime, window: timedelta) -> bool:
 
 def _reported(s: Session, now: datetime) -> dict[str, Any]:
     """What a run reported, for the `restarts` entry of the replay that replaces it (design §4.9a
-    *early from the record*, §6 rule 1; TD-249): `done`, the `{ref, pr}` of each `progress` entry
-    reported `done` since the record's `created`, and `left`, the references it declared a claim on
-    and neither finished nor dropped. A derived claim is the tick's reading, not the run's word; a
-    derived `done` is a merged pull request, and is work done whoever read it.
+    *Early is decided from the record, not from the clock alone*, §6 rule 1; TD-249): `done`, the `{ref, pr}`
+    of each `progress` entry reported `done` since the record's `created`, and `left`, the references it
+    declared a claim on and neither finished nor dropped. A derived claim is the tick's reading, not the
+    run's word; a derived `done` is a merged pull request, and is work done whoever read it.
 
     **A run's `done` holds its slices** (§4.9a *A slice is work done*, TD-325): each item of a
     claim's `slices` written since `created` is in `done` as `{ref, pr, slice: true}`, declared or
