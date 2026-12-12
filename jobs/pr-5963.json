@@ -5,16 +5,17 @@
  "object": "5963",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-5963",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261212T175949Z",
  "pr": 5963,
- "entered_at": "2026-12-12T18:23:12Z",
+ "entered_at": "2026-12-12T18:38:41Z",
  "counts": {
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 1,
+  "build:work-pushed": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -33,6 +34,15 @@
    "to": "build",
    "head": "b7f34b13716df1dfb27785b1fb60b143c332a869",
    "at": "2026-12-12T18:23:12Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "fixed the fact-check finding: \u00a76 rule 7's context bound is a standing manager's only; pushed b808d661f, precheck green",
+   "by": "ao-shiftlead-job-pr-5963",
+   "to": "fact-check",
+   "head": "b808d661f97f16e0f5755255e3cbb49053919c7e",
+   "at": "2026-12-12T18:38:41Z"
   }
  ],
  "closed_at": null,
