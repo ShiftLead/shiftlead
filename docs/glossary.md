@@ -305,7 +305,8 @@ not mix:
   `unreachable`, `scheduled` (design §2). — *proposed*.
 - **killed (an ending)** — of a session: its process was ended by a signal nobody in shiftlead sent (the kernel's OOM
   killer, a stray `kill`), read from tmux's dead pane; the record is `exited` and its ending says *killed*. The
-  person is told once per incident, with the sessions whose tmux session vanished (*pane gone*). *Not:* a state, nor a Kill press, which reads
+  person is told once per incident, with the sessions whose tmux session vanished (*pane gone*), but not of their own
+  quit (a hangup, an interrupt, or the tool's own exit at the composer). *Not:* a state, nor a Kill press, which reads
   *killed by you* (design §4.2 *A session the machine ended*, TD-2641). — *proposed* 2026-12-03.
 - **unattended / interactive** — whether policies (usage gate, stall; the run window once built) may act on a
   session. An interactive session is never acted on by another session (invariant 5). —
