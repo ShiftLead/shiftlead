@@ -657,6 +657,9 @@ def teams(
                 )
             )
             continue
+        if row.get("unread"):  # the move writes no flow: the pass reads the repo's settings itself (§4.9c, TD-3160)
+            plan.note = f"not checked: {str(row['unread']).removeprefix('unknown: ')}"
+            row = {**row, "unread": None}
         # a login the home lacks is its own blocker above, so the models are read of the logins it would have
         known = plan.logins if on_node else [lk for lk in plan.logins if lk in rows]
         why = team_show.cannot_pick(name, row, {"host": host, "logins": known}, None if on_node else rows, here)

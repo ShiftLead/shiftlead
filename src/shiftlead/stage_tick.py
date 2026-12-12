@@ -59,6 +59,7 @@ from shiftlead.stage_fetch import (
     ledger_read,
     protected_at,
     pushed_branches,
+    repo_flows_at,
     rows_of,
     sessions_read,
     team_flow,
@@ -101,9 +102,17 @@ def flow_file(root: Path | str, name: str) -> tuple[Path, str, Path | None] | No
     return None
 
 
-def flow_now(root: Path | str, name: Any) -> tuple[str | None, tuple[str, ...]]:
+def flow_now(
+    root: Path | str, name: Any, *, ref: str | None = None, team: str = "", node: str | None = None
+) -> tuple[str | None, tuple[str, ...]]:
     """`repo_pass`'s `flows` value for a team whose flow is `name`: its text as read now and its check's problems.
-    A flow not found, or unreadable, is `(None, why)`, so the team runs its last good copy."""
+    A flow not found, or unreadable, is `(None, why)`, so the team runs its last good copy.
+
+    With `ref`, origin's default branch, a built-in is the flow as the repo's `.shiftlead.yml` there sets its audits
+    (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160), and `stage_pass.UNREAD` where git could
+    not read that file. Without one it is the flow as defined, for a caller that reads only stages or `prompts:`, which
+    no repo sets. `node` is the host of `team` where that is not the home: an audit with `coverage:` is then a problem
+    of a flow of any place, since the home measures on its own host."""
     if not isinstance(name, str) or not name.strip():
         return None, ("the team names no flow",)
     got = flow_file(root, name)
@@ -116,8 +125,23 @@ def flow_now(root: Path | str, name: Any) -> tuple[str | None, tuple[str, ...]]:
         return None, (f"flow {name} could not be read ({type(e).__name__})",)
     if not flow3.is_format3(text):
         return None, (f"flow {name} ({file.parent}) is not a format-3 flow",)
-    checked = flow3.check_text(text, place=place, flow_dir=file.parent, repo_root=repo)
-    return text, tuple(checked.problems)
+    if place == "package" and ref is not None:
+        settings = repo_flows_at(root, ref)
+        if settings is None:
+            return stage_pass.UNREAD
+        laid = flow3.lay(name, text, settings)
+        text, doc, problems = laid.text, laid.doc, laid.problems
+    else:
+        problems = flow3.check_text(text, place=place, flow_dir=file.parent, repo_root=repo).problems
+        doc = flow_doc_of(text)
+    measured = flow3.coverage_on_node(doc, team, node) if node else None
+    return text, (*problems, *([measured] if measured else ()))
+
+
+def _node_of(entry: Mapping[str, Any], local: str) -> str | None:
+    """The team's host where it is not the home (`local`), else None."""
+    host = str(entry.get("host") or local)
+    return host if host != local else None
 
 
 Flow = tuple[str | None, tuple[str, ...]]  # a team's flow as `flow_now` reads it: its text and its check's problems
@@ -160,21 +184,23 @@ def second_look(
     store: StageStore | None = None,
     copy: str | None | object = ANY,
     settings: Callable[[], Mapping[str, Any] | None] | None = None,
+    node: str | None = None,
 ) -> Callable[[str | None], str | None]:
     """The readings an offer's second look takes again, under the repo's lock, once its session is created (§4.9c act
     5, TD-2587): what moved of them since the pass read them, or None. Every offer reads the team's flow pick (its
-    `flow` in `settings.yml`, `pick` as the pass read it) and the flow as read now (`flow_now`, `flow` as the pass read
-    it); with `store`, the team's copy of its flow, against `copy` (a job's and an audit's: the copy their flow was read
-    from, `_docs`); that the team is started (`host`, asked again), so a Stop during the create is read for an entry, a
-    job and an audit alike; and given an entry `tid`, that the entry stands open under that id in the ledger at `ref` as
-    the checkout now holds it."""
+    `flow` in `settings.yml`, `pick` as the pass read it) and the flow as read now (`flow_now` at `ref`, for a team on
+    `node` where that is given, `flow` as the pass read it: a reading of the repo's settings that has turned unread
+    differs, so the offer is the next pass's); with `store`, the team's copy of its flow, against `copy` (a job's and an
+    audit's: the copy their flow was read from, `_docs`); that the team is started (`host`, asked again), so a Stop
+    during the create is read for an entry, a job and an audit alike; and given an entry `tid`, that the entry stands
+    open under that id in the ledger at `ref` as the checkout now holds it."""
 
     def look(tid: str | None = None) -> str | None:
         teams = ((settings or settings_mod.read)() or {}).get("teams")
         entry = teams.get(team) if isinstance(teams, Mapping) else None
         if not isinstance(entry, Mapping) or entry.get("flow") != pick:
             return f"team {team}'s flow pick moved"
-        if flow_now(root, pick) != flow:
+        if flow_now(root, pick, ref=ref, team=team, node=node) != flow:
             return f"team {team}'s flow {pick} moved"
         if store is not None and copy is not ANY and store.flow(team) != copy:
             return f"team {team}'s copy of its flow moved"
@@ -296,7 +322,10 @@ def run(
         log.exception("the stage pass of %s could not read the repo", root)
         return None
     sessions = sessions_read(graph, snapshotted)
-    flows = {team: flow_now(root, entry.get("flow")) for team, entry in teams.items()}
+    flows = {
+        team: flow_now(root, entry.get("flow"), ref=ref, team=team, node=_node_of(entry, local))
+        for team, entry in teams.items()
+    }
 
     pushed: list[frozenset[str] | None] = []  # origin's branches, read once a pass and only when a record needs them
     by_name: dict[str, Mapping[str, Any] | None] = {}  # a switched record's old flow, read once a pass by its name
@@ -363,7 +392,11 @@ def run(
 
     def reach(team: str, doc: Mapping[str, Any]) -> Reach:
         entry = teams.get(team) or {}
-        look = second_look(root, team, entry.get("flow"), flows[team], call, ref) if team in flows else None
+        look = (
+            second_look(root, team, entry.get("flow"), flows[team], call, ref, node=_node_of(entry, local))
+            if team in flows
+            else None
+        )
         return _reach(call, root, entry, local, kept, team, org, doc, look, room_out)
 
     store = StageStore(root)
@@ -565,7 +598,9 @@ def _jobs(
         at = flow_file(root, str(e.get("flow") or ""))
         flows_at[t] = (at[1], at[0].parent) if at is not None else ("package", None)
     looks = {
-        t: second_look(root, t, e.get("flow"), flows[t], call, ref, store=store, copy=copies[t])
+        t: second_look(
+            root, t, e.get("flow"), flows[t], call, ref, store=store, copy=copies[t], node=_node_of(e, local)
+        )
         for t, e in teams.items()
         if t in copies
     }
@@ -745,8 +780,10 @@ def _audits(
         return stage_start.holder_of(got, made) if made else None
 
     looks = {
-        t: second_look(root, t, (teams.get(t) or {}).get("flow"), flows[t], call, ref, store=store, copy=copies[t])
-        for t in copies
+        t: second_look(
+            root, t, e.get("flow"), flows[t], call, ref, store=store, copy=copies[t], node=_node_of(e, local)
+        )
+        for t, e in ((t, teams.get(t) or {}) for t in copies)
     }
 
     def look(team: str) -> str | None:

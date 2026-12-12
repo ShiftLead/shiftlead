@@ -332,3 +332,129 @@ def test_a_flow_nested_past_the_parsers_depth_is_one_problem():
     got = flow3.check_text(deep)
     assert len(got.problems) == 1 and got.problems[0].startswith("the file is not valid YAML")
     assert flow3.is_format3(deep) is False
+
+
+# -- a repo's settings for a built-in flow's audits (§4.9c *A repo sets a built-in flow's audits without copying it*) --
+
+FIXES = {"paths": ["docs/**"], "to": "fact-check"}
+PIN = '[agent-cadence]\nsource = "https://github.com/ShiftLead/agent-cadence"\nref = "' + "a" * 40 + '"\n'
+COVERAGE = {"tools": [{"name": "py", "paths": ["src/**"], "run": "make cov", "format": "lcov"}]}
+
+
+def package(name: str = "design-wise") -> str:
+    return (flow3.PACKAGE_DIR / name / flow3.FILE).read_text(encoding="utf-8")
+
+
+def laid(flows, name: str = "design-wise") -> flow3.Laid:
+    return flow3.lay(name, package(name), flow3.repo_flows(yaml.safe_dump({"flows": flows})))
+
+
+def docs_audit(keys) -> dict:
+    return {"design-wise": {"audits": {"docs-audit": keys}}}
+
+
+@pytest.mark.parametrize("text", [None, "", "board: docs/b.md\n", "flows: {}\n", "flows: {build: {audits: {a: 1}}}\n"])
+def test_with_no_settings_a_builtin_is_the_packages_text_byte_for_byte(text):
+    got = flow3.lay("design-wise", package(), flow3.repo_flows(text))
+    assert got.text == package() and got.problems == []
+
+
+def test_a_setting_replaces_the_flows_key_whole_and_the_stages_stay():
+    got = laid(docs_audit({"coverage": COVERAGE, "fixes": FIXES, "touching": ["src/**"]}))
+    assert got.problems == []
+    doc, was = yaml.safe_load(got.text), yaml.safe_load(package())
+    assert doc == got.doc and list(doc)[-1] == flow3.REPO_SET
+    assert doc[flow3.REPO_SET] == {"docs-audit": ["touching", "coverage", "fixes"]}
+    assert doc["stages"] == was["stages"] and doc["audits"][1] == was["audits"][1]
+    audit = doc["audits"][0]
+    assert list(audit) == [*was["audits"][0], "coverage", "fixes"], (
+        "in place, or after the last key in AUDIT_KEYS' order"
+    )
+    assert (audit["touching"], audit["fixes"], audit["coverage"]) == (["src/**"], FIXES, COVERAGE)
+    turned = laid(docs_audit({"touching": ["src/**"], "fixes": FIXES, "coverage": COVERAGE}))
+    assert turned.text == got.text, "the same settings in another order are the same text"
+    assert flow3.check_text(got.text).problems == ["unknown key at the top: `repo-set`"], "a flow file may not carry it"
+
+
+def test_null_takes_the_flows_key_off():
+    got = laid(docs_audit({"touching": None}))
+    assert got.problems == [] and "touching" not in got.doc["audits"][0]
+    assert got.doc[flow3.REPO_SET] == {"docs-audit": ["touching"]}
+
+
+AT = ".shiftlead.yml: flows"
+DW = f"{AT}.design-wise"
+
+
+@pytest.mark.parametrize(
+    "flows, words",
+    [
+        ({"design-wise": {"audits": {"no-audit": {"touching": ["a"]}}}}, f"{DW}.audits.no-audit: the flow has no such"),
+        (docs_audit({"model": "opus"}), f"{DW}.audits.docs-audit.model: may not be set"),
+        ({"design-wise": {"stages": []}}, f"{DW}.stages: may not be set"),
+        (docs_audit({"coverage": None}), f"{DW}.audits.docs-audit.coverage: has nothing under it"),
+        (docs_audit(None), f"{DW}.audits.docs-audit: has nothing under it"),
+        (docs_audit(["touching"]), f"{DW}.audits.docs-audit: is a mapping"),
+        ({"design-wise": None}, f"{DW}: has nothing under it"),
+        ({"design-wise": "x"}, f"{DW}: is a mapping"),
+        ({"design-wise": {"audits": {}}}, f"{DW}.audits: has nothing under it"),
+        ({"design-wise": {"audits": [1]}}, f"{DW}.audits: is a mapping"),
+        (
+            {"design-wise": {"audits": {"docs-audit": {"touching": ["a"]}, "Docs audit": {"touching": ["b"]}}}},
+            f"{DW}.audits.",
+        ),
+        (docs_audit({"fixes": {**FIXES, "to": "gone"}}), f"{DW}: Docs audit: `fixes:` `to` names a review stage"),
+        (docs_audit({"touching": "src"}), f"{DW}: Docs audit: `touching:` is a list of globs"),
+    ],
+)
+def test_each_problem_of_one_flows_settings_is_named_by_its_path_and_is_that_flows_alone(flows, words):
+    got = laid(flows)
+    assert any(p.startswith(words) for p in got.problems), got.problems
+    assert got.text == package(), "no text that nobody could run is written"
+    assert laid(flows, "build-review").problems == []
+
+
+def test_one_audit_in_two_spellings_is_refused():
+    (why,) = laid(
+        {"design-wise": {"audits": {"docs-audit": {"fixes": FIXES}, "Docs audit": {"fixes": FIXES}}}}
+    ).problems
+    assert "written a second time" in why
+
+
+@pytest.mark.parametrize(
+    "text, words",
+    [
+        ("flows: 3\n", f"{AT}: is a mapping"),
+        ("flows:\n", f"{AT}: has nothing under it"),
+        ("flows: {mine: {audits: {a: {touching: [b]}}}}\n", f"{AT}.mine: no built-in flow has that name"),
+        ("flows: [\n", ".shiftlead.yml: the file is not valid YAML"),
+        ("- flows\n", ".shiftlead.yml: its top level is no mapping"),
+    ],
+)
+def test_a_problem_that_is_no_one_flows_is_every_builtins(text, words):
+    for name in flow3.BUILTIN:
+        (why,) = flow3.lay(name, package(name), flow3.repo_flows(text)).problems
+        assert why.startswith(words)
+
+
+def test_a_value_that_holds_itself_is_a_problem_and_never_a_crash():
+    text = "flows: {design-wise: {audits: {docs-audit: {fixes: &a {paths: [x], to: *a}}}}}\n"
+    assert flow3.lay("design-wise", package(), flow3.repo_flows(text)).problems
+
+
+def test_ao_flow_check_takes_a_builtins_name_and_reads_the_repos_settings_as_the_file_stands(tmp_path, capsys):
+    pin = tmp_path / "docs" / "cadence.toml"
+    pin.parent.mkdir()
+    pin.write_text(PIN)
+    file = tmp_path / ".shiftlead.yml"
+    file.write_text(yaml.safe_dump({"flows": docs_audit({"fixes": FIXES})}))
+    by_name = ["flow", "check", "design-wise", "--repo", str(tmp_path)]
+    assert cli.main(by_name) == 0
+    assert capsys.readouterr().out.rstrip().endswith("OK")
+    file.write_text(yaml.safe_dump({"flows": docs_audit({"fixes": None})}))
+    by_file = ["flow", "check", str(flow3.PACKAGE_DIR / "design-wise" / flow3.FILE), "--repo", str(tmp_path)]
+    for argv in (by_name, by_file):
+        assert cli.main(argv) == 1
+        assert f"PROBLEM: {DW}.audits.docs-audit.fixes: " in capsys.readouterr().out
+    assert cli.main(["flow", "check", "design-wise"]) == 0, "without --repo it is checked as defined"
+    assert cli.main(["flow", "check", "no-such-flow"]) == 1

@@ -632,6 +632,12 @@ def repo_facts(
     )
 
 
+# a team's flow as `repo_pass`'s `flows` holds it where git could not read what its repo sets of it: neither passing nor
+# failing, so the team runs its copy and nobody is told (§4.9c *Settings git could not read are neither none nor wrong*,
+# TD-3160). Any other flow with no text is one that fails, which the person is told of
+UNREAD: tuple[str | None, tuple[str, ...]] = (None, ("its repo's settings of it could not be read",))
+
+
 @dataclass
 class RepoState:
     """What one repo's passes keep from one to the next: each team's stranded sightings, the next pass's `before`, and
@@ -763,10 +769,12 @@ def repo_pass(
     carry: Carry | None = None,
 ) -> RepoPass:
     """One pass over a repo's teams. `flows` holds each team's flow as read now (None: unreadable) and its check's
-    problems; `facts` makes a team's `RepoFacts` from the flow it runs and the records (`repo_facts`, its reads bound);
+    problems, or `UNREAD`; `facts` makes a team's `RepoFacts` from the flow it runs and the records (`repo_facts`, its
+    reads bound);
     `reach` gives a team its `Reach` from the flow it runs, the last good copy while its flow fails. A team's flow copy
     is read before its pass, so the flow its records were written under is known before the copy is replaced. The
-    person is told of a failing flow once, until it passes again, and the closed records are swept once for the repo,
+    person is told of a failing flow once, until it passes again, a pass that could not read it in between changing
+    nothing of that, and the closed records are swept once for the repo,
     after its teams.
 
     The pass is two sweeps (§4.9 *The order a short room is shared in*, TD-2512): every team's open records (`which`
@@ -848,7 +856,14 @@ def _repo_team(
         return None
     flow = team_flow(current, problems, kept)
     failing = flow.problems if flow is not None else tuple(problems) or ("the flow could not be read",)
-    if failing:
+    if (current, tuple(problems)) == UNREAD:  # what was told stands as it was
+        log.warning(
+            "team %s's flow: %s this pass, so it %s",
+            team,
+            UNREAD[1][0],
+            "runs its copy" if flow is not None else "waits for the next, having no copy",
+        )
+    elif failing:
         if state.told.get(team) != failing:
             tell[team] = state.told[team] = failing
     else:

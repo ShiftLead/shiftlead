@@ -771,3 +771,17 @@ def test_a_repos_own_role_is_a_directory_its_brief_fills_the_template_and_only_p
     plain = repoconfig.resolve_role(cfg, "plain")
     assert plain.template is None and plain.defined is None
     assert plain.brief_text() == "the repo's words\n"
+
+
+@pytest.mark.parametrize(
+    "value", ["", " 3", " x", " [1]", " {}", " {nowhere: 1}", " {design-wise: {audits: {a: null}}}"]
+)
+def test_no_value_of_flows_stops_a_load(tmp_path, value):
+    """§4.9c *No value of `flows:` stops a launch* (TD-3160): it is judged with the flow it sets, never here."""
+    (tmp_path / ".shiftlead.yml").write_text(f"commands: {{test: t}}\nflows:{value}\n")
+    cfg = repoconfig.load(tmp_path)
+    assert cfg.flows_set and cfg.commands == {"test": "t"}
+    for bad in ("flows: [\n", "- flows\n"):
+        (tmp_path / ".shiftlead.yml").write_text(bad)
+        with pytest.raises(ValueError):
+            repoconfig.load(tmp_path)

@@ -253,31 +253,7 @@ def held(name: str, roots: Iterable[str | Path]) -> list[str]:
     return sorted({str(record.get("id") or "?") for _root, record in open_records(roots, name)})
 
 
-class _Dumper(yaml.SafeDumper):
-    """Writes a destination on one line, as the built-ins do."""
-
-
-class _Inline(dict):
-    pass
-
-
-_Dumper.add_representer(_Inline, lambda d, v: d.represent_mapping("tag:yaml.org,2002:map", v.items(), flow_style=True))
-
-
-def _inline(value: Any) -> Any:
-    return _Inline({k: _inline(v) for k, v in value.items()}) if isinstance(value, Mapping) else value
-
-
-def render(doc: Mapping[str, Any]) -> str:
-    """The `flow.yml` Save would write for the page's flow: top keys in the file's order, each destination inline."""
-    out: dict[str, Any] = {k: doc[k] for k in flow3.TOP_KEYS if k in doc}
-    out.update({k: v for k, v in doc.items() if k not in out})
-    for group in ("stages", "audits"):
-        if isinstance(out.get(group), list):
-            out[group] = [
-                {k: _inline(v) for k, v in row.items()} if isinstance(row, Mapping) else row for row in out[group]
-            ]
-    return yaml.dump(out, Dumper=_Dumper, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
+render = flow3.render  # the one writer of a flow's text, which a repo's settings laid over a built-in use too
 
 
 def checked(name: str, doc: Any, version: str | None = None) -> dict[str, Any]:

@@ -21,6 +21,7 @@ from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE
 from shiftlead import cure, flow3, flow_save, flowdefs, repoconfig, stage_audit, stage_audit_pass
 from shiftlead import org as orgmod
 from shiftlead.stage_acts import switch_case
+from shiftlead.stage_fetch import repo_flows_at
 from shiftlead.stage_read import flow_on
 from shiftlead.stagerecord import StageStore, StateError
 
@@ -32,14 +33,39 @@ def _root(repo: str, roots: Iterable[str | Path]) -> Path | None:
     return next((p for p in (Path(r).expanduser() for r in roots) if p.name == repo), None)
 
 
-def _flow_doc(team: str, name: str, store: StageStore | None, roots: Iterable[str | Path]) -> Any:
-    """The team's own copy on the state branch, else the flow of that name the org can see."""
+def _as_set(rows: Iterable[Mapping[str, Any]], repo: str, roots: Iterable[str | Path]) -> list[Mapping[str, Any]]:
+    """`rows` of flows with each built-in as `repo` sets its audits at origin's default branch (§4.9c *A repo sets a
+    built-in flow's audits without copying it*, TD-3160): its text, its document and its problems, a wrong setting's
+    among them. Where git could not read the settings a built-in is as it is defined, with `unread` saying so in the
+    pick's words. A repo with no checkout here has none to read, which its callers say."""
+    rows = list(rows)
+    root = _root(repo, roots)
+    if root is None or not any(r["place"] == "builtin" for r in rows):
+        return rows
+    ref = f"origin/{gitinfo.default_branch(root)}"
+    settings = repo_flows_at(root, ref)
+    out: list[Mapping[str, Any]] = []
+    for r in rows:
+        if r["place"] != "builtin":
+            out.append(r)
+        elif settings is None:
+            out.append({**r, "unread": f"unknown: {repo}'s {repoconfig.FILE} could not be read at {ref}"})
+        else:
+            laid = flow3.lay(str(r["name"]), r["text"], settings)
+            doc = r["doc"] if laid.problems else laid.doc
+            out.append({**r, "text": laid.text, "doc": doc, "problems": laid.problems, "info": laid.checked.info})
+    return out
+
+
+def _flow_doc(team: str, name: str, store: StageStore | None, roots: Iterable[str | Path], repo: str) -> Any:
+    """The team's own copy on the state branch, else the flow of that name the org can see, a built-in as the team's
+    `repo` sets it: as it is defined where those settings are wrong or could not be read."""
     if store is not None:
         text = store.flow(team)
         if text:
             return repoconfig.parse_yaml(text)
     row = next((r for r in flow_save.listing(roots)["flows"] if r["name"] == name), None)
-    return row["doc"] if row else None
+    return _as_set([row], repo, roots)[0]["doc"] if row else None
 
 
 def _maps(value: Any) -> list[Mapping[str, Any]]:
@@ -584,14 +610,14 @@ def call(
     flow_doc = None
     with store.reading() if store is not None else nullcontext():  # one tip for the page's reads (§4.9c)
         try:
-            flow_doc = _flow_doc(team, name, store, where)
+            flow_doc = _flow_doc(team, name, store, where, str(teams[team]["repo"]))
             if store is not None and entries:
                 records = list(store.entries().values())
         except UNREADABLE as e:
             unread = f"the state branch could not be read: {e}"
             if flow_doc is None:
                 try:
-                    flow_doc = _flow_doc(team, name, None, where)
+                    flow_doc = _flow_doc(team, name, None, where, str(teams[team]["repo"]))
                 except UNREADABLE as again:
                     unread = f"{unread}; the flow could not be read: {again}"
         rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
@@ -619,13 +645,28 @@ ENDED = "; its session is ended, and what it had not pushed is lost"
 
 
 def offered(repo: str, roots: Iterable[str | Path]) -> list[Mapping[str, Any]]:
-    """The format-3 flows a team of `repo` could be given: the package's, the org's, and its own repo's."""
-    rows = flow_save.listing(roots)["flows"]
-    return [r for r in rows if r["doc"] is not None and (r["place"] != "repo" or r.get("repo") == repo)]
+    """The format-3 flows a team of `repo` could be given: the package's, each as the repo sets its audits (`_as_set`),
+    the org's, and its own repo's."""
+    where = list(roots)
+    rows = flow_save.listing(where)["flows"]
+    mine = [r for r in rows if r["doc"] is not None and (r["place"] != "repo" or r.get("repo") == repo)]
+    return _as_set(mine, repo, where)
 
 
 def _offered(team: str, doc: Mapping[str, Any], roots: Iterable[str | Path]) -> list[Mapping[str, Any]]:
     return offered(str(doc["teams"][team]["repo"]), roots)
+
+
+def _unfit(team: str, row: Mapping[str, Any], node: str | None) -> str | None:
+    """What of the flow itself keeps `team` from it, whatever its logins: the repo's settings of a built-in not read, a
+    problem of the check, or a coverage audit for a team on `node`."""
+    if row.get("unread"):
+        return str(row["unread"])
+    if row["problems"]:
+        return f"cannot run here: {row['problems'][0]}"
+    if node is not None and (measured := flow3.coverage_on_node(row.get("doc"), team, node)):
+        return f"not followable: {measured}"
+    return None
 
 
 def cannot_pick(
@@ -640,12 +681,10 @@ def cannot_pick(
     host, None for a node whose logins are not read, so its models are not checked. For a team on a node, a repo flow is
     judged by `on_node` (§4.9c *An org flow or role is not usable by a team on a node*): which of the repo's flows the
     node's checkout holds, as the host agent read them there (`node_flow_paths`), or why they were not read."""
-    if row["problems"]:
-        return f"cannot run here: {row['problems'][0]}"
     node = str(entry.get("host") or here)
+    if unfit := _unfit(team, row, node if node != here else None):
+        return unfit
     if node != here:
-        if measured := flow3.coverage_on_node(row.get("doc"), team, node):
-            return f"not followable: {measured}"
         if row["place"] == "own":
             return f"not followable: an org flow, and {team} runs on {node} — define it in the repo"
         if row["place"] == "repo":
@@ -751,14 +790,20 @@ def _picked(
     on_node: OnNode = None,
 ) -> Mapping[str, Any]:
     """The flow row a switch to `flow` would run, refused (ValueError) where the team cannot run it; with `check`
-    False, only where there is no such flow, for a switch a restart finishes, which was checked when it was pressed."""
+    False, only where there is no such flow, for a switch a restart finishes, which was checked when it was pressed —
+    and a built-in whose settings by the repo are unread or have since gone wrong, which would be pushed without
+    them."""
     entry = doc["teams"][team]
     row = next((r for r in _offered(team, doc, where) if r["name"] == flow), None)
     if row is None:
         raise ValueError(f"there is no flow named {flow} that {team} could be given")
     if flow == entry.get("flow"):
         raise ValueError(f"{team} already runs {flow}")
-    why = cannot_pick(team, row, entry, rows, here, on_node) if check else None
+    if check:
+        why = cannot_pick(team, row, entry, rows, here, on_node)
+    else:
+        host = str(entry.get("host") or here)
+        why = _unfit(team, row, host if host != here else None) if row["place"] == "builtin" else None
     if why:
         raise ValueError(f"{team} cannot be switched to {flow}: {why}")
     return row
@@ -826,7 +871,7 @@ def switch_preview(
         raise StateError(f"{entry['repo']} is not a registered checkout here")
     store = StageStore(root)
     with store.reading():  # the copy and the records over one tip (§4.9c *The records are read once*)
-        old = _flow_doc(team, str(entry.get("flow") or ""), store, where)
+        old = _flow_doc(team, str(entry.get("flow") or ""), store, where, str(entry["repo"]))
         lines = switch_lines(store.entries().values(), team, row["doc"], old, live)
     keys = set(_keys(row["doc"], old))
     numbers = entry.get("at_once") if isinstance(entry.get("at_once"), Mapping) else {}
@@ -855,12 +900,13 @@ def switch_push(
     flow (ValueError) and where the branch is not written (`StateError`, a refused push `StateRefused`)."""
     where = [Path(r).expanduser() for r in roots]
     row = _picked(team, flow, doc, rows, here, where, check, on_node)
-    root = _root(str(doc["teams"][team]["repo"]), where)
+    repo = str(doc["teams"][team]["repo"])
+    root = _root(repo, where)
     if root is None:
-        raise StateError(f"{doc['teams'][team]['repo']} is not a registered checkout here")
+        raise StateError(f"{repo} is not a registered checkout here")
     store = StageStore(root)
     with store.locked():
-        old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where)
+        old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where, repo)
         if store.flow(team) != row["text"]:
             store.put_flow(team, row["text"])
     return _keys(row["doc"], old)
