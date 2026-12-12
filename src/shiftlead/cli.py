@@ -1072,12 +1072,13 @@ def cmd_tools(args: argparse.Namespace) -> int:
     TD-1973): the coding tools on this host, as the Tools page draws them — the read the host agent keeps, or
     (`check`, the page's **Check again**, a person's own act) read again. `--host`, at the home: a node's, from its
     last report (TD-2767)."""
+    host = getattr(args, "host", None)
     if getattr(args, "action", None) == "check":
-        if args.host and args.host != hosts.local_host().name:
+        if host and host != hosts.local_host().name:
             return fail(args, "ao tools check reads the host it is run on: run it in that host's own shell", 2)
         r = call_sync("tools_check")
     else:
-        r = call_sync("tools", **({"host": args.host} if args.host else {}))
+        r = call_sync("tools", **({"host": host} if host else {}))
     return emit(args, r, lambda: _tools_prose(r))
 
 
