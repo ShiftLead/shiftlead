@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2862",
+ "holder": null,
  "branch": "build-td-2862",
  "pr": 5927,
  "entered_at": "2026-12-12T06:41:32Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "33428851ab513802ad022548e48c82d20c285125",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "33428851ab513802ad022548e48c82d20c285125",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T06:41:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at 33428851a. The four src/sessionorc edits (the held paths) and every other change are comments, docstrings and one first-shape brief line; no behaviour moves, so no design change is owed, and the UI edits draw nothing new. Replayed the new test's check by refs: 61 stale cites at the merge base and at main, 0 at the head and 0 on the merge with main's tip; precheck green on the head. Three comment-only nits, none blocking. (1) tests/test_brief_replay.py now cites \u00a76 rule 7 for a record written before the layout slots, but rule 7 names only a file that cannot be read, a record with no prompt_from and a node's member; the layout-slot case is in no design text. (2) src/shiftlead/ui/cards.py:557 cites \u00a74.9c 'A claim's chip is its stage' for the chip's you from an open ask or steer naming the ref; that passage gives grey you only while the record waits on the person, and \u00a74.5a's TDs in motion row is what says 'or the work'. (3) The bare cites 'A review stage any seat may hold' (two changed here) and 'Switching' (41, untouched) pass the test only as names listed inside 'What this replaces'; they would read truer in the 'first shape's' form.",
+   "by": "ao-shiftlead-protected-read-td-2862",
+   "to": "merge",
+   "head": "33428851ab513802ad022548e48c82d20c285125",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2862",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T06:41:56Z",
+    "ended": "2026-12-12T06:44:34Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 503584,
+      "cache_write": 82851,
+      "input": 14,
+      "output": 5359,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.051
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T06:44:34Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2862": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "33428851ab513802ad022548e48c82d20c285125",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
