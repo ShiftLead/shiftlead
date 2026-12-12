@@ -3,9 +3,9 @@
 
 Stands up a host agent and the web UI from the checkout this file sits in, on an `SHIFTLEAD_HOME` of its
 own under a short path (a unix socket's path is capped at about 108 bytes), a tmux server of its own and
-a free port, with a fixture repo — a git checkout with a board and a ledger, on the home's repo roster —
-and fixture sessions under the `shell` adapter. It prints the URL, and on Ctrl+C, SIGTERM or SIGHUP stops
-both processes, kills its tmux server and removes the home it made.
+a free port, with a fixture repo — a git checkout with a board and a ledger, on the home's repo roster — and a
+second with a long name, and fixture sessions under the `shell` adapter, one of a long name. It prints the URL, and
+on Ctrl+C, SIGTERM or SIGHUP stops both processes, kills its tmux server and removes the home it made.
 
 It is never the live system: it refuses a home that is, or is under, `~/.shiftlead`, and never runs
 anything on the default tmux server: the agent is a child this script starts with a `Tmux` on a private
@@ -20,6 +20,8 @@ copies lie on disk*, *A session's scratch*); on disk, it at least takes no memor
     pdm run python scripts/look_home.py            # prints `look home: http://127.0.0.1:<port>/`
     pdm run python scripts/look_home.py --port 8799 --sessions 0
     pdm run python scripts/look_home.py --v2       # its ledger a v2 directory, docs/ledger/
+
+Its pages are read at every width by `scripts/page_widths.py <url>` (design §4.5 *Widths*).
 
 Run it with the worktree's own interpreter: the children import `src/` of this checkout first.
 """
@@ -46,6 +48,30 @@ LIVE_HOME = Path("~/.shiftlead").expanduser()
 # what this process takes on itself once the agent is up, to start the fixture sessions through it
 SCRATCH_ENV = ("SHIFTLEAD_HOME", "SHIFTLEAD_TMUX_SOCKET", "CLAUDE_CONFIG_DIR", "AGENT_CADENCE_REG_DIR")
 FIXTURE_SESSIONS = ("look-shell-1", "look-shell-2", "look-shell-3")
+# a repo and a session whose names outgrow a narrow window (design §4.5 *Widths*, TD-3170): the last fixture session,
+# started in that repo
+LONG_REPO = "a-fixture-repository-whose-name-outgrows-a-narrow-window"
+LONG_SESSION = "look-shell-whose-name-outgrows-a-narrow-window-too"
+LONG_LEDGER = """# Technical debt
+
+| ID | Summary | Priority | Status |
+|---|---|---|---|
+| TD-001 | A fixture entry whose title runs on for longer than any narrow window has room for on one line | Low | Open |
+
+## TD-001: A fixture entry whose title runs on for longer than any narrow window has room for on one line
+
+**Priority:** Low
+**Type:** debt
+**Added:** 2026-12-12
+**Owner:** grinder
+**Kind:** build
+**Status:** Open
+**Location:** docs/a/path/that/is/as/long/as/the/ones/this/repository/really/has/and_then_some_more.md
+
+**Why:** the pages have rows worth measuring.
+
+**Done when:** never.
+"""
 _LINE = "- [ ] {kind} {{today}} (session `look` on look) — **{head}** {rest}Context: TD-001. Due: {due}."
 BOARD = "\n".join(
     [
@@ -232,11 +258,19 @@ def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = Non
     lock = f"source: {source}\ncommit: {ref[:7]}\nfiles_commit: {ref}\n"
     (repo / "docs" / "cadence-sync.lock").write_text(lock, encoding="utf-8")
     shutil.copy2(tree / "scripts" / "check_cadence.py", repo / "scripts" / "check_cadence.py")
-    git = ["git", "-C", str(repo), "-c", "user.name=look", "-c", "user.email=look@localhost"]
-    subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
-    subprocess.run([*git, "add", "-A"], check=True)
-    subprocess.run([*git, "commit", "-q", "-m", "fixture"], check=True)
-    (home / "repos.txt").write_text(f"{repo}\n", encoding="utf-8")
+    # its twin with the long name: the same served repo, a ledger of one entry and an empty board
+    long = home / LONG_REPO
+    shutil.copytree(repo, long, ignore=shutil.ignore_patterns("user_attention", "ledger", "technical_debt.md"))
+    for rel, text in lb.split_board(BOARD.split("- [ ] act")[0].format(today=today), "").items():
+        (long / "docs" / "user_attention" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (long / "docs" / "user_attention" / rel).write_text(text, encoding="utf-8")
+    (long / "docs" / "technical_debt.md").write_text(LONG_LEDGER, encoding="utf-8")
+    for r in (repo, long):
+        git = ["git", "-C", str(r), "-c", "user.name=look", "-c", "user.email=look@localhost"]
+        subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "fixture"], check=True)
+    (home / "repos.txt").write_text(f"{repo}\n{long}\n", encoding="utf-8")
     # the sessions' scratch under the home, beside its `claude/`: the default `/tmp` would hold the home's
     # `claude/projects`, a transcript store the host agent refuses a `scratch_root` to hold (§4.6, TD-1945)
     (home / "hosts.yml").write_text(
@@ -413,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="the scratch SHIFTLEAD_HOME, which must not exist (default: under $SHIFTLEAD_SCRATCH, else /tmp)",
     )
-    ap.add_argument("--sessions", type=int, default=len(FIXTURE_SESSIONS), help="fixture shell sessions to start")
+    ap.add_argument("--sessions", type=int, default=len(FIXTURE_SESSIONS) + 1, help="fixture shell sessions to start")
     ap.add_argument("--v2", action="store_true", help="the fixture repo's ledger is a v2 directory, docs/ledger/")
     ap.add_argument(
         "--room-wait",
@@ -477,10 +511,11 @@ def main(argv: list[str] | None = None) -> int:
         sys.path.insert(0, str(SRC))
         from sessionorc.client import call_sync
 
-        for name in FIXTURE_SESSIONS[: max(0, args.sessions)]:
+        at = [(name, repo) for name in FIXTURE_SESSIONS] + [(LONG_SESSION, home / LONG_REPO)]
+        for name, where in at[: max(0, args.sessions)]:
             if stopping:
                 return 0
-            call_sync("create", name=name, dir=str(repo), adapter="shell")
+            call_sync("create", name=name, dir=str(where), adapter="shell")
         ui = subprocess.Popen(
             [
                 sys.executable,

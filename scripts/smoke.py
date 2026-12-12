@@ -33,6 +33,8 @@ entries read (§4.10).
 - Each page is loaded twice, the first printed *cold* and the second judged against §4.5 *Page loads*'
   budget (`BUDGET`, `WIRE_BUDGET`, `DOM_BUDGET`, TD-805): a page over it is told on the last line, naming
   the page and its longest `Server-Timing` step, and fails nothing (TD-881).
+- After a page's second load the browser half reads the document's width at each of `WIDTHS` (§4.5 *Widths*, TD-3170),
+  with no load of its own: one wider than its window is told on the last line, one line a page, and fails nothing.
 
 One log line per load (page, route, status, first byte, total, bytes on the wire, the browser half's DOM
 ready, the page's `Server-Timing` steps). Exit 0 when all pass, with *smoke passed* then each thing told,
@@ -107,6 +109,10 @@ BUDGET = {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/sett
 WIRE_BUDGET = 150 * 1024
 DOM_BUDGET = 1.0
 DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domContentLoadedEventEnd ?? null"
+# §4.5 *Widths* (TD-3170): each shape at a common width and at its narrowest, in px, and the height they are read at
+WIDTHS = (1440, 1101, 820, 721, 390, 360)
+WIDTHS_HIGH = 900
+DOC_WIDTH = "() => document.documentElement.scrollWidth"
 MISSING = object()  # no reading before the install of a route or read
 
 
@@ -281,6 +287,16 @@ def over_budget(got: dict[str, Any], dom: float | None = None) -> str | None:
     return f"{got['page']} over budget: {', '.join(over)}" + (
         f" — longest step {longest[0]} {longest[1]:.0f} ms" if longest else ""
     )
+
+
+def too_wide(row: dict[str, Any]) -> str | None:
+    """What the browser half's `widths` (`{window px: document px}`) says of a page wider than its window, each width it
+    is so at (§4.5 *Widths*), or None."""
+    got = row.get("widths")
+    if not isinstance(got, dict):
+        return None
+    at = [f"{w} px ({got[str(w)]} px)" for w in WIDTHS if isinstance(got.get(str(w)), int) and got[str(w)] > w]
+    return f"{row.get('page')} {row.get('route')} wider than the window at {', '.join(at)}" if at else None
 
 
 def reach_url(settings: Path | None = None) -> str | None:
@@ -730,6 +746,8 @@ def browser(
     lines, why, dom = [], None, {}
     rows = _rows(out)
     for r in rows:
+        if "widths" in r:  # its page's own row came before it
+            continue
         lines.append(f"browser {r.get('page')} {r.get('route')} · {'ok' if not r.get('error') else r['error']}")
         if r.get("error") and not r.get("slow") and why is None:
             why = f"{r.get('page')} {r.get('route')}: {r['error']}"
@@ -761,9 +779,10 @@ def browse(
 ) -> int:
     """`--browser`, under the smoke venv: each page loaded twice in headless Chromium, the second with the
     first's cache; one JSON line per page, its `error` an uncaught script error or a load that failed, its `dom`
-    each load's DOM ready in milliseconds (None when it was not read). A `load` that does not fire within `bound`
-    is retried once after `pause` where the page's retry is not in `retried` (spent by the HTTP half): `retry` is
-    the retry's seconds where it fired, and `slow` true where it did not (or the retry was spent).
+    each load's DOM ready in milliseconds (None when it was not read), and after it, where the page loaded, a line
+    of its `widths`, the document's at each of `WIDTHS`. A `load` that does not fire within `bound` is
+    retried once after `pause` where the page's retry is not in `retried` (spent by the HTTP half): `retry` is the
+    retry's seconds where it fired, and `slow` true where it did not (or the retry was spent).
 
     With `once` (`--once`, the reading before the install's browser half, TD-3096) each page is loaded once, cold,
     with no retry, its row's `load` the seconds from the navigation's start to its `load` event, or None where it did
@@ -819,6 +838,8 @@ def browse(
                 error, slow = f"script error: {errors[0].splitlines()[0]}", False
             row = {"page": page, "route": route, "error": error, "dom": dom, "slow": slow, "retry": retry}
             print(json.dumps(row), flush=True)
+            if not error:  # a row of its own, after the verdict's: no reading of it can cost the page's
+                print(json.dumps({"page": page, "route": route, "widths": _widths(pg)}), flush=True)
             pg.close()
     finally:
         try:
@@ -826,6 +847,19 @@ def browse(
         finally:
             pw.stop()
     return 0
+
+
+def _widths(pg: Any) -> dict[int, int]:
+    """The loaded page's document width at each of `WIDTHS`, set in turn with no load; what could not be read is left
+    out, since it fails nothing."""
+    got = {}
+    for w in WIDTHS:
+        try:
+            pg.set_viewport_size({"width": w, "height": WIDTHS_HIGH})
+            got[w] = int(pg.evaluate(DOC_WIDTH))
+        except Exception:  # told and never failed, so neither is not reading it
+            break
+    return got
 
 
 def _load_once(pg: Any, page: str, route: str, base: str, bound: float, errors: list[str]) -> dict[str, Any]:
@@ -968,6 +1002,7 @@ def smoke(
                 done = {r.get("route") for r in rows}
                 if left_out := [f"the browser half's {p}" for p, rt in PAGES if rt not in done]:
                     s.stop_unreached(left_out)
+            s.told += [w for r in rows if (w := too_wide(r))]
         else:
             s.told.append(SKIPPED)
             print(SKIPPED, flush=True)
