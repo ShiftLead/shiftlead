@@ -1678,7 +1678,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          **`pr:<repo>#<n>`** (`pr:shiftlead#5163`), `<repo>` the `root.name` a `board:` entry's `repo` is:
          a pull request's number is its repo's own and the `stuck` map is the home's, so two repos' #100 are
          two entries. Its `stuck` entry carries `repo` as a `board:` entry does, `pr`, the number, and, where
-         a stage record carries it, that record's `entry` and `stage`, which the row names. It is read one of
+         a stage record carries it, that record's `entry` and `stage`, which the row names, and `queued: true` where
+         it is read against the sessions it waits behind (*It waits for a place*, below). It is read one of
          two ways, by what carries it:
          - **A pull request a record carries** is read against that record, the first of: an open stage record
            whose `pr` is its number (§4.9c *The stage record*); the unheld-pull-requests seat's open job
@@ -1706,15 +1707,45 @@ block. A policy is agent code and needs no grant; a session doing the same work 
              pull request merged (§4.9c *A decision already standing is adopted*): no stage and no seat takes
              the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
              (`parts`);
-           - **it waits on nothing**: for a stage record, *<team> is not started* (`stopped`: the record's
-             team not started, a Stop included), *<team> cannot run <flow>: …* (`cannot_run`, the team page's
-             own words, §4.9d *A team that cannot run says why*), else *the home has not offered <TD-n>'s
-             <stage>* (`next`, which a stage waiting on logins unusable now reads too, the team page saying
-             for what); for a job, `board_waits`' reasons read the same way over the seat's records (the
-             seat's one running job session an actor among them), worded for this seat (*unheld pull requests
-             has not started on it*).
+           - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
+             (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
+             (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
+             a place** (below), and *the home has not offered <TD-n>'s <stage>* (`next`, which a stage waiting on
+             logins unusable now reads too, the team page saying for what). For a job, `board_waits`' reasons read
+             the same way over the seat's records, worded for this seat (*no team of <repo> is started*, *its
+             review has not started*, *`<set>` cannot run unheld pull requests: …*, the seat's one place taken,
+             which is *it waits for a place* again, and *unheld pull requests has not started on it*).
 
-           Each reason is `{state: "job", why, …}`.
+           Each reason is `{state: "job", why, …}`, but a session's, which is that session's own reading.
+
+           **It waits for a place.** A busy team runs fewer sessions than it has work: a stage holds its number, one
+           where none is set, a team its `most` (§4.9d *Sessions at once*), the seat one job (§4.9d *How each one
+           runs*), and a host what it has room for (§4.9 *Room on a host*). A pull request whose session would start
+           but for one of these is in a queue, not forgotten, and the sessions ahead of it are what moves it.
+           `pr_waits` reads this once every sweep of the pass is done, by the count an offer is held by
+           (`stage_size.Room` over the records as the pass left them, with the pass's starts held for room in it):
+           - **behind a start held for room** (`room`): its own start was held for want of room on its host in that
+             pass, or a start so held has the place it waits for (a held start keeps its place in the numbers, §4.9
+             *A held start keeps its place in the pass's numbers*). It is not read: nothing but the host's room moves
+             it, and the Inbox's *waiting for room* row asks the person for that already, once for all of them;
+           - **behind running sessions** (`queued`, with their addresses): its stage is at its number, and its
+             **actors are the sessions holding that stage's records**; else the team is at `most`, and they are every
+             session holding one of the team's stage records or audit runs; for a job, the seat's one running job
+             session (`board_waits`' `busy`). It is read against them as any work against its actors, by id: while one
+             is acting, the place will come free and the pull request is **not stuck, however long it waits**; with
+             none acting it is stuck once the wait is past, the first one's reason its own. Two readings are this
+             case's. A session ahead that has an open `ask` or `steer` of its own about what it holds (its record's
+             entry or pull request, by the match below) counts as acting, as its own pull request would go unread.
+             And an idle one's figure is its own idle start (`agent_common.idle_from`), not this pull request's open
+             time: its turns are work on what it holds, so one that has just ended a turn after hours of work has its
+             whole wait. The row says which kind of actor it is: *it waits for a place, and `<name>` <reason>*, an
+             idle one's reason without *with it open*.
+
+           **The end of the queue starts the wait again.** A place that frees is taken by the next pass, not at that
+           instant, and a pull request that queued for hours would read stuck in between. So while it is `room` or
+           `queued` its `stuck_open` entry is kept with `asked` set, as while it is left to the person (*Left to the
+           person*, below), and the first tick it is neither moves `at` to that tick: the home has a whole wait to
+           offer it.
          - **A pull request no record carries** — one a session or the person opened outside a flow, a
            cloud session's, another login's, and a seat's order before its job is written — is read against
            its **holders**: each record of the repo that `workorders.holds_pr` finds, the one test the red-PR
@@ -1726,8 +1757,11 @@ block. A policy is agent code and needs no grant; a session doing the same work 
            and a pull request only the person's own live sessions hold is never stuck (below). With no holder
            it has no actor, and reads the first that holds: where it is a pickable entry's work with no record
            (§4.9c *Ways in*; `stage_job.entries_work`, the set the seat's trigger skips), *the home has not
-           offered <TD-n>* (`next`); where it is the unheld-pull-requests seat's order (§4.9c *Built-in seats*),
-           the seat's reasons as above, *no team of <repo> is started* among them; else
+           offered <TD-n>* (`next`), or *it waits for a place* as above where the stage a new entry of its kind starts in
+           (the way in, `stage_pass.offer_stage` with no record), or the team, is at its number, read for the
+           started team its being pickable was read for; where it is the unheld-pull-requests seat's order (§4.9c
+           *Built-in seats*), the seat's reasons as above, *no team of <repo> is started* and the seat's one running job
+           among them; else
            **`{state: "pr", why: "nobody"}`**, *no session holds it and no flow carries it*. Whether an entry is
            pickable is asked for a started team (`pickable_on`), so with none started no pull request is an
            entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
@@ -1737,8 +1771,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          - the pull request's **`updated`**: the forge's own, which a push, a comment and a review move —
            GitHub's `updatedAt`, which `reports.OPEN_PR_FIELDS` gains, and GitLab's `updated_at`, which
            `_gitlab_reading` copies;
-         - the end of its last wait on the person, the one instant the home keeps for it (*Left to the person*,
-           below);
+         - the end of its last wait on the person or for a place, the one instant the home keeps for it (*Left to the
+           person*, below);
          - for one a record carries, the record's own instants — a stage or job record's `entered_at` and its
            newest `history` row's `at`, an audit run's `started_at` or its `filing_merge`'s `since` — and
            **its holder's claim `at`** on the reference the offer claimed for it (the entry, the job's, the
@@ -1753,8 +1787,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          and each has a whole wait from the tick that reads it waiting on the person no longer. No release is kept
          and no holder marker, which is what TD-1470's rounds kept finding edges in: a session outside a flow that
          lets go starts no clock, and a pull request untouched for longer than its wait reads stuck the tick its
-         last holder lets go, on purpose, since nothing has moved on it for that long. An idle actor's figure is
-         that open time, as an order's is its `stuck_open` `at`. **A row with no readable `updated`** (a reading
+         last holder lets go, on purpose, since nothing has moved on it for that long. An idle holder's figure is
+         that open time, as an order's is its `stuck_open` `at`; an idle session it only waits behind gives its own
+         idle start (*It waits for a place*, above). **A row with no readable `updated`** (a reading
          stored before the field was) is treated as a repo not read: nothing of it opens, and its entries stand as
          stored, until the next reading brings one.
 
@@ -1780,11 +1815,11 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          key, moved by the line's own rule (*The clock*, below; `stuck.opened` with no holder): written the first
          tick one of these holds, with `asked` set, and on the first tick none does `asked` is cleared and `at` is
          that tick's instant, which stays the floor of its open time. A pull request never left to the person has no
-         such entry. The holder's own open question (above) leaves it unread the same way and is kept by the same
-         mark, so its answer gives the holder a whole wait too. A gate or a board item is read from the repo's
-         reading: while its ledger is not read, or its boards are not read `good` (`stuck.board_read`), nothing of
-         that repo's pull requests opens and both maps' entries stand as stored, but for one a good pull request
-         reading drops.
+         such entry, unless it waited for a place. The holder's own open question (above) leaves it unread the same way
+         and is kept by the same mark, so its answer gives the holder a whole wait too. A gate or a board item is read
+         from the repo's reading: while its ledger is not read, or its boards are not read `good` (`stuck.board_read`),
+         nothing of that repo's pull requests opens and both maps' entries stand as stored, but for one a good pull
+         request reading drops.
 
          It drops as a board line does: the first good reading that no longer lists it open, or that reads it a
          draft; a repo whose pull requests are not read (no reading, or an errored one) keeps it as stored, and one
@@ -1895,8 +1930,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        instant its open time (below); a snooze's end counts the question again.
      - **The clock.** The work's **open time** is the ask's `at`, the first tick the home read the line
        decided (below), or, for a pull request (*designed, not built*, TD-3152), what *Its clock* gives (above; its
-       `stuck_open` entry keeps only the end of its last wait on the person). The home keeps a board line's moving
-       parts on `host.json` as **`stuck_open`** (below; shape-checked by
+       `stuck_open` entry keeps only the end of its last wait on the person or for a place). The home keeps a board
+       line's moving parts on `host.json` as **`stuck_open`** (below; shape-checked by
        `HostStore.load` as
        `stuck` is, an entry that fails it dropped), so a home restart keeps them: a line's `at` is the
        first tick it was among `workorders.orders()`'s work orders (every open decided line that is
@@ -1940,7 +1975,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        printed it, and carried onto a fill's copy, so bounded below by that record's `created`) and that
        record's `created`, or, unread there, that record's `since`; for an order, the
        `stuck_open` entry's `at` (the claim, the release or the answer, which moves the clock for an
-       idle holder alone), and for a pull request (*designed, not built*, TD-3152) its open time — in every case the
+       idle holder alone), and for a pull request (*designed, not built*, TD-3152) its open time, or the record's own
+       idle start where the pull request only waits behind it for a place — in every case the
        later of that and its `subagent_at` or `shells_at`, so one
        whose shell has just ended gets its grace; and a **`stalled`** actor, whose `since` (the start of
        its turn) says nothing of the stall, gives the instant nothing new began — the later of the two
