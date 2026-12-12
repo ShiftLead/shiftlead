@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "design",
- "holder": null,
+ "holder": "ao-shiftlead-design-td-1572",
  "branch": "td-1572-design",
  "pr": 5933,
  "entered_at": "2026-12-12T16:32:54Z",
@@ -13,7 +13,7 @@
   "second-read:changes-wanted": 1
  },
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -578,14 +578,14 @@
  "spent_before": {
   "ao-shiftlead-design-td-1572": {
    "claude-opus-5-5": {
-    "input": 268,
-    "output": 97501,
-    "cache_read": 16897947,
-    "cache_write": 722836,
-    "turns": 128,
+    "input": 290,
+    "output": 107669,
+    "cache_read": 18055501,
+    "cache_write": 844423,
+    "turns": 139,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 11.1134
+     "\u2248$": 12.521
     }
    }
   },
@@ -604,7 +604,7 @@
   },
   "ao-shiftlead-second-read-td-1572": {}
  },
- "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
+ "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
  "check_waits": null,
  "merging": null,
  "gate_after_merge": false
