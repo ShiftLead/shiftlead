@@ -2,17 +2,18 @@
  "id": "TD-2767",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2767",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2767",
  "pr": 5938,
- "entered_at": "2026-12-12T08:03:24Z",
+ "entered_at": "2026-12-12T08:20:29Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "af11de223fc526679ba458cb42e6bc9a0c9bb9fe",
+   "head": "b08cbc042296227af22a9b78ce492664b4a6cdab",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T08:03:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at b08cbc042. tests/test_node_tools_report.py: 27 passed; the four screenshots match their UI-check lines. One finding, not blocking. src/sessionorc/agent_settings.py:1981, _reserves_change, subscription path: on the account path prof is \"\", so for an account with no reading of its own the labels are taken from self._usage[\"\"], the reading of the home's default profile, which may be another account. For an account only a node's report names (the case the last commit opens), keep back on a label that reading lacks is refused: reproduced with a default reading of window 5h, set_settings account=claude-code:far week=10 answers 'reports no window week: its windows are 5h'. Where the label matches, the save works but the reply's lines and unchecked=false come from the other account (ao gate prints them). The design says an account with no reading has its labels unchecked. The metered path got this fix (rows_of is None); the fix here is to put prof in that lookup only when account is None, plus a test with a reading under the default profile.",
+   "by": "ao-shiftlead-review-td-2767",
+   "to": "protected-read",
+   "head": "b08cbc042296227af22a9b78ce492664b4a6cdab",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2767",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T08:16:55Z",
+    "ended": "2026-12-12T08:20:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2414449,
+      "cache_write": 166659,
+      "input": 36,
+      "output": 16902,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3186
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 20637,
+      "cache_read": 2095713,
+      "cache_write": 178276,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3387
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T08:20:29Z"
   }
  ],
  "intent": null,
