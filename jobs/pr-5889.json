@@ -5,19 +5,26 @@
  "object": "5889",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5889",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-keepall-tests",
  "pr": 5889,
- "entered_at": "2026-12-12T08:57:11Z",
+ "entered_at": "2026-12-12T09:11:14Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a47e3de3df004c25746b72395b98efcc264a3537",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "a47e3de3df004c25746b72395b98efcc264a3537",
    "at": "2026-12-12T08:57:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a47e3de3df. Six stale lines and the covering test check out; #5863 is on main; diff is one ledger file. 1 non-blocking finding: docs/ledger/TD-3142.md Why says 'Five places in four test files' but it and Findings list six (attachment_life 2, attach 1, agent_restart 2, hosts 1).",
+   "by": "ao-shiftlead-review-job-pr-5889",
+   "to": "protected-read",
+   "head": "a47e3de3df004c25746b72395b98efcc264a3537",
+   "at": "2026-12-12T09:11:14Z"
   }
  ],
  "closed_at": null
