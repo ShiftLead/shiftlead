@@ -768,19 +768,11 @@ def listed_on(doc: dict[str, Any], node: str) -> list[str]:
     """Each login the lists of what runs on `node` name, once, in order (§4.2b *On a node*, §4.9e *A container node's
     `logins.yml`*): each switched team on that host, its list, by team name; then the built-in set of each such
     team's repo."""
-    teams = doc.get("teams")
-    out: list[str] = []
-    repos: list[str] = []
-    for team in sorted((t for t in teams if isinstance(t, str)), key=str.casefold) if isinstance(teams, dict) else ():
-        entry = teams[team]
-        if not isinstance(entry, dict) or not teamstore.switched(doc, team) or entry.get("host") != node:
-            continue
-        held = entry.get("logins")
-        out += [lk for lk in held if isinstance(lk, str)] if isinstance(held, list) else []
-        repos.append(str(entry["repo"]))
+    teams = builtinstore.host_teams(doc, node, hosts.local_host().name)
+    out = [lk for team in teams for lk in builtinstore.team_logins(doc, team)]
     sets = builtinstore.sets(doc)
-    for repo in repos:
-        out += sets[builtinstore.repo_set(doc, repo)]["logins"]
+    for name in builtinstore.host_sets(doc, teams):
+        out += sets[name]["logins"]
     return list(dict.fromkeys(out))
 
 

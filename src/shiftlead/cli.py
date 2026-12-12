@@ -911,13 +911,22 @@ def cmd_tools_install(args: argparse.Namespace) -> int:
     )
 
 
+# `--host` on the verbs the home sends to a node (§4.2b *A node's logins*, TD-2768)
+NODE_LOGINS = "at the home: on this node, sent there over its link (§4.2b)"
+
+
 def cmd_login(args: argparse.Namespace) -> int:
     """`ao login …` and `ao account label` (design §4.2b *Controls and verbs*, TD-1974): the Tools page's login and
     account controls, each a person's own act acting on this host, refused before the switch-over. A login is named by
-    its name (`<tool>:<name>` where a bare one is ambiguous), an account by its key."""
+    its name (`<tool>:<name>` where a bare one is ambiguous), an account by its key. With `--host <node>`, at the home,
+    the act is the node's, sent there (§4.2b *A node's logins*, TD-2768): all but `shell`, whose pane is its host's."""
     act = args.login_action
+    host = getattr(args, "host", None)
+    at = {"host": host, "_timeout": feedback.WAIT} if host else {}  # the node reads its tools again before it answers
     if act == "add":
-        r = call_sync("login_add", tool=args.tool, path=args.path, name=args.name, account=args.account)
+        if host and args.attach:
+            return fail(args, "ao login add --host opens no tools shell to attach to: sign in inside the node", 2)
+        r = call_sync("login_add", tool=args.tool, path=args.path, name=args.name, account=args.account, **at)
         s = r.get("shell")
         if s and getattr(args, "attach", False):
             return _attach(args, s["id"], s)
@@ -929,6 +938,8 @@ def cmd_login(args: argparse.Namespace) -> int:
                 print(f"attach: tmux attach -t {s['id']}")
             elif r.get("shell_error"):
                 print(f"its tools shell did not open: {r['shell_error']} — ao login shell {r['login']} opens it")
+            elif r.get("sign_in"):
+                print(f"sign in inside {host}: {r['sign_in']}")
 
         return emit(args, r, prose)
     if act == "shell":
@@ -944,22 +955,22 @@ def cmd_login(args: argparse.Namespace) -> int:
             ),
         )
     if act == "account-label":
-        r = call_sync("account_label", key=args.key, label=args.label)
+        r = call_sync("account_label", key=args.key, label=args.label, **at)
     elif act == "label":
-        r = call_sync("login_label", login=args.login, label=args.label)
+        r = call_sync("login_label", login=args.login, label=args.label, **at)
     elif act == "note":
-        r = call_sync("login_note", login=args.login, text=" ".join(args.text))
+        r = call_sync("login_note", login=args.login, text=" ".join(args.text), **at)
     elif act == "account":
-        r = call_sync("login_account", login=args.login, account=args.account)
+        r = call_sync("login_account", login=args.login, account=args.account, **at)
     elif act == "forget":
-        r = call_sync("login_forget", login=args.login)
+        r = call_sync("login_forget", login=args.login, **at)
     else:  # set: the value read as YAML, so a list, a mapping and a number say what they are; empty clears it
         try:
             value = yaml.safe_load(args.value) if args.value.strip() else None
         except yaml.YAMLError as e:
             print(f"ao login set: {args.value!r} does not read as a value: {e}", file=sys.stderr)
             return 2
-        r = call_sync("login_set", login=args.login, key=args.key, value=value)
+        r = call_sync("login_set", login=args.login, key=args.key, value=value, **at)
     return emit(args, r, lambda: _login_said(r))
 
 
@@ -991,6 +1002,7 @@ def _login_line(lg: dict[str, Any]) -> str:
     if isinstance(lg.get("lists"), dict):  # the teams and built-in sets listing it, by label, as the page (§4.2b)
         held = [_shown_as(str(x["name"]), x.get("label")) for x in lg["lists"].get("teams") or ()]
         held += [f"built-in set {_shown_as(str(x['name']), x.get('label'))}" for x in lg["lists"].get("sets") or ()]
+        held += ["the director's list"] if lg["lists"].get("director") else []
         bits.append(f"in {', '.join(held)}" if held else "in no team's list")
     state = str(lg.get("state") or "")
     said = logins.STATE_WORDS.get(state, state)
@@ -1031,8 +1043,19 @@ def _login_tree_prose(t: dict[str, Any]) -> None:
 
 def _tools_prose(r: dict[str, Any]) -> None:
     """The Tools page as lines (design §4.2b, TD-1973): each tool found, its version and found rows, then *Not ready
-    to run here*."""
-    print(f"Tools on {r.get('host')}  (read {_age(str(r.get('read_at') or ''))} ago)")
+    to run here*. A node's read, the home's answer over its last report (§4.2b *The home's read of a node*, TD-2767), is
+    headed by when it reported and whether its link is down; with no report to read, the one line saying why."""
+    from sessionorc import tools as tools_mod
+
+    link = r.get("link")
+    if why := tools_mod.unreported(r):
+        print(why + (f": its link is down, {link.get('why')}" if link and not link.get("up") else ""))
+        return
+    if link is None:
+        print(f"Tools on {r.get('host')}  (read {_age(str(r.get('read_at') or ''))} ago)")
+    else:
+        down = "" if link.get("up") else f", unreachable since {link.get('since') or '?'} — as last reported"
+        print(f"Tools on {r.get('host')}  (reported {_age(str(r.get('passed_at') or ''))} ago{down})")
     for t in r.get("tools") or []:
         print(f"{t['label']}  {t.get('version') or 'version not read'}  ({t.get('binary')})")
         _login_tree_prose(t)
@@ -1046,7 +1069,8 @@ def _tools_prose(r: dict[str, Any]) -> None:
     for t in r.get("not_ready") or []:
         version = f"{t.get('version') or 'version not read'} installed" if t.get("installed") else "not installed"
         if t.get("supported"):
-            why = f"install it: ao tools install {t['adapter']}" if t.get("install_command") else "no install command"
+            where = f"install it inside {r.get('host')}" if link is not None else "install it"
+            why = f"{where}: ao tools install {t['adapter']}" if t.get("install_command") else "no install command"
         elif t.get("installed"):
             why = "ShiftLead has no adapter for it yet, so no seat can run on it"
         else:
@@ -1055,10 +1079,15 @@ def _tools_prose(r: dict[str, Any]) -> None:
 
 
 def cmd_tools(args: argparse.Namespace) -> int:
-    """`ao tools [--json]` and `ao tools check` (design §4.2b *Controls and verbs*, TD-1973): the coding tools on this
-    host, as the Tools page draws them — the read the host agent keeps, or (`check`, the page's **Check again**, a
-    person's own act) read again."""
-    r = call_sync("tools_check" if getattr(args, "action", None) == "check" else "tools")
+    """`ao tools [--host <node>] [--json]` and `ao tools check` (design §4.2b *Controls and verbs*,
+    TD-1973): the coding tools on this host, as the Tools page draws them — the read the host agent keeps, or
+    (`check`, the page's **Check again**, a person's own act) read again. `--host`, at the home: a node's, from its
+    last report (TD-2767); with `check`, that node reads its tools again and reports first (TD-2768)."""
+    host = getattr(args, "host", None)
+    if getattr(args, "action", None) == "check":
+        r = call_sync("tools_check", **({"host": host, "_timeout": feedback.WAIT} if host else {}))
+    else:
+        r = call_sync("tools", **({"host": host} if host else {}))
     return emit(args, r, lambda: _tools_prose(r))
 
 
@@ -7444,9 +7473,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.set_defaults(fn=cmd_team_list)
 
     p = add("tools", help="the coding tools on this host (§4.2b, the Tools page)")
+    p.add_argument("--host", metavar="node", help="a node's, from its last report to the home (§4.2b)")
     p.set_defaults(fn=cmd_tools)
     tools_sub = p.add_subparsers(dest="action")
     q = tools_sub.add_parser("check", help="read this host's tools again: the page's Check again (§4.2b)")
+    q.add_argument("--host", metavar="node", default=argparse.SUPPRESS, help=NODE_LOGINS)
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
     q.set_defaults(fn=cmd_tools)
     q = tools_sub.add_parser("install", help="open the tool's install shell, its install command typed (§4.2b)")
@@ -7461,6 +7492,8 @@ def build_parser() -> argparse.ArgumentParser:
     def add_login(name: str, **kw: Any) -> argparse.ArgumentParser:
         q = login_sub.add_parser(name, **kw)
         q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+        if name != "shell":  # a tools shell is a pane on its own host
+            q.add_argument("--host", metavar="node", help=NODE_LOGINS)
         q.set_defaults(fn=cmd_login)
         return q
 
@@ -7499,6 +7532,7 @@ def build_parser() -> argparse.ArgumentParser:
     account_sub = p.add_subparsers(dest="account_action", required=True)
     q = account_sub.add_parser("label", help="label an account (its key stays); no label clears it")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+    q.add_argument("--host", metavar="node", help=NODE_LOGINS)
     q.add_argument("key", help="the account's key, <tool>:<name>")
     q.add_argument("label", nargs="?")
     q.set_defaults(fn=cmd_login, login_action="account-label")

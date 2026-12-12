@@ -1142,6 +1142,11 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .inboxpage.toolspage { max-width: 880px; display: flex; flex-direction: column; gap: 10px; }
 .toolspage { --tl-cols: 190px minmax(0, 1fr) 150px 170px; }
 .toolspage .toolsec { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; min-width: 0; }
+/* a node's part, under the home's (§4.2b *A node's logins*, TD-2767): the page head's shape, a step down in size */
+.toolspage .toolsnode { display: flex; flex-direction: column; gap: 10px; margin-top: 30px; min-width: 0; }
+.toolspage .toolsnodehead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.toolspage .toolsnodename { margin: 0; font-size: var(--t-head); font-weight: 600; line-height: 1.3; }
+.toolspage .toolsnodename .mono { font-size: inherit; font-weight: 500; }
 .toolspage .toolhead { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .toolspage .toolhead .toolname { font-size: var(--t-title); font-weight: 600; }
 .toolspage .toolhead .toolver { font-size: var(--t-mono-s); }

@@ -1,5 +1,7 @@
 """The `ao login` and `ao account` verbs (design §4.2b *Controls and verbs*, TD-1974): each a person's own act
 (`mail.PERSON_ONLY`, §4.8), acting on the host it is run on and refused before the switch-over (no `logins.yml`).
+Run at the home with `host` naming a node, the act is that node's: `agent_nodetools._route_login_act` sends it, so a
+handler's own `host` names the host it runs on and is read no further (§4.2b *A node's logins*, TD-2768).
 Each edit is one `logins.update` — the file as it stands, under the one lock, committed as `logins: <change>` — made by
 `sessionorc.logins`' pure edits; a write sends back the entry's version it read, and one over a newer version is
 refused. The kept Tools read is dropped after a write, so the next `tools` reads afresh. A mixin `HostAgent`
@@ -12,11 +14,11 @@ import asyncio
 import contextlib
 import copy
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, agent_common, agent_settings, builtinstore, logins
+from sessionorc import adapters, agent_common, agent_settings, builtinstore, containers, logins
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
 
@@ -39,6 +41,7 @@ class LoginsMixin:
             raise RpcError(f"this host's logins could not be written: {type(e).__name__}") from None
         self._tools_gen += 1  # a read in flight settled the file as it was: it is not kept (`_tools_keep`)
         self._tools_kept = None  # the page reads afresh: what it drew is stale
+        self._node_wrote()  # a node reads at once, for the report it sends its home (§4.2b *The report*)
         return {"change": words}
 
     async def _login_keys(self) -> list[str]:
@@ -91,33 +94,72 @@ class LoginsMixin:
         doc = settings_mod.read()
         if doc is None and settings_mod.settings_file().exists():
             raise logins.LoginError(f"{lk} cannot be forgotten: settings.yml cannot be read to see what lists it")
-        out = builtinstore.login_holders(doc, lk) if doc is not None else []
-        if any(
-            (s.seat or {}).get("trigger") == "prompt"
-            and not s.builtin
-            and not s.superseded_by
-            and lk in (s.login_list or [])
-            for s in list(self.sessions.values())  # a copy: forget reads it from the write's thread
-        ):
+        nodes = containers.container_nodes()
+        out = builtinstore.login_holders(doc, lk, self.host, self.host, nodes) if doc is not None else []
+        if lk in self._director_logins(self.sessions.values()):
             out.append("the director")
         return out
 
+    def _login_listed_on(self, ref: str, host: str) -> list[str]:
+        """`_login_listed` for a login of the node `host`, which the home's routing of a Forget asks (§4.2b *A change is
+        sent to the node*, TD-2768). `ref` is as the node will resolve it, a key or a bare name: a bare one is the
+        logins of that name in the node's report, and with none there (its tool is not found on the node, so no card
+        draws it) any the home's lists hold for that host."""
+        doc = settings_mod.read()
+        if doc is None and settings_mod.settings_file().exists():
+            raise RpcError(f"{ref} cannot be forgotten: settings.yml cannot be read to see what lists it")
+        directors = self._director_logins(self.remote.get(host, {}).values())
+        keys = {ref}
+        if ":" not in ref:
+            cards = (self._node_tools.get(host, {}).get("read") or {}).get("tools") or []
+            keys = {logins.key(c["adapter"], ref) for c in cards for lg in c["logins"] if lg["name"] == ref}
+            listed = {*builtinstore.login_lists(doc or {}, host, self.host), *directors}
+            keys = keys or {lk for lk in listed if logins.split(lk)[1] == ref}
+        out = [x for lk in sorted(keys) for x in builtinstore.login_holders(doc or {}, lk, host, self.host)]
+        return out + (["the director"] if keys & directors else [])
+
+    @staticmethod
+    def _director_logins(records: Iterable[Any]) -> set[str]:
+        """The logins the director's record among `records` lists (§4.2b *⋯ on a login*): one host's, the home's own or
+        its copies of a node's."""
+        return {
+            lk
+            for s in list(records)  # a copy: forget reads it from the write's thread
+            if (s.seat or {}).get("trigger") == "prompt" and not s.builtin and not s.superseded_by
+            for lk in s.login_list or []
+        }
+
     async def rpc_login_label(
-        self, login: str = "", label: str | None = None, version: str | None = None, caller: Any = None
+        self,
+        login: str = "",
+        label: str | None = None,
+        version: str | None = None,
+        host: str | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """`ao login label <login> [<label>]`, ✎ on a login: a label only, the name fixed; none clears it."""
         agent_common.person_only(caller, "label a login", SECTION, self._graph())
         return await self._login_write(lambda d: logins.label_login(d, str(login or ""), label, version))
 
     async def rpc_account_label(
-        self, key: str = "", label: str | None = None, version: str | None = None, caller: Any = None
+        self,
+        key: str = "",
+        label: str | None = None,
+        version: str | None = None,
+        host: str | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """`ao account label <key> [<label>]`, ✎ on an account: a label only, the key fixed; none clears it."""
         agent_common.person_only(caller, "label an account", SECTION, self._graph())
         return await self._login_write(lambda d: logins.label_account(d, str(key or ""), label, version))
 
     async def rpc_login_note(
-        self, login: str = "", text: str | None = None, version: str | None = None, caller: Any = None
+        self,
+        login: str = "",
+        text: str | None = None,
+        version: str | None = None,
+        host: str | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """`ao login note <login> <text>`, **Edit note**: one line under the login; empty clears it. It must hold no
         secret: the file is committed."""
@@ -125,7 +167,13 @@ class LoginsMixin:
         return await self._login_write(lambda d: logins.note_login(d, str(login or ""), text, version))
 
     async def rpc_login_set(
-        self, login: str = "", key: str = "", value: Any = None, version: str | None = None, caller: Any = None
+        self,
+        login: str = "",
+        key: str = "",
+        value: Any = None,
+        version: str | None = None,
+        host: str | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """`ao login set <login> <key> <value>`, a login's **Settings** (§4.2b *A login's Settings*): the key one of
         `billing`, `prices`, `extra_args`, `unattended_args`, `permission_wait`, `pin`, checked by §4.2a's rules; an
@@ -155,7 +203,12 @@ class LoginsMixin:
         return await self._login_write(edit)
 
     async def rpc_login_account(
-        self, login: str = "", account: str = "", version: str | None = None, caller: Any = None
+        self,
+        login: str = "",
+        account: str = "",
+        version: str | None = None,
+        host: str | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """`ao login account <login> <key or new name>`, **name its account** and settling a mismatch (§4.2b
         *Matching across a restart*): an account's key, or a name, a name no account has making a new key; refused
@@ -270,7 +323,9 @@ class LoginsMixin:
                     out[str(a["key"])] = list(fam)
         return out
 
-    async def rpc_login_forget(self, login: str = "", version: str | None = None, caller: Any = None) -> dict[str, Any]:
+    async def rpc_login_forget(
+        self, login: str = "", version: str | None = None, host: str | None = None, caller: Any = None
+    ) -> dict[str, Any]:
         """`ao login forget <login>`, **Forget this login**: moved to `forgotten:`, its folder left on disk; refused,
         naming them, while a live session runs on it or, on the home, a team's or built-in set's list, a team's
         schedule or the director's record names it. A node cannot read those lists, so it is not refused for them
@@ -295,6 +350,8 @@ class LoginsMixin:
         path: str | None = None,
         name: str | None = None,
         account: str | None = None,
+        shell: bool = True,
+        host: str | None = None,
         caller: Any = None,
     ) -> dict[str, Any]:
         """`ao login add <tool> [--path <folder>] [--name <name>] [--account <name>]`, **+ Add login**, **Use an
@@ -302,7 +359,8 @@ class LoginsMixin:
         `path` that is the tool's home (`is_home`) is used; one that does not exist or is empty is made a home
         (`make_home`); any other is refused. With no `path` the folder is the adapter's `new_home(name)`, made. A
         forgotten login's folder takes back its name and account. A login whose folder was made has its tools shell
-        opened for **Sign in**: its `shell` in the reply."""
+        opened for **Sign in**: its `shell` in the reply. With `shell` false, as the home sends it to a node, none is
+        opened, and `sign_in` in the reply is the verb that opens it there (§4.2b *A node's logins*, TD-2768)."""
         agent_common.person_only(caller, "add a login", SECTION, self._graph())
         tool = str(tool or "").strip()
         try:
@@ -377,7 +435,9 @@ class LoginsMixin:
         got = await self._login_write(edit)
         lk = made[0]
         got["login"] = lk
-        if not home:
+        if not home and not shell:
+            got["sign_in"] = f"ao login shell {logins.split(lk)[1]}"
+        elif not home:
             try:
                 got["shell"] = await self._login_shell(tool, logins.split(lk)[1], folder)
             except RpcError as e:  # the login stands; Sign in opens its shell again

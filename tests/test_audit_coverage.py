@@ -642,11 +642,11 @@ def test_the_real_run_tool_kills_the_whole_group_past_its_timeout(tmp_path):
     for _ in range(50):  # the kill is sent; the child's reaping by init can lag a moment
         try:
             os.kill(child, 0)
-        except ProcessLookupError:
+            with open(f"/proc/{child}/stat") as f:
+                if f.read().split(") ")[1].startswith("Z"):
+                    break
+        except (ProcessLookupError, FileNotFoundError):  # reaped, before the signal or between it and the read
             break
-        with open(f"/proc/{child}/stat") as f:
-            if f.read().split(") ")[1].startswith("Z"):
-                break
         time.sleep(0.1)
     else:
         pytest.fail("the tool's child outlived its group's kill")

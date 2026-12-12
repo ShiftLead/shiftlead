@@ -1280,7 +1280,7 @@ def test_a_switched_home_leaves_its_accounts_usage_cards_to_the_tools_page(
     assert 'data-account="claude-code:paul"' in page and "keep their reserves beside their gauges" not in page
     seen = []
     real = setmod.tools_accounts
-    monkeypatch.setattr(setmod, "tools_accounts", lambda r: seen.append(r) or {"claude-code:paul"})
+    monkeypatch.setattr(setmod, "tools_accounts", lambda r, nodes=(): seen.append(r) or {"claude-code:paul"})
     page = client.get("/settings").text
     assert 'data-section="usage" data-account="claude-code:paul"' not in page
     assert 'id="sec-usage"' not in page and 'id="setmaxage"' not in page and 'id="sec-prices"' in page

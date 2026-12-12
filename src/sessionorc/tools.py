@@ -50,6 +50,17 @@ def switched(home: Path | None = None) -> bool:
     return logins.switched(home)
 
 
+def unreported(got: Mapping[str, Any]) -> str | None:
+    """The one wording for a node whose `tools {host}` answer holds no report to read (design §4.2b *A node's logins*,
+    TD-2767): never sent one, not switched, or a read no frame holds. None where there is a read."""
+    host = got.get("host")
+    if got.get("too_large"):
+        return f"{host}'s read is too large to report"
+    if got.get("reported") is False:
+        return f"{host} is not switched" if got.get("switched") is False else f"{host} has not reported its logins"
+    return None
+
+
 def _ask(ad: object, method: str, fallback: Any, *args: Any) -> Any:
     """One optional read of an adapter, where its `implements` names it; `fallback` where it does not, or where it
     raised (one tool's failure never takes the read down, and its words never reach the reply: an exception may hold
@@ -255,7 +266,7 @@ def _login_tree(
     stored = {n: data["logins"][n].get("account") for n in reads}
     settled = logins.settle(stored, matches, memory)
     if settled.moves:
-        gone = _write_moves(settled.moves, stored, home)
+        gone = _write_moves(settled.moves, stored, home, memory)
         if emptied is not None:
             emptied.extend(gone)
     accounts: dict[str, dict[str, Any]] = {}
@@ -317,12 +328,15 @@ def _login_tree(
                 stored_billing[key] = e["billing"]
 
 
-def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home: Path | None) -> list[dict[str, Any]]:
+def _write_moves(
+    moves: Mapping[str, str], read: Mapping[str, str | None], home: Path | None, memory: logins.Memory | None = None
+) -> list[dict[str, Any]]:
     """Write the logins that joined an account (§4.2b *A login changes account*), on the file as it stands now: a
     login the person changed or forgot since this pass read the file is left as they left it. A failed write is
     logged and the read stands; the next pass settles again. Returns, once written, each account a join left with no
     login (`logins.emptied`, its `login` the one that joined): its reserve's move is the home's, made by the host
-    agent's caller on its loop (TD-2692), since this runs in the read's thread."""
+    agent's caller on its loop (TD-2692), since this runs in the read's thread. `memory.joins` counts the write: the
+    cards this pass fills are the file's before it."""
     gone: list[dict[str, Any]] = []
 
     def change(data: dict[str, Any]) -> str | None:
@@ -345,7 +359,8 @@ def _write_moves(moves: Mapping[str, str], read: Mapping[str, str | None], home:
         return ", ".join(done) or None
 
     try:
-        logins.update(change, home)
+        if logins.update(change, home) and memory is not None:
+            memory.joins += 1
     except (OSError, logins.LoginError) as e:
         log.warning("tools read: writing the logins that joined an account failed: %s", type(e).__name__)
         return []

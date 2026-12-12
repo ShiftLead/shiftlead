@@ -278,22 +278,27 @@ class SettingsMixin:
         }
 
     async def _tools_gauges(self, read: dict[str, Any]) -> dict[str, Any]:
-        """The `tools` read with each account's `gauges` filled (design §4.2b *The gauge*, *The read*; TD-1975), on
-        a copy, so the kept read is never written: from the `gate` reply's entry for its key and the account's last
-        reading, by `usage.gauges` — the one builder. A read of a host not switched has no accounts to fill. A login
-        *signed in* whose account's reading is at a cap (`cap_window`, the poll's own test, on each window) is
-        `limited`, its `till` the latest capped window's reset (None: one is unknown), as §4.2b *A login's state* draws
-        it; a metered login never is (§4.2a)."""
+        """This host's `tools` read as it is answered (design §4.2b *The read*): `_tools_fill` with this host's lists,
+        and each login's `ended_records`, its own count of the records a Forget would leave reading nothing (TD-2288).
+        A read of a host not switched has none of them to fill."""
         if not read.get("switched"):
             return read
+        filled = await self._tools_fill(read, self._login_lists_on(self.host))
+        for card in filled["tools"]:
+            for lg in card["logins"]:
+                lg["ended_records"] = self._login_ended(f"{card.get('adapter')}:{lg.get('name')}")
+        return filled
+
+    async def _tools_fill(self, read: dict[str, Any], lists: dict[str, dict[str, Any]] | None) -> dict[str, Any]:
+        """What the host agent fills in a switched host's `tools` read, its own or a node's report (design §4.2b *The
+        gauge*, *The read*, *The home's read of a node*; TD-1975, TD-2767), on a copy, so the kept read is never
+        written: each account's `gauges`, from the `gate` reply's entry for its key and the account's last reading, by
+        `usage.gauges` — the one builder. A login *signed in* whose account's reading is at a cap (`cap_window`, the
+        poll's own test, on each window) is `limited`, its `till` the latest capped window's reset (None: one is
+        unknown), as §4.2b *A login's state* draws it; a metered login never is (§4.2a). Each login's `lists` are
+        `lists`' row for it, none where `lists` is None."""
         gate, now = await self.rpc_gate(), datetime.now(UTC)
-        whole = settings_mod.load()
-        max_age = settings_mod.max_age(whole)
-        # the lists are the home's: a node cannot read them, nor can anyone a broken file's, so the page draws no line
-        # rather than a false *in no team's list*
-        held_doc = settings_mod.read() if self.mode == "home" else None
-        readable = held_doc is not None or (self.mode == "home" and not settings_mod.settings_file().exists())
-        lists = builtinstore.login_lists(held_doc or {}) if readable else None
+        max_age = settings_mod.max_age(settings_mod.load())
         cards = []
         for card in read.get("tools") or []:
             accounts, caps = [], {}
@@ -308,30 +313,30 @@ class SettingsMixin:
                 resets = [c[1] for c in capped if c]
                 if g["billing"] != "metered" and resets:  # the latest reset: limited till every cap has lifted
                     caps[key] = None if None in resets else max(r for r in resets if r is not None)
-            logins = []
+            rows = []
             for lg in card.get("logins") or []:
+                lg = {**lg, "till": lg.get("till")}
                 key = str(lg.get("account") or "")
                 metered = (lg.get("settings") or {}).get("billing") == "metered"
                 if lg.get("state") == "signed_in" and key in caps and not metered:
                     till = caps[key]
-                    lg = {**lg, "state": "limited", "till": till.isoformat().replace("+00:00", "Z") if till else None}
-                # the ended records a Forget would leave reading nothing, counted afresh as the gauges are (TD-2288)
-                lg = {**lg, "ended_records": self._login_ended(f"{card.get('adapter')}:{lg.get('name')}")}
+                    lg |= {"state": "limited", "till": till.isoformat().replace("+00:00", "Z") if till else None}
                 if lists is not None:
-                    held = lists.get(f"{card.get('adapter')}:{lg.get('name')}") or {"teams": [], "sets": []}
-                    lg = {**lg, "lists": held}
-                logins.append(lg)
-            cards.append({**card, "accounts": accounts, "logins": logins})
+                    lg["lists"] = lists.get(f"{card.get('adapter')}:{lg.get('name')}") or {"teams": [], "sets": []}
+                rows.append(lg)
+            cards.append({**card, "accounts": accounts, "logins": rows})
         return {**read, "tools": cards}
 
     def _gate_accounts(
         self, whole: dict[str, Any], raw: dict[str, Any], watched: set[str], now: datetime
     ) -> dict[str, Any]:
         """The `gate` reply's `accounts` (§6 *The readers*, TD-1610): `{<key>: {profiles, billing, reserves |
-        amounts, windows, labels}}` — an account for each key under `usage_gate:`, each the adapters' profiles
-        name and each a node has reported under. One with no reading carries `windows: []`, so its card can
-        take a first reserve; an orphan key no profile names carries `profiles: []`, so it is seen. An
-        account whose profiles disagree on billing (§4.2a) is `billing: "mixed"`, each profile's in
+        amounts, windows, labels, nodes}}` (`nodes` where a node has reported under it) — an account for each key
+        under `usage_gate:`, each the adapters' profiles
+        name and each a node has reported under, by a session's call or in the report of its logins (§4.2b *A
+        node's logins*), whose billing it takes where no profile names it. One with no reading carries
+        `windows: []`, so its card can take a first reserve; an orphan key no profile names carries `profiles: []`,
+        so it is seen. An account whose profiles disagree on billing (§4.2a) is `billing: "mixed"`, each profile's in
         `billings`, with both its percents and its amounts. A profile with unattended sessions live makes the
         account's rows the gate's (`_gate_windows`), projected past `max_age` as the gate reads them."""
         doc, amounts = settings_mod.reserves(whole), settings_mod.amounts(whole)
@@ -342,6 +347,8 @@ class SettingsMixin:
         keys |= {k for k in known.values() if k is not None}
         keys |= set(self._usage_remote_keys.values())
         keys |= {k for accts in self._spend_named.values() for k in accts}
+        told = self._node_accounts()
+        keys |= {k for k in told if settings_mod.account_key(k)}
         records = [*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values())]
         # the unnamed default profile a record runs under (§6 *The profiles on an account*): `_account_on`
         # counts it as the listed name it stands for, but a reading and a chip are keyed `""`, so the
@@ -355,6 +362,8 @@ class SettingsMixin:
             if key == bare and "" not in on:
                 on[""] = "metered" if self._is_metered("") else "subscription"  # as `_account_on` bills a record's
             names, bills = sorted(on), set(on.values())
+            if not bills and key in told:
+                bills = {told[key]["billing"]}
             if not bills and amounts.get(key) and not doc.get(key):
                 bills = {"metered"}  # an orphan key holding only amounts reads as what it holds
             billing = "metered" if bills == {"metered"} else "subscription" if len(bills) <= 1 else "mixed"
@@ -364,7 +373,7 @@ class SettingsMixin:
             if billing != "subscription":
                 written = raw.get(key) if isinstance(raw.get(key), dict) else {}
                 mine = {label: written[label] for label in amounts.get(key) or {} if label in written}
-                first = next((p for p in names if p in self._usage), names[0] if names else "")
+                first = next((p for p in names if p in self._usage), names[0] if names else None)
                 entry |= {"amounts": mine, "windows": self._amount_rows(first, mine), "labels": list(spend_mod.LABELS)}
             if billing != "metered":
                 by_label = doc.get(key) or {}
@@ -387,6 +396,15 @@ class SettingsMixin:
                     **({"source": reading.get("source") or "asked"} if reading.get("fetched") else {}),
                 }
                 entry["windows"] = rows if billing == "subscription" else [*entry["windows"], *rows]
+            # the nodes an account was met on (§4.2b *A node's logins*): the Settings card says which will draw it. The
+            # spend ledger is on disk, so a home just started still names a metered account's
+            on_nodes = {h for (h, _), k in self._usage_remote_keys.items() if k == key}
+            on_nodes |= {h for h, accts in self._spend_named.items() if key in accts}
+            on_nodes |= {str(h) for h in (self._spend.get(key) or {}).get("hosts") or ()}
+            on_nodes |= set(told[key]["nodes"]) if key in told else set()
+            on_nodes.discard(self.host)
+            if on_nodes:
+                entry["nodes"] = sorted(on_nodes)
             out[key] = entry
         return out
 
@@ -1936,23 +1954,28 @@ class SettingsMixin:
         on = self._account_on(key)
         if account is None and prof not in on and (prof or not on):  # "" is the default, listed by its name
             on[prof] = "metered" if self._billing_of(prof) is not None else "subscription"
+        # an account only a node's report names has no profile here: its billing and prices are the report's (§4.2b)
+        told = None if on else self._node_accounts().get(key)
         if len(set(on.values())) > 1:
             each = ", ".join(f"{p or '(default)'} {b}" for p, b in sorted(on.items()))
             raise RpcError(
                 f"{key}'s profiles disagree on billing ({each}): an account has one billing, so its reserve is "
                 "refused until profiles.yml agrees (design §4.2a, §6 Usage gate)"
             )
-        if not on and key not in self._usage_acct:
+        # a reserve the file holds can always be cleared, its account known or not: the `gate` reply lists it for that
+        gate = doc.get("usage_gate") if isinstance(doc.get("usage_gate"), dict) else {}
+        clears = key in gate and all(v is None for v in reserves.values())
+        if not on and told is None and key not in self._usage_acct and not clears:
             raise RpcError(
                 f"account {key} is one this home has not seen: no profile here names it and no node has "
                 "reported under it (design §6 Usage gate)"
             )
         names = sorted(on)
-        if set(on.values()) == {"metered"}:
+        if (set(on.values()) or {told and told["billing"]}) == {"metered"}:
             # the account's prices are its profiles', pooled, on either path (§6 *One billing*)
             bills = [b for p in dict.fromkeys([prof, *names]) if (b := self._billing_of(p)) is not None]
-            prices = next((b.get("prices") for b in bills if b.get("prices")), None) or {}
-            rows_of = prof if account is None else (names or [""])[0]  # whose reading the rows read
+            prices = next((b.get("prices") for b in bills if b.get("prices")), None) or (told or {}).get("prices") or {}
+            rows_of = prof if account is None else (names or [None])[0]  # whose reading the rows read
             out = self._amounts_change(doc, rows_of, key, reserves, prices, who)
             return out | {"profile": prof, "profiles": names}
         reading = self._usage_acct.get(key) or next((self._usage[p] for p in [prof, *names] if p in self._usage), {})
@@ -2026,7 +2049,7 @@ class SettingsMixin:
     def _amounts_change(
         self,
         doc: dict[str, Any],
-        prof: str,
+        prof: str | None,
         key: str,
         reserves: dict[str, Any],
         prices: dict[str, Any],
@@ -2074,10 +2097,11 @@ class SettingsMixin:
             "metered": True,
         }
 
-    def _amount_rows(self, prof: str, mine: dict[str, Any]) -> list[dict[str, Any]]:
+    def _amount_rows(self, prof: str | None, mine: dict[str, Any]) -> list[dict[str, Any]]:
         """A metered profile's rows for `gate` and `set_settings`' reply: each window with an amount,
         its amount as written, and the account's spend and `pct` from the last reading — `unread`
-        before there is one. The `pct` is the reading's, made at the amount it last read."""
+        before there is one, or with no profile (None: an account only a
+        node's report names). The `pct` is the reading's, made at the amount it last read."""
         windows = {str(w.get("label")): w for w in (self._usage.get(prof) or {}).get("windows") or ()}
         rows = []
         for label in spend_mod.LABELS:

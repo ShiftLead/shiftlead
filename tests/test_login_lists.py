@@ -24,7 +24,7 @@ def doc() -> dict:
 
 
 def test_a_login_names_each_team_and_set_that_lists_it():
-    got = builtinstore.login_lists(doc())
+    got = builtinstore.login_lists(doc(), "kmaster", "kmaster")
     assert got[LK]["teams"] == [{"name": "alpha", "label": None}, {"name": "zeta", "label": "Zeta team"}]
     assert got[LK]["sets"] == [{"name": "default", "label": None}]
     assert got["claude-code:other"]["sets"] == [{"name": "night", "label": "Night"}]
@@ -32,18 +32,18 @@ def test_a_login_names_each_team_and_set_that_lists_it():
 
 
 def test_what_holds_a_login_includes_a_schedule_and_nothing_for_one_in_no_list():
-    assert builtinstore.login_holders(doc(), LK) == [
+    assert builtinstore.login_holders(doc(), LK, "kmaster", "kmaster") == [
         "team alpha",
         "team zeta",
         "built-in set default",
         "team timed's schedule",
     ]
-    assert builtinstore.login_holders(doc(), "claude-code:none") == []
+    assert builtinstore.login_holders(doc(), "claude-code:none", "kmaster", "kmaster") == []
 
 
 @pytest.mark.parametrize("broken", [{"teams": "x"}, {"teams": {"a": {"repo": "r", "logins": "x"}}}, {"builtins": 3}])
 def test_a_hand_edited_shape_reads_as_no_list(broken):
-    assert builtinstore.login_holders(broken, LK) == []
+    assert builtinstore.login_holders(broken, LK, "kmaster", "kmaster") == []
 
 
 def test_the_row_links_each_list_or_says_it_is_in_none(monkeypatch):

@@ -31,9 +31,9 @@ from sessionorc import stuck as stuck_mod
 from sessionorc import usage as usage_mod
 from sessionorc.agent_common import (
     ACT_TIMEOUT,
+    DIGEST_ACTS,
     DIGEST_READS,
     DIGEST_TIMEOUT,
-    DISK_ACTS,
     HOME_EDITS,
     HOST_ADDRESSED,
     INTENT_FIELDS,
@@ -745,7 +745,7 @@ class RemoteMixin:
         # caller, so the node records *person* as who typed and seeds no creator (§4.8, TD-801)
         person = mail.as_person(caller, self._graph())
         who = None if person else self._to_host(caller, host)
-        timeout: float | None = DIGEST_TIMEOUT if method in DISK_ACTS else ACT_TIMEOUT
+        timeout: float | None = DIGEST_TIMEOUT if method in DIGEST_ACTS else ACT_TIMEOUT
         if method == "send" and sent.get("wait"):
             timeout = None if sent.get("timeout") is None else float(sent["timeout"]) + ACT_TIMEOUT
         try:
@@ -890,6 +890,7 @@ class RemoteMixin:
                     "why": "linked",
                     "switched": bool(params.get("switched")),
                 }
+                self._node_tools_hello(host, bool(params.get("switched")))
                 self._note_build(host, str(params.get("build") or ""))
                 said_hello = True
                 log.info("link from %s: up", host)
@@ -910,6 +911,7 @@ class RemoteMixin:
                 if method == "snapshot":
                     self._intent_sent[host] = {}  # the intent goes out whole once, then as it changes
                     self._mark_links_whole(host)  # the link's first builds them all (TD-2603)
+                    self._node_tools_timer(host, mux)  # its report is due within two passes (§4.2b *The report*)
                     # and the settings once per dial (§4.4a *Settings, replicated*, TD-147), after the
                     # reply: nothing is pushed to a link before its snapshot is taken
                     task = asyncio.ensure_future(self._push_settings(host))
@@ -931,6 +933,9 @@ class RemoteMixin:
             if method == "usage_report":
                 await self._take_usage_report(host, params)
                 return None
+            if method == "tools_report":
+                self._take_tools_report(host, params, mux)
+                return None
             if method == "answered_by_rule":
                 return await self._take_answered_by_rule(host, params)
             if method == "missed":
@@ -951,6 +956,7 @@ class RemoteMixin:
         finally:  # however it ended: a link the home still calls up after it has gone is the worst answer
             if self._link_muxes.get(host) is mux:
                 del self._link_muxes[host]
+                self._node_tools_timer(host)  # the wait is the link's; the report held stands
                 self._intent_sent.pop(host, None)
                 down: dict[str, Any] = {"up": False, "since": now_iso(), "why": why}
                 if "switched" in (was := self.links.get(host) or {}):

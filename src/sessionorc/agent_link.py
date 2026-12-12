@@ -18,7 +18,6 @@ from sessionorc import (
     containers,
     hosts,
     link,
-    logins,
     mail,
     naming,
     shots,
@@ -30,6 +29,7 @@ from sessionorc.agent_common import (
     HOME_EDITS,
     HOST_ADDRESSED,
     INTENT_FIELDS,
+    LOGIN_ACTS,
     NODE_ACTS,
     NODE_READS,
     REPORT_EVERY,
@@ -170,6 +170,7 @@ class LinkMixin:
         if mux is not None:
             mux.close("the host was forgotten")
         self.links.pop(host, None)
+        self._node_tools_drop(host)  # the report of its logins goes with it (§4.2b *The report*)
         self._stop_supervising(host)  # `ao host forget` removed the `nodes:` entry: nothing to mend
         self._mark_whole()
         await self._push_changes()
@@ -193,6 +194,7 @@ class LinkMixin:
             self._snapshot_sent = False
             self._spend_link.clear()  # the first `spend` on a new link reads the home's cursors again
             self._seat_link.clear()  # and the first `seat_spend` (TD-833)
+            self._node_relinked()  # and the first tools report is the whole read (§4.2b *The report*)
             if up and mux is not None:  # whether the home is cut over, as its greeting said (§4.9e *The window*)
                 self._home_greeting = dict(mux.greeting)
             if up:
@@ -207,7 +209,7 @@ class LinkMixin:
             on_state=on_state,
             first=link.BACKOFF_FIRST,
             top=link.BACKOFF_MAX,
-            say=lambda: {"switched": logins.switched()},  # read at each dial: the window's move writes it (§4.9e)
+            say=self._node_hello,  # read at each dial: the window's move writes it (§4.9e)
             hurry=lambda: self._held_calls > 0,  # a held wait wants the home back within its grace (TD-2596)
         )
 
@@ -229,6 +231,7 @@ class LinkMixin:
         self._reported = {sid: (urgent, json.dumps(d, sort_keys=True), now) for sid, (urgent, d) in sending.items()}
         self._snapshot_sent = True
         self._mark_links_whole()  # the link's first report builds them all: a record made while this was out (TD-2603)
+        self._node_pass_due(greet=True)  # its logins, beside its records (§4.2b *The report*, TD-2767)
 
     async def _report_home(self) -> None:
         """What changed since the home was last told (§4.4a "Snapshot, then reports"): at once when
@@ -406,6 +409,10 @@ class LinkMixin:
             raise link.LinkError(str(e), {"room": room} if room is not None else None) from None
         except TypeError as e:
             raise link.LinkError(f"bad params: {e}") from None
+        if rpc in LOGIN_ACTS:  # the home holds the new report before it has the reply (§4.2b *The report*, TD-2768)
+            await self._node_report_settled()
+            if rpc == "tools_check":  # the home answers with its own read of that report, and a read may fit no frame
+                result = {}
         sid = rid if rid is not None else (result.get("id") if isinstance(result, dict) else None)
         record = self.sessions.get(str(sid)) if sid else None
         return {

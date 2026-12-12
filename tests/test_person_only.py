@@ -15,7 +15,7 @@ import pytest
 
 from sessionorc import mail
 from sessionorc.agent import HostAgent
-from sessionorc.agent_common import RpcError, person_only
+from sessionorc.agent_common import LOGIN_ACTS, RpcError, person_only
 from sessionorc.models import Session
 
 # what each RPC's first statement may call to make the check: the check, or one of the helpers
@@ -83,6 +83,24 @@ def test_every_name_in_the_list_is_an_rpc_that_refuses_a_session_before_reading_
         msg = str(e.value)
         assert msg.startswith("ao-repo-worker cannot "), (name, msg)
         assert _refusal(name) in msg, (name, msg)
+
+
+def test_the_homes_routing_of_a_nodes_login_acts_refuses_as_each_handler_does():
+    """§4.8 (TD-2768): the one place the check also runs before a handler is the home's routing of the eight acts on a
+    node's logins; its words, from `LOGIN_ACTS`, are each handler's own, and none of the eight has a carve-out."""
+    bare = HostAgent.__new__(HostAgent)
+    bare.sessions, bare.remote = {}, {}
+    assert not set(LOGIN_ACTS) & (mail.PERSON_SESSION | {"thread"})
+    for name in LOGIN_ACTS:
+        said = []
+        for call in (
+            getattr(bare, f"rpc_{name}")(caller="ao-repo-worker"),
+            bare._route_login_act(name, {"host": "laptop"}, "ao-repo-worker", "laptop"),
+        ):
+            with pytest.raises(RpcError) as e:
+                asyncio.run(call)
+            said.append(str(e.value))
+        assert said[0] == said[1] and OLD in said[0], name
 
 
 def test_the_person_session_subset_is_in_the_list_and_its_rpcs_alone_set_session_ok():

@@ -110,41 +110,62 @@ def named_by(doc: Mapping[str, Any], name: str) -> list[str]:
     return sorted(str(r) for r, row in repos.items() if isinstance(row, Mapping) and row.get("builtins") == name)
 
 
-def login_lists(doc: Mapping[str, Any]) -> dict[str, dict[str, list[dict[str, Any]]]]:
-    """Each login any list names (§4.2b *The page*, TD-2064): the switched teams and the built-in sets whose login list
-    holds it, each `{name, label}`, teams by name and sets in `sets`' order."""
-    out: dict[str, dict[str, list[dict[str, Any]]]] = {}
-
-    def add(lk: Any, kind: str, name: str, label: Any) -> None:
-        if isinstance(lk, str):
-            row = out.setdefault(lk, {"teams": [], "sets": []})
-            if not any(x["name"] == name for x in row[kind]):
-                row[kind].append({"name": name, "label": label if isinstance(label, str) and label else None})
-
+def host_teams(doc: Mapping[str, Any], host: str, home: str) -> list[str]:
+    """The switched teams that run on `host`, by name: a team whose entry names no host is the home's."""
     teams = doc.get("teams")
     names = sorted((t for t in teams if isinstance(t, str)), key=str.casefold) if isinstance(teams, Mapping) else []
-    for team in names:
-        if teamstore.switched(doc, team):
-            held = teams[team].get("logins")
-            for lk in held if isinstance(held, list) else ():
-                add(lk, "teams", team, teams[team].get("label"))
+    return [t for t in names if teamstore.switched(doc, t) and str(teams[t].get("host") or home) == host]
+
+
+def host_sets(doc: Mapping[str, Any], teams: Iterable[str]) -> list[str]:
+    """The built-in sets the repos of `teams` use, once each, in the teams' order."""
+    return list(dict.fromkeys(repo_set(doc, str(doc["teams"][t]["repo"])) for t in teams))
+
+
+def team_logins(doc: Mapping[str, Any], team: str) -> list[str]:
+    """A switched team's login list as it stands; a hand edit's other shape reads as none."""
+    held = doc["teams"][team].get("logins")
+    return [lk for lk in held if isinstance(lk, str)] if isinstance(held, list) else []
+
+
+def login_lists(doc: Mapping[str, Any], host: str, home: str) -> dict[str, dict[str, Any]]:
+    """Each login of `host` any list names (§4.2b *The page*, *The home's read of a node*; TD-2064, TD-2767): the
+    switched teams on that host, and the built-in sets — every one for the `home`'s own, for a node those its teams'
+    repos use — whose login list holds it, each `{name, label}`, teams by name and sets in `sets`' order."""
+    out: dict[str, dict[str, Any]] = {}
+
+    def add(lk: str, kind: str, name: str, label: Any) -> None:
+        row = out.setdefault(lk, {"teams": [], "sets": []})
+        if not any(x["name"] == name for x in row[kind]):
+            row[kind].append({"name": name, "label": label if isinstance(label, str) and label else None})
+
+    teams = host_teams(doc, host, home)
+    for team in teams:
+        for lk in team_logins(doc, team):
+            add(lk, "teams", team, doc["teams"][team].get("label"))
+    used = None if host == home else host_sets(doc, teams)
     for name, entry in sets(doc).items():
-        for lk in entry["logins"]:
-            add(lk, "sets", name, entry["label"])
+        if used is None or name in used:
+            for lk in entry["logins"]:
+                add(lk, "sets", name, entry["label"])
     return out
 
 
-def login_holders(doc: Mapping[str, Any], lk: str) -> list[str]:
-    """What keeps a login from being forgotten, in words (§4.2b *⋯ on a login*): the teams and built-in sets listing
-    it, and a switched team whose `schedule.login` still names it."""
-    row = login_lists(doc).get(lk) or {"teams": [], "sets": []}
+def login_holders(doc: Mapping[str, Any], lk: str, host: str, home: str, containers: Iterable[str] = ()) -> list[str]:
+    """What keeps a login of `host` from being forgotten, in words (§4.2b *⋯ on a login*, *A change is sent to the
+    node*): the lists `login_lists` finds, a switched team of the home whose `schedule.login` still names it, and, for
+    the home's login, each team on a node of `containers` whose list names the key, since `ao host up` copies that
+    node's login from the home's. A node team's schedule names none: its reset start is refused."""
+    row = login_lists(doc, host, home).get(lk) or {"teams": [], "sets": []}
     out = [f"team {t['name']}" for t in row["teams"]] + [f"built-in set {s['name']}" for s in row["sets"]]
-    teams = doc.get("teams")
-    for team, entry in teams.items() if isinstance(teams, Mapping) else ():
-        schedule = entry.get("schedule") if isinstance(entry, Mapping) else None
-        named = isinstance(schedule, Mapping) and schedule.get("login") == lk
-        if named and isinstance(team, str) and teamstore.switched(doc, team):
+    if host != home:
+        return out
+    for team in host_teams(doc, home, home):
+        schedule = doc["teams"][team].get("schedule")
+        if isinstance(schedule, Mapping) and schedule.get("login") == lk:
             out.append(f"team {team}'s schedule")
+    for node in sorted(containers, key=str.casefold):
+        out += [f"team {t} on {node}" for t in host_teams(doc, node, home) if lk in team_logins(doc, t)]
     return out
 
 

@@ -257,14 +257,37 @@ NODE_ACTS = frozenset(
         "disk_dry_run",
         "identity_ack",
         "mark_wind_down",
+        # the Tools page's acts on a node's logins (§4.2b *A node's logins*, TD-2768), addressed by `host`
+        "tools_check",
+        "login_label",
+        "account_label",
+        "login_account",
+        "login_set",
+        "login_note",
+        "login_forget",
+        "login_add",
     }
 )
 # The acts addressed by a `host` param rather than an `id`'s address (§4.4a *Acts across the link*): the link pops
 # the param before the handler runs at the node.
-HOST_ADDRESSED = frozenset({"create", "name_check", "disk", "disk_dry_run"})
-# The sweep's reading (§4.6, TD-1946) is waited for DIGEST_TIMEOUT across the link, chosen by the method's name as
-# DIGEST_READS chooses a read's; every other act waits ACT_TIMEOUT.
-DISK_ACTS = frozenset({"disk", "disk_dry_run"})
+# The eight acts on a node's logins (§4.2b *A node's logins*, TD-2768), each with what its person-only check says it
+# does and the section it names: the home's routing step makes that check before anything crosses (§4.8), in the words
+# the RPC's own `person_only` uses at the node, which a test holds it to.
+LOGIN_ACTS = {
+    "tools_check": ("check this host's tools again", "§4.2b *The page*"),
+    "login_label": ("label a login", "§4.2b *Controls and verbs*"),
+    "account_label": ("label an account", "§4.2b *Controls and verbs*"),
+    "login_account": ("name a login's account", "§4.2b *Controls and verbs*"),
+    "login_set": ("change a login's settings", "§4.2b *Controls and verbs*"),
+    "login_note": ("edit a login's note", "§4.2b *Controls and verbs*"),
+    "login_forget": ("forget a login", "§4.2b *Controls and verbs*"),
+    "login_add": ("add a login", "§4.2b *Controls and verbs*"),
+}
+HOST_ADDRESSED = frozenset({"create", "name_check", "disk", "disk_dry_run", *LOGIN_ACTS})
+# The sweep's reading (§4.6, TD-1946) and the acts on a node's logins, after which the node makes a full read, each
+# tool's `--version` run (§4.2b, TD-2768), are waited for DIGEST_TIMEOUT across the link, chosen by the method's name
+# as DIGEST_READS chooses a read's; every other act waits ACT_TIMEOUT.
+DIGEST_ACTS = frozenset({"disk", "disk_dry_run", *LOGIN_ACTS})
 # A dry run's one deadline over every kind (§4.6 *The sweep's reading*, TD-1946): inside the link's DIGEST_TIMEOUT,
 # checked between steps, so the reply comes at most one step past it.
 SWEEP_DRY_S = 240.0

@@ -54,7 +54,7 @@ from sessionorc.models import (
 from sessionorc.queue import TD_REF, card_entries, lift_ask_target, qid, repo_roots
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
-from shiftlead import cardtext, flow3, layers, repoconfig, teamrun, teams
+from shiftlead import cardtext, feedback, flow3, layers, repoconfig, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead import profiles as profiles_mod
@@ -253,7 +253,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     usage_accounts,  # noqa: F401
     usage_age,  # noqa: F401
     usage_chip,  # noqa: F401
-    usage_clock,  # noqa: F401
+    usage_clock,
     usage_read,  # noqa: F401
     vscode_url,  # noqa: F401
     who_note,
@@ -1254,7 +1254,9 @@ def _brief_row(b: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _shown_folder(folder: str, home: str) -> str:
-    """A folder as the Tools page draws it, `~` for the person's home."""
+    """A folder as the Tools page draws it, `~` for the person's home; with no `home`, a node's, as it is."""
+    if not home:
+        return folder
     if folder == home:
         return "~"
     return "~" + folder[len(home) :] if folder.startswith(home + "/") else folder
@@ -1313,6 +1315,85 @@ def login_tree(card: dict[str, Any], home: str, weights: Mapping[str, Any] | Non
         "unsigned": [lg for lg in rest if lg.get("state") != "name_account"],
         "naming": [lg for lg in rest if lg.get("state") == "name_account"],
     }
+
+
+def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """One host's `tools` read as its part of the Tools page draws it (design §4.2b *The page*): each card's short
+    version and found rows, and on a switched host its login tree with each account's gauges. `home` is the person's on
+    the home's host, whose folders are drawn from `~`; a node's are drawn whole."""
+    from sessionorc import tools as tools_mod
+
+    for c in [*got.get("tools", []), *got.get("not_ready", [])]:
+        c["short"] = tools_mod.short_version(c.get("version"))
+        for f in c.get("found", []):
+            f["shown"] = _shown_folder(str(f.get("folder") or ""), home)
+            # Add offers the reading where it can be taken: a found row is the tool's default home, which a
+            # metered login may not use (§4.2a), so a metered reading is not chosen
+            f["offer"] = f.get("billing") if f.get("billing") != "metered" else None
+        if got.get("switched"):
+            c["tree"] = login_tree(c, home, weights)
+            for acct in c["tree"]["accounts"]:  # its gauges as the read fills them (§4.2b *The gauge*)
+                acct["gauge"] = setmod.gauge_view(acct.get("gauges"), acct.get("billing"))
+                acct["gauge"]["each"] = ", ".join(
+                    f"{lg.get('name')} {(lg.get('settings') or {}).get('billing') or 'not set'}"
+                    for lg in acct["logins"]
+                )
+    return got
+
+
+def node_part(
+    name: str, got: dict[str, Any] | HTTPException, weights: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
+    """A node's part of the Tools page (design §4.2b *The page's section for a node*, TD-2767), from the home's
+    `tools {host}` answer: `{node, why}` alone where there is no report to draw, else `t`, its read as `tools_part`
+    makes it, `ago` since it reported and, its link down, `since` when."""
+    from sessionorc import tools as tools_mod
+
+    if isinstance(got, HTTPException):
+        return {"node": name, "why": f"{name}: its logins could not be read: {got.detail}"}
+    if why := tools_mod.unreported(got):
+        never = got.get("reported") is False and got.get("switched") is not False
+        more = ": its link is down, or its host agent predates the report" if never else ""
+        return {"node": name, "why": why + more}
+    link, now = got.get("link") or {}, datetime.now(UTC)
+    since = setmod._when(link.get("since"))
+    return {
+        "node": name,
+        "t": tools_part(got, "", weights),
+        "ago": _age(got.get("passed_at"), now) or "0s",
+        "down": not link.get("up"),
+        "since": usage_clock(since, now) if since else "the home started",
+        "link_why": link.get("why") or "",
+    }
+
+
+def gauges_once(parts: list[dict[str, Any]]) -> None:
+    """An account's gauge and keep back are drawn once, in the first part that draws the account — `parts` as the page
+    orders them, the home's first — and every later part's card names that host instead (§4.2b)."""
+    drawn: dict[str, str] = {}
+    for t in parts:
+        for c in t.get("tools") or []:
+            for acct in (c.get("tree") or {}).get("accounts") or []:
+                under = drawn.setdefault(str(acct.get("key")), str(t.get("host")))
+                if under != str(t.get("host")):
+                    acct["gauge_under"] = under
+
+
+async def node_tools(call: Any) -> list[tuple[str, dict[str, Any] | HTTPException]]:
+    """The home's `tools {host}` read of each node of its `hosts.yml`, by name (§4.2b *A node's logins*); none at a
+    node, whose page is its own host's. A read that is refused is handed back in its node's place."""
+    if await asyncio.to_thread(hosts.is_node):
+        return []
+
+    async def one(name: str) -> dict[str, Any] | HTTPException:
+        try:
+            return await call("tools", host=name)
+        except HTTPException as e:
+            return e
+
+    here = host_name()
+    names = sorted((n for n in await asyncio.to_thread(hosts.nodes) if n != here), key=str.casefold)
+    return list(zip(names, await asyncio.gather(*(one(n) for n in names)), strict=True))
 
 
 def _setting_text(v: Any) -> str:
@@ -5805,9 +5886,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """design §4.2b *The page*, §4.5 screen 14 **Tools** (TD-1953, built by TD-1973): the coding tools on the home's
         host, from the host agent's kept `tools` read — a card per supported tool found, its version and found rows,
         then *Not ready to run here*. Before the switch-over no accounts or logins are drawn; on a switched host each
-        card draws its accounts and logins as a tree (`login_tree`, TD-1974)."""
-        from sessionorc import tools as tools_mod
-
+        card draws its accounts and logins as a tree (`login_tree`, TD-1974). After the home's, a part per node of its
+        `hosts.yml`, from the node's last report (`node_part`, TD-2767)."""
         agent_down, got, why = False, None, ""
         try:
             got = await call("tools")
@@ -5824,29 +5904,18 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             weights = (read.get("spend") or {}).get("weights") or {}
             # *trust a reading for* in the head (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*)
             max_age = str((read.get("usage") or {}).get("max_age") or "") if read else None
+        nodes: list[dict[str, Any]] = []
         if got is not None:
-            home = str(Path.home())
-            for c in [*got.get("tools", []), *got.get("not_ready", [])]:
-                c["short"] = tools_mod.short_version(c.get("version"))
-                for f in c.get("found", []):
-                    f["shown"] = _shown_folder(str(f.get("folder") or ""), home)
-                    # Add offers the reading where it can be taken: a found row is the tool's default home, which a
-                    # metered login may not use (§4.2a), so a metered reading is not chosen
-                    f["offer"] = f.get("billing") if f.get("billing") != "metered" else None
-                if got.get("switched"):
-                    c["tree"] = login_tree(c, home, weights)
-                    for acct in c["tree"]["accounts"]:  # its gauges as the read fills them (§4.2b *The gauge*)
-                        acct["gauge"] = setmod.gauge_view(acct.get("gauges"), acct.get("billing"))
-                        acct["gauge"]["each"] = ", ".join(
-                            f"{lg.get('name')} {(lg.get('settings') or {}).get('billing') or 'not set'}"
-                            for lg in acct["logins"]
-                        )
+            tools_part(got, str(Path.home()), weights)
             got["read_ago"] = _age(got.get("read_at"), datetime.now(UTC)) or "0s"
+            nodes = [node_part(name, r, weights) for name, r in await node_tools(call)]
+            gauges_once([got, *(n["t"] for n in nodes if "t" in n)])
         return templates.TemplateResponse(
             request,
             "tools.html",
             {
                 "t": got,
+                "nodes": nodes,
                 "max_age": max_age,
                 "why": why,
                 "agent_down": agent_down,
@@ -5946,11 +6015,17 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             delete=b.get("delete") is True,
         )
 
+    def _on_node(body: dict[str, Any]) -> dict[str, Any]:
+        """Where a Tools page press was made in a node's part, the RPC's `host` and the wait its act needs: the node
+        reads its tools again and reports before it answers (§4.2b *A change is sent to the node*, TD-2768)."""
+        host = str(body.get("host") or "")
+        return {"host": host, "_timeout": feedback.WAIT} if host else {}
+
     @app.post("/api/tools/check")
-    async def tools_check():
+    async def tools_check(request: Request):
         """§4.5a *Tools page: Check again* (TD-1973): `tools_check`, the person's own act — this host's tools read
-        again and kept; the page draws it afresh."""
-        return await call("tools_check")
+        again and kept, or in a node's part `{host}`'s (TD-2768); the page draws it afresh."""
+        return await call("tools_check", **_on_node(await body_of(request)))
 
     @app.post("/api/tools/install")
     async def tools_install(request: Request):
@@ -5965,26 +6040,29 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         calling its `ao login` verb (§4.2b *Controls and verbs*) — ✎ `label`, **Name its account** `account`,
         **Edit note** `note`, **Forget this login** `forget`, and **Sign in**, **Sign in again** and **Open a shell
         here** `shell`, whose tools shell the page then opens. A write sends back the login's `version` the page
-        read, so one over a newer entry is refused (*changed since this page read it — reload*)."""
+        read, so one over a newer entry is refused (*changed since this page read it — reload*). From a node's part
+        each but `shell` carries its `host` (TD-2768)."""
         body = await body_of(request)
+        at = _on_node(body)
         login, version = str(body.get("login") or ""), body.get("version") or None
         if verb == "shell":
             return await call("login_shell", login=login)
         if verb == "label":
-            return await call("login_label", login=login, label=body.get("label") or None, version=version)
+            return await call("login_label", login=login, label=body.get("label") or None, version=version, **at)
         if verb == "note":
-            return await call("login_note", login=login, text=body.get("text") or None, version=version)
+            return await call("login_note", login=login, text=body.get("text") or None, version=version, **at)
         if verb == "account":
-            return await call("login_account", login=login, account=str(body.get("account") or ""), version=version)
+            account = str(body.get("account") or "")
+            return await call("login_account", login=login, account=account, version=version, **at)
         if verb == "forget":
-            return await call("login_forget", login=login, version=version)
+            return await call("login_forget", login=login, version=version, **at)
         if verb == "settings":  # one write a key, the first sending the version read (§4.2b *Controls and verbs*)
             changes = body.get("changes") if isinstance(body.get("changes"), dict) else {}
             writes = settings_writes(changes, body.get("billing") or None)
             saved: list[str] = []
             for k, v in writes:
                 try:
-                    await call("login_set", login=login, key=k, value=v, version=None if saved else version)
+                    await call("login_set", login=login, key=k, value=v, version=None if saved else version, **at)
                 except HTTPException as e:
                     if not saved:
                         raise
@@ -6000,14 +6078,16 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         the login as added — or, where its tools shell opened, `billing_error` in the reply, so the page still goes to
         its Focus; the person's own act — a `path` that is the tool's home is used, an empty or missing one made one,
         and with none the adapter suggests the folder from the name; a login whose folder was made has its tools
-        shell opened for Sign in (`shell` in the reply), whose Focus the page then opens."""
+        shell opened for Sign in (`shell` in the reply), whose Focus the page then opens. On a node (`host`, TD-2768)
+        no shell opens."""
         body = await body_of(request)
+        at = _on_node(body)
         params = {k: str(body.get(k) or "").strip() or None for k in ("name", "path", "account")}
-        got = await call("login_add", tool=str(body.get("tool") or ""), **params)
+        got = await call("login_add", tool=str(body.get("tool") or ""), **params, **at)
         billing = str(body.get("billing") or "").strip()
         if billing and isinstance(got, dict) and got.get("login"):  # the person's choice, written as Settings writes it
             try:
-                await call("login_set", login=got["login"], key="billing", value=billing)
+                await call("login_set", login=got["login"], key="billing", value=billing, **at)
             except HTTPException as e:  # the login stands; its billing's refusal is drawn in place, as Settings'
                 words = f"{got['login']} was added, but its billing was not set: {e.detail}"
                 if (got.get("shell") or {}).get("id"):  # its Sign in shell opened: the page shows these, then goes
@@ -6025,6 +6105,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             key=str(body.get("key") or ""),
             label=body.get("label") or None,
             version=body.get("version") or None,
+            **_on_node(body),
         )
 
     def _or_none(got: Any) -> Any:
@@ -6305,7 +6386,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             k: None if isinstance(r, HTTPException) else r
             for k, r in (("usage", first[1]), ("gate", first[5]), ("host", first[2]))
         }
-        home_keys = setmod.tools_accounts(None if isinstance(first[6], HTTPException) else first[6])
+        own = None if isinstance(first[6], HTTPException) else first[6]
+        # each node's report, whose accounts are the Tools page's too while it is held (§4.2b *A node's logins*)
+        of_nodes = [r for _, r in await node_tools(call)] if setmod.tools_accounts(own) is not None else []
+        home_keys = setmod.tools_accounts(own, of_nodes)
         org, local = local_files["org"], local_files["local"]
         notes: list[str] = [why] if why else []
         notes += profile_notes + local_files["notes"]
@@ -6317,7 +6401,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "settings.html",
             {
                 "usage_cards": [
-                    c
+                    c | {"under": setmod.drawn_under((got.get("usage_accounts") or {}).get(c["account"]), of_nodes)}
                     for c in setmod.usage_cards(profiles, got.get("usage_accounts"), usage)
                     if home_keys is None or c["account"] not in home_keys  # on the Tools page (§4.2b *The gauge*)
                 ],
