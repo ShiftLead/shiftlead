@@ -53,6 +53,8 @@ def test_login_rows_carry_the_accounts_models_and_state():
             "state": "signed_in",
             "account": "acct",
             "pin": None,
+            "version": None,
+            "host": None,
             "asks": False,
             "models": ["opus", "fable"],
             "models_unread": False,

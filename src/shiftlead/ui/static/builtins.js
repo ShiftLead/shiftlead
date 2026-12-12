@@ -64,6 +64,7 @@
       finish(await post("/api/builtins/repo", { repo: el.dataset.repo, set: el.value, version }));
     }
   });
+  AO.cures(box, { say: (words) => shout(said, words), add });
   box.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     const row = b && b.closest("[data-login]");

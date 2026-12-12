@@ -81,17 +81,16 @@ def model_families() -> tuple[str, ...]:
     """Every model family a registered adapter names (§4.2b `models`): what the Tools page can list. An adapter asked
     with no plan offers its whole list; one that does not answer adds nothing."""
     adapters.load_all()
-    got: list[str] = []
-    for name in adapters.names():
-        reader = getattr(adapters.get(name), "models", None)
-        if reader is None:
-            continue
-        try:
-            offer = reader(Path("/nonexistent"), None)
-        except Exception:  # noqa: BLE001, S112 — a third-party adapter's read is no reason to refuse every flow
-            continue
-        got += [f for f in (offer.get("families") or []) if f not in got]
-    return tuple(got)
+    return tuple(dict.fromkeys(f for name in adapters.names() for f in tool_families(name)))
+
+
+def tool_families(tool: str) -> tuple[str, ...]:
+    """The model families one tool's adapter names, asked with no plan; none where it has no adapter here or no read."""
+    try:
+        offer = adapters.get(tool).models(Path("/nonexistent"), None)
+        return tuple(offer.get("families") or ())
+    except Exception:  # noqa: BLE001 — a third-party adapter's read is no reason to refuse every flow
+        return ()
 
 
 def _read(path: Path) -> str | None:

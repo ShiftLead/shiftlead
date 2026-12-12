@@ -58,7 +58,20 @@ from sessionorc.models import (
     tokens_short,
 )
 from sessionorc.tmux import attach_argv
-from shiftlead import connect, doctor, feedback, flow3, flowdefs, layers, orgcheck, repoconfig, service, teamrun, teams
+from shiftlead import (
+    connect,
+    cure,
+    doctor,
+    feedback,
+    flow3,
+    flowdefs,
+    layers,
+    orgcheck,
+    repoconfig,
+    service,
+    teamrun,
+    teams,
+)
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead.cardtext import (  # `ao card`'s names, kept where they were (TD-1903)
@@ -1249,9 +1262,14 @@ def cmd_flow_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _order(show: dict[str, Any]) -> list[str]:
+    return [str(lg["login"]) for lg in show.get("logins") or ()]
+
+
 def _cannot_run() -> dict[str, str]:
-    """Each switched team that cannot run its flow, in the page's words (§4.9d *A team that cannot run says why*). A
-    host agent that does not answer costs this reading alone."""
+    """Each switched team that cannot run its flow, in the page's words (§4.9d *A team that cannot run says why*), its
+    cure in the same line with the verb in place of the press (TD-2770). A host agent that does not answer costs this
+    reading alone."""
     doc = settings_mod.read() or {}
     out: dict[str, str] = {}
     for team in sorted(doc.get("teams") or {}):
@@ -1263,7 +1281,7 @@ def _cannot_run() -> dict[str, str]:
             except AgentError:
                 continue
             if got.get("cannot_run"):
-                out[team] = got["cannot_run"]
+                out[team] = got["cannot_run"] + cure.words(got.get("cure"), team, _order(got))
     return out
 
 
@@ -1727,11 +1745,12 @@ def _team_show_prose(got: dict[str, Any]) -> None:
         print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {held}")
     # a repo the home reads as unserved, beside *cannot run* (§4.9d *A team whose repo is unserved*, TD-2936)
     unserved = "; ".join(str(x) for x in got.get("unserved") or ())
-    for line in (got.get("cannot_run"), unserved, got.get("no_precheck"), got.get("note"), got.get("unread")):
+    cannot = got.get("cannot_run") and got["cannot_run"] + cure.words(got.get("cure"), got["team"], _order(got))
+    for line in (cannot, unserved, got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)
     for line in got.get("builtins_cannot_run") or ():
-        print(line)
+        print(line + cure.words((got.get("builtins_cures") or {}).get(line)))
     if got.get("builtins_note"):
         print(f"built-in set {got['builtins']}: {got['builtins_note']}")
     flow = got.get("flow")
@@ -1790,8 +1809,9 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
     if got.get("note"):
         print(got["note"])
         return
+    cures = {s["cannot_run"]: s.get("cure") for s in got["seats"] if s.get("cannot_run")}
     for line in got.get("cannot_run") or ():
-        print(line)
+        print(line + cure.words(cures.get(line)))
     for s in got["seats"]:
         if s["director"]:
             print(f"  {s['name']}: the director answers these")
@@ -1799,8 +1819,8 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
         lk = s["now"]["login"]
         now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS[s["now"]["state"]]
         print(f"  {s['name']}  {s['model']} on {now}  acts for {s['for']}")
-        for line in (s.get("node_cannot_run") or {}).values():
-            print(f"    {line}")
+        for host, line in (s.get("node_cannot_run") or {}).items():
+            print(f"    {line}{cure.words((s.get('node_cures') or {}).get(host))}")
     for line in got.get("node_notes") or ():
         print(line)
     for lg in got.get("logins") or ():

@@ -401,7 +401,8 @@ def login_rows(
     read: Mapping[str, Any], accounts: Mapping[str, Any], extra: int = 0, now: datetime | None = None
 ) -> dict[str, dict[str, Any]]:
     """`pick`'s rows from the host's `tools` read and the `gate` reply's `accounts`, by login key: each login's
-    `state`, `account`, `pin`, `asks` (its `unattended_args` leave its prompts on), its account's model `models`,
+    `state`, `account`, `pin`, `version` (its entry's) and `host` (the read's), which Clear pin
+    sends, `asks` (its `unattended_args` leave its prompts on), its account's model `models`,
     `models_unread` where the account's model table was not read (no families, marked unconfirmed), and `at_reserve`
     with the team's `extra` added."""
     when = now or datetime.now(UTC)
@@ -416,6 +417,8 @@ def login_rows(
                 "state": lg.get("state"),
                 "account": account,
                 "pin": lg.get("pin"),
+                "version": lg.get("version"),
+                "host": read.get("host"),
                 "asks": asks(str(card.get("adapter")), (lg.get("settings") or {}).get("unattended_args")),
                 "models": list((held.get("models") or {}).get("families") or ()),
                 "models_unread": bool(account)
@@ -652,12 +655,15 @@ class HostLogins:
         if lk in self.rows:
             return None
         tool = logins.split(lk)[0]
-        missing = any(
+        return f"{tool} is not installed on {self.host}" if self.not_installed(tool) else f"not on {self.host}"
+
+    def not_installed(self, tool: str) -> bool:
+        """Whether `tool` is a supported one this host's read did not find."""
+        return any(
             c.get("adapter") == tool and c.get("supported") and not c.get("installed")
             for c in (self.read or {}).get("not_ready") or ()
             if isinstance(c, Mapping)
         )
-        return f"{tool} is not installed on {self.host}" if missing else f"not on {self.host}"
 
     def pick(self, order: Iterable[str], model: str, *, unasked: bool = False) -> dict[str, Any]:
         """`pick` on this host's rows, as a node's own pick answers it: where no login offers `model` and a usable one
@@ -747,9 +753,17 @@ def cannot_run(
     listed = list(order)
     if not listed:
         return f"{team} cannot run {flow}: its login list is empty"
+    model = unoffered(models, listed, rows, host=host)
+    if model is None:
+        return None
+    return f"{team} cannot run {flow}: no login in its list offers {model}{f' on {host}' if host else ''}"
+
+
+def unoffered(
+    models: Iterable[str], order: Iterable[str], rows: Mapping[str, Mapping[str, Any]], *, host: str = ""
+) -> str | None:
+    """The first of `models` no login of `order` offers, which `cannot_run` names; `host` as there."""
+    listed = list(order)
     if host and models_unread(listed, rows):
         return None
-    for model in models:
-        if not any(offers(rows.get(lk) or {}, model) for lk in listed):
-            return f"{team} cannot run {flow}: no login in its list offers {model}{f' on {host}' if host else ''}"
-    return None
+    return next((m for m in models if not any(offers(rows.get(lk) or {}, m) for lk in listed)), None)

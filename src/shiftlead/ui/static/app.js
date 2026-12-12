@@ -6501,6 +6501,33 @@
   // The Tools page (design §4.2b *The page*, §4.5 screen 14, TD-1973): **Check again** reads this host's tools again
   // and draws the page afresh; **Install** opens the tool's install shell (TD-1972) and goes to its Focus, where the
   // install line waits typed for the person's Enter. A refusal is the host agent's words, in place.
+  // the cure after a *cannot run* (design §4.9d *A team that cannot run says why*, TD-2770) on a team's page and a
+  // built-in set's: **Clear pin** writes the login's pin through its Settings' own road, at the version the page read;
+  // **Sign in** opens its tools shell; **Check again** reads a node's tools; **Add** is the band's own add (`add`)
+  AO.cures = function (box, { say, add }) {
+    const post = async (path, body) => {
+      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
+      return r.json();
+    };
+    box.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button[data-cure]"); if (!b || b.disabled) return;
+      const what = b.dataset.cure, login = b.dataset.cureLogin;
+      if (what === "add") return add(login);
+      const at = b.dataset.cureHost ? { host: b.dataset.cureHost } : {};
+      b.disabled = true;
+      try {
+        if (what === "shell") {
+          const s = await post("/api/tools/login/shell", { login });
+          location.href = "/focus/" + encodeURIComponent(s.id);
+          return;
+        }
+        if (what === "pin") await post("/api/tools/login/settings", { login, version: b.dataset.cureVersion || null, changes: { pin: "" }, ...at });
+        else await post("/api/tools/check", at);
+        location.reload();
+      } catch (e) { say(e.message); b.disabled = false; }
+    });
+  };
   AO.tools = function () {
     const page = $("#toolspage"); if (!page) return;
     // a press in a node's part sends its `host` and is answered there (§4.2b *A node's logins*, TD-2768)
