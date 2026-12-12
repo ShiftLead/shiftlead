@@ -1,0 +1,26 @@
+{
+ "id": "TD-2897",
+ "team": "ao-grind",
+ "flow": "design-wise-shiftlead",
+ "stage": "build",
+ "holder": "ao-shiftlead-build-td-2897",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-12T21:37:24Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": null,
+ "verdicts": {},
+ "history": [],
+ "intent": null,
+ "closed_at": null,
+ "spent_before": {
+  "ao-shiftlead-build-td-2897": {}
+ },
+ "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+}
