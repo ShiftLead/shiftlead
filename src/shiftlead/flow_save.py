@@ -18,10 +18,11 @@ from typing import Any
 
 import yaml
 
-from sessionorc import briefs, paths
+from sessionorc import briefs, gitinfo, paths
 from sessionorc import settings as settings_mod
 from shiftlead import flow3, flowdefs, repoconfig
 from shiftlead import org as orgmod
+from shiftlead.stage_fetch import repo_flows_at
 from shiftlead.stagerecord import StageStore, StateError
 
 _SAVING = threading.Lock()  # a save reads the file, checks it and writes it as one step
@@ -288,13 +289,46 @@ def _row(name: str, place: str, d: Path, root: Path | None = None) -> dict[str, 
     return row
 
 
-def listing(roots: Iterable[str | Path]) -> dict[str, Any]:
+def _plain(value: Any) -> Any:
+    """A value of a repo's file as the reply carries it: YAML has values and keys JSON does not (a date, a list as a
+    key), and no word in that file may cost the page."""
+    try:
+        return json.loads(json.dumps(value, allow_nan=False))
+    except (TypeError, ValueError, RecursionError):
+        return str(value)
+
+
+def repo_sets(roots: Iterable[Path]) -> dict[str, list[dict[str, Any]]]:
+    """What each repo at `roots` sets of each built-in flow's audits, by flow (§4.9c *A repo sets a built-in flow's
+    audits without copying it*, *Where it is seen*, TD-3160), read at its origin's default branch. An item is `{repo,
+    sets, problems}`: `sets` each key's value by audit, None for a key taken off, and `problems` the check's; or
+    `{repo, unread: True}`, on every built-in, where git could not read the file. A repo that sets nothing of a flow has
+    no item."""
+    out: dict[str, list[dict[str, Any]]] = {name: [] for name in flow3.BUILTIN}
+    for root in roots:
+        settings = repo_flows_at(root, f"origin/{gitinfo.default_branch(root)}")
+        for name, items in out.items():
+            if settings is None:
+                items.append({"repo": root.name, "unread": True})
+                continue
+            sets, problems = flow3.shown(name, settings)
+            if sets or problems:
+                plain = {audit: {k: _plain(v) for k, v in keys.items()} for audit, keys in sets.items()}
+                items.append({"repo": root.name, "sets": plain, "problems": problems})
+    return out
+
+
+def listing(roots: Iterable[str | Path], settings: bool = False) -> dict[str, Any]:
     """What the Flows page draws (§4.9c): the format-3 built-ins, then the person's flows, then each repo's, with the
     models and briefs its picks offer, and `in_use`, whether the cut-over has made the format-3 flows the ones teams
     run (TD-2467): until it has, the page tags a built-in and the person's own *not yet in use*. A first-shape flow
-    has no `doc` and is shown read-only; a shadowed one is left out, since no team can run it."""
+    has no `doc` and is shown read-only; a shadowed one is left out, since no team can run it. With `settings` each
+    built-in's row has `repo_sets`, a git read of every repo, which a caller that only looks a flow up does not ask."""
     where = [Path(r).expanduser() for r in roots]
     rows = [_row(name, "builtin", flow3.PACKAGE_DIR / name) for name in flow3.BUILTIN]
+    if settings:
+        by_flow = repo_sets(where)
+        rows = [{**row, "repo_sets": by_flow[row["name"]]} for row in rows]
     org = (paths.home() / "flows").resolve()
     for seen in flowdefs.visible(where):
         if seen["source"] == "package" or seen.get("shadowed"):

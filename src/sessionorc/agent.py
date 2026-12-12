@@ -5243,8 +5243,9 @@ class HostAgent(
         return got
 
     async def rpc_flows(self, caller: Any = None) -> dict[str, Any]:
-        """What the Flows page draws (design §4.9c *The Flows page*, TD-2054): every flow, the models and the briefs."""
-        return await asyncio.to_thread(home_call(FLOW).listing, hosts.local_host().repos())
+        """What the Flows page draws (design §4.9c *The Flows page*, TD-2054): every flow, what each repo sets of a
+        built-in's audits (TD-3178), the models and the briefs."""
+        return await asyncio.to_thread(home_call(FLOW).listing, hosts.local_host().repos(), settings=True)
 
     async def rpc_flow_check(
         self, name: str = "", doc: Any = None, version: str | None = None, caller: Any = None
