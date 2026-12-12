@@ -453,3 +453,82 @@ def test_td_2810_glossary_early_names_what_restart_reading_reads_not_early():
     assert "*A pushed commit is new work*" in entry and "*not early: pushed <sha> this run*" in entry
     assert "*three runs running*" in entry and "reported `done` stays early" in entry
     assert "*A run past its context bound is not early*" in entry and "*not early: context over its bound*" in entry
+
+
+@pytest.mark.parametrize("num", ["4.4", "4.8", "4.9b"])
+def test_td_2836_design_names_cadence_scripts_as_agent_cadences_not_this_repos(num):
+    # This repo pins agent-cadence: `check_cadence.py` and `ledger.py` run as `agent-cadence run …`, and no
+    # `scripts/` copy of either is synced here (§4.7 is TD-2660's; the id script's passages are TD-2651's).
+    text = section(num)
+    named = re.findall(r"(?<!files/)scripts/(?:check_cadence|ledger)\.py", text)
+    assert not named, f"§{num} names {named} as a file of this repository"
+    synced = re.findall(r"synced[^.]{0,40}`ledger\.py`|`(?:scripts/)?ledger\.py`[^.]{0,40}synced", text)
+    assert not synced, f"§{num} calls ledger.py synced: {synced}"
+
+
+@pytest.mark.parametrize("num", ["5", "6"])
+def test_td_2836_served_repo_passages_name_scripts_paths_only_for_synced_copies(num):
+    # §5 and §6 speak of every served repo: a `scripts/` path of the gate or the ledger script is given only
+    # beside the synced copies it belongs to, or in an unserved repo's error text, never as every repo's form.
+    text = " ".join(section(num).split())
+    for m in re.finditer(r"(?<!files/)scripts/(?:check_cadence|ledger)\.py", text):
+        near = text[max(0, m.start() - 300) : m.end() + 100]
+        assert re.search(r"synced copies|unserved|no gate|reads its path in the checkout", near), (
+            f"§{num} gives {m.group()} unqualified: …{text[max(0, m.start() - 120) : m.end() + 40]}…"
+        )
+
+
+def test_td_2836_layout_slots_passage_names_the_forms_repoconfig_fills(tmp_path):
+    # §5 *The layout slots* and the `ledger:` key say what `repoconfig.layout` fills in a pinned repo and in one
+    # with synced copies: the resolver's commands there, `python3 scripts/…` only here.
+    from shiftlead import repoconfig
+
+    (tmp_path / "docs").mkdir()
+    synced = repoconfig.layout(repoconfig.load_text(None, tmp_path))
+    (tmp_path / "docs" / "cadence.toml").write_text(f'[agent-cadence]\nsource = "/src"\nref = "{"a" * 40}"\n')
+    cfg = repoconfig.load_text(None, tmp_path)
+    cfg.venv = "/v"
+    pinned = repoconfig.layout(cfg)
+    said = " ".join(section("5").split())
+    for slot, words in (
+        ("{gate}", "agent-cadence run check_cadence.py"),
+        ("{merge}", "agent-cadence run forge.py"),
+        ("{ledger_check}", "agent-cadence run ledger.py --check"),
+    ):
+        assert f"/v/bin/{words}" in pinned[slot] and f"*{words}" in said, slot
+    for slot, words in (
+        ("{gate}", "python3 scripts/check_cadence.py"),
+        ("{merge}", "python3 scripts/forge.py"),
+        ("{ledger_check}", "python3 scripts/ledger.py --check"),
+    ):
+        at = [m.start() for m in re.finditer(re.escape(f"`{words}"), said)]
+        assert words in synced[slot] and at, slot
+        assert all("synced copies" in said[max(0, i - 80) : i] for i in at), slot
+
+
+ROOT = INDEX.parent.parent
+# a `§4.9c *…*` citation, and the italics listed after it (`*A*, *B*`, `*A* and *B*`, `act 5 *A*`)
+CITE_4_9C = re.compile(r"§4\.9c(?: act \d+)? (\*[^*]+\*(?:(?:, | and )\*[^*]+\*)*)")
+
+
+def _flat(text: str) -> str:
+    """`text` with a wrap's newline, indent and comment hash read as one space, and a string literal's implicit
+    join (`"… " "…"`) as none, as a citation is read."""
+    return re.sub(r'"\s+f?"', "", re.sub(r"\n[ \t]*(?:# ?)?", " ", text))
+
+
+def test_td_2862_every_4_9c_citation_in_code_and_tests_names_a_passage_of_4_9c():
+    # TD-2862: a `§4.9c *…*` under src/ or tests/ names text §4.9c has, an elided `*… …*` each of its parts; a
+    # first-shape rule TD-1954 removed is cited as *What this replaces*, its old name in plain words.
+    # test_design_prep.py's citations are made-up fixtures.
+    said = " ".join(re.sub(r"[*`\\]", "", section("4.9c")).split())
+    stale = []
+    for path in sorted([*(ROOT / "src").rglob("*"), *(ROOT / "tests").glob("*.py")]):
+        if path.suffix not in {".py", ".md", ".html", ".js", ".yml"} or path.name == "test_design_prep.py":
+            continue
+        for m in CITE_4_9C.finditer(_flat(path.read_text(encoding="utf-8"))):
+            for cite in re.findall(r"\*([^*]+)\*", m.group(1)):
+                parts = [p.strip(" .,") for p in re.split(r"…", " ".join(re.sub(r"[`\\]", "", cite).split()))]
+                if not all(p in said for p in parts if p):
+                    stale.append(f"{path.relative_to(ROOT)}: *{cite}*")
+    assert not stale, "\n".join(stale)

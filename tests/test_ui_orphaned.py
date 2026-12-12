@@ -62,7 +62,7 @@ def test_the_standing_names_the_holder_or_says_nobody_holds_it():
     assert mail.orphan_standing(entry("m-2", "ask", about="TD-149"), fleet, NOW) is None  # not orphaned
 
 
-# -- the section and the count (§4.10 *An orphaned steer does not lapse*) ---------------------------
+# -- the section and the count (§4.10 *An orphaned steer lapses to its default*) --------------------
 
 
 @pytest.mark.unit
@@ -96,13 +96,48 @@ def test_the_orphaned_row_draws_the_standing_and_offers_no_pause_and_no_open():
                      from_open="", standing=std)  # fmt: skip
     html = rows("steering", [running])
     assert "its asker would have gone with: drop it" in html
-    assert "21m 0s left, then it waits on you" in html and 'data-then="then it waits on you"' in html
+    assert "21m 0s left, then its default stands" in html and 'data-then="then its default stands"' in html
+    assert "waits on you" not in html
     assert 'data-act="gowithit"' in html and 'data-act="pause"' not in html
     assert 'data-act="snooze"' not in html  # Snooze once the clock is gone
 
     cleared = orphan("m-3", "steer", default="drop it", bound=None, from_open="", standing=std)
     html = rows("needs", [cleared])
     assert 'data-act="snooze"' in html and 'data-act="gowithit"' in html and "timeleft" not in html
+
+
+@pytest.mark.unit
+def test_an_orphaned_steers_time_says_what_its_bound_does_for_its_team():
+    """TD-2861 (§4.5a *Inbox row: orphaned question*; §4.10 *An orphaned `steer` lapses to its default*): the
+    default stands at the bound, and the asker's team, wound down, is asked to start under `on_work: ask`, is
+    started under `start` and waits for Start under `off`; a team that stopped rather than wound down waits for
+    Start; a team with a live record, or no team, names none. Drawn on the row and ticked by `app.js` alike."""
+    from shiftlead.ui.inbox import orphan_then
+
+    e = orphan("m-1", "steer", default="drop it", bound=iso(NOW + timedelta(minutes=21)))
+    done = {"at": iso(NOW - timedelta(hours=1))}
+    wound = [{**rec("ao-x", "grinder-ao-2", "closed"), "team": "ao-grind", "unattended": True, "out_of_work": done}]
+    stopped = [{**rec("ao-x", "grinder-ao-2", "closed"), "team": "ao-grind", "unattended": True}]
+    live = [*wound, {**rec("ao-y", "grinder-ao-1", "working"), "team": "ao-grind", "unattended": True}]
+    stands = "then its default stands"
+    assert orphan_then(e, wound, lambda t: "ask") == f"{stands} and ao-grind is asked to start"
+    assert orphan_then(e, wound, lambda t: "start") == f"{stands} and ao-grind is started"
+    assert orphan_then(e, wound, lambda t: "off") == f"{stands} and ao-grind waits for Start"
+    assert orphan_then(e, stopped, lambda t: "start") == f"{stands} and ao-grind waits for Start"
+    assert orphan_then(e, live, lambda t: "ask") == stands
+    assert orphan_then(orphan("m-2", "steer", orphaned={"team": ""}), wound, lambda t: "ask") == stands
+
+    then = f"{stands} and ao-grind is asked to start"
+    row = {**e, "then": then, "from_open": "", "standing": {"text": "x"}}
+    html = rows("steering", [{**row, "left": "21m"}])
+    assert "21m left, then its default stands and ao-grind is asked to start" in html
+    assert f'data-then="{then}"' in html
+    gone = rows("steering", [{**row, "left": ""}])
+    assert "the time is up: its default stands and ao-grind is asked to start" in gone
+    js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
+    tick = js[js.index('$$(".timeleft[data-deadline]")') :][:900]
+    assert 'el.textContent = left ? `${left} left, ${then}` : `the time is up: ${then.replace(/^then /, "")}`;' in tick
+    assert "waits on you" not in tick
 
 
 @pytest.mark.unit
@@ -368,6 +403,6 @@ def test_a_live_checks_orphaned_look_keeps_the_open_lines_standing():
     )
     e["standing"], e["left"] = st, "21m"
     html = rows("steering", [e])
-    assert "21m left, then it waits on you" in html and "then its default stands" not in html
+    assert "21m left, then its default stands" in html and "waits on you" not in html
     assert "Works closes it" not in html
     assert 'data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever' in html

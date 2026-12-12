@@ -762,11 +762,10 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- if not whole %}{{ answers(e) }}{% endif %}
 <div class="st standing" title="where your answer goes (design §4.10)">{{ e.standing.text if e.standing else 'its session is gone' }}</div>
 <div class="row gap wrap mfoot">
-  {%- set build = e.standing and e.standing.build %}
-  {%- if e.kind == 'steer' and e.bound and build %}
-  <span class="st timeleft" data-deadline="{{ e.bound }}" data-then="then its default stands">{% if e.left %}{{ e.left }} left, then its default stands{% else %}the time is up: its default stands{% endif %}</span>
-  {%- elif e.kind == 'steer' and e.bound %}
-  <span class="st timeleft" data-deadline="{{ e.bound }}" data-then="then it waits on you">{% if e.left %}{{ e.left }} left, then it waits on you{% else %}the time is up: it waits on you{% endif %}</span>
+  {#- what the bound will do (§4.10 *An orphaned `steer` lapses to its default*, TD-2861): `then`, the app's reading
+      of the asker's team — the default stands, and the team is asked to start, is started or waits for Start #}
+  {%- if e.kind == 'steer' and e.bound %}{% set then = e.then or 'then its default stands' %}
+  <span class="st timeleft" data-deadline="{{ e.bound }}" data-then="{{ then }}">{% if e.left %}{{ e.left }} left, {{ then }}{% else %}the time is up: {{ then[5:] }}{% endif %}</span>
   {%- else %}
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% else %}<span class="st">open · its asker is gone — it waits until you answer it</span>{% endif %}
   {%- endif %}

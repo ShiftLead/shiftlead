@@ -198,7 +198,8 @@ async def test_a_second_ask_is_a_reply_to_the_readers_findings_and_the_queue_hol
 
 @pytest.mark.integration
 async def test_a_verdict_rides_only_on_a_reply_to_a_prs_ask_and_the_person_needs_none(agent, tmp_path):
-    """§4.9c *The reader's answer carries a verdict* (TD-315 slice 1): `--verdict` on any other message
+    """§4.9c *What this replaces*, the first shape's "The reader's answer carries a verdict" (TD-315 slice 1):
+    `--verdict` on any other message
     is refused, and the person's word on a PR's ask — past its bound it is theirs — needs none."""
     async with LocalClient() as person:
 
@@ -225,7 +226,8 @@ async def test_a_verdict_rides_only_on_a_reply_to_a_prs_ask_and_the_person_needs
 
 @pytest.mark.integration
 async def test_pr_reads_says_where_each_ask_stands_to_its_author_its_readers_and_a_person(agent, tmp_path):
-    """§4.9c *Whose turn it is* (TD-315 slice 2): `pr_reads {id, pr}` — each `ask` the session sent
+    """§4.9c *What this replaces*, the first shape's "Whose turn it is" (TD-315 slice 2): `pr_reads {id, pr}` — each
+    `ask` the session sent
     carrying that PR, its addressees, time, whether it is open and its last reply's verdict, never
     text; refused to a session that is neither the author nor one of the readers it asked."""
     async with LocalClient() as person:

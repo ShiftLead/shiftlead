@@ -694,7 +694,8 @@ def _step5(check: str, squash: str, pr: str = "{pr}") -> str:
     return (
         f'm=$(mktemp -d); {check} --pr {pr} --trailers "$m/gate"; {squash} {pr} --gate "$m/gate" --out "$m" && '
         f'gh pr merge {pr} --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" '
-        f'--body-file "$m/body" Where the line is refused because --trailers is unrecognized or squash-message is '
+        f'--body-file "$m/body"; r=$?; rm -rf "$m"; (exit $r) '
+        "Where the line is refused because --trailers is unrecognized or squash-message is "
         f"not a choice (a pin older than agent-cadence TD-233), merge with gh pr merge {pr} --squash."
     )
 

@@ -554,7 +554,7 @@ def view(
     d["brief_changed"] = brief_changed_view(s.get("brief_changed"))
     d["flow_mark"] = flow_mark(s, hosts.local_host().name) if s.get("team") else None
     d["waiting"] = waiting_view((waits or {}).get(s.get("id")))
-    # the references its open asks and steers to the person name: a chip's *you* (§4.9c rule 2's *or the work*)
+    # the references its open asks and steers to the person name: a chip's *you* (§4.9c *A claim's chip is its stage*)
     d["waits_on"] = [
         str(q["ref"]) for q in (waits or {}).get(s.get("id")) or () if isinstance(q, Mapping) and q.get("ref")
     ]
