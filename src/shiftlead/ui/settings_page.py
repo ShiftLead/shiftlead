@@ -177,9 +177,10 @@ def usage_cards(
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """**Usage** (§4.5 screen 8, §4.5a *Settings page: Usage*; §6 *A reserve is the account's*, TD-1610): a
-    card per account — the home's `profiles.yml`'s, and each the `gate` reply's `accounts` names (a node's once
-    it has reported) — its badge listing the profiles on it, a row per window label its reading reports, each
-    with the account's reserve as the field takes it, the line it makes today, and what the page's preview
+    card per account — the home's `profiles.yml`'s (none on a switched home, whose caller passes no profiles and
+    `switched_accounts`), and each the `gate` reply's `accounts` names (a node's once it has reported) — its badge
+    listing the profiles on it, a row per window label its reading reports, each with the account's reserve as
+    the field takes it, the line it makes today, and what the page's preview
     needs to draw a new line before the press lands (`resets`). An account with no reading yet draws the
     labels it has reserves for, and says the labels are not checked; one with a reading draws a reserve on a
     label the reading lacks as a `stale` row, *not reported*, which holds no field and which the card's Save
@@ -1545,6 +1546,29 @@ def tools_accounts(read: Mapping[str, Any] | None, nodes: Iterable[Any] = ()) ->
     reads = [read, *(n for n in nodes if isinstance(n, Mapping))]
     cards = [c for r in reads for c in r.get("tools") or []]
     return {str(a.get("key")) for c in cards for a in c.get("accounts") or [] if a.get("key")}
+
+
+def switched_accounts(
+    accounts: Mapping[str, Any] | None, read: Mapping[str, Any] | None, drawn: Iterable[str]
+) -> dict[str, Any]:
+    """The `gate` reply's accounts a switched home's Usage cards are drawn from (design §4.5 screen 16 *What moves*,
+    TD-3163): those the Tools page does not draw (`drawn`, `tools_accounts`). The placeholder `default`, which the
+    reply lists where no login holds the name, is left out while nothing is known of it but that name: no reserve, no
+    reading, no node and no record running under it unnamed (`""`). `read` is the home's `tools` read."""
+    drawn = set(drawn)
+    cards = (read or {}).get("tools") or []
+    names = {str(lg.get("name")) for c in cards for lg in c.get("logins") or []}
+    bare = None if profiles_mod.DEFAULT in names else _usage_key(profiles_mod.Profile(name=profiles_mod.DEFAULT))
+
+    def placeholder(key: str, a: Any) -> bool:
+        return (
+            key == bare
+            and isinstance(a, Mapping)
+            and a.get("profiles") == [profiles_mod.DEFAULT]
+            and not any(a.get(k) for k in ("reserves", "amounts", "fetched", "nodes"))
+        )
+
+    return {k: a for k, a in (accounts or {}).items() if k not in drawn and not placeholder(k, a)}
 
 
 def drawn_under(entry: Any, nodes: Iterable[Any]) -> str:
