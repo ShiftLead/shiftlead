@@ -2,17 +2,18 @@
  "id": "TD-2894",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2894",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2894",
  "pr": 5941,
- "entered_at": "2026-12-12T08:57:38Z",
+ "entered_at": "2026-12-12T09:00:43Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -161,6 +167,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T08:57:38Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 04d01a50. Ready. Checked at this head: app.css bears out all three faults (.fllist h4 is uppercase at --t-cap; .toolkeep has the compact size but no .input ground or edge; .setpage .setpair .setrow outranks the phone query's .setpage .setrow), the screenshot shows each, and tools.html has trust a reading for with placeholder 1h and its hint as title, as the new design sentence says. \u00a74.5a's row for it does not disagree. History line is under \u00a74.5, the synopsis keeps its shape (34 lines), TD-3157 is Part of TD-2894 and the other eight parts are archived; precheck is green on this head. I did not re-read the live pages. One finding, not blocking, the same the first read raised and still standing: docs/synopses/TD-2894.md ends What you will see with build status (All of this is live except three small places, which TD-3157 finishes ...). A synopsis says what the design says and nothing else (docs/synopses/README.md), and the sentence turns false when TD-3157 merges, whose Fix does not name the synopsis. Cure: drop it here, or TD-3157's pull request removes it when it archives TD-2894.",
+   "by": "ao-shiftlead-second-read-td-2894",
+   "to": "fact-check",
+   "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2894",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T08:59:15Z",
+    "ended": "2026-12-12T09:00:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 142988,
+      "cache_write": 47686,
+      "input": 6,
+      "output": 1419,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0605
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T09:00:43Z"
   }
  ],
  "intent": null,
