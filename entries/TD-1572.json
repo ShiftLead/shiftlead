@@ -15,13 +15,30 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "2dfd7416404a",
+  "ask": "First read ended as changes wanted, what next?",
+  "context": "Read at 2bc166170e28efc29fc09af50b40c7c5fc0ab3a5. The 2 findings at 843a92d3f are answered (reference_of checked: '#5933' and '5933' read '#5933', 'pr:5933' reads None, as the new match says). 2 findings, 1 blocking. 1 (blocking). A pull request queued for a free stage slot reads stuck (docs/design/6-policies.md, rule 13, 'A pull request a record carries', the 'it waits on nothing' case). A stage record with no holder whose team is started and can run its flow reads 'the home has not offered <TD-n>'s <stage>' (next), with no actor, once 60 minutes pass since its move. That is the normal state of a busy team: at_once.<stage> is 1 where absent and `most` caps the team (design 4.9d 'Sessions at once'; stage_size.Room.stage_fits), so a second pull request waiting for review, or a 'changes wanted' one waiting for the build slot behind a long build, has no holder because the home's other sessions are working. Each would raise a counted Needs you row. Rule 13 says the opposite elsewhere: 'A working session gets to its work', and for decided lines board_waits gives {why: busy, holder} so that a line queued behind the seat's one running job is read against that working session and is not stuck. Say what a record waiting for a slot reads (for example: where its stage or `most` is full, its actors are the sessions holding those slots, so working ones keep it unread and all-stopped ones give their reason; a start held for room on the host likewise), in rule 13 and TD-3152, with a Done-when case: a record with no holder while the stage is at its number and that session is working is not stuck past STUCK_ORDER_AFTER. The synopsis says the same. 2 (non-blocking). TD-3152's Fix and rule 13 disagree on a job with no holder while the seat's one running job is busy. Rule 13 gives 'board_waits' reasons read the same way over the seat's records (the seat's one running job session an actor among them)', and for an uncarried seat order 'the seat's reasons as above'. TD-3152 'The reading' says a carried one with no holder 'has none' (no actor), and an uncarried one's actors are holds_pr's 'and those alone'. busy is {why: busy, holder} with no words of its own (stage_job_tick.board_waits), so built as the entry says, a red pull request queued behind a working job session has no way to be left unread. Name the running session as the actor for busy in the entry's Fix, and add its Done-when case.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-12T08:25:15Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -568,20 +585,7 @@
    "at": "2026-12-12T08:25:15Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "First read ended as changes wanted, what next?",
-  "context": "Read at 2bc166170e28efc29fc09af50b40c7c5fc0ab3a5. The 2 findings at 843a92d3f are answered (reference_of checked: '#5933' and '5933' read '#5933', 'pr:5933' reads None, as the new match says). 2 findings, 1 blocking. 1 (blocking). A pull request queued for a free stage slot reads stuck (docs/design/6-policies.md, rule 13, 'A pull request a record carries', the 'it waits on nothing' case). A stage record with no holder whose team is started and can run its flow reads 'the home has not offered <TD-n>'s <stage>' (next), with no actor, once 60 minutes pass since its move. That is the normal state of a busy team: at_once.<stage> is 1 where absent and `most` caps the team (design 4.9d 'Sessions at once'; stage_size.Room.stage_fits), so a second pull request waiting for review, or a 'changes wanted' one waiting for the build slot behind a long build, has no holder because the home's other sessions are working. Each would raise a counted Needs you row. Rule 13 says the opposite elsewhere: 'A working session gets to its work', and for decided lines board_waits gives {why: busy, holder} so that a line queued behind the seat's one running job is read against that working session and is not stuck. Say what a record waiting for a slot reads (for example: where its stage or `most` is full, its actors are the sessions holding those slots, so working ones keep it unread and all-stopped ones give their reason; a start held for room on the host likewise), in rule 13 and TD-3152, with a Done-when case: a record with no holder while the stage is at its number and that session is working is not stuck past STUCK_ORDER_AFTER. The synopsis says the same. 2 (non-blocking). TD-3152's Fix and rule 13 disagree on a job with no holder while the seat's one running job is busy. Rule 13 gives 'board_waits' reasons read the same way over the seat's records (the seat's one running job session an actor among them)', and for an uncarried seat order 'the seat's reasons as above'. TD-3152 'The reading' says a carried one with no holder 'has none' (no actor), and an uncarried one's actors are holds_pr's 'and those alone'. busy is {why: busy, holder} with no words of its own (stage_job_tick.board_waits), so built as the entry says, a red pull request queued behind a working job session has no way to be left unread. Name the running session as the actor for busy in the entry's Fix, and add its Done-when case.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-12T08:25:15Z",
-  "nonce": "2dfd7416404a",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-1572": {
