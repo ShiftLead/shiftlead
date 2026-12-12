@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2599",
+ "holder": null,
  "branch": "design-td-2599",
  "pr": 5935,
  "entered_at": "2026-12-12T08:02:28Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "a6d76317f5eb921287647d56b33256c2572231c1",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "a6d76317f5eb921287647d56b33256c2572231c1",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -421,6 +426,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T08:02:28Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #5935 at a6d76317f: ready. Checked the three parts are archived, merges of #5604, #5610 and #5624 on 2026-12-09, the synopsis shape (35 non-blank lines, none over 120) and its changed claims against design 4.4, 4.9c act 5, 4.5 screen 9 and agent_forget.py, work.py and stage_fetch.py. Precheck green. Two findings, neither blocking. (1) Minor, synopsis 'What it does': it is about sessions that quit before being closed, and says one goes in a minute or two where it ended cleanly. Under design 4.4 'A clean end', a clean quit later closed as 'no open record names it' is not clean, so only one that had also reported its part over goes that fast; the others wait the 30 minutes. (2) Not from this diff, no ledger entry found on main: design 4.9c act 5 lists the director's among closed records that go a day after close, while 4.4 'A closed record's holds end at a day' and _seat_stands keep it. The synopsis follows 4.4 and the code.",
+   "by": "ao-shiftlead-fact-check-td-2599",
+   "to": "merge",
+   "head": "a6d76317f5eb921287647d56b33256c2572231c1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T08:14:31Z",
+    "ended": "2026-12-12T08:16:16Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 405867,
+      "cache_write": 93780,
+      "input": 12,
+      "output": 2982,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4861
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T08:16:16Z"
   }
  ],
  "intent": null,
@@ -479,6 +525,10 @@
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "a6d76317f5eb921287647d56b33256c2572231c1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
