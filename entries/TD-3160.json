@@ -2,18 +2,19 @@
  "id": "TD-3160",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3160",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3160",
  "pr": 5971,
- "entered_at": "2026-12-12T19:21:45Z",
+ "entered_at": "2026-12-12T19:27:22Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "af222f375ded4014f9aec3c791ff0a83a6c8a5a5",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "af222f375ded4014f9aec3c791ff0a83a6c8a5a5",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:21:45Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship (read at af222f375). The design meets the entry's Done when, and its claims hold against the code at that head: `repoconfig._apply` refuses an unknown key and `load_text` refuses a file that does not parse, as \u00a75 and \u00a74.9c say; `team_flow` never checks the kept copy, so `repo-set:` in it is safe; the keys left to the flow are the rest of `AUDIT_KEYS`; `key_of` gives the audit keys the example uses; ao-grind runs `design-wise-shiftlead` today, so TD-3180's question is a real one; the synopsis keeps the shape and says nothing the design does not. Four non-blocking findings, the first three the first read's, each confirmed in the code: 1. TD-3177 covers only unread settings at a restart. \u00a74.9d drops a switch a restart would finish for a wrong setting too, but `_finish_switches` calls `switch_push(check=False)` and `_picked` then skips `cannot_pick`, so a setting that turned bad after the press is pushed as the team's copy over its last good one. Add the refusal and a test to TD-3177. 2. \u00a74.9c, \"a block left empty by a slip of indentation is named and never read as a setting\", is true only for a key the flow does not set. `design-wise` sets `touching:` on both audits, so a bare `touching:` takes the exclusions off and the audit counts every merge. Narrow the sentence, or spell removal another way than a bare null. 3. \u00a74.9d *The page* (Beside the path, \"which of its keys the repo sets\") carries no *designed, not built*, TD-3178 mark, and TD-3178 names only \u00a74.5a and \u00a74.9c for its marks. 4. New: \u00a75 says a repo writes `flows:` only once the live copy carries TD-3177, but not the way back: `ao promote --back` to a commit before TD-3177 refuses the whole file of every repo that has written the key, and every launch there. Only TD-3179 says it, for shiftlead's own pull request body. Say it in \u00a75 beside the sentence it qualifies.",
+   "by": "ao-shiftlead-second-read-td-3160",
+   "to": "fact-check",
+   "head": "af222f375ded4014f9aec3c791ff0a83a6c8a5a5",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3160",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:22:48Z",
+    "ended": "2026-12-12T19:27:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2298842,
+      "cache_write": 118430,
+      "input": 44,
+      "output": 11315,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5095
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:27:22Z"
   }
  ],
  "intent": null,
