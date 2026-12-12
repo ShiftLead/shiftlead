@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2917",
+ "holder": null,
  "branch": "build-td-2917",
  "pr": 5995,
  "entered_at": "2026-12-12T22:51:08Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "2074045fdc035e3a7e841c27edcccb0992af0f98",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2074045fdc035e3a7e841c27edcccb0992af0f98",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T22:51:08Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2074045fdc. Ship: the Done when is met. The docstring of src/sessionorc/hosts.py names all 15 local: keys local_host reads (every Host field but the derived repos_import), each default matches the code (checked against local_host with no file: name and vscode_host the short hostname, identity '' read as observe by mode_of, person true, copies_root /var/tmp, seat_root unset), and both stale claims are gone (only local is read; ssh entries arrive with TD-004). An unquoted identity: off does read as observe, as the docstring and TD-3186 say; quoted 'off' reads off. tests/test_hosts.py passes 6/6 at the head, and its new test fails on main's docstring (identity and person missing). Docstring and test only: no behaviour change, so no design, control or primer change is owed; design \u00a75 already lists both keys. Three non-blocking findings. (1) The test holds identity, scratch_root and copies_root to literals, not to the code's defaults (conftest patches all three), so a changed DEFAULT_MODE or DEFAULT_COPIES_ROOT would not fail it. (2) The docstring says any person: value that is no true or false is false, but an empty 'person:' or null reads true (person_flag takes None as absent); design \u00a74.4a words it the same, so it predates this PR. (3) The docstring says the UI reads the file through this module; settings_page.local_entry also parses hosts.yml itself, only to tell a set key from a default.",
+   "by": "ao-shiftlead-protected-read-td-2917",
+   "to": "merge",
+   "head": "2074045fdc035e3a7e841c27edcccb0992af0f98",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2917",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T22:52:42Z",
+    "ended": "2026-12-12T22:54:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 219619,
+      "cache_write": 107064,
+      "input": 8,
+      "output": 3251,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3588
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T22:54:12Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2917": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2074045fdc035e3a7e841c27edcccb0992af0f98",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
