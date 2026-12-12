@@ -434,8 +434,8 @@ def test_the_reach_url_is_read_from_settings_and_handed_to_the_smoke(tmp_path, m
 
 
 class _Page:
-    """A fake Playwright page: `script` fires its `pageerror` during the load, `never` times out every `goto`,
-    `script-never` does both, `once` times out the first, `refused` raises another error."""
+    """A fake Playwright page: `wide` is wider than its window, `script` fires its `pageerror` during the load, `never`
+    times out every `goto`, `script-never` does both, `once` times out the first, `refused` raises another error."""
 
     def __init__(self, behave: dict[str, str], error: type, timeout: type):
         self.behave, self.error, self.timeout, self.handlers, self.loads = behave, error, timeout, {}, 0
@@ -445,7 +445,8 @@ class _Page:
         self.handlers[event] = fn
 
     def goto(self, url, wait_until, timeout):
-        b = self.behave.get("/" + url.split("://", 1)[1].partition("/")[2])
+        self.route = "/" + url.split("://", 1)[1].partition("/")[2]
+        b = self.behave.get(self.route)
         assert wait_until == "load" and timeout == 500
         if b in ("script", "script-never"):
             self.handlers["pageerror"](RuntimeError("TypeError: x is undefined\n    at app.js:1"))
@@ -456,12 +457,23 @@ class _Page:
             raise self.error("net::ERR_CONNECTION_REFUSED at http://ui/\n=== logs ===")
         self.loads += 1
 
+    def set_viewport_size(self, size):
+        self.at = size["width"]
+
     def evaluate(self, script):
+        if script == sm.DOC_WIDTH:  # `wide` is a page whose document is never under 1139 px
+            return max(self.at, 1139) if self.behave.get(self.route) == "wide" else self.at
         assert script == sm.DOM_READY
         return 300 if self.loads == 1 else 120  # the second load, its static files cached, is quicker
 
     def close(self):
         pass
+
+
+def _verdicts(capsys) -> dict[str, dict]:
+    """`browse`'s printed rows by route, its lines of widths left out."""
+    rows = map(json.loads, capsys.readouterr().out.strip().splitlines())
+    return {r["route"]: r for r in rows if "widths" not in r}
 
 
 def _playwright(monkeypatch, behave: dict[str, str], launch_error: Exception | None = None) -> list[str]:
@@ -511,7 +523,7 @@ def test_browse_reports_a_script_error_and_retries_a_load_that_never_fired(monke
         {"/inbox": "script", "/queue": "never", "/": "once", "/repo/shiftlead": "never", "/settings": "refused"},
     )
     assert sm.browse("http://ui", bound=0.5, pause=0, retried={"/repo/shiftlead"}) == 0
-    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    rows = _verdicts(capsys)
     assert list(rows) == [r for _, r in sm.PAGES]
     assert rows["/inbox"]["error"] == "script error: TypeError: x is undefined" and not rows["/inbox"]["slow"]
     assert rows["/queue"]["error"] == "load never fired within 0.5 s, twice: Timeout 500ms exceeded."
@@ -525,12 +537,44 @@ def test_browse_reports_a_script_error_and_retries_a_load_that_never_fired(monke
     assert log == ["browser closed", "stopped"]
 
 
+def test_browse_reads_the_documents_width_at_six_windows_with_no_load_of_its_own(monkeypatch, capsys):
+    """design §6 *This repo's smoke*, *It tells of a page wider than its window* (TD-3170): after a page's second load,
+    on a line of its own; none for a page that did not load, and none in the reading before the install."""
+    _playwright(monkeypatch, {"/": "wide", "/settings": "refused"})
+    assert sm.browse("http://ui", bound=0.5, pause=0) == 0
+    rows = [json.loads(ln) for ln in capsys.readouterr().out.strip().splitlines()]
+    assert [r["route"] for r in rows if "widths" not in r] == [r for _, r in sm.PAGES]
+    widths = {r["route"]: r["widths"] for r in rows if "widths" in r}
+    assert widths["/"] == {"1440": 1440, "1101": 1139, "820": 1139, "721": 1139, "390": 1139, "360": 1139}
+    assert widths["/queue"] == {str(w): w for w in sm.WIDTHS} and "/settings" not in widths
+    assert rows[0]["dom"] == [300, 120]  # two loads, as ever
+    assert sm.browse("http://ui", bound=0.5, pause=0, once=True) == 0
+    assert "widths" not in capsys.readouterr().out
+
+
+def test_a_page_wider_than_its_window_is_told_with_each_width_and_fails_nothing(tmp_path, stub, capsys):
+    port, _, _ = stub
+    assert sm.WIDTHS == (1440, 1101, 820, 721, 390, 360)
+    fits = {str(w): w for w in sm.WIDTHS}
+    wide = {"/": fits | {"1101": 1139, "820": 1139, "721": 1139}, "/settings": fits | {"721": 774}}
+    rows = []
+    for page, route in sm.PAGES:
+        rows += [{"page": page, "route": route, "error": None}]
+        rows += [{"page": page, "route": route, "widths": wide.get(route, fits)}]
+    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "a", rows))
+    assert code == 0 and lines[-1] == (
+        "smoke passed; Sessions / wider than the window at 1101 px (1139 px), 820 px (1139 px), 721 px (1139 px)"
+        "; Settings /settings wider than the window at 721 px (774 px)"
+    )
+    assert len([ln for ln in lines if ln.startswith("browser ")]) == len(sm.PAGES)  # a line a page, as before
+
+
 def test_browse_reports_a_script_error_on_a_page_whose_load_also_never_fires(monkeypatch, capsys):
     """design §6 *The smoke* (TD-2989): an uncaught script error is the build's and fails at once, even where the
     page's `load` never fires either: it is never reported as mere slowness, retried or spent."""
     _playwright(monkeypatch, {"/inbox": "script-never", "/queue": "script-never"})
     assert sm.browse("http://ui", bound=0.5, pause=0, retried={"/queue"}) == 0
-    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    rows = _verdicts(capsys)
     for route in ("/inbox", "/queue"):  # retried and failed twice; its retry spent by the HTTP half
         assert rows[route]["error"] == "script error: TypeError: x is undefined", route
         assert rows[route]["slow"] is False, route
@@ -994,7 +1038,7 @@ def test_before_writes_the_browser_reading_and_none_where_the_venv_is_absent(tmp
 def test_browse_once_loads_each_page_once_cold_with_no_retry(monkeypatch, capsys):
     log = _playwright(monkeypatch, {"/inbox": "script", "/queue": "never", "/": "once", "/settings": "refused"})
     assert sm.browse("http://ui", bound=0.5, pause=0, once=True) == 0
-    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    rows = _verdicts(capsys)
     assert list(rows) == [r for _, r in sm.PAGES]
     assert rows["/repo/shiftlead"]["error"] is None and isinstance(rows["/repo/shiftlead"]["load"], float)
     assert rows["/"]["load"] is None and rows["/"]["slow"]  # never retried: its one load did not fire

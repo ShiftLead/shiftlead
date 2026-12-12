@@ -2906,7 +2906,7 @@ is agent code and needs no grant; a session doing the same work does.
     - It loads the Sessions page (`/`), the Inbox (`/inbox`), the Queue (`/queue`), the Repo
       (`/repo/shiftlead`) and Settings (`/settings`). **It loads no Focus**: opening one is the
       person's *seen* (§4.2), and its attach sizes the pane (§4.6). Both are the person's acts.
-    - **It tells of a page wider than its window** (TD-2895; *designed, not built*: TD-3170): once the browser half has loaded a
+    - **It tells of a page wider than its window** (TD-2895, built by TD-3170): once the browser half has loaded a
       page for the second time it sets the window to 1440, 1101, 820, 721, 390 and 360 px wide in turn (§4.5 *Widths*: each shape at a common width and at its
       narrowest), and where the document is wider than the window at any of them says so on its last line, one line a page,
       *Sessions / wider than the window at 1101 px (1139 px), 820 px (1139 px), 721 px (1139 px)*. It fails nothing, as a budget does: a page that scrolls sideways is not a broken one. No page is
