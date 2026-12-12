@@ -2,23 +2,23 @@
  "id": "TD-1572",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-1572",
+ "stage": "first-read",
+ "holder": null,
  "branch": "td-1572-design",
  "pr": 5933,
- "entered_at": "2026-12-12T16:32:54Z",
+ "entered_at": "2026-12-12T17:07:56Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Carry on",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "2bc166170e28efc29fc09af50b40c7c5fc0ab3a5",
@@ -571,6 +571,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-12T16:32:54Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-1572",
+   "to": "first-read",
+   "head": "096e5ef2b6edacce9ac187c848a692898bf2647d",
+   "run": {
+    "session": "ao-shiftlead-design-td-1572",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T16:50:26Z",
+    "ended": "2026-12-12T17:07:56Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2788051,
+      "cache_write": 161387,
+      "input": 42,
+      "output": 19840,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2457
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 290,
+      "output": 107669,
+      "cache_read": 18055501,
+      "cache_write": 844423,
+      "turns": 139,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.521
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T17:07:56Z"
   }
  ],
  "intent": null,
