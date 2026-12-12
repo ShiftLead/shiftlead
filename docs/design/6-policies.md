@@ -71,9 +71,24 @@ is agent code and needs no grant; a session doing the same work does.
   round, are policies of the host agent's tick; the manager preset is silent on them. **Scope: a
   session is *supervised* when its record says `unattended: true` and `supervised: true`.**
   `supervised` is a home-owned intent field (§4.4a), set by `ao team start` on **every session it
-  creates — the manager, the seats and the members alike** — and by `ao new --supervised`, and by
-  nothing else; a person's New session form does not offer it (not built). It says *someone chose
-  to keep this session running*, which is the whole of what the rules act on. **It is cleared by
+  creates — the manager, the seats and the members alike**, one member started from the form among them
+  (§4.9 *A member started from the form*) — by `ao new --supervised`, by any start given a time (`ao new --unattended
+  --at`, the New session form's **At** field: *Start time*, above), **and by the home on every session and seat
+  record it makes itself**: a stage's, an audit's and a job's session (§4.9c *The home acts only where no session
+  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it:
+  the New session form offers no tick for it (not built), so a session a person starts there on no member line and
+  with no time is not supervised. From `ao team start` or `--supervised` it says
+  *someone chose to keep this session running*, which is the whole of what the rules act on; on a timed start it is
+  there because the tick starts the session by a replay of its launch record, and it stays once the session runs, so
+  that session is read as any other so marked. **On a session the home
+  made for a stage, an audit or a job it asks the tick for no restart under rules 1 to 5**: the tick neither restarts nor nudges one
+  under them (§4.9e *What decides which shape runs*). The mark does three other things there. **It gets the session's
+  permission prompt a seat to answer it**: a pending prompt fills the director, or the repo's prompts seat where the
+  org has no director, only where its session is `supervised` and `unattended` (rule 3; §4.9b *The director seat*,
+  §4.9d *How each one runs*). It keeps the session's launch record, which a move down its login list replays (§4.9e
+  *A session moves down the list*) and so does a person's **Restart**, which such a session still takes as any
+  supervised one that is no seat does (rule 2 *A person's restart*). And it says the session is no person's own
+  (`by_person`, §4.10). **It is cleared by
   nothing but Forget**: it is inert while the session is interactive (below) and live again when a
   person hands it back, and every Resume carries it as it carries `controllers` — the one-press
   Resume starts an attended session, where it is inert until a person flips the mode; *Resume with
@@ -83,15 +98,20 @@ is agent code and needs no grant; a session doing the same work does.
   `manager: person` team's members are supervised exactly as a manager's are. An interactive
   session is never supervised (§9 invariant 5: **Take over** on Focus takes a member out of these
   rules on the next tick, and **Hand back** returns it); a suspended record never is (§4.8a).
-  **A restart is not a start.** The host agent still starts nothing *new* by itself, and what it
+  **A restart is not a start.** The rules here start nothing *new*. What does is the home's stage pass, for a
+  switched team: it starts a stage's, an audit's and a job's session and writes the built-in seats' records, only
+  while a team of the repo is started (§4.9c *The home acts only where no session will*, §4.9d *When it runs*,
+  *When they run*) — the person's standing word, given by a Start or a schedule — and it writes the director's record
+  wherever `org.yml` has a `director:`. Under the first shape the host agent starts nothing new by itself, and what it
   starts again without a press at the time is a person's standing word — a schedule, or rule 8's
   `on_work: start`, which starts the team, or one member of a team that runs on, or a team's `max`
   (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`, Apply's *starts*) already wrote held under a `max` not
   written `off`, as a Start writes a manager on call; a schedule is a person's to turn on and is off by default,
   and a `max` is on by default only for a team defined after td-max lands (§4.9 *On by default*). A restart re-creates a session the person or
-  `ao team start` already chose to run — same name, directory, worktree, profile, brief, lane,
-  role, badges and `controllers` — and supersedes its record in place (§4.1), so nothing appears on
-  the Sessions page that a person did not put there. It replays the session's **launch record**: at every
+  `ao team start` already chose to run, or fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
+  role, badges and `controllers` — and supersedes its record in place (§4.1), so a restart
+  puts nothing on the Sessions page that was not there before it; what the home puts there itself is the stage
+  pass's, above. It replays the session's **launch record**: at every
   create whose record carries `supervised` — attended or not, so a *Resume with changes…* that
   leaves *Unattended* off still writes one and a later Hand back replays the person's latest
   choices — the host agent writes `launch/<id>.json` under its home — the adapter, the profile, the
