@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2769",
+ "holder": null,
  "branch": "build-td-2769",
  "pr": 5955,
  "entered_at": "2026-12-12T18:00:43Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "bcb6aebe0e9826d900e0f175f0af64b919b0a46e",
+   "head": "9a3db279b368af1c99c88f676e705985666755c9",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T18:00:43Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5955 at 9a3db279 by refs, no code run. The Done-when cases are built and tested (tests/test_node_team_logins.py): cannot run from the node's report on the page, ao team show and ao org, no launch sent for a stage, audit, job or set seat the report reads as none; not checked and sent with no report; a strictly later offering report leaves a mark unread and ends a hold (Hold.refused_at, cured at each pass); not on / not installed on; as <node> reported T ago; weekly reset still refused; + New lists the node's logins. Design changes (4.9d, 4.9e rule 13, 4.5, 4.5a rows marked built) and history are in the PR; sessionorc imports no shiftlead; the four screenshots match the UI check lines.",
+   "by": "ao-shiftlead-protected-read-td-2769",
+   "to": "merge",
+   "head": "9a3db279b368af1c99c88f676e705985666755c9",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2769",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T18:03:02Z",
+    "ended": "2026-12-12T18:08:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3831903,
+      "cache_write": 173520,
+      "input": 52,
+      "output": 20131,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.4355
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 54,
+      "output": 24551,
+      "cache_read": 4203153,
+      "cache_write": 193467,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1482
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T18:08:01Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9a3db279b368af1c99c88f676e705985666755c9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
