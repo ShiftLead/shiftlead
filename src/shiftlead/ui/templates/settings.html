@@ -167,7 +167,8 @@
          Apply moves the team. The one pick since the team card's moved here (TD-418) #}
       {% if t.flows %}<label class="setrow"><span class="setlabel">flow</span>
         <select class="input setin" name="flow" data-was="{{ t.flow }}">{% for p in t.flows %}<option value="{{ p.name }}"{% if p.current %} selected{% endif %}{% if p.cannot %} disabled title="{{ p.cannot }}"{% endif %}>{{ p.name }}{% if p.cannot %} — cannot be followed{% endif %}</option>{% endfor %}</select>
-        <span class="note">{{ t.flow_strip or "—" }} · written on Save and nothing more: the running team moves on its card's Apply</span></label>{% endif %}
+        <span class="note">{{ t.flow_strip or "—" }} · written on Save and nothing more: the running team moves on its card's Apply</span></label>
+      {% for p in t.flows if p.cannot %}<div class="offwhy">{{ p.name }}: {{ p.cannot }}</div>{% endfor %}{% endif %}
       {% if t.flows %}{% call saverow("applies on the next tick") %}{% endcall %}{% endif %}
     </form>
     {% else %}
@@ -430,7 +431,7 @@
       <div class="note">{{ telegram.told }}</div>
       <div class="note">{{ telegram.when }}</div>
       <div class="note settglast{% if telegram.last_failed %} warn{% endif %}"{% if not telegram.last %} hidden{% endif %}>{{ telegram.last }}</div>
-      {% call saverow("applies on the next tick · sent by the home") %}<span class="note settgsaid" role="status"></span><button class="btn sm settgtest" type="button" title="{{ help_title('telegram-test') }}">Send a test</button>{% endcall %}
+      {% call saverow("applies on the next tick · sent by the home") %}<span class="note settgsaid" role="status"></span><button class="btn sm settgtest" type="button" title="{{ help_title('telegram-test') }}">Send a test</button><span class="offwhy settgoff" hidden></span>{% endcall %}
     </form>
     {#- **Push** (§4.5a **You**: **Push**, §4.10 *Told on the home-screen app too*; TD-1305): **tell me on this
         device** lands at once (`push_subscribe` / `push_unsubscribe`), never through Save — a subscription is
@@ -447,7 +448,7 @@
       <div class="row gap wrap"><span class="h2">on this device</span><span class="badge">Push</span></div>
       <div class="setrow"><span class="setlabel">tell me on this device</span>
         <span class="row gap"><input type="checkbox" class="setpushme" aria-label="tell me on this device" title="lands at once, no Save" disabled>
-          {%- if push.make %}<button class="btn sm setpushmake" type="button"{% if not push.secrets %} disabled{% endif %}>Make key</button>{% endif %}</span>
+          {%- if push.make %}<button class="btn sm setpushmake" type="button"{% if not push.secrets %} disabled{% endif %}>Make key</button><span class="offwhy setpushoff" hidden></span>{% endif %}</span>
         <span class="note setpushwhy">{{ push.block or "checking this browser…" }}{% if push.make and not push.secrets %} · set notify.push.secrets — the key is written only there{% endif %}</span></div>
       <div class="note warn setpushpaused"{% if not push.paused %} hidden{% endif %}>{{ push.paused }}</div>
       <div class="setpushdevs">{% for d in push.devices %}

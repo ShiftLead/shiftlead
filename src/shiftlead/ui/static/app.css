@@ -258,6 +258,8 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .inboxwrap { display: grid; grid-template-columns: 200px minmax(0, 1100px); gap: 24px; align-items: start; }
 .inboxcol { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .rail { position: sticky; top: calc(var(--barh) + 12px); display: flex; flex-direction: column; gap: 12px; }
+/* taller than the window under the bar, it scrolls inside itself, so its last toggle is always in reach (§4.5 *Widths*) */
+.inboxwrap > .rail { box-sizing: border-box; max-height: calc(100vh - var(--barh) - 24px); max-height: calc(100dvh - var(--barh) - 24px); overflow-y: auto; scrollbar-width: thin; }
 .rail .railclear { width: 100%; justify-content: center; }
 .rail .railfind { display: flex; flex-direction: column; gap: 3px; }
 .rail .railfind .input { width: 100%; height: 30px; }
@@ -624,7 +626,7 @@ body.popped .page { padding: 10px 12px; } body.popped .termbox, body.popped .ter
 #entrydlg .entrynamed { flex-wrap: nowrap; }
 #entryline.bad { color: var(--stalled-fg); } input.input#entryname.bad { border-color: var(--stalled); }  /* a name not free, as the *taken* shot draws it */
 input.input#entryname { flex: 1 1 0; min-width: 0; max-width: 170px; height: 30px; font-family: "JetBrains Mono", monospace; font-size: var(--t-mono-s); }  /* §4.5a *Add entry form: Name* (TD-677) */
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   #entrydlg .entryways { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
   #entrydlg .entryway:first-child { padding-right: 0; }
   #entrydlg .entryway + .entryway { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -882,7 +884,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .rcompact .csw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
 .rcompact .csw.p-high { background: var(--p-high); } .rcompact .csw.p-medium { background: var(--p-medium); } .rcompact .csw.p-low { background: var(--p-low); }
 .rcompact .prred, .rcompact .prnotrun { font-weight: 600; color: var(--stalled-fg); cursor: help; } .rcompact .prnotrun { color: var(--alarm-fg); }
-@media (max-width: 640px) { .rcompact .crow > .kind { flex-basis: 100%; } }  /* narrow: the figures wrap under the label */
+@media (max-width: 720px) { .rcompact .crow > .kind { flex-basis: 100%; } }  /* narrow: the figures wrap under the label */
 @media (max-width: 1100px) { .tsum { flex-direction: column; } .tsum > .facet { flex: none; } }
 .facet { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* every facet's head one height, the window picker's, whether it holds one or not (§4.5a *Sessions: rollup*, TD-418);
@@ -947,10 +949,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .mrow .mref, .mrow .mwho, .mrow .mpr { font-family: "JetBrains Mono", monospace; }
 .mrow .mwho .name { color: var(--fg); text-decoration: none; }
 .mrow .mpr .nopr { color: var(--muted); } /* a close by a commit naming no PR (TD-1189) */
-/* a phone: the PR goes under the title before the holder is lost */
+/* a phone: the stage, the priority, the reference and the holder on one line, the title and then the PR under it at the
+   row's full width, since beside them a title has room for two characters (§4.5 *Widths*, TD-3166) */
 @media (max-width: 720px) {
-  .mrow { grid-template-columns: var(--phase-w) 18px calc(var(--ref-n, 6) * var(--mch)) minmax(0, 1fr) calc(var(--who-n, 12) * var(--mch)); }
-  .mrow .mpr { grid-column: 4 / -1; } .mrow .mpr:empty { display: none; }
+  .mrow { grid-template-columns: var(--phase-w) 18px calc(var(--ref-n, 6) * var(--mch)) minmax(0, 1fr); }
+  .mrow .mtitle, .mrow .mpr { grid-column: 1 / -1; } .mrow .mtitle { grid-row: 2; } .mrow .mpr { grid-row: 3; }
+  .mrow :is(.mtitle, .mpr):empty { display: none; }
 }
 .phase { flex: none; font-size: var(--t-cap); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 3px; color: var(--seg-fg); }
 /* the stage chip's colour, a palette name of the flow's stage (§4.9c `color`, TD-704); grey where no stage holds the
@@ -1651,7 +1655,7 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .setpushdev { display: grid; grid-template-columns: minmax(9em, 14em) minmax(6em, 9em) 1fr auto; align-items: baseline; gap: 2px 12px; padding: 4px 0; }
 .setpushdev .warnish { color: var(--warn-fg); }
 .setpushdev .setpushrm { grid-column: 4; grid-row: 1; }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .setpushdev { grid-template-columns: 1fr auto; }
   .setpushdev > .note { grid-column: 1; }
   .setpushdev .setpushrm { grid-column: 2; }
@@ -1916,10 +1920,10 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flused b { color: var(--fg); }
 .flbar { display: inline-block; width: 120px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .flbar span { display: block; height: 100%; background: var(--fg); }
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .flhrow, .flerow { grid-template-columns: 120px minmax(0, 1fr) 210px; }
+  .flcols { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 820px) { .flcols { grid-template-columns: minmax(0, 1fr); } }
 /* on a phone: the flow list a pick above the page, the palette and + Add a stage under the stages, two stops to a
    row, and the outcome grid two columns, the check under the outcome and Next right-aligned, its header not sticky */
 @media (max-width: 720px) {
@@ -2057,28 +2061,25 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .teamtabs .teamtab { white-space: nowrap; }
   .teamtabs .tabnew { position: sticky; right: 0; background: var(--bg); padding-left: 6px; }
 }
-/* on a phone or a touch screen every control's hit area is 40 px high, by padding where it is drawn smaller */
+/* on a phone or a touch screen: what this area draws its own way; the fields and the presses every page shares are the
+   last block's (§4.5 *Widths*) */
 @media (max-width: 720px), (pointer: coarse) {
-  .setarea :is(.btn, .setrail a, .teamtab, .fltabs button, .fllink, summary) { min-height: 40px; }
-  .setarea .btn.sm.link, .setarea .btn.sm.ghost { min-width: 40px; justify-content: center; }
+  .setarea :is(.setrail a, .teamtab, .fllink) { min-height: 40px; }
   .setarea .teamtab, .setarea .setrail a { display: inline-flex; align-items: center; }
   .setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }  /* positioned: over the words beside it, which would take its press */
   .setarea .page .toollists a:not(.btn):not(.teamtab) { display: inline-block; padding-block: 0; line-height: 40px; }  /* links that wrap: lines 40 px apart, so none covers the next */
   .setarea .page a.teampill:not(.btn):not(.teamtab) { padding-block: 1px; }  /* drawn as it is, its press an `::after` in the room between the rows */
   .setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }
   .setarea .page .teampills { gap: 22px 4px; margin-block: 14px 12px; }
-  .setarea .page details.more .menu button { min-height: 40px; }
-  .setarea .flmove button { min-width: 40px; min-height: 40px; }
+  .setarea .flmove button { min-width: 40px; }
   /* a switch and an *i* mark keep their size; what takes the press is an `::after` over the room round them */
   .setarea input[type="checkbox"] { margin-block: 11px; vertical-align: -15px; }  /* the margin is below the baseline too, so it stays level with its words */
   .setarea input[type="checkbox"]::after { content: ""; position: absolute; inset: -12px -5px; }
   .setarea .page .imark { position: relative; margin-block: 12px; }
+  .setarea .page .sechead:has(> a.note) { padding-bottom: 3px; }  /* clear of a link in the words under it */
   .setarea .page .sechead .imark { margin-block: 0; }  /* centred on its head's name, which has the room */
   .setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }
   .setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 40px; }  /* a radio's press is its label's */
-  /* a field is 40 px high at --t-field, so no touch screen zooms on focus; a box of several lines keeps its height */
-  .setarea .page :is(input.input, select.input, input.setin, select.setin):not([type="checkbox"]):not([type="radio"]) { height: 40px; font-size: var(--t-field); }
-  .setarea .page textarea:is(.input, .mono) { font-size: var(--t-field); }
 }
 
 /* ---- design §4.5 screen 16 *A team and the built-in seats* (TD-2894, built by TD-2902) ----
@@ -2227,4 +2228,69 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setpage .setcell .setcol { display: block; font-size: var(--t-small); color: var(--muted); }
   .setpage .setrepoerr { grid-column: auto; }
   .setpage .sethosts .setvals { grid-template-columns: minmax(0, 1fr); }  /* Hosts are one column */
+}
+
+/* ---- design §4.5 *Widths*, *What holds on every page* (TD-2895, built by TD-3166) ----
+   On a phone or a touch screen every page's fields, presses, list rows and cut lines keep these rules; screen 16's own
+   block above keeps what the settings area draws differently, a place that says 44 px keeps it, and the top bar's
+   controls are TD-3167's. Two kinds of press: one that may stand taller is 40 px high itself; one drawn small keeps its
+   size, with an `::after` over the room its margins keep. */
+.offwhy { display: none; }  /* a disabled control's reason, which a mouse reads from its `title` */
+@media (max-width: 720px), (pointer: coarse) {
+  :root { --row1: 40px; --foot: 40px; }  /* a session card's first row and its foot hold presses */
+
+  /* fields: at --t-field, under which an iPhone zooms the page on focus. `!important`, since no rule may draw one smaller;
+     the terminal's hidden input is no field */
+  :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], .xterm-helper-textarea) { font-size: var(--t-field) !important; }
+  :is(input, select):not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 40px; }
+
+  /* presses that stand 40 px high. `align-content` centres the words of a box that is not flex */
+  :is(button, summary, [role="button"], .btn, .menu a, .menutoggle, .ru-menu > a, .ru-go, .qf, .seg a, .radio, .entryopt, .chip):where(:not(.topbar *, .imark, .helpmark, .badge, .pill, .unseen-n, .ru-c, .boardkey)) { min-height: 40px; align-content: center; }
+  :is(.qf:not(.qswitch), .seg a, .qghead, .ru-tot a, :is(.mrow, .drow, .qstate) a, :is(.brow, .qrow) .meta > a, .asked a, .spnav a, .spendpage table a, #repohead a, a:is(.meta, .h2, .ref, .name, .mono, .strong, .muted, .st, .cfig, .qownpage, .qon, .qsub, .holdsref, .qstate, .qstatus, .qpill, .cardback, .spendfig)):where(:not(.topbar *, .badge, .btn, .body *, p *, .secinfo *, .setarea *)) { display: inline-block; min-height: 40px; align-content: center; }
+  .page .btn.sm:is(.ghost, .link) { min-width: 40px; justify-content: center; }
+  .tsum .bar, .tsum .blocks { height: 40px; }  /* each segment is a link */
+  .menu :is(a, .menutoggle), .rollup-list :is(.ru-go, .ru-menu > :is(a, button)) { align-items: center; }
+  label:has(> input:is([type="checkbox"], [type="radio"])):where(:not(.setarea *, .radio, .entryopt)) { min-height: 40px; }
+
+  .rollup-list :is(.ru-go, .ru-dots-btn) { min-height: 40px; }
+  .rail .railline { align-items: center; }
+
+  /* presses drawn small: the margins are the room the `::after` covers, so no two overlap */
+  :is(.imark, .helpmark, button.badge, a.badge, .pill[data-act], button.pill, button.unseen-n, .ru-c, .boardkey):where(:not(.topbar *, .setarea *)) { position: relative; overflow: visible; }
+  :is(.imark, .helpmark, .tipmark, button.badge, a.badge, button.pill, button.unseen-n, .ru-c, .boardkey):where(:not(.topbar *, .setarea *))::after { content: ""; position: absolute; inset: calc((100% - 40px) / 2) 0; }
+  .badge:is(button, a) { margin-block: 11px; } button:is(.pill, .unseen-n, .ru-c, .boardkey) { margin-block: 10px; }
+  :is(.imark, .helpmark, .tipmark):where(:not(.setarea *)) { margin-block: 12px; }
+  .helpmark::after, .imark::after, .tipmark::after { inset-inline: -8px; }
+  .tipmark { position: relative; }
+
+  .sechead, .rsh, .inboxpage .sechead, .queuepage .rsh, .inboxpage details.isec > summary { align-items: center; }
+  .repopage .rsh { flex-wrap: wrap; } .repopage .rsh .meta { flex: 0 1 auto; }
+  .qafter .qon { display: inline-block; }
+
+  /* a list's rows are a press high, and their links take the row's whole height */
+  .sc-body > .row:has(a, button) { height: 40px; }
+  .sc-slot { height: auto; min-height: var(--slot); }
+  :is(.mrow, .drow, .qrow, .qhead, .qdhead, .crow):has(a, button, summary) { min-height: 40px; flex-shrink: 0; }
+  .repopage .rrow:has(> a, > button), .qrow, .qdhead { padding-block: 0; }
+  .repopage button.rrow { padding-block: 0; }
+
+  /* the Repo page's *Up next*: a card's place and its moves in a row over it, the moves side by side */
+  .repopage .bcard { flex-direction: column; gap: 0; }
+  .repopage .bcard .bgut, .repopage .bcard.g-waiting .bgut { width: auto; flex-direction: row; gap: 8px; padding: 0 10px; }
+  .repopage .bgut .qmoves { flex-direction: row; margin-left: auto; }
+  .repopage .bgut .qwait { flex-direction: row; align-items: baseline; gap: 8px; padding-top: 4px; }
+  .qmove { min-width: 40px; }
+
+  /* a line cut with an ellipsis wraps, but where a press opens what has it whole: a session's card, an Inbox row with a
+     page of its own, a fold's line */
+  .page .meta:where(:not(.sc *, .rollup *)), .repopage .rtitle, #doing .dtext, .mrow > .mtitle, .gitcwd, .gitcwd .gitcwdpath, .msgpage .msgsubj, .shot .st, .qprepo, .rail .raillabel, .focus #fhead > .tool-title, .prbtn:disabled .prline,
+  .inboxpage .mailrow:not([data-page]) > .subj { white-space: normal; overflow-wrap: anywhere; }
+  .page .btn.answer { height: auto; max-width: 100%; white-space: normal; } .page .btn.answer .alabel { white-space: normal; text-align: left; }
+  .repopage .bcol .qtitle { display: block; }
+
+  .offwhy:not([hidden]) { display: block; flex-basis: 100%; color: var(--muted); font-size: var(--t-small); white-space: normal; overflow-wrap: anywhere; }
+}
+/* Focus's rail put away, on a tablet: at a phone's width it is a row of 44 px targets (above) */
+@media (pointer: coarse) and (min-width: 721px) {
+  .focus .side.rail { width: 44px; } .focus .railbtn { width: 40px; height: 40px; }
 }

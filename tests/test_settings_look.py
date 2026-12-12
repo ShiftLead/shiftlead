@@ -132,10 +132,6 @@ def test_delete_is_the_last_row_disabled_with_its_reason_where_the_read_shows_a_
 # ---- TD-3157: the fields, heads and tap targets left to draw as screen 16 says ----
 
 TOUCH = "@media (max-width: 720px), (pointer: coarse) {"
-FIELD = (
-    ".setarea .page :is(input.input, select.input, input.setin, select.setin)"
-    ':not([type="checkbox"]):not([type="radio"])'
-)
 
 
 def _blocks(head: str) -> list[str]:
@@ -145,7 +141,7 @@ def _blocks(head: str) -> list[str]:
 
 def _area_touch() -> str:
     """The hit-area rule's query: the settings area's one block for a phone or a touch screen."""
-    (block,) = [b for b in _blocks(TOUCH) if ".setarea :is(.btn" in b]
+    (block,) = [b for b in _blocks(TOUCH) if ".setarea .flmove button" in b]
     return block
 
 
@@ -184,9 +180,7 @@ def test_every_field_takes_the_compact_field():
 
 def test_a_touch_screens_fields_do_not_zoom_the_page():
     block = _area_touch()
-    assert FIELD + " { height: 40px; font-size: var(--t-field); }" in block
-    assert ".setarea .page textarea:is(.input, .mono) { font-size: var(--t-field); }" in block
-    assert CSS.count("height: 40px; font-size: var(--t-field); }") == 1, "one query says a phone's field size"
+    assert "--t-field" not in block, "a field's size is the block's every page shares (tests/test_ui_widths.py)"
     assert (
         ".briefspage textarea" in CSS
         and '<textarea class="mono" name="text"' in (TEMPLATES / "briefs.html").read_text()
@@ -196,8 +190,8 @@ def test_a_touch_screens_fields_do_not_zoom_the_page():
 def test_an_unsaved_flows_name_keeps_its_size():
     rule = ".setarea .page.flowspage .flhead input.input.flname"
     assert "font-size: var(--t-title)" in _rule(rule) and "font-weight: 600" in _rule(".flhead .flname")
-    # it outranks the compact field: six classes over that rule's five
-    assert rule.count(".") > 2 + 1 + FIELD.count(":not(")
+    # a phone's field size is the same 16 px, so the shared block's rule changes nothing in it
+    assert "--t-title: 16px" in CSS and "--t-field: 16px" in CSS
 
 
 def test_the_small_cards_rows_are_one_column_on_a_phone():
@@ -212,8 +206,7 @@ def test_hit_areas_are_forty_pixels_on_a_touch_screen():
         '.setarea input[type="checkbox"]::after { content: ""; position: absolute; inset: -12px -5px; }',  # 16 + 24
         '.setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }',  # 14 + 26
         '.setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }',
-        ".setarea .page details.more .menu button { min-height: 40px; }",
-        ".setarea .flmove button { min-width: 40px; min-height: 40px; }",
+        ".setarea .flmove button { min-width: 40px; }",
         ".setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em;"
         " min-height: 40px; }",
         ".setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }",

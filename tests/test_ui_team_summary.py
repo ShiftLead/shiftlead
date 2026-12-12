@@ -235,7 +235,8 @@ def test_tds_in_motion_are_drawn_in_columns_with_every_cell():
         ".mrow { --mch: .62em; --phase-w: calc(var(--phase-n, 6) * .62em + 14px); display: grid; grid-template-columns:"
         " var(--phase-w) 18px calc(var(--ref-n, 6) * var(--mch))" in css
     )
-    assert ".mrow .mpr { grid-column: 4 / -1; }" in css  # a phone: the PR under the title
+    # a phone: the title and then the PR under the first line, each at the row's full width
+    assert ".mrow .mtitle, .mrow .mpr { grid-column: 1 / -1; }" in css
 
 
 def test_answer_needed_opens_the_facet_and_doing_is_newest_first():

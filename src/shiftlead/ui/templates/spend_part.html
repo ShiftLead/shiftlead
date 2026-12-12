@@ -19,6 +19,7 @@
     <b>{{ v.period }}</b>
     {% if v.forward %}<a href="{{ v.forward }}" data-spend aria-label="the period after" title="the period after">›</a>{% else %}<span class="off" aria-disabled="true" title="this is the current period">›</span>{% endif %}
   </span>
+  {% if not v.back or not v.forward %}<span class="offwhy">{{ "‹ the ledger holds nothing before this period" if not v.back }}{{ " · " if not v.back and not v.forward }}{{ "› this is the current period" if not v.forward }}</span>{% endif %}
 </div>
 {% if v.team %}
 <div class="sprh"><span class="h2">{{ v.team }}</span> <span class="spsub">{{ v.line }}</span></div>
