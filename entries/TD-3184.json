@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3184",
+ "holder": null,
  "branch": "design-td-3184",
  "pr": 5993,
  "entered_at": "2026-12-12T22:44:29Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "aa4b42219322e4af691743f4ddc21c83d2604209",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "aa4b42219322e4af691743f4ddc21c83d2604209",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T22:44:29Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ship at aa4b4221. Checked against the code: the run log is shown only as text today, and no route, RPC or ao verb serves its bytes (ao tail and explain read the pane, ao log the round log); a file outside every checkout gets one launch with :1; forget leaves the log and the hourly sweep takes ended runs' logs, so the new keep line holds; no 'designed, not built' mark under TD-3184 remains. Three non-blocking nits, the earlier reads', rechecked: \u00a74.6 and \u00a74.5a's Close session row say the link in the present tense with no TD-3185 mark; the synopsis's 'With no editor set' means open_in: none (unset is VS Code); a template with no {path} has no stated text or hover in the run log row or TD-3185 fix 1.",
+   "by": "ao-shiftlead-fact-check-td-3184",
+   "to": "merge",
+   "head": "aa4b42219322e4af691743f4ddc21c83d2604209",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3184",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T22:45:56Z",
+    "ended": "2026-12-12T22:47:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 209516,
+      "cache_write": 65760,
+      "input": 8,
+      "output": 2051,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3255
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T22:47:17Z"
   }
  ],
  "intent": null,
@@ -161,5 +207,10 @@
   "ao-shiftlead-fact-check-td-3184": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "aa4b42219322e4af691743f4ddc21c83d2604209",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
