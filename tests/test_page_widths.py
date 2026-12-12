@@ -74,13 +74,38 @@ def test_a_small_field_is_by_its_type_and_by_its_height_where_it_holds_one_line(
 
 
 def _press(key: str, box: list[float], height: int | None = 40, layer: int = 0, inside: int = -1) -> dict:
-    return {"key": key, "text": key, "height": height, "layer": layer, "inside": inside, "boxes": [box]}
+    return {"over": False} | {
+        "key": key,
+        "text": key,
+        "height": height,
+        "layer": layer,
+        "inside": inside,
+        "boxes": [box],
+    }
 
 
 @pytest.mark.unit
 def test_a_small_button_is_a_press_area_under_forty_of_those_probed():
     all_of = [_press("a", [0, 0, 9, 9], 26), _press("b", [0, 0, 9, 9], 40), _press("c", [0, 0, 9, 9], None)]
     assert [(f["key"], f["said"]) for f in pw.small_presses(all_of)] == [("a", "26 px high")]
+
+
+@pytest.mark.unit
+def test_the_press_areas_passed_over_are_counted_by_class():
+    seen, over = _press("a", [0, 0, 9, 9]), _press("a", [0, 0, 9, 9], None) | {"over": True}
+    assert pw.unprobed([seen, _press("b", [0, 0, 9, 9], None)]) == []  # covered by something else, not passed over
+    (f,) = pw.unprobed([seen, over, over])
+    assert (f["rule"], f["key"], f["said"]) == (pw.UNPROBED, "a", "2 past the first 40")
+
+
+@pytest.mark.unit
+def test_a_request_loses_its_watching_and_nothing_else():
+    """A count read that says the page is visible holds the person's notes back (§4.10 *Looking*)."""
+    at = "http://127.0.0.1:1/api/person/inbox"
+    assert pw.unwatched(f"{at}?counts=1&since=3&watching=1") == f"{at}?counts=1&since=3"
+    assert pw.unwatched(f"{at}?watching=1") == at
+    assert pw.unwatched(f"{at}?q=a%20b&watching=1&x=") == f"{at}?q=a%20b&x="
+    assert pw.unwatched(f"{at}?at=watching") == f"{at}?at=watching"
 
 
 @pytest.mark.unit
@@ -167,7 +192,7 @@ BROKEN = {
     "<input class=tiny placeholder=words><p></p><button class=short>Press</button><p></p>"
     "<button class=one>One</button><button class=two>Two</button>",
     # nothing wrong: a link in a sentence, a button drawn small whose ::after takes the press, a field among a radio's
-    # words, words for a screen reader alone; and a page whose scripts post and dial the event stream
+    # words, words for a screen reader alone; and a page whose scripts post, dial the event stream and say it is visible
     "/sound": HEAD % (
         ".s { position: relative; height: 24px; padding: 0; }"
         " .s::after { content: ''; position: absolute; inset: -11px 0; }"
@@ -177,7 +202,11 @@ BROKEN = {
     + "<p>Read it in <a href='/to774'>the words</a> of the page itself.</p><p><button class=s>Small</button></p>"
     "<label><input type=radio name=r> every <input size=3 value=3> days</label>"
     "<span class=sr>words that only a screen reader says</span>"
-    "<script>fetch('/api/x', { method: 'POST' }).catch(() => 0); new WebSocket(`ws://${location.host}/events?at=/`);</script>",
+    "<script>fetch('/api/x', { method: 'POST' }).catch(() => 0); new WebSocket(`ws://${location.host}/events?at=/`);"
+    "if (document.visibilityState === 'visible') fetch('/api/person/inbox?counts=1&watching=1').catch(() => 0);"
+    "</script>",
+    # forty-two of a class: two are passed over, and that is no fault
+    "/many": HEAD % ".b { display: block; height: 44px; }" + "<button class=b>One of many</button>" * 42,
 }  # fmt: skip
 
 
@@ -253,8 +282,11 @@ def test_pages_broken_on_purpose_are_found_in_a_real_browser(broken, tmp_path, m
     # `.one`'s own area is what `.two` leaves of it
     assert re.search(r"small press area button\.one “One”: 30 px high", faults)
     assert "/sound" not in got, got["/sound"]
-    # GETs alone, and the event stream never dialled
-    assert not [a for a in asked if not a.startswith("GET ") or "/events" in a]
+    assert got["/many"] == ["not probed button.b: 2 past the first 40 at 390x844, 844x390, 820x1180"]
+    assert "/many: nothing found" in p.stdout.splitlines()
+    # GETs alone, the event stream never dialled, and no read that says the page is looked at (§4.10 *Looking*)
+    assert not [a for a in asked if not a.startswith("GET ") or "/events" in a or "watching" in a]
+    assert asked.count("GET /api/person/inbox?counts=1") == 11  # the page did ask, at each of its loads
     (shots,) = (tmp_path / "shots").iterdir()
     assert len(list(shots.iterdir())) == len(BROKEN) * 11  # four windows in two themes, and three narrow ones
     # a page that does not load: exit 2, named

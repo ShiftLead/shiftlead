@@ -8,8 +8,8 @@ wide, 800 high, with touch, in one theme), and prints what breaks the rules a ma
 - a page wider than its window, by how much, and what sticks out;
 - text of over twelve characters in a box under three characters wide;
 - on a touch window, a field under 16 px of type or 40 px of height, a press area under 40 px of height (probed with
-  `elementFromPoint` above and below the control's middle, at most forty of a class on a page; a link inside a sentence
-  is left out, but in the settings area), and two press areas that overlap.
+  `elementFromPoint` above and below the control's middle, at most forty of a class on a page, with a line for how many
+  it passed over; a link inside a sentence is left out, but in the settings area), and two press areas that overlap.
 
 The narrowest windows are read for the first two alone, which depend on the room and nothing else.
 
@@ -18,9 +18,10 @@ The narrowest windows are read for the first two alone, which depend on the room
 
 The pages are those with an address of their own (`PAGES`), and one each of a repo's, a team's, a built-in set's, a
 card's, a message's, a session's (Focus) and a transcript's, found from the links the pages carry; a kind no page
-links to is told as not read. It sends GETs alone: any other request a page's scripts make is dropped, and the page's
-event stream is never opened, which would tell the home that a person is looking. Focus is left out unless the address
-is a loopback port that is not the installed unit's, since a Focus that is looked at marks its session seen (§4.2).
+links to is told as not read. It sends GETs alone: any other request a page's scripts make is dropped. It never tells
+the home that a person is looking, which would hold their notes back (§4.10 *Looking*): the page's event stream is never
+opened, and the `watching` its count reads carry is taken out. Focus is left out unless the address is a loopback port
+that is not the installed unit's, since a Focus that is looked at marks its session seen (§4.2).
 
 Each page's shot goes to a directory of the run's own under `$SHIFTLEAD_SCRATCH/shots/`. Exit 0 with nothing found, 1
 with findings, 2 where it could not read (no Playwright, no browser, or a page that did not load).
@@ -39,9 +40,10 @@ import sys
 import tempfile
 import time
 import urllib.request
+from collections import Counter
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import smoke  # noqa: E402 — the installed unit's address and the venv that has Playwright
@@ -73,6 +75,7 @@ SLACK = 1  # px a press area or a field may read under its size: probed a pixel 
 OF_A_CLASS = 40  # press areas probed of one class on a page
 LOAD_BOUND = 30.0  # seconds
 WIDER = "wider than its window"
+UNPROBED = "not probed"  # no fault: told under a page's findings and counted in none
 SHOT_HEIGHT = 8000  # px of a page a shot holds
 FOCUS_TRIES = 20  # Focus pages whose HTML is asked for a transcript's link
 
@@ -235,14 +238,14 @@ PRESSES = (
   const all = [...document.querySelectorAll(SEL)]
     .filter((e) => parts(e).length && !e.closest('.xterm') && !hiddenAway(parts(e)[0]) && !inSentence(e));
   const out = all.map((e) => ({
-    key: key(e), text: said(tick(e) && e.labels && e.labels[0] || e), field: e.matches(FIELD), height: null,
-    layer: layer(e), inside: holder(e), boxes: parts(e).flatMap(boxes),
+    key: key(e), text: said(tick(e) && e.labels && e.labels[0] || e), field: e.matches(FIELD),
+    height: null, over: false, layer: layer(e), inside: holder(e), boxes: parts(e).flatMap(boxes),
   }));
   const count = {};
   all.forEach((e, i) => {
     if (out[i].field || !out[i].boxes.length) return;
     const k = out[i].key;
-    if ((count[k] = (count[k] || 0) + 1) > MOST) return;
+    if ((count[k] = (count[k] || 0) + 1) > MOST) { out[i].over = true; return; }
     const p = parts(e).find((x) => x.getBoundingClientRect().height > 4) || parts(e)[0];
     p.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     const r = [...p.getClientRects()].sort((a, b) => b.width - a.width)[0];
@@ -301,6 +304,12 @@ def small_presses(presses: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def unprobed(presses: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each class with more than `OF_A_CLASS` press areas on the page, and how many of them were passed over."""
+    over = Counter(p["key"] for p in presses if p["over"])
+    return [{"rule": UNPROBED, "key": k, "said": f"{n} past the first {OF_A_CLASS}"} for k, n in over.items()]
+
+
 def overlapping(presses: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Two press areas that share more than `SLACK` px each way: neither inside the other in the page, both in the
     page or both in the same held bar."""
@@ -339,6 +348,7 @@ def read_page(pg: Any, width: int, touch: bool, narrowest: bool) -> list[dict[st
     if touch and not narrowest:
         presses = pg.evaluate(PRESSES)
         found += small_fields(pg.evaluate(FIELDS)) + small_presses(presses) + overlapping(presses)
+        found += unprobed(presses)
     return found
 
 
@@ -389,6 +399,24 @@ def of_kinds(links: list[str]) -> dict[str, str]:
     return got
 
 
+def unwatched(url: str) -> str:
+    """The address without its `watching`, by which a visible page's count read tells the home that the person is
+    looking: for two minutes after it no note that falls due is told (§4.10 *Looking*)."""
+    at = urlsplit(url)
+    kept = [q for q in at.query.split("&") if unquote_plus(q.partition("=")[0]) != "watching"]
+    return urlunsplit(at._replace(query="&".join(kept)))
+
+
+def let_through(route: Any) -> None:
+    """A page's request on its way to the server: a read, told as nobody's look; anything else is dropped."""
+    if route.request.method not in ("GET", "HEAD"):
+        route.abort()
+    elif (url := unwatched(route.request.url)) != route.request.url:
+        route.continue_(url=url)
+    else:
+        route.continue_()
+
+
 def transcript_link(base: str, links: list[str]) -> str | None:
     """A transcript's address from a Focus page's HTML, which only its own menu links to: a GET that runs no script, so
     it is no look at the session (§4.2 *Unseen*). None where no session asked has one."""
@@ -424,7 +452,7 @@ class Reader:
             width, height, touch = window
             view = {"width": width, "height": height}
             ctx = self.browser.new_context(viewport=view, has_touch=touch, color_scheme=theme, service_workers="block")
-            ctx.route("**/*", lambda r: r.continue_() if r.request.method in ("GET", "HEAD") else r.abort())
+            ctx.route("**/*", let_through)
             # answered here and never reaching the server: the page reads as connected and hears nothing
             ctx.route_web_socket(re.compile(r"/events(\?|$)"), lambda ws: None)
             self.contexts[(*window, theme)] = ctx
@@ -504,14 +532,15 @@ def run(browser: Any, url: str, only: list[str], unit: Path = smoke.UNIT) -> int
     count = 0
     for route in routes:
         try:
-            lines = lines_of(reader.read(route))
+            found = reader.read(route)
         except Exception as e:
             unread.append(route)
             print(f"{route}: could not be read: {why_of(e)}", flush=True)
             continue
+        lines = lines_of([f for f in found if f[1]["rule"] != UNPROBED])
         count += len(lines)
         print(f"{route}: " + (f"{len(lines)} found" if lines else "nothing found"), flush=True)
-        for line in lines:
+        for line in lines + lines_of([f for f in found if f[1]["rule"] == UNPROBED]):
             print(f"  {line}", flush=True)
     print(f"shots: {shots}")
     said = f"{count} found on {len(routes) - len(unread)} pages" if count else f"nothing found on {len(routes)} pages"
