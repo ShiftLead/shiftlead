@@ -17,7 +17,7 @@ from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_director import digest_due
 from sessionorc.client import LocalClient
-from sessionorc.models import PERSON, ProgressEntry, now_iso
+from sessionorc.models import PERSON, ProgressEntry, Session, now_iso
 from shiftlead.ui import queue as ui_queue
 from shiftlead.ui.inbox import inbox_sections
 from shiftlead.ui.settings_page import director_card
@@ -90,6 +90,43 @@ def test_a_readers_pass_counts_only_at_the_head_the_reading_saw():
     assert not director_merge.reader_pass(passed, "2026-12-10T12:00:00+00:00"), "asked before the head"
     assert not director_merge.reader_pass([{**passed[0], "verdict": "fail"}], seen)
     assert not director_merge.reader_pass([{**passed[0], "to": "person"}], seen), "the person's copy is no read"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("holder_at", ["2026-12-10T08:59:59Z", "2026-12-10T09:00:00Z", "2026-12-10T09:00:01Z"])
+@pytest.mark.parametrize("flip", [False, True])
+def test_a_prs_author_is_never_the_session_that_took_it_as_a_work_order(holder_at, flip):
+    """TD-3132: `created` is in whole seconds, so which of two records made together read as the PR's author turned on
+    the clock, and the refusal then named the author as the holder."""
+
+    def rec(name, at, branch=None, interactive=False, *progress):
+        git = {"branch": branch} if branch else None
+        return Session(id=name, name=name, kind="interactive", dir="/x", adapter="shell", created=at,
+                       unattended=not interactive, state="idle", git=git, progress=list(progress))  # fmt: skip
+
+    def check(author, holder):
+        records = [holder, author] if flip else [author, holder]
+        assert director_merge.authors(5, "docs-notes", records)[0] is author
+        assert director_merge.holders(5, "docs-notes", [], records, author) == ["w"]
+        assert director_merge.waits_merge(5, "docs-notes", records, None), "the interactive author's: the person's"
+
+    at, order = "2026-12-10T09:00:00Z", ProgressEntry(ref="pr:5")
+    # the author on its branch, or gone from it with its entry naming the PR; the holder claiming the PR alone
+    check(rec("author", at, "docs-notes", True), rec("w", holder_at, None, False, order))
+    check(rec("author", at, None, True, ProgressEntry(ref="TD-7", pr=5)), rec("w", holder_at, None, False, order))
+    # the holder has the branch checked out too, or said its order done with the PR's number
+    check(rec("author", at, "docs-notes", True), rec("w", holder_at, "docs-notes", False, order))
+    done = ProgressEntry(ref="pr:5", status="done", pr=5)
+    check(rec("author", at, "docs-notes", True, order), rec("w", holder_at, None, False, done))
+
+
+@pytest.mark.unit
+def test_of_two_records_that_wrote_a_pr_the_newest_is_its_author():
+    old, new = (
+        Session(id=i, name=i, kind="interactive", dir="/x", adapter="shell", created=at, git={"branch": "b"})
+        for i, at in (("old", "2026-12-10T09:00:00Z"), ("new", "2026-12-10T09:00:01Z"))
+    )
+    assert [r.id for r in director_merge.authors(5, "b", [old, new])] == ["new", "old"]
 
 
 def test_the_digest_is_due_once_a_day_at_its_local_time():
@@ -389,6 +426,8 @@ async def test_each_merge_refusal(agent, tmp_path, monkeypatch):
         a = await _author(agent, person, tmp_path)
         other = (await person.call("create", **SHELL, name="w", dir=str(tmp_path)))["id"]
         agent.sessions[other].repo = str(root)
+        # made a second or more after the author, as under a loaded suite: its `pr:5` claim is a hold, never authorship
+        agent.sessions[a].created, agent.sessions[other].created = "2026-12-10T09:00:00Z", "2026-12-10T09:00:01Z"
 
         async def merge(**kw):
             return await agent.rpc_pr_merge("shiftlead#5", **{"head": HEAD, "why": "docs", "for_": "person",
