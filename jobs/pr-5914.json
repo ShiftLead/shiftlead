@@ -5,19 +5,26 @@
  "object": "5914",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5914",
+ "stage": "build",
+ "holder": null,
  "branch": "td3146-tests-audit-timing",
  "pr": 5914,
- "entered_at": "2026-12-12T09:22:10Z",
+ "entered_at": "2026-12-12T09:33:50Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e820f9941094aca588b1f4c3276a44c6d5b78b51",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "e820f9941094aca588b1f4c3276a44c6d5b78b51",
    "at": "2026-12-12T09:22:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e820f9941. Two findings, one blocking. Ledger files only; the line references check out, and removing moved= (definitions) or value= (lanes, spend) does fail the matching test. 1 (blocking) TD-3146 leaves out the header throttle, so its Fix does not do what it says. fanout.py `_flush` holds header sends HEADS_EVERY = 1.0 s apart (ui/org.py). The lanes and spend tests wait on it. Measured with PYTHONPATH on a clone: with both TTLs at 0 and QUIET cut to 0.3 s they still take 2.12 s each, over the Done when of two seconds; with HEADS_EVERY patched to 0 (QUIET 0.6) all three take 0.73 s, against 2.13 s without. So \"TTLs set to zero ... each test takes well under a second\" is not reached by the Fix as written, and part of the time put down to QUIET is the throttle. Dropping the quiet spell altogether (QUIET 0) is no way out: the definitions test then fails, as the change lands before anything was drawn. Cure: in Why, Findings and Fix, name HEADS_EVERY (patched to 0 in these tests) beside QUIET and the deadline, and keep the step that waits for the first drawing before change(). 2 (minor) TD-3148: \"the wall-clock assertion adds nothing\" is slightly too strong, and the sentence reads garbled (\"adds nothing that does and fails\"). The pytest.fail message prints the `bound` argument, not the time waited: a `_committed` that waited, say, timeout=5 would still match \"after 0.2s\" and pass under the 10 s test timeout; only the assertion catches that. Either say the Fix gives that up (timeout(10) stays the backstop), or keep a looser check such as a lower per-test timeout.",
+   "by": "ao-shiftlead-review-job-pr-5914",
+   "to": "build",
+   "head": "e820f9941094aca588b1f4c3276a44c6d5b78b51",
+   "at": "2026-12-12T09:33:50Z"
   }
  ],
  "closed_at": null
