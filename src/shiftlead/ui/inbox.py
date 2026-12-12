@@ -862,7 +862,9 @@ def red_pr_rows(
     lift 2h · lifts TD-n event (live) · <author>*, aged from `lift_since` (TD-1578), and so does every lift PR and
     the gate sweep's board PR (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1854): *`<repo>` #<n> ·
     lift 2h · lifts TD-n until 2026-11-20 · <author>*, *`<repo>` #<n> · sweep 2h · the gate sweep's board items ·
-    <author>*, aged from `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`). An
+    <author>*, aged from `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`).
+    Another login's PR the person handed over (§4.4 *What a hand-over gives*, TD-3162) has it until a team takes it:
+    *`<repo>` #<n> · handed 2h · review and merge it · <author>*, aged from `handed_since`. An
     unserved repo's rows are its `person_pr_orders`, the gate sweep's lift and sweep orders, whatever
     `teamrun.serviced` says (§5 *The seams*). A filing PR's order draws none (§4.4 *A filing PR nobody holds is a
     work order*, TD-1811): the PR is the person's, its Review row *nobody's*. After the cut-over (`cut_over`, the
@@ -903,6 +905,10 @@ def red_pr_rows(
                 since = str(e.get("sweep_since") or "")
                 word, sweep = workorders_mod.sweep_words(e)
                 parts = [f"{repo} #{n}", f"{word} {_age(since, at)}".strip(), sweep, str(e.get("author") or "")]
+            elif e.get("handed"):
+                # another login's PR the person handed over, with no team to take it yet (TD-3162)
+                since, why = str(e.get("handed_since") or ""), str(e.get("reason") or "")
+                parts = [f"{repo} #{n}", f"handed {_age(since, at)}".strip(), why, str(e.get("author") or "")]
             else:
                 since = str(e.get("red_since") or "")
                 word = "red" if e.get("checks") == "red" else "conflicting"

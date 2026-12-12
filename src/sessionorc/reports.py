@@ -326,18 +326,19 @@ def forge_judged(row: Mapping[str, Any]) -> bool:
     return bool(row.get("fork")) or row.get("outside") not in (None, LOGIN_UNREAD)
 
 
-def stamp_outside(rows: Iterable[Any], login: Callable[[], str | None], handed: Collection[int]) -> list[Any]:
-    """Copies of the open PRs' rows, each stamped `outside` (absent for the org's own) and `handed: true` where the
-    person handed it over. `login` is asked only for a row it decides."""
+def stamp_outside(rows: Iterable[Any], login: Callable[[], str | None], handed: Mapping[int, str]) -> list[Any]:
+    """Copies of the open PRs' rows, each stamped `outside` (absent for the org's own) and, where the person handed it
+    over, `handed: true` with `handed_since`, the press's time (`handed`, by number). `login` is asked only for a row it
+    decides."""
     out: list[Any] = []
     for p in rows:
         if isinstance(p, dict):
-            p = {k: v for k, v in p.items() if k not in ("outside", "handed")}
+            p = {k: v for k, v in p.items() if k not in ("outside", "handed", "handed_since")}
             own = p.get("fork") or p.get("number") in handed
             if why := outside(p, None if own else login(), handed):
                 p["outside"] = why
             if p.get("number") in handed and not p.get("fork"):
-                p["handed"] = True
+                p["handed"], p["handed_since"] = True, handed[p["number"]]
         out.append(p)
     return out
 

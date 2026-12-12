@@ -626,6 +626,15 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
         "pr:1960  Medium  grinders     reviews: record pass 2026-11-16 — 2 records · record since 2026-11-16T09:00:00Z"
     )
     assert f"{row}: the gate sweep's record of designs' Go" in out
+    # another login's PR the person handed over, green or red, counted apart from the red ones (§4.4, §4.7, TD-3162)
+    handed = {**red, "id": "pr:1970", "title": "a fix", "pr": 1970, "red_since": None, "failing": [], "handed": True,
+              "handed_since": "2026-12-12T09:00:00Z", "reason": "review and merge it"}  # fmt: skip
+    reading[str(repo)]["pr_orders"] = {"orders": [sync, red, handed], "told": {}}
+    assert cli.main(["repo"]) == 0
+    out = capsys.readouterr().out
+    assert "1 sync PR to land, 1 handed PR to take, 1 red PR nobody holds: 5 pickable" in out
+    row = "pr:1970  High    grinders     a fix · handed since 2026-12-12T09:00:00Z: review and merge it"
+    assert row in out
 
 
 def test_ao_repo_marks_a_live_check_and_lists_the_ones_that_wait(repo, monkeypatch, capsys):

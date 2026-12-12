@@ -1099,3 +1099,84 @@ def test_a_designer_that_released_the_line_at_its_answer_is_not_to_reach_until_i
     assert "lane" not in workorders.join([line], led, [one])[0], "the repo's only designer dropped it: free-pick's"
     hold = {**line, "decided": {"text": "Hold", "date": "2026-11-12"}}
     assert workorders.join([hold], led, [one])[0]["for"] == "designer-ao-1", "answered again: to reach once more"
+
+
+def _handed(n=77, since=T0, checks="green", **kw):
+    pr = {"number": n, "title": "a fix", "url": f"https://github.com/o/r/pull/{n}", "branch": f"fix{n}", "head": "h"}
+    row = {**pr, "author": "mallory", "checks": checks, "failing": [], "handed": True}
+    return {**row, "handed_since": since.isoformat(), **kw}
+
+
+@pytest.mark.unit
+def test_a_handed_pr_is_one_high_order_at_once_whatever_its_checks():
+    """TD-3162, design §4.4 *What a hand-over gives*: no `ORPHAN_AFTER`, green or red, one order and never a red or a
+    filing one beside it; the same PR not handed, green, is still no order."""
+    red = {"checks": "red", "red_since": T0.isoformat()}
+    created = (T0 - timedelta(days=9)).isoformat()
+    filing = {"filing": True, "filing_head": "h", "created": created}
+    cases = {
+        "green": (_handed(1), "review and merge it"),
+        "red": (_handed(2, failing=["test (3.13)"], **red), "test (3.13)"),
+        "red, unnamed": (_handed(3, **red), "a check failed"),
+        "conflicting": (_handed(4, conflicting=True, red_since=T0.isoformat()), "conflicting"),
+        "conflicting, pending": (_handed(5, checks="pending", conflicting=True), "conflicting"),
+        "conflicting, CI never ran": (_handed(6, checks="not_run", conflicting=True), "conflicting"),
+        "filing": (_handed(7, **filing), "review and merge it"),
+        "no checks": (_handed(8, checks="none"), "review and merge it"),
+    }
+    for word, (pr, why) in cases.items():
+        for at in (T0, T0 + 3 * HOUR):
+            (o,) = workorders.red_prs([pr], [], at, {}, HOUR, filing_after=HOUR)[0]
+            assert (o["id"], o["handed"], o["handed_since"], o["reason"], o["priority"], o["pickable"]) == (
+                f"pr:{pr['number']}", True, T0.isoformat(), why, "High", "yes"), word  # fmt: skip
+            assert o["context"] == f"{pr['url']} · handed over: {why}" and "filing" not in o, word
+    for checks in ("green", "none"):
+        own = {k: v for k, v in _handed(checks=checks).items() if k not in ("handed", "handed_since")}
+        assert workorders.red_prs([own], [], T0 + 9 * HOUR, {}, HOUR, filing_after=HOUR)[0] == []
+
+
+@pytest.mark.unit
+def test_a_handed_pr_waits_as_a_draft_or_while_its_checks_do_and_is_then_no_other_order():
+    old = {"filing": True, "filing_head": "h", "created": (T0 - timedelta(days=9)).isoformat()}
+    waits = [
+        _handed(1, draft=True),
+        _handed(2, draft=True, checks="red", red_since=T0.isoformat()),
+        _handed(3, checks="pending", **old),
+        _handed(4, checks="not_run", **old),
+    ]
+    assert workorders.red_prs(waits, [], T0 + 9 * HOUR, {}, HOUR, filing_after=HOUR) == ([], {}, [])
+    assert not any(workorders.is_filing_order(p, T0 + 9 * HOUR, HOUR, [], {}) for p in waits)
+
+
+@pytest.mark.unit
+def test_a_handed_sync_or_gate_sweep_pr_keeps_its_own_kind():
+    over = {"handed": True, "handed_since": T0.isoformat()}
+    lift = {"branch": "lift/TD-7/live", "lift": True, "lift_since": T0.isoformat()}
+    sweep = {"branch": "sweep/2026-11-15", "sweep": "sweep", "sweep_since": T0.isoformat()}
+    prs = [_sync(1, **over), _sync(2, draft=True, **over), _handed(3, **lift), _handed(4, **sweep)]
+    orders = workorders.red_prs(prs, [], T0, {}, HOUR)[0]
+    assert [[k for k in ("sync", "lift", "sweep", "handed") if o.get(k)] for o in orders] == [
+        ["sync"], ["sync"], ["lift"], ["sweep"]]  # fmt: skip
+    # one the sync rule or the sweep's rule holds back now waits on that rule, never a `handed` order meanwhile
+    early = _handed(5, branch="lift/TD-7/until-2099-01-01", lift=True)
+    held_back = [_sync(6, sync_home=True, **over), early]
+    assert workorders.red_prs(held_back, [], T0 + 9 * HOUR, {}, HOUR)[0] == []
+
+
+@pytest.mark.unit
+def test_a_held_handed_pr_is_no_order_and_its_idle_holder_is_told_then_passed_over_on_handed_since():
+    pr = _handed(red_since=(T0 - 5 * HOUR).isoformat(), checks="red", failing=["test"])
+    working = _rec(state="working", git={"branch": "fix77"})
+    assert workorders.red_prs([pr], [working], T0 + 3 * HOUR, {}, HOUR) == ([], {}, [])
+    assert workorders.red_holders([pr], [working], T0, HOUR) == {"77": ["ao-g1"]}
+    assert workorders.red_holders([{**pr, "draft": True}], [working], T0, HOUR) == {}
+    holder = _rec(progress=[ProgressEntry(ref="pr:77")])
+    assert workorders.red_prs([pr], [holder], T0 + HOUR - timedelta(seconds=1), {}, HOUR) == ([], {}, [])
+    orders, told, notes = workorders.red_prs([pr], [holder], T0 + HOUR, {}, HOUR)
+    assert orders == [] and told == {"77": {"red_since": T0.isoformat(), "at": (T0 + HOUR).isoformat()}}
+    note = workorders.pr_note(notes[0][1])
+    assert note == f"PR #77 was handed to the sessions at {T0.isoformat()}: test — take it or say why"
+    # its checks run again meanwhile: no order, and the memory of who was told is kept
+    assert workorders.red_prs([_handed(checks="pending")], [holder], T0 + 3 * HOUR, told, HOUR) == ([], told, [])
+    orders, kept, notes = workorders.red_prs([pr], [holder], T0 + 2 * HOUR, told, HOUR)
+    assert [o["id"] for o in orders] == ["pr:77"] and orders[0]["handed"] and kept == told and notes == []

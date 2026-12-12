@@ -1932,6 +1932,10 @@ def red_prs(
     sweep's *the gate sweep's board items*, `live` whether a lift's gate is a live check's, and `whose` *nobody's —
     the grinders' order* or *held by <names>*, *the person's* in an unserved repo; the facet leaves it out of its
     red count too.
+    Another login's PR the person handed over (§4.4 *What a hand-over gives*, TD-3162) is a row while
+    `workorders.is_handed_order` passes it, green or red: `word` *handed*, `handed_since` and `since` the press's time,
+    `what` its order's reason, `red_since` where it is red too (the facet counts that one), and `whose` as a filing
+    PR's.
     `sessions` the records, or the pages' views."""
     r = r or {}
     mine = in_repo(sessions, str(r.get("root") or "")) if r.get("root") else []
@@ -1966,6 +1970,24 @@ def red_prs(
                     f"{word}_since": since,
                     "since": since,
                     "whose": whose,
+                }
+            )
+            continue
+        if workorders_mod.is_handed_order(p):
+            held = [str(x) for x in holders.get(str(p["number"])) or []]
+            out.append(
+                {
+                    "number": p["number"],
+                    "title": str(p.get("title") or ""),
+                    "url": str(p.get("url") or ""),
+                    "author": str(p.get("author") or ""),
+                    "word": "handed",
+                    "failing": list(p.get("failing") or []),
+                    "what": workorders_mod.handed_reason(p),
+                    "handed_since": str(p["handed_since"]),
+                    "since": str(p["handed_since"]),
+                    **({"red_since": str(p["red_since"])} if p.get("red_since") else {}),
+                    "whose": nobody if p["number"] in orders else f"held by {', '.join(held)}" if held else "",
                 }
             )
             continue

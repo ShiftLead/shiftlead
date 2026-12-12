@@ -192,6 +192,8 @@ def test_only_a_pull_request_jobs_session_is_told_closed_unmerged():
     assert "- `closed-unmerged`: a reason is given, and the pull request is closed and not merged" in pr
     board = stage_job_start.told(BOARD, team="t", adds_review=False)
     assert "closed-unmerged" not in board
+    handed = stage_job_start.told({**PR, "kind": "handed"}, team="t", adds_review=False)
+    assert "closed-unmerged" not in handed, "another person's pull request is never closed (TD-3162)"
 
 
 @pytest.mark.parametrize(
@@ -199,6 +201,7 @@ def test_only_a_pull_request_jobs_session_is_told_closed_unmerged():
     [
         ("red", "**A red pull request**"),
         ("filing", "**A filing pull request**"),
+        ("handed", "**A pull request the person handed over**"),
         ("sync", "**A sync pull request**"),
         ("lift", "**A lift pull request**"),
         ("sweep", "**A sweep pull request**"),
@@ -214,6 +217,7 @@ def test_a_pull_request_jobs_brief_is_its_orders_words_by_its_kind(world, kind, 
         for k, w in (
             ("red", "**A red"),
             ("filing", "**A filing"),
+            ("handed", "**A pull request the person handed over"),
             ("sync", "**A sync"),
             ("lift", "**A lift"),
             ("sweep", "**A sweep"),
