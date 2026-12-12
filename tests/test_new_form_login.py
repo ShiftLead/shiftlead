@@ -37,7 +37,7 @@ READ = {
 # `last_login` answers newest line first: grok's was the person's last create on a login
 LAST = {"grok": "grok:main", "claude-code": "claude-code:main"}
 
-HERE = f'data-host="{uiapp.host_name()}"'  # the option's host, whose logins are listed while it is picked
+HERE = 'data-host="kmaster"'  # the name `page` gives its home's host, whose logins are listed while it is picked
 
 
 def test_the_login_choices_put_the_newest_line_first_and_draw_each_logins_account_and_models():
