@@ -2,22 +2,29 @@
  "id": "TD-2767",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2767",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2767",
  "pr": 5938,
- "entered_at": "2026-12-12T07:39:15Z",
+ "entered_at": "2026-12-12T07:46:45Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "af11de223fc526679ba458cb42e6bc9a0c9bb9fe",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T07:39:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at af11de223. Changes wanted: 3 findings, 1 blocking. 1. BLOCKING. Keep back is drawn on a node-only account, and the home refuses to save it. rpc_set_settings (agent_settings.py, the reserves half) takes an account only if `_account_on(key)` finds a profile or `_usage_acct` holds it. `_account_on` does not look at the node tools reports. `_usage_remote_keys` drops a node's key once no session runs there under it (agent_tick.py, the usage pass). So a login that only a node has, with no live session and no spend reported (a new login, or a stopped team, the case TD-2621 was written for), draws \"No usage reading yet\" with a keep back field, and pressing it answers \"account claude-code:far is one this home has not seen: no profile here names it and no node has reported under it\". Reproduced on the linked-home fixture: take(read with account claude-code:far), then set_settings {account: 'claude-code:far', reserves: {week: 10}}. Design \u00a74.2b *A node's logins* says keep back writes the home's settings.yml on whichever part draws the gauge, and that such an account draws as any unread account does. The PR's UI check says \"bo, on the node alone, has its gauge and keep back there\"; the field is there but was not pressed. Wanted: the home counts an account that a held node report names as seen (and as subscription or metered by the report's billing), with a test that saves a reserve on a node-only account with no session. 2. Not blocking. The \u00a74.5a row \"Settings page: Usage\" (4.5a-controls.md line 120) still says the section holds \"only accounts seen only on a node\". After this change an account that a node's report holds leaves the section, and the card gains the line \"drawn under <node> on the Tools page when it reports\", which the row does not have. 3. Not blocking. \"drawn under <node> when it reports\" comes from the gate reply's `nodes`, built only from `_usage_remote_keys` (live sessions) and `_spend_named`, both in memory. After a home restart, or for a node with no live session and no recent spend, a card kept for a node-only account (one with a reserve) has no such line, though \u00a74.2b says a home just started reads it and names the first node that \"has used the account\". Checked and found sound: the report's send, unchanged, too-large and unswitched frames; the home's three drops; the Forget refusal by host; the node part drawing no control but keep back; the three screenshots against the UI check. test_node_tools_report, test_login_lists, test_ui_settings and test_ui_tools_gauges pass at the head (75).",
+   "by": "ao-shiftlead-review-td-2767",
+   "to": "build",
+   "head": "af11de223fc526679ba458cb42e6bc9a0c9bb9fe",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2767",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T07:43:38Z",
+    "ended": "2026-12-12T07:46:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1706283,
+      "cache_write": 174262,
+      "input": 26,
+      "output": 18967,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.228
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T07:46:45Z"
   }
  ],
  "intent": null,
