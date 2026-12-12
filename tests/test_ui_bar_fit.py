@@ -1,6 +1,6 @@
 """What the top bar's readings draw in the room they have (design §4.5a *the bar's three groups* **Widths**, the
-**usage** chip's *On a phone*, TD-3167): `AO.nearestAccount`'s pick and `fitUsage`'s order of giving way, run as
-themselves under node against a strip whose widths are its words' lengths, one unit a character."""
+**usage** chip's *On a phone*, TD-3167, TD-3187): `AO.nearestAccount`'s pick and `fitUsage`'s order of giving way, run
+as themselves under node against a strip whose widths are its words' lengths, one unit a character."""
 
 from __future__ import annotations
 
@@ -139,25 +139,44 @@ def test_a_phone_with_no_room_gives_way_in_order():
     assert kept["more"] == "+1" and kept["strip"] == "cut", "a +n that counts a near account is never dropped"
 
 
-def test_the_middle_drops_the_hosts_name_then_collapses_then_takes_the_phones_number():
+@pytest.mark.parametrize("width", [721, 820, 1100, 1101, 1440])
+def test_wider_than_a_phone_the_hosts_name_goes_then_the_far_accounts_then_all_but_one(width):
     build = len("live 10-10 15:41 · main +14")
     near = len(NEAR["text"]) + len(NEARER["text"])
     accounts = [FAR, NEAR, NEARER]
     full = near + len(FAR["text"]) + build
-    roomy = _draw(accounts, width=820, room=full + 7)
+    roomy = _draw(accounts, width=width, room=full + 7)
     assert len(roomy["drawn"]) == 3 and roomy["strip"] == ""
-    nohost = _draw(accounts, width=820, room=full)
+    nohost = _draw(accounts, width=width, room=full)
     assert len(nohost["drawn"]) == 3 and nohost["strip"] == "nohost"
-    fewer = _draw(accounts, width=820, room=near + 2 + build)
+    fewer = _draw(accounts, width=width, room=near + 2 + build)
     assert fewer["drawn"] == [NEAR["text"], NEARER["text"]] and fewer["more"] == "+1" and fewer["worst"] == ""
-    one = _draw(accounts, width=820, room=near + build)
+    one = _draw(accounts, width=width, room=near + build)
     assert one["drawn"] == ["79% / 80%"] and one["more"] == "+2" and one["worst"] == "near"
     assert one["build"].startswith("live "), "the build chip keeps its time there"
 
 
-def test_a_desk_never_counts_a_near_account_away():
-    got = _draw([FAR, NEAR, NEARER], width=1440, room=len(NEAR["text"]) + len(NEARER["text"]))
-    assert got["drawn"] == [NEAR["text"], NEARER["text"]] and got["more"] == "+1" and got["strip"] == ""
+@pytest.mark.parametrize("width", [1101, 1440])
+def test_a_desk_cuts_no_number_of_accounts_near_their_lines(width):
+    build = len("live 10-10 15:41 · main +14")
+    third = _acct("third", 88, 90, "near")
+    for near in ([NEAR, NEARER], [NEAR, NEARER, third]):
+        texts = [a["text"] for a in near]
+        whole = _draw(near, width=width, room=sum(map(len, texts)) + build)
+        assert whole["drawn"] == texts and whole["more"] is None and whole["strip"] == "nohost"
+        one = _draw(near, width=width, room=sum(map(len, texts)) + build - 2)
+        assert one["drawn"] == ["79% / 80%"] and one["more"] == f"+{len(near) - 1}" and one["worst"] == "near"
+
+
+def test_the_stylesheet_gives_the_chip_no_width_of_its_own_and_the_strip_its_rows_room():
+    """What `fitUsage` measures at every width (TD-3187): a fixed chip cut a second near account's number on a desk."""
+    rules = [r for r in CSS.splitlines() if r.startswith("#usagechip {")]
+    assert rules and not any("width" in r or "overflow" in r for r in rules)
+    strip = next(r for r in CSS.splitlines() if r.startswith(".readings {"))
+    assert "min-width: 0;" in strip and "overflow: hidden;" in strip
+    assert "\n.readings > * { flex: none; }\n" in CSS and ".barend > :not(.readings) { flex: none; }" in CSS
+    end = next(r for r in CSS.splitlines() if r.startswith(".barend {"))
+    assert "flex-wrap" not in end and "min-width: 0;" in end
 
 
 def test_the_stylesheet_gives_a_phones_bar_two_rows_a_finger_high():
