@@ -1623,7 +1623,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
      home's tick, which no seat runs, so a stuck seat cannot stop it; a home that is down runs nothing,
      and is drawn by the page itself (§4.6: its banner, *agent down on <host>*) and by the sends that missed
      it (*A send that did not land*, below).
-     - **The work it reads**, three kinds, each with its **actors** — the records whose act moves it:
+     - **The work it reads**, three kinds (the third *designed, not built*, TD-3152), each with its **actors** — the
+       records whose act moves it:
        - **An open question to a session**: an `ask` open in a session's mailbox (§4.10), a handed entry
          and a session's own ledger request among them; never a `steer`, which lapses to its default, and
          never one whose `to` includes the person, which is the person's, nor one a seat passed up to the person
@@ -1664,9 +1665,11 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          which is acting, §4.2 *Working on its own*); after the cut-over a line with no lease holder is read
          through its job, whose review stage holds the record while its PR is read (§4.9e *Rule 13*). Wait:
          **`STUCK_ORDER_AFTER`**, sixty minutes.
-       - **An open pull request, after the cut-over** (TD-1572; Paul, 2026-12-10: since the switch-over each
-         entry has one record and one holder, which is the simpler claim model his Hold on TD-1470 waited
-         for). Before the cut-over no pull request is read (TD-1571). After it, every `open` row of a served
+       - **An open pull request, after the cut-over** (TD-1572; *designed, not built*, TD-3152: until it lands no pull
+         request is read, before the cut-over or after it, and this bullet, *Its clock* and *Left to the person*,
+         and each mention of a pull request as this rule's work below, say what it builds; Paul, 2026-12-10:
+         since the switch-over each entry has one record and one holder, which is the simpler claim model his
+         Hold on TD-1470 waited for). Before the cut-over no pull request is read (TD-1571). After it, every `open` row of a served
          repo's pull request reading is work, but a **draft** (parked on purpose: *no order while a draft*,
          §4.4), a **fork's** (`fork`: the person's alone, TD-1285, its Review row saying so) and **one a
          board answers job carries** (its `pr`: the decided line is read through that job already, as
@@ -1881,7 +1884,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        answered, lapsed, withdrawn or any other close, or snoozed; a Pause is no close — that tick's
        instant its open time (below); a snooze's end counts the question again.
      - **The clock.** The work's **open time** is the ask's `at`, the first tick the home read the line
-       decided (below), or, for a pull request, what *Its clock* gives (above; its
+       decided (below), or, for a pull request (*designed, not built*, TD-3152), what *Its clock* gives (above; its
        `stuck_open` entry keeps only the end of its last wait on the person). The home keeps a board line's moving
        parts on `host.json` as **`stuck_open`** (below; shape-checked by
        `HostStore.load` as
@@ -1927,7 +1930,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        printed it, and carried onto a fill's copy, so bounded below by that record's `created`) and that
        record's `created`, or, unread there, that record's `since`; for an order, the
        `stuck_open` entry's `at` (the claim, the release or the answer, which moves the clock for an
-       idle holder alone), and for a pull request its open time — in every case the later of that and its `subagent_at` or `shells_at`, so one
+       idle holder alone), and for a pull request (*designed, not built*, TD-3152) its open time — in every case the
+       later of that and its `subagent_at` or `shells_at`, so one
        whose shell has just ended gets its grace; and a **`stalled`** actor, whose `since` (the start of
        its turn) says nothing of the stall, gives the instant nothing new began — the later of the two
        clocks §4.2 *Liveness cross-check* reads (`work_at`, its last work-naming hook event, and `screen_at`), which is
@@ -1938,7 +1942,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        anything moved, never two. The home keeps **`stuck: {<key>: {since, reason, actor, repo?}}`** on its
        `host.json` for the work that is stuck (a key `HostStore.load` keeps beside `teams`, `last_tick`
        and `ci_spells`, shape-checked as `ci_spells` is; the key `ask:<id>`, `board:<key>` or
-       `pr:<repo>#<n>`, the last two with their `repo`), its `since`
+       `pr:<repo>#<n>` (*designed, not built*, TD-3152), the last two with their `repo`), its `since`
        the recomputed one (the row's age is drawn from it), dropped on the
        first tick an actor acts, the work closes or is no longer one of the three kinds as read that tick, or
        `since` is no longer older than the wait — the map recomputed whole each tick (an unread repo's works
@@ -1950,7 +1954,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        for your Start*, `{why: "stopped"}` and `{why: "wound_down"}` for the other two), *no lane takes
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
        (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539), a pull request's the same
-       with `stopped` and `parts` beside them, and one nobody carries or holds as `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
+       with `stopped` and `parts` beside them, and one nobody carries or holds as
+       `{state: "pr", why: "nobody"}` (TD-1572; *designed, not built*, TD-3152); **`actor`** `{id, host,
        name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
        `more` the count of the rest, none
        for a team's. The sentence and the `+n` are made at render. Kept on
@@ -1973,7 +1978,8 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        status*: it makes its card *needs you*), drawn once (§4.5 screen 6 *One place for each thing
        that needs the person*): on the card of the entry its work names — the question's first held
        ref (`item_home`), the board line's `Context:` (`item_home`'s home for it, a `Context:` naming a PR
-       included, TD-1538), for a pull request its record's entry, else the entry the pull request names in its repo's rows — as a **Do** item
+       included, TD-1538), for a pull request (*designed, not built*, TD-3152) its record's entry, else
+       the entry the pull request names in its repo's rows — as a **Do** item
        (screen 12 *Three wants*), else in the Inbox under *Needs you* (`item_home` gains a branch for a
        stuck row, whose refs are its work's; the home serves an `ask:` entry's work with it, `work: {from, from_name,
        to_names, about, refs, repo}` on `host` — its sender, its addressees' names, its `about`, the refs its subject
@@ -1981,7 +1987,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        stored, since the page reads no session's mailbox, TD-1497). It reads *stuck <age>: <the
        work> — <reason>* (*stuck 1h 10m: grinder-ao-2's ask to techlead-ao-1 — techlead-ao-1 is at its
        usage cap: resets 08:00Z — it is rung after*; *stuck 1h: the One more round on TD-1437 — ao-grind
-       is held by its daily start cap: 3 idle starts today*; a pull request's work is *<repo>'s PR #<n>*, with
+       is held by its daily start cap: 3 idle starts today*; a pull request's work, *designed, not built*, TD-3152, is *<repo>'s PR #<n>*, with
        *(<TD-n>, <stage>)* after it where a stage record carries it: *stuck 1d 2h: shiftlead's PR #5163 — no
        session holds it and no flow carries it*). Where the person already sees the work as
        a row — a decided line, drawn under *Waiting on them* while it waits on its session — that row
