@@ -1024,7 +1024,8 @@ def login_pr_rows(
     then the person's precheck line while its head has none (`teamrun.precheck_by_hand`). **Hand over** (`hand`,
     `{title, toast, head}`) gives it to the sessions, its words saying so where no team services the repo, and is None
     in an unserved repo, where no session works any PR (§5 *The seams*). **Open** is the PR's diff, **Snooze ▾** by
-    time alone, keyed `login_pr:<repo>:<n>`. `branch` places it on a card (`queue.item_home`)."""
+    time alone, keyed `login_pr:<repo>:<n>`. `branch` places it on a card (`queue.item_home`), where its text is
+    *#<n> <whose> — <state>, yours to read* (§4.5 screen 12 *Do*)."""
     at = now or datetime.now(UTC)
     out: list[dict[str, Any]] = []
     for root, r in sorted((repos or {}).items()):
@@ -1038,7 +1039,8 @@ def login_pr_rows(
                 continue
             n = p["number"]
             since = str(p.get("created") or "")
-            text = f"{repo} #{n} · {p.get('author') or '(unknown)'}'s · {login_pr_state(p, at)}"
+            whose, state = f"{p.get('author') or '(unknown)'}'s", login_pr_state(p, at)
+            text = f"{repo} #{n} · {whose} · {state}"
             out.append(
                 {
                     "row": "login_pr",
@@ -1055,6 +1057,8 @@ def login_pr_rows(
                     "at": since,
                     "age": _age(since, at),
                     "text": text,
+                    "whose": whose,
+                    "state": state,
                     "line": teamrun.precheck_by_hand(p),
                     "line_title": f"type it in a terminal on {home or 'the home'}, where {where} is",
                     "hand": None

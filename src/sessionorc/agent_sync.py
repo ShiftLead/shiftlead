@@ -115,9 +115,10 @@ class SyncMixin:
             if not reports.another_login(row):
                 whose = "a fork's" if row.get("fork") else "the org's own"
                 raise RpcError(f"{key} is {whose}: only another login's is handed over")
-            self.attention_store.handed[key] = {"at": now_iso(), "head": str(head or row.get("head") or "")}
-            self.attention_store.save(self.trail, self.attention_snoozed)
-            log.info("%s: handed to the sessions by the person (%s)", key, row["outside"])
+            if key not in self.attention_store.handed:  # a pass begun before the first press can land the old word
+                self.attention_store.handed[key] = {"at": now_iso(), "head": str(head or row.get("head") or "")}
+                self.attention_store.save(self.trail, self.attention_snoozed)
+                log.info("%s: handed to the sessions by the person (%s)", key, row["outside"])
             await self._stamp_handed(str(r.get("remote") or ""), name, n)
         return {"repo": name, "pr": n, **self.attention_store.handed.get(key, {})}
 

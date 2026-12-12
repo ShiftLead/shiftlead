@@ -1558,8 +1558,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    built by TD-3151) ── A PR another account opened from a branch of the repo's own, not handed over: no session
    works it, so it is the person's. **Hand over** (`pr_hand`) gives it to the sessions, and is not drawn in an
    unserved repo (`e.hand` none); its precheck line with **Copy** while its head has none; **Open** is the PR's diff,
-   read first; **Snooze ▾** by time alone, keyed `login_pr:<repo>:<n>`. On a Queue card it is a Do item, **Hand over**
-   in its bar's first slot, never outlined, with no Start session and no ⋯. #}
+   read first; **Snooze ▾** by time alone, keyed `login_pr:<repo>:<n>`. On a Queue card it is a Do item, *#n <login>'s —
+   <its state>, yours to read*, **Hand over** in its bar's first slot, never outlined, with no Start session and no ⋯. #}
 {% macro hand_over(e) -%}
 {%- if e.hand %}<button class="btn sm" type="button" data-act="pr_hand" data-id="person" data-repo="{{ e.repo }}" data-n="{{ e.pr }}" data-head="{{ e.hand.head }}" data-toast="{{ e.hand.toast }}" title="{{ e.hand.title }}">Hand over</button>{% endif %}
 {%- endmacro %}
@@ -1571,7 +1571,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="opened">{{ e.age or '' }}</span>{% endif %}
 </div>
 {{ subj(e) }}
-<div class="body">{{ e.text }}{% if e.title %} — {{ e.title }}{% endif %}</div>
+<div class="body">{% if drawn_on_queue %}#{{ e.pr }} {{ e.whose }} — {{ e.state }}, yours to read{% else %}{{ e.text }}{% endif %}{% if e.title %} — {{ e.title }}{% endif %}</div>
 {%- if e.line %}
 <div class="body forkline"><span class="meta">yours, after reading the diff:</span> <code class="mono" title="{{ e.line_title }}">{{ e.line }}</code></div>
 {%- endif %}

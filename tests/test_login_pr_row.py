@@ -22,6 +22,7 @@ from shiftlead.ui.inbox import fork_pr_rows, login_pr_rows, red_pr_rows
 ROOT = "/r/samscrape"
 LINE = "cd /r/samscrape && agent-cadence run precheck.py --pr 901"
 WHOSE = "author mallory is not the home's"
+RED = {"checks": "red", "failing": ["test"], "red_since": (now() - timedelta(hours=3)).isoformat()}
 
 
 def pr(n: int = 901, **kw) -> dict:
@@ -194,6 +195,22 @@ def test_on_a_card_hand_over_is_the_bars_first_slot_never_outlined():
     assert slots(card({**e, "hand": None, "line": ""}, "do")) == [RIGHT, "Open"]
 
 
+@pytest.mark.unit
+def test_on_a_card_it_says_whose_its_state_and_yours_to_read():
+    from test_queue_answer_bar import card
+
+    for kw, state in (
+        ({}, "CI green"),
+        (RED, "red 3h 0m · test"),
+        ({"sync": True, "checks": "pending"}, "sync · checks pending"),
+    ):
+        (e,) = rows(pr(**kw))
+        html = card(e, "do").replace("&#39;", "'")
+        assert f'<div class="body">#901 mallory\'s — {state}, yours to read — a fix</div>' in html, kw
+        assert e["text"] not in html, "the Inbox row's words are the Inbox's"
+    assert LINE.replace("&", "&amp;") in card(rows(pr())[0], "do")
+
+
 # -- the press ----------------------------------------------------------------------------------------------
 
 
@@ -201,11 +218,10 @@ def test_on_a_card_hand_over_is_the_bars_first_slot_never_outlined():
 async def home(agent, monkeypatch):
     await park_ticks(agent)
     monkeypatch.setattr(seams, "unserved", lambda r, but=(): ["no ledger"] if r.get("bare") else [])
-    red = {"checks": "red", "failing": ["test"], "red_since": (now() - timedelta(hours=3)).isoformat()}
     agent._repos = {
         ROOT: reading(
             ROOT,
-            pr(**red),
+            pr(**RED),
             pr(902, outside=None),
             pr(903, fork=True, outside=reports.FORKED),
             pr(904, outside=reports.LOGIN_UNREAD),
@@ -234,6 +250,12 @@ async def test_a_red_one_nobody_services_has_this_row_alone_then_the_red_row_onc
     assert await drawn() == ([], [901])
     async with LocalClient() as person:  # a second press leaves the first's line
         assert (await person.call("pr_hand", repo="samscrape", n=901, head="h2"))["head"] == "h1"
+        home._repos[ROOT]["prs"]["open"][0] = pr(**RED)  # a pass begun before the press lands the old word over it
+        assert await drawn() == ([901], [])
+        again = await person.call("pr_hand", repo="samscrape", n=901, head="h2")
+    assert (again["at"], again["head"]) == (got["at"], "h1")
+    assert json.loads(Path(home.attention_store.path).read_text())["handed"] == kept
+    assert await drawn() == ([], [901]), "and the row leaves again"
 
 
 async def test_the_press_is_the_persons_and_another_logins_in_a_served_repo(home):
