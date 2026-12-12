@@ -1177,7 +1177,8 @@ def _org_here() -> orgmod.Org:
 
 def cmd_flow_check(args: argparse.Namespace) -> int:
     """`ao flow check <file> [--repo DIR]` (design §4.7, §4.9c *A flow is usable only when it flows*, TD-2047): each
-    problem and exit 1, or what the check says of a usable flow and `OK`. Reads and writes nothing else."""
+    problem and exit 1, or what the check says of a usable flow and `OK`. A built-in, by name or by file, is checked as
+    `DIR`'s `.shiftlead.yml` sets its audits (TD-3160). Writes nothing."""
     got = flow3.check_file(args.file, repo=args.repo)
     if getattr(args, "json", False):
         print(json.dumps({"usable": got.usable, "problems": got.problems, "info": got.info}, indent=1))
@@ -7343,8 +7344,12 @@ def build_parser() -> argparse.ArgumentParser:
     fsub = p.add_subparsers(dest="action", required=True)
     q = fsub.add_parser("check", help="run the check on a flow.yml: each problem, or what goes to the person and OK")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
-    q.add_argument("file", help="the flow.yml")
-    q.add_argument("--repo", help="the checkout to check it against: a merge destination needs that repo's merge gate")
+    q.add_argument("file", help="the flow.yml, or a built-in flow's name")
+    q.add_argument(
+        "--repo",
+        help="the checkout to check it against: a merge destination needs that repo's merge gate, and a built-in is "
+        "checked as its .shiftlead.yml sets its audits",
+    )
     q.set_defaults(fn=cmd_flow_check)
     q = fsub.add_parser("list", help="every flow the org can see, whether each is usable, and which are in use")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")

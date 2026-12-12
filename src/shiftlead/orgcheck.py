@@ -14,7 +14,7 @@ from typing import Any
 
 from sessionorc import board, defs, gitinfo, paths, teamstore
 from sessionorc import settings as settings_mod
-from shiftlead import flowdefs, repoconfig, teamrun, teams
+from shiftlead import flow3, flowdefs, repoconfig, teamrun, teams
 from shiftlead import org as orgmod
 
 GIT_TIMEOUT = 5.0
@@ -177,6 +177,17 @@ def gone_keys(root: Path, first_shape_off: bool = False) -> list[str]:
     return out
 
 
+def flow_settings(path: Path, named: str, notes: Collection[str]) -> list[str]:
+    """Each problem of what the checkout at `path` sets of the built-in flows' audits (`.shiftlead.yml`'s `flows:`, the
+    file as it stands), whether a team runs the flow or not (§4.9c *A repo sets a built-in flow's audits without copying
+    it*, TD-3160), led by `named`. A file that is no YAML or no mapping is already the aggregate's note, so it is not
+    said twice."""
+    settings = flow3.repo_flows_in(path)
+    if settings.problem is not None and any(note.startswith(named) for note in notes):
+        return []
+    return [f"{named}{line}" for line in flow3.settings_problems(settings)]
+
+
 def _git_path(directory: Path, *args: str) -> Path | None:
     """`git -C <directory> <args>`'s one line as a resolved path, or None when git says nothing."""
     try:
@@ -300,7 +311,8 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
     or broken, which lacks nothing here).
 
     A lack, each on its own line: a registered checkout that is not there, or one holding only the
-    old `.agentorc.yml` (TD-553); a team a start would
+    old `.agentorc.yml` (TD-553); each problem of what a checkout's `.shiftlead.yml` sets of a built-in flow's audits
+    (`flow_settings`, TD-3160); a team a start would
     refuse — its role's profile not in `profiles.yml`, a brief not in the checkout, a checkout
     missing, each in the start's own words (`teams.plan`, which creates nothing); a name defined
     twice; a team whose definition names one session twice (TD-268); a `place:` naming no linked
@@ -352,6 +364,8 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
             if at is None:  # `<dir>` is on a branch by design, and the checkout it stands for is not read
                 warnings.extend(checkout_warnings(path))
             warnings.extend(f"{path if at is not None else root}: {line}" for line in gone_keys(path, off))
+            for line in flow_settings(path, f"{at if at is not None else root}: ", notes):
+                lack(line)
     elsewhere, unread = held_elsewhere(roots, linked, repos_of)
     warnings.extend(held_line(row, here) for row in elsewhere)
     warnings.extend(unread)

@@ -907,6 +907,10 @@ class RepoConfig:
     # §4.9c (TD-315): `held:` written as a mapping of named sets, `{core: [...], ui: [...]}` — a review
     # stage's `held: <set>` names one; None when `held:` is a list (or absent). `held` is then their union
     held_sets: dict[str, list[str]] | None = None
+    # §4.9c (TD-3160): what the repo sets of a built-in flow's audits, as written, whatever it is: `flow3.lay` judges it
+    # with the flow it sets, so no value of it stops a launch. `flows_set`: the file names the key
+    flows: Any = None
+    flows_set: bool = False
     # how the repo's files were read (`load`'s `read`): its role directories are read the same way (§4.9c)
     read: Reader | None = field(default=None, repr=False, compare=False)
     # §5 *The seams* (TD-1014): the venv a pinned repo's briefs name the resolver's command in — a container
@@ -1022,6 +1026,8 @@ def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:
         cfg.commands = _commands(value, where)
     elif key == "teams":
         cfg.teams = _mapping(value, where)
+    elif key == "flows":
+        cfg.flows, cfg.flows_set = value, True  # judged with the flow it sets, never here (§4.9c, TD-3160)
     elif key == "promote":
         cfg.promote = _promote(value, where)
     elif key == "gate":

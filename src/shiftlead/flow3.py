@@ -38,6 +38,11 @@ WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
 AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "fixes", "prompts", "brief", "also")
+# the keys of a built-in flow's audits a repo sets in `.shiftlead.yml`'s `flows:`, which name its paths and tools (§4.9c
+# *A repo sets a built-in flow's audits without copying it*, TD-3160)
+REPO_KEYS = ("touching", "fixes", "coverage")
+# the last key of a built-in's text as a repo sets it: the keys it set, by audit. Not in `TOP_KEYS`: no flow file has it
+REPO_SET = "repo-set"
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
 PROMPTS = ("skip", "ask", "all")
 TAKES = ("design-first", "other", "any")
@@ -592,6 +597,185 @@ def check_text(
     return got
 
 
+class _Dumper(yaml.SafeDumper):
+    """Writes a destination on one line, as the built-ins do."""
+
+
+class _Inline(dict):
+    pass
+
+
+_Dumper.add_representer(_Inline, lambda d, v: d.represent_mapping("tag:yaml.org,2002:map", v.items(), flow_style=True))
+
+
+def _inline(value: Any) -> Any:
+    return _Inline({k: _inline(v) for k, v in value.items()}) if isinstance(value, Mapping) else value
+
+
+def render(doc: Mapping[str, Any]) -> str:
+    """The `flow.yml` text of a flow, the same for the same flow: what Save writes of the page's, and a built-in as a
+    repo sets it (`lay`). Top keys in the file's order, then any other, each destination inline."""
+    out: dict[str, Any] = {k: doc[k] for k in TOP_KEYS if k in doc}
+    out.update({k: v for k, v in doc.items() if k not in out})
+    for group in ("stages", "audits"):
+        if isinstance(out.get(group), list):
+            out[group] = [
+                {k: _inline(v) for k, v in row.items()} if isinstance(row, Mapping) else row for row in out[group]
+            ]
+    return yaml.dump(out, Dumper=_Dumper, sort_keys=False, allow_unicode=True, default_flow_style=False, width=1000)
+
+
+@dataclass(frozen=True)
+class RepoFlows:
+    """The `flows:` of a repo's `.shiftlead.yml` as its file was read (§4.9c *A repo sets a built-in flow's audits
+    without copying it*, TD-3160): `value` whatever stands there where it is `written`, and `problem` why the file
+    itself could not be taken. A file git could not read is none of these (`stage_fetch.repo_flows_at`)."""
+
+    value: Any = None
+    written: bool = False
+    problem: str | None = None
+
+
+def repo_flows(text: str | None) -> RepoFlows:
+    """The `flows:` of a `.shiftlead.yml`'s text (None: no file, so no settings). The file's other keys are the
+    loader's to judge (`repoconfig.load_text`), so a wrong one there says nothing of the flows."""
+    if text is None:
+        return RepoFlows()
+    try:
+        data = repoconfig.parse_yaml(text)
+    except (yaml.YAMLError, ValueError) as e:  # a date out of range is the parser's plain ValueError
+        return RepoFlows(problem=f"{repoconfig.FILE}: the file is not valid YAML: {e}")
+    if data is None:
+        return RepoFlows()
+    if not isinstance(data, dict):
+        return RepoFlows(problem=f"{repoconfig.FILE}: its top level is no mapping of keys, so its `flows:` is not read")
+    return RepoFlows(data["flows"], written=True) if "flows" in data else RepoFlows()
+
+
+def repo_flows_in(directory: Path | str) -> RepoFlows:
+    """The `flows:` of the `.shiftlead.yml` in `directory` as the file stands there, for `ao flow check --repo` and
+    `ao org check`. Teams run the one at origin's default branch."""
+    path = Path(directory).expanduser() / repoconfig.FILE
+    try:
+        return repo_flows(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return RepoFlows()
+    except (OSError, UnicodeDecodeError) as e:
+        return RepoFlows(problem=f"{repoconfig.FILE}: the file could not be read ({type(e).__name__})")
+
+
+@dataclass
+class Laid:
+    """A built-in flow as a repo sets it: `text` what a team's copy holds, `doc` the flow with the settings that could
+    be laid over it, and `checked` the whole check's answer, the settings' own problems first. With a problem `text` is
+    the built-in's own, which nobody runs."""
+
+    text: str
+    doc: Any
+    checked: Checked
+
+    @property
+    def problems(self) -> list[str]:
+        return self.checked.problems
+
+
+def lay(name: str, text: str, settings: RepoFlows, **how: Any) -> Laid:
+    """The built-in `name`, its `text` as the package has it, as a repo's `settings` set its audits (§4.9c *A repo sets
+    a built-in flow's audits without copying it*). With none for this flow the text is the package's, byte for byte;
+    with some it is `render`'s, the same for the same inputs, with `repo-set:` last. `how` is the check's own
+    (`repo_root`, `saving`). Every problem a setting makes opens with the repo file's name."""
+    flow_dir = PACKAGE_DIR / name
+    own = check_text(text, place="package", flow_dir=flow_dir, **how)
+    bad, blocks = _repo_blocks(settings)
+    if own.problems or name not in blocks:
+        doc = None if own.problems else repoconfig.parse_yaml(text)
+        return Laid(text, doc, Checked([*bad, *own.problems], own.info))
+    doc = repoconfig.parse_yaml(text)
+    at = f"{repoconfig.FILE}: flows.{name}"
+    repo_set = _lay_audits(doc, blocks[name], at, bad)
+    got = check(doc, place="package", flow_dir=flow_dir, **how)
+    bad += [f"{at}: {p}" for p in got.problems]
+    if bad:
+        return Laid(text, doc, Checked(bad, got.info))
+    doc[REPO_SET] = repo_set
+    return Laid(render(doc), doc, got)
+
+
+def _repo_blocks(settings: RepoFlows) -> tuple[list[str], dict[str, Any]]:
+    """The settings by built-in flow, and the problems that are no one flow's, so every built-in's."""
+    if settings.problem is not None:
+        return [settings.problem], {}
+    if not settings.written:
+        return [], {}
+    at = f"{repoconfig.FILE}: flows"
+    if not isinstance(settings.value, dict):
+        return [f"{at}: {_no_mapping(settings.value, 'a mapping of built-in flows by name')}"], {}
+    blocks = {str(k): v for k, v in settings.value.items()}
+    bad = [
+        f"{at}.{k}: no built-in flow has that name ({', '.join(BUILTIN)}); any other flow is changed in its own file"
+        for k in blocks
+        if k not in BUILTIN
+    ]
+    return bad, blocks
+
+
+def _no_mapping(value: Any, wanted: str) -> str:
+    return "has nothing under it" if value is None or value == {} else f"must be {wanted}, not {type(value).__name__}"
+
+
+def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dict[str, list[str]]:
+    """Lay one flow's `block` over `doc`'s audits in place, adding to `bad` each setting that cannot be, and return the
+    keys set by audit key, in the flow's order. A value replaces the flow's whole, in its place, or goes after the
+    audit's last key, in `AUDIT_KEYS`' order; `null` takes the flow's key off."""
+    if not isinstance(block, dict) or not block:
+        bad.append(f"{at}: {_no_mapping(block, 'a mapping with `audits:`')}")
+        return {}
+    bad += [f"{at}.{k}: may not be set; a flow's block has `audits:` alone" for k in block if k != "audits"]
+    if "audits" not in block:
+        return {}
+    at = f"{at}.audits"
+    given = block["audits"]
+    if not isinstance(given, dict) or not given:
+        bad.append(f"{at}: {_no_mapping(given, 'a mapping of audits by key')}")
+        return {}
+    audits = {key_of(a["name"]): a for a in doc.get("audits") or []}
+    spelt: dict[str, Any] = {}
+    taken: dict[str, list[str]] = {}
+    for written, keys in given.items():
+        key, here = key_of(written), f"{at}.{written}"
+        if key in spelt:
+            bad.append(f"{here}: is the audit `{spelt[key]}` written a second time")
+            continue
+        spelt[key] = written
+        if key not in audits:
+            bad.append(f"{here}: the flow has no such audit; it has {', '.join(audits) or 'none'}")
+            continue
+        if not isinstance(keys, dict) or not keys:
+            bad.append(f"{here}: {_no_mapping(keys, 'a mapping of ' + ', '.join(REPO_KEYS))}")
+            continue
+        bad += [f"{here}.{k}: may not be set; a repo sets {', '.join(REPO_KEYS)}" for k in keys if k not in REPO_KEYS]
+        audit = audits[key]
+        for k in (k for k in AUDIT_KEYS if k in REPO_KEYS and k in keys):
+            if keys[k] is not None:
+                audit[k] = keys[k]
+            elif k in audit:
+                del audit[k]
+            else:
+                bad.append(f"{here}.{k}: has nothing under it, and the flow sets no `{k}:` to take off")
+                continue
+            taken.setdefault(key, []).append(k)
+    return {k: taken[k] for k in audits if k in taken}
+
+
+def settings_problems(settings: RepoFlows) -> list[str]:
+    """Every problem of a repo's `flows:`, whichever built-in it is of, each once (`ao org check`)."""
+    out: list[str] = []
+    for name in BUILTIN:
+        laid = lay(name, _read(PACKAGE_DIR / name / FILE) or "", settings)
+        out += [p for p in laid.problems if p.startswith(f"{repoconfig.FILE}: ")]
+    return list(dict.fromkeys(out))
+
+
 def place_of(path: Path) -> tuple[str, Path | None]:
     """Where a `flow.yml` sits: `(place, repo root)`, the root for a repo's flow alone."""
     d = path.resolve().parent
@@ -605,12 +789,18 @@ def place_of(path: Path) -> tuple[str, Path | None]:
 
 
 def check_file(path: Path | str, *, repo: Path | str | None = None) -> Checked:
-    """`ao flow check <file>`: a repo's flow is checked against its own repo unless `repo` names one."""
-    p = Path(path).expanduser()
+    """`ao flow check <file>`: a repo's flow is checked against its own repo unless `repo` names one. A built-in, by its
+    file or by its name (an argument with no `/` that is no file), is checked as `<repo>/.shiftlead.yml` sets it, the
+    file as it stands there, and as it is defined with no `repo`."""
+    p, named = Path(path).expanduser(), str(path)
+    if "/" not in named and not p.is_file() and named in BUILTIN:
+        p = PACKAGE_DIR / named / FILE
     text = _read(p)
     if text is None:
         return Checked(problems=[f"{p}: cannot be read"])
     place, root = place_of(p)
+    if place == "package" and repo is not None:
+        return lay(p.resolve().parent.name, text, repo_flows_in(repo), repo_root=repo, saving=True).checked
     return check_text(text, place=place, flow_dir=p.resolve().parent, repo_root=repo or root, saving=True)
 
 

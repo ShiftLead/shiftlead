@@ -254,7 +254,7 @@ held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (
 
 settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over settings.yml's settle:, key by key
                                       # this repo's own flows and roles are directories in .shiftlead/, not keys (§4.9c)
-flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (designed, not built, TD-3177):
+flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (TD-3160):
   design-wise:                        # a built-in flow; a team running it runs it with these, read at origin's default branch
     audits: {docs-audit: {touching: [src/**, docs/**]}}   # `touching:`, `fixes:` and `coverage:`, each replacing the flow's whole
 teams:                                # §4.9: the repo's own teams, aggregated into the org; org.yml wins a name
@@ -282,8 +282,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   there, and no key of this file moves it). **`anchor:`** is retired (§4.9b *No anchor seat*): `anchor: false` is read and passed over, any other value refused as retired, since no seat runs in a main checkout (§9 invariant 2).
 
   **`flows:`** is checked with the flow it sets, not as this file loads: a wrong one is a problem of that flow, whose team
-  keeps its last good copy, and never stops a launch (§4.9c; *designed, not built*, TD-3177). Until the live copy carries
-  TD-3177 the key is unknown and the whole file is refused, so a repo writes it only after.
+  keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
+  TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that.
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,

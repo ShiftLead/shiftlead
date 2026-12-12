@@ -1620,6 +1620,7 @@ def test_the_recipes_list_of_repo_file_keys_is_the_loaders(tmp_path):
         "board": "docs/user_attention.md",
         "held": ["src/sessionorc/**"],
         "settle": {"design-first": "10m"},
+        "flows": {"design-wise": {"audits": {"docs-audit": {"touching": ["src/**"]}}}},
     }
     assert named == set(accepted)
     for key, value in accepted.items():
