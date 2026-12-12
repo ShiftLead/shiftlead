@@ -2,22 +2,29 @@
  "id": "TD-2862",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2862",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2862",
  "pr": 5927,
- "entered_at": "2026-12-11T04:54:25Z",
+ "entered_at": "2026-12-12T06:41:32Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "33428851ab513802ad022548e48c82d20c285125",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-11T04:54:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 33428851a. Both findings are comment-only nits, not blocking. (1) src/shiftlead/ui/cards.py:557 now cites \u00a74.9c 'A claim's chip is its stage', but that passage gives grey you only for a record waiting on the person, not for an open ask or steer naming the ref; \u00a74.5a's TDs in motion row does say 'the PR or the work'. (2) The bare cite 'A review stage any seat may hold' (two changed in tests/test_flows.py, others in models.py, flowdefs.py, test_review.py) is only a name in 'What this replaces', not a passage; it would read better in the 'the first shape's' form used elsewhere.",
+   "by": "ao-shiftlead-review-td-2862",
+   "to": "protected-read",
+   "head": "33428851ab513802ad022548e48c82d20c285125",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2862",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T06:36:56Z",
+    "ended": "2026-12-12T06:41:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 866829,
+      "cache_write": 95273,
+      "input": 20,
+      "output": 5994,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6144
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T06:41:32Z"
   }
  ],
  "intent": null,
