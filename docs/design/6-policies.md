@@ -1545,26 +1545,26 @@ is agent code and needs no grant; a session doing the same work does.
      them, not the home**, and the home's call is the same: the resolver runs the script from the tree
      of the *checkout's* pin (§5), and the script reads the pin on **`origin/<default>`**
      (`docs/cadence.toml` there, as rule 7 reads a brief's file) and the `cadence-changes.md` of the
-     agent-cadence commit it names, from the launcher's bare clone of the source, never the repo — reached
-     through the pinned tree's own cache code under the cache's lock (a function beside
-     `_source_clone` in the tree's `launcher/words.py`, which the script imports when it runs from a
-     tree — `launcher/words.py` at its `../../`, as agent-cadence's own checkout has it too; in a tree
-     with no pin on origin it reads as today, the repo's own file; the launcher itself is frozen — outside a tree, a synced copy, the pin on origin is
+     agent-cadence commit it names, from the launcher's cache, never the repo: the commit's tree on disk
+     first, `trees/<commit>/`, else the launcher's bare clone of the source, `sources/<the first 16 hex
+     digits of the source's sha256>.git`. It imports none of the launcher's code: it finds both by the
+     cache's layout, which is the launcher's frozen interface, and makes its own clone or fetch under the
+     cache's one lock, `lock`, so a change to that layout or to the launcher's patterns is made in the script too
+     (in a tree with no pin on origin it reads as today, the repo's own file; run from inside the checkout it reads, as that checkout's synced copy is, the pin on origin is
      not read: origin's file is the repo's own path as today, so once migrated it gives none, never exit
      2, in `--json` and `--hook` alike, with no *behind* line; that copy runs only while the main
      checkout is unpinned, since the hooks run the main checkout's pin, so a worktree branched before the migration runs the pinned tree's script once the main
      checkout pins — in a session ShiftLead starts, or on the seed's current SessionStart line; under an
      older line nothing runs, or the worktree's own copy, which says nothing (dev-cadence TD-149) — and
-     the wordings below for it stand), the lock taken only to clone or fetch (origin's pin commit absent, or no clone),
-     non-blocking with a 20-second deadline, a miss exit 2 — the walk's object reads take none, as
+     the wordings below for it stand), the lock taken only to clone or fetch (origin's pin commit in neither the trees nor the clone),
+     non-blocking with a 20-second deadline, a miss exit 2 — the walk's reads take none, as
      `--hook`'s do; `source` and `ref` both come from origin's `[agent-cadence]` table, parsed with `tomllib` and
-     checked by the launcher's own patterns, a table that fails either read as no pin; the clone is origin's source's,
-     and a walk commit naming another source is skipped as one the clone lacks,
-     never a path computed beside it. In `--json`, when origin's pin commit is not in the clone, or there is no
-     clone, it is one fetch of the source bounded at 60 seconds (the cache's lock is held for it,
+     checked by the script's copies of the launcher's patterns, a table that fails either read as no pin; the clone is origin's source's,
+     and a walk commit naming another source is skipped as one the cache lacks.
+     In `--json`, when origin's pin commit has no tree on disk and is not in the clone, it is one fetch of the source bounded at 60 seconds (the cache's lock is held for it,
      so this bound, not the launcher's 300, is what other launchers on the machine may wait), or with no clone one clone at the launcher's bound, once a run; one that
      fails, or after which that commit is still absent, is exit 2, no reading this pass (an earlier
-     commit of the walk the clone lacks is skipped, never fetched for); its `ref` stays the repo's
+     commit of the walk the cache lacks is skipped, never fetched for); its `ref` stays the repo's
      `origin/<default>`; and a pinned root's run is bounded at the resolver's tree bound
      (`cadence.TREE_TIMEOUT`, 330, which covers the lock's 20-second wait and a first clone's 300 seconds together, a fetch being 60; a first clone that
      overruns the bound with the walk is retried on the next pass, which finds the clone made, accepted) rather than the 180 seconds an unpinned one keeps, a run past it no reading — per call: the
@@ -1580,7 +1580,7 @@ is agent code and needs no grant; a session doing the same work does.
      came in — the first of its latest run of presence in the walk — so an entry withdrawn by a
      rollback and brought back lands again at the rebump, and a member created inside the rollback is
      told it, while one that already holds it in `conventions_seen` is not told twice. A commit in the walk that has no `[agent-cadence]` table, a ref that does
-     not parse, a pinned commit the clone cannot give (a force-pushed source), or one lacking
+     not parse, a pinned commit the cache cannot give (a force-pushed source), or one lacking
      `files/docs/cadence-changes.md` is skipped, and a skipped commit neither starts nor ends a run: runs are over the readable commits, so a
      heading first present at a skipped commit lands at the next readable one — later than it came, a
      member created between the two told what its SessionStart hook may have printed, accepted. So `conventions_seen`, `created` and `sort` are read
@@ -1597,15 +1597,13 @@ is agent code and needs no grant; a session doing the same work does.
      parent's readable pin — so the migration and an adopt, whose parent has none, are never bump commits — by committer date — a settings edit to the same file is passed over), so the entries of
      every bump in the window, written long before it, reach a session started after it (one `git log
      --first-parent --since` of the file, each commit's `ref` against its parent's, one `git show` of the
-     oldest's parent's file, one clone object read); where the clone lacks that parent's pinned commit the clause adds
+     oldest's parent's file, one read of the cache); where the cache lacks that parent's pinned commit the clause adds
      nothing —
      less its per-worktree marker: origin's file is that of origin's pin, and the worktree's own is its pin's (the
      tree on disk, else the clone's object), or, in a worktree branched before the migration, its retired copy
-     (a worktree that holds a pin reads its pin's, origin pinned or not — where the script runs
-     outside a tree, as the main checkout's synced copy does before the migration merges, that is the
-     tree on disk at the launcher's frozen cache layout, `trees/<ref>/files/docs/cadence-changes.md`, no
-     clone object read, and with none the 14-day rule — so the migration PR's own
-     worktree is not printed the history; no *behind* line prints while origin holds no pin), so a migration tells only what it brought and a bump what it brought, with no walk of
+     (while origin holds no pin, a worktree's pin is not read and the unpinned rule stands: the migration
+     PR's own worktree, which has lost its copy, is printed every entry once, with that rule's line that its
+     `docs/` are behind), so once merged a migration tells only what it brought and a bump what it brought, with no walk of
      every pin commit, only the bump lookup above; a
      worktree whose own file cannot be read is told only what is dated within the 14 days.
      Its *behind* line is the worktree's pin against origin's (*this worktree pins `<old7>`, `origin/main` pins `<new7>` — rebase; `agent-cadence path cadence.md` prints the path of the rules it runs now*, before the migration *this worktree carries its own copy; `origin/main` pins `<new7>` — rebase*, and
@@ -1614,8 +1612,8 @@ is agent code and needs no grant; a session doing the same work does.
      (a clone lacking either commit proves nothing, so the line prints), entries or none, once per worktree per origin pin
      (the pin joins the marker, printed or not). It fetches no source (the repo's own fetch,
      TD-044, as today) and takes no lock (its child is stopped at 25 seconds; reading the clone's
-     objects needs none), so a commit the clone lacks says nothing there: a session starting while the
-     clone lacks origin's pin is told nothing but its *behind* line, and the home's
+     objects needs none), so a commit the cache lacks says nothing there: a session starting while the
+     cache lacks origin's pin is told nothing but its *behind* line, and the home's
      first reading, after its `created`, records those headings untold — accepted, as the checkout's lag is — while a member that predates
      the bump is told by the home; the heading's format stays agent-cadence's (its parity row), never parsed a
      second time here. That reading is agent-cadence's change, filed in its ledger; ShiftLead's half is
