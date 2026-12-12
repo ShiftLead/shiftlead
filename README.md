@@ -240,8 +240,10 @@ The package installs `shiftlead` and an `ao` alias. Reading: `ao status [-v]`, `
 this session is doing now — its card shows it with its age; `--clear` empties it). Who is calling
 (design §4.8a): `ao whoami` (what the host agent takes this process to be, from its connection),
 `ao identity` (this host's mode — `local: {identity: off | observe | enforce}` in `hosts.yml`,
-`observe` by default — its tally of connections, and its identity alarms, which the Inbox also lists with
-**Acknowledge**; `ao status -v` prints the mode and whether the detached-process check is on). Serving: `ao ui`,
+`observe` by default — its tally of connections, and its identity alarms, which the Inbox also lists,
+one row a session (and one for the host), ended by one of two answers: **Dismiss**, or **Log TD** where a session answers for the record — the row's
+**Open** and **Suspend** act on the session and leave it standing; `ao status -v` prints the mode and whether the
+detached-process check is on). Serving: `ao ui`,
 `ao service`. A container node (design §4.4a): `ao host up|rebuild|forget|status <name>`; `ao new
 --host <name>` starts a session on it, every act on the `<id>@<name>` it prints is gated here
 and run there, and `ao focus <id>@<name>` attaches through `docker exec`. `ao new
