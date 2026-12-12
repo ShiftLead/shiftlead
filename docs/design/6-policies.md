@@ -66,13 +66,17 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   session is *supervised* when its record says `unattended: true` and `supervised: true`.**
   `supervised` is a home-owned intent field (§4.4a), set by `ao team start` on **every session it
   creates — the manager, the seats and the members alike**, one member started from the form among them
-  (§4.9 *A member started from the form*) — by `ao new --supervised`, **and by the home on every session and seat
+  (§4.9 *A member started from the form*) — by `ao new --supervised`, by any start given a time (`ao new --unattended
+  --at`, the New session form's **At** field: *Start time*, above), **and by the home on every session and seat
   record it makes itself**: a stage's, an audit's and a job's session (§4.9c *The home acts only where no session
-  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it;
-  a person's New session form offers no tick for it on a session of their own (not built). From a person it says
-  *someone chose to keep this session running*, which is the whole of what the rules act on. **On a session the home
-  made for a stage, an audit or a job it asks the tick for no restart**: the tick neither restarts nor nudges one
-  under rules 1 to 5 (§4.9e *What decides which shape runs*). The mark does three other things there. **It gets the session's
+  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it:
+  the New session form offers no tick for it (not built), so a session a person starts there on no member line and
+  with no time is not supervised. From `ao team start` or `--supervised` it says
+  *someone chose to keep this session running*, which is the whole of what the rules act on; on a timed start it is
+  there because the tick starts the session by a replay of its launch record, and it stays once the session runs, so
+  that session is read as any other so marked. **On a session the home
+  made for a stage, an audit or a job it asks the tick for no restart under rules 1 to 5**: the tick neither restarts nor nudges one
+  under them (§4.9e *What decides which shape runs*). The mark does three other things there. **It gets the session's
   permission prompt a seat to answer it**: a pending prompt fills the director, or the repo's prompts seat where the
   org has no director, only where its session is `supervised` and `unattended` (rule 3; §4.9b *The director seat*,
   §4.9d *How each one runs*). It keeps the session's launch record, which a move down its login list replays (§4.9e
