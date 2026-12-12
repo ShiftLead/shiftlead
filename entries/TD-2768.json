@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2768",
+ "holder": null,
  "branch": "build-td-2768",
  "pr": 5943,
  "entered_at": "2026-12-12T09:50:47Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "a4293a9ca8ea41fef044b687315e97b455258599",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a4293a9ca8ea41fef044b687315e97b455258599",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T09:50:47Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a4293a9: ready. The eight acts route through the home's check (person-only in each handler's words, no report held, a listed login's Forget) before crossing; the node's wait for its report holds across a concurrent pass, a second write and a join; shell is forced false and a container node's folder filled; \u00a74.2b, \u00a74.5a rows and \u00a74.7 are in the PR with the history; the four screenshots match the UI check lines; precheck green. One finding, not blocking: ao login add --host <the home's own name> --attach is refused as if for a node, though that host is served at the home and opens a shell.",
+   "by": "ao-shiftlead-protected-read-td-2768",
+   "to": "merge",
+   "head": "a4293a9ca8ea41fef044b687315e97b455258599",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2768",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T10:07:55Z",
+    "ended": "2026-12-12T10:12:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2430044,
+      "cache_write": 141661,
+      "input": 42,
+      "output": 15909,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2366
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T10:12:05Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2768": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a4293a9ca8ea41fef044b687315e97b455258599",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
