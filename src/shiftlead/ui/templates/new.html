@@ -76,14 +76,14 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
           empty pick lets the role's `profile` apply (design §4.9 precedence), else the default. -#}
       {%- if on_login | default(false) %}
       {#- after the cut-over **Profile** is a **Login** pick (§4.5a New session **the form**, §4.9e *A session the
-          person starts*, TD-2068): the home's own host's logins, each *<tool>:<name> · <account>*, the login last
-          used first; on another host a typed *<tool>:<name>*, since the home reads no node's logins (§4.9e *Not
-          here*); the list ends with the shell. **Model** is optional: empty, the login's pin else the tool's
+          person starts*, TD-2068): the picked host's logins, each *<tool>:<name> · <account>*, the home's own with
+          the login last used first, a node's from its last report (TD-2769); where the home holds no report of the
+          node a typed *<tool>:<name>*; the list ends with the shell. **Model** is optional: empty, the login's pin else the tool's
           default stands. -#}
       {%- set login_opts = login_opts | default([]) %}
       <div class="field" id="loginfield"><label>Login</label>
-        <select class="input" name="login" id="login">{% for o in login_opts %}<option value="{{ o.key }}" data-here="1" data-models="{{ o.models | join(',') }}"{% if o.key == prefill.login and prefill.adapter != "shell" %} selected{% endif %}>{{ o.key }} · {{ o.account }}</option>{% endfor %}<option value="" data-typed="1"{% if login_opts %} hidden{% endif %}{% if not login_opts and prefill.adapter != "shell" %} selected{% endif %}>a login typed below</option><option value="{{ shell_pick }}" data-adapter="shell"{% if prefill.adapter == "shell" %} selected{% endif %}>shell (no agent)</option></select>
-        <div id="typedfield"{% if login_opts %} hidden{% endif %}><input class="input mono" name="login_typed" id="logintyped" value="{{ prefill.login_typed }}" placeholder="<tool>:<name>, as that host's logins.yml names it"{% if login_opts %} disabled{% endif %}></div>
+        <select class="input" name="login" id="login">{% for o in login_opts %}<option value="{{ o.key }}" data-host="{{ o.host }}" data-models="{{ o.models | join(',') }}"{% if o.host != login_host %} hidden disabled{% elif o.key == prefill.login and prefill.adapter != "shell" %} selected{% endif %}>{{ o.key }} · {{ o.account }}</option>{% endfor %}<option value="" data-typed="1"{% if login_here %} hidden{% endif %}{% if not login_here and prefill.adapter != "shell" %} selected{% endif %}>a login typed below</option><option value="{{ shell_pick }}" data-adapter="shell"{% if prefill.adapter == "shell" %} selected{% endif %}>shell (no agent)</option></select>
+        <div id="typedfield"{% if login_here %} hidden{% endif %}><input class="input mono" name="login_typed" id="logintyped" value="{{ prefill.login_typed }}" placeholder="<tool>:<name>, as that host's logins.yml names it"{% if login_here %} disabled{% endif %}></div>
         <span class="note" id="loginnote">{% if logins_why | default("") %}⚠ {{ logins_why }}: type the login · {% endif %}the login the session runs on, the one last used first — {{ fromfile("logins.yml", files.logins) }}; the list ends with <i>shell (no agent)</i></span>
         <label>Model (optional)</label>
         <input class="input mono" name="model" id="model" list="loginmodels" placeholder="the login's pin, else the tool's default">

@@ -1730,12 +1730,16 @@ def _team_show_prose(got: dict[str, Any]) -> None:
     for line in (got.get("cannot_run"), unserved, got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)
+    for line in got.get("builtins_cannot_run") or ():
+        print(line)
+    if got.get("builtins_note"):
+        print(f"built-in set {got['builtins']}: {got['builtins_note']}")
     flow = got.get("flow")
     if flow:
         print(f"flow: {flow['name']}" + ("" if flow["read"] else " (not read)"))
         for s in flow["stages"]:
             lk = s["now"]["login"]
-            now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS.get(s["now"]["state"], "not read")
+            now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS.get(s["now"]["state"], "not checked")
             number = f"  at most {s['at_once']}" if s.get("at_once") else ""
             held = ", ".join(str(e["id"]) + _WAITS.get(str(e["waits"]), "") for e in s["entries"])
             print(f"  {s['name']} [{s['does']}]  {s['model']} on {now}{number}" + (f"  {held}" if held else ""))
@@ -1745,6 +1749,9 @@ def _team_show_prose(got: dict[str, Any]) -> None:
         now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
         print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
     for lg in got.get("logins") or ():
+        if lg["state"] in ("not_read", "absent"):  # a node's report that is not held, or does not hold it (TD-2769)
+            print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg.get('why') or 'not reported yet'}")
+            continue
         why = f" ({lg['why']})" if lg.get("why") else ""
         idle = "  its models are in no stage, so nothing runs on it yet" if lg.get("runs_nothing") else ""
         print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg['state']}{why}{idle}")
@@ -1794,19 +1801,23 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
         print(f"  {s['name']}  {s['model']} on {now}  acts for {s['for']}")
         for line in (s.get("node_cannot_run") or {}).values():
             print(f"    {line}")
+    for line in got.get("node_notes") or ():
+        print(line)
     for lg in got.get("logins") or ():
         why = f" ({lg['why']})" if lg.get("why") else ""
         state = "not read here" if lg["state"] == "not_read" else lg["state"]
-        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}")
+        on = f"  on {lg['on']}" if lg.get("on") else ""  # only that node's report holds it (TD-2769)
+        print(f"login {_shown_as(lg['login'], lg.get('label'))}  {state}{why}{on}")
     for r in got.get("repos") or ():
         print(f"repo {r['repo']}: {_shown_as(r['set'], r.get('set_label'))}")
 
 
 def cmd_builtins_show(args: argparse.Namespace) -> int:
     """`ao builtins show [<set>]` (§4.9d *The built-in seats and their page*, TD-2066): what the page shows; `--json` is
-    the host agent's `builtins_show` read, the one the page draws from, less the `tools` read it carries for it."""
+    the host agent's `builtins_show` read, the one the page draws from, less the `tools` reads it carries for it."""
     got = call_sync("builtins_show", set=args.set or "default")
     got.pop("tools", None)
+    got.pop("node_tools", None)
     return emit(args, got, lambda: _builtins_show_prose(got))
 
 

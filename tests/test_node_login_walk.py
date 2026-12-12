@@ -18,6 +18,7 @@ from test_link import Home, node_agent, until
 
 from sessionorc import teamstore
 from sessionorc.adapters import LaunchSpec
+from sessionorc.agent_nodetools import NodeToolsMixin
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import Tmux
 from shiftlead import stage_start
@@ -79,6 +80,16 @@ def _rows(monkeypatch, **states) -> dict:
     return rows
 
 
+def _tells_nothing(monkeypatch) -> None:
+    """The node sends no report, as a host agent of before it: the home holds none, so the node's refusal is the check
+    (§4.9d *A team on a node*, TD-2769)."""
+
+    async def silent(self):
+        return None
+
+    monkeypatch.setattr(NodeToolsMixin, "_tools_tell", silent)
+
+
 def _call(home):
     """The stage pass's `call`, made on the home's socket as the person, as the home's own pass makes it."""
 
@@ -125,6 +136,7 @@ async def test_a_nodes_team_starts_on_its_first_usable_login_and_moves_down_the_
     (tmp_path / "laptop").mkdir()
     (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump(LOGINS))
     _rows(monkeypatch, hookstub__first={"state": "limited"})
+    _tells_nothing(monkeypatch)
     async with node_agent(tmp_path, monkeypatch, home.dial_command()) as node:
         assert await wait_for(
             lambda: node.home_reachable() and (node._home_greeting or {}).get("cut_over"), timeout=15.0, step=0.05
@@ -163,6 +175,7 @@ async def test_a_node_none_of_whose_logins_offers_the_model_starts_nothing_and_t
     (tmp_path / "laptop").mkdir()
     (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump(LOGINS))
     _rows(monkeypatch, **{k.replace(":", "__"): {"models": ["sonnet"]} for k in ORDER})
+    _tells_nothing(monkeypatch)
     async with node_agent(tmp_path, monkeypatch, home.dial_command()) as node:
         assert await wait_for(
             lambda: node.home_reachable() and (node._home_greeting or {}).get("cut_over"), timeout=15.0, step=0.05
@@ -195,6 +208,7 @@ async def test_a_tech_lead_of_a_set_on_a_node_none_of_whose_logins_offers_its_mo
     (tmp_path / "laptop").mkdir()
     (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump(LOGINS))
     _rows(monkeypatch, **{k.replace(":", "__"): {"models": ["sonnet"]} for k in ORDER})
+    _tells_nothing(monkeypatch)
     got = _got(pick=("builtins", "tech-lead"))
 
     def read(call, _team, got):
@@ -214,3 +228,54 @@ async def test_a_tech_lead_of_a_set_on_a_node_none_of_whose_logins_offers_its_mo
         held = teamstore.NODE_HOLDS.held(*stage_start.node_hold(got, "t"))
         assert held == "built-in set default's tech-lead cannot run opus on laptop: no login in its list offers opus"
         assert not node.sessions
+
+
+async def test_a_nodes_report_stops_a_launch_before_it_is_sent_and_a_cleared_pin_lets_it_go(
+    home, hookstub, launched, tmp_path, monkeypatch
+):
+    """TD-2769's Done when over the real link: the node's report pins every login of the list to another family, so the
+    team reads *cannot run* before any launch and the home sends none; the report after one pin is cleared lets it run,
+    and the launch is sent and made there."""
+    (tmp_path / "laptop").mkdir()
+    (tmp_path / "laptop" / "logins.yml").write_text(yaml.safe_dump(LOGINS))
+    pins = dict.fromkeys(ORDER, "sonnet")
+    families = {"families": ["opus", "sonnet"]}
+
+    def read(self, kept):
+        return {"host": "laptop", "switched": True, "read_at": "now", "not_ready": [], "tools": [{
+            "adapter": "hookstub", "label": "Stub", "installed": True, "supported": True, "found": [],
+            "accounts": [{"key": f"acct-{i}", "billing": "subscription", "models": families} for i in (1, 2, 3)],
+            "logins": [{"name": lk.partition(":")[2], "account": f"acct-{i}", "state": "signed_in", "settings": {},
+                        "pin": pins[lk]} for i, lk in enumerate(ORDER, 1)]}]}  # fmt: skip
+
+    monkeypatch.setattr(NodeToolsMixin, "_node_read", read)
+    words = "t cannot run build: no login in its list offers opus on laptop"
+    got, call = _got(pick=("stages", "build")), _call(home)
+
+    async def shown():
+        return await asyncio.to_thread(call, "team_show", team="t", entries=False)
+
+    async def reads(want):
+        for _ in range(200):
+            if (seen := await shown())["cannot_run"] == want and not seen["note"]:
+                return seen
+            await asyncio.sleep(0.05)
+        raise AssertionError(await shown())
+
+    async with node_agent(tmp_path, monkeypatch, home.dial_command()) as node:
+        assert await wait_for(
+            lambda: node.home_reachable() and (node._home_greeting or {}).get("cut_over"), timeout=15.0, step=0.05
+        ), node.home_link
+        seen = await reads(words)
+        assert [lg["state"] for lg in seen["logins"]] == ["signed_in"] * 3 and seen["on_node"] is True
+        assert "node_cannot_run" not in json.dumps((await home.host_rpc()).get("teams") or {}), "no mark: the report's"
+        _rows(monkeypatch)  # the node's own pick would take it: what stops it is the report
+        assert await _start(home, tmp_path, hookstub, got) is None and not node.sessions, "nothing crosses"
+        pins["hookstub:second"] = None  # the pin cleared on the node
+        node._node_told = None
+        await node._tools_tell()
+        await reads(None)
+        made = await _start(home, tmp_path, hookstub, got)
+        assert made["id"].endswith("@laptop") and len(launched) == 1
+        async with LocalClient(sock=home.dir / "agent.sock") as person:
+            await person.call("kill", id=made["id"])

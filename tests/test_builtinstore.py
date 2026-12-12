@@ -25,6 +25,11 @@ def _doc(**more):
     return {"cut_over": "2026-12-01", **more}
 
 
+def _on(*nodes):
+    """Switched teams whose repos use `default`, one per node, so the set is read on each (TD-2769)."""
+    return {f"t-{n}": {"repo": f"r-{n}", "host": n} for n in nodes}
+
+
 def _row(account="acct", models=("opus", "sonnet", "haiku"), state="signed_in", **more):
     return {"account": account, "models": list(models), "state": state, **more}
 
@@ -187,7 +192,10 @@ def test_a_seat_reads_the_homes_node_marks_while_the_list_and_the_model_are_unch
     """§4.9d *Where a seat's session launches*, TD-2068: a node's word that no login of the set's list offers the seat's
     model stands per node while the set's list and the seat's model are the ones it was read against; the home's own
     *cannot run* is not changed by it."""
-    doc = _doc(builtins={"default": {"models": {"sweeper": "haiku"}, "logins": ["c:one"]}})
+    doc = _doc(
+        builtins={"default": {"models": {"sweeper": "haiku"}, "logins": ["c:one"]}},
+        teams=_on("n", "old-list", "old-model"),
+    )
     rows = {"c:one": _row()}
     marks = {
         "sweeper": {
@@ -196,7 +204,9 @@ def test_a_seat_reads_the_homes_node_marks_while_the_list_and_the_model_are_unch
             "old-model": {"model": "opus", "logins": ["c:one"]},
         }
     }
-    got = team_show.builtins_view(name="default", doc=doc, rows=rows, roots=[], director=False, node_marks=marks)
+    got = team_show.builtins_view(
+        name="default", doc=doc, rows=rows, roots=[], director=False, set_marks={"default": marks, "gone": {}}
+    )
     seats = {s["key"]: s for s in got["seats"]}
     assert seats["sweeper"]["node_cannot_run"] == {
         "n": "default cannot run the sweeper: no login in its list offers haiku on n"
@@ -217,7 +227,9 @@ def test_a_sets_tab_carries_its_standing_node_marks_and_the_page_draws_them(monk
         builtins={
             "default": {"models": {"sweeper": "haiku"}, "logins": ["c:one"]},
             "cheap": {"models": {"sweeper": "haiku"}, "logins": ["c:one"]},
-        }
+        },
+        teams={**_on("n"), "c": {"repo": "c", "host": "n"}},
+        repos={"c": {"builtins": "cheap"}},
     )
     rows = {"c:one": _row()}
     sweeper = {"sweeper": {"n": {"model": "haiku", "logins": ["c:one"]}}}
@@ -225,9 +237,7 @@ def test_a_sets_tab_carries_its_standing_node_marks_and_the_page_draws_them(monk
         "default": sweeper,
         "cheap": {"sweeper": {"n": {"model": "haiku", "logins": ["c:two"]}}, "prompts": sweeper["sweeper"]},
     }
-    view = team_show.builtins_view(
-        name="default", doc=doc, rows=rows, roots=[], director=True, node_marks=sweeper, set_marks=set_marks
-    )
+    view = team_show.builtins_view(name="default", doc=doc, rows=rows, roots=[], director=True, set_marks=set_marks)
     sets = {x["name"]: x for x in view["sets"]}
     words = "default cannot run the sweeper: no login in its list offers haiku on n"
     assert sets["default"]["node_cannot_run"] == [words] and sets["cheap"]["node_cannot_run"] == []
@@ -235,9 +245,7 @@ def test_a_sets_tab_carries_its_standing_node_marks_and_the_page_draws_them(monk
     tabs = {x["name"]: x["dot"] for x in page["tabs"]}
     assert tabs["default"] == words and not tabs["cheap"]
     assert next(s for s in page["seats"] if s["key"] == "sweeper")["on_nodes"] == [words]
-    director = team_show.builtins_view(
-        name="cheap", doc=doc, rows=rows, roots=[], director=True, node_marks=set_marks["cheap"]
-    )
+    director = team_show.builtins_view(name="cheap", doc=doc, rows=rows, roots=[], director=True, set_marks=set_marks)
     assert next(s for s in director["seats"] if s["key"] == "prompts")["node_cannot_run"] == {}, "the director's"
 
     async def call(method, **params):
@@ -369,11 +377,11 @@ def test_ao_builtins_show_says_what_the_page_says_of_a_nodes_mark(capsys):
     seat's line is followed by the node's words."""
     from shiftlead import cli
 
-    doc = _doc(builtins={"default": {"models": {"sweeper": "haiku"}, "logins": ["c:one"]}})
+    doc = _doc(builtins={"default": {"models": {"sweeper": "haiku"}, "logins": ["c:one"]}}, teams=_on("n"))
     marks = {"sweeper": {"n": {"model": "haiku", "logins": ["c:one"]}}}
     rows = {"c:one": _row(models=["opus", "sonnet", "haiku"])}
     view = team_show.builtins_view(
-        name="default", doc=doc, rows=rows, roots=[], director=False, node_marks=marks, set_marks={"default": marks}
+        name="default", doc=doc, rows=rows, roots=[], director=False, set_marks={"default": marks}
     )
     assert not view["sets"][0]["cannot_run"], "the home's own logins run every seat"
     cli._builtins_show_prose(view)
@@ -386,7 +394,7 @@ def test_a_standing_prompts_mark_draws_nothing_under_a_director_and_draws_withou
     """§4.9d *The page*, TD-2285: a node's mark on the prompts seat that names its model and its set's list stands,
     so without a director its set's tab and the prompts row draw it, and under a director, whose seat answers what a
     prompts seat would, neither does."""
-    doc = _doc(builtins={"default": {"models": {"prompts": "haiku"}, "logins": ["c:one"]}})
+    doc = _doc(builtins={"default": {"models": {"prompts": "haiku"}, "logins": ["c:one"]}}, teams=_on("n"))
     rows = {"c:one": _row()}
     marks = {"prompts": {"n": {"model": "haiku", "logins": ["c:one"]}}}
     words = "default cannot run the prompts seat: no login in its list offers haiku on n"
@@ -398,7 +406,6 @@ def test_a_standing_prompts_mark_draws_nothing_under_a_director_and_draws_withou
             rows=rows,
             roots=[],
             director=director,
-            node_marks=marks,
             set_marks={"default": marks},
         )
         tab = setmod.builtins_page({**view, "tools": {"tools": []}})["tabs"][0]["dot"]
@@ -410,7 +417,9 @@ def test_a_standing_prompts_mark_draws_nothing_under_a_director_and_draws_withou
 
 
 def test_a_set_marked_for_two_seats_carries_both_lines_in_the_pages_order():
-    doc = _doc(builtins={"default": {"models": {"tech-lead": "opus", "sweeper": "haiku"}, "logins": ["c:one"]}})
+    doc = _doc(
+        builtins={"default": {"models": {"tech-lead": "opus", "sweeper": "haiku"}, "logins": ["c:one"]}}, teams=_on("n")
+    )
     marks = {
         "sweeper": {"n": {"model": "haiku", "logins": ["c:one"]}},
         "tech-lead": {"n": {"model": "opus", "logins": ["c:one"]}},

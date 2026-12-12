@@ -359,7 +359,7 @@ async def test_a_nodes_team_cannot_save_a_schedule(agent):
     await park_ticks(agent)
     settings_mod.save({"teams": {"sw": {"repo": "r", "host": "elsewhere", "logins": ["claude-code:a"]}}})
     async with LocalClient(paths.socket_path(), caller=None) as person:
-        with pytest.raises(AgentError, match="node's logins are not read here"):
+        with pytest.raises(AgentError, match="not for a team on a node"):
             await person.call("set_settings", teams={"sw": {"schedule": LOGIN_RULE}})
 
 

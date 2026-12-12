@@ -7682,18 +7682,21 @@
       applyLogin();
       applyMode();
     }
-    // the **Login** pick on the picked host (§4.5a New session **the form**, TD-2068): the home's own logins here,
-    // a typed `<tool>:<name>` on another host, since the home reads no node's logins; **Model** suggests the
+    // the **Login** pick on the picked host (§4.5a New session **the form**, TD-2068): that host's logins, a
+    // node's from its last report (TD-2769), or a typed `<tool>:<name>` where there is none to pick; **Model** suggests the
     // families the picked login offers, and a shell or a member line takes neither
     let loginLocked = false;
     function applyLogin() {
       if (!onLogin) return;
-      const a = away(), here = [...profSel.options].filter((x) => x.dataset.here);
+      // two hosts may each hold a login of one key, so an option is picked by itself, never by its value
+      const host = hostSel ? hostSel.value : "", first = hostSel ? hostSel.options[0].value : "";
+      const listed = [...profSel.options].filter((x) => x.dataset.host);
+      const here = listed.filter((x) => !hostSel || x.dataset.host === (host || first));
       const typed = [...profSel.options].find((x) => x.dataset.typed);
-      for (const x of here) { x.hidden = a; x.disabled = a; }
-      if (typed) typed.hidden = !a && here.length > 0;
+      for (const x of listed) { x.hidden = !here.includes(x); x.disabled = x.hidden; }
+      if (typed) typed.hidden = here.length > 0;
       const cur = profSel.selectedOptions[0];
-      if (!cur || cur.hidden) profSel.value = a || !here.length ? "" : here[0].value;
+      if (!cur || cur.hidden) { const to = here[0] || typed; if (to) to.selected = true; }
       const o = profSel.selectedOptions[0], isTyped = !!(o && o.dataset.typed);
       profSel.disabled = loginLocked;
       if (typedIn) { typedIn.parentElement.hidden = !isTyped; typedIn.disabled = !isTyped || loginLocked; typedIn.required = !typedIn.disabled; }

@@ -4736,7 +4736,7 @@ class TickMixin:
             with contextlib.suppress(Exception):  # an unreadable launch record fails below, as before
                 sent = self._read_launch(address)
             # a launch record sending the list as names (§4.9e): the set's mark for what it sends holds it
-            if sent.get("login_list") and not sent.get("login") and self._node_seat_list(s, sent) is None:
+            if sent.get("login_list") and not sent.get("login") and await self._node_seat_list(s, sent) is None:
                 return  # nothing sent, nothing counted (§4.9d *How each one runs*)
         try:
             params = {**self._read_launch(address), **extra, "supervised": True}
@@ -5674,14 +5674,15 @@ class TickMixin:
         record or the director's, on the home's own host or on a node (where the node's own launch picks)."""
         return bool(self._first_shape_off and (BUILTIN_SEAT_KEYS.get(str(s.builtin or "")) or _director(s)))
 
-    def _node_seat_list(self, s: Session, sent: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    async def _node_seat_list(self, s: Session, sent: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
         """A built-in seat's or the director's fill on a node (§4.9d *Where a seat's session launches*, §4.9e *A team
         on a node*, TD-2068): the `create` arguments that send the list as names and the seat's model with no login,
         so the node's own launch takes its first usable login offering the model. None, `unfillable` *cannot run*,
-        where the list is empty, the record names no model, or the home holds the seat's model back on that node
-        after the node's *no login offers* (`teamstore.NODE_HOLDS`, with its back-off, TD-2582; the set's mark,
-        `builtins_node_cannot`, is the page's alone). A replay's check passes `sent`, its launch record, whose list
-        and model are what it sends."""
+        where the list is empty, the record names no model, the node's report offers the model on no login of a set's
+        list (TD-2769; with none held the node's own refusal is the check), or the home holds the seat's model back on
+        that node after the node's *no login offers* (`teamstore.NODE_HOLDS`, with its back-off, TD-2582; the set's
+        mark, `builtins_node_cannot`, is the page's alone). A replay's check passes `sent`, its launch record, whose
+        list and model are what it sends."""
         if _director(s):
             order, held, where, marked = list(s.login_list or ()), str(s.seat_model or ""), "the director's list", None
         else:
@@ -5691,6 +5692,8 @@ class TickMixin:
             if sent is not None:
                 order, held = [str(x) for x in sent.get("login_list") or ()], str(sent.get("seat_model") or "")
             marked = teamstore.NODE_HOLDS.held(teamstore.seat_owner(name, key), str(s.host), held) if held else None
+        if marked is None and not _director(s) and order and held:
+            marked = await self._node_offers_none(str(s.host), order, held)
         if marked or not order or not held:
             self.unfillable[s.id] = "cannot run"
             why = marked or ("its list is empty" if not order else "its record names no model")
@@ -5698,6 +5701,20 @@ class TickMixin:
             return None
         # `login` None: a login a launch record kept from an earlier launch is never sent with the list
         return {"profile": "", "login": None, "seat_model": held, "login_list": order}
+
+    async def _node_offers_none(self, host: str, order: list[str], model: str) -> str | None:
+        """The words where node `host`'s report, as the home holds it, offers `model` on no login of `order`; None where
+        one does, where a usable one's models were not read, and with no report held (§4.9d, TD-2769). The gauges and
+        the gate are read only where no login offers it, so an ordinary fill reads the report alone."""
+        read = (self._node_tools.get(host) or {}).get("read")
+        if not read:
+            return None
+        rows = teamstore.login_rows(read, {})
+        if any(teamstore.offers(rows.get(lk) or {}, model) for lk in order):
+            return None
+        got = await self._host_logins(host, settings_mod.load())
+        none = got.held and got.pick(order, model)["state"] == "none"
+        return f"no login in its list offers {model} on {host}" if none else None
 
     def _seat_set(self, s: Session) -> tuple[str, str]:
         """The built-in set a seat's record fills from, by its repo, and its seat key."""
@@ -5772,7 +5789,7 @@ class TickMixin:
         if not self._on_set_login(s):
             return {}
         if s.host and s.host != self.host:
-            return self._node_seat_list(s)
+            return await self._node_seat_list(s)
         doc = settings_mod.load()
         if not shared or self._login_read is None:
             got = await self._tools_fresh(), await self.rpc_gate()  # a pick's read (§4.2b, TD-2734)

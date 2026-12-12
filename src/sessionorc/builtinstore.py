@@ -122,6 +122,18 @@ def host_sets(doc: Mapping[str, Any], teams: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(repo_set(doc, str(doc["teams"][t]["repo"])) for t in teams))
 
 
+def set_nodes(doc: Mapping[str, Any], name: str, home: str) -> list[str]:
+    """The nodes a set is read on (§4.9d *Where a seat's session launches*): each one a switched team of a repo using
+    the set runs on, by name."""
+    teams = doc.get("teams")
+    nodes = {
+        str(e.get("host"))
+        for t, e in (teams.items() if isinstance(teams, Mapping) else ())
+        if teamstore.switched(doc, t) and e.get("host") and repo_set(doc, str(e["repo"])) == name
+    }
+    return sorted(nodes - {home}, key=str.casefold)
+
+
 def team_logins(doc: Mapping[str, Any], team: str) -> list[str]:
     """A switched team's login list as it stands; a hand edit's other shape reads as none."""
     held = doc["teams"][team].get("logins")

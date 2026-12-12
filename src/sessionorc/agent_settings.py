@@ -31,6 +31,7 @@ from sessionorc import (
     mail,
     naming,
     teamstore,
+    tools,
 )
 from sessionorc import cadence as cadence_mod
 from sessionorc import logins as logins_mod
@@ -519,11 +520,11 @@ class SettingsMixin:
     def _schedule_login_known(self, doc: dict[str, Any], team: str, rule: dict[str, str]) -> bool:
         """A switched team's schedule, checked when it is saved and never on a load (§4.9d *When it runs*, TD-2091):
         its login is one of the team's list, none meaning the first; a metered login is refused, and so is a team on
-        a node, whose logins are not read here; the window is checked against the login's account's reading. False
-        when there is no login or no reading to check it against."""
+        a node, where the home may hold no report when the reset comes; the window is checked against the login's
+        account's reading. False when there is no login or no reading to check it against."""
         entry = (doc.get("teams") or {}).get(team) or {}
         if str(entry.get("host") or hosts.local_host().name) != hosts.local_host().name:
-            raise RpcError("schedule: a node's logins are not read here (design §4.9d)")
+            raise RpcError("schedule: not for a team on a node (design §4.9d)")
         order = [str(lk) for lk in entry.get("logins") or ()]
         login = rule.get("login")
         if login and login not in order:
@@ -549,7 +550,7 @@ class SettingsMixin:
         """The login a switched team's schedule reads its reset from (§4.9d *When it runs*, TD-2065), resolved as the
         row resolves it and never refused: the rule's login while it is in the team's list, else the first. None,
         so nothing starts, where the list is empty, the resolved login is metered (no reset start spends metered
-        money), or the team is on a node, whose logins are not read here."""
+        money), or the team is on a node, where no reset start is made."""
         entry = (doc.get("teams") or {}).get(team) or {}
         if str(entry.get("host") or hosts.local_host().name) != hosts.local_host().name:
             return None
@@ -1130,13 +1131,46 @@ class SettingsMixin:
                     f"{name} was not deleted: its tech lead's record {address} was not removed: {e}"
                 ) from None
 
-    async def _team_rows(self, doc: dict[str, Any], name: str) -> dict[str, dict[str, Any]]:
-        """The team's login rows as `team_show` reads them: this host's `tools` read with the team's reserve added."""
-        read, gate = await self.rpc_tools(), await self.rpc_gate()
-        now = datetime.now(UTC)
-        return teamstore.login_rows(
-            read, self._projected(gate["accounts"], doc, now), settings_mod.team_extra(doc, name), now
+    async def _team_rows(self, doc: dict[str, Any], name: str) -> dict[str, dict[str, Any]] | None:
+        """The team's login rows as `team_show` reads them: its host's logins with the team's reserve added. None for a
+        team on a node whose report the home does not hold: its logins are not checked (§4.9d *A team on a node*)."""
+        host = self._team_node(doc, name)
+        got = await self._host_logins(host, doc, settings_mod.team_extra(doc, name))
+        return got.rows if got.held else None
+
+    def _team_node(self, doc: dict[str, Any], name: str) -> str | None:
+        """The node a team runs on, None for one on this host."""
+        host = str(((doc.get("teams") or {}).get(name) or {}).get("host") or "")
+        return host if host and host != hosts.local_host().name else None
+
+    async def _host_logins(
+        self, host: str | None, doc: dict[str, Any], extra: int = 0, *, fresh: bool = False
+    ) -> teamstore.HostLogins:
+        """A host's login rows as a pick reads them, `extra` the team's reserve (§4.9d *A team on a node*, TD-2769):
+        this host's `tools` read (`fresh`, a launch's: `_tools_fresh`, §4.2b, TD-2734), or a node's last report with the
+        home's `limited` and gauges filled (`_node_tools_read`); a node the home holds no report of, or no longer knows,
+        has no `read` and says why."""
+        if host is None:
+            read = await (self._tools_fresh() if fresh else self.rpc_tools())
+        else:
+            try:
+                read = await self._node_tools_read(host)
+            except RpcError:  # no node of this home's any more: nothing reports for it
+                return teamstore.HostLogins(host)
+            if why := tools.unreported(read):
+                return teamstore.HostLogins(host, why=why)
+        gate, now = await self.rpc_gate(), datetime.now(UTC)
+        rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), extra, now)
+        if host is None:
+            return teamstore.HostLogins(hosts.local_host().name, rows, read)
+        return teamstore.HostLogins(
+            host, rows, read, passed_at=read.get("passed_at"), up=bool((read.get("link") or {}).get("up"))
         )
+
+    def _set_marks(self) -> dict[str, Any]:
+        """The home's *cannot run* marks of every built-in set, by name (`rpc_builtins_node_cannot`)."""
+        held = self._host_rec.get("builtins") or {}
+        return {str(n): e.get("node_cannot_run") for n, e in held.items() if isinstance(e, dict)}
 
     def _team_live(self, name: str) -> list[str]:
         """The addresses a live session of the team is held under in a stage record: its graph key, and its bare id
@@ -1413,35 +1447,30 @@ class SettingsMixin:
         fresh: bool = False,
         caller: Any = None,
     ) -> dict[str, Any]:
-        """`ao builtins show [<set>]` and the page's read (§4.9d): the home's reading of the home's logins, no team's
-        reserve added; the body is `shiftlead.team_show`. It carries the home's `tools` read, which the page's login
-        and model lists are built from, so a page opened at a node lists the home's. `fresh`, the home's launch on
-        this host (`stage_start.on_login`): the logins read as a pick reads them (`_tools_fresh`, §4.2b *A launch's
-        pick reads the logins*, TD-2734); without it the kept read."""
+        """`ao builtins show [<set>]` and the page's read (§4.9d): the home's reading of its own logins, and of each
+        node's last report for the nodes a set is read on (TD-2769), no team's reserve added; the body is
+        `shiftlead.team_show`. It carries the home's `tools` read, and in `node_tools` each report of this set's nodes,
+        which the page's login and model lists are built from, so a page opened at a node lists the home's. `fresh`, the
+        home's launch on this host (`stage_start.on_login`): the logins read as a pick reads them (`_tools_fresh`, §4.2b
+        *A launch's pick reads the logins*, TD-2734); without it the kept read."""
         doc = settings_mod.load()
-        read = await (self._tools_fresh() if fresh else self.rpc_tools())
-        gate = await self.rpc_gate()
-        now = datetime.now(UTC)
-        rows = teamstore.login_rows(read, self._projected(gate["accounts"], doc, now), 0, now)
+        here = hosts.local_host().name
+        own = await self._host_logins(None, doc, fresh=fresh)
+        wanted = {n for s in builtinstore.sets(doc) for n in builtinstore.set_nodes(doc, s, here)}
+        nodes = {n: await self._host_logins(n, doc) for n in sorted(wanted)}
         try:
             view = await asyncio.to_thread(
                 home_call(TEAM).builtins_view,
                 name=str(set or builtinstore.DEFAULT),
                 doc=doc,
-                rows=rows,
+                rows=own.rows,
                 roots=hosts.local_host().repos(),
-                node_marks=(
-                    ((self._host_rec.get("builtins") or {}).get(str(set or builtinstore.DEFAULT)) or {}).get(
-                        "node_cannot_run"
-                    )
-                ),
-                set_marks={
-                    str(n): e.get("node_cannot_run")
-                    for n, e in (self._host_rec.get("builtins") or {}).items()
-                    if isinstance(e, dict)
-                },
+                set_marks=self._set_marks(),
+                nodes=nodes,
+                here=here,
             )
-            return {**view, "tools": read}
+            reports = {n: nodes[n].read for n in view["nodes"] if nodes[n].held}
+            return {**view, "tools": own.read, "node_tools": reports}
         except ValueError as e:  # a set of no such name
             raise RpcError(str(e)) from None
 
@@ -1520,28 +1549,27 @@ class SettingsMixin:
         self, team: str = "", entries: bool = True, fresh: bool = False, caller: Any = None
     ) -> dict[str, Any]:
         """`ao team show <team>` (design §4.9d *Controls and verbs*, TD-2060): what the team page shows, read only. The
-        logins are this host's `tools` read with the team's reserve added; the body is `shiftlead.team_show`.
+        logins are this host's `tools` read, or for a team on a node that node's last report (§4.9d *A team on a node*,
+        TD-2769), with the team's reserve added; the body is `shiftlead.team_show`.
         `entries=False` leaves out the stage records, for `ao org`, which wants only *cannot run*. `fresh`, the home's
         launch on this host (`stage_start.on_login`): the logins read as a pick reads them (`_tools_fresh`, §4.2b *A
         launch's pick reads the logins*, TD-2734); without it the kept read."""
         name = str(team or "")
         doc = settings_mod.load()
-        read = await (self._tools_fresh() if fresh else self.rpc_tools())
-        gate = await self.rpc_gate()
-        now = datetime.now(UTC)
-        rows = teamstore.login_rows(
-            read, self._projected(gate["accounts"], doc, now), settings_mod.team_extra(doc, name), now
-        )
+        node = self._team_node(doc, name) if teamstore.switched(doc, name) else None
+        got = await self._host_logins(node, doc, settings_mod.team_extra(doc, name), fresh=fresh)
         return await asyncio.to_thread(
             home_call(TEAM).call,
             team=name,
             doc=doc,
-            rows=rows,
+            rows=got.rows,
+            node=got if node else None,
             head=self._team_head(name, doc),
             entries=entries,
             here=hosts.local_host().name,
             roots=hosts.local_host().repos(),
             node_mark=((self._host_rec.get("teams") or {}).get(name) or {}).get("node_cannot_run"),
+            set_marks=self._set_marks(),
             # the home's reading of the team's repo, by its name: the head's unserved line (§4.9d, TD-2936)
             unserved=seams_mod.unserved(
                 seams_mod.reading_named(self._repos, str(((doc.get("teams") or {}).get(name) or {}).get("repo") or ""))  # type: ignore[attr-defined]
