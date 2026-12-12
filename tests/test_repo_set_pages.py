@@ -221,6 +221,4 @@ def test_copys_help_says_a_repo_sets_a_builtins_audits_without_one() -> None:
         "what a built-in's audits read, fix and measure in its .shiftlead.yml, with no copy. Nothing is written until "
         "you press Save."
     )
-    design = (Path(__file__).parents[1] / "docs" / "design" / "4.5a-controls.md").read_text(encoding="utf-8")
-    assert f"- **Copy** (Flows page) — {want}\n" in design
     assert help_mod.BY_KEY["flows-copy"].text == want

@@ -43,9 +43,9 @@
     return parts;
   };
   const keysLineOf = (a) => { const parts = keyParts(a); return parts.length ? `<div class="flsub flkeys">${parts.join(" · ")}</div>` : ""; };
-  // what each registered repo's `.shiftlead.yml` sets of a built-in (§4.5a *Flows page: Audits*, §4.9c *A repo sets a
-  // built-in flow's audits without copying it*, TD-3178): a read-only line per repo under the audit, in the words of the
-  // audit's own, and above the rows a line per repo whose settings have a problem or could not be read
+  // what each registered repo's `.shiftlead.yml` sets of a built-in (§4.5a *Flows page: Audits*, TD-3178; §4.9c
+  // *A repo sets a built-in flow's audits without copying it*): a read-only line per repo under the audit, in the words
+  // of the audit's own, and above the rows a line per repo whose settings have a problem or could not be read
   const REPO_FILE = ".shiftlead.yml";
   const repoSetsOf = (f) => (Array.isArray(f.repo_sets) ? f.repo_sets : []);
   const repoLinesOf = (f, a) => repoSetsOf(f).map((r) => {
