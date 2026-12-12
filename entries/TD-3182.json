@@ -2,22 +2,29 @@
  "id": "TD-3182",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3182",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3182",
  "pr": 5982,
- "entered_at": "2026-12-12T20:59:02Z",
+ "entered_at": "2026-12-12T21:00:56Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "98085bc0a194f009800f968950b7d56ac0b0c8d9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T20:59:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 98085bc0a. 1 blocking finding: on a full card with a tool title, the state pill and unseen mark no longer sit at the right (design \u00a74.5 card anatomy row 1: 'the state pill, always at the right'). In app.css, '.sc .r1 .tool-title + .grow { display: none; }' removes the spacer and gives its job to the title ('flex: 1 1 0'), but '.tool-title { max-width: 16em }' (200 px) still caps the title, so once the card has more room than that nothing takes the rest. Measured with card.html and app.css in headless Chromium, name 'w1', title 'Error Checker', unseen mark on: pill ends at 289 px, mark at 367, on rows of 386, 486 and 666 px, so the mark stops 19, 119 and 299 px short of the right edge. At the merge base the pill and mark are flush right at every width. A 326 px row is unaffected. Cure: for example '.sc .r1 .tool-title { flex: 1 1 0; max-width: none; }', or keep the spacer and give the pill 'margin-left: auto'; then look at a wide card that has a title, with the pill's position in the UI check. test_a_long_name_is_cut_and_never_the_state_beside_it only matches CSS strings, so it passes with this regression.",
+   "by": "ao-shiftlead-review-td-3182",
+   "to": "build",
+   "head": "98085bc0a194f009800f968950b7d56ac0b0c8d9",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3182",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T20:59:37Z",
+    "ended": "2026-12-12T21:00:56Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 485675,
+      "cache_write": 80447,
+      "input": 14,
+      "output": 4746,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4664
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T21:00:56Z"
   }
  ],
  "intent": null,
