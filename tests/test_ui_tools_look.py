@@ -40,7 +40,7 @@ def test_a_tools_heading_carries_add_login_and_its_form_opens_under_it(monkeypat
 
 def test_each_login_is_a_four_column_row_and_its_settings_a_titled_panel(monkeypatch):
     text = page(monkeypatch, read())
-    rows = re.findall(r'<div class="toollogin" data-login="([\w:-]+)"(.*?)</form></div>', text, re.S)
+    rows = re.findall(r'<div class="toollogin" id="[^"]+" data-login="([\w:-]+)"(.*?)</form></div>', text, re.S)
     assert len(rows) == 5
     for _, row in rows:
         cells = re.findall(r'<div class="(tlname|tlwhere|tlstate|tlacts)"', row)
