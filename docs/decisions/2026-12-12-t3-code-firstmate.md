@@ -99,14 +99,14 @@ Three things in that table correct what is easy to assume:
 
 ## What to learn
 
-Lessons 1 and 2 are taken (*Decided*); 3 to 5 are notes.
+Lesson 1 is taken and lesson 2 declined (*Decided*); 3 to 5 are notes.
 
 1. **A Codex adapter.** Both tools treat Codex as a first-class agent and shiftlead has none. This is the widest
    gap in the neutrality claim. T3 Code shows a structured source, Codex's app-server; FirstMate shows the
    terminal program working as both lead and worker, which is the shape §4.3 wants.
 2. **See the diff where you read the question.** T3 Code's per-turn diff, with comments that go back to the agent,
    is the clearest thing a person gets there and not here. §4.5a lists *diff / log / PRs* on Focus and the page
-   draws none. TD-2906 asks whether to mark them unbuilt or drop them; this is a reason to build the diff.
+   draws none. TD-2906 asks whether to mark them unbuilt or drop them. *Declined.*
 3. **A supervisor cannot end its turn blind.** FirstMate's Stop hook blocks a turn that ends with work under way and
    nothing watching it. shiftlead's home tick covers its own stages. The case left is a session that starts
    background work and stops.
@@ -137,7 +137,9 @@ open issues include repeated lock and watcher faults, which is what supervision 
 - **§4.5c leads with the organisation**, and neutrality is what it stands on rather than the moat: **yes**.
 - **Lesson 1, a Codex adapter: yes**, filed as TD-3159. *"We definitely need a codex adapter and I have a plan (in
   my head) to do that later"*, so it waits for that plan.
-- **Lesson 2, the diff: yes** in principle; its shape is being agreed with Paul before it is filed.
+- **Lesson 2, the diff: declined**, after a closer look. *"Right now if I want a diff I open the worktree in vscode and
+  then get the git diff with whatever commit I want to see. I do not see enough value in showing a diff directly when
+  devs will have their own tools they are used to using."* TD-2906 carries the answer.
 
 ## What was checked
 
