@@ -2,22 +2,29 @@
  "id": "TD-3178",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3178",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3178",
  "pr": 5980,
- "entered_at": "2026-12-12T20:44:21Z",
+ "entered_at": "2026-12-12T20:46:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "538968c86de92556b1d2c5f6b33d6bdf1480bcc2",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T20:44:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 538968c86 against TD-3178's Done when and \u00a74.9c/\u00a74.5a: ready. The new and related tests (98) pass, the precheck is green, and the four screenshots match the UI check. One minor finding, not blocking: rpc_flows now always passes settings=True, but the Team page's + New team form also calls it, for flow names only (ui/app.py:6308, after the cut-over). Each such page load now git-reads every registered repo, about 20 ms per repo here. So the PR's 'only the page's own read asks for it' is not true. A flag on the RPC that only the Flows page sends would fix it.",
+   "by": "ao-shiftlead-review-td-3178",
+   "to": "protected-read",
+   "head": "538968c86de92556b1d2c5f6b33d6bdf1480bcc2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3178",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T20:44:27Z",
+    "ended": "2026-12-12T20:46:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 781848,
+      "cache_write": 109113,
+      "input": 18,
+      "output": 10392,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6968
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T20:46:24Z"
   }
  ],
  "intent": null,
