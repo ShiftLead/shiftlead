@@ -1,0 +1,28 @@
+{
+ "id": "pr-5984",
+ "kind": "fix",
+ "seat": "unheld-pull-requests",
+ "object": "5984",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": "fact-check",
+ "holder": null,
+ "branch": "audit-fix/ao-grind/docs-audit/20261212T212151Z",
+ "pr": 5984,
+ "entered_at": "2026-12-12T21:31:42Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null,
+ "audit": "audit:ao-grind/docs-audit",
+ "paths": [
+  "docs/design/**",
+  "docs/glossary.md",
+  "README.md"
+ ],
+ "opened_at": "2026-12-12T21:31:42Z"
+}
