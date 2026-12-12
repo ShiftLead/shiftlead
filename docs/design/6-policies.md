@@ -71,10 +71,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
   will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it;
   a person's New session form offers no tick for it on a session of their own (not built). From a person it says
   *someone chose to keep this session running*, which is the whole of what the rules act on. **On a session the home
-  made for a stage, an audit or a job it asks for no restart**: none of rules 1 to 5 acts on one (§4.9e *What
-  decides which shape runs*), and the mark there keeps the session's
-  launch record, which a move down its login list replays (§4.9e *A session moves down the list*), and says the
-  session is no person's own (`by_person`, §4.10). **It is cleared by
+  made for a stage, an audit or a job it asks the tick for no restart**: the tick neither restarts nor nudges one
+  under rules 1 to 5 (§4.9e *What decides which shape runs*). The mark does three other things there. **It gets the session's
+  permission prompt a seat to answer it**: a pending prompt fills the director, or the repo's prompts seat where the
+  org has no director, only where its session is `supervised` and `unattended` (rule 3; §4.9b *The director seat*,
+  §4.9d *How each one runs*). It keeps the session's launch record, which a move down its login list replays (§4.9e
+  *A session moves down the list*) and so does a person's **Restart**, which such a session still takes as any
+  supervised one that is no seat does (rule 2 *A person's restart*). And it says the session is no person's own
+  (`by_person`, §4.10). **It is cleared by
   nothing but Forget**: it is inert while the session is interactive (below) and live again when a
   person hands it back, and every Resume carries it as it carries `controllers` — the one-press
   Resume starts an attended session, where it is inert until a person flips the mode; *Resume with
