@@ -498,6 +498,7 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .sc .r1 .pill, .sc .r1 .unseenmark, .sc .r1 .mine, .sc .r2 .age, .sc .r3 .flag, .sc .r2 .flag { flex-shrink: 0; }
 .sc .r1 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc .r1 .tool-title { flex: 1 1 0; } .sc .r1 .tool-title + .grow { display: none; }  /* the title is the row's spare room */
+.sc .r1 .tool-title ~ .pill { margin-left: auto; }  /* up to its own cap: past it, the pill is still at the right */
 .sc .badge { white-space: nowrap; }
 .sc .r2 .mode { font-size: var(--t-small); } .sc .r2 .mode.mine { color: var(--fg); font-weight: 600; } .sc .r2 .mode .ricon { vertical-align: -2px; margin-right: 3px; }
 .sc .r3 .under { flex-shrink: 0; }

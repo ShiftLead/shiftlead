@@ -1766,6 +1766,8 @@ def test_a_long_name_is_cut_and_never_the_state_beside_it(tmp_path, monkeypatch)
     (fixed,) = [ln for ln in css.splitlines() if ln.startswith(".sc .r1 .pill,") and "flex-shrink: 0" in ln]
     assert ".sc .r1 .unseenmark" in fixed and ".sc .r1 .mine" in fixed and ".name" not in fixed
     assert ".sc .r1 .tool-title { flex: 1 1 0; }" in css  # the title takes only the room the name leaves
+    # the title has a cap of its own and stands in for the spacer, so the pill is what holds the right edge past it
+    assert ".sc .r1 .tool-title ~ .pill { margin-left: auto; }" in css
 
 
 def test_the_card_and_focus_show_the_tools_own_title_beside_the_name(tmp_path, monkeypatch):
