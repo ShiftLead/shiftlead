@@ -29,6 +29,7 @@ from sessionorc.agent_common import (
     HOME_EDITS,
     HOST_ADDRESSED,
     INTENT_FIELDS,
+    LOGIN_ACTS,
     NODE_ACTS,
     NODE_READS,
     REPORT_EVERY,
@@ -408,6 +409,10 @@ class LinkMixin:
             raise link.LinkError(str(e), {"room": room} if room is not None else None) from None
         except TypeError as e:
             raise link.LinkError(f"bad params: {e}") from None
+        if rpc in LOGIN_ACTS:  # the home holds the new report before it has the reply (§4.2b *The report*, TD-2768)
+            await self._node_report_settled()
+            if rpc == "tools_check":  # the home answers with its own read of that report, and a read may fit no frame
+                result = {}
         sid = rid if rid is not None else (result.get("id") if isinstance(result, dict) else None)
         record = self.sessions.get(str(sid)) if sid else None
         return {

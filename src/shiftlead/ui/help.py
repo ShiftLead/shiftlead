@@ -958,9 +958,9 @@ HELP: tuple[Help, ...] = (
         "Check again",
         "Tools page",
         (
-            "Reads this host's coding tools again: each tool's binary on the PATH, its version and its default home. "
-            "Press it after installing or updating a tool, or signing one in outside ShiftLead. It installs, updates "
-            "and signs in nothing, and reads no other host."
+            "Reads this host's coding tools again, or the node's whose part it heads: each tool's binary on the PATH, "
+            "its version and its default home. Press it after installing or updating a tool, or signing one in outside "
+            "ShiftLead. It installs, updates and signs in nothing, and reads no other host."
         ),
     ),
     Help(
@@ -1100,8 +1100,8 @@ HELP: tuple[Help, ...] = (
         "Tools page",
         (
             "Adds a login of this tool: a name, and a folder that is empty to make a new one beside the tool's own, "
-            "or an existing folder to use. A new folder's tools shell opens for Sign in; the account is named when it"
-            " signs in, or now."
+            "or an existing folder to use. A new folder's tools shell opens for Sign in, but on a node you sign in "
+            "inside it; the account is named when it signs in, or now."
         ),
     ),
     Help(

@@ -54,7 +54,7 @@ from sessionorc.models import (
 from sessionorc.queue import TD_REF, card_entries, lift_ask_target, qid, repo_roots
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
-from shiftlead import cardtext, flow3, layers, repoconfig, teamrun, teams
+from shiftlead import cardtext, feedback, flow3, layers, repoconfig, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead import profiles as profiles_mod
@@ -1341,7 +1341,9 @@ def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None
     return got
 
 
-def node_part(name: str, got: dict[str, Any] | HTTPException) -> dict[str, Any]:
+def node_part(
+    name: str, got: dict[str, Any] | HTTPException, weights: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     """A node's part of the Tools page (design §4.2b *The page's section for a node*, TD-2767), from the home's
     `tools {host}` answer: `{node, why}` alone where there is no report to draw, else `t`, its read as `tools_part`
     makes it, `ago` since it reported and, its link down, `since` when."""
@@ -1357,7 +1359,7 @@ def node_part(name: str, got: dict[str, Any] | HTTPException) -> dict[str, Any]:
     since = setmod._when(link.get("since"))
     return {
         "node": name,
-        "t": tools_part(got, ""),
+        "t": tools_part(got, "", weights),
         "ago": _age(got.get("passed_at"), now) or "0s",
         "down": not link.get("up"),
         "since": usage_clock(since, now) if since else "the home started",
@@ -5906,7 +5908,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if got is not None:
             tools_part(got, str(Path.home()), weights)
             got["read_ago"] = _age(got.get("read_at"), datetime.now(UTC)) or "0s"
-            nodes = [node_part(name, r) for name, r in await node_tools(call)]
+            nodes = [node_part(name, r, weights) for name, r in await node_tools(call)]
             gauges_once([got, *(n["t"] for n in nodes if "t" in n)])
         return templates.TemplateResponse(
             request,
@@ -6013,11 +6015,17 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             delete=b.get("delete") is True,
         )
 
+    def _on_node(body: dict[str, Any]) -> dict[str, Any]:
+        """Where a Tools page press was made in a node's part, the RPC's `host` and the wait its act needs: the node
+        reads its tools again and reports before it answers (§4.2b *A change is sent to the node*, TD-2768)."""
+        host = str(body.get("host") or "")
+        return {"host": host, "_timeout": feedback.WAIT} if host else {}
+
     @app.post("/api/tools/check")
-    async def tools_check():
+    async def tools_check(request: Request):
         """§4.5a *Tools page: Check again* (TD-1973): `tools_check`, the person's own act — this host's tools read
-        again and kept; the page draws it afresh."""
-        return await call("tools_check")
+        again and kept, or in a node's part `{host}`'s (TD-2768); the page draws it afresh."""
+        return await call("tools_check", **_on_node(await body_of(request)))
 
     @app.post("/api/tools/install")
     async def tools_install(request: Request):
@@ -6032,26 +6040,29 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         calling its `ao login` verb (§4.2b *Controls and verbs*) — ✎ `label`, **Name its account** `account`,
         **Edit note** `note`, **Forget this login** `forget`, and **Sign in**, **Sign in again** and **Open a shell
         here** `shell`, whose tools shell the page then opens. A write sends back the login's `version` the page
-        read, so one over a newer entry is refused (*changed since this page read it — reload*)."""
+        read, so one over a newer entry is refused (*changed since this page read it — reload*). From a node's part
+        each but `shell` carries its `host` (TD-2768)."""
         body = await body_of(request)
+        at = _on_node(body)
         login, version = str(body.get("login") or ""), body.get("version") or None
         if verb == "shell":
             return await call("login_shell", login=login)
         if verb == "label":
-            return await call("login_label", login=login, label=body.get("label") or None, version=version)
+            return await call("login_label", login=login, label=body.get("label") or None, version=version, **at)
         if verb == "note":
-            return await call("login_note", login=login, text=body.get("text") or None, version=version)
+            return await call("login_note", login=login, text=body.get("text") or None, version=version, **at)
         if verb == "account":
-            return await call("login_account", login=login, account=str(body.get("account") or ""), version=version)
+            account = str(body.get("account") or "")
+            return await call("login_account", login=login, account=account, version=version, **at)
         if verb == "forget":
-            return await call("login_forget", login=login, version=version)
+            return await call("login_forget", login=login, version=version, **at)
         if verb == "settings":  # one write a key, the first sending the version read (§4.2b *Controls and verbs*)
             changes = body.get("changes") if isinstance(body.get("changes"), dict) else {}
             writes = settings_writes(changes, body.get("billing") or None)
             saved: list[str] = []
             for k, v in writes:
                 try:
-                    await call("login_set", login=login, key=k, value=v, version=None if saved else version)
+                    await call("login_set", login=login, key=k, value=v, version=None if saved else version, **at)
                 except HTTPException as e:
                     if not saved:
                         raise
@@ -6067,14 +6078,16 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         the login as added — or, where its tools shell opened, `billing_error` in the reply, so the page still goes to
         its Focus; the person's own act — a `path` that is the tool's home is used, an empty or missing one made one,
         and with none the adapter suggests the folder from the name; a login whose folder was made has its tools
-        shell opened for Sign in (`shell` in the reply), whose Focus the page then opens."""
+        shell opened for Sign in (`shell` in the reply), whose Focus the page then opens. On a node (`host`, TD-2768)
+        no shell opens."""
         body = await body_of(request)
+        at = _on_node(body)
         params = {k: str(body.get(k) or "").strip() or None for k in ("name", "path", "account")}
-        got = await call("login_add", tool=str(body.get("tool") or ""), **params)
+        got = await call("login_add", tool=str(body.get("tool") or ""), **params, **at)
         billing = str(body.get("billing") or "").strip()
         if billing and isinstance(got, dict) and got.get("login"):  # the person's choice, written as Settings writes it
             try:
-                await call("login_set", login=got["login"], key="billing", value=billing)
+                await call("login_set", login=got["login"], key="billing", value=billing, **at)
             except HTTPException as e:  # the login stands; its billing's refusal is drawn in place, as Settings'
                 words = f"{got['login']} was added, but its billing was not set: {e.detail}"
                 if (got.get("shell") or {}).get("id"):  # its Sign in shell opened: the page shows these, then goes
@@ -6092,6 +6105,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             key=str(body.get("key") or ""),
             label=body.get("label") or None,
             version=body.get("version") or None,
+            **_on_node(body),
         )
 
     def _or_none(got: Any) -> Any:

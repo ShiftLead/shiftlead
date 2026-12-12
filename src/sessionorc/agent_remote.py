@@ -31,9 +31,9 @@ from sessionorc import stuck as stuck_mod
 from sessionorc import usage as usage_mod
 from sessionorc.agent_common import (
     ACT_TIMEOUT,
+    DIGEST_ACTS,
     DIGEST_READS,
     DIGEST_TIMEOUT,
-    DISK_ACTS,
     HOME_EDITS,
     HOST_ADDRESSED,
     INTENT_FIELDS,
@@ -745,7 +745,7 @@ class RemoteMixin:
         # caller, so the node records *person* as who typed and seeds no creator (§4.8, TD-801)
         person = mail.as_person(caller, self._graph())
         who = None if person else self._to_host(caller, host)
-        timeout: float | None = DIGEST_TIMEOUT if method in DISK_ACTS else ACT_TIMEOUT
+        timeout: float | None = DIGEST_TIMEOUT if method in DIGEST_ACTS else ACT_TIMEOUT
         if method == "send" and sent.get("wait"):
             timeout = None if sent.get("timeout") is None else float(sent["timeout"]) + ACT_TIMEOUT
         try:
