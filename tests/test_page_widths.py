@@ -5,7 +5,6 @@ broken on purpose, where the smoke venv (`scripts/smoke.py --setup`) has one."""
 from __future__ import annotations
 
 import importlib.util
-import os
 import re
 import subprocess
 import sys
@@ -237,25 +236,10 @@ def broken():
     srv.server_close()
 
 
-def _browser_python(monkeypatch) -> str:
-    """The smoke venv's interpreter, where it starts a browser; the test is skipped where there is none. The venv and
-    its browser are the machine's, read by their paths, with the test's own `HOME` for what the browser writes."""
-    home = Path(os.environ["SHIFTLEAD_TEST_REAL_HOME"])
-    py = home / ".local" / "share" / "shiftlead-smoke" / "bin" / "python"
-    if not py.exists():
-        pytest.skip("no smoke venv: scripts/smoke.py --setup")
-    if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
-        monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(home / ".cache" / "ms-playwright"))
-    code = "from playwright.sync_api import sync_playwright as s\nwith s() as p: p.chromium.launch().close()"
-    if subprocess.run([str(py), "-c", code], capture_output=True, timeout=60).returncode:
-        pytest.skip("the smoke venv starts no browser here")
-    return str(py)
-
-
 @pytest.mark.integration
-def test_pages_broken_on_purpose_are_found_in_a_real_browser(broken, tmp_path, monkeypatch):
+def test_pages_broken_on_purpose_are_found_in_a_real_browser(broken, tmp_path, monkeypatch, browser_python):
     url, asked = broken
-    python = _browser_python(monkeypatch)
+    python = browser_python
     monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(tmp_path))
     pages = [a for p in BROKEN for a in ("--page", p)]
     p = subprocess.run([python, str(SCRIPT), url, *pages], capture_output=True, text=True, timeout=240)

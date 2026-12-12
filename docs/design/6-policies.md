@@ -2906,6 +2906,11 @@ is agent code and needs no grant; a session doing the same work does.
     - It loads the Sessions page (`/`), the Inbox (`/inbox`), the Queue (`/queue`), the Repo
       (`/repo/shiftlead`) and Settings (`/settings`). **It loads no Focus**: opening one is the
       person's *seen* (§4.2), and its attach sizes the pane (§4.6). Both are the person's acts.
+    - **It never tells the home that the person is looking** (TD-3183): a page open in a headless browser reads as visible,
+      and would say so on its event stream and its count read, so whatever fell due in the next two minutes would be told to
+      nobody (§4.10 *Looking*). The browser half, the reading before the install's too, makes each page's document read as hidden
+      before the page's own scripts run. The stream still opens and the browser's cache still works, so a load is what it
+      was, and its times stay comparable with the budgets and with the reading before the install.
     - **It tells of a page wider than its window** (TD-2895, built by TD-3170): once the browser half has loaded a
       page for the second time it sets the window to 1440, 1101, 820, 721, 390 and 360 px wide in turn (§4.5 *Widths*: each shape at a common width and at its
       narrowest), and where the document is wider than the window at any of them says so on its last line, one line a page,
