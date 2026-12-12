@@ -191,6 +191,20 @@ def test_the_account_keeps_the_last_hour_alone():
     assert v["late"] == {"n": 1, "total": 1.5, "longest": 1.5}
 
 
+def test_a_sections_longest_is_its_longest_never_its_latest():
+    now = [0.0]
+    s = stall.Spent(clock=lambda: now[0])
+    s.add("tick", 3.0)
+    s.add("tick", 1.0)  # in the same bucket, the longer first
+    assert len(s._buckets) == 1
+    assert s.view()["sections"]["tick"]["longest"] == 3.0
+    now[0] += stall.BUCKET
+    s.add("tick", 2.0)  # in the next bucket, shorter again
+    assert len(s._buckets) == 2
+    tick = s.view()["sections"]["tick"]
+    assert (tick["n"], tick["busy"], tick["longest"]) == (3, 6.0, 3.0)
+
+
 def test_the_words():
     view = {
         "window": 3600,
