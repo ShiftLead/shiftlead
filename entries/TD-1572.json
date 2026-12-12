@@ -2,17 +2,18 @@
  "id": "TD-1572",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-1572",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-1572-design",
  "pr": 5933,
- "entered_at": "2026-12-12T07:31:56Z",
+ "entered_at": "2026-12-12T07:36:15Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "37eab82371b43f4e2578d0bc0546cae9874a15cd",
+   "head": "3f224dd4e83c20107dca0906fa4c83611bc8d0f3",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T07:31:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 3f224dd4e. The second read's 3 findings are answered, each with a matching Done-when in TD-3152; no blocking finding. 1 non-blocking: the PR body still says the clock is read and never stored and counts a closed question about the PR. The design at head keeps a stuck_open entry for the end of a wait on the person (Left to the person), which replaces the closed question's closed_at, and it adds the decision gate and board-item exclusions the body does not name. Correct the body before the merge if the squash message takes it.",
+   "by": "ao-shiftlead-first-read-td-1572",
+   "to": "second-read",
+   "head": "3f224dd4e83c20107dca0906fa4c83611bc8d0f3",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-1572",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T07:34:28Z",
+    "ended": "2026-12-12T07:36:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 708522,
+      "cache_write": 94449,
+      "input": 18,
+      "output": 5593,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5755
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 62,
+      "output": 40401,
+      "cache_read": 3803221,
+      "cache_write": 331803,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.492
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T07:36:15Z"
   }
  ],
  "intent": null,
