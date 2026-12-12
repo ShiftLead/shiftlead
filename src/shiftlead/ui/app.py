@@ -253,7 +253,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     usage_accounts,  # noqa: F401
     usage_age,  # noqa: F401
     usage_chip,  # noqa: F401
-    usage_clock,  # noqa: F401
+    usage_clock,
     usage_read,  # noqa: F401
     vscode_url,  # noqa: F401
     who_note,
@@ -1254,7 +1254,9 @@ def _brief_row(b: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _shown_folder(folder: str, home: str) -> str:
-    """A folder as the Tools page draws it, `~` for the person's home."""
+    """A folder as the Tools page draws it, `~` for the person's home; with no `home`, a node's, as it is."""
+    if not home:
+        return folder
     if folder == home:
         return "~"
     return "~" + folder[len(home) :] if folder.startswith(home + "/") else folder
@@ -1313,6 +1315,83 @@ def login_tree(card: dict[str, Any], home: str, weights: Mapping[str, Any] | Non
         "unsigned": [lg for lg in rest if lg.get("state") != "name_account"],
         "naming": [lg for lg in rest if lg.get("state") == "name_account"],
     }
+
+
+def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """One host's `tools` read as its part of the Tools page draws it (design §4.2b *The page*): each card's short
+    version and found rows, and on a switched host its login tree with each account's gauges. `home` is the person's on
+    the home's host, whose folders are drawn from `~`; a node's are drawn whole."""
+    from sessionorc import tools as tools_mod
+
+    for c in [*got.get("tools", []), *got.get("not_ready", [])]:
+        c["short"] = tools_mod.short_version(c.get("version"))
+        for f in c.get("found", []):
+            f["shown"] = _shown_folder(str(f.get("folder") or ""), home)
+            # Add offers the reading where it can be taken: a found row is the tool's default home, which a
+            # metered login may not use (§4.2a), so a metered reading is not chosen
+            f["offer"] = f.get("billing") if f.get("billing") != "metered" else None
+        if got.get("switched"):
+            c["tree"] = login_tree(c, home, weights)
+            for acct in c["tree"]["accounts"]:  # its gauges as the read fills them (§4.2b *The gauge*)
+                acct["gauge"] = setmod.gauge_view(acct.get("gauges"), acct.get("billing"))
+                acct["gauge"]["each"] = ", ".join(
+                    f"{lg.get('name')} {(lg.get('settings') or {}).get('billing') or 'not set'}"
+                    for lg in acct["logins"]
+                )
+    return got
+
+
+def node_part(name: str, got: dict[str, Any] | HTTPException) -> dict[str, Any]:
+    """A node's part of the Tools page (design §4.2b *The page's section for a node*, TD-2767), from the home's
+    `tools {host}` answer: `{node, why}` alone where there is no report to draw, else `t`, its read as `tools_part`
+    makes it, `ago` since it reported and, its link down, `since` when."""
+    from sessionorc import tools as tools_mod
+
+    if isinstance(got, HTTPException):
+        return {"node": name, "why": f"{name}: its logins could not be read: {got.detail}"}
+    if why := tools_mod.unreported(got):
+        never = got.get("reported") is False and got.get("switched") is not False
+        more = ": its link is down, or its host agent predates the report" if never else ""
+        return {"node": name, "why": why + more}
+    link, now = got.get("link") or {}, datetime.now(UTC)
+    since = setmod._when(link.get("since"))
+    return {
+        "node": name,
+        "t": tools_part(got, ""),
+        "ago": _age(got.get("passed_at"), now) or "0s",
+        "down": not link.get("up"),
+        "since": usage_clock(since, now) if since else "the home started",
+        "link_why": link.get("why") or "",
+    }
+
+
+def gauges_once(parts: list[dict[str, Any]]) -> None:
+    """An account's gauge and keep back are drawn once, in the first part that draws the account — `parts` as the page
+    orders them, the home's first — and every later part's card names that host instead (§4.2b)."""
+    drawn: dict[str, str] = {}
+    for t in parts:
+        for c in t.get("tools") or []:
+            for acct in (c.get("tree") or {}).get("accounts") or []:
+                under = drawn.setdefault(str(acct.get("key")), str(t.get("host")))
+                if under != str(t.get("host")):
+                    acct["gauge_under"] = under
+
+
+async def node_tools(call: Any) -> list[tuple[str, dict[str, Any] | HTTPException]]:
+    """The home's `tools {host}` read of each node of its `hosts.yml`, by name (§4.2b *A node's logins*); none at a
+    node, whose page is its own host's. A read that is refused is handed back in its node's place."""
+    if await asyncio.to_thread(hosts.is_node):
+        return []
+
+    async def one(name: str) -> dict[str, Any] | HTTPException:
+        try:
+            return await call("tools", host=name)
+        except HTTPException as e:
+            return e
+
+    here = host_name()
+    names = sorted((n for n in await asyncio.to_thread(hosts.nodes) if n != here), key=str.casefold)
+    return list(zip(names, await asyncio.gather(*(one(n) for n in names)), strict=True))
 
 
 def _setting_text(v: Any) -> str:
@@ -5805,9 +5884,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """design §4.2b *The page*, §4.5 screen 14 **Tools** (TD-1953, built by TD-1973): the coding tools on the home's
         host, from the host agent's kept `tools` read — a card per supported tool found, its version and found rows,
         then *Not ready to run here*. Before the switch-over no accounts or logins are drawn; on a switched host each
-        card draws its accounts and logins as a tree (`login_tree`, TD-1974)."""
-        from sessionorc import tools as tools_mod
-
+        card draws its accounts and logins as a tree (`login_tree`, TD-1974). After the home's, a part per node of its
+        `hosts.yml`, from the node's last report (`node_part`, TD-2767)."""
         agent_down, got, why = False, None, ""
         try:
             got = await call("tools")
@@ -5824,29 +5902,18 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             weights = (read.get("spend") or {}).get("weights") or {}
             # *trust a reading for* in the head (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*)
             max_age = str((read.get("usage") or {}).get("max_age") or "") if read else None
+        nodes: list[dict[str, Any]] = []
         if got is not None:
-            home = str(Path.home())
-            for c in [*got.get("tools", []), *got.get("not_ready", [])]:
-                c["short"] = tools_mod.short_version(c.get("version"))
-                for f in c.get("found", []):
-                    f["shown"] = _shown_folder(str(f.get("folder") or ""), home)
-                    # Add offers the reading where it can be taken: a found row is the tool's default home, which a
-                    # metered login may not use (§4.2a), so a metered reading is not chosen
-                    f["offer"] = f.get("billing") if f.get("billing") != "metered" else None
-                if got.get("switched"):
-                    c["tree"] = login_tree(c, home, weights)
-                    for acct in c["tree"]["accounts"]:  # its gauges as the read fills them (§4.2b *The gauge*)
-                        acct["gauge"] = setmod.gauge_view(acct.get("gauges"), acct.get("billing"))
-                        acct["gauge"]["each"] = ", ".join(
-                            f"{lg.get('name')} {(lg.get('settings') or {}).get('billing') or 'not set'}"
-                            for lg in acct["logins"]
-                        )
+            tools_part(got, str(Path.home()), weights)
             got["read_ago"] = _age(got.get("read_at"), datetime.now(UTC)) or "0s"
+            nodes = [node_part(name, r) for name, r in await node_tools(call)]
+            gauges_once([got, *(n["t"] for n in nodes if "t" in n)])
         return templates.TemplateResponse(
             request,
             "tools.html",
             {
                 "t": got,
+                "nodes": nodes,
                 "max_age": max_age,
                 "why": why,
                 "agent_down": agent_down,
@@ -6305,7 +6372,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             k: None if isinstance(r, HTTPException) else r
             for k, r in (("usage", first[1]), ("gate", first[5]), ("host", first[2]))
         }
-        home_keys = setmod.tools_accounts(None if isinstance(first[6], HTTPException) else first[6])
+        own = None if isinstance(first[6], HTTPException) else first[6]
+        # each node's report, whose accounts are the Tools page's too while it is held (§4.2b *A node's logins*)
+        of_nodes = [r for _, r in await node_tools(call)] if setmod.tools_accounts(own) is not None else []
+        home_keys = setmod.tools_accounts(own, of_nodes)
         org, local = local_files["org"], local_files["local"]
         notes: list[str] = [why] if why else []
         notes += profile_notes + local_files["notes"]
@@ -6317,7 +6387,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "settings.html",
             {
                 "usage_cards": [
-                    c
+                    c | {"under": setmod.drawn_under((got.get("usage_accounts") or {}).get(c["account"]), of_nodes)}
                     for c in setmod.usage_cards(profiles, got.get("usage_accounts"), usage)
                     if home_keys is None or c["account"] not in home_keys  # on the Tools page (§4.2b *The gauge*)
                 ],

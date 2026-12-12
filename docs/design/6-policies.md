@@ -3432,8 +3432,10 @@ teams:
     gate's pass, the projection notes, `_profile_over` (every restart, fill and wake that asks whether a
     profile is over its line) and the usage-only check ask; the spend readers of amounts (the metered
     reading's `pct` and the spend mark); and the `gate` RPC, whose reply is **`{accounts: {<key>:
-    {profiles, billing, reserves | amounts, windows}}}`**, an account for each key under `usage_gate:`,
-    each account the adapters' profiles name and each a node has reported under — one with no reading
+    {profiles, billing, reserves | amounts, windows, nodes}}}`** (`nodes`, where nodes have reported under the key, their
+    names), an account for each key under `usage_gate:`,
+    each account the adapters' profiles name and each a node has reported under, by a session's usage or spend
+    call or in the report of its logins the home holds (§4.2b *A node's logins*) — one with no reading
     yet carries `windows: []`, so its card can take a first reserve, and an orphan key no profile names
     is listed with `profiles: []`, so it can be cleared. The unnamed default profile, `""`, which a record
     here runs under when it names none, is listed on the account it resolves to, since a reading and a
@@ -3445,8 +3447,9 @@ teams:
     doctor`'s profiles check and on its Settings card, `set_settings` refuses a reserve on it naming the
     profiles and their billing, and until the file is fixed its entry is read only by the profiles whose
     billing fits the entry's unit. An account no home profile names takes its billing, prices and
-    labels from the node calls made under its key; with none and no profile, a set is refused naming
-    the account as one this home has not seen.
+    labels from the node calls made under its key, and, with none, its billing and prices from the node's report of its
+    logins the home holds (§4.2b *A node's logins*); with no call, no report and no profile, a set is refused naming
+    the account as one this home has not seen, but for a clear of a reserve the file holds.
   - **A team's reserve priority stays the team's** (below): the one way to make some sessions on an
     account stop sooner — the team's own, never a session on a built-in set's list (*designed, not built*, TD-2624).
   - **The migration** — the host agent's second write of `settings.yml` outside `set_settings` (§5),

@@ -10,20 +10,24 @@
    the gauges are TD-1975's). Drawn from the host agent's kept
    `tools` read; **Check again** posts `/api/tools/check` (`tools_check`), **Install** `/api/tools/install`
    (`tools_install`), which opens the install shell's Focus. A login's and an account's controls (TD-1974) post
-   `/api/tools/login/<verb>` and `/api/tools/account/label`, each its `ao login` / `ao account` verb. #}
+   `/api/tools/login/<verb>` and `/api/tools/account/label`, each its `ao login` / `ao account` verb. Under the home's, a
+   part per node of `hosts.yml` from its last report (`nodes`, TD-2767). #}
 {#- a login's row (§4.5 screen 16 *Tools*, TD-2900): four columns, the same on every card — label ✎ and name | folder,
     its pin beside it, then the team list, the note in italics, the mismatch mark and each warning on lines under it |
-    state | actions — with its Settings form, an inset panel, under the row -#}
-{% macro login_row(c, lg) %}
+    state | actions — with its Settings form, an inset panel, under the row. `node`: a node's login (§4.2b *A node's
+    logins*, TD-2767), drawn with no control: its changes are TD-2768's, and a sign-in is made inside the node -#}
+{% macro login_row(c, lg, node="") %}
       <div class="toollogin" data-login="{{ c.adapter }}:{{ lg.name }}" data-version="{{ lg.version or '' }}" data-label="{{ lg.label or '' }}" data-note="{{ lg.note or '' }}" data-ended="{{ lg.ended_records or 0 }}">
-        <div class="tlname"><span class="mono toolloginname">{{ lg.label or lg.name }}</span><button class="btn sm link toolpen" type="button" data-tool-act="label" title="{{ help_title('tools-label') }}" aria-label="label {{ lg.name }}">✎</button>
+        <div class="tlname"><span class="mono toolloginname">{{ lg.label or lg.name }}</span>{% if not node %}<button class="btn sm link toolpen" type="button" data-tool-act="label" title="{{ help_title('tools-label') }}" aria-label="label {{ lg.name }}">✎</button>{% endif %}
           {%- if lg.label %}<div class="mono note">{{ lg.name }}</div>{% endif %}</div>
         <div class="tlwhere"><div><span class="mono note toolfolder">{{ lg.shown }}</span>{% if lg.pin %} <span class="note toolpin"><i>pinned: {{ lg.pin }}</i></span>{% endif %}</div>
-          {%- if lg.lists %}<div class="note toollists">{% if lg.lists.teams or lg.lists.sets %}in {% for x in lg.lists.teams %}<a href="/teams/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.sets %}, {% endif %}{% endfor %}{% for x in lg.lists.sets %}built-in set <a href="/builtins/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}in no team's list{% endif %}</div>{% endif %}
+          {%- if lg.lists %}<div class="note toollists">{% if lg.lists.teams or lg.lists.sets or lg.lists.director %}in {% for x in lg.lists.teams %}<a href="/teams/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.sets or lg.lists.director %}, {% endif %}{% endfor %}{% for x in lg.lists.sets %}built-in set <a href="/builtins/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.director %}, {% endif %}{% endfor %}{% if lg.lists.director %}the director's list{% endif %}{% else %}in no team's list{% endif %}</div>{% endif %}
           {%- if lg.note %}<div class="note toolnote"><i>{{ lg.note }}</i></div>{% endif %}
           {%- if lg.mismatch %}<div class="note toolwarn"><span class="toolmark" aria-hidden="true">⚠</span> these logins read different accounts: this one launches nothing until they agree</div>{% endif %}
-          {%- for w in lg.warned %}<div class="note toolwarn">{{ w }}</div>{% endfor %}</div>
+          {%- for w in lg.warned %}<div class="note toolwarn">{{ w }}</div>{% endfor %}
+          {%- if node and lg.state in ('not_signed_in', 'sign_in_again') %}<div class="note toolinside">sign in inside <span class="mono">{{ node }}</span>: <span class="mono">ao login shell {{ lg.name }}</span></div>{% endif %}</div>
         <div class="tlstate"><span class="toolstate state-{{ lg.state }}">{{ lg.said }}</span></div>
+        {%- if not node %}
         <div class="tlacts">
         {%- if lg.state == 'not_signed_in' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in</button>
         {%- elif lg.state == 'sign_in_again' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in again</button>{% endif %}
@@ -48,11 +52,11 @@
           <label>unattended_args <input class="mono" name="unattended_args" value="{{ lg.form.unattended_args }}" data-was="{{ lg.form.unattended_args }}" placeholder='["--flag"]'></label>
           </div>
           <div class="row gap"><button class="btn sm primary" type="submit">Save</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button></div>
-        </form></div>
+        </form>{% endif %}</div>
 {% endmacro %}
 {#- why a tool is not ready to run here (§4.5a *Tools page*), said once under the list's head when its rows share it -#}
-{% macro nr_reason(c) -%}
-{%- if c.supported %}Not installed on this host.{% elif c.installed %}ShiftLead has no adapter for it yet, so no seat can run on it.{% else %}No adapter yet. Its install appears here once there is one.{% endif -%}
+{% macro nr_reason(c, node="") -%}
+{%- if c.supported and node %}Not installed.{% if c.install_command %} Install inside <span class="mono">{{ node }}</span>: <span class="mono">ao tools install {{ c.adapter }}</span>, then Check again.{% endif %}{% elif c.supported %}Not installed on this host.{% elif c.installed %}ShiftLead has no adapter for it yet, so no seat can run on it.{% else %}No adapter yet. Its install appears here once there is one.{% endif -%}
 {%- endmacro %}
 {#- an account's gauges (§4.2b *The gauge*, §4.5a *Tools page: an account*; TD-1975): one per window, the use from
     the left, the reserve a hatched bay from the right, and under each the keep-back field `ao gate` takes -#}
@@ -86,6 +90,76 @@
   {%- endif %}
 </div>
 {%- endmacro %}
+{#- one host's part of the page (§4.2b *The page*): a section per tool found, then *Not ready to run here*. `node`:
+    a node's name, its part drawn from its report with no Sign in, Install or other control but keep back -#}
+{% macro tool_sections(t, node="") %}
+  {% for c in t.tools %}
+  <section class="toolsec" data-adapter="{{ c.adapter }}">
+    <div class="toolhead"><span class="h2 toolname">{{ c.label }}</span><span class="mono note toolver" title="{{ c.version or '' }} · {{ c.binary }}">{{ c.short or "version not read" }}</span>
+      {%- if c.tree and not node %}<span class="grow"></span><button class="btn sm link tooladd" type="button" title="{{ help_title('tools-add-login') }}" aria-expanded="false">+ Add login</button>{% endif %}</div>
+    {% if c.tree %}
+    {% if not node %}
+    <form class="tooladdform toolpanel" data-tool="{{ c.adapter }}" hidden>
+      <div class="toolpaneltitle">Add a {{ c.label }} login</div>
+      <div class="toolfields">
+        <label>name <input class="mono" name="name" placeholder="e.g. {{ c.adapter }}-work"></label>
+        <label>account <input class="mono" name="account" placeholder="optional: its account's name"></label>
+        <label>billing <select name="billing" title="the person's: a found folder's Add chooses what the tool's record reads, which you may change"><option value="">not set</option>{% for b in ("subscription", "metered") %}<option>{{ b }}</option>{% endfor %}</select></label>
+        <label class="wide">folder <input class="mono" name="path" placeholder="empty: a new folder beside the tool's own" title="Use an existing folder: a {{ c.label }} home, or an empty or missing folder to make one"></label>
+      </div>
+      <div class="row gap"><button class="btn sm primary" type="submit">Add login</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button></div>
+    </form>
+    {% endif %}
+    {% for a in c.tree.accounts %}
+    <div class="toolbox">
+      <div class="toolacct hasgauge" data-account="{{ a.key }}" data-version="{{ a.version or '' }}" data-label="{{ a.label or '' }}"><div><span class="toolacctname">{{ a.label or a.name }}</span>{% if not node %}<button class="btn sm link toolpen" type="button" data-tool-act="label" title="{{ help_title('tools-label') }}" aria-label="label {{ a.name }}">✎</button>{% endif %}{% if a.label %} <span class="mono note">{{ a.name }}</span>{% endif %}
+        <div class="note">{{ a.plan or "plan not recorded by the tool" }}{% if a.billing %} · {{ a.billing }}{% endif %}</div>
+        {% if a.models and a.models.families %}<div class="mono toolfams">{{ a.models.families | join(" · ") }}</div>{% endif %}</div>
+        {% if a.gauge_under %}<div class="note toolunder">its gauge is under <span class="mono">{{ a.gauge_under }}</span></div>{% else %}{{ gauges(a) }}{% endif %}</div>
+      {% for lg in a.logins %}{{ login_row(c, lg, node) }}{% endfor %}
+    </div>
+    {% endfor %}
+    {% if c.tree.unsigned %}
+    <div class="toolbox toolunsigned">
+      <div class="toolacct"><span class="toolacctname">Not signed in</span> <span class="note">a folder joins its account once signed in</span></div>
+      {% for lg in c.tree.unsigned %}{{ login_row(c, lg, node) }}{% endfor %}
+    </div>
+    {% endif %}
+    {% if c.tree.naming %}
+    <div class="toolbox toolunsigned">
+      <div class="toolacct"><span class="toolacctname">Signed in, account not named</span> <span class="note">a login launches nothing until its account is named</span></div>
+      {% for lg in c.tree.naming %}{{ login_row(c, lg, node) }}{% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+    {% for f in c.found %}
+    <div class="toolfound note"><span class="mono">{{ f.shown }}</span>
+      {%- if f.own_home %} <span>the tool's own home: ShiftLead launches {{ c.label }} into a folder of its own</span>
+      {%- else %} <span>found here, signed in</span>{% if c.tree and not node %} <button class="btn sm link tooladdfound" type="button" data-tool="{{ c.adapter }}" data-path="{{ f.folder }}" data-billing="{{ f.offer or '' }}" title="{{ help_title('tools-add-found') }}">Add</button>{% endif %}{% endif %}</div>
+    {% else %}
+    <div class="toolfound note">no signed-in folder found at the tool's default home</div>
+    {% endfor %}
+  </section>
+  {% else %}
+  <div class="note">No coding tool ShiftLead has an adapter for is found on {{ node or 'this host' }}.</div>
+  {% endfor %}
+  {% if t.not_ready %}
+  {%- set ns = namespace(rs=[]) %}{% for c in t.not_ready %}{% set ns.rs = ns.rs + [nr_reason(c, node) | string] %}{% endfor %}
+  {%- set shared = ns.rs[0] if ns.rs | length > 1 and ns.rs | unique | list | length == 1 else "" %}
+  <section class="toolsec toolsnotready">
+    <div class="toolhead"><span class="h2 toolname">Not ready to run here</span></div>
+    {% if shared %}<div class="note toolnrwhy">{{ shared }}</div>{% endif %}
+    <div class="toolnrlist">
+    {% for c in t.not_ready %}
+    <div class="toolnr" data-adapter="{{ c.adapter }}"><div class="tlname toolnrname">{{ c.label }}</div>
+      <div class="tlwhere mono toolnrver">{% if c.installed %}{{ c.short or "version not read" }} installed{% else %}not installed{% endif %}</div>
+      <div class="tlstate note">{% if not shared %}{{ ns.rs[loop.index0] }}{% endif %}</div>
+      <div class="tlacts">{% if c.supported and c.install_command and not node %}<button class="btn sm toolinstall" type="button" data-tool="{{ c.adapter }}" title="{{ help_title('tools-install') }}"{% if agent_down %} disabled{% endif %}>Install</button>{% endif %}</div></div>
+    {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+{% endmacro %}
 {% block body %}
 {% set rail_on = "Tools" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage toolspage" id="toolspage">
@@ -106,70 +180,20 @@
   {% if why %}<div class="note warn">{{ why }}</div>{% endif %}
   <div class="note toolssaid" id="toolssaid" hidden></div>
   {% if t %}
-  {% for c in t.tools %}
-  <section class="toolsec" data-adapter="{{ c.adapter }}">
-    <div class="toolhead"><span class="h2 toolname">{{ c.label }}</span><span class="mono note toolver" title="{{ c.version or '' }} · {{ c.binary }}">{{ c.short or "version not read" }}</span>
-      {%- if c.tree %}<span class="grow"></span><button class="btn sm link tooladd" type="button" title="{{ help_title('tools-add-login') }}" aria-expanded="false">+ Add login</button>{% endif %}</div>
-    {% if c.tree %}
-    <form class="tooladdform toolpanel" data-tool="{{ c.adapter }}" hidden>
-      <div class="toolpaneltitle">Add a {{ c.label }} login</div>
-      <div class="toolfields">
-        <label>name <input class="mono" name="name" placeholder="e.g. {{ c.adapter }}-work"></label>
-        <label>account <input class="mono" name="account" placeholder="optional: its account's name"></label>
-        <label>billing <select name="billing" title="the person's: a found folder's Add chooses what the tool's record reads, which you may change"><option value="">not set</option>{% for b in ("subscription", "metered") %}<option>{{ b }}</option>{% endfor %}</select></label>
-        <label class="wide">folder <input class="mono" name="path" placeholder="empty: a new folder beside the tool's own" title="Use an existing folder: a {{ c.label }} home, or an empty or missing folder to make one"></label>
-      </div>
-      <div class="row gap"><button class="btn sm primary" type="submit">Add login</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button></div>
-    </form>
-    {% for a in c.tree.accounts %}
-    <div class="toolbox">
-      <div class="toolacct hasgauge" data-account="{{ a.key }}" data-version="{{ a.version or '' }}" data-label="{{ a.label or '' }}"><div><span class="toolacctname">{{ a.label or a.name }}</span><button class="btn sm link toolpen" type="button" data-tool-act="label" title="{{ help_title('tools-label') }}" aria-label="label {{ a.name }}">✎</button>{% if a.label %} <span class="mono note">{{ a.name }}</span>{% endif %}
-        <div class="note">{{ a.plan or "plan not recorded by the tool" }}{% if a.billing %} · {{ a.billing }}{% endif %}</div>
-        {% if a.models and a.models.families %}<div class="mono toolfams">{{ a.models.families | join(" · ") }}</div>{% endif %}</div>
-        {{ gauges(a) }}</div>
-      {% for lg in a.logins %}{{ login_row(c, lg) }}{% endfor %}
-    </div>
-    {% endfor %}
-    {% if c.tree.unsigned %}
-    <div class="toolbox toolunsigned">
-      <div class="toolacct"><span class="toolacctname">Not signed in</span> <span class="note">a folder joins its account once signed in</span></div>
-      {% for lg in c.tree.unsigned %}{{ login_row(c, lg) }}{% endfor %}
-    </div>
-    {% endif %}
-    {% if c.tree.naming %}
-    <div class="toolbox toolunsigned">
-      <div class="toolacct"><span class="toolacctname">Signed in, account not named</span> <span class="note">a login launches nothing until its account is named</span></div>
-      {% for lg in c.tree.naming %}{{ login_row(c, lg) }}{% endfor %}
-    </div>
-    {% endif %}
-    {% endif %}
-    {% for f in c.found %}
-    <div class="toolfound note"><span class="mono">{{ f.shown }}</span>
-      {%- if f.own_home %} <span>the tool's own home: ShiftLead launches {{ c.label }} into a folder of its own</span>
-      {%- else %} <span>found here, signed in</span>{% if c.tree %} <button class="btn sm link tooladdfound" type="button" data-tool="{{ c.adapter }}" data-path="{{ f.folder }}" data-billing="{{ f.offer or '' }}" title="{{ help_title('tools-add-found') }}">Add</button>{% endif %}{% endif %}</div>
-    {% else %}
-    <div class="toolfound note">no signed-in folder found at the tool's default home</div>
-    {% endfor %}
+  {{ tool_sections(t) }}
+  {% for n in nodes %}
+  {#- a node's part (§4.2b *The page's section for a node*, §4.5a *Tools page: a node's part*; TD-2767) -#}
+  <section class="toolsnode" data-node="{{ n.node }}" aria-label="Tools on {{ n.node }}">
+  {%- if n.why %}
+    <div class="note toolsnodewhy">{{ n.why }}</div>
+  {%- else %}
+    <header class="toolsnodehead"><h2 class="toolsnodename">Tools on <span class="mono">{{ n.node }}</span></h2>
+      <span class="note toolsreported" title="{{ n.t.passed_at }}">reported {{ n.ago }} ago</span>
+      {%- if n.down %}<span class="note toolwarn" title="{{ n.link_why }}">unreachable since {{ n.since }} — as last reported</span>{% endif %}</header>
+    {{ tool_sections(n.t, n.node) }}
+  {%- endif %}
   </section>
-  {% else %}
-  <div class="note">No coding tool ShiftLead has an adapter for is found on this host.</div>
   {% endfor %}
-  {% if t.not_ready %}
-  {%- set ns = namespace(rs=[]) %}{% for c in t.not_ready %}{% set ns.rs = ns.rs + [nr_reason(c) | string] %}{% endfor %}
-  {%- set shared = ns.rs[0] if ns.rs | length > 1 and ns.rs | unique | list | length == 1 else "" %}
-  <section class="toolsec toolsnotready">
-    <div class="toolhead"><span class="h2 toolname">Not ready to run here</span></div>
-    {% if shared %}<div class="note toolnrwhy">{{ shared }}</div>{% endif %}
-    <div class="toolnrlist">
-    {% for c in t.not_ready %}
-    <div class="toolnr" data-adapter="{{ c.adapter }}"><div class="tlname toolnrname">{{ c.label }}</div>
-      <div class="tlwhere mono toolnrver">{% if c.installed %}{{ c.short or "version not read" }} installed{% else %}not installed{% endif %}</div>
-      <div class="tlstate note">{% if not shared %}{{ ns.rs[loop.index0] }}{% endif %}</div>
-      <div class="tlacts">{% if c.supported and c.install_command %}<button class="btn sm toolinstall" type="button" data-tool="{{ c.adapter }}" title="{{ help_title('tools-install') }}"{% if agent_down %} disabled{% endif %}>Install</button>{% endif %}</div></div>
-    {% endfor %}
-    </div>
-  </section>
-  {% endif %}
   {% endif %}
 </div>
 </div>

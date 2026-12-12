@@ -890,6 +890,7 @@ class RemoteMixin:
                     "why": "linked",
                     "switched": bool(params.get("switched")),
                 }
+                self._node_tools_hello(host, bool(params.get("switched")))
                 self._note_build(host, str(params.get("build") or ""))
                 said_hello = True
                 log.info("link from %s: up", host)
@@ -910,6 +911,7 @@ class RemoteMixin:
                 if method == "snapshot":
                     self._intent_sent[host] = {}  # the intent goes out whole once, then as it changes
                     self._mark_links_whole(host)  # the link's first builds them all (TD-2603)
+                    self._node_tools_timer(host, mux)  # its report is due within two passes (§4.2b *The report*)
                     # and the settings once per dial (§4.4a *Settings, replicated*, TD-147), after the
                     # reply: nothing is pushed to a link before its snapshot is taken
                     task = asyncio.ensure_future(self._push_settings(host))
@@ -931,6 +933,9 @@ class RemoteMixin:
             if method == "usage_report":
                 await self._take_usage_report(host, params)
                 return None
+            if method == "tools_report":
+                self._take_tools_report(host, params, mux)
+                return None
             if method == "answered_by_rule":
                 return await self._take_answered_by_rule(host, params)
             if method == "missed":
@@ -951,6 +956,7 @@ class RemoteMixin:
         finally:  # however it ended: a link the home still calls up after it has gone is the worst answer
             if self._link_muxes.get(host) is mux:
                 del self._link_muxes[host]
+                self._node_tools_timer(host)  # the wait is the link's; the report held stands
                 self._intent_sent.pop(host, None)
                 down: dict[str, Any] = {"up": False, "since": now_iso(), "why": why}
                 if "switched" in (was := self.links.get(host) or {}):
