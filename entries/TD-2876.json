@@ -2,17 +2,17 @@
  "id": "TD-2876",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2876",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2876",
  "pr": 5967,
- "entered_at": "2026-12-12T19:14:57Z",
+ "entered_at": "2026-12-12T19:17:15Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "1add7d7debcdb0f3aad7531d3bc568c9388daabd",
+   "head": "caa6ac4bb3982c672338d59c208edd8f51b73485",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:14:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of PR #5967 at caa6ac4bb. The home's own writers are described correctly (stage, audit and job sessions, the built-in seats' records, the director's record). One writer of the mark is left out of the list this entry exists to correct. 1. (blocking) \"Nothing else sets it\" is false: a start with a time also sets `supervised`. `ao new --unattended --at` and the New session form's **At** field reach `create` with `start_at`, whose scheduled record is written `supervised=True` whatever was passed (src/sessionorc/agent.py, the scheduled-record writer, about line 2776). The design says so itself: \u00a76 *Start time* says the record is \"`supervised` as any supervised create\", and \u00a74.10, which this PR edits, says \"a scheduled record ... [is] written supervised\". So docs/design/6-policies.md *Keeping a team running* (\"by `ao team start` ..., by `ao new --supervised`, and by the home ... Nothing else sets it; a person's New session form offers no tick for it on a session of their own\") contradicts both: the form has no tick, but its At field marks a person's own session. The same omission is in docs/glossary.md *supervised* (which also says \"A person's session is never supervised\") and in the `supervised` comment in src/sessionorc/models.py. The old \"by nothing else\" had the same gap; this PR restates it as a closed list. Fix: name the timed start beside the two commands in those places (and in the history line), and say what is meant by \"a person's session\" so a timed one does not contradict it. 2. (not blocking) \u00a76's bold sentence \"On a session the home made for a stage, an audit or a job it asks the tick for no restart\" is contradicted later in the same paragraph: the tick does restart such a session when its login stops being usable. `_login_moves` / `_move_login` (src/sessionorc/agent_tick.py) require `supervised`, close the session and replay its launch (\u00a74.9e *A session moves down the list*). The next clause limits it to \"rules 1 to 5\"; the bold sentence should carry the same limit, e.g. \"asks the tick for no restart under rules 1 to 5\".",
+   "by": "ao-shiftlead-review-td-2876",
+   "to": "build",
+   "head": "caa6ac4bb3982c672338d59c208edd8f51b73485",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2876",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:15:33Z",
+    "ended": "2026-12-12T19:17:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 456557,
+      "cache_write": 74692,
+      "input": 14,
+      "output": 5844,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4486
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 28,
+      "output": 11511,
+      "cache_read": 1323181,
+      "cache_write": 111108,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8242
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:17:15Z"
   }
  ],
  "intent": null,
