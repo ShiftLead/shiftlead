@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2767",
+ "holder": null,
  "branch": "build-td-2767",
  "pr": 5938,
  "entered_at": "2026-12-12T08:20:29Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "b08cbc042296227af22a9b78ce492664b4a6cdab",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b08cbc042296227af22a9b78ce492664b4a6cdab",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T08:20:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at b08cbc042: ready. Read every src/sessionorc file of the diff against the entry and design \u00a74.2b; tests/test_node_tools_report.py and test_login_lists.py: 36 passed; design, \u00a74.5a rows (built), \u00a74.7, \u00a76 and docs/history/TD-2767.md are in the PR; the four screenshots match their UI-check lines; an older home drops an unknown tools_report notification and keeps the link. One finding, not blocking, the same the Review stage raised and still at the head: src/sessionorc/agent_settings.py _reserves_change, subscription path \u2014 on the account path prof is '', so 'next(self._usage[p] for p in [prof, *names])' reads the home's default profile's reading for an account with no profile and no reading of its own (the node-only case this PR opens, and a clear of an unknown account). A value on a label that reading lacks is refused, and where it matches the reply's lines and unchecked=false are another account's; the design says such an account's labels are unchecked, and _gate_accounts (names only) already does that, so the page redraws right. Fix: include prof in that lookup only when account is None, with a test holding a reading under the default profile.",
+   "by": "ao-shiftlead-protected-read-td-2767",
+   "to": "merge",
+   "head": "b08cbc042296227af22a9b78ce492664b4a6cdab",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2767",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T08:32:51Z",
+    "ended": "2026-12-12T08:35:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 991805,
+      "cache_write": 102933,
+      "input": 22,
+      "output": 12465,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9301
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T08:35:58Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2767": {}
  },
  "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b08cbc042296227af22a9b78ce492664b4a6cdab",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
