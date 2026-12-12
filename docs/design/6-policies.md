@@ -9,9 +9,11 @@ starts a worker; a session flipped to unattended keeps whatever it was doing. Po
 `unattended`, `supervised` (*Keeping a team running*, below) and the session's schedule, never on
 its role preset or its grants (§4.8, §9 invariant 9): a manager session left running past the
 window is wrapped up like any worker, and a plain session with a stop time is stopped like any
-worker. A policy that starts a worker names the preset and lane it starts it with
-(`workers: [{role: grinder, lane: free-pick}, …]`, §4.8's presets); the schedule stays on the
-block. A policy is agent code and needs no grant; a session doing the same work does.
+worker. What a policy starts comes from the team: for a team not switched over, a replay of the launch
+records its start made from its definition (§4.9; *Keeping a team running* and *Schedule*, below); for a
+switched one, a fresh session for a stage or an audit of its flow (§4.9c), or for a job or a built-in seat
+of its repo's (§4.9d). When the clock starts a team is the team's schedule, in `settings.yml` (§5
+`teams.<team>.schedule`). A policy is agent code and needs no grant; a session doing the same work does.
 
 - **Stop time** (`run_until`): a session may carry the instant it must stop, set at start
   (`ao new --unattended --until 06:00 | +8h | <ISO>`) or after it (`ao until <session> <when>`,
