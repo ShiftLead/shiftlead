@@ -571,9 +571,10 @@ def test_a_record_from_before_the_layout_slots_replays_its_stored_prompt(tmp_pat
 
 @pytest.mark.unit
 def test_a_record_from_before_merge_replays_its_stored_prompt(tmp_path):
-    """TD-1418, design §4.9c *A record written before the layout slots*: the replay check reads `{merge}` among
-    the layout slots, so a record made before a brief named it — its base now naming `{merge}`, its slots not —
-    is `Unreadable` and replays its stored prompt; one that recorded it fills it, `{pr}` after it."""
+    """TD-1418, design §6 rule 7 (a record written before the layout slots replays its stored prompt): the
+    replay check reads `{merge}` among the layout slots, so a record made before a brief named it — its base now
+    naming `{merge}`, its slots not — is `Unreadable` and replays its stored prompt; one that recorded it fills it,
+    `{pr}` after it."""
     from shiftlead import repoconfig
 
     assert "{merge}" in brief.LAYOUT_SLOTS and len(brief.LAYOUT_SLOTS) == 9

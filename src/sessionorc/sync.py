@@ -395,8 +395,8 @@ def compose(root: Path | str, number: int, gate_dir: Path | str, *, merged_by: s
 
 def held_globs(root: Path | str) -> list[str] | None:
     """The repo's `held:` from its `.shiftlead.yml` (§4.9c *What is the repo's*): what every review stage
-    holds, so a sync PR touching one is the team's: the list, or the union of its named sets (§4.9c *A repo
-    names its path sets*). No file holds nothing; a file that cannot be read, or a `held:` that is neither
+    holds, so a sync PR touching one is the team's: the list, or the union of its named sets (§4.9c *What is the repo's:
+    `held:`*). No file holds nothing; a file that cannot be read, or a `held:` that is neither
     a list nor a mapping of lists, is None — no reading, never *nothing held*."""
     f = paths.repo_file(root)
     if not f.exists():

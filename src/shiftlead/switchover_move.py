@@ -574,11 +574,37 @@ def logins_made(
     return made, node_made, blockers + more
 
 
+def models_left(
+    host: str,
+    answers: Path,
+    home: Path | None = None,
+    *,
+    nodes: Mapping[str, Any] | None = None,
+    adapter_of: Callable[[str], Any] | None = None,
+) -> list[str]:
+    """What a finished window's result says of the models its logins do not carry (§4.2b *What the switch-over makes*):
+    per host and login, `switchover.uncarried`'s lines, read from the backup's copy of the profiles, so a run that
+    resumed past step 5 says them too. The window is done by now, so a reading that fails is a line, never an error."""
+    from shiftlead import switchover
+
+    try:
+        doc, _ = switchover.read_answers(answers)
+        made, node_made, _ = logins_made(host, doc, home, nodes=nodes, adapter_of=adapter_of)
+    except Exception as e:  # noqa: BLE001 — the window is written; what it cannot say must not read as its failure
+        return [f"the models the old profiles named cannot be read: {e}"]
+    return [
+        f"{at}: login {login.key}: {line}"
+        for at, got in [(host, made), *node_made.items()]
+        for login in got
+        for line in switchover.uncarried(login)
+    ]
+
+
 def login_entry(login: Login) -> dict[str, Any]:
     """One login as `logins.yml` holds it (§4.2b *What the switch-over makes*): its folder as the check resolved it
     (a profile's `config_dir`, else the tool's default home, written out), its account the key its profiles'
-    launches read today, unchanged (left out where that is the login's own key,
-    which `logins.account_of` reads in its absence), the settings its profiles share, and its pin."""
+    launches read today, unchanged (left out where that is the login's own key, which `logins.account_of` reads in
+    its absence), and the settings its profiles share. It carries no pin: only the person sets one (TD-2771)."""
     entry: dict[str, Any] = {"folder": str(login.folder)}
     account = login.keys[0] if login.keys else None
     if account and account != login.key:
@@ -586,8 +612,6 @@ def login_entry(login: Login) -> dict[str, Any]:
     for k, v in login.settings.items():
         if k in logins.SETTINGS and v not in (None, [], {}, ""):
             entry[k] = v
-    if login.pin:
-        entry["pin"] = login.pin
     return entry
 
 

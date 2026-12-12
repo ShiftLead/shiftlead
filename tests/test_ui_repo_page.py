@@ -138,7 +138,8 @@ def test_the_repo_page_draws_the_facets_and_the_four_lists(tmp_path, monkeypatch
     prs = html[html.index('id="prs"') : html.index('id="completed"')]
     assert prs.index("#805") < prs.index("#811")
     assert 'href="/focus/tdgrind-1">tdgrind-1</a>' in prs and ">draft<" in prs
-    # each reader named, its answer's verdict said (§4.9c *What is shown*, TD-315 slice 5b)
+    # each reader named, its answer's verdict said (§4.9c *What this replaces*, the first shape's "What is shown",
+    # TD-315 slice 5b)
     assert (
         '"tag wait">passed by ui-reader-1 · waiting on techlead-1 · 40m<' in prs
         and '"tag done">passed by techlead-1<' in prs

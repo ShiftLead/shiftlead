@@ -63,7 +63,8 @@ ROLE_KEYS = (
     "brief", "lane", "grants", "profile", "controllers", "icon", "label", "review", "context", "message", "prompts",
     "kind", "primer",
 )  # fmt: skip
-# A role's **kind** (design §4.9c *Roles and flows are orthogonal*, TD-309): all a flow's stage, and a
+# A role's **kind** (design §4.9c *What this replaces*, the first shape's "Roles and flows are orthogonal", TD-309): all
+# a flow's stage, and a
 # team's slot, asks of a role. A definition's key — a preset's — and refused in an overlay
 # (`org.yml`'s and `.shiftlead.yml`'s `roles:`), so no install or repo changes what a flow may ask of
 # a role it did not define. A role that writes none (a key-only role) is a `worker`.
@@ -183,7 +184,8 @@ WORK_ITEM_READ = {"board:": " with `ao board show {item}`", "m-": " with `ao inb
 # A template's shape for a seat on call (design §6 *What is left is judgement, and a seat holds it*,
 # TD-247): the manager's, which reads one `seat_due` and ends, where `manager.md` rounds on `ao wait`.
 ON_CALL_BRIEFS = {"manager.md": "manager_on_call.md"}
-# A team's path (design §4.9c *A brief has three layers*, TD-309): `{flow}` the generated path lines,
+# A team's path (design §4.9c *What this replaces*, the first shape's "A brief has three layers", TD-309): `{flow}` the
+# generated path lines,
 # `{stage}` the stage brief's text, handed as a file slot so an edit to it is *brief changed* (§6 rule
 # 7). A session with no flow reads `none` in `{flow}` and its template's `<stem>.stage.md` — the path
 # words a team with no flow is told, moved out of the template — in `{stage}`, `none` where the
@@ -199,7 +201,7 @@ STAGE_SUFFIX = ".stage.md"
 # `.shiftlead/roles/<name>/`, each whole, a peer of a preset. A manager's may ship
 # `template_on_call.md`, its shape on call as `ON_CALL_BRIEFS` gives a preset's.
 ROLE_DIR = Path(".shiftlead") / "roles"
-# A path set's name (§4.9c *A repo names its path sets*, TD-315): `held: {core: [...], ui: [...]}`
+# A path set's name (§4.9c *What is the repo's: `held:`*, TD-315): `held: {core: [...], ui: [...]}`
 HELD_SET_RE = re.compile(r"[a-z0-9-]+")
 ORG_ROLES_SUB = "roles"
 ROLE_FILE = "role.yml"

@@ -2331,7 +2331,8 @@ def create_app() -> FastAPI:
     flow_cache: dict[str, Any] = {"flows": {}}
 
     async def flow_views(sessions: list[dict[str, Any]], org: orgmod.Org | None = None) -> dict[str, Any]:
-        """Each team's `teamrun.flow_view` (§4.9c *What is shown*, *Switching*): read when the Sessions page
+        """Each team's `teamrun.flow_view` (§4.9c *What this replaces*, the first shape's "What is shown", *Switching*):
+        read when the Sessions page
         is drawn and after an Apply, off the loop, and kept for the deltas — a plan reads files (a
         node team's over the link), so a delta never reads it. A node draws none: the org is the
         home's (§4.4a). A failed read keeps the last."""
@@ -2824,7 +2825,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         members = [m for g in serving for m in g["members"]]
         motion = [x for g in serving for x in (g.get("summary") or {}).get("motion") or []]
         facet = next((g.get("facet") for g in items if g["kind"] == "repo"), None)
-        # the PR standing from the reading's `pr_orders.reads` (§4.9c *What is shown*, TD-704), a seat named by
+        # the PR standing from the reading's `pr_orders.reads` (§4.9c *What this replaces*, the first shape's "What is
+        # shown", TD-704), a seat named by
         # its record's name, else its id — no seat's mail is read here
         names = {str(s.get("id")): str(s.get("name") or s.get("id")) for s in sessions if s.get("id")}
         standing = pr_standing((r.get("pr_orders") or {}).get("reads"), names, now)

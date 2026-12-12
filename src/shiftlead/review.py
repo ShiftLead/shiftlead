@@ -47,7 +47,8 @@ def setting(review: Any) -> dict[str, Any] | None:
 
 
 def walk(links: list[dict[str, Any]], asks: list[dict[str, Any]] | None, *, older: bool = False) -> dict[str, Any]:
-    """Where a held PR stands along its chain (§4.9c *Whose turn it is*, TD-315 slice 4): `links` the
+    """Where a held PR stands along its chain (§4.9c *What this replaces*, the first shape's "Whose turn it is", TD-315
+    slice 4): `links` the
     record's links that hold the PR, in the flow's order, and `asks` its author's asks carrying the
     PR as `pr_reads` gives them (None: the home did not say). Each link gets a `state` — `passed` (its
     reader's last answer was `pass` or `merged`), `asked` (an ask is open, or answered with no verdict; one
@@ -90,14 +91,16 @@ def walk(links: list[dict[str, Any]], asks: list[dict[str, Any]] | None, *, olde
     }
 
 
-# what a reader's reply came to, as the PR standing words it (§4.9c *What is shown*)
+# what a reader's reply came to, as the PR standing words it (§4.9c *What this replaces*, the first shape's "What is
+# shown")
 STANDING_WORDS = {"pass": "passed by", "merged": "merged by", "findings": "findings from"}
 
 
 def standing(
     reads: dict[str, Any] | None, names: dict[str, str], age: Callable[[str], str]
 ) -> dict[int, dict[str, str]]:
-    """Each open PR's standing with its readers (§4.5 screen 11, §4.9c *What is shown*, TD-704), by number,
+    """Each open PR's standing with its readers (§4.5 screen 11, §4.9c *What this replaces*, the first shape's "What is
+    shown", TD-704), by number,
     for the Repo page and `ao repo`: worded from the repo reading's `pr_orders.reads` (§4.4 *The PR's
     reads*), the value the stage chip reads too. One word per addressee, in the order the asks were sent, a
     seat by `names` (its record's name), else its id: `open`, *waiting on <name> · <age>*; `answered`, *passed

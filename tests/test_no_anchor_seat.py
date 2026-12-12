@@ -197,7 +197,8 @@ def _running(p: teams.Plan, without: tuple[str, ...] = ("tl",)) -> list[dict]:
 
 
 def test_a_seat_the_run_lacks_is_a_start_under_a_flow_or_none_and_one_with_a_record_is_not(tmp_path, monkeypatch):
-    """TD-400 (§4.9c *A seat the definition names that the run has no record of is a difference too*):
+    """TD-400 (§4.9c *What this replaces*, the first shape's "A seat the definition names that the run has no record of
+    is a difference too"):
     the techlead a run lacks reads `start`, a seat, under a flow or with none; a record of it — live or
     closed between fills — is nothing; a team with no flow compares its seats alone."""
     org = _org(tmp_path, monkeypatch, {"t": _team()})

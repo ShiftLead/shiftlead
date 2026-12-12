@@ -2016,7 +2016,8 @@ def test_a_live_add_of_a_role_the_current_flow_does_not_use_is_written_and_sits_
 
 
 def test_a_live_add_reads_the_flow_the_person_picked(world):
-    """§4.9c *the person picks one*: with `td` first and `build-review` picked in the home's
+    """§4.9c *What this replaces*, the first shape's "the person picks one": with `td` first and `build-review` picked
+    in the home's
     `settings.yml`, Add sits a designer out as it does where `build-review` is first (review of #1066)."""
     tmp_path, state = world
     doc = org_doc(tmp_path)
