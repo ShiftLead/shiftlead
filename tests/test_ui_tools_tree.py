@@ -39,7 +39,7 @@ def test_a_switched_host_draws_each_account_and_its_logins(monkeypatch):
         r'>work laptop</span><button [^>]*data-tool-act="label"[^>]*>✎</button><div class="mono note">claude-paul<',
         acct,
     )
-    assert "~/.claude-paul" in acct and "<i>conformance walks record here</i>" in acct
+    assert "~/<wbr>.claude-paul<" in acct and "<i>conformance walks record here</i>" in acct
     assert 'state-signed_in">signed in<' in acct and 'state-limited">limited<' in acct
     assert "claude-heather" not in acct and "claude-new" not in acct
     unsigned = section(claude, "Not signed in", "Signed in, account not named")
