@@ -9,11 +9,15 @@ starts a worker; a session flipped to unattended keeps whatever it was doing. Po
 `unattended`, `supervised` (*Keeping a team running*, below) and the session's schedule, never on
 its role preset or its grants (§4.8, §9 invariant 9): a manager session left running past the
 window is wrapped up like any worker, and a plain session with a stop time is stopped like any
-worker. What a policy starts comes from the team: for a team not switched over, a replay of the launch
-records its start made from its definition (§4.9; *Keeping a team running* and *Schedule*, below); for a
-switched one, a fresh session for a stage or an audit of its flow (§4.9c), or for a job or a built-in seat
-of its repo's (§4.9d). When the clock starts a team is the team's schedule, in `settings.yml` (§5
-`teams.<team>.schedule`). A policy is agent code and needs no grant; a session doing the same work does.
+worker. What a policy starts for a team comes from the team: for one not switched over, a replay of the
+launch records its start made from its definition (§4.9; *Keeping a team running* and *Schedule*, below);
+for a switched one, a fresh session for a stage or an audit of its flow (§4.9c), or for a job or a built-in
+seat of its repo's (§4.9d). When the clock starts a team is the team's schedule, in `settings.yml` (§5
+`teams.<team>.schedule`). Not every start is a team's: a session a person gave a start time starts from its own
+launch record (*Start time*, below); until the cut-over (§4.9e), one a person started by hand with
+`ao new --supervised` is restarted from its own too (*Keeping a team running*); and the org's director seat,
+written from `org.yml`'s `director:` (§4.9b, §4.9d), is filled by rule 3 of *Keeping a team running*. A policy
+is agent code and needs no grant; a session doing the same work does.
 
 - **Stop time** (`run_until`): a session may carry the instant it must stop, set at start
   (`ao new --unattended --until 06:00 | +8h | <ISO>`) or after it (`ao until <session> <when>`,
