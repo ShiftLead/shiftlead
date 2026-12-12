@@ -2,18 +2,19 @@
  "id": "TD-2894",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2894",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2894",
  "pr": 5941,
- "entered_at": "2026-12-12T09:00:43Z",
+ "entered_at": "2026-12-12T09:03:30Z",
  "counts": {
   "design:work-pushed": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -29,6 +30,11 @@
    "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -208,6 +214,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T09:00:43Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 04d01a50. Changes wanted. The three faults TD-3157 files are real (app.css and the screenshot bear them out), but the list is not complete, and TD-3157's pull request archives TD-2894, so what it misses is dropped. 1 (blocking). Tools' + Add login form and each login's Settings form have the same fault as keep back, and more. Their fields (tools.html lines 46-52 and 105-108: name, account, billing, folder, pin, permission_wait, prices, extra_args, unattended_args) have neither class input nor setin, so the compact-field rule in app.css never matches them. Rendered with this head's app.css in the dark theme, they have the browser's own grey ground and 133,133,133 edge, and at 420 they stay 21-22 px high at 13.3 px, not 40 px at --t-field as screen 16 says, so an iPhone zooms on focus. The forms start hidden, which is the likely reason a read of the live pages missed them. The Briefs page's Text textarea (briefs.html line 24, textarea.mono with no .input) also gets the browser's ground and edge. So 'but for three places' (PR body, history line, TD-3157 Why, synopsis 'All of this is live except three small places') is not so. Cure: add these to TD-3157's Why, Location, Fix and Done when, and correct the count wherever it is given (PR body, history, ledger Context and log, review record, synopsis). 2 (not blocking, raised by both earlier reads). docs/synopses/TD-2894.md ends 'What you will see' with build status. A synopsis says what the design says (docs/synopses/README.md), and the sentence turns false when TD-3157 merges, whose Fix does not name the synopsis. Cure: drop it in this pull request, since the file is being edited for finding 1 anyway.",
+   "by": "ao-shiftlead-fact-check-td-2894",
+   "to": "design",
+   "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2894",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T09:02:19Z",
+    "ended": "2026-12-12T09:03:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 573987,
+      "cache_write": 80095,
+      "input": 16,
+      "output": 6045,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4957
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T09:03:30Z"
   }
  ],
  "intent": null,
