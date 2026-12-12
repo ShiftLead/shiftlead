@@ -1852,6 +1852,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flfields label:has(> .fltouch) { flex: 1 1 100%; }
 .setarea .page.flowspage .flfields input.input.fltouch { flex: 0 1 40em; }  /* an audit's touching: globs, TD-3037 */
 .flkeys .mono { color: var(--fg); }  /* an audit's batch:, fixes: and coverage: line, TD-3089 */
+.flkeys, .flrepo { overflow-wrap: anywhere; }  /* a repo's long touching: or a problem wraps in its card, TD-3178 */
+.flrepo { margin: 0 0 6px; font-size: var(--t-small); }
 .flpad { padding: 0 12px; }
 .flouts { padding: 0 12px 6px; border-top: 1px solid var(--line2); }
 .flhrow, .flerow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 250px; gap: 12px; align-items: baseline; }

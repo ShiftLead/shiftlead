@@ -1082,8 +1082,9 @@ HELP: tuple[Help, ...] = (
         "Copy",
         "Flows page",
         (
-            "Makes a flow of your own from the one shown, which is how a built-in is changed. Nothing is written "
-            "until you press Save."
+            "Makes a flow of your own from the one shown, which is how a built-in's stages are changed. A repo can "
+            "set what a built-in's audits read, fix and measure in its .shiftlead.yml, with no copy. Nothing is "
+            "written until you press Save."
         ),
     ),
     Help(

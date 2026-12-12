@@ -667,12 +667,13 @@ def repo_flows_in(directory: Path | str) -> RepoFlows:
 @dataclass
 class Laid:
     """A built-in flow as a repo sets it: `text` what a team's copy holds, `doc` the flow with the settings that could
-    be laid over it, and `checked` the whole check's answer, the settings' own problems first. With a problem `text` is
-    the built-in's own, which nobody runs."""
+    be laid over it, and `checked` the whole check's answer, the settings' own problems first. `sets` is the keys that
+    could be laid, by audit. With a problem `text` is the built-in's own, which nobody runs."""
 
     text: str
     doc: Any
     checked: Checked
+    sets: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def problems(self) -> list[str]:
@@ -696,9 +697,9 @@ def lay(name: str, text: str, settings: RepoFlows, **how: Any) -> Laid:
     got = check(doc, place="package", flow_dir=flow_dir, **how)
     bad += [f"{at}: {p}" for p in got.problems]
     if bad:
-        return Laid(text, doc, Checked(bad, got.info))
+        return Laid(text, doc, Checked(bad, got.info), repo_set)
     doc[REPO_SET] = repo_set
-    return Laid(render(doc), doc, got)
+    return Laid(render(doc), doc, got, repo_set)
 
 
 def _repo_blocks(settings: RepoFlows) -> tuple[list[str], dict[str, Any]]:
@@ -767,12 +768,27 @@ def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dic
     return {k: taken[k] for k in audits if k in taken}
 
 
+def shown(name: str, settings: RepoFlows) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """What a repo's `settings` do to the built-in `name`, as the Flows page draws it: the value of each key set, by
+    audit, None for a key taken off, and the settings' problems for this flow."""
+    if not settings.written and settings.problem is None:
+        return {}, []
+    laid = lay(name, _read(PACKAGE_DIR / name / FILE) or "", settings)
+    audits = {key_of(a["name"]): a for a in (laid.doc or {}).get("audits") or []} if laid.sets else {}
+    sets = {key: {k: audits[key].get(k) for k in keys} for key, keys in laid.sets.items()}
+    return sets, _of_the_file(laid.problems)
+
+
+def _of_the_file(problems: Iterable[str]) -> list[str]:
+    return [p for p in problems if p.startswith(f"{repoconfig.FILE}: ")]
+
+
 def settings_problems(settings: RepoFlows) -> list[str]:
     """Every problem of a repo's `flows:`, whichever built-in it is of, each once (`ao org check`)."""
     out: list[str] = []
     for name in BUILTIN:
         laid = lay(name, _read(PACKAGE_DIR / name / FILE) or "", settings)
-        out += [p for p in laid.problems if p.startswith(f"{repoconfig.FILE}: ")]
+        out += _of_the_file(laid.problems)
     return list(dict.fromkeys(out))
 
 
