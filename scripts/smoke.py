@@ -6,7 +6,8 @@ against the live copy, so a build that breaks on the person's real state is put 
 
 It presses nothing and changes nothing: GETs and reads only. It loads no Focus — opening one is the
 person's *seen* (§4.2) and its attach sizes the pane (§4.6) — and never runs `ao inbox`, which marks
-entries read (§4.10).
+entries read (§4.10). Its browser's pages read as hidden to their own scripts (`UNSEEN`), so none tells the home that
+the person is looking, which would leave what falls due untold for two minutes (§4.10 *Looking*; TD-3183).
 
 - It waits up to `WAIT_BOUND` for the UI's plain port, read from the installed unit's `ExecStart`
   (`--bind`, `--port`): loopback when `--bind` is absent or `0.0.0.0`, `DEFAULT_PORT` when the unit is
@@ -113,6 +114,11 @@ DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domCont
 WIDTHS = (1440, 1101, 820, 721, 390, 360)
 WIDTHS_HIGH = 900
 DOC_WIDTH = "() => document.documentElement.scrollWidth"
+# Run in a page before its own scripts: its document reads as hidden, so it says so on its event stream and its count
+# read leaves `watching` out (§4.10 *Looking*, TD-3183). Never Playwright's routing of requests, which turns the
+# browser's cache off, and the second load is judged with it
+UNSEEN = """for (const [k, v] of [['visibilityState', 'hidden'], ['hidden', true]])
+  Object.defineProperty(Document.prototype, k, { configurable: true, get: () => v });"""
 MISSING = object()  # no reading before the install of a route or read
 
 
@@ -801,6 +807,7 @@ def browse(
     try:
         for page, route in PAGES:
             pg = b.new_page()  # a context of its own: cold
+            pg.add_init_script(UNSEEN)
             errors: list[str] = []
             pg.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
             if once:
