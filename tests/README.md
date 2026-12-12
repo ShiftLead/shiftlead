@@ -63,9 +63,6 @@ so its green is not the whole suite; main's precheck runs the full suite. GitHub
 
 ## Real-environment dependencies
 
-- The anchor rule (design §9 invariant 2) reads the default Claude Code profile's session
-  registry under `~/.claude` to see sessions started outside shiftlead. Tests create sessions in
-  temp directories, which no real session occupies, so this is harmless but not isolated.
 - `test_gitinfo` sets its own git identity per repo; every other test has the temp `HOME`'s `.gitconfig`,
   and nothing else of git's (TD-2787): `GIT_CONFIG_GLOBAL` names that file, `GIT_CONFIG_NOSYSTEM` turns the system
   config off, and a runner's `GIT_CONFIG_SYSTEM`, `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT` settings are
