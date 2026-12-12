@@ -2,22 +2,29 @@
  "id": "TD-3168",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3168",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3168",
  "pr": 5998,
- "entered_at": "2026-12-12T23:33:25Z",
+ "entered_at": "2026-12-12T23:36:28Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4d6fb817edf5e284e009e3ba622e13a7e32fddb1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T23:33:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on 4d6fb817. One blocking finding, two smaller ones. tests/test_ui_{widths,spend,queue}.py and test_css.py pass (92). 1 (blocking) Spend > Shape loses its column headings on a phone. The new rule `.spendpage .sptable thead { display: none }` (app.css, the 720px block) also hits the Queues table in templates/shape_part.html (stage, mean, largest, oldest, non-empty, backed up, unstaffed). Its cells got no data-l, so at 390px a row reads \"design (designer) 1.0 3 14h / 100% 80% 0%\", six unlabelled numbers. Seen in a render of /spend?view=shape from test_ui_shape's fake with the PR's stylesheet. Before this PR the table kept its headings. This contradicts the new sentence in 4.5 screen 13 (each cell with its column's word before it, since the headings are not drawn). Fix: give those cells data-l (or scope the card rules to spend_part's tables), and extend test_a_phones_folded_cells_carry_their_columns_word to /spend?view=shape; the UI check did not read that view. 2 (small) The rollup can still be wider than the page on a desk. In a static render with the PR's stylesheet, a team of 40 members with 24-character names beside stopped teams gives 1108px in a 1101px window: the Members column is max-content (blocks capped at 324px plus \"40 of 40\", about 397px) and cannot shrink. 4.5a says blocks wrap past thirty-six \"so the table is never wider than the page\". A lower cap on the blocks, or a shrinkable column, cures it. The Done-when's 20 members is not affected. 3 (small) The Done-when says each page is \"shown at 390, 820 and 1440 px in both themes\". The committed shots show only Sessions in both themes at 820 and 1440; at 390 each page is in one theme; New session and Spend have no 820 or 1440 shot and no card page is shown.",
+   "by": "ao-shiftlead-review-td-3168",
+   "to": "build",
+   "head": "4d6fb817edf5e284e009e3ba622e13a7e32fddb1",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3168",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T23:34:17Z",
+    "ended": "2026-12-12T23:36:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1600072,
+      "cache_write": 131795,
+      "input": 28,
+      "output": 10652,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9538
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T23:36:28Z"
   }
  ],
  "intent": null,
