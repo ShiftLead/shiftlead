@@ -225,3 +225,32 @@ async def test_a_shell_at_a_node_is_bound_to_its_node_as_a_person_there_is(agent
         assert "a person at laptop may create only laptop's sessions" in got["error"]
     finally:
         del agent._link_muxes["laptop"]
+
+
+@pytest.mark.integration
+async def test_a_persons_wait_from_a_node_wakes_on_that_nodes_records_and_never_on_the_homes(agent):
+    """A person's `wait` over a link names no session, so the home scopes it to the node's host (design §4.4a, TD-2796):
+    a change on the node's record wakes it, and one on a home record does not — caller-less, and from the node's
+    shell, which is the person there (§4.8, TD-801)."""
+    await park_ticks(agent)
+    home = _home_shell(agent, "ao-h", unattended=True)
+    agent._take_records("laptop", [_record("ao-x-sh"), _record("ao-x-w", unattended=True)], whole=True)
+    (paths.home() / "hosts.yml").write_text("nodes:\n  laptop: {}\n")  # a node that carries a person
+    _linked(agent, Node())
+    try:
+        for caller in (None, "ao-x-sh"):
+
+            async def wait(caller=caller):
+                got = await agent._forwarded(
+                    "laptop", {"rpc": "wait", "params": {"timeout": 0, "scope": "all"}, "caller": caller}
+                )
+                assert "error" not in got, (caller, got)
+                return sorted(v["id"] for v in got["result"]["changed"])
+
+            assert await wait() == []  # the first wait records where it is
+            agent.sessions[home].controllers = [f"ao-z-{caller}"]
+            assert await wait() == [], caller  # a home record moved: not this node's
+            agent.remote["laptop"]["ao-x-w"].controllers = [f"ao-z-{caller}"]
+            assert await wait() == ["ao-x-w@laptop"], caller
+    finally:
+        del agent._link_muxes["laptop"]

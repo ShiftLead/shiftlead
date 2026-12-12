@@ -9,7 +9,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import scratch_dir
+from conftest import scratch_dir, wait_for_sync
 from fastapi.testclient import TestClient
 
 from sessionorc import push as push_mod
@@ -143,10 +143,13 @@ def test_the_card_saves_and_its_switch_lands_through_the_home(client, subprocess
     """**Save** writes `notify.push` through `set_settings`, an empty secrets cleared and a bad value refused in
     the RPC's words; the switch's `push_subscribe` lists the device the card then draws, a subscription made
     under another key refused; **Remove** is `push_unsubscribe`; **Send a test to this device** is
-    `notify_test {channel: push, device}`."""
+    `notify_test {channel: push, device}`. The key's reading is the test's own (TD-2860): a fake `doppler` first on
+    the home's `PATH` answers the background `--public` read with this key, never the refusing stand-in's
+    *unreadable*, and the press waits for that reading to land."""
     from sessionorc.client import call_sync
 
     f = subprocess_agent.home / "push.json"
+    doppler = _fake_doppler(subprocess_agent.home / "fake-bin")
     try:
         page = client.get("/settings").text
         assert (
@@ -186,11 +189,11 @@ def test_the_card_saves_and_its_switch_lands_through_the_home(client, subprocess
         page = client.get("/settings").text
         assert f'data-id="{got["id"]}" data-label="Linux · Firefox"' in page and "Linux · Chrome" not in page
         assert client.post("/api/settings/push", json={"secrets": "look/dev"}).json()["ok"]
+        # the save moved the secrets, so the kept reading went: the fake's answer is the one the press is read under
+        assert wait_for_sync(lambda: push_mod.load(f).get("key") == push_mod.KEY, timeout=10.0), push_mod.load(f)
         test = client.post("/api/settings/notify_test", json={"channel": "push", "device": "f" * 16})
-        # push's own refusals, never Telegram's: the device not listed, or the key being read again after the save
-        assert test.status_code == 400 and (
-            "no device 'ffffffffffffffff' is listed" in (why := test.json()["detail"]) or "reading the key" in why
-        )
+        # push's own refusal, never Telegram's: the key reads *key*, and the device is not listed
+        assert test.status_code == 400 and "no device 'ffffffffffffffff' is listed" in test.json()["detail"]
         assert client.post("/api/settings/push", json={"secrets": ""}).json()["ok"]
         removed = client.post("/api/settings/push_unsubscribe", json={"id": got["id"]}).json()
         assert removed["removed"] is True and push_mod.load(f)["devices"] == []
@@ -199,6 +202,21 @@ def test_the_card_saves_and_its_switch_lands_through_the_home(client, subprocess
     finally:
         call_sync("set_settings", notify={"push": None})
         f.unlink(missing_ok=True)
+        doppler.unlink(missing_ok=True)
+
+
+def _fake_doppler(bin_dir: pathlib.Path) -> pathlib.Path:
+    """A `doppler` for the module's home (§4.10 *The key's reading*): `--public` answers the reading *key* with
+    `PUB`, the key `push.json` holds, and anything else refuses — so no reading is the machine's or the stand-in's."""
+    line = json.dumps({"key": push_mod.KEY, "public_key": PUB})
+    script = bin_dir / "doppler"
+    script.write_text(
+        "#!/bin/sh\n"
+        f'case " $* " in *" --public "*) echo \'{line}\'; exit 0;; esac\n'
+        'echo "the fake doppler answers --public alone" >&2\nexit 1\n'
+    )
+    script.chmod(0o755)
+    return script
 
 
 # -- the browser half, under node --------------------------------------------------------------------------

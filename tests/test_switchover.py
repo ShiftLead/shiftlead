@@ -108,7 +108,8 @@ def test_one_folder_reached_as_a_config_dir_and_as_the_default_blocks(tmp_path):
     assert any("both as a config_dir" in b.what for b in blockers)
 
 
-def test_a_pin_only_where_every_profile_names_one_model(tmp_path):
+def test_each_model_the_profiles_name_is_told_and_none_is_a_pin(tmp_path):
+    """TD-2771: a profile's model was its launches' default; a login made from it carries none of it."""
     a, b = tmp_path / "a", tmp_path / "b"
     made, blockers = run(
         tmp_path,
@@ -117,14 +118,26 @@ def test_a_pin_only_where_every_profile_names_one_model(tmp_path):
             P("p2", a, account="p1", model="opus-4"),
             P("q1", b, model="opus-4"),
             P("q2", b, account="q1"),
+            P("q3", b, account="q1", model="mystery-9"),
         ],
     )
-    assert [m.pin for m in made] == ["opus", None] and not blockers
+    assert not blockers and not hasattr(made[0], "pin")
+    assert [switchover.uncarried(m) for m in made] == [
+        ["p1, p2 ran opus-4, family opus: pin opus on the login's Settings to keep it"],
+        [
+            "q1 ran opus-4, family opus: pin opus on the login's Settings to keep it",
+            "q3 ran mystery-9: pin a family on the login's Settings to keep it",
+        ],
+    ]
+    lines = switchover.report("h", made, blockers)
+    at = next(i for i, line in enumerate(lines) if "claude-code:p1" in line)
+    assert lines[at + 1] == "    p1, p2 ran opus-4, family opus: pin opus on the login's Settings to keep it"
+    assert lines[-1] == "no blockers" and not any("pinned to" in line for line in lines)
 
 
-def test_a_pin_the_table_cannot_map_blocks(tmp_path):
-    _, blockers = run(tmp_path, [P("p", tmp_path / "a", model="mystery-9")])
-    assert any("cannot map" in b.what and "mystery-9" in b.what for b in blockers)
+def test_a_model_the_table_cannot_map_blocks_nothing(tmp_path):
+    made, blockers = run(tmp_path, [P("p", tmp_path / "a", model="mystery-9"), P("q", tmp_path / "b")])
+    assert blockers == [] and len(made) == 2 and switchover.uncarried(made[1]) == []
 
 
 def test_a_bad_name_and_two_names_of_one_fold_block(tmp_path):
@@ -232,10 +245,10 @@ def test_each_adapter_maps_a_model_through_its_own_table():
 
 
 def test_the_report_lists_logins_then_blockers(tmp_path):
-    made, blockers = run(tmp_path, [P("p", tmp_path / "a", model="mystery-9")])
+    made, blockers = run(tmp_path, [P("p", tmp_path / "a"), P("q", tmp_path / "a")])
     lines = switchover.report("h", made, blockers)
     assert lines[0] == "h: logins the move would make" and lines[1].startswith("  claude-code:p  ")
-    assert lines[2] == "blockers to cure beforehand" and "mystery-9" in lines[3]
+    assert lines[2] == "blockers to cure beforehand" and "more than one key" in lines[3]
     assert switchover.report("h", [], [])[-1] == "no blockers"
 
 
@@ -452,9 +465,6 @@ def test_a_model_its_flow_names_that_no_login_in_its_list_offers_blocks():
     made = [switchover.Login("claude-code", Path("/a"), "paul", ["p"], ["k"], models=["opus"])]
     _, blockers = plan(Org(grind=Team()), pick(), made=made)
     assert any("no login in its list offers sonnet" in b.what for b in blockers)
-    pinned = [switchover.Login("claude-code", Path("/a"), "paul", ["p"], ["k"], pin="opus", models=["opus", "sonnet"])]
-    _, blockers = plan(Org(grind=Team()), pick(), made=pinned)
-    assert any("offers sonnet" in b.what for b in blockers)  # a pin narrows what the login offers
 
 
 def test_a_flow_with_problems_blocks():

@@ -268,8 +268,8 @@ def check(
     *,
     read: repoconfig.Reader | None = None,
 ) -> Flow:
-    """Fill `flow.problems` with what keeps it from being **usable** (§4.9c *A flow is usable only
-    when it is whole*): a brief that is not a file, a role that does not resolve here or is not of
+    """Fill `flow.problems` with what keeps it from being **usable** (§4.9c *What this replaces*, the first shape's "A
+    flow is usable only when it is whole"): a brief that is not a file, a role that does not resolve here or is not of
     the kind its stage wants — a `worker` where the stage gives a lane, the `techlead` seat where it
     gives none — a lane word nothing knows. `cfg` is the team's repo (a repo flow's roles are that
     repo's, the package's and the org's). Returns `flow`."""
@@ -331,8 +331,8 @@ def _format3_row(text: str, place: str, d: Path, used: bool, root: Path | None =
 
 
 def visible(roots: Collection[Path | str], overlay: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """Every flow the org can see on this host (§4.7 `ao org`, §4.9c *What is shown*): the package's
-    built-ins, then the org's `~/.shiftlead/flows/<name>/`, then each registered checkout's
+    """Every flow the org can see on this host (§4.7 `ao org`, §4.9c *A flow is usable only when it flows*):
+    the package's built-ins, then the org's `~/.shiftlead/flows/<name>/`, then each registered checkout's
     `.shiftlead/flows/<name>/`, each `{name, source, usable, problems}` — `source` `package` or the
     flow's directory. A directory that takes a built-in's name, and a repo's that takes an org flow's,
     is listed with `shadowed` set, as `find` never reads it; a checkout whose `.shiftlead.yml` cannot
@@ -411,7 +411,8 @@ def unfollowable(
     held_sets: Mapping[str, Collection[str]] | None = None,
     repo: str = "",
 ) -> list[str]:
-    """Why a team cannot follow `flow` (§4.9c *Every listed flow must be followable*), in the shared
+    """Why a team cannot follow `flow` (§4.9c *What this replaces*, the first shape's "Every listed flow must be
+    followable"), in the shared
     words' middle part, or [] when it can: an org flow, or a stage naming an org role, for a team
     that runs on the node `node` (its briefs are read there, and the org's directories are the
     home's, §4.4a); a member stage whose role
@@ -465,7 +466,8 @@ def cannot_follow(flow: str, team: str, reasons: Collection[str]) -> str:
 
 
 def strip(flow: Flow, *, techlead: str = "") -> str:
-    """The team card's **flow strip** and `ao team flow`'s (§4.9c *What is shown*): the stages in order
+    """The team card's **flow strip** and `ao team flow`'s (§4.9c *What this replaces*, the first shape's "What is
+    shown"): the stages in order
     and the person last — *design → build → review → you, through techlead-ao-1*."""
     route = f"through {techlead}" if techlead else "directly"
     return " → ".join([st.name for st in flow.stages] + [f"you, {route}"])
@@ -522,7 +524,8 @@ def review_links(
     flow: Flow, cfg: repoconfig.RepoConfig | None, readers: Mapping[str, str], techlead: str = ""
 ) -> dict[str, tuple[str, list[str]]]:
     """Each review stage of `flow` by its name, with the seat that reads it and the paths it holds in
-    `cfg`'s repo, for `{flow}` (§4.9c *The words*, TD-315): the techlead stage's seat `techlead` where
+    `cfg`'s repo, for `{flow}` (§4.9c *What this replaces*, the first shape's "The words", TD-315): the techlead stage's
+    seat `techlead` where
     given, any other its seat's name from `readers` (role → name), else the role; its paths its set's,
     or every held path."""
     out: dict[str, tuple[str, list[str]]] = {}

@@ -1886,7 +1886,8 @@ def cmd_team_list(args: argparse.Namespace) -> int:
         started = teamstore.started(home.get("team_marks"), r["name"])
         on = r["live"] or (teamstore.switched(held_doc, r["name"]) and started)
         r["balance"] = marks.get(r["name"]) if on else None
-    # the team's flows (§4.9c *What is shown*, TD-309 slice 6): each listed flow, the current one, its
+    # the team's flows (§4.9c *What this replaces*, the first shape's "What is shown", TD-309 slice 6): each listed
+    # flow, the current one, its
     # strip and why the team cannot follow it, and `entries.feature` as the current flow fills it
     for r in rows:
         t = org.teams.get(r["name"])
@@ -2611,7 +2612,8 @@ def _board_due(r: dict[str, Any]) -> dict[str, Any]:
 
 
 def _pr_standing(r: dict[str, Any], fleet: list[dict[str, Any]]) -> dict[str, str]:
-    """Each PR's standing with its readers (§4.9c *What is shown*, TD-704), by number: the repo reading's
+    """Each PR's standing with its readers (§4.9c *What this replaces*, the first shape's "What is shown", TD-704), by
+    number: the repo reading's
     `pr_orders.reads` worded by `review.standing`, the page's words — the reading is the home's, so a
     session's `ao repo` prints it as the page does."""
     from shiftlead import review as reviewmod
@@ -4166,7 +4168,8 @@ def _pr_wait(args: argparse.Namespace) -> int:
 
 
 def _link_state(row: dict[str, Any], walked: dict[str, Any]) -> str:
-    """One link's standing in `ao pr held`'s words (§4.9c *Whose turn it is*): *passed 14:02*,
+    """One link's standing in `ao pr held`'s words (§4.9c *What this replaces*, the first shape's "Whose turn it is"):
+    *passed 14:02*,
     *asked 13:40*, *findings 13:55*, *your turn to ask*, *later*; the last link's *— it merges*."""
     at = str(row.get("at") or "")
     when = f" {at[11:16]} UTC" if len(at) >= 16 else ""
@@ -6530,10 +6533,12 @@ def cmd_switch_over_move(args: argparse.Namespace) -> int:
         )
         return fail(args, why, 1, prose=f"ao switch-over move {why}")
     at = switchover.shown(sm.backup_dir())
+    left = [] if fresh else sm.models_left(hosts.local_host().name, answers)
     if args.json:
-        print(json.dumps({"switched": journal.at, "done": list(journal.done), "backup": at}, indent=1))
+        got = {"switched": journal.at, "done": list(journal.done), "backup": at, "models_left": left}
+        print(json.dumps(got, indent=1))
         return 0
-    print(f"switched over at {journal.at}: {', '.join(journal.done)}")
+    print("\n".join([f"switched over at {journal.at}: {', '.join(journal.done)}", *left]))
     print(f"the backup is {at}; until a team is started, ao switch-over undo puts it back")
     return 0
 
@@ -6601,10 +6606,12 @@ def _switch_over_move_host(args: argparse.Namespace) -> int:
         )
         return fail(args, why, 1, prose=f"ao switch-over move --host {why}")
     at = switchover.shown(sm.backup_dir())
+    left = sm.models_left(host, answers, nodes={})
     if args.json:
-        print(json.dumps({"host": host, "switched": journal.at, "done": list(journal.done), "backup": at}, indent=1))
+        got = {"host": host, "switched": journal.at, "done": list(journal.done), "backup": at, "models_left": left}
+        print(json.dumps(got, indent=1))
         return 0
-    print(f"{host} switched over at {journal.at}: {', '.join(journal.done)}")
+    print("\n".join([f"{host} switched over at {journal.at}: {', '.join(journal.done)}", *left]))
     print(f"the backup is {at}; ao switch-over undo --host puts this host back")
     print("its host agent reports switched to the home once it links; then run ao switch-over move on the home")
     return 0

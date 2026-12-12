@@ -470,7 +470,7 @@ def _made(tmp_path):
             ["claude-code:max"],
             {"billing": "subscription", "extra_args": [], "unattended_args": ["--skip"], "prices": None},
         ),
-        Login("gemini", tmp_path / ".gemini-reader", "reader", ["gemini-reader"], ["gemini:reader"], {}, "flash-lite"),
+        Login("gemini", tmp_path / ".gemini-reader", "reader", ["gemini-reader"], ["gemini:reader"], {}),
     ]
 
 
@@ -486,7 +486,7 @@ def test_step_five_writes_a_login_per_folder_then_removes_profiles_yml(home, tmp
             "billing": "subscription",
             "unattended_args": ["--skip"],
         },
-        "gemini:reader": {"folder": str(tmp_path / ".gemini-reader"), "pin": "flash-lite"},
+        "gemini:reader": {"folder": str(tmp_path / ".gemini-reader")},
     }, "the account key is unchanged, and left out where it is the login's own key"
     assert (tmp_path / ".claude").exists() is False, "no folder is made, moved or renamed"
 

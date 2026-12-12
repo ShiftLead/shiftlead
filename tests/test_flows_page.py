@@ -204,8 +204,9 @@ const out = {};
 
 
 def test_the_page_across_presses_saves_what_it_shows_and_keeps_a_flows_wiring(tmp_path):
-    """§4.9c *Save is disabled while the check fails*, *The file is what will be saved*; §4.5a *a stage*, *Walk an
-    entry* and the list's dot, each driven through the page's own handlers (review of #4367)."""
+    """§4.9c *The Flows page* (**Save** disabled while the check fails, *The file* as it will be saved);
+    §4.5a *a stage*, *Walk an entry* and the list's dot, each driven through the page's own
+    handlers (review of #4367)."""
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")

@@ -88,6 +88,16 @@ def test_the_acting_rpcs_are_the_ones_invariant_11_lists():
 
 
 @pytest.mark.unit
+def test_the_control_grant_in_4_8_names_every_acting_rpc():
+    """§4.8's `control` bullet lists the acts it gates, and they are `ACTING_RPCS`, no more and no fewer (TD-2815)."""
+    text = section("4.8")
+    _, rest = text.split("- `control`: the session may act on *other* sessions", 1)
+    listed = rest.split("A session acting on *itself*", 1)[0]
+    named = set(re.findall(r"`(\w+)`", listed)) - {"ACTING_RPCS"}  # `ao mode`, `ao new` are the CLI's words
+    assert named == ACTING
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("method", ["set_stop", "set_start"])
 def test_a_session_without_the_grant_cannot_move_anothers_stop_or_start(method):
     """A stop time on another session ends its run; a start time moves when it runs (TD-2563)."""

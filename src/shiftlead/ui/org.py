@@ -393,7 +393,8 @@ NO_ROLE = "session"  # the chip of a holder with no role (§4.9c rule 5)
 
 
 def _stage_named(m: Mapping[str, Any] | None, stages: Any, whats: Mapping[str, Collection[str]]) -> bool:
-    """Whether a member's stage name is read (§4.9c *Stage names are read*): its team's flow read and usable,
+    """Whether a member's stage name is read (§4.9c *What this replaces*, the first shape's "Stage names are read"): its
+    team's flow read and usable,
     and no pending Apply moving it — a `relaunch` with a `lane ` line, a `rename` — and not one the flow sits
     out (`sit_out`, `left`)."""
     if stages is None or m is None:

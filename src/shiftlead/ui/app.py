@@ -395,6 +395,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     origin_case,  # noqa: F401
     origin_firsts,  # noqa: F401
     origin_note,  # noqa: F401
+    orphan_then,  # noqa: F401
     promote_rows,  # noqa: F401
     pull_tail,  # noqa: F401
     rail_counts,  # noqa: F401
@@ -2098,6 +2099,8 @@ class Readings:
                 e["from_name"] = str((e.get("orphaned") or {}).get("name") or e["from_name"])
                 e["from_open"] = ""
                 e["standing"] = standing
+                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861)
+                    e["then"] = inbox_mod.orphan_then(e, fleet)
             e["age"] = _age(e.get("at"), at)  # the client keeps it ticking; this is what it opens on
             # §4.5 screen 6 *Layout* (TD-082): a duration is words from here, never a `…` the
             # client fills in — `left` for a `steer`'s bound, `until_words` for a snoozed entry,
@@ -2328,7 +2331,8 @@ def create_app() -> FastAPI:
     flow_cache: dict[str, Any] = {"flows": {}}
 
     async def flow_views(sessions: list[dict[str, Any]], org: orgmod.Org | None = None) -> dict[str, Any]:
-        """Each team's `teamrun.flow_view` (§4.9c *What is shown*, *Switching*): read when the Sessions page
+        """Each team's `teamrun.flow_view` (§4.9c *What this replaces*, the first shape's "What is shown", *Switching*):
+        read when the Sessions page
         is drawn and after an Apply, off the loop, and kept for the deltas — a plan reads files (a
         node team's over the link), so a delta never reads it. A node draws none: the org is the
         home's (§4.4a). A failed read keeps the last."""
@@ -2821,7 +2825,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         members = [m for g in serving for m in g["members"]]
         motion = [x for g in serving for x in (g.get("summary") or {}).get("motion") or []]
         facet = next((g.get("facet") for g in items if g["kind"] == "repo"), None)
-        # the PR standing from the reading's `pr_orders.reads` (§4.9c *What is shown*, TD-704), a seat named by
+        # the PR standing from the reading's `pr_orders.reads` (§4.9c *What this replaces*, the first shape's "What is
+        # shown", TD-704), a seat named by
         # its record's name, else its id — no seat's mail is read here
         names = {str(s.get("id")): str(s.get("name") or s.get("id")) for s in sessions if s.get("id")}
         standing = pr_standing((r.get("pr_orders") or {}).get("reads"), names, now)

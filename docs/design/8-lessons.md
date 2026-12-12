@@ -24,8 +24,9 @@ session-start nudge, worktree and anchor rules, `sync.sh`, the machine roster. *
 many sessions are run: the host agent, session state, teams, lanes, claims, policies, the Inbox and
 every UI, what a field is *for* (`Owner`, `Kind`, lanes), its own roster, and the board write-back's
 fetch, commit, push and locking — and it **requires agent-cadence** in every repo it serves, while
-agent-cadence stays usable with no shiftlead on the machine: the dependency runs one way, agent-cadence never
-calls `ao` and never reads a layer's `shiftlead/` directory (§5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md),
+agent-cadence stays usable with no shiftlead on the machine: the dependency runs one way, agent-cadence needs no
+`ao` to run, never reads a layer's `shiftlead/` directory, and calls `ao` once, the read of `ao status --json`
+that refuses a gate's lift to every session but the person's own (below; §5 *The seams*; [ADR 2026-10-25](../decisions/2026-10-25-shiftlead-requires-dev-cadence.md),
 superseding [ADR 2026-10-12](../decisions/2026-10-12-ledgerboard-dev-cadence-shiftlead.md)'s *never owns a requirement that agent-cadence be installed*). The person's
 own texts — brief, entry and work additions, the director's preferences — live in their agent-cadence
 layer repo, the one personal home (§4.8 *The person's own additions*).
@@ -38,11 +39,13 @@ layer repo, the one personal home (§4.8 *The person's own additions*).
   grammar) is the consumer's to read; a behaviour that needs a new line shape is a ledgerboard change
   first. "A second reader held equal by a parity test" is retired: cadence §7's ledger and board rows
   read *both read through ledgerboard*.
-- A synced file never calls `ao`. Where it must behave differently in an shiftlead session, it
-  reads an environment variable that shiftlead's launch sets. `CADENCE_ATTENTION_SCOPE` is the
+- A synced file never calls `ao` to learn how to behave in an shiftlead session: it reads an
+  environment variable that shiftlead's launch sets. `CADENCE_ATTENTION_SCOPE` is the
   first: the hook reads it, and every launch sets it, `own` unattended and `machine` interactive
   (§4.3, TD-425). `AGENT_MODEL` and `AGENT_MODEL_FILE` are the next (§4.2, TD-638): the commit hook
   reads the file, which the host agent rewrites when the model in use changes, so a variable set once
-  at launch is not the only source and no hook asks `ao`. The hook's `ao status` branch is the one known exception until agent-cadence
-  drops it, which waits on TD-425's live check telling it the variable reaches the hook.
+  at launch is not the only source and no hook asks `ao`. The one call to `ao` in the pinned agent-cadence is
+  `agent_sessions.person_session_refusal()`, which reads the caller's record in `ao status --json` only when
+  `SHIFTLEAD_SESSION` is set, so a person's own terminal with no shiftlead never reaches it, and refuses when `ao`
+  cannot answer (§4.4 *Who lifts the person's gate*).
 
