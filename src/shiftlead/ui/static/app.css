@@ -101,6 +101,9 @@ button, select, textarea, input { font-family: inherit; }  /* every control take
    under a card's menu (40) and the toasts (50); a jump lands below it, or 8 px down while a phone has sent it away */
 html { scroll-padding-top: calc(var(--barh) + 8px); }
 html:has(.topbar.away) { scroll-padding-top: 8px; }
+/* what sticks under the bar moves up into its place while it is away, with no slide (TD-3167; the Queue's bar has its own) */
+html:has(.topbar.away) :is(.rail, .setrail, .flhrow) { top: 12px; }
+html:has(.topbar.away) :is(.inboxwrap > .rail, .setrail) { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
 html:has(body.popped) { --barh: 0px; }
 /* §4.5 *On the home screen* (TD-1299): every page is `viewport-fit=cover` under a `black-translucent` status bar, so
    each pads the safe-area insets — the top bar's top as a border in its own colour (held at the top when scrolled),
@@ -139,6 +142,23 @@ html.phonefocus body { padding: 0; }
 #buildchip.held { color: var(--scraped); opacity: .8; } #buildchip.unknown { font-style: italic; }  /* TD-539: dim when live is main */
 #buildchip a { color: inherit; text-decoration: underline dotted; }  /* TD-581: *main +n*, a link to the Inbox's promote row */
 #usagemore { cursor: default; }
+/* on a phone and in the middle the readings and the tools share one row, and the strip is what `fitUsage` measures: in
+   the middle the host's name goes first (`nohost`), last of all the build chip's words are cut (`cut`) (TD-3167) */
+@media (max-width: 1100px) {
+  .barend { flex-wrap: nowrap; min-width: 0; } .barend > :not(.readings) { flex: none; }
+  .readings { overflow: hidden; } .readings > * { flex: none; } #usagechip { max-width: none; }
+  .readings.nohost .hostname { display: none; }
+  .readings.cut #buildchip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* every control of the bar is a finger high on a phone or a touch screen: two rows are 88 px */
+@media (max-width: 720px), (pointer: coarse) {
+  .topbar { padding-block: 4px; row-gap: 0; }
+  .topbar :is(.tab, .tools .btn.light, #newmenu > summary) { height: 40px; box-sizing: border-box; }
+  .topbar :is(.wordmark, .readings > *) { line-height: 40px; }
+  .readings > * + * { border-image: linear-gradient(transparent 28%, var(--topline) 28% 72%, transparent 72%) 1; }  /* the hairline keeps its words' height */
+  #buildchip a { display: inline-block; }
+  .topbar .menu :is(a, button) { min-height: 40px; display: flex; align-items: center; }
+}
 .btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); color: var(--fg); font-size: var(--t-btn); font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none !important; font-family: inherit; }
 .btn[hidden] { display: none; }  /* .btn sets display, which beats [hidden]: Settings' Cancel showed always (TD-296 #2) */
 .warn[hidden] { display: none; }  /* .warn sets display too: the Add entry form's error note drew as an empty orange box (TD-668) */
@@ -730,13 +750,17 @@ details.side .kv { margin-top: 10px; } details.side .kv dd .grants, details.side
   .page.focus { flex-direction: column; align-items: stretch; } .focus .side { width: 100%; }
   /* put away there, the rail is one row, 44px targets (TD-412) */
   .focus .side.rail { width: 100%; } .focus .siderail { flex-direction: row; flex-wrap: wrap; } .focus .railbtn { width: 44px; height: 44px; }
-  .topbar { gap: 6px 8px; padding: 8px 10px; } #hostchip { display: none; }
-  /* a phone (TD-296 #9; §4.5a *the bar's three groups*, TD-932): the readings are a row of their own, full width,
-     the tools stay at the right of the tabs' row, and the host is left off (above) */
-  .barend { display: contents; } .readings { order: 1; flex-basis: 100%; } #usagechip { flex-shrink: 1; max-width: none; }
+  /* a phone's bar is two rows (§4.5a *the bar's three groups* **Widths**, TD-3167): the places across the first, no
+     wordmark; the readings at the left of the second, the tools at its right, and the host is left off */
+  .topbar { padding-inline: 10px; } .topbar :is(.wordmark, .grow, #hostchip, #shellform) { display: none; }
+  .tabs { flex: 1 1 100%; } .tab { flex: 1 1 auto; justify-content: center; }
+  .barend { flex: 1 1 100%; column-gap: 8px; } .readings { flex: 1 1 0; }
   .grid { grid-template-columns: 1fr; }
-  /* the held bar on a phone (TD-1192): away while the page scrolls down, back at once on a scroll up — the
-     transition is on `away` alone, so no transform is left for + New ▾'s fixed menu to be placed against */
+}
+/* the held bar on a phone, held upright or on its side (*Phone layout*'s narrow query, TD-1192, TD-3167): away while the
+   page scrolls down, back at once on a scroll up — the transition is on `away` alone, so no transform is left for
+   + New ▾'s fixed menu to be placed against */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .topbar.away { transform: translateY(-100%); transition: transform .15s ease-out; }
 }
 @media (prefers-reduced-motion: reduce) { .topbar.away { transition: none; } }
@@ -2233,7 +2257,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* ---- design §4.5 *Widths*, *What holds on every page* (TD-2895, built by TD-3166) ----
    On a phone or a touch screen every page's fields, presses, list rows and cut lines keep these rules; screen 16's own
    block above keeps what the settings area draws differently, a place that says 44 px keeps it, and the top bar's
-   controls are TD-3167's. Two kinds of press: one that may stand taller is 40 px high itself; one drawn small keeps its
+   controls are in its own block, by the bar's rules. Two kinds of press: one that may stand taller is 40 px high itself; one drawn small keeps its
    size, with an `::after` over the room its margins keep. */
 .offwhy { display: none; }  /* a disabled control's reason, which a mouse reads from its `title` */
 @media (max-width: 720px), (pointer: coarse) {

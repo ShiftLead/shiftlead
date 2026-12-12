@@ -60,8 +60,9 @@
      collapses them to `+n` when they stop fitting; an account at or near a cap is never the one
      collapsed. A reading prints its age once it is old, and reads *unknown since* past three hours
      (TD-233): `usage_chip`; `data-usage` is what `app.js` draws it again from as it ages. A press
-     opens the Spend page on All (§4.5 screen 13, TD-832). #}
-  <a class="mono dim" id="usagechip" href="/spend" title="subscription usage per account a live session is running under: the worst quota window the tool reports, the rest on hover; press it for the Spend page">{% for name, u in (usage or {}).items() %}{% set c = usage_chip(name, u) %}{% if c %}<span data-account="{{ name }}" data-usage='{{ u|tojson }}' data-pct="{{ c.pct }}" data-near="{{ 1 if c.near else '' }}"{% if c.cls %} class="{{ c.cls }}"{% endif %} title="{{ c.title }}">{{ c.text }}</span> {% endif %}{% endfor %}<span id="usagemore" class="hidden"></span></a>
+     opens the Spend page on All (§4.5 screen 13, TD-832). On a phone one account is drawn, the nearest its
+     line, as `data-short` or `data-num` alone, every other in the `+n` (TD-3167). #}
+  <a class="mono dim" id="usagechip" href="/spend" title="subscription usage per account a live session is running under: the worst quota window the tool reports, the rest on hover; press it for the Spend page">{% for name, u in (usage or {}).items() %}{% set c = usage_chip(name, u) %}{% if c %}<span data-account="{{ name }}" data-usage='{{ u|tojson }}' data-gap="{{ '' if c.gap is none else c.gap }}" data-short="{{ c.short }}" data-num="{{ c.num }}" data-pct="{{ c.pct }}" data-near="{{ 1 if c.near else '' }}"{% if c.cls %} class="{{ c.cls }}"{% endif %} title="{{ c.title }}">{{ c.text }}</span> {% endif %}{% endfor %}<span id="usagemore" class="hidden"></span></a>
   {# design §4.5a Sessions top bar **build** chip (TD-539, TD-062): display only, on every page, always
      drawn — *live <MM-DD HH:MM>*, the live commit's time, `data-at` the instant `app.js` prints in
      the browser's zone, then `data-rest` (*· main +n*, *· promoting…*, *· held*, *· main unknown*).
@@ -71,7 +72,7 @@
   {% if build_chip %}<span class="mono {{ build_chip.cls }}" id="buildchip" title="{{ build_chip.title }}"{% if build_chip.at %} data-at="{{ build_chip.at }}" data-rest="{{ build_chip.rest }}"{% endif %}{% if build_chip.href %} data-href="{{ build_chip.href }}" data-link="{{ build_chip.link }}"{% endif %}>{% if build_chip.href and build_chip.text.endswith(build_chip.link) %}{{ build_chip.text[:build_chip.text|length - build_chip.link|length] }}<a href="{{ build_chip.href }}" title="the Inbox's promote row">{{ build_chip.link }}</a>{% else %}{{ build_chip.text }}{% endif %}</span>{% else %}<span class="mono hidden" id="buildchip"></span>{% endif %}
   {# the page's own host; its dot the `stalled?` colour while the host agent is down: drawn so here when the page
      renders with `agent_down` (beside its banner), turned by `drawDown` and the Inbox poll after (§4.2, TD-2979) #}
-  <span class="mono dim" id="hostchip">{{ host }} <span id="hostdot"{% if agent_down %} class="down"{% endif %}>●</span></span>
+  <span class="mono dim" id="hostchip" title="this page's host: {{ host }}"><span class="hostname">{{ host }} </span><span id="hostdot"{% if agent_down %} class="down"{% endif %}>●</span></span>
   </span>
   {# **the tools**: Settings as a gear (not a tab: Settings is read and set, not worked in), ◐ and ?, at the
      bar's button height with no border; then + New ▾, the bar's one filled button #}
