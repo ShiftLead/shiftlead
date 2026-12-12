@@ -33,6 +33,21 @@ def _reading(root: str, rows: list[dict], at: datetime) -> dict:
     return {"name": "r", "root": root, "prs": {"open": rows, "at": at.isoformat()}, "at": at.isoformat()}
 
 
+def _looks(monkeypatch, at: datetime) -> list[str]:
+    """One item per look a wait takes at the reading of `at` from here on. Two looks say the home's wait has
+    begun and its first look did not answer (TD-2870)."""
+    looks: list[str] = []
+    real = reports._when
+
+    def counting(value):
+        if value == at.isoformat():
+            looks.append(value)
+        return real(value)
+
+    monkeypatch.setattr(reports, "_when", counting)
+    return looks
+
+
 def test_the_word_puts_a_conflict_first_and_reads_not_run_as_red():
     assert reports.pr_wait_word(_row(checks="pending", conflicting=True)) == "conflicting"
     assert reports.pr_wait_word(_row(checks="none", conflicting=True)) == "conflicting"
@@ -145,7 +160,7 @@ def test_the_precheck_line_is_the_layouts(tmp_path, monkeypatch):
     assert cadence.precheck_typed(tmp_path, 9) == cadence.typed("run", "precheck.py", "--pr", "9")
 
 
-async def test_a_settled_reading_answers_at_once_and_fresh_waits_for_a_later_read(agent, tmp_path):
+async def test_a_settled_reading_answers_at_once_and_fresh_waits_for_a_later_read(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     agent.PR_WAIT_STEP = 0.05
     root = str(tmp_path)
@@ -155,24 +170,27 @@ async def test_a_settled_reading_answers_at_once_and_fresh_waits_for_a_later_rea
         got = await c.call("pr_wait", root=root, pr=7, timeout=5)
         assert got["word"] == "green"
         agent._repos_read_at = 0.0
+        looks = _looks(monkeypatch, old)
         call = asyncio.create_task(c.call("pr_wait", root=root, pr=7, timeout=10, fresh=True))
-        await asyncio.sleep(0.2)
-        assert not call.done(), "fresh: the reading before the call does not count"
+        begun = await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02)
+        assert begun and not call.done(), "fresh: the reading before the call does not count"
         assert agent._repos_fresh is True, "fresh makes the next tick's PR pass due"
         agent._repos[root] = _reading(root, [_row(checks="pending", conflicting=True)], datetime.now(UTC))
         got = await asyncio.wait_for(call, 5)
     assert got["word"] == "conflicting"
 
 
-async def test_a_number_the_reading_does_not_hold_is_gone_only_after_a_later_read(agent, tmp_path):
+async def test_a_number_the_reading_does_not_hold_is_gone_only_after_a_later_read(agent, tmp_path, monkeypatch):
     await park_ticks(agent)
     agent.PR_WAIT_STEP = 0.05
     root = str(tmp_path)
-    agent._repos[root] = _reading(root, [], datetime.now(UTC) - timedelta(minutes=2))
+    old = datetime.now(UTC) - timedelta(minutes=2)
+    agent._repos[root] = _reading(root, [], old)
+    looks = _looks(monkeypatch, old)
     async with LocalClient() as c:
         call = asyncio.create_task(c.call("pr_wait", root=root, pr=8, timeout=10))
-        await asyncio.sleep(0.2)
-        assert not call.done(), "a PR opened a minute ago is not yet in the reading before the call"
+        begun = await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02)
+        assert begun and not call.done(), "a PR opened a minute ago is not yet in the reading before the call"
         agent._repos[root] = _reading(root, [_row(n=7)], datetime.now(UTC))
         got = await asyncio.wait_for(call, 5)
         assert got["word"] == "gone" and got["head"] is None
