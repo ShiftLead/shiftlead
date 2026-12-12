@@ -2,22 +2,29 @@
  "id": "TD-3157",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3157",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3157",
  "pr": 5952,
- "entered_at": "2026-12-12T16:57:50Z",
+ "entered_at": "2026-12-12T17:05:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3b2bcb7c42e101d415098bbde67c620dffc88ccd",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T16:57:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, at 3b2bcb7c4. One nit, not blocking: the PR body says an edited stage's Next head does not line up with its picks at 1440 (app.css line 1857, each row sizes its own columns) and leaves it as it was; it predates this PR, but TD-2894 is archived here and no entry records it, so it should be filed or noted. Checked: the diff against TD-3157's Done when and \u00a74.5 screen 16, the four screenshot sheets, tests/test_settings_look.py (14 passed), and a scratch home: no horizontal overflow or card overrun on a copied flow at 420, 722, 844, 1000, 1180 and 1440, and no real tap-target shortfall found on Settings or Flows.",
+   "by": "ao-shiftlead-review-td-3157",
+   "to": "protected-read",
+   "head": "3b2bcb7c42e101d415098bbde67c620dffc88ccd",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3157",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T16:59:42Z",
+    "ended": "2026-12-12T17:05:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2095961,
+      "cache_write": 129912,
+      "input": 40,
+      "output": 17469,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1136
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T17:05:06Z"
   }
  ],
  "intent": null,
