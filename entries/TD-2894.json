@@ -2,19 +2,20 @@
  "id": "TD-2894",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2894",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2894",
  "pr": 5941,
- "entered_at": "2026-12-12T09:19:32Z",
+ "entered_at": "2026-12-12T09:21:46Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
+   "head": "c664d368220a432296994f2ad7da9a45642274a8",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
@@ -304,6 +305,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T09:19:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at c664d36. The claims checked against the code hold (the classless Tools fields, keep back without .input, the settle / keep-ended-sessions specificity, the uppercase list heads). Two findings. 1 (blocking). TD-3157 misses the switches and radios, so TD-2894 would archive with them not drawn as screen 16 says (\"every control in the area ... has a hit area at least 40 px high, by padding where it is drawn smaller\"). The only phone rule for a switch is app.css `.setarea input[type=\"checkbox\"] { margin-block: 11px; }`, and margin is not hit area. The Repos table's Promote auto, Pull, Sync and Swept switches (settings.html, `.setcell`, no wrapping label) and Push's \"tell me on this device\" (a div row) measured 18 px of hit height at 420x900 touch, with app.css at the head. Radios (board items shown) and switches in one-line labels get no 40 px rule either (read from the CSS, not measured). The Why says every control was measured and lists what is not drawn; the Fix and the Done when name only \"link, button, pick and i mark\". Wanted: add them to the Why, the Fix and the Done when (and the PR body's list), and have the Done when check hit areas on a touch screen too, as the Fix says, not only at 420. 2 (minor). The name field of an unsaved flow of the person's (flows.js `input.input.flname`, drawn after Copy or + New flow) is drawn at 12 px at 1440 (measured, static copy): the compact rule outranks `.flhead .flname`'s --t-title, and screen 16 says an item's name is at --t-title. Not listed in TD-3157. Either add it to the build or have the design say the name takes the compact field's size.",
+   "by": "ao-shiftlead-first-read-td-2894",
+   "to": "design",
+   "head": "c664d368220a432296994f2ad7da9a45642274a8",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2894",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T09:19:45Z",
+    "ended": "2026-12-12T09:21:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1138017,
+      "cache_write": 123113,
+      "input": 24,
+      "output": 11182,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8319
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 8998,
+      "cache_read": 998889,
+      "cache_write": 105669,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7125
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T09:21:46Z"
   }
  ],
  "intent": null,
