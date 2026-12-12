@@ -1693,9 +1693,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
            first that holds:
            - **it waits on the person**: not read, since the person's card has it (*Left to the person*, below);
            - **it has a holder**: read against that session, its one actor, as any actor below, but while the
-             holder has an open `ask` or `steer` of its own about the record's entry or the pull request (the
-             question that holds its lease, §4.9c *Lost*, TD-2522) the pull request is not read: the question
-             is the work, an `ask` read as one above and a `steer` lapsing to its default;
+             holder has an open `ask` or `steer` of its own (in its `outbox`) about the record's entry or the
+             pull request, by the same match as a question to the person (*Left to the person*, below), the pull
+             request is not read: the question is the work, an `ask` read as one above and a `steer` lapsing to
+             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522);
            - **the person's own live session holds it** (`persons_own`, by the holder test below): not read,
              since the person is already there. Any other session that test finds is no actor here: a record with
              no holder is read by its own reason below, which an idle session's old claim never replaces;
@@ -1723,10 +1724,14 @@ block. A policy is agent code and needs no grant; a session doing the same work 
            its head branch; a lease is not asked for, since a session
            that opened it under `TD-n` and idles past its lease is still the one to act. Two are both actors,
            and a pull request only the person's own live sessions hold is never stuck (below). With no holder
-           it has no actor, and reads the first that holds: where it is the unheld-pull-requests seat's order
-           (§4.9c *Built-in seats*), the seat's reasons as above; where it is a pickable entry's work with no
-           record (§4.9c *Ways in*), *no team of <repo> is started* or *the home has not offered <TD-n>*; else
-           **`{state: "pr", why: "nobody"}`**, *no session holds it and no flow carries it*.
+           it has no actor, and reads the first that holds: where it is a pickable entry's work with no record
+           (§4.9c *Ways in*; `stage_job.entries_work`, the set the seat's trigger skips), *the home has not
+           offered <TD-n>* (`next`); where it is the unheld-pull-requests seat's order (§4.9c *Built-in seats*),
+           the seat's reasons as above, *no team of <repo> is started* among them; else
+           **`{state: "pr", why: "nobody"}`**, *no session holds it and no flow carries it*. Whether an entry is
+           pickable is asked for a started team (`pickable_on`), so with none started no pull request is an
+           entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
+           the last, which is as true of it.
 
          **Its clock.** Its open time is the latest of:
          - the pull request's **`updated`**: the forge's own, which a push, a comment and a review move —
@@ -1758,8 +1763,13 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
          names none has only its own number. It is left to the person while any of these holds:
          - the record that carries it waits on the person;
-         - an open `ask` or `steer` in the person inbox is about its entry or its own ref (`pr:<n>`, by
-           `normalize_ref`), filtered by repo and snooze as a line's are (*Never stuck*, below);
+         - an open `ask` or `steer` in the person inbox is about its entry or about the pull request itself,
+           filtered by repo and snooze as a line's are (*Never stuck*, below). It is about the entry when its
+           `about` is that `TD-n` (`reference_of`), and about the pull request when its `about` is `#<n>` or a
+           bare `<n>` (both `#<n>` by `reference_of`) or `pr:<n>`, the form a job's claim is written in, or when
+           its `pr` is the number. `reference_of` reads no `pr:<n>` and is left as it is, since
+           `work.waiting_of` and every *waiting* mark read it: this match is rule 13's own, over the same filtered
+           entries, and a line's match stays `asked_refs`';
          - its entry is gated `decision (<person>)` (`ledger.decided_by`), however long the gate stands: the
            entry's own row asks for it, and an answer not yet applied is a decided line, work of its own here;
          - an open, undecided board item of its repo, of any kind but `watch` and `fyi`, names its entry in its
