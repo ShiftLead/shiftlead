@@ -12,11 +12,11 @@ import asyncio
 import contextlib
 import copy
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, agent_common, agent_settings, builtinstore, logins
+from sessionorc import adapters, agent_common, agent_settings, builtinstore, containers, logins
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
 
@@ -39,6 +39,7 @@ class LoginsMixin:
             raise RpcError(f"this host's logins could not be written: {type(e).__name__}") from None
         self._tools_gen += 1  # a read in flight settled the file as it was: it is not kept (`_tools_keep`)
         self._tools_kept = None  # the page reads afresh: what it drew is stale
+        self._node_wrote()  # a node reads at once, for the report it sends its home (§4.2b *The report*)
         return {"change": words}
 
     async def _login_keys(self) -> list[str]:
@@ -91,16 +92,22 @@ class LoginsMixin:
         doc = settings_mod.read()
         if doc is None and settings_mod.settings_file().exists():
             raise logins.LoginError(f"{lk} cannot be forgotten: settings.yml cannot be read to see what lists it")
-        out = builtinstore.login_holders(doc, lk) if doc is not None else []
-        if any(
-            (s.seat or {}).get("trigger") == "prompt"
-            and not s.builtin
-            and not s.superseded_by
-            and lk in (s.login_list or [])
-            for s in list(self.sessions.values())  # a copy: forget reads it from the write's thread
-        ):
+        nodes = containers.container_nodes()
+        out = builtinstore.login_holders(doc, lk, self.host, self.host, nodes) if doc is not None else []
+        if lk in self._director_logins(self.sessions.values()):
             out.append("the director")
         return out
+
+    @staticmethod
+    def _director_logins(records: Iterable[Any]) -> set[str]:
+        """The logins the director's record among `records` lists (§4.2b *⋯ on a login*): one host's, the home's own or
+        its copies of a node's."""
+        return {
+            lk
+            for s in list(records)  # a copy: forget reads it from the write's thread
+            if (s.seat or {}).get("trigger") == "prompt" and not s.builtin and not s.superseded_by
+            for lk in s.login_list or []
+        }
 
     async def rpc_login_label(
         self, login: str = "", label: str | None = None, version: str | None = None, caller: Any = None

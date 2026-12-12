@@ -991,6 +991,7 @@ def _login_line(lg: dict[str, Any]) -> str:
     if isinstance(lg.get("lists"), dict):  # the teams and built-in sets listing it, by label, as the page (§4.2b)
         held = [_shown_as(str(x["name"]), x.get("label")) for x in lg["lists"].get("teams") or ()]
         held += [f"built-in set {_shown_as(str(x['name']), x.get('label'))}" for x in lg["lists"].get("sets") or ()]
+        held += ["the director's list"] if lg["lists"].get("director") else []
         bits.append(f"in {', '.join(held)}" if held else "in no team's list")
     state = str(lg.get("state") or "")
     said = logins.STATE_WORDS.get(state, state)
@@ -1031,8 +1032,19 @@ def _login_tree_prose(t: dict[str, Any]) -> None:
 
 def _tools_prose(r: dict[str, Any]) -> None:
     """The Tools page as lines (design §4.2b, TD-1973): each tool found, its version and found rows, then *Not ready
-    to run here*."""
-    print(f"Tools on {r.get('host')}  (read {_age(str(r.get('read_at') or ''))} ago)")
+    to run here*. A node's read, the home's answer over its last report (§4.2b *The home's read of a node*, TD-2767), is
+    headed by when it reported and whether its link is down; with no report to read, the one line saying why."""
+    from sessionorc import tools as tools_mod
+
+    link = r.get("link")
+    if why := tools_mod.unreported(r):
+        print(why + (f": its link is down, {link.get('why')}" if link and not link.get("up") else ""))
+        return
+    if link is None:
+        print(f"Tools on {r.get('host')}  (read {_age(str(r.get('read_at') or ''))} ago)")
+    else:
+        down = "" if link.get("up") else f", unreachable since {link.get('since') or '?'} — as last reported"
+        print(f"Tools on {r.get('host')}  (reported {_age(str(r.get('passed_at') or ''))} ago{down})")
     for t in r.get("tools") or []:
         print(f"{t['label']}  {t.get('version') or 'version not read'}  ({t.get('binary')})")
         _login_tree_prose(t)
@@ -1046,7 +1058,8 @@ def _tools_prose(r: dict[str, Any]) -> None:
     for t in r.get("not_ready") or []:
         version = f"{t.get('version') or 'version not read'} installed" if t.get("installed") else "not installed"
         if t.get("supported"):
-            why = f"install it: ao tools install {t['adapter']}" if t.get("install_command") else "no install command"
+            where = f"install it inside {r.get('host')}" if link is not None else "install it"
+            why = f"{where}: ao tools install {t['adapter']}" if t.get("install_command") else "no install command"
         elif t.get("installed"):
             why = "ShiftLead has no adapter for it yet, so no seat can run on it"
         else:
@@ -1055,10 +1068,16 @@ def _tools_prose(r: dict[str, Any]) -> None:
 
 
 def cmd_tools(args: argparse.Namespace) -> int:
-    """`ao tools [--json]` and `ao tools check` (design §4.2b *Controls and verbs*, TD-1973): the coding tools on this
-    host, as the Tools page draws them — the read the host agent keeps, or (`check`, the page's **Check again**, a
-    person's own act) read again."""
-    r = call_sync("tools_check" if getattr(args, "action", None) == "check" else "tools")
+    """`ao tools [--host <node>] [--json]` and `ao tools check` (design §4.2b *Controls and verbs*,
+    TD-1973): the coding tools on this host, as the Tools page draws them — the read the host agent keeps, or
+    (`check`, the page's **Check again**, a person's own act) read again. `--host`, at the home: a node's, from its
+    last report (TD-2767)."""
+    if getattr(args, "action", None) == "check":
+        if args.host and args.host != hosts.local_host().name:
+            return fail(args, "ao tools check reads the host it is run on: run it in that host's own shell", 2)
+        r = call_sync("tools_check")
+    else:
+        r = call_sync("tools", **({"host": args.host} if args.host else {}))
     return emit(args, r, lambda: _tools_prose(r))
 
 
@@ -7444,6 +7463,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.set_defaults(fn=cmd_team_list)
 
     p = add("tools", help="the coding tools on this host (§4.2b, the Tools page)")
+    p.add_argument("--host", metavar="node", help="a node's, from its last report to the home (§4.2b)")
     p.set_defaults(fn=cmd_tools)
     tools_sub = p.add_subparsers(dest="action")
     q = tools_sub.add_parser("check", help="read this host's tools again: the page's Check again (§4.2b)")

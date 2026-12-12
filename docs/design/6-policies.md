@@ -3432,7 +3432,8 @@ teams:
     gate's pass, the projection notes, `_profile_over` (every restart, fill and wake that asks whether a
     profile is over its line) and the usage-only check ask; the spend readers of amounts (the metered
     reading's `pct` and the spend mark); and the `gate` RPC, whose reply is **`{accounts: {<key>:
-    {profiles, billing, reserves | amounts, windows}}}`**, an account for each key under `usage_gate:`,
+    {profiles, billing, reserves | amounts, windows, nodes}}}`** (`nodes`, where nodes have reported under the key, their
+    names), an account for each key under `usage_gate:`,
     each account the adapters' profiles name and each a node has reported under — one with no reading
     yet carries `windows: []`, so its card can take a first reserve, and an orphan key no profile names
     is listed with `profiles: []`, so it can be cleared. The unnamed default profile, `""`, which a record

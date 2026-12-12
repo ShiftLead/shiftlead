@@ -31,6 +31,7 @@ from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
 from sessionorc import suites as suites_mod
+from sessionorc import tools as tools_mod
 from sessionorc.models import tokens_short
 from shiftlead import profiles as profiles_mod
 from shiftlead import repoconfig, teamrun
@@ -1533,11 +1534,22 @@ def gauge_view(g: Mapping[str, Any] | None, billing: Any = None) -> dict[str, An
     return out
 
 
-def tools_accounts(read: Mapping[str, Any] | None) -> set[str] | None:
+def tools_accounts(read: Mapping[str, Any] | None, nodes: Iterable[Any] = ()) -> set[str] | None:
     """The accounts the Tools page draws on a switched home (design §4.2b *The gauge*, TD-1975): their gauges and
-    reserves are its own, so the Settings page's Usage card leaves them and keeps every other — an account seen only
-    on a node, or one no signed-in login draws. None before the switch, or where the agent served no read, where the
-    card keeps every account."""
+    reserves are its own, so the Settings page's Usage card leaves them and keeps every other — one no signed-in login
+    draws, or one seen only on a node with no report held. `nodes` are the home's reads of its nodes (§4.2b *A node's
+    logins*, TD-2767), each drawing the accounts of its report. None before the switch, or where the agent served no
+    read, where the card keeps every account."""
     if not isinstance(read, Mapping) or not read.get("switched"):
         return None
-    return {str(a.get("key")) for c in read.get("tools") or [] for a in c.get("accounts") or [] if a.get("key")}
+    reads = [read, *(n for n in nodes if isinstance(n, Mapping))]
+    cards = [c for r in reads for c in r.get("tools") or []]
+    return {str(a.get("key")) for c in cards for a in c.get("accounts") or [] if a.get("key")}
+
+
+def drawn_under(entry: Any, nodes: Iterable[Any]) -> str:
+    """The node whose part of the Tools page will draw an account the Usage card still holds (§4.2b *A node's logins*):
+    the first by name that has used it and whose report the home holds none of; "" where there is none."""
+    silent = {str(n.get("host")) for n in nodes if isinstance(n, Mapping) and tools_mod.unreported(n)}
+    used = entry.get("nodes") if isinstance(entry, Mapping) else None
+    return next((n for n in used or () if n in silent), "")

@@ -278,22 +278,27 @@ class SettingsMixin:
         }
 
     async def _tools_gauges(self, read: dict[str, Any]) -> dict[str, Any]:
-        """The `tools` read with each account's `gauges` filled (design §4.2b *The gauge*, *The read*; TD-1975), on
-        a copy, so the kept read is never written: from the `gate` reply's entry for its key and the account's last
-        reading, by `usage.gauges` — the one builder. A read of a host not switched has no accounts to fill. A login
-        *signed in* whose account's reading is at a cap (`cap_window`, the poll's own test, on each window) is
-        `limited`, its `till` the latest capped window's reset (None: one is unknown), as §4.2b *A login's state* draws
-        it; a metered login never is (§4.2a)."""
+        """This host's `tools` read as it is answered (design §4.2b *The read*): `_tools_fill` with this host's lists,
+        and each login's `ended_records`, its own count of the records a Forget would leave reading nothing (TD-2288).
+        A read of a host not switched has none of them to fill."""
         if not read.get("switched"):
             return read
+        filled = await self._tools_fill(read, self._login_lists_on(self.host))
+        for card in filled["tools"]:
+            for lg in card["logins"]:
+                lg["ended_records"] = self._login_ended(f"{card.get('adapter')}:{lg.get('name')}")
+        return filled
+
+    async def _tools_fill(self, read: dict[str, Any], lists: dict[str, dict[str, Any]] | None) -> dict[str, Any]:
+        """What the host agent fills in a switched host's `tools` read, its own or a node's report (design §4.2b *The
+        gauge*, *The read*, *The home's read of a node*; TD-1975, TD-2767), on a copy, so the kept read is never
+        written: each account's `gauges`, from the `gate` reply's entry for its key and the account's last reading, by
+        `usage.gauges` — the one builder. A login *signed in* whose account's reading is at a cap (`cap_window`, the
+        poll's own test, on each window) is `limited`, its `till` the latest capped window's reset (None: one is
+        unknown), as §4.2b *A login's state* draws it; a metered login never is (§4.2a). Each login's `lists` are
+        `lists`' row for it, none where `lists` is None."""
         gate, now = await self.rpc_gate(), datetime.now(UTC)
-        whole = settings_mod.load()
-        max_age = settings_mod.max_age(whole)
-        # the lists are the home's: a node cannot read them, nor can anyone a broken file's, so the page draws no line
-        # rather than a false *in no team's list*
-        held_doc = settings_mod.read() if self.mode == "home" else None
-        readable = held_doc is not None or (self.mode == "home" and not settings_mod.settings_file().exists())
-        lists = builtinstore.login_lists(held_doc or {}) if readable else None
+        max_age = settings_mod.max_age(settings_mod.load())
         cards = []
         for card in read.get("tools") or []:
             accounts, caps = [], {}
@@ -308,27 +313,26 @@ class SettingsMixin:
                 resets = [c[1] for c in capped if c]
                 if g["billing"] != "metered" and resets:  # the latest reset: limited till every cap has lifted
                     caps[key] = None if None in resets else max(r for r in resets if r is not None)
-            logins = []
+            rows = []
             for lg in card.get("logins") or []:
+                lg = {**lg, "till": lg.get("till")}
                 key = str(lg.get("account") or "")
                 metered = (lg.get("settings") or {}).get("billing") == "metered"
                 if lg.get("state") == "signed_in" and key in caps and not metered:
                     till = caps[key]
-                    lg = {**lg, "state": "limited", "till": till.isoformat().replace("+00:00", "Z") if till else None}
-                # the ended records a Forget would leave reading nothing, counted afresh as the gauges are (TD-2288)
-                lg = {**lg, "ended_records": self._login_ended(f"{card.get('adapter')}:{lg.get('name')}")}
+                    lg |= {"state": "limited", "till": till.isoformat().replace("+00:00", "Z") if till else None}
                 if lists is not None:
-                    held = lists.get(f"{card.get('adapter')}:{lg.get('name')}") or {"teams": [], "sets": []}
-                    lg = {**lg, "lists": held}
-                logins.append(lg)
-            cards.append({**card, "accounts": accounts, "logins": logins})
+                    lg["lists"] = lists.get(f"{card.get('adapter')}:{lg.get('name')}") or {"teams": [], "sets": []}
+                rows.append(lg)
+            cards.append({**card, "accounts": accounts, "logins": rows})
         return {**read, "tools": cards}
 
     def _gate_accounts(
         self, whole: dict[str, Any], raw: dict[str, Any], watched: set[str], now: datetime
     ) -> dict[str, Any]:
         """The `gate` reply's `accounts` (§6 *The readers*, TD-1610): `{<key>: {profiles, billing, reserves |
-        amounts, windows, labels}}` — an account for each key under `usage_gate:`, each the adapters' profiles
+        amounts, windows, labels, nodes}}` (`nodes` where a node has reported under it) — an account for each key
+        under `usage_gate:`, each the adapters' profiles
         name and each a node has reported under. One with no reading carries `windows: []`, so its card can
         take a first reserve; an orphan key no profile names carries `profiles: []`, so it is seen. An
         account whose profiles disagree on billing (§4.2a) is `billing: "mixed"`, each profile's in
@@ -387,6 +391,11 @@ class SettingsMixin:
                     **({"source": reading.get("source") or "asked"} if reading.get("fetched") else {}),
                 }
                 entry["windows"] = rows if billing == "subscription" else [*entry["windows"], *rows]
+            # the nodes an account was met on (§4.2b *A node's logins*): the Settings card says which will draw it
+            on_nodes = {h for (h, _), k in self._usage_remote_keys.items() if k == key}
+            on_nodes |= {h for h, accts in self._spend_named.items() if key in accts and h != self.host}
+            if on_nodes:
+                entry["nodes"] = sorted(on_nodes)
             out[key] = entry
         return out
 
