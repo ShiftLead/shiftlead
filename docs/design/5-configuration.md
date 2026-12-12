@@ -460,8 +460,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
   started outside ShiftLead misses the cadence's nudge*, and nothing more. The line has **vintages**, each
   agent-cadence's seed of its day: the adapter knows the current one (`CADENCE_HOOK_LINE`) and the ones before it
-  that a repo may still carry (`CADENCE_HOOK_LINES_PAST`: the 2026-09-25 main-checkout line, then the 2026-09-11
-  `$CLAUDE_PROJECT_DIR` line — agent-cadence's seed since it became one line), and any of them reads as present — a repo not yet synced is not warned for an older seed. Two more words read the line
+  that a repo may still carry (`CADENCE_HOOK_LINES_PAST`, newest first: the current line under the tool's old name, dev-cadence, then the
+  2026-09-25 main-checkout line, then the 2026-09-11 `$CLAUDE_PROJECT_DIR` line — agent-cadence's seed since it became one line), and any of them reads as present — a repo not yet synced is not warned for an older seed. Two more words read the line
   (TD-1024): where no SessionStart command is a vintage this build knows but one names agent-cadence's runner or
   launcher (`cadence_hooks.sh`, `agent-cadence hook`), it warns *SessionStart line is not one this build knows:
   agent-cadence's seed may be newer than ShiftLead's copy — or copy the line from agent-cadence's
