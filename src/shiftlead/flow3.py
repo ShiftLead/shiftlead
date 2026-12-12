@@ -720,7 +720,7 @@ def _repo_blocks(settings: RepoFlows) -> tuple[list[str], dict[str, Any]]:
 
 
 def _no_mapping(value: Any, wanted: str) -> str:
-    return "has nothing under it" if value is None or value == {} else f"is {wanted}, not {type(value).__name__}"
+    return "has nothing under it" if value is None or value == {} else f"must be {wanted}, not {type(value).__name__}"
 
 
 def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dict[str, list[str]]:

@@ -94,6 +94,7 @@ A repo's `.shiftlead.yml` is read on either home, by one loader. `.shiftlead.yml
 the checkout holds it, or the pinned tree's in a pinned repo, design §5 *The seams*), `board` (the person's board, from the repo's root; unset,
 agent-cadence's `user_attention.md` where the checkout holds it, design §5 *The seams*), `settle` (how long a new
 ledger entry of each Kind waits before a lane may take it, `{design-first: 10m}`, design §4.4), `held` (the paths a flow's review stage waits for, design §4.9c),
+`flows` (the paths and tools of a built-in flow's audits, set without copying the flow; `ao flow check <flow> --repo <dir>` checks it, design §4.9c),
 `commands` (a mapping, `test: …` and `lint: …` filling the briefs' `{test}` and `{lint}`, design §5 *The seams*), and
 `unattended` and `ready_when`, which nothing reads yet — **never `projects`**, which is the org's (design §5).
 **Never `gate`**: the merge gate is agent-cadence's `check_cadence.py`, no key, and a repo's own extra check is

@@ -394,11 +394,11 @@ DW = f"{AT}.design-wise"
         ({"design-wise": {"stages": []}}, f"{DW}.stages: may not be set"),
         (docs_audit({"coverage": None}), f"{DW}.audits.docs-audit.coverage: has nothing under it"),
         (docs_audit(None), f"{DW}.audits.docs-audit: has nothing under it"),
-        (docs_audit(["touching"]), f"{DW}.audits.docs-audit: is a mapping"),
+        (docs_audit(["touching"]), f"{DW}.audits.docs-audit: must be a mapping"),
         ({"design-wise": None}, f"{DW}: has nothing under it"),
-        ({"design-wise": "x"}, f"{DW}: is a mapping"),
+        ({"design-wise": "x"}, f"{DW}: must be a mapping"),
         ({"design-wise": {"audits": {}}}, f"{DW}.audits: has nothing under it"),
-        ({"design-wise": {"audits": [1]}}, f"{DW}.audits: is a mapping"),
+        ({"design-wise": {"audits": [1]}}, f"{DW}.audits: must be a mapping"),
         (
             {"design-wise": {"audits": {"docs-audit": {"touching": ["a"]}, "Docs audit": {"touching": ["b"]}}}},
             f"{DW}.audits.",
@@ -424,7 +424,7 @@ def test_one_audit_in_two_spellings_is_refused():
 @pytest.mark.parametrize(
     "text, words",
     [
-        ("flows: 3\n", f"{AT}: is a mapping"),
+        ("flows: 3\n", f"{AT}: must be a mapping"),
         ("flows:\n", f"{AT}: has nothing under it"),
         ("flows: {mine: {audits: {a: {touching: [b]}}}}\n", f"{AT}.mine: no built-in flow has that name"),
         ("flows: [\n", ".shiftlead.yml: the file is not valid YAML"),
