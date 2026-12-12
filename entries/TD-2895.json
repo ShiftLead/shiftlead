@@ -2,17 +2,18 @@
  "id": "TD-2895",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2895",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2895",
  "pr": 5958,
- "entered_at": "2026-12-12T18:33:39Z",
+ "entered_at": "2026-12-12T18:37:53Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "afb98297390f5f56a07e09865006fb70d57f0d61",
+   "head": "8fa15bf358f855fe4faee77ab0383e36593b4bee",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T18:33:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 8fa15bf35. Ready: all five findings of the earlier read are taken, and nothing blocks. Two small ones, neither needs another round. (1) The \u00a74.5 Widths rule that a path or name breaks at a /, - or ., and mid-word only where one piece alone is wider than the row, is in no build's Done when (TD-3169 asks only for no letter-by-letter folder), page_widths reads no mid-word break (TD-3170's readings), and 'What it cannot read is looked at by the builder' names only a disabled control's reason and a tall rail; TD-2895 itself reports folder names wrapping mid-word at 1440, so TD-3166 can close with that left. Add it to TD-3166's Done when. (2) \u00a76 This repo's smoke says the too-wide report is 'on its last line, one line a page'; the smoke's last line is the one verdict line, its told items joined by '; ' (scripts/smoke.py:984), so say one item a page.",
+   "by": "ao-shiftlead-first-read-td-2895",
+   "to": "second-read",
+   "head": "8fa15bf358f855fe4faee77ab0383e36593b4bee",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2895",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T18:35:21Z",
+    "ended": "2026-12-12T18:37:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1417469,
+      "cache_write": 126493,
+      "input": 26,
+      "output": 13405,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9236
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 15172,
+      "cache_read": 1574929,
+      "cache_write": 169034,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1429
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T18:37:53Z"
   }
  ],
  "intent": null,
