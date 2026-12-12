@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3170",
+ "holder": null,
  "branch": "build-td-3170",
  "pr": 5973,
  "entered_at": "2026-12-12T20:36:49Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "eb53d3f6fffeaa1fe55142e2d7504f262252e89a",
+   "head": "35a4454e520e555e98e5d4744509a5838dbd62a0",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T20:36:49Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 35a4454e5. Ready. The held paths (docs/briefs/builder.md, reviewer.md) say what design \u00a74.9b and \u00a74.5 Widths say: the script, the three widths, each shape's narrowest, the UI check line. Checked in the code: the event stream is a WebSocket and is answered in the browser; watching is carried only by the count read's query and is taken out; every other request but GET and HEAD is dropped; the GETs of /focus, /inbox/<id>, /card and /transcript mark nothing on the server, so a read of the live copy is a read. The smoke's width rows are skipped where verdicts are read, --once prints none, and the last line matches \u00a76's wording. Design, history by section, the marks taken out, TD-3171's gate and the archive are in the pull request; no page changes, so no UI check is owed. Ran the four related test files in a clone: 81 passed, none skipped, the real-browser one among them. Two non-blocking: (1) page_widths.py transcript_link, the live copy's only way to a transcript page, still has no test (its href and hidden-class reading of the Focus HTML). (2) scripts/smoke.py _widths catches an error but bounds no hang: pg.evaluate has no timeout, so a page that stops answering during the width reading holds the browser half to its cut, and the pages after it get no verdict, though the comment says no reading can cost one; the DOM-ready evaluate before it has the same shape.",
+   "by": "ao-shiftlead-protected-read-td-3170",
+   "to": "merge",
+   "head": "35a4454e520e555e98e5d4744509a5838dbd62a0",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3170",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T20:37:23Z",
+    "ended": "2026-12-12T20:41:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 989272,
+      "cache_write": 116969,
+      "input": 22,
+      "output": 9413,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0576
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 8873,
+      "cache_read": 1238973,
+      "cache_write": 104984,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8533
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T20:41:51Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "35a4454e520e555e98e5d4744509a5838dbd62a0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
