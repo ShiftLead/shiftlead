@@ -175,6 +175,7 @@ def test_the_stylesheet_gives_the_chip_no_width_of_its_own_and_the_strip_its_row
     strip = next(r for r in CSS.splitlines() if r.startswith(".readings {"))
     assert "min-width: 0;" in strip and "overflow: hidden;" in strip
     assert "\n.readings > * { flex: none; }\n" in CSS and ".barend > :not(.readings) { flex: none; }" in CSS
+    assert "\n.readings { padding: 4px; margin: -4px; }" in CSS, "the clipped strip keeps a link's focus ring"
     end = next(r for r in CSS.splitlines() if r.startswith(".barend {"))
     assert "flex-wrap" not in end and "min-width: 0;" in end
 
