@@ -27,10 +27,13 @@ from .scratch import (
     MEMORY_CLEAR,
     MEMORY_LOW,
 )
+from .suites import UNIT  # the sessions' unit (§4.1)
 
 PROC = "/proc"
 CGROUP = "/sys/fs/cgroup"
 HALVES = ("ram", "swap")
+# `memory.stat`'s keys for what the kernel gives back on demand, so counted as available under a limit (TD-3161)
+RECLAIMABLE = ("active_file", "inactive_file", "slab_reclaimable")
 HOLDERS = 3
 ENDED = ("exited", "closed")
 _ANCESTORS = 64  # a parent chain longer than this is read no further
@@ -59,18 +62,23 @@ def _number(path: Path) -> int | None:
     return int(text) if text.isdigit() else None
 
 
-def _limit(proc: Path, cgroup: Path, total: int) -> tuple[int, int, int] | None:
-    """The lowest numeric `memory.max` below `total` on the agent's cgroup v2 path or a parent of it up to the root,
-    with that cgroup's `memory.current` and `inactive_file`; None on cgroup v1, or where no such limit is set."""
+def _own_path(proc: Path) -> str | None:
+    """The agent's own cgroup v2 path; None on cgroup v1 or where it cannot be read."""
     try:
         lines = (proc / "self" / "cgroup").read_text().splitlines()
     except OSError:
         return None
-    rel = next((line[3:] for line in lines if line.startswith("0::")), None)
-    if rel is None:  # cgroup v1: read as the machine
+    return next((line[3:].strip() for line in lines if line.startswith("0::")), None)
+
+
+def _limit(rel: str | None, cgroup: Path, total: int) -> tuple[int, int, int] | None:
+    """The lowest numeric `memory.max` below `total` on the cgroup v2 path `rel` or a parent of it up to the root,
+    with that cgroup's `memory.current` and its `RECLAIMABLE` bytes; None with no path (cgroup v1, read as the
+    machine), or where no such limit is set."""
+    if rel is None:
         return None
     best: tuple[int, Path] | None = None
-    at = Path("/") / rel.strip().lstrip("/")
+    at = Path("/") / rel.lstrip("/")
     while True:
         here = cgroup / str(at).lstrip("/")
         cap = _number(here / "memory.max")
@@ -86,10 +94,10 @@ def _limit(proc: Path, cgroup: Path, total: int) -> tuple[int, int, int] | None:
     if current is None:
         return None
     try:
-        inactive = _kib_lines_plain(here / "memory.stat").get("inactive_file", 0)
+        stat = _kib_lines_plain(here / "memory.stat")
     except OSError:
-        inactive = 0
-    return cap, current, inactive
+        stat = {}
+    return cap, current, sum(stat.get(k, 0) for k in RECLAIMABLE)
 
 
 def _kib_lines_plain(path: Path) -> dict[str, int]:
@@ -106,43 +114,55 @@ def _share(free: int, total: int) -> float:
     return max(0.0, min(1.0, free / total)) if total > 0 else 0.0
 
 
-def _read(proc: Path, cgroup: Path) -> tuple[tuple[int, int], tuple[int, int] | None] | None:
-    """The `ram` half's available and total bytes and, where the host has swap and no cgroup limit, the `swap` half's
-    free and total; None where `/proc/meminfo` cannot be read."""
+def _meminfo(proc: Path) -> tuple[dict[str, int], int, int] | None:
+    """`/proc/meminfo`, its `MemTotal` and its `MemAvailable`; None where it cannot be read."""
     try:
         info = _kib_lines(proc / "meminfo")
     except OSError:
         return None
     total, avail = info.get("MemTotal"), info.get("MemAvailable")
-    if not total or avail is None:
-        return None
-    limit = _limit(proc, cgroup, total)
-    if limit is not None:
-        cap, current, inactive = limit
-        return (min(avail, max(0, cap - current + inactive)), cap), None
-    swap_total, swap_free = info.get("SwapTotal"), info.get("SwapFree")
-    return (avail, total), ((swap_free, swap_total) if swap_total and swap_free is not None else None)
+    return (info, total, avail) if total and avail is not None else None
+
+
+def _ram(limit: tuple[int, int, int] | None, total: int, avail: int) -> tuple[int, int]:
+    """The available and total bytes under `limit`, or the machine's where there is none."""
+    if limit is None:
+        return avail, total
+    cap, current, reclaimable = limit
+    return min(avail, cap, max(0, cap - current + reclaimable)), cap
 
 
 def read_bytes(proc: str | Path | None = None, cgroup: str | Path | None = None) -> tuple[int, int] | None:
-    """The `ram` half's available and total bytes, read as `read_halves` reads its share (the cgroup rule the same),
-    for a host's room (§4.9 *Room on a host*, TD-2512); None where `/proc/meminfo` cannot be read."""
-    got = _read(Path(proc or PROC), Path(cgroup or CGROUP))
-    return got[0] if got is not None else None
+    """The available and total bytes a new session would meet, for a host's room (§4.9 *Room on a host*, TD-2512,
+    TD-3161): under the limits of the sessions' unit where its cgroup exists, else of the agent's own path, as in a
+    container node. None where `/proc/meminfo` cannot be read."""
+    p, cg = Path(proc or PROC), Path(cgroup or CGROUP)
+    got = _meminfo(p)
+    if got is None:
+        return None
+    _, total, avail = got
+    return _ram(_limit(UNIT if (cg / UNIT).is_dir() else _own_path(p), cg, total), total, avail)
 
 
 def read_halves(proc: str | Path | None = None, cgroup: str | Path | None = None) -> dict[str, float] | None:
     """Each half's share free, 0 to 1 (§4.6 *Told when memory runs short*): `ram` from `MemAvailable / MemTotal`, and
     `swap` from `SwapFree / SwapTotal` where the host has swap. Under a cgroup limit below `MemTotal` the limit is the
-    total, the available bytes the lower of `MemAvailable` and the limit less `memory.current` plus `inactive_file`,
-    and `swap` is left out. None where `/proc/meminfo` cannot be read: no reading."""
-    got = _read(Path(proc or PROC), Path(cgroup or CGROUP))
+    total and the available bytes the lower of `MemAvailable` and the limit less `memory.current` plus `RECLAIMABLE`.
+    `ram` is the lower share of the agent's own path and the sessions' unit's, where that unit's cgroup exists; `swap`
+    is left out where the agent's own path has a limit. None where `/proc/meminfo` cannot be read: no reading."""
+    p, cg = Path(proc or PROC), Path(cgroup or CGROUP)
+    got = _meminfo(p)
     if got is None:
         return None
-    (avail, total), swap = got
-    out = {"ram": _share(avail, total)}
-    if swap is not None:
-        out["swap"] = _share(swap[0], swap[1])
+    info, total, avail = got
+    own = _limit(_own_path(p), cg, total)
+    shares = [_share(*_ram(own, total, avail))]
+    if (cg / UNIT).is_dir():
+        shares.append(_share(*_ram(_limit(UNIT, cg, total), total, avail)))
+    out = {"ram": min(shares)}
+    swap_total, swap_free = info.get("SwapTotal"), info.get("SwapFree")
+    if own is None and swap_total and swap_free is not None:
+        out["swap"] = _share(swap_free, swap_total)
     return out
 
 

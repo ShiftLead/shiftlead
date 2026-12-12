@@ -1928,10 +1928,10 @@ class HostAgent(
     ) -> tuple[dict[str, Any], list[Session]]:
         """The room test (§4.9 *Room on a host*, TD-2512), made under `_evict_lock` by its caller: `{host, room, why,
         live, cap, share_free}` and the evictable extras the eviction would pick from. The count has room below the
-        cap, or at it with an evictable seat — never above it, since the eviction closes one seat a start; the `ram`
-        half has room where its available bytes less `SESSION_MEMORY` for each held slot, each live record created
-        within `SESSION_WARM` and the one to start are still `MEMORY_CLEAR` of its total. No cap: the count never
-        refuses; no reading: memory never refuses."""
+        cap, or at it with an evictable seat — never above it, since the eviction closes one seat a start; the memory
+        a new session would meet (`memory.read_bytes`) has room where its available bytes less `SESSION_MEMORY` for
+        each held slot, each live record created within `SESSION_WARM` and the one to start are still `MEMORY_CLEAR` of
+        its total. No cap: the count never refuses; no reading: memory never refuses."""
         self._room_held = [h for h in self._room_held if h]  # a registered or failed start's is empty
         self._room_promised = {k: v for k, v in self._room_promised.items() if v}  # a promise goes with its slot
         here = self._live_here(replaced)

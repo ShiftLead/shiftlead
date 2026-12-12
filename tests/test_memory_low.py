@@ -89,6 +89,61 @@ def test_a_limit_at_or_over_memtotal_or_cgroup_v1_reads_the_machine(tmp_path):
     assert memory.read_halves(proc, cg) == {"ram": 0.5, "swap": 0.5}, "a cgroup v1 node reads as the machine"
 
 
+UNIT = "/system.slice/shiftlead-tmux.service"
+AGENT = "/user.slice/shiftlead-agent.service"
+
+
+def _files(cap: int, current: int, **stat: int) -> dict[str, str]:
+    lines = "".join(f"{k} {v}\n" for k, v in stat.items())
+    return {"memory.max": f"{cap}\n", "memory.current": f"{current}\n", "memory.stat": lines}
+
+
+def _kmasters_agent() -> dict[str, str]:
+    """The agent's unit on kmaster on 2026-12-12 (TD-3161): 7.1 GB of 8 GB in use, most of it cache."""
+    cache = {"active_file": 2975 * MIB, "inactive_file": 502 * MIB, "slab_reclaimable": 2406 * MIB}
+    return _files(8 * GIB, int(7.1 * GIB), anon=938 * MIB, **cache)
+
+
+@pytest.mark.unit
+def test_cache_the_kernel_gives_back_counts_as_available(tmp_path):
+    proc, cg = tmp_path / "proc", tmp_path / "cg"
+    _meminfo(proc, total=31 * GIB, avail=26 * GIB)
+    _cgroup(proc, cg, AGENT, {AGENT: _kmasters_agent()})
+    want = 8 * GIB - int(7.1 * GIB) + (2975 + 502 + 2406) * MIB
+    assert memory.read_bytes(proc, cg) == (want, 8 * GIB), "no sessions' unit: the agent's own path"
+    assert memory.read_halves(proc, cg) == {"ram": want / (8 * GIB)}
+    _meminfo(proc, total=31 * GIB, avail=GIB)
+    assert memory.read_bytes(proc, cg) == (GIB, 8 * GIB), "never more than MemAvailable"
+    _meminfo(proc, total=31 * GIB, avail=26 * GIB)
+    _cgroup(proc, cg, AGENT, {AGENT: _files(8 * GIB, GIB, active_file=2 * GIB)})
+    assert memory.read_bytes(proc, cg) == (8 * GIB, 8 * GIB), "nor than the limit, the two files being read apart"
+
+
+@pytest.mark.unit
+def test_room_reads_the_sessions_unit_and_memory_low_the_lower_of_the_two(tmp_path):
+    proc, cg = tmp_path / "proc", tmp_path / "cg"
+    _meminfo(proc, total=32 * GIB, avail=26 * GIB)
+    full, free = _files(8 * GIB, 8 * GIB, anon=8 * GIB), _files(16 * GIB, 4 * GIB, anon=4 * GIB)
+    _cgroup(proc, cg, AGENT, {AGENT: full, UNIT: free})
+    assert memory.read_bytes(proc, cg) == (12 * GIB, 16 * GIB), "the agent's own limit is not a session's"
+    assert memory.read_halves(proc, cg) == {"ram": 0.0}, "the agent's own unit running short is told"
+    _cgroup(proc, cg, AGENT, {AGENT: free, UNIT: full})
+    assert memory.read_bytes(proc, cg) == (0, 8 * GIB)
+    assert memory.read_halves(proc, cg) == {"ram": 0.0}, "and so is the sessions'"
+    _cgroup(proc, cg, AGENT, {AGENT: full, UNIT: {"memory.max": "max"}, "/system.slice": free})
+    assert memory.read_bytes(proc, cg) == (12 * GIB, 16 * GIB), "a limit on a parent of the unit"
+    _cgroup(proc, cg, AGENT, {"/system.slice": {"memory.max": "max"}})
+    assert memory.read_bytes(proc, cg) == (26 * GIB, 32 * GIB), "a unit with no limit reads the machine"
+
+
+@pytest.mark.unit
+def test_a_limit_on_the_sessions_unit_alone_keeps_the_machines_swap(tmp_path):
+    proc, cg = tmp_path / "proc", tmp_path / "cg"
+    _meminfo(proc, total=32 * GIB, avail=24 * GIB, swap_total=2 * GIB, swap_free=GIB)
+    _cgroup(proc, cg, AGENT, {AGENT: {"memory.max": "max"}, UNIT: _files(16 * GIB, 8 * GIB, anon=8 * GIB)})
+    assert memory.read_halves(proc, cg) == {"ram": 0.5, "swap": 0.5}
+
+
 # -- each half's state ----------------------------------------------------------------------------------------------
 
 

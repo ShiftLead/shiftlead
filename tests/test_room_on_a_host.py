@@ -198,6 +198,32 @@ async def test_memory_below_the_line_refuses_a_waiting_create_and_lets_a_persons
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("unit", [True, False])
+async def test_the_room_is_the_sessions_units_and_its_cache_is_room(agent, tmp_path, monkeypatch, unit):
+    """TD-3161: kmaster's figures of 2026-12-12, an 8 GB limit 7.1 GB in use and most of that cache, have room, read on
+    the sessions' unit or, where the host has none, the agent's own path; the same limit full of `anon` has none."""
+    await park_ticks(agent)
+    proc, cg = tmp_path / "proc", tmp_path / "cg"
+    (proc / "self").mkdir(parents=True)
+    (proc / "meminfo").write_text(f"MemTotal: {31 * GB // 1024} kB\nMemAvailable: {26 * GB // 1024} kB\n")
+    (proc / "self" / "cgroup").write_text("0::/agent.service\n")
+    here = cg / ("system.slice/shiftlead-tmux.service" if unit else "agent.service")
+    here.mkdir(parents=True)
+    (here / "memory.max").write_text(str(8 * GB))
+    (here / "memory.current").write_text(str(int(7.1 * GB)))
+    mb = 1024**2
+    stat = {"anon": 938, "active_file": 2975, "inactive_file": 502, "slab_reclaimable": 2406}
+    (here / "memory.stat").write_text("".join(f"{k} {v * mb}\n" for k, v in stat.items()))
+    monkeypatch.setattr(memory, "PROC", str(proc))
+    monkeypatch.setattr(memory, "CGROUP", str(cg))
+    got = await agent.rpc_room()
+    assert got["room"] and got["share_free"] > 0.8
+    (here / "memory.stat").write_text(f"anon {int(7.1 * GB)}\n")
+    got = await agent.rpc_room()
+    assert not got["room"] and got["why"] == "memory" and got["share_free"] < 0.2
+
+
+@pytest.mark.integration
 async def test_a_session_created_within_the_warm_spell_counts_its_memory(agent, tmp_path, monkeypatch):
     """Room for one more above 20% free, by a quarter of a session: a live record created a moment ago takes it."""
     await park_ticks(agent)
