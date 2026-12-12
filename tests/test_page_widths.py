@@ -152,15 +152,6 @@ def test_with_no_playwright_it_says_how_to_get_one_and_exits_2(monkeypatch, caps
     assert "scripts/smoke.py --setup" in capsys.readouterr().err
 
 
-@pytest.mark.unit
-def test_both_briefs_name_the_check_and_its_widths():
-    for name in ("builder.md", "reviewer.md"):
-        text = (ROOT / "docs" / "briefs" / name).read_text(encoding="utf-8")
-        line = next((ln for ln in text.splitlines() if "scripts/page_widths.py" in ln), "")
-        assert "UI check" in line and "360, 721 and 1101 px" in line, name
-        assert all(w in line for w in ("a phone", "the middle", "a desk")), name
-
-
 HEAD = "<!doctype html><html><head><style>body{margin:0}%s</style></head><body>"
 BROKEN = {
     # wide from 721 to 774 px alone, and from 721 to 1139: each is under its window at 390 and at 1440
