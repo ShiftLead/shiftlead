@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-job-pr-5827",
  "branch": "td3129-stall-longest",
  "pr": 5827,
  "entered_at": "2026-12-12T06:44:41Z",
@@ -14,7 +14,7 @@
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {},
