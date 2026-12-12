@@ -144,7 +144,11 @@ What a build, review, audit or design session is told as *This repo's rules* is 
 - **A conflict in a ledger entry** resolves by taking main's copy and running the helper's command again on it; one
   **on the board** as *Session Hygiene* below says (design §4.4 *Two PRs' records merge in either order*).
 - **An unattended session never** restarts the `shiftlead-agent` / `shiftlead-ui` user units, creates or kills `ao-*` tmux
-  sessions, edits `~/.claude/settings.json` or `~/.claude.json`, or prechecks or merges a fork's pull request.
+  sessions, edits `~/.claude/settings.json` or `~/.claude.json`, or prechecks or merges a fork's pull request, or one
+  another login opened that the person has not handed over (design §4.4 *Another login's PR is no work order either*):
+  its author (`gh pr view <n> --json author`) is not the account its own `gh` is logged in as
+  (`gh api user --jq .login`), and the Repo page has no **handed** tag for it. `ao pr wait <n> --json` says it as
+  `outside`, absent or null for the org's own and for one handed over.
 
 ## Session Hygiene — Never Strand Work
 
@@ -183,8 +187,9 @@ A PR's gate is its `cadence/precheck` status, not GitHub Actions:
 command instead (`pdm run test-docs`, the host-log validation, the ledger check and lint, TD-1483), so its green is not the
 whole suite, which main's own precheck runs (design §6 *The precheck on main*). A fork's PR is the exception (TD-1285): `ci.yml` runs on it in Actions (and by
 hand), and its precheck runs a stranger's code here, so it is Paul's alone, after reading the diff and
-seeing that run green, with `--fork-ok`. A session never prechecks a fork's PR, and ShiftLead never
-hands it one as a work order. Self-authored PRs get an independent cheaper-model review before merge; doc-only PRs get a
+seeing that run green, with `--fork-ok`. Another login's PR from a branch of this repo is Paul's the same
+way, without `--fork-ok`, until it is handed over (design §4.4, TD-3149). A session never prechecks either, and
+ShiftLead never hands it one as a work order. Self-authored PRs get an independent cheaper-model review before merge; doc-only PRs get a
 fact-check against the repo. **A protected change** — a PR touching a path in `.shiftlead.yml`'s `held:` — is read, where
 its flow's route has one, by a review stage with `only-when: protected-files`, never by an ask (design §4.9c *A review that runs only sometimes*).
 Since the switch-over (design §4.9e) nobody asks a reader and `ao pr held` answers that no PR is held, for every PR:

@@ -361,3 +361,8 @@ def test_a_batched_audit_is_told_to_group_by_cause_and_end_with_its_filing_pull_
     plain = stage_audit_start.told({k: v for k, v in audit.items() if k != "batch"}, team="core", base="c" * 40)
     assert "file each problem you find as an entry of its own" in plain and "--filing" not in plain
     assert "group the findings by cause" not in plain
+
+
+def test_another_logins_filing_pull_request_is_refused_naming_whose_it_is():
+    said = "#7 is not the org's own: author m is not the home's"
+    assert refusal(["TD-1"], Filing(7, "OPEN", HEAD, False, ("TD-1",), said), 7, 5, {}.get, {}.get, set) == said

@@ -1252,7 +1252,7 @@ class HostAgent(
         self._promotes: dict[str, dict[str, Any]] = {}
         # Until the first pass lands, a live check's `live` is unknown, not *not live* (TD-516).
         self._promotes_read = False
-        self._sync_login: str | None = None  # the home's `gh` login, read once (§6 *Sync*, TD-685)
+        self._logins = {}  # the home's own login by forge and host, read once (§4.4, §6 *Sync*, TD-685, TD-3150)
         self._sync_task: asyncio.Task[None] | None = None  # the sync pass, detached from the promote's
         self._sync_ran: dict[str, datetime] = {}  # root → the last pass that covered it whole
         self._ids_locks: dict[str, asyncio.Lock] = {}  # origin → the lock `td_next` gives its ids under (TD-696)
@@ -1615,7 +1615,7 @@ class HostAgent(
                     break
                 ours = got is not None and str(got.get("head") or "").lower().startswith(want_head)
                 if ours and (word := reports.pr_wait_word(got)) != "pending":
-                    if word == "green" and line and got.get("prechecked") is False and not got.get("fork"):
+                    if word == "green" and line and got.get("prechecked") is False and not reports.forge_judged(got):
                         word = "none"  # nothing else will check it (§4.7, TD-1036)
                     break
             if loop.time() >= deadline:
@@ -1623,7 +1623,8 @@ class HostAgent(
                 break
             await asyncio.sleep(min(self.PR_WAIT_STEP, max(deadline - loop.time(), 0.0)))
         row = row or {}
-        fork = bool(row.get("fork"))
+        wants = line if word == "none" and row.get("prechecked") is not True and not reports.forge_judged(row) else None
+        unread = reports.LOGIN_UNREAD if wants and row.get("outside") == reports.LOGIN_UNREAD else None
         return {
             "pr": int(pr),
             "word": word,
@@ -1637,8 +1638,11 @@ class HostAgent(
             # the last read failed (`gh` offline, a lapsed token): the reading is the one before it
             "read_error": str(prs.get("error") or "") or None,
             # the line to run where the repo sets `precheck` and the head carries none (TD-1036)
-            # never for a fork's PR, judged on the forge's CI alone: its precheck is the person's (TD-1285)
-            "precheck": line if word == "none" and row.get("prechecked") is not True and not fork else None,
+            # never for a fork's PR or another login's, judged on the forge's CI alone: its precheck is the person's
+            # (TD-1285, TD-3150); nor while whose it is is not known, which `precheck_unread` says
+            "precheck": None if unread else wants,
+            "precheck_unread": unread,
+            "outside": row.get("outside"),  # whose it is, where not the org's own (§4.4, TD-3150)
         }
 
     async def rpc_queue(self, omit: list[str] | None = None) -> dict[str, Any]:
@@ -5873,10 +5877,17 @@ class HostAgent(
             view = await asyncio.to_thread(reports.pr_view, root, pr, GH_TIMEOUT)
         if isinstance(view, str):
             return {"word": "unknown", "why": view}
-        line, why = None, None
-        # a fork's PR is gated on the forge's CI alone: its precheck is the person's (TD-1285)
+        line, why, unread = None, None, False
         open_ = str(view.get("state") or "").upper() == "OPEN" and not view.get("mergedAt")
-        if open_ and not view.get("isCrossRepository"):
+        whose = None
+        if open_:
+            login = (view.get("author") or {}).get("login") if isinstance(view.get("author"), dict) else None
+            mine = {"number": pr, "author": login, "fork": bool(view.get("isCrossRepository"))}
+            whose = await asyncio.to_thread(self._outside, root, mine)
+            unread = whose == reports.LOGIN_UNREAD
+        # a fork's PR and another login's are gated on the forge's CI alone: the precheck is the person's (TD-1285,
+        # TD-3150). While the home's login is unread the precheck is still asked for, and its line not told (§4.8)
+        if open_ and (whose is None or unread):
             line, why = await asyncio.to_thread(self._precheck_line, root, pr)
         if why:  # the PR read open: a slice on it is refused still (TD-1036)
             return {"word": "unknown", "why": why, "open": True}
@@ -5888,7 +5899,7 @@ class HostAgent(
         verdicts = await asyncio.to_thread(reports.done_verdicts, root, view, names, row.get("jobs"), GH_TIMEOUT)
         got = reports.at_done(view, names, verdicts, line is not None)
         if got.get("precheck_absent"):
-            got["hint"] = line
+            got["hint"], got["login_unread"] = (None if unread else line), unread
         if got["word"] == "not_run":
             got["owner"] = reports.github_owner(row.get("url")) or reports.github_owner(
                 await asyncio.to_thread(reports.git_origin, root)
@@ -5933,9 +5944,13 @@ class HostAgent(
         sha7 = got["sha"][:7]
         if got["word"] == "pending" and got.get("precheck_absent"):  # the precheck line, never `--watch` (TD-1036)
             run = f"run `{got['hint']}` (in the background), then {failed}"
+            dash = " — "
+            if got.get("login_unread"):  # whose it is is not known, so the line is not told (§4.8, TD-3150)
+                run = f"whose PR it is is not known while {reports.LOGIN_UNREAD} — {failed} in a few minutes"
+                dash = ", and "
             if got["running"] == [reports.PRECHECK_CONTEXT]:
                 return RpcError(
-                    f"PR #{pr}'s head {sha7} carries no {reports.PRECHECK_CONTEXT} — {run}",
+                    f"PR #{pr}'s head {sha7} carries no {reports.PRECHECK_CONTEXT}{dash}{run}",
                     running=got["running"],
                     sha=got["sha"],
                 )

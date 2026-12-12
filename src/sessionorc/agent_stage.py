@@ -257,6 +257,7 @@ class StageMixin:
             findings=findings,
             blocking=blocking,
             leased=own_lease(s, tid),
+            whose=functools.partial(self._outside, root),  # type: ignore[attr-defined]
             **({"filing": filing} if filing is not None else {}),
             **({"waive": waive} if waive is not None else {}),
             **({"fix_pr": fix_pr} if fix_pr is not None else {}),

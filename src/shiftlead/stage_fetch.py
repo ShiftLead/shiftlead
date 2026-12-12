@@ -557,7 +557,8 @@ class RepoFacts:
     sessions were read this pass, so a node nobody reached is never read as its session gone. `open_asks` are the
     addresses with an open ask of their own, `merging` the entries whose merge is in flight, and `was` the flow the
     team's records were written under, read before its copy is replaced. `held` is `held_read`'s, None where it could
-    not be known. `may_start` is whether the team may start a session; `limits` its numbers (§4.9d *Sessions at once*),
+    not be known, and `jobs` the pull requests an open job record names.
+    `may_start` is whether the team may start a session; `limits` its numbers (§4.9d *Sessions at once*),
     from which the pass works out each entry's `within_size`, and None where the caller gives none, so `within_size`
     is taken as given. `gates` False: the repo reads unserved, so no `merging` record's gate is run (TD-2936).
     """
@@ -573,6 +574,7 @@ class RepoFacts:
     teams: Collection[str] = ()
     rows: tuple[Mapping[str, Any], ...] = ()
     held: Collection[int] | None = ()
+    jobs: Collection[int] = ()
     branches: Collection[str] = ()
     protected: Collection[str] | None = None
     sessions: Mapping[str, Session] | None = None
@@ -655,6 +657,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         teams=repo.teams,
         rows=repo.rows,
         held=repo.held or (),
+        jobs=repo.jobs,
         branches=repo.branches,
         was=_written_under(repo, written_under),
         session=repo.sessions.get(holder) if holder and repo.sessions is not None else None,

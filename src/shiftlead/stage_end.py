@@ -61,6 +61,19 @@ class PullRequest:
     precheck: bool
     files: tuple[str, ...]
     base: str = "main"  # the branch it merges into, whose copy of the ledger a live check's blockers add to
+    author: str = ""
+    outside: str | None = None  # whose it is where not the org's own (`reports.outside`, §4.4, TD-3150)
+
+
+def not_ours(pr: PullRequest) -> str | None:
+    """Why no stage, job or audit run ends on an open pull request of this repo's own branches (§4.9c *Work in
+    flight*): another login's not handed over, or one while the home's login is unread. None: the org's own, or a
+    fork's, which each end names in its own words."""
+    if pr.fork or pr.outside is None:
+        return None
+    if pr.outside == reports.LOGIN_UNREAD:
+        return f"{pr.outside}: try again"
+    return f"#{pr.number} is not the org's own: {pr.outside}"
 
 
 class Records(NamedTuple):
@@ -77,6 +90,9 @@ class Records(NamedTuple):
         return cls(ledger.ledger_path(root), directory.as_posix(), tuple(workorders.filing_paths(root)))
 
 
+Whose = Callable[[Mapping[str, Any]], str | None]  # the home's `reports.outside` of `{number, author, fork}`
+
+
 class Facts(Protocol):
     """What the home reads for a check: the session's worktree and the forge."""
 
@@ -90,10 +106,12 @@ class Facts(Protocol):
 
 
 class ForgeFacts:
-    """The facts as git and `gh` give them, from the session's worktree `directory`."""
+    """The facts as git and `gh` give them, from the session's worktree `directory`. `whose` says whose a pull request
+    is, by the home's login and the person's hand-overs (`reports.outside`); with none, it is not known."""
 
-    def __init__(self, directory: str | Path) -> None:
+    def __init__(self, directory: str | Path, whose: Whose | None = None) -> None:
         self.directory = str(directory)
+        self.whose = whose or (lambda pr: reports.outside(pr, None))
 
     def _git(self, *args: str) -> str | None:
         try:
@@ -145,7 +163,7 @@ class ForgeFacts:
         return out
 
     def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None:
-        fields = "number,headRefOid,headRefName,baseRefName,state,isCrossRepository,statusCheckRollup,files"
+        fields = "number,headRefOid,headRefName,baseRefName,state,isCrossRepository,statusCheckRollup,files,author"
         if number is not None:
             rows = [json.loads(self._gh("pr", "view", str(number), "--json", fields))]
         elif branch:
@@ -157,15 +175,20 @@ class ForgeFacts:
             return None
         r = rows[0]
         green = reports.at_done(r, [reports.PRECHECK_CONTEXT], precheck=True)["word"] == "green"
+        author = r.get("author")
+        author = str(author.get("login") or "") if isinstance(author, dict) else ""
+        fork = bool(r.get("isCrossRepository"))
         return PullRequest(
             number=int(r["number"]),
             head=str(r.get("headRefOid") or ""),
             branch=str(r.get("headRefName") or ""),
             state=str(r.get("state") or "").upper(),
-            fork=bool(r.get("isCrossRepository")),
+            fork=fork,
             precheck=green,
             files=self._files(r),
             base=str(r.get("baseRefName") or "main"),
+            author=author,
+            outside=self.whose({"number": int(r["number"]), "author": author, "fork": fork}),
         )
 
     def _files(self, row: dict[str, Any]) -> tuple[str, ...]:
@@ -229,8 +252,8 @@ class NodeFacts(ForgeFacts):
     """A node session's facts: its worktree as the node read it (`worktree_reading`), the forge from the home's own
     checkout of the same origin, since the session's directory is not on this machine."""
 
-    def __init__(self, root: str | Path, seen: dict[str, Any]) -> None:
-        super().__init__(root)
+    def __init__(self, root: str | Path, seen: dict[str, Any], whose: Whose | None = None) -> None:
+        super().__init__(root, whose)
         self.seen = seen
 
     def branch(self) -> str | None:
@@ -335,6 +358,8 @@ def _pushed_pr(record: dict[str, Any], facts: Facts) -> PullRequest:
         raise Refused(f"the branch {branch} has no open pull request of this repo: open it, then end the stage")
     if pr.fork or pr.state != "OPEN":
         raise Refused(f"pull request #{pr.number} is not open on this repo")
+    if why := not_ours(pr):
+        raise Refused(why)
     if facts.worktree_head() != pr.head:
         raise Refused(f"this worktree's head is not pull request #{pr.number}'s head: push your work")
     return pr
@@ -658,6 +683,7 @@ def call(
     filing: int | None = None,
     waive: str | None = None,
     fix_pr: int | None = None,
+    whose: Whose | None = None,
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -669,7 +695,8 @@ def call(
     live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
     5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038), `waive`
     the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040), and `fix_pr` its `--fix-pr` (§4.9c *An audit may fix
-    the docs itself*, TD-3039); each is refused on any other session's end."""
+    the docs itself*, TD-3039); each is refused on any other session's end. `whose` is the home's word on whose a
+    pull request is (`reports.outside` by its own login and hand-overs, TD-3150), a node session's read here too."""
 
     store = StageStore(root)
     try:
@@ -692,6 +719,7 @@ def call(
                 filing,
                 waive,
                 fix_pr,
+                whose,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
@@ -870,7 +898,7 @@ def _check_filing(
     got = None
     if pr is not None:
         added = sf.added_entries(pr.files, ledger_dir, lambda f: facts.text_at(f, pr.base) is not None)
-        got = sf.Filing(pr.number, pr.state, pr.head, pr.fork, added)
+        got = sf.Filing(pr.number, pr.state, pr.head, pr.fork, added, not_ours(pr))
     head = got.head if got is not None else ""
     texts: dict[str, str | None] = {}
 
@@ -917,11 +945,12 @@ def _call(
     filing: int | None = None,
     waive: str | None = None,
     fix_pr: int | None = None,
+    whose: Whose | None = None,
 ) -> dict:
     from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
 
     found = counts(outcome, findings, blocking)
-    facts = ForgeFacts(directory) if seen is None else NodeFacts(root, seen)
+    facts = ForgeFacts(directory, whose) if seen is None else NodeFacts(root, seen, whose)
     if stage_audit_end.is_ref(tid):  # an audit run's session holds the run's lease, not an entry (TD-2053)
         return stage_audit_end.end_audit(
             store,

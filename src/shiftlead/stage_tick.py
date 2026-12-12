@@ -41,6 +41,7 @@ from shiftlead import (
     stage_audit_pass,
     stage_audit_start,
     stage_end,
+    stage_job,
     stage_job_pass,
     stage_job_tick,
     stage_merge,
@@ -314,6 +315,11 @@ def run(
             if branches is None:  # a moved entry whose branch cannot be seen is not offered afresh in its place
                 log.warning("the stage pass of %s: origin's branches could not be read", root)
                 return None
+        try:
+            jobs = stage_job.named_prs(store.jobs())
+        except (StateError, ValueError):  # an entry whose pull request a job may hold is not told from one that waits
+            log.exception("the stage pass of %s: the job records could not be read", root)
+            return None
         return stage_pass.repo_facts(
             root,
             ref,
@@ -336,6 +342,7 @@ def run(
             named=named,
             limits=stage_size.limits(teams.get(team)),
             gates=served,
+            jobs=jobs,
         )
 
     held: list[orgmod.Org | None] = []

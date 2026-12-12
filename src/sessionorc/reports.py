@@ -14,7 +14,7 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -301,6 +301,47 @@ PR_FIELDS = "number,title,url,state,createdAt,closedAt,mergedAt,headRefName,head
 PRECHECK_CONTEXT = "cadence/precheck"  # the commit status agent-cadence's `precheck.py` records (§4.12, TD-1033)
 
 
+FORKED = "forked"
+LOGIN_UNREAD = "the home's login is unread"  # `outside`'s third answer, which each reader waits on (TD-3150)
+
+
+def outside(pr: Mapping[str, Any], login: str | None, handed: Collection[int] = ()) -> str | None:
+    """Whose an open PR is, where it is not the org's own (design §4.4 *Another login's PR is no work order either*,
+    TD-3150): `FORKED` for a fork's; None where its `author` is the home's `login`, case folded, or the person handed
+    its number over (`handed`); else `author <login> is not the home's`, or `LOGIN_UNREAD` while `login` is not known.
+    The one test of it: the PR reading stamps it on each row, and the sync decline is it with no hand-over."""
+    if pr.get("fork"):
+        return FORKED
+    if pr.get("number") in handed:
+        return None
+    if not login:
+        return LOGIN_UNREAD
+    author = str(pr.get("author") or "")
+    return None if author.lower() == login.lower() else f"author {author or '(unknown)'} is not the home's"
+
+
+def forge_judged(row: Mapping[str, Any]) -> bool:
+    """Whether an open PR's row is judged on the forge's checks alone, with no precheck line for a session (§4.4): a
+    fork's, or another login's not handed over — never one whose author is not yet told from the home's."""
+    return bool(row.get("fork")) or row.get("outside") not in (None, LOGIN_UNREAD)
+
+
+def stamp_outside(rows: Iterable[Any], login: Callable[[], str | None], handed: Collection[int]) -> list[Any]:
+    """Copies of the open PRs' rows, each stamped `outside` (absent for the org's own) and `handed: true` where the
+    person handed it over. `login` is asked only for a row it decides."""
+    out: list[Any] = []
+    for p in rows:
+        if isinstance(p, dict):
+            p = {k: v for k, v in p.items() if k not in ("outside", "handed")}
+            own = p.get("fork") or p.get("number") in handed
+            if why := outside(p, None if own else login(), handed):
+                p["outside"] = why
+            if p.get("number") in handed and not p.get("fork"):
+                p["handed"] = True
+        out.append(p)
+    return out
+
+
 def prechecked(rollup: Any) -> bool:
     """Whether a `statusCheckRollup` carries a `PRECHECK_CONTEXT` status, whatever its state (TD-1036)."""
     return any(isinstance(c, dict) and c.get("context") == PRECHECK_CONTEXT for c in rollup or [])
@@ -365,8 +406,9 @@ def witness_prechecks(
     return True
 
 
-# what a `done` reads of one PR (TD-637); `isCrossRepository`, whether it is a fork's (TD-1285)
-PR_VIEW_FIELDS = "state,mergedAt,headRefOid,baseRefName,statusCheckRollup,isCrossRepository"
+# what a `done` reads of one PR (TD-637); `isCrossRepository`, whether it is a fork's (TD-1285), and
+# `author`, whether it is another login's (TD-3150)
+PR_VIEW_FIELDS = "state,mergedAt,headRefOid,baseRefName,statusCheckRollup,isCrossRepository,author"
 OPEN_PR_FIELDS = (
     f"{PR_FIELDS},statusCheckRollup,mergeStateStatus,baseRefName,isCrossRepository"  # the open read alone (TD-613)
 )

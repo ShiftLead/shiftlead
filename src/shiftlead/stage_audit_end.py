@@ -32,7 +32,7 @@ from typing import Any
 
 from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_audit import LEASE_PREFIX
-from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, PullRequest, Refused
+from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, PullRequest, Refused, not_ours
 from shiftlead.stagerecord import StageStore
 
 log = logging.getLogger(__name__)
@@ -263,6 +263,8 @@ def fix_refusal(pr: PullRequest | None, number: int, branch: str, head: str | No
         return f"pull request #{number} could not be read on the forge: try again"
     if pr.fork or pr.state != "OPEN":
         return f"pull request #{number} is not open on this repo"
+    if why := not_ours(pr):
+        return why
     if pr.branch != branch:
         return f"pull request #{number} is from `{pr.branch}`, not from this run's fix branch `{branch}`"
     if head != pr.head:

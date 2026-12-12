@@ -2728,11 +2728,11 @@ def _repo_list(e: dict[str, Any]) -> str:
 def _lifts(r: dict[str, Any]) -> dict[str, list[int]]:
     """Each live check's open lift PRs (§4.7 `ao repo`, §4.9b, TD-1452), by entry id, from the repo reading's
     open-PR list — the list the work orders read, no new forge call: a PR whose branch is
-    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or a fork's left out as the orders leave
-    them out."""
+    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or one outside the org's left out as the
+    orders leave them out."""
     out: dict[str, list[int]] = {}
     for p in (r.get("prs") or {}).get("open") or []:
-        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or p.get("fork"):
+        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or workorders.theirs(p):
             continue
         if (got := reports.lift_of(p.get("branch"))) and got[2]:  # a live check's gate alone (TD-1854)
             out.setdefault(got[0], []).append(int(p["number"]))
@@ -4200,6 +4200,8 @@ def _pr_wait(args: argparse.Namespace) -> int:
         print(f"PR #{args.n} {word}{tail}")
         if got.get("precheck"):
             print(f"run `{got['precheck']}` (in the background): nothing else checks this head")
+        elif got.get("precheck_unread"):
+            print(f"{got['precheck_unread']}, so whose PR this is is not known: wait again")
         if got.get("read_error"):
             print(f"the home's last read of the PRs failed: {got['read_error']}")
 

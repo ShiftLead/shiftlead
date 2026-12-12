@@ -745,3 +745,14 @@ def test_a_handed_pull_requests_state_is_read_from_the_forge_at_most_every_few_m
     assert read(77) == "MERGED" and asked == [77, 77]
     clock["t"] += 10 * stage_audit_pass.STATE_EVERY
     assert read(77) == "MERGED" and asked == [77, 77], "a merged state is final"
+
+
+def test_no_run_hands_on_another_logins_fix_pull_request():
+    """TD-3150, design §4.9c *Work in flight*: refused naming whose it is, or that the login is unread."""
+    paths = ["docs/**"]
+    assert stage_audit_end.fix_refusal(fix_pr(), 77, BRANCH, HEAD, paths) is None
+    theirs = fix_pr(outside="author m is not the home's")
+    said = "#77 is not the org's own: author m is not the home's"
+    assert stage_audit_end.fix_refusal(theirs, 77, BRANCH, HEAD, paths) == said
+    unread = fix_pr(outside="the home's login is unread")
+    assert stage_audit_end.fix_refusal(unread, 77, BRANCH, HEAD, paths) == "the home's login is unread: try again"
