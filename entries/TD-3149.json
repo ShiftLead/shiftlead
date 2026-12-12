@@ -2,18 +2,19 @@
  "id": "TD-3149",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3149",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3149",
  "pr": 5921,
- "entered_at": "2026-12-12T16:20:58Z",
+ "entered_at": "2026-12-12T16:29:14Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "d9d25a7b2a9c19e6832331817abaca79b8fcba09",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d9d25a7b2a9c19e6832331817abaca79b8fcba09",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -296,6 +302,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T16:20:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d9d25a7b2 (design only; precheck green). The rule, the one test, the unread-login waits and the one-row rule hold together and match the code they name. Three things I would not ship with, four more that can ride. BLOCKING 1. Hand over promises work no rule gives, and takes away the PR's only row. \u00a74.4 says a handed PR is \"the org's own for its life \u2026 a session prechecks it\", and \u00a74.5a's press is titled \"once handed over, sessions fix, precheck and merge it\"; the row \"leaves at once\". But the org's own PR nobody holds is worked only when it is red or conflicting past ORPHAN_AFTER (workorders.red_prs), or when its branch holds the id of an entry not yet offered (stage_work.entry_work); \u00a74.4 itself rejects \"every green PR nobody holds\" as an order. In this repo ci.yml skips a PR from the repo's own branches, so another login's PR reads no checks, never red. A collaborator's PR on a branch with no entry id, handed over, is therefore taken by no session and is on no Inbox row: the press strands it. Say what a hand-over gives each case (an entry's work, a red order, or nothing), and either give the handed PR a taker (an order for the seat for pull requests nobody holds, as a sync's is) or keep it in the person's view and word the press truthfully. 2. An entry is built twice beside another login's PR, and the hand-over then finds nothing to join. \u00a74.9e (and \u00a74.9c) put another login's unhanded PR with a fork's: \"never an entry's work \u2026 the entry is offered afresh as if they were not there\". So when a collaborator opens a PR on td-<n>-\u2026, the home offers TD-n to a build session at once, which makes a second branch \u2014 the thing the same paragraph's waits exist to prevent (\"so no second branch is made for work that is someone's\"), and which this PR itself prevents for the unread-login case. Once the entry has its record, a later hand-over can no longer be taken as its work (entry_work is read at the first offer), which is how finding 1 bites even for a PR that names an entry. A fork's is a stranger's and must not be able to hold an entry; a PR from someone given push access is exactly \"someone's work\". Make an unhanded match a wait case (it has a counted row on the entry's card, so the wait is visible, and hand-over then reads \"take\"), or state the double build as a cost accepted. Either way the synopsis leaves it out, and it is a choice the person would weigh (docs/synopses/README.md). 3. \u00a74.5a's Queue card rows contradict the new row. \u00a74.5 screen 12 puts Hand over \"in the bar's first slot\" of a Do item, but the row \"Queue card | the answer bar\" lists the bar's slots in fixed order and knows only \"a fork's PR's Copy\"; and the rows \"Queue card: what needs the person\", \"Start session / Open session\" and \"\u22ef\" draw Start session and \u22ef on \"every Decide and Do item but a red PR, a fork's PR, a stopped holder's state row or a stuck row\", so by the table another login's PR item draws both, while \"Inbox row: another login's PR\" says \"No Start session and no \u22ef\". \u00a74.5's blanket sentence covers screens 6 and 12, not the table. Name another login's PR in those four rows (docs/design/4.5a-controls.md lines 148, 154, 156, 157 at this head). NOT BLOCKING 4. The rule sessions are told still says a fork's alone: AGENTS.md \"Every role's rules here\" (an unattended session never \"prechecks or merges a fork's pull request\") and its precheck paragraph. Not telling the line does not stop a session that knows it, and every build brief gives it; agent-cadence's precheck.py asks --fork-ok only of a fork. TD-3150 names no AGENTS.md change; add it there. 5. \u00a74.4 calls the home's login \"the account \u2026 the sessions' gh runs as\", but \u00a74.4a gives a container node a token of its own and says nowhere that it is the same account's. A node whose token is another account's would have every PR its sessions open refused at the stage's end. One sentence: a node's token is the home's account's, or its PRs are another login's. 6. The first read's nit stands: \u00a74.9c \"a sync that is not a fork's keeps today's Inbox row: red PR\" takes in another login's unhanded sync; say \"the org's own sync, or one handed over\". 7. A hand-over is dropped \"once the PR is no longer in the open PRs\" (\u00a74.4, TD-3150) and also \"when the home reads the PR closed\". The open-PR list is capped at 200 (\u00a74.7), so the two differ; keep the second wording. Checked and fine: sync.decline and the pass already judge nothing while the login is unread; entry_work's \"unread\" exists as \u00a74.9e now says; cloud sessions' and both ContractMatch repos' PRs are all the home login's, so nothing changes today; the primer says nothing of a fork's PR, so it is not left behind; the synopsis keeps the shape and the writing rule.",
+   "by": "ao-shiftlead-second-read-td-3149",
+   "to": "design",
+   "head": "d9d25a7b2a9c19e6832331817abaca79b8fcba09",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3149",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T16:21:44Z",
+    "ended": "2026-12-12T16:29:14Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2378976,
+      "cache_write": 113417,
+      "input": 48,
+      "output": 20652,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8962
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T16:29:14Z"
   }
  ],
  "intent": null,
