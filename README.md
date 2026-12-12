@@ -42,8 +42,9 @@ regeneration notes in [`docs/mockups/`](docs/mockups/)). The app's stylesheet to
 ## Layout
 
 One repo, one distribution (`shiftlead`, with an `[ui]` extra for the host that serves the web
-UI), two import packages: `sessionorc` (tmux, hosts, ssh, the pty terminal bridge, run logs, the
-shell adapter) and `shiftlead` (hook adapters, profiles, policies, Ready to close, the board) on
+UI), two import packages: `sessionorc` (the host agent: tmux, hosts, ssh, run logs, the shell
+adapter, the tick's policies, the board's reader and writer) and `shiftlead` (the `ao` command, hook
+adapters, profiles, the stage pass, the web pages with their pty terminal bridge, Ready to close) on
 top of it. `sessionorc` never imports `shiftlead`; it becomes its own repo only when a second
 consumer appears (docs/design.md §10).
 
