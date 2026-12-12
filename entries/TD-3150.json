@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3150",
+ "holder": null,
  "branch": "td-3150-another-logins-pr",
  "pr": 5962,
  "entered_at": "2026-12-12T18:28:17Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "1adbd9b526d905c682ef7ed1e12e7ae82979c159",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1adbd9b526d905c682ef7ed1e12e7ae82979c159",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T18:28:17Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of head 1adbd9b52 (src/sessionorc/** held): the one author test reports.outside is what sync.decline, the reading's stamp, done/ask, the stage/job/audit ends and the director's merge all read; orders (red, sync, lift, sweep, filing), ready_in_paths, ao repo's lifts and entry_work follow design 4.4 for another login's PR and for the unread login; a fork's sync stays the person's order; the login is read per forge host (github.com with no --hostname). Tests fail without the change; cadence/precheck is green on this head; the design change (4.7 precheck_unread) and its history line are in the PR; no UI file, no 4.5a control, no sessionorc import of shiftlead. One non-blocking finding, confirmed: rpc_pr_wait reads only the row's stamped outside and never asks the login again (design 4.4 While the home's login is unread says each call asks before it answers), so ao pr wait keeps saying none/login unread until the next PR pass restamps; it errs safe.",
+   "by": "ao-shiftlead-protected-read-td-3150",
+   "to": "merge",
+   "head": "1adbd9b526d905c682ef7ed1e12e7ae82979c159",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3150",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T18:31:42Z",
+    "ended": "2026-12-12T18:33:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 741372,
+      "cache_write": 103442,
+      "input": 18,
+      "output": 6648,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5868
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T18:33:47Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3150": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "1adbd9b526d905c682ef7ed1e12e7ae82979c159",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
