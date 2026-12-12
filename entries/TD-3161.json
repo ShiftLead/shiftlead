@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3161",
+ "holder": null,
  "branch": "build-td-3161",
  "pr": 5959,
  "entered_at": "2026-12-12T17:45:16Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "cbd13c9b4677a7378286a0270c085c7a92b0eaf7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "cbd13c9b4677a7378286a0270c085c7a92b0eaf7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T17:45:16Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #5959 at cbd13c9b against TD-3161's Done when, design \u00a74.6 and \u00a74.9. memory.py counts active_file, inactive_file and slab_reclaimable under a limit, capped by MemAvailable and the limit; read_bytes reads the sessions' unit and its parents where its cgroup exists, else the agent's own path; read_halves takes the lower share of the two and keeps swap's rule. Both design sections say what the code reads, the history is under \u00a74.6 and \u00a74.9, no control row or page changes, sessionorc imports no shiftlead. The new tests fail without the change (the entry's figures read 17.5% free on the old code; the anon-full unit was not read at all). The two test files pass at the head (43 passed), and the PR's code read on kmaster's real tree gives 73% free of the sessions' 16 GiB.",
+   "by": "ao-shiftlead-protected-read-td-3161",
+   "to": "merge",
+   "head": "cbd13c9b4677a7378286a0270c085c7a92b0eaf7",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3161",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T17:45:41Z",
+    "ended": "2026-12-12T17:47:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 574922,
+      "cache_write": 73016,
+      "input": 16,
+      "output": 6091,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9088
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T17:47:46Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3161": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "cbd13c9b4677a7378286a0270c085c7a92b0eaf7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
