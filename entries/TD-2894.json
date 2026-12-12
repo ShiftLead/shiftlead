@@ -2,20 +2,20 @@
  "id": "TD-2894",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2894",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2894",
  "pr": 5941,
- "entered_at": "2026-12-12T09:39:37Z",
+ "entered_at": "2026-12-12T10:27:53Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1,
   "first-read:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c664d368220a432296994f2ad7da9a45642274a8",
+   "head": "390b5185c78538edd9a3377221b25690ef0d79c2",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "04d01a50cbd291d4f2e3dd160e1d2b1acaf69d99",
@@ -407,6 +407,59 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T09:39:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 390b5185. Ready; 2 minor, neither blocking. 1) docs/synopses/TD-2894.md leaves out a choice screen 16 now makes: a phone on its side and a tablet keep the wide layout (only the field and tap sizes change). Its line 'On a phone, tabs and the rail scroll sideways and a label sits above its field', after 'On a phone, held either way', reads as if a sideways phone gets these too. 2) docs/design/4.5-ui.md screen 16: 'A phone on its side and a tablet are touch screens: each keeps the wide layout' is not so for a phone at most 720 px wide on its side (667x375), which the same paragraph's width rule draws as a phone; say 'a phone on its side wider than 720 px'. Checked against app.css and the templates: TD-3157's stated causes (no input/setin on Tools' forms and keep back, the unsaved flow name outranked, the two Settings rows outranked, the switch margin, the width-only field rule) hold, and the three screenshots match. The pixel measurements were not re-run in a browser.",
+   "by": "ao-shiftlead-first-read-td-2894",
+   "to": "second-read",
+   "head": "390b5185c78538edd9a3377221b25690ef0d79c2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2894",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T10:25:33Z",
+    "ended": "2026-12-12T10:27:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1136558,
+      "cache_write": 129130,
+      "input": 24,
+      "output": 13601,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8799
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 22950,
+      "cache_read": 2422432,
+      "cache_write": 232276,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6432
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T10:27:53Z"
   }
  ],
  "intent": null,
