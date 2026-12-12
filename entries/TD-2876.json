@@ -2,22 +2,29 @@
  "id": "TD-2876",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2876",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2876",
  "pr": 5967,
- "entered_at": "2026-12-12T18:45:35Z",
+ "entered_at": "2026-12-12T18:47:40Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "1add7d7debcdb0f3aad7531d3bc568c9388daabd",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T18:45:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1add7d7de. Which creates set `supervised` checks out against the code (stage, audit and job sessions through StageLaunch; the built-in seats and the director), and nothing behaves differently. One new sentence does not check out. 1 (blocking). \u00a76 *Keeping a team running*: \"On a session the home made for a stage, an audit or a job it asks for no restart \u2026 and the mark there keeps the session's launch record \u2026 and says the session is no person's own.\" That leaves out what the mark does most visibly on such a session. `agent_tick._prompt_causes` makes a pending permission prompt a fill cause for the director or the repo's prompts seat only where the record is `supervised` and `unattended`; its docstring says an unsupervised one \"fills nothing\". The cause pass runs after the cut-over (`_seat_pass`, a ruled seat), over all records, and stage sessions are unattended. So it is because of this mark that a stage's, audit's or job's prompt gets a seat to answer it. A reader of the new text would conclude the mark could be dropped from those sessions with only the login move and `by_person` affected. Name it in \u00a76, and in the `StageLaunch.create_params` docstring (stage_start.py), which gives the same two-item account. 2. The same sentence, \"it asks for no restart\", with no word of the person's Restart. \u00a76 rule 2 *A person's restart* acts on any supervised record with a launch record that is idle, exited or closed. `agent._restart_check` refuses no stage, audit or job session, and `ui/cards.py` draws **Restart** (`restartable`) on one, since it has no `seat`. Say that the tick restarts none but a person's press still can (or, if that is not wanted, that is a code entry to file, not a sentence here).",
+   "by": "ao-shiftlead-review-td-2876",
+   "to": "build",
+   "head": "1add7d7debcdb0f3aad7531d3bc568c9388daabd",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2876",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T18:45:57Z",
+    "ended": "2026-12-12T18:47:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 472162,
+      "cache_write": 89313,
+      "input": 14,
+      "output": 5624,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.508
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T18:47:40Z"
   }
  ],
  "intent": null,
