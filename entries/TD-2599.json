@@ -2,22 +2,29 @@
  "id": "TD-2599",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2599",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2599",
  "pr": 5935,
- "entered_at": "2026-12-12T06:43:55Z",
+ "entered_at": "2026-12-12T06:48:36Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "0a2a2dfb1d656d79e590218ba0489ccff71d23e6",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -179,6 +186,47 @@
     "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
    },
    "at": "2026-12-12T06:43:55Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #5935 at 0a2a2dfb1. Changes wanted: 1 blocking, 1 minor. The ledger archive is in order: TD-2679, TD-2680 and TD-3049 are archived, the PR numbers and dates of their merges match, and no design text or code changes. 1. BLOCKING. docs/synopses/TD-2599.md, \"What it rules out\", says of *ended* records what the design says only of *exited* ones. \"Your own ended sessions stay until you press Forget or Forget all\": your closed ones go by themselves a day after the close. \"A seat's one ended record stays while the seat is set up\": a closed seat record goes after a day (the director's alone stays). \"An ended session with work left in its folder stays until you act on it\": a closed one whose worktree was kept goes after a day. \"On a home not yet switched over ... every ended session stays until Forget\": closed ones still go after a day. See \u00a74.9c *What stays until Forget* and \u00a74.4 *A closed record's holds end at a day* and *The keep is the home's*. The synopsis rule is that it says nothing the design does not. Fix: say the session that quit and was never closed (not \"ended\") in all four, or add that a closed one goes within a day. 2. Minor. docs/history/TD-2599.md, the 2026-12-11 line (and the PR body): \"no team's session was left exited\" is not so. `ao status --json` shows nine exited records, all attended, and eight of them carry a team (ao-grind six, samscrape-grind one, cm-grind one). Fix: \"no unattended session was left exited\".",
+   "by": "ao-shiftlead-first-read-td-2599",
+   "to": "design",
+   "head": "0a2a2dfb1d656d79e590218ba0489ccff71d23e6",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T06:47:00Z",
+    "ended": "2026-12-12T06:48:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 317021,
+      "cache_write": 89693,
+      "input": 10,
+      "output": 6033,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4825
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "58586fed858ddbc42cc3933e769dbc4bf2ec7db820c7fb03230e85f6e71b2884"
+   },
+   "at": "2026-12-12T06:48:36Z"
   }
  ],
  "intent": null,
