@@ -10,10 +10,29 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Archive the entry": {
+   "archive": true
+  },
+  "Build it anyway": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "77d1b645642b",
+  "ask": "Build ended as not needed, what next?",
+  "context": "Another entry already made this change, so nothing is left to build. TD-2834 (PR #5903, merged 2026-12-10) corrected the three passages of the transport design and the role briefs' temporary-files line: each now names the precheck's clean worktree under /var/tmp/agent-cadence-<uid> (or CADENCE_PRECHECK_DIR) and says it is removed when the run ends, with a killed run's leftovers removed once over a day old. I read the pinned precheck.py and it does both. /var/tmp/pc.* is still named, correctly: this repo's own precheck command in docs/cadence.toml still makes it, as its temp directory. tests/test_precheck_places_named.py covers the wording (read, not run here). The entry can be closed as a duplicate of TD-2834; no branch was pushed and no pull request opened.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-12T22:22:53Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,21 +74,7 @@
    "at": "2026-12-12T22:22:53Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as not needed, what next?",
-  "context": "Another entry already made this change, so nothing is left to build. TD-2834 (PR #5903, merged 2026-12-10) corrected the three passages of the transport design and the role briefs' temporary-files line: each now names the precheck's clean worktree under /var/tmp/agent-cadence-<uid> (or CADENCE_PRECHECK_DIR) and says it is removed when the run ends, with a killed run's leftovers removed once over a day old. I read the pinned precheck.py and it does both. /var/tmp/pc.* is still named, correctly: this repo's own precheck command in docs/cadence.toml still makes it, as its temp directory. tests/test_precheck_places_named.py covers the wording (read, not run here). The entry can be closed as a duplicate of TD-2834; no branch was pushed and no pull request opened.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Build it anyway \u2014 a session builds it in this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-12T22:22:53Z",
-  "nonce": "77d1b645642b",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2911": {}
