@@ -1,6 +1,11 @@
 {
  "base": "645b14e9e080beb370634696b7e217ed31ed3f66",
- "ended": null,
+ "ended": {
+  "at": "2026-12-12T18:30:53Z",
+  "line": "06960583",
+  "outcome": "other",
+  "reason": "python's command failed (exit 1: STATUS: Resolving packages from lockfile...)"
+ },
  "handed": [
   {
    "pr": 5780,
@@ -12,10 +17,13 @@
   }
  ],
  "holder": null,
- "measure": "running",
+ "measure": "ended",
  "measure_by": "2026-12-12T17:36:23Z",
  "offers": 0,
+ "person_line": "06960583",
+ "person_reason": "python's command failed (exit 1: STATUS: Resolving packages from lockfile...)",
  "read_from": "10f3a2e427ad06dbbf124179f44b431fcd06b593",
+ "repeats": 0,
  "slot_at": "2026-12-12T18:21:55Z",
  "started_at": "2026-12-12T18:08:59Z"
 }
