@@ -1333,7 +1333,8 @@ def test_a_switched_home_s_usage_cards_are_the_gate_s_accounts_never_the_placeho
 
     assert "claude-code:default" in _usage_keys(client.get("/settings").text)  # not switched: as before
     page = switched_home(
-        {"paul": None, "default": "paul"}, "usage_gate:\n  claude-code:paul: {week: 20}\n  claude-code:grind: {week: 5}\n"
+        {"paul": None, "default": "paul"},
+        "usage_gate:\n  claude-code:paul: {week: 20}\n  claude-code:grind: {week: 5}\n",
     )
     assert setmod.tools_accounts(call_sync("tools")) == {"claude-code:paul"}
     assert "claude-code:default" not in call_sync("gate")["accounts"]

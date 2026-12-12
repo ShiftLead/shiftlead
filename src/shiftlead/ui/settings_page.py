@@ -178,8 +178,9 @@ def usage_cards(
 ) -> list[dict[str, Any]]:
     """**Usage** (§4.5 screen 8, §4.5a *Settings page: Usage*; §6 *A reserve is the account's*, TD-1610): a
     card per account — the home's `profiles.yml`'s (none on a switched home, whose caller passes no profiles and
-    `switched_accounts`), and each the `gate` reply's `accounts` names (a node's once it has reported) — its badge listing the profiles on it, a row per window label its reading reports, each
-    with the account's reserve as the field takes it, the line it makes today, and what the page's preview
+    `switched_accounts`), and each the `gate` reply's `accounts` names (a node's once it has reported) — its badge
+    listing the profiles on it, a row per window label its reading reports, each with the account's reserve as
+    the field takes it, the line it makes today, and what the page's preview
     needs to draw a new line before the press lands (`resets`). An account with no reading yet draws the
     labels it has reserves for, and says the labels are not checked; one with a reading draws a reserve on a
     label the reading lacks as a `stale` row, *not reported*, which holds no field and which the card's Save
