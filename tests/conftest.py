@@ -8,8 +8,10 @@ Two agents are on offer:
   `def` tests that go through `call_sync` / `cli.main` / the sync FastAPI `TestClient`: those
   call `asyncio.run`, which hangs against the in-process fixture because a sync test body never
   pumps that fixture's loop.
+- `own_subprocess_agent`: the same child for one test alone, on a home nothing else writes. For a
+  test that asserts a number counted over the whole home.
 
-Both use a private tmux server (`-L ao-test-<uuid>`), a temp `SHIFTLEAD_HOME` and a temp
+All three use a private tmux server (`-L ao-test-<uuid>`), a temp `SHIFTLEAD_HOME` and a temp
 `CLAUDE_CONFIG_DIR` (the default profile's registry; the occupancy check would otherwise see this
 machine's live Claude sessions, TD-010 a), never the
 user's. `subprocess_agent` sets the env in the test process too: the UI under `TestClient` runs
@@ -1243,7 +1245,7 @@ def _show_children_stacks(nodeid: str, fd: int) -> None:
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_protocol(item, nextitem):
     timer = None
-    if _LIVE_CHILDREN or "subprocess_agent" in getattr(item, "fixturenames", ()):
+    if _LIVE_CHILDREN or {"subprocess_agent", "own_subprocess_agent"} & set(getattr(item, "fixturenames", ())):
         # the stderr pytest's faulthandler writes to: fd 2 itself is captured while a test runs
         fd = item.config.stash.get(fault_handler_stderr_fd_key, 2)
         timer = threading.Timer(HANG_WATCH, _show_children_stacks, args=(item.nodeid, fd))
@@ -1287,10 +1289,25 @@ class ChildAgent(NamedTuple):
 
 @pytest.fixture(scope="module")
 def subprocess_agent(tmp_path_factory):
-    """Module-scoped, so it cannot take the function-scoped `monkeypatch`; a manual MonkeyPatch,
-    undone at teardown, sets the env in the test process AND the child."""
+    """One child agent for the whole module: its home holds what every test before this one left."""
+    with _child_agent(tmp_path_factory.mktemp("home")) as child:
+        yield child
+
+
+@pytest.fixture
+def own_subprocess_agent(tmp_path_factory):
+    """A child agent and a home for this test alone (TD-3093): for a test that reads a count of the whole home.
+    In the module's home another test's leaving moves such a count at any tick (a pane found gone becomes a
+    *sessions killed* row seconds later), so no baseline read there holds until the next read."""
+    with _child_agent(tmp_path_factory.mktemp("own-home")) as child:
+        yield child
+
+
+@contextlib.contextmanager
+def _child_agent(home: Path) -> Iterator[ChildAgent]:
+    """The child agent on `home`, its env set in the test process AND the child by a manual MonkeyPatch, undone at
+    the end: `subprocess_agent` is module-scoped, so it cannot take the function-scoped `monkeypatch`."""
     mp = pytest.MonkeyPatch()
-    home = tmp_path_factory.mktemp("home")
     sock_name = private_socket_name()
     proc: subprocess.Popen | None = None
     try:

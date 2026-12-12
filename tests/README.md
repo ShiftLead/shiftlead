@@ -46,6 +46,9 @@ so its green is not the whole suite; main's precheck runs the full suite. GitHub
    process and reads them from `os.environ` at call time. A child process that must reach the
    same agent (`shiftlead-hook`, `shiftlead-agent rpc`) inherits the environment; do not pass a
    curated `env=` without those two variables.
+   A test that asserts a number counted over the whole home (the top bar's **Needs you**) takes
+   `own_subprocess_agent`, the same child for that test alone: in the module's home a row another
+   test caused can land at any tick, between two reads (TD-3093).
 6. **Never wipe the adapter registry.** Add a stub with
    `monkeypatch.setitem(adapters._REGISTRY, ...)` after `adapters.load_all()` (the `hookstub`
    fixture does this), or, for a registry test, `monkeypatch.setattr(adapters, "_REGISTRY", {})`
