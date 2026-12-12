@@ -2,22 +2,29 @@
  "id": "TD-3151",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3151",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3151",
  "pr": 5974,
- "entered_at": "2026-12-12T19:50:27Z",
+ "entered_at": "2026-12-12T19:56:43Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "48dcd55d358b2b11dd596a8e66d72919a4132cbd",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T19:50:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 48dcd55d. 2 findings, 1 blocking. The row, pr_hand, the refusals, the Repo tags and card placement read as designed; the PR's own tests and the neighbouring ones pass (78 in a clone at this head). 1. BLOCKING. The Queue item does not say what the design says it says. docs/design/4.5-ui.md (screen 12, *Do*) has another login's PR drawn on a card as \"#n <login>'s \u2014 <its state>, yours to read\", with its precheck line where it has one. login_pr_row in src/shiftlead/ui/templates/inbox_row.html has no drawn_on_queue branch, so the card draws the Inbox row's text, \"repo #11 \u00b7 mallory's \u00b7 CI green \u2014 <title>\". fork_pr_row, just above it, does have the branch (\"#n fork \u2014 CI green, yours to precheck\"). The PR's own screenshot, docs/mockups/reviews/2026-12-12-td3151-queue-item.png, shows the Inbox wording, and \"yours to read\" appears nowhere in src or tests. Fix: draw the design's words when drawn_on_queue (the state is what follows the login in e.text, so the row may need to carry it on its own), assert them on the card in tests/test_login_pr_row.py, and retake the screenshot. 2. Not blocking. A PR pass already in flight when Hand over is pressed can have stamped this repo's rows before the press; it then lands over _stamp_handed's row, so the Inbox row comes back until the next pass. A second press in that window passes the 'not row.get(\"handed\")' test in rpc_pr_hand (src/sessionorc/agent_sync.py) and overwrites the first at and head, against the design's \"a second press changes nothing\". Testing whether the key is already in attention_store.handed closes the overwrite.",
+   "by": "ao-shiftlead-review-td-3151",
+   "to": "build",
+   "head": "48dcd55d358b2b11dd596a8e66d72919a4132cbd",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3151",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T19:54:21Z",
+    "ended": "2026-12-12T19:56:43Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1418027,
+      "cache_write": 171702,
+      "input": 24,
+      "output": 12580,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0963
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T19:56:43Z"
   }
  ],
  "intent": null,
