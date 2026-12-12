@@ -227,6 +227,24 @@ class NodeToolsMixin:
             return None
         return builtinstore.login_lists(doc or {}, host, self.host)
 
+    def _node_accounts(self) -> dict[str, dict[str, Any]]:
+        """The accounts the held reports draw, by key: `{billing, prices, nodes}` (§6 *One billing*). An account a
+        node's report names is one this home has seen, whether or not a session has run there under it, so its gauge's
+        keep back can be saved. `billing` is the first reporting node's by name, as the page draws the account in that
+        node's part; `prices` the first its logins carry."""
+        out: dict[str, dict[str, Any]] = {}
+        for host in sorted(self._node_tools, key=str.casefold):
+            for card in (self._node_tools[host].get("read") or {}).get("tools") or []:
+                for acct in card.get("accounts") or []:
+                    bill = "metered" if acct.get("billing") == "metered" else "subscription"
+                    seen = out.setdefault(str(acct["key"]), {"billing": bill, "prices": None, "nodes": []})
+                    seen["nodes"].append(host)
+                for lg in card.get("logins") or []:
+                    seen, prices = out.get(str(lg.get("account"))), (lg.get("settings") or {}).get("prices")
+                    if seen is not None and seen["prices"] is None and isinstance(prices, dict):
+                        seen["prices"] = prices
+        return out
+
     async def _node_tools_read(self, host: str) -> dict[str, Any]:
         """`tools {host}` for a node (§4.2b *The home's read of a node*): its last report, with the home's gauges,
         `limited` and lists, the director's among them where its record on that node lists the login; else what stands

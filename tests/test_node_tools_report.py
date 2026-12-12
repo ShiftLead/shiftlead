@@ -29,6 +29,8 @@ class Wire:
         self.sent, self.limit = [], limit
 
     async def notify(self, method, **params):
+        if method == "settings":
+            return  # the home's replica push after a write of its settings
         assert method == "tools_report"
         if self.limit is not None and len(json.dumps(params)) > self.limit:
             raise link.FrameTooLarge("too large")
@@ -235,6 +237,47 @@ async def test_an_account_with_no_reading_draws_none_and_the_homes_own_host_answ
     g = (await linked.rpc_tools(host="laptop"))["tools"][0]["accounts"][0]["gauges"]
     assert g["unread"] and g["windows"][0]["label"] == "week"
     assert await linked.rpc_tools(host=linked.host) == linked._tools_kept == await linked.rpc_tools()
+
+
+@pytest.mark.parametrize(
+    ("acct", "settings", "put", "wrong"),
+    [("subscription", {}, 10, "$5"), (None, {}, {"per_day": 5}, "$5"),
+     ("metered", {"prices": {"in": 3, "out": 15}}, "$5", 10), ("metered", {}, "20M tok", "$5")],
+)  # fmt: skip
+async def test_keep_back_is_saved_on_an_account_only_a_nodes_report_names(linked, acct, settings, put, wrong):
+    """The field the node's part draws takes a value with no session ever run there under the account, in the unit of
+    the report's billing; the gate then lists it, and it can be cleared once no report is held."""
+    read, far = _read(), "claude-code:far"
+    card = read["tools"][0]
+    card["accounts"][0] |= {"key": far, "billing": acct}
+    card["logins"][0] |= {"account": far, "settings": {"billing": acct, **settings}}
+    label = "day" if acct == "metered" else "week"
+    async with LocalClient() as person:
+        with pytest.raises(AgentError, match="is one this home has not seen"):
+            await person.call("set_settings", account=far, reserves={label: put})
+        linked.take(read=read)
+        entry = (await person.call("gate"))["accounts"][far]
+        assert (entry["profiles"], entry["nodes"]) == ([], ["laptop"])
+        with pytest.raises(AgentError):
+            await person.call("set_settings", account=far, reserves={label: wrong})
+        got = await person.call("set_settings", account=far, reserves={label: put})
+        assert (got["account"], got["profiles"], got["reserves"]) == (far, [], {label: put})
+        entry = (await person.call("gate"))["accounts"][far]
+        assert entry["billing"] == (acct or "subscription")
+        assert entry["amounts" if acct == "metered" else "reserves"] == {label: put}
+        gauges = (await person.call("tools", host="laptop"))["tools"][0]["accounts"][0]["gauges"]
+        assert {w["label"]: w["reserve"] for w in gauges["windows"]}[label] == put
+        linked._node_tools_drop("laptop")
+        with pytest.raises(AgentError, match="is one this home has not seen"):
+            await person.call("set_settings", account=far, reserves={label: put})
+        assert (await person.call("set_settings", account=far, reserves={label: None}))["reserves"] == {}
+
+
+async def test_the_gate_names_a_metered_accounts_nodes_from_the_spend_ledger(linked):
+    """On disk, so a home just started names them before any report or session of the node's."""
+    (paths.home() / "settings.yml").write_text("usage_gate: {'t:far': {day: $5}}\n")
+    linked._spend["t:far"] = {"hosts": {"laptop": {}, linked.host: {}}}
+    assert (await linked.rpc_gate())["accounts"]["t:far"]["nodes"] == ["laptop"]
 
 
 async def test_every_frame_moves_passed_at_and_an_unchanged_one_with_none_held_is_ignored(linked, monkeypatch):
@@ -486,6 +529,9 @@ def test_the_settings_usage_card_leaves_an_account_only_while_a_report_holds_it(
     entry = {"nodes": ["alpha", "beta"]}
     assert setmod.drawn_under(entry, [silent]) == "alpha" and setmod.drawn_under(entry, [held]) == ""
     assert setmod.drawn_under(None, [silent]) == ""
+    # a home just started knows no node that used it: said without a name, and only while a report is missing
+    assert setmod.drawn_under({"profiles": []}, [silent, held]) == "?"
+    assert setmod.drawn_under({"profiles": []}, [held]) == setmod.drawn_under({"profiles": ["w"]}, [silent]) == ""
 
 
 def test_the_settings_page_keeps_a_node_only_accounts_card_until_its_node_reports(monkeypatch):
@@ -495,6 +541,9 @@ def test_the_settings_page_keeps_a_node_only_accounts_card_until_its_node_report
     text = _page(monkeypatch, {"alpha": silent}, "/settings", replies=replies)
     assert 'data-account="claude-code:far"' in text
     assert 'drawn under <span class="mono">alpha</span> on the Tools page when it reports' in text
+    unknown = {"usage_accounts": {"claude-code:far": {**far, "profiles": [], "nodes": []}}}
+    text = _page(monkeypatch, {"alpha": silent}, "/settings", replies=unknown)
+    assert "drawn on the Tools page when a node signed in to it reports" in text
     held = _answer("alpha", UP)
     held["tools"][0]["accounts"][0]["key"] = "claude-code:far"
     assert 'data-account="claude-code:far"' not in _page(monkeypatch, {"alpha": held}, "/settings", replies=replies)

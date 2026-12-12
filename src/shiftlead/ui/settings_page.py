@@ -1549,7 +1549,12 @@ def tools_accounts(read: Mapping[str, Any] | None, nodes: Iterable[Any] = ()) ->
 
 def drawn_under(entry: Any, nodes: Iterable[Any]) -> str:
     """The node whose part of the Tools page will draw an account the Usage card still holds (§4.2b *A node's logins*):
-    the first by name that has used it and whose report the home holds none of; "" where there is none."""
+    the first by name that has used it and whose report the home holds none of. `?` where the home knows no node that
+    used it and no profile of its own on it, while a node's report is missing: a home just started, which keeps in
+    memory alone what its nodes' sessions ran under. "" where no node will."""
     silent = {str(n.get("host")) for n in nodes if isinstance(n, Mapping) and tools_mod.unreported(n)}
-    used = entry.get("nodes") if isinstance(entry, Mapping) else None
-    return next((n for n in used or () if n in silent), "")
+    if not isinstance(entry, Mapping) or not silent:
+        return ""
+    if not entry.get("nodes") and not entry.get("profiles"):
+        return "?"
+    return next((n for n in entry.get("nodes") or () if n in silent), "")

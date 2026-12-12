@@ -84,7 +84,7 @@
     {% for c in usage_cards %}
       <form class="card pad setcard" data-section="usage" data-account="{{ c.account }}">
         <div class="row gap wrap"><span class="h2 mono">{{ c.account }}</span><span class="note">{{ c.badge }}</span>{% if c.metered or c.mixed %}{{ filehead(profiles_file, "billing and prices in") }}{% endif %}</div>
-        {% if c.under %}<div class="note setunder">drawn under <span class="mono">{{ c.under }}</span> on the Tools page when it reports</div>{% endif %}
+        {% if c.under %}<div class="note setunder">{% if c.under == "?" %}drawn on the Tools page when a node signed in to it reports{% else %}drawn under <span class="mono">{{ c.under }}</span> on the Tools page when it reports{% endif %}</div>{% endif %}
         {% if c.mixed %}
           <div class="note">Its profiles disagree on billing ({{ c.mixed }}), so it takes no reserve: give them one billing in <span class="mono">profiles.yml</span>.</div>
         {% elif c.metered %}
