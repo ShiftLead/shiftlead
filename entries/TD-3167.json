@@ -2,22 +2,29 @@
  "id": "TD-3167",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3167",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3167",
  "pr": 5997,
- "entered_at": "2026-12-12T23:21:02Z",
+ "entered_at": "2026-12-12T23:26:31Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "40ee0881ac517f18900edf2a5c9de788b28e296d",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T23:21:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship 40ee0881. One non-blocking finding: between 721 and 1100 px the usage chip's keyboard focus ring is cut away, only its right edge showing, because the new `.readings { overflow: hidden }` (app.css, the max-width 1100px block) clips the outline drawn outside the link; at 1440 px the ring is whole (checked by Tab in Chromium on a scratch home at 900 and 1440). Fix: an inset outline on #usagechip:focus-visible and the build chip's link, as the settings rail does. Otherwise it does what the entry says: 208 targeted tests pass, and the bar measured 79-88 px with nothing overflowing the page at 320-1101 px; rails sit at 12 px while the bar is away.",
+   "by": "ao-shiftlead-review-td-3167",
+   "to": "protected-read",
+   "head": "40ee0881ac517f18900edf2a5c9de788b28e296d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3167",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T23:22:03Z",
+    "ended": "2026-12-12T23:26:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1960249,
+      "cache_write": 129542,
+      "input": 36,
+      "output": 19906,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1094
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T23:26:31Z"
   }
  ],
  "intent": null,
