@@ -1505,8 +1505,9 @@ class Session:
     # *Someone chose to keep this session running* (design §6 *Keeping a team running*, TD-103):
     # set by `ao team start` on every session it creates, by `ao new --supervised`, and by the home on every
     # session and seat record its stage pass makes (§4.9c, §4.9d), carried by every resume of the record,
-    # cleared by nothing but Forget. The home's intent (§4.4a). With it, every create writes the session's launch record (`launch/<id>.json`), which is what a
-    # restart replays; the policies that act on it key on it and on `unattended` together.
+    # cleared by nothing but Forget. The home's intent (§4.4a). With it, every create writes the session's
+    # launch record (`launch/<id>.json`), which is what a restart replays; the policies that act on it key
+    # on it and on `unattended` together.
     supervised: bool = False
     # *A run-only member* (design §4.9 *A member started from the form*, TD-1149): a team member started
     # for this run alone, by `teamrun.start_member(run_only=True)`; carried by its launch record, so a
