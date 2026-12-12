@@ -51,7 +51,9 @@ def test_each_login_is_a_four_column_row_and_its_settings_a_titled_panel(monkeyp
     gemini = dict(rows)["gemini:gemini-paul"]
     where = gemini[gemini.index('class="tlwhere"') : gemini.index('class="tlstate"')]
     # the pin beside the folder; the mismatch mark and the warnings on lines under it
-    assert re.search(r'toolfolder">~/.gemini-paul</span> <span class="note toolpin"><i>pinned: flash-lite</i>', where)
+    # a folder too long for its column breaks after a `/` (§4.5 *Widths*, TD-3169): a browser offers no break there
+    folder, pin = '<span class="mono note toolfolder">~/<wbr>.gemini-paul</span>', "<i>pinned: flash-lite</i>"
+    assert f'{folder} <span class="note toolpin">{pin}' in where
     assert "⚠" in where and where.count('class="note toolwarn"') == 3
 
 
