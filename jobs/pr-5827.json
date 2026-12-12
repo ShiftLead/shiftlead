@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5827",
+ "holder": null,
  "branch": "td3129-stall-longest",
  "pr": 5827,
- "entered_at": "2026-12-12T07:21:40Z",
+ "entered_at": "2026-12-12T07:28:23Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
    "at": "2026-12-12T07:21:40Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read 73edcfe14: one new file, docs/ledger/TD-3129.md, no code or design change. Its claim holds at the head: stall.py:148 is row[2] = max(row[2], busy), and no test in tests/test_stall_spent.py gives a section two timings in one bucket and then reads its longest (the only longest asserts follow a single add), so row[2] = busy passes them all; the design (4.4, line 71) names the longest, and stall.py and the test file are unchanged since the audited commit and on main. One non-blocking finding: Done when names only line 148, while view()'s max across buckets (stall.py:165) is equally unheld; the Fix does ask for the two-bucket case that catches it, so a builder following the Fix covers both, but one meeting Done when alone could leave 165 untested.",
+   "by": "ao-shiftlead-protected-read-job-pr-5827",
+   "to": "merge",
+   "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
+   "at": "2026-12-12T07:28:23Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
