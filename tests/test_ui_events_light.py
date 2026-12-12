@@ -261,3 +261,45 @@ def test_the_focus_page_reads_no_sessions_list():
 
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     assert not re.search(r"""fetch\(\s*["'`]/api/sessions[/]?["'`?]""", js)
+
+
+def test_a_members_redraw_from_a_moved_reading_sends_its_controllers_focus_page_its_delta(tmp_path, monkeypatch):
+    """§4.4 *Per-session views* (TD-617, TD-2500, TD-2850): a record redrawn because a reading moved beside the
+    steps (`Run.reading_moved`) sends a Focus page on its controller that page's own delta again, as a session delta
+    of the member would; a stranger's redraw sends that page nothing."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    root = str(tmp_path / "samscrape")
+    lead = member("lead", root, capabilities=["control"])
+    w, other = member("w", root, controllers=["lead"]), member("x", root)
+    replies = {"repos": {root: reading(root)}, "doing_log": {}, "list": [lead, w, other], "usage": {}, "host": {}}
+
+    class Fake:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def call(self, method, **kw):
+            return {"entries": []} if method == "inbox" else replies.get(method, {})
+
+        async def subscribe(self, omit=None):
+            from shiftlead.ui import fanout
+
+            for ids in ({"x"}, {"w"}):  # a stranger's late reading, then the member's
+                fanout.tell_runs(ids)
+                await drawn(runs)
+            return
+            yield
+
+    from shiftlead.ui import app as ui
+
+    runs = tracked_runs(monkeypatch)
+    monkeypatch.setattr(ui, "LocalClient", Fake)
+    evs = received(TestClient(ui.create_app()), "/events?light=1&focus=lead")
+    mine = [e["session"] for e in evs if e.get("id") == "lead"]
+    assert len(mine) == 1, evs  # the member's redraw, not the stranger's
+    assert [m["id"] for m in mine[0]["members"]] == ["w"]

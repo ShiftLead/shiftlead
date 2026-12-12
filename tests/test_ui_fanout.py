@@ -81,11 +81,14 @@ async def test_every_stream_gets_each_event_from_one_step_and_the_last_leave_sto
     assert opened == [1] and stepped == [{"event": "doing", "n": 1}]
     assert all(ws.sent == [{"event": "doing", "n": 1}] for _, ws, _ in pages)
     run = f.run
+    assert run in fan_mod._RUNS  # a live run is told when a reading moves
     for s, _, t in pages:
         f.leave(s)
         t.cancel()
     assert f.run is None
     assert await wait_for(lambda: run.task.done(), timeout=2.0, step=0.01)
+    # an ended run is told nothing more and is not kept, with its records, for the life of the process (TD-2851)
+    assert run not in fan_mod._RUNS
     joined(f, 1)  # a page after the last left: a run of its own
     assert await wait_for(lambda: opened == [1, 1], timeout=2.0, step=0.01)
 
@@ -93,10 +96,11 @@ async def test_every_stream_gets_each_event_from_one_step_and_the_last_leave_sto
 async def test_a_failed_run_ends_every_stream_saying_so_and_a_lost_agent_ends_them_quietly():
     f, events, _, _ = hub()
     pages = joined(f, 2)
+    run = f.run
     await events.put(RuntimeError("boom"))
     assert await wait_for(lambda: all(t.done() for _, _, t in pages), timeout=2.0, step=0.01)
     assert all(ws.sent == [{"event": "error", "text": FAILED}] for _, ws, _ in pages)
-    assert f.run is None
+    assert f.run is None and run not in fan_mod._RUNS  # a failed run is not kept either (TD-2851)
     pages = joined(f, 1)
     await events.put(ConnectionError("gone"))
     assert await wait_for(lambda: pages[0][2].done(), timeout=2.0, step=0.01)

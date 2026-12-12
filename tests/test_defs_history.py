@@ -7,8 +7,10 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import park_ticks
@@ -27,15 +29,65 @@ def _tracked(home: Path) -> set[str]:
     return set(subprocess.run(["git", "-C", str(home), "ls-files"], capture_output=True, text=True).stdout.split())
 
 
-async def _committed(agent) -> None:
+async def _committed(agent, bound: float = 15) -> None:
     """The commit after `set_settings` runs detached (`_bg`): wait for it, bounded, so a task that
-    is not a commit fails the test rather than hanging it."""
+    is not a commit fails the test rather than hanging it.
 
-    async def drained() -> None:
-        while agent._bg:
-            await asyncio.gather(*list(agent._bg), return_exceptions=True)
+    It waits only on the unfinished tasks, with `asyncio.wait`. A task that has finished stays in `_bg` until its
+    `discard` callback runs, a pass of the loop later, and `gather` over tasks that have all finished completes
+    without yielding: a `while agent._bg: await gather(…)` that met one spun with the loop starved, so neither the
+    discard nor its `wait_for` bound ever ran and the suite's timeout ended the worker (TD-2821). `asyncio.wait`
+    always yields, and at the bound it returns without waiting on the late tasks, so one that ignores its
+    cancellation fails the test here too."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + bound
+    while pending := [t for t in agent._bg if not t.done()]:
+        _, late = await asyncio.wait(pending, timeout=max(0.0, end - loop.time()))
+        if late and loop.time() >= end:
+            pytest.fail(f"_bg still running after {bound:g}s: {sorted(repr(t.get_coro()) for t in late)}")
 
-    await asyncio.wait_for(drained(), 15)
+
+@pytest.mark.timeout(10)
+async def test_committed_ends_on_a_finished_task_its_discard_has_not_yet_taken():
+    """TD-2821: the commit task finishes in the loop pass that wakes the test, its `_bg.discard` queued behind the
+    test's wakeup; the old drain spun there with the loop starved. Here it returns."""
+    bg: set[asyncio.Task[None]] = set()
+    woken = asyncio.get_running_loop().create_future()
+
+    async def commit() -> None:
+        woken.set_result(None)  # the test is woken (as by its reply) before this task's discard is queued
+
+    task = asyncio.create_task(commit())
+    bg.add(task)
+    task.add_done_callback(bg.discard)
+    await woken
+    assert task.done() and task in bg, "the condition: finished, its discard not yet run"
+    await _committed(SimpleNamespace(_bg=bg), bound=1)
+
+
+@pytest.mark.timeout(10)
+async def test_committed_fails_on_its_own_bound_with_a_message():
+    """TD-2821: a task in `_bg` that never ends, or ignores its cancellation, fails `_committed` at its own bound,
+    naming the task, long before the suite's timeout."""
+    release = asyncio.Event()
+
+    async def stuck() -> None:
+        while not release.is_set():
+            try:
+                await release.wait()
+            except asyncio.CancelledError:
+                continue  # ignores cancellation
+
+    task = asyncio.create_task(stuck())
+    bg = {task}
+    start = time.monotonic()
+    try:
+        with pytest.raises(pytest.fail.Exception, match=r"still running after 0.2s: .*stuck"):
+            await _committed(SimpleNamespace(_bg=bg), bound=0.2)
+        assert time.monotonic() - start < 2
+    finally:
+        release.set()
+        await task
 
 
 def test_init_tracks_the_definition_files_and_ignores_the_rest(tmp_path):

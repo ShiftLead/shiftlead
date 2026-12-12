@@ -96,7 +96,7 @@ def test_the_first_reading_starts_tracing_and_the_next_write_reports(tmp_path, u
     assert first is not None
     text = first.read_text()
     assert "anon memory" in text and "holding most" in text and "grown most" not in text
-    held.extend(b"x" * 4096 for _ in range(2000))  # ~8 MiB that grows between the two reports
+    held.extend(bytes(4096) for _ in range(2000))  # ~8 MiB, each block its own: a folded constant is one object
     try:
         second = heap.report(tmp_path)
         assert second is not None

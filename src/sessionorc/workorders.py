@@ -986,7 +986,8 @@ def is_filing_order(
 
 
 SWEEP_CONTEXT = "the gate sweep's board items"  # a sweep order's words beside its URL (§4.4, TD-1854)
-# a record order's: a sweep order whose `sweep` mark reads `record` (§4.4 *The same pass records a Go*, TD-2222)
+# a record order's: a sweep order whose `sweep` mark reads `record`
+# (§4.4 *The same pass records a design's Go*, TD-2222)
 RECORD_CONTEXT = "the gate sweep's record of designs' Go"
 
 

@@ -2934,10 +2934,10 @@
     $$(".timeleft[data-deadline]").forEach((el) => {
       if (!el.dataset.deadline) return;
       const left = fmtLeft(el.dataset.deadline);
-      // an orphaned `steer` (§4.5a *Inbox row: orphaned question*, TD-216): nobody takes its default
-      // at the bound — it waits on the person from then on
+      // an orphaned `steer` (§4.5a *Inbox row: orphaned question*, TD-2861): its default stands at the
+      // bound, and `then` says what its asker's team does with that
       const then = el.dataset.then;
-      if (then) el.textContent = left ? `${left} left, ${then}` : `the time is up: it waits on you`;
+      if (then) el.textContent = left ? `${left} left, ${then}` : `the time is up: ${then.replace(/^then /, "")}`;
       else el.textContent = left ? `${left} left — then it goes with its default` : "the time is up: the sender goes with its default";
     });
     showLocalTimes();

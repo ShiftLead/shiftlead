@@ -286,6 +286,7 @@ from sessionorc.agent_inbox import InboxMixin
 from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
+from sessionorc.agent_nodetools import NodeToolsMixin
 from sessionorc.agent_notify import NotifyMixin
 from sessionorc.agent_panes import PaneEndMixin, pane_ends
 from sessionorc.agent_promote import PromoteMixin
@@ -687,6 +688,7 @@ class HostAgent(
     RemoteMixin,
     LinkMixin,
     LoginsMixin,
+    NodeToolsMixin,
     StageMixin,
     PaneEndMixin,
     ForgetMixin,
@@ -1335,6 +1337,17 @@ class HostAgent(
         self._tools_fresh_failing = False
         # whether the last kept read was switched over: a logins write clears the read, and the poll goes on after it
         self._tools_was_switched = False
+        # a node's report of its logins (§4.2b *A node's logins*, TD-2767). The node's: the last read sent and the one
+        # no frame held, each less its `read_at`; whether the home was last told it is switched; its pass
+        self._node_told: str | None = None
+        self._node_too_large: str | None = None
+        self._node_told_switched = False
+        self._node_tell_lock = asyncio.Lock()
+        self._node_pass_at = float("-inf")
+        self._node_pass_task: asyncio.Task[Any] | None = None
+        # the home's: each node's last report, in memory alone, and the wait for one after a snapshot
+        self._node_tools: dict[str, dict[str, Any]] = {}
+        self._node_tools_due: dict[str, asyncio.TimerHandle] = {}
         # a carry a kill split between its two saves is finished, before the first tick and any call (TD-2686)
         self._heal_carries()
 
@@ -1413,6 +1426,10 @@ class HostAgent(
                 self._tools_task.cancel()
             if self._tools_poll_task is not None:
                 self._tools_poll_task.cancel()
+            if self._node_pass_task is not None:
+                self._node_pass_task.cancel()
+            for waiting in list(self._node_tools_due):
+                self._node_tools_timer(waiting)
             if dialer is not None:
                 dialer.cancel()
             for m in list(self._link_muxes.values()):
@@ -5049,9 +5066,11 @@ class HostAgent(
         reads the memory mid-pass. A logins write since the read began (`_tools_gen` moved) made it stale: neither is
         kept, and the next read settles the file as it stands."""
         if gen == self._tools_gen:
+            joined = getattr(memory, "joins", 0) != getattr(self._tools_memory, "joins", 0)
             self._tools_kept, self._tools_memory = got, memory
             self._tools_was_switched = bool(got.get("switched"))
             self._tools_fresh_at = time.monotonic()
+            self._node_read_kept(joined)  # a node tells its home (§4.2b *The report*)
 
     def _tools_poll_due(self, panes: Mapping[str, Any]) -> None:
         """Start a tools shell's poll where one is due (design §4.2b *The tools shell*), from the tick: while a login's
@@ -5113,11 +5132,14 @@ class HostAgent(
         with contextlib.suppress(RpcError):
             await self._tools_reread()
 
-    async def rpc_tools(self) -> dict[str, Any]:
+    async def rpc_tools(self, host: str | None = None) -> dict[str, Any]:
         """`ao tools`, the Tools page (design §4.2b *The page*, TD-1973): the read the host agent keeps, made at start
         and on Check again — the tool cards, their versions, the found rows and *Not ready to run here*. Read only,
         so any caller may ask; a run that has made none yet makes it now. Each account's `gauges` are filled afresh
-        at each read, from its readings as they stand (TD-1975)."""
+        at each read, from its readings as they stand (TD-1975). `host`, at the home: a node's, answered from its last
+        report (*The home's read of a node*, TD-2767)."""
+        if host and host != self.host:
+            return await self._node_tools_read(str(host))
         if self._tools_kept is None:
             async with self._tools_lock:  # the start's read in flight: take it rather than read twice
                 pass

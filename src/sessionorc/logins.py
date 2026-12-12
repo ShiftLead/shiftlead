@@ -326,10 +326,12 @@ def suggest(base: str, taken: Iterable[str]) -> str:
 class Memory:
     """What one run of the host agent knows of matches: never written anywhere. `last` is each login's last match this
     run (none is not a match); `unnamed` each login drawn *name its account*, with the match and stored account it was
-    drawn on — it stays so until either changes (the person names it, or it is signed in again)."""
+    drawn on — it stays so until either changes (the person names it, or it is signed in again). `joins` counts the
+    passes that wrote a join: such a pass's read carries the login's entry as it was before it."""
 
     last: dict[str, str] = field(default_factory=dict)
     unnamed: dict[str, tuple[str, str | None]] = field(default_factory=dict)
+    joins: int = 0
 
 
 @dataclass

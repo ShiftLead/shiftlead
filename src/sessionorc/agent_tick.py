@@ -610,6 +610,7 @@ class TickMixin:
         await self._refresh_context(snapshot_at)
         await self._refresh_shells(snapshot_at, panes)
         self._tools_poll_due(panes)  # a login's tools shell open: its identity read again (§4.2b)
+        self._node_pass_due()  # a linked node's logins, for its report to the home (§4.2b, TD-2767)
         await self._refresh_links(snapshot_at)
         await self._refresh_prompts(snapshot_at)
         if self._derive_task is None or self._derive_task.done():

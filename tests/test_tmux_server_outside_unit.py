@@ -279,6 +279,31 @@ async def test_the_tick_says_the_refusal_once_and_no_restart_line(agent, tmp_pat
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
 
 
+async def test_a_refused_home_server_holds_no_restart_on_another_host(agent, tmp_path, monkeypatch):
+    """TD-2847: the test before a restart is about a member of this host (design §4.1): with the home's server refused,
+    a member on a node whose link is up is restarted as ever, and the home's own member beside it waits."""
+    node = await _idle_member(agent, tmp_path, "n")
+    home = await _idle_member(agent, tmp_path, "h")
+    for s in (node, home):
+        s.state = "exited"
+    node.host = "node1"
+    monkeypatch.setitem(agent._link_muxes, "node1", object())  # its link is up
+    monkeypatch.setattr(agent, "_crashed", lambda s, now: True)
+    replayed: list[str] = []
+
+    async def replay(s, why, **kw):
+        replayed.append(s.id)
+
+    monkeypatch.setattr(agent, "_replay", replay)
+    _refusing(agent, monkeypatch, [REFUSED])
+    assert await agent._start_refused(home) and not await agent._start_refused(node)
+    for s in (home, node):
+        await agent._crash_restart(s, datetime.now(UTC))
+    assert replayed == [node.id], "the home's refusal held a node's restart, or let the home's own through"
+    for s in (node, home):
+        await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
 def test_a_persons_start_of_a_concluded_team_is_refused_before_it_closes_anything(world):  # noqa: F811
     """Design §4.1 (TD-2514, review finding 3): a person's Start of a concluded team asks the refusal with the
     names (`name_check`'s `refused`), so it is refused before the concluded sessions are closed, never after."""
@@ -410,3 +435,36 @@ async def test_an_agent_started_with_the_unit_installed_and_down_serves_and_refu
         with contextlib.suppress(asyncio.CancelledError, Exception):
             await task
         kill_private_server(tmux)
+
+
+# TD-2848: a team's start is held only where a record it would replay here makes a pane (design §4.1, §6 *Schedule*).
+# An unattended seat is written held, with none: a team whose only records here are seats starts under a refusal.
+
+
+async def test_a_team_whose_records_here_are_unattended_seats_alone_starts_under_a_refusal(agent, monkeypatch):
+    import json
+
+    import test_schedule as ts
+
+    from sessionorc import paths
+
+    seats = [ts._rec(f"{r}-ao", seat={"trigger": "asks"}, out_of_work=None, lane=[]) for r in ("techlead", "reader")]
+    far = ts._rec("grinder-ao-1")  # a wound-down team needs a declared member: it runs on a linked node
+    replays = await ts._setup(agent, monkeypatch, *seats, far)
+    far.host = "far"
+    (paths.launch_dir() / f"{agent._address(far)}.json").write_text(json.dumps({"name": far.id}), encoding="utf-8")
+    agent._link_muxes["far"] = object()
+    _refusing(agent, monkeypatch, [REFUSED])
+    here = ts._rec("grinder-ao-2")
+    here.host = agent.host
+    assert await agent._team_refused([*seats, here]) == REFUSED, "a record here that makes a pane is refused"
+    now = datetime.now(UTC)
+    past = now - timedelta(minutes=2)
+    ts._reading(agent, past + timedelta(days=7))
+    agent._host_rec.setdefault("teams", {})["g"] = {
+        "schedule_next": {"profile": "grind", "window": "week", "at": ts._iso(past)}
+    }
+    await agent._schedules(now)
+    got = {c[0]: c[3].get("held") for c in replays.calls}
+    assert got == {"techlead-ao": True, "reader-ao": True, "grinder-ao-1": False}, "a held seat held the start"
+    assert ts._rec_of(agent)["schedule_fired"] == ts._iso(past)

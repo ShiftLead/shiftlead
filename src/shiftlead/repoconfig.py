@@ -63,7 +63,8 @@ ROLE_KEYS = (
     "brief", "lane", "grants", "profile", "controllers", "icon", "label", "review", "context", "message", "prompts",
     "kind", "primer",
 )  # fmt: skip
-# A role's **kind** (design §4.9c *Roles and flows are orthogonal*, TD-309): all a flow's stage, and a
+# A role's **kind** (design §4.9c *What this replaces*, the first shape's "Roles and flows are orthogonal", TD-309): all
+# a flow's stage, and a
 # team's slot, asks of a role. A definition's key — a preset's — and refused in an overlay
 # (`org.yml`'s and `.shiftlead.yml`'s `roles:`), so no install or repo changes what a flow may ask of
 # a role it did not define. A role that writes none (a key-only role) is a `worker`.
@@ -183,7 +184,8 @@ WORK_ITEM_READ = {"board:": " with `ao board show {item}`", "m-": " with `ao inb
 # A template's shape for a seat on call (design §6 *What is left is judgement, and a seat holds it*,
 # TD-247): the manager's, which reads one `seat_due` and ends, where `manager.md` rounds on `ao wait`.
 ON_CALL_BRIEFS = {"manager.md": "manager_on_call.md"}
-# A team's path (design §4.9c *A brief has three layers*, TD-309): `{flow}` the generated path lines,
+# A team's path (design §4.9c *What this replaces*, the first shape's "A brief has three layers", TD-309): `{flow}` the
+# generated path lines,
 # `{stage}` the stage brief's text, handed as a file slot so an edit to it is *brief changed* (§6 rule
 # 7). A session with no flow reads `none` in `{flow}` and its template's `<stem>.stage.md` — the path
 # words a team with no flow is told, moved out of the template — in `{stage}`, `none` where the
@@ -199,7 +201,7 @@ STAGE_SUFFIX = ".stage.md"
 # `.shiftlead/roles/<name>/`, each whole, a peer of a preset. A manager's may ship
 # `template_on_call.md`, its shape on call as `ON_CALL_BRIEFS` gives a preset's.
 ROLE_DIR = Path(".shiftlead") / "roles"
-# A path set's name (§4.9c *A repo names its path sets*, TD-315): `held: {core: [...], ui: [...]}`
+# A path set's name (§4.9c *What is the repo's: `held:`*, TD-315): `held: {core: [...], ui: [...]}`
 HELD_SET_RE = re.compile(r"[a-z0-9-]+")
 ORG_ROLES_SUB = "roles"
 ROLE_FILE = "role.yml"
@@ -353,7 +355,7 @@ def merge_line(check: str, squash: str) -> str:
     return (
         f'm=$(mktemp -d); {check} --pr {pr} --trailers "$m/gate"; {squash} {pr} --gate "$m/gate" --out "$m" '
         f'&& gh pr merge {pr} --squash --match-head-commit "$(cat "$m/sha")" --subject "$(cat "$m/subject")" '
-        f'--body-file "$m/body" {MERGE_FALLBACK}'
+        f'--body-file "$m/body"; r=$?; rm -rf "$m"; (exit $r) {MERGE_FALLBACK}'
     )
 
 
@@ -660,8 +662,9 @@ class Role:
     def template(self) -> str | None:
         """The package template this role's brief is built on (design §4.8, TD-114): the built-in
         preset's of the same name, whatever layer spoke last — a repo's brief is a supplement to it,
-        never a replacement. None for a role the package does not ship (the repo's brief is then the
-        whole brief) and for `plain`."""
+        never a replacement. None for a role defined in a directory, whose template is its own
+        `template.md` (`defined`, §4.9c), and for `plain`, the one role with no template, whose brief
+        is then the whole brief (§4.8)."""
         return (PRESETS.get(self.name) or {}).get("brief")
 
     def _path(self, brief: str) -> Path:
@@ -714,8 +717,9 @@ class Role:
         `{techlead}` with the team's seat, `{manager}` with its manager and `{context}` with the
         seat's primer — `context`, a team's `context:`, else the role's own `primer:` where its file is in the
         checkout (`primer_path`, §4.9d) — (each `none` without one), in the supplement's text as in the template's.
-        A role the package ships no template for takes the repo's brief as the whole brief; None
-        for one with neither (`plain`). `read` reads a repo's file — this host's disk by default, or
+        A role defined in a directory (§4.9c) is composed on its own `template.md` with the same
+        slots; `plain`, the one role with no template, takes the repo's brief as the whole brief, and
+        None with none. `read` reads a repo's file — this host's disk by default, or
         another host's checkout across the link (design §4.4a "Teams across hosts", TD-057 step
         4b.3), a repo flow's stage brief with it; a template is always the package's own. `on_call`
         takes the template's seat shape where the package ships one (`ON_CALL_BRIEFS`: a manager on
@@ -732,7 +736,7 @@ class Role:
 
         Beside the text, what it was made from (design §6 *Keeping a team running* rule 7, TD-217):
         `prompt_from = {base, slots}` — `base` the template's path as installed, or the repo's brief
-        for a role with no template; `slots` each placeholder, in the order it is filled, as
+        for `plain`; `slots` each placeholder, in the order it is filled, as
         `{file: <absolute path>}` (the repo's brief, whose text goes in stripped, `none` when empty) or
         `{text: …}` — so
         a replay can fill `base` again from the files as they are then. None with no text."""

@@ -1653,7 +1653,8 @@ def flow_changed(
 
 
 def flow_view(call: Call, org: orgmod.Org, name: str, here: str, sessions: list[dict[str, Any]]) -> dict[str, Any]:
-    """A team's flows as every client that reads a team shows them (design §4.9c *What is shown*,
+    """A team's flows as every client that reads a team shows them (design §4.9c *What this replaces*, the first shape's
+    "What is shown",
     *Switching*; `ao team list`, the Sessions page's team header): `flow`, the current one or None for a
     team that lists none; `flows`, `teams.flow_rows`; `flow_note`, `teams.flow_unlisted`; and
     `differences`, a live team's records against its current flow (`flow_changed`) — empty where the
@@ -1701,7 +1702,7 @@ def pick_flow(call: Call, org: orgmod.Org, name: str, here: str, flow: str) -> d
     records' differences (`flow_changed`, empty where they cannot be read: the flows' own lines say
     why), and `feature`, the role **Add entry**'s *feature* now opens where the pick moved it (§4.9c
     item 4), else None. What a switch leaves with a reader is Apply's to say (`apply`'s `stays`, §4.9c
-    *What a switch leaves alone*), since a pick moves nothing (TD-365)."""
+    *What this replaces*, the first shape's "What a switch leaves alone"), since a pick moves nothing (TD-365)."""
     check_pick(call, org, name, here, flow)
     t = teams.find(org, name)
     host = t.host or here
@@ -2019,7 +2020,8 @@ def red_prs(
 
 
 def stays_with(name: str, sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """What a switch leaves with a reader (design §4.9c *What a switch leaves alone*): each open PR
+    """What a switch leaves with a reader (design §4.9c *What this replaces*, the first shape's "What a switch leaves
+    alone"): each open PR
     `ask` at a session of the team, from the reader's `prs_waiting.asks` (§4.9b, TD-333) in the order
     they came — `{from, pr, reader, line}`, the line *grinder-ao-1's PR #1020 stays with
     techlead-ao-1*. The sender is named by its record where this home lists it, else by its address.
@@ -2601,7 +2603,8 @@ def add_member(
     plan = teams.plan(org, name, host, files=files_via(call))
     sits = [n for n in new if n in plan.sit_out]
     if sits:
-        # §4.9c *Members the flow does not use sit out*: written, not started under the current flow
+        # §4.9c *What this replaces*, the first shape's "Members the flow does not use sit out": written, not started
+        # under the current flow
         out["text"] += f" — {', '.join(sits)} sits out under {plan.flow}: not started"
         new = [n for n in new if n not in sits]
         if not new:

@@ -89,6 +89,57 @@ def test_move_runs_the_window_and_undo_puts_the_home_back_byte_for_byte(today, m
     assert not sm.journal_file(h).exists() and not sm.backup_dir(h).exists()
 
 
+def _model(h, model):
+    doc = yaml.safe_load((h / "profiles.yml").read_text())
+    doc["profiles"]["p"]["model"] = model
+    (h / "profiles.yml").write_text(yaml.safe_dump(doc))
+
+
+@pytest.mark.parametrize(
+    ("model", "said"),
+    [
+        ("claude-opus-4-1", "p ran claude-opus-4-1, family opus: pin opus"),
+        ("mystery-9", "p ran mystery-9: pin a family"),
+    ],
+)
+def test_the_window_pins_nothing_and_its_result_names_the_model_it_did_not_carry(today, capsys, model, said):
+    """TD-2771: a profile that names a model, one the adapter's table cannot map included, refuses nothing and leaves
+    its login with no pin."""
+    h, _calls = today
+    _model(h, model)
+    line = f"h: login claude-code:paul: {said} on the login's Settings to keep it"
+    assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
+    assert line in capsys.readouterr().out.splitlines()
+    (login,) = yaml.safe_load((h / "logins.yml").read_text())["logins"].values()
+    assert "pin" not in login
+    assert cli.main(["switch-over", "move", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["models_left"] == [line], "a run again reads the backup's copy"
+
+
+def test_a_finished_window_whose_models_cannot_be_read_again_still_succeeds(today, capsys):
+    h, _calls = today
+    assert cli.main(["switch-over", "move"]) == 0, capsys.readouterr().err
+    (sm.backup_dir(h) / "profiles.yml").write_text("profiles: [")
+    capsys.readouterr()
+    assert cli.main(["switch-over", "move"]) == 0
+    assert "the models the old profiles named cannot be read" in capsys.readouterr().out
+
+
+def test_models_left_names_a_container_nodes_login_under_its_host(today):
+    from types import SimpleNamespace
+
+    h, _calls = today
+    node = h / "nodes" / "box" / "home"
+    node.mkdir(parents=True)
+    (node / "profiles.yml").write_text(
+        "profiles: {box: {config_dir: /shiftlead/profiles/box, model: claude-opus-4-1}}\n"
+    )
+    got = sm.models_left("h", h / "switch-over" / "answers.yml", nodes={"box": SimpleNamespace(node_dir=node.parent)})
+    assert got == [
+        "box: login claude-code:box: box ran claude-opus-4-1, family opus: pin opus on the login's Settings to keep it"
+    ]
+
+
 def test_undo_answered_no_or_at_end_of_input_changes_nothing(today, monkeypatch, capsys):
     h, calls = today
     assert cli.main(["switch-over", "move"]) == 0
