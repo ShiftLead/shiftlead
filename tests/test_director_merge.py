@@ -198,6 +198,7 @@ def test_the_director_cards_save_writes_delegate_paths_review_and_digest(client,
 
 
 async def _director(agent, person, tmp_path) -> str:
+    agent._logins[("github", "")] = "paul"  # the home's own login, whose the PRs here are (TD-3150)
     (tmp_path / "director").mkdir(exist_ok=True)
     got = await person.call(
         "create", **SHELL, name="director", dir=str(tmp_path / "director"), prompt="brief", seat={"trigger": "prompt"}
@@ -258,6 +259,12 @@ async def test_the_director_is_due_at_once_on_a_ready_pr_in_the_merge_line_only(
         records = list(agent._graph().values())
         now = datetime.now(UTC)
         assert agent._ready_cause(rec, records, now) == {"by": "watch", "ready": ["shiftlead#5"]}
+        # nor for one outside the org's, or while whose it is is not known (TD-3150)
+        for why in ("author mallory is not the home's", reports.LOGIN_UNREAD):
+            rows[5]["outside"] = why
+            assert agent.ready_in_paths() == [] and agent._ready_cause(rec, records, now) is None
+        del rows[5]["outside"]
+        assert agent.ready_in_paths() == ["shiftlead#5"]
         # not without merge: the fields come off and no wake
         _delegate(merge=False)
         await agent._ready_pass()
@@ -328,10 +335,11 @@ def test_the_reading_carries_files_and_evidence_read_from_the_forge(monkeypatch,
     assert again[0]["evidence"] == "SHIP" and again[0]["head_seen"] == p["head_seen"]
 
 
-def _live(head=HEAD, files=("docs/notes/a.md",), fork=False, comments=("cadence-review: SHIP · h",), green=True):
+def _live(head=HEAD, files=("docs/notes/a.md",), fork=False, comments=("cadence-review: SHIP · h",), green=True,
+          author="paul"):  # fmt: skip
     return {
         "state": "open", "title": "notes: a typo", "body": "b", "head": head, "branch": "docs-notes", "base": "main",
-        "fork": fork, "author": "paul", "url": "https://github.com/o/shiftlead/pull/5",
+        "fork": fork, "author": author, "url": "https://github.com/o/shiftlead/pull/5",
         "rollup": [{"context": reports.PRECHECK_CONTEXT, "state": "SUCCESS" if green else "FAILURE"}],
         "files": list(files), "diff": "diff --git a/docs/notes/a.md", "truncated": False, "comments": list(comments),
     }  # fmt: skip
@@ -452,6 +460,14 @@ async def test_each_merge_refusal(agent, tmp_path, monkeypatch):
         live["pr"] = _live(fork=True)
         with pytest.raises(RpcError, match="a fork's PR"):
             await merge()
+        live["pr"] = _live(author="mallory")  # another login's, then one while the home's login is unread (TD-3150)
+        with pytest.raises(RpcError, match="another login's PR .*: author mallory is not the home's"):
+            await merge()
+        was = dict(agent._logins)
+        agent._logins.clear()
+        with pytest.raises(RpcError, match="the home's login is unread: try again"):
+            await merge()
+        agent._logins.update(was)
         for path in ("src/x.py", "docs/design/4.4.md", "docs/briefs/grinder.md", "docs/decisions/x.md"):
             live["pr"] = _live(files=(path,))
             with pytest.raises(RpcError, match=f"outside merge paths: {path}"):

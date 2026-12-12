@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import asyncio
 import shutil
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, hosts, workorders
+from sessionorc import cadence, hosts, reports, workorders
 from sessionorc import promote as promote_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
@@ -29,6 +30,73 @@ SYNC_COVER = timedelta(seconds=3 * 300)
 
 
 class SyncMixin:
+    _logins: dict[tuple[str, str], str]  # the home's own login by forge and host, read once and kept (§4.4, TD-3150)
+
+    def _home_login(self, remote: str) -> str | None:
+        """The home's own login on `remote`'s forge (§4.4 *Another login's PR is no work order either*), read once and
+        kept, asked again by each call while it is unread; None then. Blocking where it asks: run it off the loop."""
+        key = sync_mod.login_host(remote)
+        if not self._logins.get(key) and (got := sync_mod.home_login(*key)):
+            self._logins[key] = got
+        return self._logins.get(key)
+
+    def _handed(self, root: str, remote: str) -> dict[int, list[str]]:
+        """The numbers of the repo's PRs the person handed to the sessions, each with its lines' keys in the attention
+        store's `handed`: those of any registered checkout of the one `remote`, whose PR reading is shared."""
+        names = {Path(root).name}
+        names |= {Path(r).name for r, v in dict(self._repos).items() if remote and (v or {}).get("remote") == remote}
+        out: dict[int, list[str]] = {}
+        for key in dict(self.attention_store.handed):
+            name, _, n = key.rpartition("#")
+            if name in names and n.isdecimal():
+                out.setdefault(int(n), []).append(key)
+        return out
+
+    def _outside(self, root: str, pr: Mapping[str, Any]) -> str | None:
+        """`reports.outside` of a PR of the repo at `root` read from the forge now (`number`, `author`, `fork`), by the
+        home's own login, asked again while it is unread, and the person's hand-overs. Blocking: run it off the loop."""
+        remote = str((self._repos.get(root) or {}).get("remote") or "") or reports.git_origin(root)
+        handed = self._handed(root, remote)
+        own = pr.get("fork") or pr.get("number") in handed
+        return reports.outside(pr, None if own else self._home_login(remote), handed)
+
+    def _outside_stamp(self, closed: list[tuple[str, dict[str, Any]]]) -> Callable[..., Any]:
+        """One PR pass's stamp, `stamp(root, remote, prs, read)`, run in its thread: the reading's open rows stamped
+        `outside` and `handed` (`reports.stamp_outside`), the login asked once a host. Where the open PRs were `read`,
+        a handed PR they lack is asked for by its number, since their list is capped, and one read closed or merged has
+        its line added to `closed` for the tick to drop; one that could not be read keeps its line."""
+        asked: dict[tuple[str, str], str | None] = {}
+
+        def stamp(root: str, remote: str, prs: Any, read: bool) -> Any:
+            if not isinstance(prs, dict) or not isinstance(prs.get("open"), list):
+                return prs
+            handed = self._handed(root, remote)
+            shown = {p.get("number") for p in prs["open"] if isinstance(p, dict)}
+            for n in (n for n in handed if read and n not in shown):
+                if (reports.pr_state_row(root, n) or {}).get("state") in ("merged", "closed"):
+                    lines = self.attention_store.handed
+                    closed.extend((k, lines[k]) for k in handed[n] if k in lines)
+
+            def login() -> str | None:
+                key = sync_mod.login_host(remote)
+                if key not in asked:
+                    asked[key] = self._home_login(remote)
+                return asked[key]
+
+            return {**prs, "open": reports.stamp_outside(prs["open"], login, handed)}
+
+        return stamp
+
+    def _drop_handed(self, closed: list[tuple[str, dict[str, Any]]]) -> None:
+        """The hand-overs whose PR a pass read closed or merged leave the store, so one opened again is the person's
+        again (§4.4 *The person's row*); a line written since the pass read it stays."""
+        lines = self.attention_store.handed
+        gone = [k for k, line in closed if lines.get(k) == line]
+        for k in dict.fromkeys(gone):
+            del lines[k]
+        if gone:
+            self.attention_store.save(self.trail, self.attention_snoozed)
+
     @staticmethod
     def _sync_on() -> dict[str, bool]:
         """`repos.<repo>.sync.auto` from `settings.yml`; a repo absent is on (§6 *Sync*, as `pull` is)."""
@@ -116,13 +184,12 @@ class SyncMixin:
                     counted = await asyncio.to_thread(sync_mod.tend_precheck, root, repo, prs, sync, now_iso())
             for pr in sync_mod.candidates(prs, sync, lambda p: self._sync_held_by(root, p, jobs), prechecks):
                 n, head = str(pr["number"]), str(pr["head"])
-                if not self._sync_login:
-                    self._sync_login = await asyncio.to_thread(sync_mod.gh_login)
-                    if not self._sync_login:
-                        log.warning("sync: the home's gh login could not be read; nothing judged this pass")
-                        covered = False
-                        break  # no reading: no verdict on anyone
-                if why := sync_mod.decline(pr, self._sync_login):
+                login = await asyncio.to_thread(self._home_login, str(reading.get("remote") or ""))
+                if not login:
+                    log.warning("sync: the home's gh login could not be read; nothing judged this pass")
+                    covered = False
+                    break  # no reading: no verdict on anyone
+                if why := sync_mod.decline(pr, login):
                     sync[n] = {"head": head, "verdict": "refused", "why": why, "tries": 0,
                                "at": now_iso()}  # fmt: skip
                     continue
