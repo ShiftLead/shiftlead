@@ -1,6 +1,8 @@
+import dataclasses
+
 import pytest
 
-from sessionorc import hosts
+from sessionorc import hosts, yamltext
 
 pytestmark = pytest.mark.unit
 
@@ -32,6 +34,21 @@ def test_local_host_from_file(tmp_path, monkeypatch):
         (tmp_path / "hosts.yml").write_text(bad)
         h = hosts.local_host()  # malformed YAML, a non-mapping, or an empty file: fallback, never a crash
         assert h.name and h.local is False
+
+
+def test_the_docstring_names_every_local_key_with_its_default(tmp_path, monkeypatch):
+    """TD-2917: the README sends a reader to this docstring for the file's full shape."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    shown = yamltext.load(hosts.__doc__.split("```yaml\n")[1].split("```")[0])["local"]
+    read = {f.name for f in dataclasses.fields(hosts.Host)} - {"repos_import"}  # derived, never a key of the file
+    assert set(shown) == read
+    # the suite's conftest patches these three defaults, so what is shown is checked against their own values
+    assert (shown["identity"], shown["scratch_root"], shown["copies_root"]) == ("observe", "/tmp", "/var/tmp")
+    patched = {"identity", "scratch_root", "copies_root"}
+    no_single_value = {"name", "vscode_host", "repos_registry", "seat_root"}  # the comment says what unset means
+    default = hosts.local_host()
+    for key in read - patched - no_single_value:
+        assert getattr(default, key) == shown[key], key
 
 
 def test_scratch_home_never_reads_the_machine_roster(tmp_path, monkeypatch):
