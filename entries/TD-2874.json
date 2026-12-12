@@ -2,22 +2,29 @@
  "id": "TD-2874",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2874",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2874",
  "pr": 5961,
- "entered_at": "2026-12-12T18:07:49Z",
+ "entered_at": "2026-12-12T18:10:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c8365653a9b3968136488f15007cee14781087dd",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T18:07:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c8365653. One thing to change before this ships. The two passes the entry names are now said correctly: `agent_scale`'s \"the team winds down\" and `_wanted_restart` both read `winding`, and so does `_crashed` (\u00a76 rule 1). 1. Blocking: `docs/design/4.9a-winding-down.md`, *What it leaves* (about line 306), still says \"The hold reads any live record's `wrapup_at`, the manager's among them\". That hold is `work.finished_alone` (rule 8's member-wise replay), which reads `winding(r)` (`src/sessionorc/work.py:315`), so a stop time's `wrapup_sent_at` or a Wind down's mark holds it too. The entry's Done when says neither \u00a74.9a nor \u00a76 says a pass reads `wrapup_at` alone where the code reads `winding(s)`, so as archived it is not met. Fix: say the hold reads `winding` (the `wrapup_at` of a card's Wrap up among the three), and keep the consequence the sentence draws. 2. Not blocking (code older than this PR): \u00a74.9a *One reading of ending* says every pass that holds off a record under a wrap-up reads `winding(s)`. `stage_read.holder_on` (`src/shiftlead/stage_read.py:379`) holds a record on `wind_down or wrapup_at` and not `wrapup_sent_at`, so a holder under a stop time's wrap-up can be read as silent. Worth its own ledger entry rather than a change here.",
+   "by": "ao-shiftlead-review-td-2874",
+   "to": "build",
+   "head": "c8365653a9b3968136488f15007cee14781087dd",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2874",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T18:09:11Z",
+    "ended": "2026-12-12T18:10:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 218280,
+      "cache_write": 74865,
+      "input": 8,
+      "output": 4922,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3924
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T18:10:11Z"
   }
  ],
  "intent": null,
