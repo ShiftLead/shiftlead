@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3151",
+ "holder": null,
  "branch": "build-td-3151",
  "pr": 5974,
  "entered_at": "2026-12-12T20:26:34Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "d9f4462a1a6dec8f879a169f11ffd791030f0708",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d9f4462a1a6dec8f879a169f11ffd791030f0708",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T20:26:34Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of d9f4462a: the held paths (src/sessionorc: pr_hand, _stamp_handed, _fork_lines, precheck_person, another_login, PERSON_ONLY, HOME_EDITS, FORWARDED, the login_pr snooze kind) do what TD-3151's Done when and design 4.4 / 4.4a / 4.5a / 4.8 say. pr_hand's first statement is person_only; it refuses an unserved repo, a fork's, the org's own, an unread login and a PR not open before it writes; a second press, and a press after a pass begun earlier put the row back, keep the first time and head; the stamp runs before the first await and asks for the next PR pass. sessionorc imports nothing of shiftlead. The design rows no longer say designed, the history file carries the dated lines, and the four screenshots bear out the UI check. 48 tests pass in a clone at the head (test_login_pr_row, test_person_only, test_ui_queue_cards). 2 findings, neither blocking. (1) src/shiftlead/ui/inbox.py login_pr_rows builds Open as <url>/files for every forge; home_login reads glab too, so a GitLab merge request gets this row and its primary button points at /-/merge_requests/N/files where GitLab's diff is /diffs (read in code, not pressed against a live GitLab); the design says /files, so a fix changes both. (2) The PR body's UI check quotes 'red 38s' for the Inbox row where the committed inbox-row shot reads 'red 26s': a ticking age read at another moment, the rest of the line as cited.",
+   "by": "ao-shiftlead-protected-read-td-3151",
+   "to": "merge",
+   "head": "d9f4462a1a6dec8f879a169f11ffd791030f0708",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3151",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T20:27:04Z",
+    "ended": "2026-12-12T20:30:04Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1791520,
+      "cache_write": 171193,
+      "input": 28,
+      "output": 10177,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3809
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T20:30:04Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3151": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d9f4462a1a6dec8f879a169f11ffd791030f0708",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
