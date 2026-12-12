@@ -1671,55 +1671,93 @@ block. A policy is agent code and needs no grant; a session doing the same work 
          §4.4), a **fork's** (`fork`: the person's alone, TD-1285, its Review row saying so) and **one a
          board answers job carries** (its `pr`: the decided line is read through that job already, as
          §4.9e *Rule 13* says, so the pull request would be the same cause twice). An unserved repo (§5
-         *The seams*) is the person's whole, and none of its pull requests is read. Its key is **`pr:<n>`**,
-         and its `stuck` entry carries the reading's `repo` as a `board:` entry does. It is read one of two
-         ways, by what carries it:
-         - **A pull request a record carries** — an open stage record whose `pr` is its number (§4.9c *The
-           stage record*), else the unheld-pull-requests seat's open job record for it (`pr-<n>`) — is read
-           against that record, from what the stage pass leaves (`stage_job_tick.pr_waits`, beside
-           `board_waits`, by number, from each pass's whole reading and kept as `_board_waits` is, so a
-           pass that could not read the records keeps the last). A record that waits on the person is not
-           read: the person's card has it. One waiting `merging` reads *its pull request waits on the home's
-           merge*. One with a holder is read against that session, its one actor, as any actor below, but
-           while the holder has an open `ask` or `steer` of its own about the record's entry or the pull
-           request (the question that holds its lease, §4.9c *Lost*, TD-2522) the pull request is not read:
-           the question is the work, an `ask` read as one above and a `steer` lapsing to its default. One
-           with no holder that waits on nothing reads the first that holds: for a stage record, *<team> is
-           not started* (`stopped`: the record's team not started, a Stop included), *<team> cannot run
-           <flow>: …* (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), else
-           *the home has not offered <TD-n>'s <stage>* (`next`, which a stage waiting on logins unusable now
-           reads too, the team page saying for what); for a job, `board_waits`' reasons read the same way
-           over the seat's records, worded for this seat (*unheld pull requests has not started on it*).
-           Each is `{state: "job", why, …}`.
+         *The seams*) is the person's whole, and none of its pull requests is read. Its key is
+         **`pr:<repo>#<n>`** (`pr:shiftlead#5163`), `<repo>` the `root.name` a `board:` entry's `repo` is:
+         a pull request's number is its repo's own and the `stuck` map is the home's, so two repos' #100 are
+         two entries. Its `stuck` entry carries `repo` as a `board:` entry does, `pr`, the number, and, where
+         a stage record carries it, that record's `entry` and `stage`, which the row names. It is read one of
+         two ways, by what carries it:
+         - **A pull request a record carries** is read against that record, the first of: an open stage record
+           whose `pr` is its number (§4.9c *The stage record*); the unheld-pull-requests seat's open job
+           record for it (`pr-<n>`, an audit's fix job among them, §4.9d); an audit's run record — one whose
+           filing pull request it is while the home's gate on it runs (`filing_merge`), or one that has a
+           holder and whose fix branch is its head (§4.9c *An audit may fix the docs itself*). Once neither
+           holds, the audit's record carries it no longer. What each waits on is read from what the stage pass
+           leaves (`stage_job_tick.pr_waits`, beside `board_waits`, by number, from each pass's whole reading,
+           kept, dropped and, for a repo no team names, read with no team started, as `_board_waits` is
+           (§4.9e *Rule 13*), so a pass that could not read the records keeps the last); a repo with no such
+           reading yet reports none of its pull requests, since a carried one would read as nobody's. The
+           first that holds:
+           - **it waits on the person**: not read, since the person's card has it;
+           - **it has a holder**: read against that session, its one actor, as any actor below, but while the
+             holder has an open `ask` or `steer` of its own about the record's entry or the pull request (the
+             question that holds its lease, §4.9c *Lost*, TD-2522) the pull request is not read: the question
+             is the work, an `ask` read as one above and a `steer` lapsing to its default;
+           - **the person's own live session holds it** (`persons_own`, by the holder test below): not read,
+             since the person is already there;
+           - **it waits `merging`**, an audit's filing gate among them: *its pull request waits on the home's
+             merge* (`merging`);
+           - **it waits for its entry's `parts`**, as a design does whose standing Go was adopted before its
+             pull request merged (§4.9c *A decision already standing is adopted*): no stage and no seat takes
+             the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
+             (`parts`);
+           - **it waits on nothing**: for a stage record, *<team> is not started* (`stopped`: the record's
+             team not started, a Stop included), *<team> cannot run <flow>: …* (`cannot_run`, the team page's
+             own words, §4.9d *A team that cannot run says why*), else *the home has not offered <TD-n>'s
+             <stage>* (`next`, which a stage waiting on logins unusable now reads too, the team page saying
+             for what); for a job, `board_waits`' reasons read the same way over the seat's records (the
+             seat's one running job session an actor among them), worded for this seat (*unheld pull requests
+             has not started on it*).
+
+           Each reason is `{state: "job", why, …}`.
          - **A pull request no record carries** — one a session or the person opened outside a flow, a
            cloud session's, another login's, and a seat's order before its job is written — is read against
-           its **holders**: each record that `mail.lease_holders(f"pr:{n}", records, now)` returns over the
-           repo's records, as a decided line's are; two are both actors, and a `waiting` claim, no lease,
-           holds nothing. With none it has no actor, and reads the first that holds: where it is the
-           unheld-pull-requests seat's order (§4.9c *Built-in seats*), the seat's reasons as above; where it
-           is a pickable entry's work with no record (§4.9c *Ways in*), *no team of <repo> is started* or
-           *the home has not offered <TD-n>*; else **`{state: "pr", why: "nobody"}`**, *no session holds it
-           and no flow carries it*.
+           its **holders**: each record of the repo that `workorders.holds_pr` finds, the one test the red-PR
+           orders and the Repo page's *held by <name>* use, so the two pages never disagree. A live record
+           that has not declared itself out of work holds it when any of its `progress` entries names it
+           (`pr:<n>`, its `pr` or its `review_pr`, whatever the entry's status or source) or its checkout is on
+           its head branch; a lease is not asked for, since a session
+           that opened it under `TD-n` and idles past its lease is still the one to act. Two are both actors,
+           and a pull request only the person's own live sessions hold is never stuck (below). With no holder
+           it has no actor, and reads the first that holds: where it is the unheld-pull-requests seat's order
+           (§4.9c *Built-in seats*), the seat's reasons as above; where it is a pickable entry's work with no
+           record (§4.9c *Ways in*), *no team of <repo> is started* or *the home has not offered <TD-n>*; else
+           **`{state: "pr", why: "nobody"}`**, *no session holds it and no flow carries it*.
 
-         **Its clock is read, never stored.** Its open time is the latest of what only moves forward: the
-         pull request's **`updated`** (the forge's `updatedAt`, which a push, a comment and a review move;
-         `reports.PR_FIELDS` gains it, each row's `updated`), the latest `closed_at` of a question about it
-         (below) that the person inbox still holds, and — for one a record carries — the record's
-         `entered_at` and its newest `history` row's `at`, so an offer, a move and the person's answer each
-         start the wait again, or — for one none carries — its holders' claim `at`s. So a pull request has
-         no `stuck_open` entry, no release instant and no marker, which is what TD-1470's rounds kept
-         finding edges in: a holder that lets go starts no clock, and a pull request untouched for longer
-         than its wait reads stuck the tick its last holder lets go, on purpose, since nothing has moved on
-         it for that long. An idle actor's figure is that open time, as an order's is its `stuck_open` `at`.
+         **Its clock is read, never stored.** Its open time is the latest of:
+         - the pull request's **`updated`**: the forge's own, which a push, a comment and a review move —
+           GitHub's `updatedAt`, which `reports.OPEN_PR_FIELDS` gains, and GitLab's `updated_at`, which
+           `_gitlab_reading` copies;
+         - the latest `closed_at` of a question about it (below) that the person inbox still holds;
+         - for one a record carries, the record's own instants — a stage or job record's `entered_at` and its
+           newest `history` row's `at`, an audit run's `started_at` or its `filing_merge`'s `since` — and
+           **its holder's claim `at`** on the reference the offer claimed for it (the entry, the job's, the
+           run's `audit:` lease; `stuck.claim_at`);
+         - for one none carries, the latest `at` among its holders' declared claims that name it. A derived
+           claim's `at` is each pass's own and never counts, and a holder by its checkout alone adds none.
+
+         So a move and the person's answer on an entry start the wait again by the record's own row, and an
+         offer, which writes neither a row nor `entered_at`, by the claim the home takes for the new holder:
+         one offered a pull request that sat for hours has its whole wait to begin. A job whose board line the
+         person closed writes no row either, so its wait starts again at its offer. A pull request has no
+         `stuck_open` entry, no release instant and no marker, which is what TD-1470's rounds kept finding
+         edges in: a session outside a flow that lets go starts no clock, and a pull request untouched for
+         longer than its wait reads stuck the tick its last holder lets go, on purpose, since nothing has
+         moved on it for that long. An idle actor's figure is that open time, as an order's is its
+         `stuck_open` `at`. **A row with no readable `updated`** (a reading stored before the field was) is
+         treated as a repo not read: nothing of it opens, and its entry stands as stored, until the next
+         reading brings one.
+
          A pull request **the person is asked about** — an open `ask` or `steer` in the person inbox about
          its record's entry or its own ref (`pr:<n>`, by `normalize_ref`), filtered by repo and snooze as a
          line's are — is not read while one counts. It drops as a board line does: the first good reading
-         that no longer lists it open, or that reads it a draft; a repo not read keeps it as stored. Wait:
-         for one a record carries, **`STUCK_ORDER_AFTER`**, sixty minutes, as a decided line's job (the same
-         records, read the same way); for one none carries, **`STUCK_PR_AFTER`**, one day, `FILING_AFTER`'s
-         length: with no flow behind it a pull request may rest overnight as its author means, and a draft
-         parks one for longer. The person's own pull requests are read too, since the person's own session
-         that has ended holds nothing; one they mean to leave is made a draft.
+         that no longer lists it open, or that reads it a draft; a repo whose pull requests are not read (no
+         reading, or an errored one) keeps it as stored, and one that left the roster drops it. Wait: for one
+         a record carries, **`STUCK_ORDER_AFTER`**, sixty minutes, as a decided line's job (the same records,
+         read the same way); for one none carries, **`STUCK_PR_AFTER`**, one day, `FILING_AFTER`'s length:
+         with no flow behind it a pull request may rest overnight as its author means, and a draft parks one
+         for longer. The person's own pull requests are read too, since the person's own session that has
+         ended holds nothing; one they mean to leave is made a draft.
      - **Acting.** `_stuck_pass` runs after rule 3's pass in the same tick, so `unfillable` holds this
        tick's words, and reads the repo readings (`_repos`) as the tick finds them — the detached repo pass's
        last readings, loaded from disk at a restart, stale but good — so a reading is absent only for a repo
@@ -1819,8 +1857,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        narrower match would need the sender or the topic. The line is read again the tick none counts —
        answered, lapsed, withdrawn or any other close, or snoozed; a Pause is no close — that tick's
        instant its open time (below); a snooze's end counts the question again.
-     - **The clock.** The work's **open time** is the ask's `at`, or the first tick the home read the line
-       decided (below). The home keeps a board line's moving
+     - **The clock.** The work's **open time** is the ask's `at`, the first tick the home read the line
+       decided (below), or, for a pull request, what *Its clock is read, never stored* gives (above; it has no
+       `stuck_open` entry). The home keeps a board line's moving
        parts on `host.json` as **`stuck_open`** (below; shape-checked by
        `HostStore.load` as
        `stuck` is, an entry that fails it dropped), so a home restart keeps them: a line's `at` is the
@@ -1865,7 +1904,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        printed it, and carried onto a fill's copy, so bounded below by that record's `created`) and that
        record's `created`, or, unread there, that record's `since`; for an order, the
        `stuck_open` entry's `at` (the claim, the release or the answer, which moves the clock for an
-       idle holder alone) — in every case the later of that and its `subagent_at` or `shells_at`, so one
+       idle holder alone), and for a pull request its open time — in every case the later of that and its `subagent_at` or `shells_at`, so one
        whose shell has just ended gets its grace; and a **`stalled`** actor, whose `since` (the start of
        its turn) says nothing of the stall, gives the instant nothing new began — the later of the two
        clocks §4.2 *Liveness cross-check* reads (`work_at`, its last work-naming hook event, and `screen_at`), which is
@@ -1875,9 +1914,10 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        when no actor is acting and `since` is older than its kind's wait: one wait from the last moment
        anything moved, never two. The home keeps **`stuck: {<key>: {since, reason, actor, repo?}}`** on its
        `host.json` for the work that is stuck (a key `HostStore.load` keeps beside `teams`, `last_tick`
-       and `ci_spells`, shape-checked as `ci_spells` is; the key `ask:<id>`, `board:<key>` or `pr:<n>`), its `since`
+       and `ci_spells`, shape-checked as `ci_spells` is; the key `ask:<id>`, `board:<key>` or
+       `pr:<repo>#<n>`, the last two with their `repo`), its `since`
        the recomputed one (the row's age is drawn from it), dropped on the
-       first tick an actor acts, the work closes or is no longer one of the two kinds as read that tick, or
+       first tick an actor acts, the work closes or is no longer one of the three kinds as read that tick, or
        `since` is no longer older than the wait — the map recomputed whole each tick (an unread repo's works
        excepted: they stay as stored, *The clock* above); `reason` and `actor` re-read every tick: **`reason`**
        the first actor's `unanswered` stamp — `needs_you` among the
@@ -1887,7 +1927,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        for your Start*, `{why: "stopped"}` and `{why: "wound_down"}` for the other two), *no lane takes
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
        (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539), a pull request's the same
-       with `stopped` beside them, and one nobody carries or holds as `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
+       with `stopped` and `parts` beside them, and one nobody carries or holds as `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
        name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
        `more` the count of the rest, none
        for a team's. The sentence and the `+n` are made at render. Kept on
@@ -1910,7 +1950,7 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        status*: it makes its card *needs you*), drawn once (§4.5 screen 6 *One place for each thing
        that needs the person*): on the card of the entry its work names — the question's first held
        ref (`item_home`), the board line's `Context:` (`item_home`'s home for it, a `Context:` naming a PR
-       included, TD-1538), a pull request's own ref by the same `item_home`, else its record's entry — as a **Do** item
+       included, TD-1538), for a pull request its record's entry, else the entry the pull request names in its repo's rows — as a **Do** item
        (screen 12 *Three wants*), else in the Inbox under *Needs you* (`item_home` gains a branch for a
        stuck row, whose refs are its work's; the home serves an `ask:` entry's work with it, `work: {from, from_name,
        to_names, about, refs, repo}` on `host` — its sender, its addressees' names, its `about`, the refs its subject
@@ -1918,9 +1958,9 @@ block. A policy is agent code and needs no grant; a session doing the same work 
        stored, since the page reads no session's mailbox, TD-1497). It reads *stuck <age>: <the
        work> — <reason>* (*stuck 1h 10m: grinder-ao-2's ask to techlead-ao-1 — techlead-ao-1 is at its
        usage cap: resets 08:00Z — it is rung after*; *stuck 1h: the One more round on TD-1437 — ao-grind
-       is held by its daily start cap: 3 idle starts today*; a pull request's work is *PR #<n>*, with *(<TD-n>,
-       <stage>)* after it where a stage record carries it: *stuck 1d 2h: PR #5163 — no session holds it and no
-       flow carries it*). Where the person already sees the work as
+       is held by its daily start cap: 3 idle starts today*; a pull request's work is *<repo>'s PR #<n>*, with
+       *(<TD-n>, <stage>)* after it where a stage record carries it: *stuck 1d 2h: shiftlead's PR #5163 — no
+       session holds it and no flow carries it*). Where the person already sees the work as
        a row — a decided line, drawn under *Waiting on them* while it waits on its session — that row
        **moves** while it is stuck and a need (at *waiting* it stays under *Waiting on them*, the stuck
        words its line, uncounted): to the card's Do group, or, its `Context:` homed on no card (`item_home`, TD-1538), under the
