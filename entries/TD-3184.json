@@ -2,17 +2,18 @@
  "id": "TD-3184",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3184",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3184",
  "pr": 5993,
- "entered_at": "2026-12-12T22:42:11Z",
+ "entered_at": "2026-12-12T22:44:29Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "aa4b42219322e4af691743f4ddc21c83d2604209",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "aa4b42219322e4af691743f4ddc21c83d2604209",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T22:42:11Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship at aa4b4221. Read against TD-3184's Done when and the code: no passage marks log, PRs or the download 'designed, not built' under TD-3184 (the one remaining mark names the build, TD-3185); no source reads a run log's bytes for a page, route, RPC or ao verb (run_log is only named, handed on and swept); forget does not delete the log and the hourly sweep does, so the reworded keep line is true; editor_file_link gives one launch with :1 for a file outside every checkout; the mockup shot shows the name as a link; synopsis fits the shape. Three non-blocking nits, the first read's, each confirmed: (1) \u00a74.6's terminal bullet and \u00a74.5a's Close session row say the name opens the log in the present tense with no 'designed, not built, TD-3185' mark, while focus.html:440 draws text; (2) the synopsis says 'With no editor set it is plain text', but an unset open_in is VS Code and links: the design's case is open_in: none; (3) the run log row and TD-3185 fix 1 name no text or hover for an editor template without {path}, where editor_file returns None though open_in is not none. TD-3185's builder can take (1) and (3) with its own marks.",
+   "by": "ao-shiftlead-second-read-td-3184",
+   "to": "fact-check",
+   "head": "aa4b42219322e4af691743f4ddc21c83d2604209",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3184",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T22:42:24Z",
+    "ended": "2026-12-12T22:44:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 919931,
+      "cache_write": 94670,
+      "input": 22,
+      "output": 6740,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4606
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T22:44:29Z"
   }
  ],
  "intent": null,
