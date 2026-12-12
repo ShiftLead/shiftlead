@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5889",
+ "holder": null,
  "branch": "td-keepall-tests",
  "pr": 5889,
- "entered_at": "2026-12-12T09:11:14Z",
+ "entered_at": "2026-12-12T09:13:22Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "a47e3de3df004c25746b72395b98efcc264a3537",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a47e3de3df004c25746b72395b98efcc264a3537",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "a47e3de3df004c25746b72395b98efcc264a3537",
    "at": "2026-12-12T09:11:14Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a47e3de3df. Diff is docs/ledger/TD-3142.md alone (no held path, no behaviour, no control, no UI). All six cited stale lines are at the lines named; a grep of tests/ finds no seventh; tests/test_disk_sweep.py:86-88 does hold the size bound taking an ended session's attachments under runs_keep_days: 0; #5863 is 667ea7b8b on main; precheck green. 1 non-blocking finding: the Why says 'Five places in four test files' but it and Findings list six (attachment_life 2, attach 1, agent_restart 2, hosts 1).",
+   "by": "ao-shiftlead-protected-read-job-pr-5889",
+   "to": "merge",
+   "head": "a47e3de3df004c25746b72395b98efcc264a3537",
+   "at": "2026-12-12T09:13:22Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "a47e3de3df004c25746b72395b98efcc264a3537",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
