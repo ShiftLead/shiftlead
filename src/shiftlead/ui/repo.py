@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import ledger, teamstore
+from sessionorc import ledger, reports, teamstore
 from sessionorc import settle as settle_mod
 from sessionorc.models import (
     has_control,
@@ -252,7 +252,9 @@ def pr_rows(
     teams' members in the Org's order, whose reader the tag names (`review.unasked`); `fork` for a fork's PR,
     its tag's title (TD-1285), and `fork_line` while it is ready to precheck (`teamrun.ready_to_precheck`):
     `{line, diff, title}`, the person's `--fork-ok` line, the PR's diff and *type it in a terminal on
-    <home>, where <root> is* (`home` the home's host name, TD-1292)."""
+    <home>, where <root> is* (`home` the home's host name, TD-1292); `theirs` for another login's PR not handed
+    over, `{word, title}`, its **<login>'s** tag, its `fork_line` the same line without `--fork-ok` while its head
+    waits for one (`teamrun.precheck_by_hand`), and `handed` once it is handed over (TD-3151)."""
     by_branch = {str((m.get("git") or {}).get("branch") or ""): m for m in members if isinstance(m.get("git"), dict)}
     reds = {x["number"]: {**x, "age": _age(x["since"], now)} for x in teamrun.red_prs(r, fleet, now)}
     rows = []
@@ -262,6 +264,7 @@ def pr_rows(
         who = by_branch.get(str(p.get("branch") or ""))
         st = standing.get(p["number"])
         tag = None if st else review.unasked(dict(r), p["number"], teams or [])
+        line = str(p["precheck_line"]) if teamrun.ready_to_precheck(p) else teamrun.precheck_by_hand(p)
         rows.append(
             {
                 "number": p["number"],
@@ -284,20 +287,31 @@ def pr_rows(
                 "not_run": p.get("not_run") if p.get("checks") == "not_run" else None,
                 # a fork's PR is in no lane; its precheck is the person's (§4.5 screen 11 *Review*, TD-1292)
                 "fork": {"title": fork_title(p)} if p.get("fork") else None,
+                # another login's, no session's until handed over (§4.5 screen 11 *Review*, TD-3151)
+                "theirs": login_tag(p) if reports.another_login(p) else None,
+                "handed": bool(p.get("handed")),
                 "fork_line": {
-                    "line": str(p["precheck_line"]),
+                    "line": line,
                     "diff": f"{str(p.get('url') or '').rstrip('/')}/files",
                     "title": line_title(home, str(r.get("root") or "")),
                 }
-                if teamrun.ready_to_precheck(p)
+                if line
                 else None,
             }
         )
     return rows
 
 
+def login_tag(p: Mapping[str, Any]) -> dict[str, str]:
+    """The **<login>'s** tag of another login's PR (§4.5 screen 11 *Review*, TD-3151): its author's login and what it
+    means."""
+    login = str(p.get("author") or "") or "(unknown)"
+    title = f"opened by {login}, not the home's account: no session works it until you hand it over on its Inbox row"
+    return {"word": f"{login}'s", "title": title}
+
+
 def line_title(home: str, root: str) -> str:
-    """The `--fork-ok` line's title (§4.5 screen 11 *Review*, TD-1292): where to type it — the home's host,
+    """The person's precheck line's title (§4.5 screen 11 *Review*, TD-1292): where to type it — the home's host,
     where the checkout is, since every reading is the home's."""
     return f"type it in a terminal on {home or 'the home'}, where {root or 'its checkout'} is"
 

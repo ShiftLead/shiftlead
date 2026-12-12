@@ -312,6 +312,7 @@ class InboxMixin:
         # PR, so the key carries the PR's number
         # `red_pr` (§4.5a *Inbox row: red PR*, TD-613): keyed `red_pr:<repo>:<n>`, a PR and not a record
         # `fork_pr` (§4.5a *Inbox row: fork's PR*, TD-1292): keyed `fork_pr:<repo>:<n>`, the same way
+        # `login_pr` (§4.5a *Inbox row: another login's PR*, TD-3151): keyed `login_pr:<repo>:<n>`, the same way
         cadence = (
             kind.startswith("cadence:") and kind[8:].isascii() and kind[8:].isdigit() and kind[8:] == str(int(kind[8:]))
         )
@@ -327,6 +328,7 @@ class InboxMixin:
             "lanes",
             "red_pr",
             "fork_pr",
+            "login_pr",
             "ci_not_run",
             "disk_low",  # §4.5a *Inbox row: temporary space low* (TD-2083): `disk_low:<host>:<pool>`, by time alone
             "memory_low",  # §4.5a *Inbox row: memory low* (TD-2136): `memory_low:<host>:<half>`, by time alone
@@ -337,7 +339,7 @@ class InboxMixin:
             raise RpcError(
                 f"unknown row kind {kind!r}; the state rows are: "
                 f"{', '.join(ATTENTION_KINDS)}, alarm, restart, idle_open, held_mail, cadence:<pr>, promote, work, "
-                "lanes, red_pr, fork_pr, ci_not_run, disk_low, memory_low, left_behind, room_wait"
+                "lanes, red_pr, fork_pr, login_pr, ci_not_run, disk_low, memory_low, left_behind, room_wait"
             )
         key = f"{self._addr(id)}|{kind}"
         if until:

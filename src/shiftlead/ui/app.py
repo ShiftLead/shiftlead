@@ -269,6 +269,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     CI_BILLING_REASON,  # noqa: F401
     GH_USER_TTL,  # noqa: F401
     GH_USER_WAIT,  # noqa: F401
+    HAND_TITLE,  # noqa: F401
     INBOX_SECTIONS,  # noqa: F401
     LOOK_KINDS,  # noqa: F401
     NEEDS_YOU_ROWS,  # noqa: F401
@@ -385,6 +386,8 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     ledger_rows,  # noqa: F401
     left_behind_rows,
     live_look,  # noqa: F401
+    login_pr_rows,
+    login_pr_state,  # noqa: F401
     look_pair,  # noqa: F401
     look_review,  # noqa: F401
     look_seat,
@@ -574,6 +577,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     fork_title,  # noqa: F401
     ledger_lists,  # noqa: F401
     line_title,  # noqa: F401
+    login_tag,  # noqa: F401
     missing_seams,
     org_layout,
     pr_rows,  # noqa: F401
@@ -1989,6 +1993,8 @@ class Readings:
             + red_pr_rows(repos, fleet, cut_over=await asyncio.to_thread(teamstore.first_shape_off))
             # §4.5a *Inbox row: fork's PR* (TD-1292): ready to precheck, in any repo; the line's host the home's
             + fork_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
+            # §4.5a *Inbox row: another login's PR* (TD-3151): not handed over, in any repo
+            + login_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
             # §4.5a *Inbox row: CI not starting* (TD-687): the home's spells, Open's billing page off the loop
             + await asyncio.to_thread(ci_not_run_kinds, ci_not_run_rows(home.get("ci_spells")))
             # §4.5a *Inbox row: temporary space low* (TD-2083): the home's spells, a row per host and pool
@@ -2706,6 +2712,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += red_pr_rows(repos, sessions, cut_over=cut_over)
         # …and a fork's PR ready to precheck, in any repo (§4.5a *Inbox row: fork's PR*, TD-1292)
         promos += fork_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
+        # …and another login's PR not handed over, in any repo (§4.5a *Inbox row: another login's PR*, TD-3151)
+        promos += login_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
         # …and an account whose CI never starts (§4.5a *Inbox row: CI not starting*, TD-687)
         promos += ci_not_run_rows(None if agent_down else (info or {}).get("ci_spells"))
         # …and a host's temporary space low (§4.5a *Inbox row: temporary space low*, TD-2083)
@@ -7456,6 +7464,14 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if not key:
                 raise HTTPException(400, "killed_dismiss names the incident's key")
             got = await call("killed_dismiss", key=key)
+            return JSONResponse({"ok": True, **got})
+        if action == "pr_hand":
+            # design §4.5a **Inbox row: another login's PR** (§4.4, TD-3151): **Hand over**, the person's own, gives the
+            # PR to the sessions at the head the row was drawn from; a refusal comes back in the agent's words
+            repo, n = str(body.get("repo") or "").strip(), body.get("n")
+            if not repo or not isinstance(n, int):
+                raise HTTPException(400, "pr_hand names the repo and the pull request's number")
+            got = await call("pr_hand", repo=repo, n=n, head=str(body.get("head") or ""))
             return JSONResponse({"ok": True, **got})
         if action == "attention_snooze":
             # design §4.5a **Inbox row: state** / §4.10: a **state row's** snooze — `stalled?` and

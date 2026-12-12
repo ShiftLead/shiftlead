@@ -1912,6 +1912,14 @@ def ready_to_precheck(p: Mapping[str, Any] | None) -> bool:
     )
 
 
+def precheck_by_hand(p: Mapping[str, Any]) -> str:
+    """The person's precheck line of another login's PR not handed over (§4.5 screen 11 *Review*, §4.5a *Inbox row:
+    another login's PR*, TD-3151), while it is not conflicting and its head carries no `cadence/precheck` status;
+    else ""."""
+    due = reports_mod.another_login(p) and not p.get("conflicting") and p.get("prechecked") is False
+    return str(p.get("precheck_line") or "") if due else ""
+
+
 def red_prs(
     r: Mapping[str, Any] | None, sessions: Collection[Mapping[str, Any]], now: datetime
 ) -> list[dict[str, Any]]:
@@ -1922,7 +1930,8 @@ def red_prs(
     (*nobody's* where no team services the repo: its row is the Inbox's), *held by <names>* for one a
     live record of the repo holds, as the reading names them (`pr_orders.held`, TD-652), *no order while
     a draft* for a draft (not a sync PR) nobody holds (TD-745), *its author's* for a fork's PR nobody holds, a draft
-    included (TD-1292); before it, ''. Each row's `since` is the stamp its age reads.
+    included (TD-1292), and for another login's not handed over (TD-3151); before it, ''.
+    Each row's `since` is the stamp its age reads.
     A filing PR the reading lists in `pr_orders.filing` (§4.4 *A filing PR nobody holds is a work order*, TD-1811)
     is a row too, never tested again here (TD-652): `word` *filing*, `filing_since` and `since` its `created`, and
     `whose` *nobody's — the grinders' order* or *held by <names>*; the facet leaves it out of its red count.
@@ -2020,8 +2029,8 @@ def red_prs(
         if now - since >= ORPHAN_AFTER:
             held = [str(x) for x in holders.get(str(p["number"])) or []]
             whose = nobody if p["number"] in orders else f"held by {', '.join(held)}" if held else ""
-            if not whose and p.get("fork"):
-                whose = FORK_WHOSE  # a fork's PR is no order: its cure is its author's (TD-1285, TD-1292)
+            if not whose and (p.get("fork") or reports_mod.another_login(p)):
+                whose = FORK_WHOSE  # no order: its cure is its author's (TD-1285, TD-1292; another login's, TD-3151)
             elif not whose and p.get("draft") and not p.get("sync"):
                 whose = DRAFT_WHOSE  # a draft is no order (TD-745); a sync draft waits as any sync PR does
         out.append(

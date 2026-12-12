@@ -320,6 +320,12 @@ def outside(pr: Mapping[str, Any], login: str | None, handed: Collection[int] = 
     return None if author.lower() == login.lower() else f"author {author or '(unknown)'} is not the home's"
 
 
+def another_login(row: Mapping[str, Any]) -> bool:
+    """Whether an open PR's row is another login's the person has not handed over (the reading's `outside` reading
+    *author <login> is not the home's*, TD-3151): never a fork's, nor one while the home's login is unread."""
+    return not row.get("fork") and row.get("outside") not in (None, FORKED, LOGIN_UNREAD)
+
+
 def forge_judged(row: Mapping[str, Any]) -> bool:
     """Whether an open PR's row is judged on the forge's checks alone, with no precheck line for a session (§4.4): a
     fork's, or another login's not handed over — never one whose author is not yet told from the home's."""
