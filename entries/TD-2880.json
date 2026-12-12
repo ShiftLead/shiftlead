@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,10 @@
    "head": "a1a8f49592f35a1aa8cbba9d10911cf19ac9074f",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a1a8f49592f35a1aa8cbba9d10911cf19ac9074f",
+   "passed": true
   }
  },
  "history": [
@@ -91,6 +95,15 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T20:03:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "a1a8f49592f35a1aa8cbba9d10911cf19ac9074f",
+   "at": "2026-12-12T20:03:30Z"
   }
  ],
  "intent": null,
@@ -100,5 +113,10 @@
   "ao-shiftlead-review-td-2880": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a1a8f49592f35a1aa8cbba9d10911cf19ac9074f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
