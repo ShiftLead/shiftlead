@@ -5,19 +5,26 @@
  "object": "5827",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-5827",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td3129-stall-longest",
  "pr": 5827,
- "entered_at": "2026-12-12T06:44:41Z",
+ "entered_at": "2026-12-12T07:21:40Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
    "at": "2026-12-12T06:44:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read 73edcfe14, one new ledger entry (TD-3129). Its claim holds: with row[2] = busy at stall.py:148, all 15 tests in tests/test_stall_spent.py pass. One non-blocking finding: view()'s max across buckets (stall.py:165) is just as unheld (r[2] = longest also passes all 15). The Fix asks for a two-bucket case that would catch it, but the Findings, Cause and Done when name only line 148, so a builder could meet Done when and leave line 165 untested.",
+   "by": "ao-shiftlead-review-job-pr-5827",
+   "to": "protected-read",
+   "head": "73edcfe148983614d9f7c1c050b64f7a681b233a",
+   "at": "2026-12-12T07:21:40Z"
   }
  ],
  "closed_at": null
