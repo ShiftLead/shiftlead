@@ -2,22 +2,29 @@
  "id": "TD-2906",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2906",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2906",
  "pr": 5988,
- "entered_at": "2026-12-12T22:06:02Z",
+ "entered_at": "2026-12-12T22:11:07Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0f269f43e1217afcceb33ef4de43e0273103d414",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T22:06:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship. Read at 0f269f43e: the changed design passages and the Focus mockup match focus.html and app.py's routes; regenerating gen.py leaves no diff; precheck green. One non-blocking nit: \u00a74.5a's Focus side panel row (and TD-3184's Why) says the Reports card lists the session's PRs; it lists the PRs attached to the session's claimed or derived references (reports.derive keys on a ledger ref), so a PR with no such reference is not there.",
+   "by": "ao-shiftlead-review-td-2906",
+   "to": "protected-read",
+   "head": "0f269f43e1217afcceb33ef4de43e0273103d414",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2906",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T22:06:43Z",
+    "ended": "2026-12-12T22:11:07Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 531690,
+      "cache_write": 104066,
+      "input": 14,
+      "output": 5634,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.579
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-12T22:11:07Z"
   }
  ],
  "intent": null,
