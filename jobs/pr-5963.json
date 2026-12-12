@@ -5,22 +5,22 @@
  "object": "5963",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-5963",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261212T175949Z",
  "pr": 5963,
- "entered_at": "2026-12-12T18:38:41Z",
+ "entered_at": "2026-12-12T18:40:36Z",
  "counts": {
-  "fact-check:changes-wanted": 1,
+  "fact-check:changes-wanted": 2,
   "build:work-pushed": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "b7f34b13716df1dfb27785b1fb60b143c332a869",
+   "head": "b808d661f97f16e0f5755255e3cbb49053919c7e",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -43,6 +43,15 @@
    "to": "fact-check",
    "head": "b808d661f97f16e0f5755255e3cbb49053919c7e",
    "at": "2026-12-12T18:38:41Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at b808d661f. Last pass's finding (\u00a76 rule 7, standing manager) is fixed and correct. The other sentences match the code at this head, but TD-3150 (#5962, 425057627) has since landed on main. The PR merges cleanly (git merge-tree), so it would leave main saying the opposite of its code. Wording only; the code need not answer either finding. 1. (blocking) docs/design/4.4-host-agent.md, \"Another login's PR is no work order either\": \"designed, not built: TD-3150 builds the test and every reader of it ... Until then another login's PR is worked like the org's own, apart from \u00a76 Sync's decline, whatever this paragraph and the passages citing it say.\" On main this is false: TD-3150 is archived Resolved, reports.outside stamps each open PR row, and another login's PR not handed over gets no work order, job, precheck line or stage. Fix: merge origin/main, drop the TD-3150 clause and the whole \"Until then\" sentence; keep the marks for what is still unbuilt (TD-3151 the row and hand-over, TD-3162 what a hand-over gives). 2. (minor) docs/design/4.5-ui.md, screen 11, \"Another login's PR ... (designed, not built, TD-3151) is in no job either\": on main the job exclusion is built (TD-3150). Only the row's tag, line and hand-over are TD-3151's; move the mark onto those. The PR body's \"No reports.outside or pr_hand exists\" is stale the same way for reports.outside.",
+   "by": "ao-shiftlead-fact-check-job-pr-5963",
+   "to": "build",
+   "head": "b808d661f97f16e0f5755255e3cbb49053919c7e",
+   "at": "2026-12-12T18:40:36Z"
   }
  ],
  "closed_at": null,
