@@ -652,6 +652,31 @@ def test_the_real_run_tool_kills_the_whole_group_past_its_timeout(tmp_path):
         pytest.fail("the tool's child outlived its group's kill")
 
 
+def test_the_real_run_tool_starts_in_a_scope_of_its_own_with_its_report_and_slot(tmp_path, monkeypatch):
+    """The tool's memory counts against its own limit, not the host agent's (TD-3201)."""
+    asked, out = [], tmp_path / "env"
+
+    def command(argv, env, memory):
+        asked.append((argv, memory))
+        return ["/bin/sh", "-c", 'IN_SCOPE=1 exec "$@"', "scope", *argv], env
+
+    monkeypatch.setattr(stage_audit_measure.ownscope, "command", command)
+    run = f'echo "$IN_SCOPE $SHIFTLEAD_COVERAGE_REPORT $CADENCE_SUITE_SLOT" > {out}'
+    tool = cov.Tool("pytest", ("src/**",), run, "lcov")
+    stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {"CADENCE_SUITE_SLOT": "1:2:3"})
+    assert asked == [(["/bin/sh", "-c", run], stage_audit_measure.MEMORY)]
+    assert out.read_text().split() == ["1", str(tmp_path / "r"), "1:2:3"]
+
+
+def test_the_real_run_tool_past_its_timeout_kills_the_tools_scope(tmp_path, monkeypatch):
+    killed = []
+    monkeypatch.setattr(stage_audit_measure.ownscope, "kill", lambda pid: killed.append(pid))
+    tool = cov.Tool("pytest", ("src/**",), f"echo $$ > {tmp_path / 'pid'}; sleep 60", "cobertura", timeout=1)
+    with pytest.raises(cov.Unanswered, match="outlasted its timeout"):
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert killed == [int((tmp_path / "pid").read_text())]
+
+
 def test_the_real_run_tool_gives_the_tool_its_report_and_the_slot(tmp_path):
     out = tmp_path / "env"
     tool = cov.Tool("pytest", ("src/**",), f'echo "$SHIFTLEAD_COVERAGE_REPORT $CADENCE_SUITE_SLOT" > {out}', "lcov")

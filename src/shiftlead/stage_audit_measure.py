@@ -34,7 +34,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import paths
+from sessionorc import ownscope, paths
 from shiftlead import coverage as cov
 from shiftlead import stage_audit
 from shiftlead.stagerecord import StageStore
@@ -43,6 +43,7 @@ log = logging.getLogger(__name__)
 AGENT_START = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")  # this host agent's own start: a measure's `measure_by`
 RESULT = "coverage.json"
 GIT_TIMEOUT = 120.0
+MEMORY = "8G"  # a tool's own limit: this repo's suite under coverage peaked at 4.6 GB (2026-12-12)
 
 
 def place(team: str, key: str, home: Path | None = None) -> Path:
@@ -233,15 +234,16 @@ def checkout(root: Path | str) -> Callable[[Path, str], None]:
 
 
 def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, str]) -> None:
-    """A tool's `run` in the tree, in a process group of its own, `SHIFTLEAD_COVERAGE_REPORT` naming its report and
-    the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the group is killed."""
+    """A tool's `run` in the tree, in a scope (`ownscope`) and a process group of its own, `SHIFTLEAD_COVERAGE_REPORT`
+    naming its report and the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the
+    scope and the group are killed."""
     env = {**os.environ, **slot_env, cov.REPORT_ENV: str(report)}
     env.pop("SHIFTLEAD_SESSION", None)
+    argv, own = ownscope.command(["/bin/sh", "-c", tool.run], env, MEMORY)
     with subprocess.Popen(
-        tool.run,
-        shell=True,
+        argv,
         cwd=tree,
-        env=env,
+        env=own,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
@@ -250,6 +252,7 @@ def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, st
         try:
             _, err = p.communicate(timeout=tool.timeout)
         except subprocess.TimeoutExpired:
+            ownscope.kill(p.pid)
             with contextlib.suppress(OSError):
                 os.killpg(p.pid, signal.SIGKILL)
             p.communicate()

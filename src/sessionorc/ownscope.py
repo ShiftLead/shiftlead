@@ -11,9 +11,11 @@ import os
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 log = logging.getLogger("shiftlead.ownscope")
 
+CGROUPS = Path("/sys/fs/cgroup")
 MEMORY = "6G"  # a suite of this repo takes about 3 GB
 PROBE_TIMEOUT = 10.0
 RETRY = 600.0  # seconds before a no is asked again
@@ -28,10 +30,11 @@ def use() -> None:
     _used = True
 
 
-def _scope() -> list[str]:
+def _scope(memory: str = MEMORY) -> list[str]:
     return [
         shutil.which("systemd-run") or "systemd-run", "--user", "--scope", "--quiet", "--collect",
-        "-p", f"MemoryMax={MEMORY}", "-p", "MemorySwapMax=1G",
+        "--expand-environment=no",  # a shell text's `$` is its shell's; later systemd means to expand it by default
+        "-p", f"MemoryMax={memory}", "-p", "MemorySwapMax=1G",
         # a worker the kernel kills ends as itself, and precheck.py goes on to record the failure
         "-p", "OOMPolicy=continue",
         "--",
@@ -62,11 +65,37 @@ def _works() -> bool:
     return _answer
 
 
-def command(argv: list[str], env: dict[str, str] | None) -> tuple[list[str], dict[str, str] | None]:
-    """`argv` and its `env` (None: the caller's own) in a scope of its own where one can be made, else as they are. The
-    scope is asked of the user manager, so an env of its own keeps where that is."""
+def command(
+    argv: list[str], env: dict[str, str] | None, memory: str = MEMORY
+) -> tuple[list[str], dict[str, str] | None]:
+    """`argv` and its `env` (None: the caller's own) in a scope of its own, limited to `memory`, where one can be made,
+    else as they are. The scope is asked of the user manager, so an env of its own keeps where that is."""
     if not (_used and _works()):
         return list(argv), env
     if env is not None:
         env = {**env, "XDG_RUNTIME_DIR": os.environ["XDG_RUNTIME_DIR"]}
-    return [*_scope(), *argv], env
+    return [*_scope(memory), *argv], env
+
+
+def _cgroup(pid: int | str) -> str:
+    """The cgroup v2 path `pid` stands in, "" where it cannot be read."""
+    try:
+        lines = Path(f"/proc/{pid}/cgroup").read_text().splitlines()
+    except OSError:
+        return ""
+    return next((line[3:] for line in lines if line.startswith("0::")), "")
+
+
+def kill(pid: int) -> bool:
+    """KILL every process of the scope the run `pid` stands in, one that left its process group (a daemon) included;
+    False, nothing sent, where it has no scope of its own. The caller has not reaped `pid`, and still kills its group:
+    a run that began where it was has no more than that."""
+    at = _cgroup(pid)
+    if not at.endswith(".scope") or at == _cgroup("self"):
+        return False
+    try:
+        (CGROUPS / at.lstrip("/") / "cgroup.kill").write_text("1")
+    except OSError as e:
+        log.warning("the scope of run %s could not be killed: %s", pid, e)
+        return False
+    return True
