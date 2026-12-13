@@ -4,6 +4,7 @@ event queue, tail hygiene."""
 
 import asyncio
 import json
+import logging
 import os
 import threading
 import time
@@ -783,6 +784,27 @@ async def test_a_lasting_failure_is_tried_once_a_minute(agent, tmp_path, monkeyp
         await _log_tick(agent)
     assert len(calls) == 1 and agent.sessions[sid].run_log is None
     assert not [f for f in paths.runs_dir().glob("*") if f.name.startswith(sid)]
+
+
+async def test_a_lasting_failure_is_logged_once(agent, tmp_path, monkeypatch, caplog):
+    from sessionorc import agent_common
+
+    await park_ticks(agent)
+    monkeypatch.setattr(agent_common, "LOG_RETRY", timedelta(0))
+    sid = "ao-pipe-3"
+    await _shell(agent, sid, tmp_path, "made")
+    calls = []
+
+    def refused(pane_id, logfile):
+        calls.append(pane_id)
+        raise OSError("pipe refused")
+
+    monkeypatch.setattr(agent.tmux, "pipe_pane_id", refused)
+    for _ in range(4):
+        await _log_tick(agent)
+    assert len(calls) == 4  # every tick tried again
+    told = [r for r in caplog.records if r.levelno >= logging.ERROR and sid in r.getMessage()]
+    assert len(told) == 1 and "the adopted run log failed" in told[0].getMessage()
 
 
 async def test_a_split_session_logs_its_main_pane(agent, tmp_path):
