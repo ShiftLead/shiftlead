@@ -1,12 +1,6 @@
 {
- "base": "eb3041f472883fd1ffd8d9a10f8e8691661749b4",
- "ended": {
-  "at": "2026-12-12T21:31:42Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "One wording finding, fixed in #5984: the \u00a74.5 Widths table named a board page and an add-form page that don't exist. No entries filed."
- },
- "fix_pr": 5984,
+ "base": "8b3aff328ce0599e94eb1c2c93ea963c46a829a7",
+ "ended": null,
  "handed": [
   {
    "pr": 5909,
@@ -17,8 +11,8 @@
    "read_from": "66c18628914d3e8ba959d06338a63bcff4b6cbc9"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "eb3041f472883fd1ffd8d9a10f8e8691661749b4",
- "started_at": "2026-12-12T21:21:51Z"
+ "started_at": "2026-12-13T01:15:06Z"
 }
