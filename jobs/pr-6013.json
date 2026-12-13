@@ -6,23 +6,23 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6013",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261213T011506Z",
  "pr": 6013,
- "entered_at": "2026-12-13T02:08:24Z",
+ "entered_at": "2026-12-13T02:11:08Z",
  "counts": {
   "fact-check:changes-wanted": 1,
   "build:work-pushed": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "71caf9fd9fe25b7ff98570da3902c23dc0d54e3f",
+   "head": "ed765958a702479fbf450281bbb2effa7f0e5d6e",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -43,6 +43,15 @@
    "to": "fact-check",
    "head": "ed765958a702479fbf450281bbb2effa7f0e5d6e",
    "at": "2026-12-13T02:08:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "All six changed passages at ed765958 say what the code does. One non-blocking note, pre-existing and not caused by this PR: a Gemini home with an active account in google_accounts.json but no auth type reads signed in (identity set, credentials_ok None), so a login list's pick takes it, and by \u00a74.3 an unattended launch then waits at the auth picker. The new \u00a74.3 sentence matches the code and \u00a74.2b's state table, so it is catch-up; whether the pick should refuse such a home is a possible entry of its own.",
+   "by": "ao-shiftlead-fact-check-job-pr-6013",
+   "to": "merge",
+   "head": "ed765958a702479fbf450281bbb2effa7f0e5d6e",
+   "at": "2026-12-13T02:11:08Z"
   }
  ],
  "closed_at": null,
@@ -52,5 +61,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-13T01:29:50Z"
+ "opened_at": "2026-12-13T01:29:50Z",
+ "merging": {
+  "head": "ed765958a702479fbf450281bbb2effa7f0e5d6e",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
