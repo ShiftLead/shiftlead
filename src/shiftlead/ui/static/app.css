@@ -1613,14 +1613,17 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
   .qhead > .qmain > .qright > *, .qwait > :not(.qn) { order: 5; }
   .qhead > .qmain > .qright > * { font-size: var(--t-small); }
   .qhead > .qmain > .qright > .qmoves { order: 1; }
-  .qhead > .qmain > .qid { order: 2; white-space: normal; overflow-wrap: anywhere; min-width: 0; flex: 0 1 auto; }
-  .qhead > .qmain > .qpri { order: 3; } .qhead > .qmain > .qtitle { order: 4; }
+  /* a line breaks on an item's basis, so the id asks for little, grows to its words and breaks inside itself; the
+     priority stands in the 24 px the id keeps at its end, so no id sends it to a line of its own */
+  .qhead > .qmain > .qid { order: 2; white-space: normal; overflow-wrap: anywhere; box-sizing: border-box; min-width: 0; flex: 1 1 96px; max-width: max-content; padding-right: 24px; }
+  .qid > .qtid { white-space: nowrap; }  /* `#TD-n` is one piece: a long id breaks before it */
+  .qhead > .qmain > .qpri { order: 3; flex: none; margin-left: -24px; } .qhead > .qmain > .qtitle { order: 4; }
   .qhead > .qmain > .qheldw { order: 6; }  /* after the controls, since its room is kept while it is not drawn */
   .qhead > :is(.qgrip, .qplace):empty, .cardpage .qgrip { display: none; }
   .qplace { font-size: calc(var(--t-body) * 1.4); }
   .qmoves { gap: 0; }
   .qpn { flex-direction: row; align-items: baseline; gap: 4px; }
-  .qplace:is(.multi, .qwait) { display: contents; } .qwait > .qn { line-height: 1; } .qwouldbe { text-align: left; }
+  .qhead > .qplace:is(.multi, .qwait) { display: contents; } .qwait > .qn { line-height: 1; } .qwouldbe { text-align: left; }
   .qpn:only-child .qprepo, .qwait > .qprepo:nth-last-child(2):nth-child(2) { display: none; }  /* the id beside it names the repo */
   .qtitle { flex: 1 1 0; min-width: 8em; }
   /* a card's title under its id, the card's full width, never squeezed beside it (§4.5 screen 12 *The Queue's

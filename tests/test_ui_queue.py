@@ -1144,6 +1144,8 @@ def test_a_cards_head_on_a_phone_is_one_line_and_nothing_under_it_is_in_a_column
     ]  # fmt: skip
     assert order == sorted(set(order)) and order[0] > 0  # the grip and the place, unordered, are first
     assert ".qhead .qtitle, .qdhead .qtitle { flex: 1 1 100%; min-width: 0; }" in narrow
+    # the head's alone: the Repo page's Waiting gutter (`.bgut .qwait`) keeps its box
+    assert " .qhead > .qplace:is(.multi, .qwait) { display: contents; }" in narrow and "  .qplace:is(" not in narrow
 
 
 def test_a_waiting_row_is_teal_in_the_tree():
