@@ -2,22 +2,29 @@
  "id": "TD-3186",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3186",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3186",
  "pr": 6002,
- "entered_at": "2026-12-13T00:06:09Z",
+ "entered_at": "2026-12-13T00:08:59Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bfa01c90ceb4d21f41ae9d42908f37c925a343b9",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-13T00:06:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship at bfa01c90c. Both readers give off for an unquoted identity: off, the node's hosts.yml carries it, and absent, empty or unknown values read observe. tests/test_hosts.py and tests/test_containers.py pass (77); with main's two source files the two new off cases fail. One nit, not blocking: identity: false or no, written literally, now also switches the check off (YAML cannot tell them from off). The PR body says so, but the \u00a74.8a sentence does not (it says an unknown value reads observe) and no test pins it.",
+   "by": "ao-shiftlead-review-td-3186",
+   "to": "protected-read",
+   "head": "bfa01c90ceb4d21f41ae9d42908f37c925a343b9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3186",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-13T00:08:02Z",
+    "ended": "2026-12-13T00:08:59Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 142319,
+      "cache_write": 56139,
+      "input": 6,
+      "output": 2425,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2773
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-13T00:08:59Z"
   }
  ],
  "intent": null,
