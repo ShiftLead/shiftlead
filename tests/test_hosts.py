@@ -2,7 +2,7 @@ import dataclasses
 
 import pytest
 
-from sessionorc import hosts, yamltext
+from sessionorc import hosts, identity, yamltext
 
 pytestmark = pytest.mark.unit
 
@@ -49,6 +49,30 @@ def test_the_docstring_names_every_local_key_with_its_default(tmp_path, monkeypa
     default = hosts.local_host()
     for key in read - patched - no_single_value:
         assert getattr(default, key) == shown[key], key
+
+
+@pytest.mark.parametrize(
+    ("line", "mode"),
+    [
+        ("identity: off", "off"),  # YAML reads it as False (TD-3186)
+        ("identity: 'off'", "off"),
+        ("identity: enforce", "enforce"),
+        ("identity: observe", "observe"),
+        ("identity:", "observe"),
+        ("identity: ''", "observe"),
+        ("identity: on", "observe"),  # YAML's True: no mode
+        ("identity: 0", "observe"),
+        ("identity: nonsense", "observe"),
+        ("name: kmaster", "observe"),  # absent
+    ],
+)
+def test_an_unquoted_identity_off_is_off_and_every_other_unreadable_value_the_default(
+    tmp_path, monkeypatch, line, mode
+):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    monkeypatch.setattr(identity, "DEFAULT_MODE", "observe")  # conftest patches it to `off` for the suite
+    (tmp_path / "hosts.yml").write_text(f"local:\n  {line}\n")
+    assert identity.mode_of(hosts.local_host().identity) == mode
 
 
 def test_scratch_home_never_reads_the_machine_roster(tmp_path, monkeypatch):

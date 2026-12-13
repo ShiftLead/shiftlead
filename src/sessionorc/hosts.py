@@ -11,8 +11,7 @@ local:
   local: false             # true → vscode://file/… links (the UI runs on the machine you sit at)
   volatile: false          # true → a laptop: an unreachable agent is expected (asleep), not an alert
   identity: observe        # off | observe | enforce: whether the host agent checks who is calling it, and whether it
-                           # refuses a call that fails the check; any other value is observe, and so is an
-                           # unquoted off, which YAML reads as false: write 'off' (§4.8a)
+                           # refuses a call that fails the check; any other value is observe (§4.8a)
   person: true             # false → a node that carries agents only: no call on it is taken as the person's; any
                            # value that is no true or false is false (§4.4a *A node that carries no person*)
   repos_registry: ~/my-repos.txt   # one main-checkout path per line, `#` comments, in place of both rosters;
@@ -272,6 +271,12 @@ def _flag(v: object) -> bool:
     return v is True
 
 
+def _identity(v: object) -> str:
+    """`identity:` as `sessionorc.identity.mode_of` reads it, here and in a `nodes:` entry (§4.8a): YAML reads an
+    unquoted `off` as False, so False is the word `off`; absent or empty is '' (the default)."""
+    return "off" if v is False else str(v or "").strip().lower()
+
+
 def _days(v: object, default: int = DEFAULT_RUNS_KEEP_DAYS) -> int:
     """`runs_keep_days` and the disk sweep's bounds (§4.6, TD-1945): a non-negative int, else the default (a
     string, a float, a negative)."""
@@ -325,6 +330,6 @@ def local_host() -> Host:
         scratch_keep_hours=_days(data.get("scratch_keep_hours"), DEFAULT_SCRATCH_KEEP_HOURS),
         worktree_keep_days=_days(data.get("worktree_keep_days"), DEFAULT_WORKTREE_KEEP_DAYS),
         cache_keep_days=_days(data.get("cache_keep_days"), DEFAULT_CACHE_KEEP_DAYS),
-        identity=str(data.get("identity") or ""),
+        identity=_identity(data.get("identity")),
         person=person_flag(data.get("person"), "local"),
     )
