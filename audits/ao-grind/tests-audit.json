@@ -12,12 +12,13 @@
   }
  ],
  "holder": null,
- "measure": "queued",
+ "measure": "running",
  "measure_by": "2026-12-12T17:36:23Z",
  "offers": 0,
  "person_line": "06960583",
  "person_reason": "python's command failed (exit 1: STATUS: Resolving packages from lockfile...)",
  "read_from": "10f3a2e427ad06dbbf124179f44b431fcd06b593",
  "repeats": 0,
+ "slot_at": "2026-12-13T00:10:10Z",
  "started_at": "2026-12-13T00:09:54Z"
 }
