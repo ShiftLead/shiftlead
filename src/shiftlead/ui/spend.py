@@ -176,6 +176,9 @@ def period_label(window: str, first: date, today: date | None = None) -> str:
     return f"week of {short}" if window == "week" else f"{DAYS[first.weekday()]} {short}"
 
 
+TICK = 5  # a phone draws a date under every fifth bar
+
+
 def bar_label(window: str, first: date) -> str:
     """A chart bar's label: *16*, *12 Oct*, *Oct*."""
     if window == "day":  # thirty bars: the day's number, its weekday on the hover
@@ -310,6 +313,10 @@ def _chart(got: Mapping[str, Any], picks: Mapping[str, Any], team: str, today: d
                 "href": spend_query(picks, at="" if first == _first(window, today) else at),
             }
         )
+    picked = next((i for i, b in enumerate(bars) if b["picked"]), None)
+    for i, b in enumerate(bars):  # the dates a phone draws (§4.5 *Widths*): every fifth from the newest, and the picked
+        fifth = (len(bars) - 1 - i) % TICK == 0
+        b["tick"] = i == picked or (fifth and (picked is None or abs(i - picked) > 1))
     legend = [{"key": k, "word": _team_word(k) if not team else k, "colour": colours[k]} for k in order]
     return {"bars": bars, "legend": legend, "colours": colours, "empty": not any(totals.values())}
 

@@ -57,10 +57,10 @@
      session's profile names — `<tool> · <account>`, grouped by `usage_accounts` — printing that
      account's **worst** window — the label and the number the adapter gave, never a field name of
      any one tool — with the rest, and the profiles sharing it, on hover. `app.js` re-sorts and
-     collapses them to `+n` when they stop fitting; an account at or near a cap is never the one
-     collapsed. A reading prints its age once it is old, and reads *unknown since* past three hours
+     collapses them to `+n` when they stop fitting; that collapse never takes an account at or near
+     a cap. A reading prints its age once it is old, and reads *unknown since* past three hours
      (TD-233): `usage_chip`; `data-usage` is what `app.js` draws it again from as it ages. A press
-     opens the Spend page on All (§4.5 screen 13, TD-832). On a phone one account is drawn, the nearest its
+     opens the Spend page on All (§4.5 screen 13, TD-832). On a phone, and wider where the near ones do not fit, one account is drawn, the nearest its
      line, as `data-short` or `data-num` alone, every other in the `+n` (TD-3167). #}
   <a class="mono dim" id="usagechip" href="/spend" title="subscription usage per account a live session is running under: the worst quota window the tool reports, the rest on hover; press it for the Spend page">{% for name, u in (usage or {}).items() %}{% set c = usage_chip(name, u) %}{% if c %}<span data-account="{{ name }}" data-usage='{{ u|tojson }}' data-gap="{{ '' if c.gap is none else c.gap }}" data-short="{{ c.short }}" data-num="{{ c.num }}" data-pct="{{ c.pct }}" data-near="{{ 1 if c.near else '' }}"{% if c.cls %} class="{{ c.cls }}"{% endif %} title="{{ c.title }}">{{ c.text }}</span> {% endif %}{% endfor %}<span id="usagemore" class="hidden"></span></a>
   {# design §4.5a Sessions top bar **build** chip (TD-539, TD-062): display only, on every page, always

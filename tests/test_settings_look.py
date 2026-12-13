@@ -238,6 +238,21 @@ def test_a_narrow_card_is_drawn_as_a_phone_draws_it():
     assert "container: teamcard / inline-size" in CSS
 
 
+def test_an_edited_cards_heading_and_rows_share_their_columns():
+    # each row is a grid of its own, so a column sized by its content starts elsewhere on each (TD-3188)
+    (cols,) = re.findall(r"\n\.flrec\.edit :is\(\.flhrow, \.flerow\) \{ grid-template-columns: ([^;]*); \}", CSS)
+    assert cols == "120px minmax(0, 1fr) 320px"
+    assert "nowrap" not in "".join(re.findall(r"\.flrec\.edit \.flnext \{([^}]*)\}", CSS)), "a wide limit wraps"
+
+
+def test_a_stacked_cards_next_is_no_wider_than_its_card():
+    # a pick is as wide as its longest option until something above it has a width (TD-3189)
+    (phone,) = [b for b in _blocks("@media (max-width: 720px) {") if ".flhrow { display: none; }" in b]
+    (to,) = re.findall(r"\.flrec\.edit \.flerow \.to \{([^}]*)\}", phone)  # the narrow card's block says the same
+    assert "justify-self: start" in to and "max-width: 100%" in to
+    assert "max-width: 100%" in _rule(".flrec.edit .flans > :is(input, select)")
+
+
 def test_the_rail_scrolls_inside_the_window():
     rail = _rule(".setrail")
     assert "max-height: calc(100dvh - var(--barh) - 12px)" in rail and "overflow-y: auto" in rail

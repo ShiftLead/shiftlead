@@ -652,11 +652,146 @@ def test_the_real_run_tool_kills_the_whole_group_past_its_timeout(tmp_path):
         pytest.fail("the tool's child outlived its group's kill")
 
 
+def test_the_real_run_tool_starts_in_a_scope_of_its_own_with_its_report_and_slot(tmp_path, monkeypatch):
+    """The tool's memory counts against its own limit, not the host agent's (TD-3201)."""
+    asked, out = [], tmp_path / "env"
+
+    def command(argv, env, memory):
+        asked.append((argv, memory))
+        return ["/bin/sh", "-c", 'IN_SCOPE=1 exec "$@"', "scope", *argv], env
+
+    monkeypatch.setattr(stage_audit_measure.ownscope, "command", command)
+    run = f'echo "$IN_SCOPE $SHIFTLEAD_COVERAGE_REPORT $CADENCE_SUITE_SLOT" > {out}'
+    tool = cov.Tool("pytest", ("src/**",), run, "lcov")
+    stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {"CADENCE_SUITE_SLOT": "1:2:3"})
+    assert asked == [(["/bin/sh", "-c", run], stage_audit_measure.MEMORY)]
+    assert out.read_text().split() == ["1", str(tmp_path / "r"), "1:2:3"]
+
+
+def test_the_real_run_tool_past_its_timeout_kills_the_tools_scope(tmp_path, monkeypatch):
+    killed = []
+    monkeypatch.setattr(stage_audit_measure.ownscope, "kill", lambda pid: killed.append(pid))
+    tool = cov.Tool("pytest", ("src/**",), f"echo $$ > {tmp_path / 'pid'}; sleep 60", "cobertura", timeout=1)
+    with pytest.raises(cov.Unanswered, match="outlasted its timeout"):
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert killed == [int((tmp_path / "pid").read_text())]
+
+
 def test_the_real_run_tool_gives_the_tool_its_report_and_the_slot(tmp_path):
     out = tmp_path / "env"
     tool = cov.Tool("pytest", ("src/**",), f'echo "$SHIFTLEAD_COVERAGE_REPORT $CADENCE_SUITE_SLOT" > {out}', "lcov")
     stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {"CADENCE_SUITE_SLOT": "1:2:3"})
     assert out.read_text().split() == [str(tmp_path / "r"), "1:2:3"]
+
+
+# a tool an earlier host agent left running (TD-3202)
+
+
+def _running(pid):
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+def _until(says, what):
+    import time
+
+    end = time.monotonic() + 20
+    while not says():
+        assert time.monotonic() < end, what
+        time.sleep(0.05)
+
+
+@pytest.fixture
+def earlier(tmp_path):
+    """A tool started as an earlier host agent started it, by `run_tool` in a process since killed alone: the audit's
+    directory, the tool's pid and its child's."""
+    import os
+    import signal
+    import subprocess
+    import sys
+
+    at = tmp_path / "audits" / "core" / "tests"
+    (at / "tree").mkdir(parents=True)
+    pids = tmp_path / "pids"
+    run = f"sleep 60 & echo $$ $! > {pids}.t; mv {pids}.t {pids}; wait"
+    code = (
+        "import sys; from pathlib import Path; from shiftlead import coverage as cov, stage_audit_measure as m; "
+        "at = Path(sys.argv[1]); "
+        "m.run_tool(cov.Tool('pytest', ('src/**',), sys.argv[2], 'lcov'), at / 'tree', at / 'pytest.report', {})"
+    )
+    agent = subprocess.Popen([sys.executable, "-c", code, str(at), run])
+    tool = None
+    try:
+        _until(lambda: pids.exists() and (at / "pytest.run.json").exists(), "the tool did not start")
+        tool, child = (int(x) for x in pids.read_text().split())
+        agent.kill()  # the unit stops its own process alone (`KillMode=process`)
+        agent.wait(20)
+        assert _running(tool) and _running(child)
+        yield at, tool, child
+    finally:
+        if agent.poll() is None:
+            agent.kill()
+            agent.wait(20)
+        if tool is not None and (_running(tool) or _running(child)):
+            os.killpg(tool, signal.SIGKILL)
+
+
+def test_a_measure_begun_again_ends_the_earlier_agents_tool_before_its_slot_and_checkout(tmp_path, earlier):
+    import dataclasses
+
+    at, tool, child = earlier
+    seen = []
+    reach = _reach(tmp_path, report=COBERTURA)
+    reach = dataclasses.replace(
+        reach,
+        take_slot=lambda what: seen.append(("slot", _running(tool), _running(child))) or Slot(),
+        checkout=lambda tree, base: seen.append(("checkout", _running(tool), _running(child))),
+    )
+    store = Store(_queued(measure_by="agent-2"))
+    got = stage_audit_measure.measure(store, "core", "tests", _cfg(), store.record, reach, home=tmp_path)
+    assert seen == [("slot", False, False), ("checkout", False, False)]
+    assert got is not None and got["measure"] == "done" and not list(at.glob("*.run.*"))
+
+
+def test_a_pid_taken_since_by_another_process_is_not_signalled(tmp_path, earlier):
+    at, tool, child = earlier
+    f = at / "pytest.run.json"
+    kept = json.loads(f.read_text())
+    assert kept["pid"] == tool
+    f.write_text(json.dumps({**kept, "start": kept["start"] - 1}))
+    assert stage_audit_measure.end_earlier(at) is None
+    assert _running(tool) and _running(child) and not f.exists()
+
+
+def test_a_run_file_that_cannot_be_read_ends_nothing_and_is_dropped(tmp_path):
+    for i, text in enumerate(["", "[]", '{"pid": 1, "start": null}']):
+        (tmp_path / f"t{i}.run.json").write_text(text)
+    assert stage_audit_measure.end_earlier(tmp_path) is None and not list(tmp_path.iterdir())
+
+
+def test_an_earlier_run_that_will_not_end_ends_the_run_other_and_is_kept(tmp_path, monkeypatch):
+    at = tmp_path / "audits" / "core" / "tests"
+    at.mkdir(parents=True)
+    (at / "pytest.run.json").write_text('{"pid": 7, "start": 8}')
+    asked = []
+    monkeypatch.setattr(stage_audit_measure.ownscope, "end", lambda *a: asked.append(a) or False)
+    store, ended = Store(_queued()), []
+    Slot.released = 0
+    reach = _reach(tmp_path, report=COBERTURA, ended=ended)
+    assert stage_audit_measure.measure(store, "core", "tests", _cfg(), store.record, reach, home=tmp_path) is None
+    assert asked == [(7, 8)] and "pytest's run from before" in ended[0] and store.writes == [] and Slot.released == 0
+    assert (at / "pytest.run.json").exists()
+
+
+def test_a_tools_run_is_kept_while_it_runs_and_dropped_after(tmp_path):
+    seen = tmp_path / "seen"
+    run = f"while [ ! -e r.run.json ]; do sleep 0.05; done; cp r.run.json {seen}; echo $$ >> {seen}"
+    stage_audit_measure.run_tool(cov.Tool("pytest", ("src/**",), run, "lcov", timeout=20), tmp_path, tmp_path / "r", {})
+    kept, pid = seen.read_text().splitlines()
+    assert json.loads(kept)["pid"] == int(pid) and json.loads(kept)["start"] > 0
+    assert not list(tmp_path.glob("r.run*"))
 
 
 # the body's `Waived:` list, read where whole

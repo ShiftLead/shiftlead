@@ -2861,7 +2861,7 @@
     // at load with no `data-at` the server's own rendering stands
     const whole = when ? `live ${when}${el.dataset.rest || ""}` : c ? c.text || "" : null;
     if (whole === null) return;
-    const short = !!when && !!el.dataset.rest && barShape() === "phone";
+    const short = !!when && !!el.dataset.rest && phoneBar();
     const full = short ? el.dataset.rest.replace(/^ · /, "") : whole;
     el.title = short ? `${whole}\n${buildTitle}` : buildTitle;
     const link = el.dataset.link, href = el.dataset.href;
@@ -3316,15 +3316,12 @@
     list.forEach((c, i) => { if (before(c, list[best]) < 0) best = i; });
     return best;
   };
-  // The shape the bar has by the window's width (§4.5 *Widths*): `phone`, `middle` or `desk`.
-  function barShape() {
-    if (!window.matchMedia) return "desk";
-    return window.matchMedia("(max-width: 720px)").matches ? "phone" : window.matchMedia("(max-width: 1100px)").matches ? "middle" : "desk";
-  }
+  // Whether the bar has a phone's shape (§4.5 *Widths*).
+  function phoneBar() { return !!window.matchMedia && window.matchMedia("(max-width: 720px)").matches; }
   // What the readings draw in the room they have (§4.5a *the bar's three groups* **Widths**, **usage**; TD-3167).
-  // A desk: chips side by side while they fit, past that the worst accounts and `+n`, which shows the rest on
-  // hover, and never one at or near a cap in it. The middle: the host's name goes first, then that same collapse, then
-  // the phone's one number where the near accounts alone do not fit. A phone: the one number, and where the strip has
+  // Wider than a phone (TD-3187): chips side by side while they fit; past that the host's name goes, then all but the
+  // worst accounts collapse into `+n`, which shows them on hover, never one at or near a cap in it; then the phone's
+  // one number where the near accounts alone do not fit. A phone: the one number, and where the strip has
   // no room its line goes, then a `+n` that counts no near account, then the build chip's words are cut. No rotation: a
   // display that rotates hides the number at the moment it is looked at (TD-073, decided by Paul 2026-09-19).
   function fitUsage() {
@@ -3333,7 +3330,6 @@
     const whole = (s) => { if (!wholeUsage.has(s)) wholeUsage.set(s, { text: s.textContent, title: s.title }); return wholeUsage.get(s); };
     spans.forEach((s) => { const w = whole(s); s.classList.remove("hidden"); if (s.textContent !== w.text) s.textContent = w.text; s.title = w.title; });
     if (!more || !strip) return;
-    const shape = barShape();
     strip.classList.remove("nohost"); strip.classList.remove("cut");
     const count = (hidden) => {
       const worst = hidden.some((s) => s.classList.contains("cap")) ? "cap" : hidden.some((s) => s.dataset.near) ? "near" : "";
@@ -3342,16 +3338,16 @@
       more.title = hidden.map((s) => `${whole(s).text} — ${whole(s).title}`).join("\n\n");  // a chip's title is lines now: a blank line between chips (TD-270)
     };
     count([]);
-    const fits = shape === "desk" ? () => chip.scrollWidth <= chip.clientWidth + 1 : () => strip.scrollWidth <= strip.clientWidth + 1;
-    if (shape !== "phone") {
+    const fits = () => strip.scrollWidth <= strip.clientWidth + 1;
+    if (!phoneBar()) {
       if (fits()) return;
-      if (shape === "middle") strip.classList.add("nohost");
+      strip.classList.add("nohost");
       // Hide the least important first: lowest worst-window percentage, and never one at or near a cap
       // — near its line where a profile on the account has a reserve (TD-100), which is the chip's own `near`.
       const droppable = spans.filter((s) => !s.dataset.near).sort((a, b) => (+a.dataset.pct || 0) - (+b.dataset.pct || 0));
       const hidden = [];
       while (!fits() && droppable.length) { const s = droppable.shift(); s.classList.add("hidden"); hidden.push(s); count(hidden); }
-      if (shape === "desk" || fits()) return;
+      if (fits()) return;
     }
     const one = spans[AO.nearestAccount(spans.map((s) => ({ near: !!s.dataset.near, pct: +s.dataset.pct || 0, gap: s.dataset.gap ? +s.dataset.gap : null })))];
     if (one) {
@@ -8489,11 +8485,11 @@
   };
   // **A path in the Inbox and the Queue is a link too** (§4.6, §4.5a, TD-1108): the texts `AO.ITEM_TEXT` names
   // in a row the server gave a context (`data-paths-ctx`: `id:<record>`, `repo:<root>` or `home`), asked of
-  // `POST /api/paths` on the row's first hover by one asker per context, kept for the page's life. A context
-  // the route refused, or whose first answer has no file form, goes quiet: every later batch answers `null`
+  // `POST /api/paths` on the row's first hover by one asker per context and `cwd` pair, kept for the page's life.
+  // One the route refused, or whose first answer has no file form, goes quiet: every later batch answers `null`
   // with no fetch. The answer's `file`, `label` and `wait` are kept from the first answer. An `id:` row carries the
-  // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and the asker, its `meta` with it, is one per
-  // context and `cwd` pair, so a session that moved has each run asked again; the `ctx` sent is unchanged.
+  // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and it keys the asker, its `meta` with it,
+  // so a session that moved has each run asked again; the `ctx` sent is unchanged.
   AO.ITEM_TEXT = ".body, .boardreply";
   const itemAskers = new Map();
   const itemKey = (ctx, cwd) => `${ctx}\n${cwd || ""}`;

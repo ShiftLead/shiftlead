@@ -22,7 +22,7 @@
     <tbody>
     {%- for r in ro.rows %}
     <tr class="ru-row ru-{{ r.kind }}{% if r.answer %} ru-attn{% endif %}" data-row="{{ r.key }}">
-      <td class="ru-nm"><a class="ru-go" href="#{{ r.hash }}" data-go="{{ r.key }}" aria-label="{{ r.name }}">
+      <td class="ru-nm"><a class="ru-go" href="#{{ r.hash }}" data-go="{{ r.key }}" aria-label="{{ r.name }}" title="{{ r.name }}">
         {%- if r.kind == 'team' -%}
         {%- if r.first and r.repo %}<span class="ru-rp{% if not r.repo_url %} ru-plain{% endif %}">{{ r.repo }}</span>{% endif %}<span class="ru-tm{% if not r.first or not r.repo %} ru-only{% endif %}">{{ r.team }}</span>
         {%- elif r.kind == 'repo' -%}
@@ -42,7 +42,7 @@
         {%- if r.blocks or r.stubs %}<span class="ru-blocks">{% for b in r.blocks %}<i class="s-{{ b.cls }}" title="{{ b.name }} · {{ b.label }}"></i>{% endfor %}{% for n in r.stubs %}<i class="ru-stub" title="{{ n }} · no session"></i>{% endfor %}</span>{% endif %}
         {%- if r.word %}<span class="ru-n ru-word">{{ r.word }}</span>
         {%- elif r.blocks %}<span class="ru-n"><b>{{ r.working }}</b> of {{ r.blocks | length }}</span>{% endif %}</td>
-      <td class="ru-lw">{% if r.last %}<span class="ru-age" data-doing-at="{{ r.last.at }}">{{ r.last.age }}</span> <span class="ru-who" title="{{ r.last.text }}">{{ r.last.name }}</span>{% endif %}</td>
+      <td class="ru-lw">{% if r.last %}<span class="ru-age" data-doing-at="{{ r.last.at }}">{{ r.last.age }}</span> <span class="ru-who" title="{{ r.last.name }}: {{ r.last.text }}">{{ r.last.name }}</span>{% endif %}</td>
       <td class="ru-ny ru-r">
         {%- if r.needs %}{% set asked = r.asked.n if r.asked else 0 %}
         <button type="button" class="ru-c{% if r.answer %} ru-ans{% endif %}" aria-expanded="false" aria-haspopup="true" data-menu="needs"

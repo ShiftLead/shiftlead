@@ -4,8 +4,12 @@ one, and where there is no user systemd it starts as before."""
 from __future__ import annotations
 
 import os
+import shutil
+import signal
 import subprocess
 import sys
+import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -41,6 +45,11 @@ def test_a_run_asks_for_a_scope_with_its_own_limit(host):
     asked = {argv[i + 1] for i, a in enumerate(argv[:-2]) if a == "-p"}
     # the swap is bounded too, and a worker the kernel kills ends alone, so precheck.py records the failure (TD-2635)
     assert {"MemoryMax=6G", "MemorySwapMax=1G", "OOMPolicy=continue"} <= asked
+
+
+def test_a_run_names_a_limit_of_its_own_and_its_text_is_not_expanded(host):
+    argv, _env = ownscope.command(["/bin/sh", "-c", 'echo "$X"'], None, "8G")
+    assert "MemoryMax=8G" in argv and "--expand-environment=no" in argv and argv[-1] == 'echo "$X"'
 
 
 def test_the_run_is_the_process_that_was_started_and_its_session_is_its_own(host, monkeypatch, tmp_path):
@@ -88,6 +97,71 @@ def test_a_no_is_asked_again_after_a_while_and_a_yes_is_kept(host, monkeypatch):
     tries = host.read_text().count("--scope")
     clock[0] += ownscope.RETRY * 3
     assert "--scope" in ownscope.command(["x"], None)[0] and host.read_text().count("--scope") == tries, "a yes is kept"
+
+
+def test_a_kill_reaches_the_runs_whole_scope_and_never_one_it_shares(monkeypatch, tmp_path):
+    at = {"7": "/app.slice/run-p7.scope", "8": "/agent.service", "9": "/login.scope", "self": "/login.scope"}
+    monkeypatch.setattr(ownscope, "_cgroup", lambda pid: at[str(pid)])
+    monkeypatch.setattr(ownscope, "CGROUPS", tmp_path)
+    for path in at.values():
+        (tmp_path / path.lstrip("/")).mkdir(parents=True, exist_ok=True)
+    assert ownscope.kill(7) and (tmp_path / "app.slice/run-p7.scope/cgroup.kill").read_text() == "1"
+    assert not ownscope.kill(8) and not ownscope.kill(9)
+    assert [p.parent.name for p in tmp_path.rglob("cgroup.kill")] == ["run-p7.scope"]
+
+
+def test_a_real_scopes_kill_reaches_a_process_that_left_the_group(monkeypatch, tmp_path):
+    """A daemon a run started (a suite's tmux server) has a session of its own, which the group's kill misses."""
+    monkeypatch.setenv("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    monkeypatch.setattr(ownscope, "_used", True)
+    monkeypatch.setattr(ownscope, "_answer", None)
+    if not shutil.which("systemd-run") or not ownscope._works():
+        pytest.skip("no user systemd makes a scope here")
+    say = tmp_path / "pid"
+    argv, env = ownscope.command(
+        ["/bin/sh", "-c", f"setsid sleep 60 & echo $! > {say}.t; mv {say}.t {say}; wait"], None
+    )
+    p = subprocess.Popen(argv, env=env, start_new_session=True)
+    try:
+        end = time.monotonic() + 20
+        while not say.exists() and time.monotonic() < end:
+            time.sleep(0.05)
+        child = int(say.read_text())
+        assert ownscope.kill(p.pid)
+        assert p.wait(20) == -signal.SIGKILL
+        while Path(f"/proc/{child}").exists() and time.monotonic() < end:
+            time.sleep(0.05)
+        assert not Path(f"/proc/{child}").exists()
+    finally:
+        if p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait(20)
+
+
+def test_an_earlier_runs_end_waits_for_its_whole_scope(monkeypatch, tmp_path):
+    """A process of the scope that left the group is waited for too, and one that stays is said (TD-3202)."""
+    p = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    try:
+        start = ownscope.proc_start(p.pid)
+        scope = tmp_path / "run-p7.scope"
+        scope.mkdir()
+        (scope / "cgroup.events").write_text("populated 1\nfrozen 0\n")
+        monkeypatch.setattr(ownscope, "CGROUPS", tmp_path)
+        monkeypatch.setattr(ownscope, "_cgroup", lambda pid: "/agent.service" if pid == "self" else "/run-p7.scope")
+        assert not ownscope.end(p.pid, start, wait=0.3)
+        assert (scope / "cgroup.kill").read_text() == "1" and p.wait(20) == -signal.SIGKILL
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait(20)
+
+
+def test_an_earlier_run_is_ended_with_its_group_and_one_gone_is_no_run():
+    p = subprocess.Popen(["/bin/sh", "-c", "sleep 60 & wait"], start_new_session=True)
+    start = ownscope.proc_start(p.pid)
+    assert ownscope.end(p.pid, start - 1) and p.poll() is None  # the number is another process's
+    assert ownscope.end(p.pid, start) and p.wait(20) == -signal.SIGKILL
+    assert ownscope.end(p.pid, start)
 
 
 def test_only_the_service_asks_for_one(monkeypatch):

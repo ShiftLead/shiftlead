@@ -11,6 +11,9 @@ file it writes and the held slot's `env()` marking a suite it starts as nested, 
 on the record. The next pass starts the session, told the
 figures and the result's path.
 
+A tool outlives a host agent that restarts under it, so its pid and start time are kept beside its report while it
+runs (`<tool>.run.json`), and a measure first ends a run an earlier host agent left there (`end_earlier`, TD-3202).
+
 A tool that cannot answer (its command fails or outlasts its timeout, its report does not parse or lists no lines,
 none of its names resolves, a file two tools match, a changed file no tool takes while `unlisted` is `ask`) ends the
 run `other` before any session starts, with the home's one board line (`stage_audit_end.other_line`). Every write
@@ -34,7 +37,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import paths
+from sessionorc import ownscope, paths, suites
 from shiftlead import coverage as cov
 from shiftlead import stage_audit
 from shiftlead.stagerecord import StageStore
@@ -42,7 +45,9 @@ from shiftlead.stagerecord import StageStore
 log = logging.getLogger(__name__)
 AGENT_START = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")  # this host agent's own start: a measure's `measure_by`
 RESULT = "coverage.json"
+RUN = ".run.json"  # a running tool's pid and start time, beside its report
 GIT_TIMEOUT = 120.0
+MEMORY = "8G"  # a tool's own limit: this repo's suite under coverage peaked at 4.6 GB (2026-12-12)
 
 
 def place(team: str, key: str, home: Path | None = None) -> Path:
@@ -81,6 +86,10 @@ def measure(
 ) -> dict[str, Any] | None:
     """Measure the run `record` names and write how it went; returns the record as written, or None where the record
     had moved on (another measure's, or the run already ended)."""
+    left = end_earlier(place(team, key, home))
+    if left:
+        r.other(record, left)
+        return None
     slot = r.take_slot(f"audit {team}/{key}")
     slot_env: dict[str, str] = dict(slot.env()) if slot is not None and hasattr(slot, "env") else {}
     try:
@@ -109,6 +118,34 @@ def measure(
         done = stage_audit.measure_done(cur or {}, got)
         store.put_audit(team, key, done)
     return done
+
+
+def end_earlier(at: Path) -> str | None:
+    """End each tool an earlier host agent left running for this audit, so no two suites share its tree and its report
+    (design §4.9c *A tool outlives a host agent that restarts under it*, TD-3202); why not, where one would not end."""
+    for f in sorted(at.glob(f"*{RUN}")):
+        try:
+            kept = json.loads(f.read_text(encoding="utf-8"))
+            pid, start = int(kept["pid"]), int(kept["start"])
+        except (OSError, ValueError, KeyError, TypeError):
+            log.warning("%s names no run that can be read: nothing is ended for it", f)
+        else:
+            if not ownscope.end(pid, start):
+                return f"{f.name.removesuffix(RUN)}'s run from before the host agent restarted could not be ended"
+        f.unlink(missing_ok=True)
+    return None
+
+
+def _keep_run(report: Path, pid: int) -> Path:
+    """The running tool's pid and start time, written beside its report; a write that fails leaves the tool running."""
+    f = report.with_suffix(RUN)
+    tmp = f.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps({"pid": pid, "start": suites.proc_start(pid)}) + "\n", encoding="utf-8")
+        tmp.replace(f)
+    except OSError:
+        log.exception("the run of %s was not kept: a restart of the host agent would leave it running", report.stem)
+    return f
 
 
 def _measure(
@@ -233,27 +270,32 @@ def checkout(root: Path | str) -> Callable[[Path, str], None]:
 
 
 def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, str]) -> None:
-    """A tool's `run` in the tree, in a process group of its own, `SHIFTLEAD_COVERAGE_REPORT` naming its report and
-    the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the group is killed."""
+    """A tool's `run` in the tree, in a scope (`ownscope`) and a process group of its own, `SHIFTLEAD_COVERAGE_REPORT`
+    naming its report and the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the
+    scope and the group are killed. Its pid is kept beside the report while it runs (`end_earlier`)."""
     env = {**os.environ, **slot_env, cov.REPORT_ENV: str(report)}
     env.pop("SHIFTLEAD_SESSION", None)
+    argv, own = ownscope.command(["/bin/sh", "-c", tool.run], env, MEMORY)
     with subprocess.Popen(
-        tool.run,
-        shell=True,
+        argv,
         cwd=tree,
-        env=env,
+        env=own,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
         start_new_session=True,
     ) as p:
+        kept = _keep_run(report, p.pid)
         try:
             _, err = p.communicate(timeout=tool.timeout)
         except subprocess.TimeoutExpired:
+            ownscope.kill(p.pid)
             with contextlib.suppress(OSError):
                 os.killpg(p.pid, signal.SIGKILL)
             p.communicate()
             raise cov.Unanswered(f"{tool.name} outlasted its timeout of {tool.timeout // 60} minutes") from None
+        finally:
+            kept.unlink(missing_ok=True)
     if p.returncode != 0:
         said = ((err or "").strip().splitlines() or ["no output"])[-1][:200]
         raise cov.Unanswered(f"{tool.name}'s command failed (exit {p.returncode}: {said})")

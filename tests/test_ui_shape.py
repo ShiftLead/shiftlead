@@ -166,6 +166,19 @@ def test_the_page_draws_a_block_per_team_on_all_and_the_picked_team_alone(tmp_pa
     assert c.get("/api/shape?team=ao-grind&window=week").json()["window"] == "week"
 
 
+def test_a_phones_queue_cells_carry_their_columns_word(tmp_path, monkeypatch):
+    """TD-3168 (design §4.5 screen 13 *Narrow*): a phone draws no headings, so each number of the Queues table says its
+    column, the stage alone leading the row."""
+    html = client(monkeypatch, tmp_path, fake([])).get("/spend?view=shape&team=ao-grind").text
+    (table,) = re.findall(r"<thead>.*?</tbody>", html, re.S)
+    heads = re.findall(r"<th>(.*?)</th>", table)
+    rows = table.split("<tr")[2:]
+    assert len(rows) == 3
+    for r in rows:
+        assert re.findall(r'<td class="mono" data-l="([^"]*)">', r) == heads[1:]
+        assert r.count("<td") == len(heads) == 7
+
+
 def test_an_older_home_without_the_shape_reading_is_said_with_a_way_back(tmp_path, monkeypatch):
     html = client(monkeypatch, tmp_path, fake([], no_shape=True)).get("/spend?view=shape&team=ao-grind").text
     assert "the home did not serve the team&#39;s shape: ao-grind: unknown method: shape" in html

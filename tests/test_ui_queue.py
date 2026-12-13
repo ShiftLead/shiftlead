@@ -1114,7 +1114,7 @@ def test_a_cards_items_fit_a_phone_width():
     from pathlib import Path
 
     css = (Path(__file__).parent.parent / "src" / "shiftlead" / "ui" / "static" / "app.css").read_text()
-    narrow = css[css.index("  .qhead { grid-template-columns: 1em") :]
+    narrow = css[css.index("  .qhead { display: flex; flex-wrap: wrap;") :]
     narrow = narrow[: narrow.index("\n}\n")]
     for rule in (
         ".qhead { display: grid; grid-template-columns: 1.4em 2.6em minmax(0, 1fr);",
@@ -1125,11 +1125,27 @@ def test_a_cards_items_fit_a_phone_width():
     ):
         assert rule in css, rule
     assert not re.search(r"\.qhead \{[^}]*grid-template-columns:[^;}]*[^,] 1fr", css)  # every one, wide and narrow
-    assert ".qcards.multi .qhead { grid-template-columns: 1em 4.5em minmax(0, 1fr); }" in narrow
-    assert (
-        ".qsech, .qmail, .qrows > .qsec .qsech, .qrows > .qsec .qmail, .qread > summary.qsech,\n"
-        "  .qread .qsec .qsech, .qread .qsec .qmail { padding-left: 0; }"
-    ) in narrow
+    assert ".qsech, .qmail, .qread .qsec .qsech, .qread .qsec .qmail { padding-left: 0; }" in narrow
+    assert ".qrows > .qsec .qsech, .qrows > .qsec .qmail, .qread > summary.qsech { padding-left: 0; }" in narrow
+
+
+def test_a_cards_head_on_a_phone_is_one_line_and_nothing_under_it_is_in_a_column():
+    """TD-3168 (design §4.5 *Widths*, screen 12 *On a phone*): the head's columns are let go, so its first line is
+    the place, the moves, the id and the priority in that order, and the title takes the card's width under them, on
+    a Queue of one repo or several and in Recently completed."""
+    css = (Path(__file__).parent.parent / "src" / "shiftlead" / "ui" / "static" / "app.css").read_text()
+    narrow = css[css.index("  .qhead { display: flex; flex-wrap: wrap;") :]
+    narrow = narrow[: narrow.index("\n}\n")]
+    assert "grid-template-columns" not in narrow  # no repo's, no Waiting card's column
+    assert ".qhead > .qmain, .qhead > .qmain > .qright { display: contents; }" in narrow
+    order = [
+        int(re.search(re.escape(sel) + r" \{ order: (\d)", narrow)[1])
+        for sel in (".qright > .qmoves", ".qmain > .qid", ".qmain > .qpri", ".qmain > .qtitle", ".qright > *, .qwait > :not(.qn)")
+    ]  # fmt: skip
+    assert order == sorted(set(order)) and order[0] > 0  # the grip and the place, unordered, are first
+    assert ".qhead .qtitle, .qdhead .qtitle { flex: 1 1 100%; min-width: 0; }" in narrow
+    # the head's alone: the Repo page's Waiting gutter (`.bgut .qwait`) keeps its box
+    assert " .qhead > .qplace:is(.multi, .qwait) { display: contents; }" in narrow and "  .qplace:is(" not in narrow
 
 
 def test_a_waiting_row_is_teal_in_the_tree():
