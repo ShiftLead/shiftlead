@@ -178,6 +178,15 @@ def test_the_rollups_names_give_way_and_its_bar_takes_the_rest():
     assert "flex-wrap: wrap" in _rule(".rollup-list .ru-blocks")
 
 
+def test_the_rollups_members_column_has_a_bound_however_many_a_team_has():
+    """§4.5a *Sessions: rollup*: a team's blocks wrap past twenty-four on a desk, and the column's cell is capped."""
+    blocks = re.search(r"max-width: (\d+)px", _rule(".rollup-list .ru-blocks"))
+    cell = re.search(r"max-width: (\d+)px", _rule(".rollup-list td.ru-mem"))
+    assert blocks and 24 * 7 + 23 * 2 == int(blocks[1])  # 7 px a block, 2 px between
+    assert cell and int(cell[1]) <= 320
+    assert not re.search(r"\.ru-mem \{[^}]*white-space: nowrap", STYLE)
+
+
 def test_the_new_session_form_is_one_column_on_a_phone():
     assert ".grid2 { grid-template-columns: minmax(0, 1fr); }" in _blocks("(max-width: 720px)")
     assert 'class="grid2"' in (TEMPLATES / "new.html").read_text(encoding="utf-8")

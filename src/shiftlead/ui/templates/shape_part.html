@@ -42,12 +42,12 @@
   <tbody>
   {% for q in t.queues %}<tr>
     <td>{{ q.stage }}</td>
-    <td class="mono">{{ q.mean }}</td>
-    <td class="mono">{{ q.max }}</td>
-    <td class="mono">{{ q.oldest }}</td>
-    <td class="mono">{{ q.nonempty }}</td>
-    <td class="mono">{{ q.backed_up }}</td>
-    <td class="mono">{{ q.unstaffed }}{% if q.past_bound %} · past bound {{ q.past_bound }}{% endif %}</td>
+    <td class="mono" data-l="mean">{{ q.mean }}</td>
+    <td class="mono" data-l="largest">{{ q.max }}</td>
+    <td class="mono" data-l="oldest">{{ q.oldest }}</td>
+    <td class="mono" data-l="non-empty">{{ q.nonempty }}</td>
+    <td class="mono" data-l="backed up">{{ q.backed_up }}</td>
+    <td class="mono" data-l="unstaffed">{{ q.unstaffed }}{% if q.past_bound %} · past bound {{ q.past_bound }}{% endif %}</td>
   </tr>{% else %}<tr><td colspan="7" class="note">no queue sampled {{ v.period }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
