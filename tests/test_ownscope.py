@@ -138,6 +138,32 @@ def test_a_real_scopes_kill_reaches_a_process_that_left_the_group(monkeypatch, t
             p.wait(20)
 
 
+def test_an_earlier_runs_end_waits_for_its_whole_scope(monkeypatch, tmp_path):
+    """A process of the scope that left the group is waited for too, and one that stays is said (TD-3202)."""
+    p = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    try:
+        start = ownscope.proc_start(p.pid)
+        scope = tmp_path / "run-p7.scope"
+        scope.mkdir()
+        (scope / "cgroup.events").write_text("populated 1\nfrozen 0\n")
+        monkeypatch.setattr(ownscope, "CGROUPS", tmp_path)
+        monkeypatch.setattr(ownscope, "_cgroup", lambda pid: "/agent.service" if pid == "self" else "/run-p7.scope")
+        assert not ownscope.end(p.pid, start, wait=0.3)
+        assert (scope / "cgroup.kill").read_text() == "1" and p.wait(20) == -signal.SIGKILL
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait(20)
+
+
+def test_an_earlier_run_is_ended_with_its_group_and_one_gone_is_no_run():
+    p = subprocess.Popen(["/bin/sh", "-c", "sleep 60 & wait"], start_new_session=True)
+    start = ownscope.proc_start(p.pid)
+    assert ownscope.end(p.pid, start - 1) and p.poll() is None  # the number is another process's
+    assert ownscope.end(p.pid, start) and p.wait(20) == -signal.SIGKILL
+    assert ownscope.end(p.pid, start)
+
+
 def test_only_the_service_asks_for_one(monkeypatch):
     monkeypatch.setattr(ownscope, "_used", False)
     assert ownscope.command(["x"], None) == (["x"], None)
