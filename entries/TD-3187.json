@@ -2,22 +2,29 @@
  "id": "TD-3187",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3187",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3187",
  "pr": 6000,
- "entered_at": "2026-12-12T23:53:12Z",
+ "entered_at": "2026-12-13T00:05:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6ee802afb53594914a5cc316064e103fea629d6c",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-12T23:53:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at 6ee802afb. The desk fix itself works: with 2 and 3 near accounts and three-figure counts at 1101 and 1440 px (mouse and touch) no number is cut and the bar is two rows at most; test_ui_bar_fit and test_ui_held_bar pass (16). 1 (blocking). The last commit's `.readings { padding: 4px; margin: -4px; }` (app.css) lays the strip's padding box over the bottom 4 px of the tabs wherever the bar wraps with row-gap 0 (a phone, and touch wider than a phone). The strip comes later in the DOM, so a press there lands on #readings, not the tab. Hit-tested at the head: at 360 and 390 px the Sessions and Inbox tabs answer on 35 of 40 px (at touch 821, 844, 1101 and 1440 px, whichever tab sits above the strip, the same); with the padding and margin overridden to 0 they answer on 39-40. `scripts/page_widths.py` at the head reports `a.tab` Sessions / Inbox \"36 px high at 390x844\"; the merge base reports none at 390x844. This breaks \"every control of the bar is a finger high\" (TD-3167), and the UI check's \"page_widths ... nothing found in the top bar\" was run before that commit, so it does not hold at the head. Fix: keep the focus ring without covering the tabs (for instance raise `.tabs` above the strip with position: relative and z-index, or take the ring's room another way), then run page_widths again at the head and rewrite that line. 2 (blocking, by the repo's UI-check rule). docs/mockups/reviews/2026-12-12-td3187-desk-bar.png: the two \"1101 px, two near their lines\" frames show \"build unknown\" and counts 1 and 5, not the \"main +14\" and 128 / 456 / 234 the UI check says were put into the served page, so they do not show the Done-when case (1101 px, two near, three-figure counts). The behaviour is right when run with those values (two rows, both numbers whole); retake the shot.",
+   "by": "ao-shiftlead-review-td-3187",
+   "to": "build",
+   "head": "6ee802afb53594914a5cc316064e103fea629d6c",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3187",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-12T23:53:47Z",
+    "ended": "2026-12-13T00:05:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 911050,
+      "cache_write": 106127,
+      "input": 20,
+      "output": 9083,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6976
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-13T00:05:06Z"
   }
  ],
  "intent": null,
