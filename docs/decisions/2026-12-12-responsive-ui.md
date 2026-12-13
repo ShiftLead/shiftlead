@@ -110,7 +110,7 @@ Each cured one page or one press. The budget is told on a promote's note and fai
 | A broker or a worker process beside the host agent | one home's presses are tens a minute |
 | htmx or Turbo for the page's script | the script already reads fragments and marks rows; taking one means rewriting it to that library's shape |
 | A service worker's cache of pages | a stale page after a promote, for a site that is never offline |
-| Drawing a press as done at once | a board press can be refused at origin seconds later |
+| Drawing more at the press than is drawn today | a decided row already reads *applying* until it lands; a board press can be refused at origin seconds later |
 | A timed threshold that fails a test or a promote | the precheck runs beside the org's sessions; TD-2109 was that failure |
 
 ## What would change this
