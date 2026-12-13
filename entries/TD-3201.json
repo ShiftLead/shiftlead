@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3201",
+ "holder": null,
  "branch": "build-td-3201",
  "pr": 6009,
  "entered_at": "2026-12-13T01:12:16Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "3abea8f924bbc94408a4a3d298444054946d6d07",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3abea8f924bbc94408a4a3d298444054946d6d07",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-13T01:12:16Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3abea8f92 (precheck green on it). The protected part, src/sessionorc/ownscope.py, holds: command() keeps its 6G default so the precheck's call in promote.py is unchanged but for --expand-environment=no; that option is systemd 254's, the probe uses the same argv, so an older systemd answers no and the run starts in the host agent's cgroup with a log line, as design \u00a76 now says (254, the only place the floor is named). kill() writes cgroup.kill only where the run's cgroup ends .scope and is not the caller's own, so a run that fell back, or one not yet moved into its scope, gets the group's kill alone. run_tool passes /bin/sh -c <run> with the slot and report variables and the 8G limit; both new run_tool tests fail without the change. Design \u00a74.9c says where the memory counts and what a timeout kills; docs/history/TD-3201.md gives the peak (4.61 GB) and the limit; no control, page or primer is touched; the ledger's 2026-12-13 dates are the helper's UTC day. One finding, not blocking: no test runs run_tool itself through a real scope to its timeout \u2014 the entry's 'leaves no process' is held in parts (run_tool calls ownscope.kill, mocked; ownscope.kill empties a real scope, in a test that skips where no user manager answers; the group's kill as before), and the join is the PR body's check by hand.",
+   "by": "ao-shiftlead-protected-read-td-3201",
+   "to": "merge",
+   "head": "3abea8f924bbc94408a4a3d298444054946d6d07",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3201",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-13T01:13:16Z",
+    "ended": "2026-12-13T01:14:59Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 78063,
+      "cache_write": 48302,
+      "input": 4,
+      "output": 707,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0209
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-13T01:14:59Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3201": {}
  },
  "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3abea8f924bbc94408a4a3d298444054946d6d07",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
