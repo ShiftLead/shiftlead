@@ -182,7 +182,7 @@ def test_the_rollups_members_column_has_a_bound_however_many_a_team_has():
     """§4.5a *Sessions: rollup*: a team's blocks wrap past twenty-four on a desk, and the column's cell is capped."""
     blocks = re.search(r"max-width: (\d+)px", _rule(".rollup-list .ru-blocks"))
     cell = re.search(r"max-width: (\d+)px", _rule(".rollup-list td.ru-mem"))
-    assert blocks and 24 * 7 + 23 * 2 == int(blocks[1])  # 7 px a block, 2 px between
+    assert blocks and int(blocks[1]) == 24 * 7 + 23 * 2  # 7 px a block, 2 px between
     assert cell and int(cell[1]) <= 320
     assert not re.search(r"\.ru-mem \{[^}]*white-space: nowrap", STYLE)
 
