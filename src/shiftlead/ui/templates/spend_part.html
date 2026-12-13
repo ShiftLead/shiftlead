@@ -34,8 +34,8 @@
   {% if v.chart.empty %}<p class="note">no turns read yet</p>{% else %}
   <div class="spbars">
     {% for b in v.chart.bars %}
-    {% if b.before %}<span class="spbar before" title="{{ b.name }}: before the ledger began"><span class="spcol"><span class="spstack"></span></span><span class="splabel">{{ b.label }}</span></span>
-    {% else %}<a class="spbar{% if b.picked %} picked{% endif %}" href="{{ b.href }}" data-spend title="{{ b.title }}"{% if b.picked %} aria-current="true"{% endif %}><span class="spcol"><span class="sptotal">{{ b.total }}</span><span class="spstack" style="height: {{ b.h }}%">{% for s in b.segs %}<i class="{% if s.colour == 'hatch' %}hatch{% endif %}" style="height: {{ s.h }}%;{% if s.colour != 'hatch' %} background: {{ s.colour }};{% endif %}"></i>{% endfor %}</span></span><span class="splabel">{{ b.label }}</span></a>{% endif %}
+    {% if b.before %}<span class="spbar before{% if b.tick %} tick{% endif %}" title="{{ b.name }}: before the ledger began"><span class="spcol"><span class="spstack"></span></span><span class="splabel">{{ b.label }}</span></span>
+    {% else %}<a class="spbar{% if b.picked %} picked{% endif %}{% if b.tick %} tick{% endif %}" href="{{ b.href }}" data-spend title="{{ b.title }}"{% if b.picked %} aria-current="true"{% endif %}><span class="spcol"><span class="sptotal">{{ b.total }}</span><span class="spstack" style="height: {{ b.h }}%">{% for s in b.segs %}<i class="{% if s.colour == 'hatch' %}hatch{% endif %}" style="height: {{ s.h }}%;{% if s.colour != 'hatch' %} background: {{ s.colour }};{% endif %}"></i>{% endfor %}</span></span><span class="splabel">{{ b.label }}</span></a>{% endif %}
     {% endfor %}
   </div>
   {% endif %}
@@ -48,12 +48,12 @@
   {% for r in v.by_team %}<tr>
     <td><i class="spkey{% if r.colour == 'hatch' %} hatch{% endif %}"{% if r.colour != 'hatch' %} style="background: {{ r.colour }}"{% endif %}></i>{% if r.href %}<a href="{{ r.href }}" data-spend>{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
     <td class="spfig">{{ r.figure }}</td>
-    <td class="spfold mono"{% if r.tok_title %} title="{{ r.tok_title }}"{% endif %}>{{ r.tok }}</td>
-    <td><span class="spshare"><i style="width: {{ (r.share * 100) | round(1) }}%"></i></span> {{ r.pct }}</td>
-    <td class="{{ 'up' if r.up else 'down' if r.change.startswith('▼') else '' }}">{{ r.change }}</td>
-    <td class="spfold">{{ "{:,}".format(r.turns) }}</td>
-    <td>{{ r.week }} · {{ r.month }}</td>
-    <td class="spfold">{{ r.most }}</td>
+    <td class="spfold mono"{% if r.tok_title %} title="{{ r.tok_title }}"{% endif %} data-l="tokens">{{ r.tok }}</td>
+    <td data-l="share"><span class="spshare"><i style="width: {{ (r.share * 100) | round(1) }}%"></i></span> {{ r.pct }}</td>
+    <td class="{{ 'up' if r.up else 'down' if r.change.startswith('▼') else '' }}" data-l="vs {{ v.word }} before{% if picks.window != 'day' %}, to date{% endif %}">{{ r.change }}</td>
+    <td class="spfold" data-l="turns">{{ "{:,}".format(r.turns) }}</td>
+    <td data-l="this week · month">{{ r.week }} · {{ r.month }}</td>
+    <td class="spfold" data-l="spent most">{{ r.most }}</td>
   </tr>{% else %}<tr><td colspan="8" class="note">no team spent in this {{ v.word }} or the one before</td></tr>{% endfor %}
   </tbody>
 </table></div>
@@ -66,10 +66,10 @@
     <td><i class="spkey" style="background: {{ s.colour if s.colour != 'hatch' else '' }}"></i>{{ s.team }}</td>
     <td><span class="sprole">{{ s.role }}</span></td>
     <td class="spfig">{% if s.unknown %}<span class="dim" title="{{ s.unknown }}">spend unknown</span>{% else %}{{ s.figure }}{% endif %}</td>
-    <td class="spfold mono"{% if s.tok_title %} title="{{ s.tok_title }}"{% endif %}>{{ s.tok }}</td>
-    <td><span class="spshare"><i style="width: {{ (s.share * 100) | round(1) }}%"></i></span> {{ s.pct }}</td>
-    <td class="spfold">{{ "{:,}".format(s.turns) }}</td>
-    <td class="spfold">{{ s.past_300k }}</td>
+    <td class="spfold mono"{% if s.tok_title %} title="{{ s.tok_title }}"{% endif %} data-l="tokens">{{ s.tok }}</td>
+    <td data-l="share of all"><span class="spshare"><i style="width: {{ (s.share * 100) | round(1) }}%"></i></span> {{ s.pct }}</td>
+    <td class="spfold" data-l="turns">{{ "{:,}".format(s.turns) }}</td>
+    <td class="spfold" data-l="past 300k">{{ s.past_300k }}</td>
   </tr>{% else %}<tr><td colspan="8" class="note">no session spent in this {{ v.word }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
@@ -82,13 +82,13 @@
     <td>{% if s.href %}<a href="{{ s.href }}">{{ s.name }}</a>{% else %}{{ s.name }}{% endif %}</td>
     <td>{% if not s.subtotal %}<span class="sprole">{{ s.role }}</span>{% endif %}</td>
     <td class="spfig">{% if s.unknown %}<span class="dim" title="{{ s.unknown }}">spend unknown</span>{% else %}{{ s.figure }}{% endif %}</td>
-    <td class="spfold mono"{% if s.tok_title %} title="{{ s.tok_title }}"{% endif %}>{{ s.tok }}</td>
-    <td><span class="spshare"><i style="width: {{ (s.share * 100) | round(1) }}%"></i></span> {{ s.pct }}</td>
-    <td class="spfold">{{ "{:,}".format(s.turns) }}</td>
-    <td{% if s.per_title %} title="{{ s.per_title }}"{% endif %}>{{ s.per }}</td>
-    <td>{{ s.between }}</td>
-    <td class="spfold">{{ s.past_200k }}</td>
-    <td class="spfold">{{ s.past_300k }}</td>
+    <td class="spfold mono"{% if s.tok_title %} title="{{ s.tok_title }}"{% endif %} data-l="tokens">{{ s.tok }}</td>
+    <td data-l="share"><span class="spshare"><i style="width: {{ (s.share * 100) | round(1) }}%"></i></span> {{ s.pct }}</td>
+    <td class="spfold" data-l="turns">{{ "{:,}".format(s.turns) }}</td>
+    <td{% if s.per_title %} title="{{ s.per_title }}"{% endif %} data-l="per finished entry">{{ s.per }}</td>
+    <td data-l="between">{{ s.between }}</td>
+    <td class="spfold" data-l="past 200k">{{ s.past_200k }}</td>
+    <td class="spfold" data-l="past 300k">{{ s.past_300k }}</td>
   </tr>{% else %}<tr><td colspan="10" class="note">no seat of {{ v.team }} spent in this {{ v.word }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
