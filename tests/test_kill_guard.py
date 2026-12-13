@@ -39,6 +39,7 @@ REFUSED = [
     "nice -n 5 killall x",
     "\\pkill x",
     "cat <<EOF\nnothing here\nEOF\npkill x",  # past the body, a command again
+    "cat <<-EOF\n\tx\n\tEOF\npkill y",  # `<<-` lets tabs stand before the delimiter, and the body still ends there
     "kill -- -1",  # the targets past `--` (TD-502)
     "kill $(sudo pgrep x)",  # a search run under sudo is still a search
     # each wrapper is seen through to the command it runs, and so is a wrapper's option that takes a value
