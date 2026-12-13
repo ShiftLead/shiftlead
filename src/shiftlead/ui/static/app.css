@@ -133,7 +133,9 @@ html.phonefocus body { padding: 0; }
 /* The chip has no width of its own (TD-3187): the readings and the tools share one row, the strip takes the room the
    tools leave it, and its `overflow: hidden` is what makes scrollWidth > clientWidth mean "one too many" to `fitUsage`.
    The host's name goes first (`nohost`), last of all the build chip's words are cut (`cut`) (TD-3167) */
-.readings { padding: 4px; margin: -4px; }  /* room inside the clip for a link's focus ring, and none taken in the bar */
+/* room inside the clip for a link's focus ring, and none taken in the bar: that room lies over the row above's tabs
+   where the rows touch, so the strip itself takes no press and what it holds does */
+.readings { padding: 4px; margin: -4px; pointer-events: none; } .readings > * { pointer-events: auto; }
 .readings.nohost .hostname { display: none; }
 .readings.cut #buildchip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #usagechip { font-size: var(--t-small); color: var(--topdim); white-space: nowrap; vertical-align: middle; }
