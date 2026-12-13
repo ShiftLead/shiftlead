@@ -38,7 +38,8 @@ The pages' own `Server-Timing`, one load each, in ms:
 | Settings | 164 | none |
 
 So the host agent is not the cost of a read: but for one `whoami`, each of its RPCs answered in 5 to 150 ms. The cost
-is the UI working out rows from what the RPCs answered, on every request. `ao card`, which makes the same
+is the UI working out rows from what the RPCs answered, on every request — the ledger's on its one loop, so every
+other request, press and terminal frame waits behind it. `ao card`, which makes the same
 derivation, took 3.0 s. Not read: a press (the live copy is never pressed), a quiet machine, a link over the tailnet,
 and where inside `ledger` the 1.4 s goes.
 
@@ -75,7 +76,9 @@ Each cured one page or one press. The budget is told on a promote's note and fai
 
 ## What is decided
 
-1. The rows the pages draw are a reading the home keeps, built on a change and never by a request.
+1. The rows the pages draw are a reading the UI process keeps beside the Inbox's counts, built on a change and never
+   by a request. Giving it to the host agent was drafted and dropped: the rows are classified by code the host agent
+   cannot import, the reason the counts are the UI's (TD-616).
 2. A slow press is a command: accepted, journaled, run in its target's lane, its moves pushed to every page.
 3. No press reloads the page; the three heavy pages send what the first paint draws.
 4. Presses are timed like pages; tests hold what no machine's load changes; times are told from real presses.
