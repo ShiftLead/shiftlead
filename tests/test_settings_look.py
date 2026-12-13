@@ -238,6 +238,13 @@ def test_a_narrow_card_is_drawn_as_a_phone_draws_it():
     assert "container: teamcard / inline-size" in CSS
 
 
+def test_an_edited_cards_heading_and_rows_share_their_columns():
+    # each row is a grid of its own, so a column sized by its content starts elsewhere on each (TD-3188)
+    (cols,) = re.findall(r"\n\.flrec\.edit :is\(\.flhrow, \.flerow\) \{ grid-template-columns: ([^;]*); \}", CSS)
+    assert cols == "120px minmax(0, 1fr) 320px"
+    assert "nowrap" not in "".join(re.findall(r"\.flrec\.edit \.flnext \{([^}]*)\}", CSS)), "a wide limit wraps"
+
+
 def test_the_rail_scrolls_inside_the_window():
     rail = _rule(".setrail")
     assert "max-height: calc(100dvh - var(--barh) - 12px)" in rail and "overflow-y: auto" in rail
