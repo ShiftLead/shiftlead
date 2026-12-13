@@ -5,18 +5,36 @@
  "object": "6013",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6013",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261213T011506Z",
  "pr": 6013,
- "entered_at": "2026-12-13T01:29:50Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-13T01:31:29Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "71caf9fd9fe25b7ff98570da3902c23dc0d54e3f",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 71caf9fd. One sentence says what the code does not. docs/design/4.5-ui.md, screen 12, 'Narrow (below 720 px)': 'the move buttons stay, on the head's first line'. That is not so for every card. A card in several repos can wrap them to the next line: app.css's narrow .qhead is a flex-wrap row with each repo's number chip before the moves. Rendering app.css with three repo chips at 360 px (touch or not) put the moves on the second line; one or two chips, and three at 720 px, kept them on the first. The section the sentence cites (The Queue's words: On a phone) says the same: 'a card in several repos ... there the moves, or the id and its priority together, may go to the next line'. Fix: drop ', on the head's first line', or add that a card in several repos may take them to the next. This is a wording fix only; no code finding and nothing to file. The other four passages match the code: the Gemini login pick, the run-log link as designed, not built (both places), YAML false spellings of identity:, and the folded Spend columns.",
+   "by": "ao-shiftlead-fact-check-job-pr-6013",
+   "to": "build",
+   "head": "71caf9fd9fe25b7ff98570da3902c23dc0d54e3f",
+   "at": "2026-12-13T01:31:29Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
