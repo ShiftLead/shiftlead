@@ -5,16 +5,17 @@
  "object": "6013",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-6013",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261213T011506Z",
  "pr": 6013,
- "entered_at": "2026-12-13T01:31:29Z",
+ "entered_at": "2026-12-13T02:08:24Z",
  "counts": {
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 1,
+  "build:work-pushed": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -33,6 +34,15 @@
    "to": "build",
    "head": "71caf9fd9fe25b7ff98570da3902c23dc0d54e3f",
    "at": "2026-12-13T01:31:29Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "\u00a74.5 screen 12 drops 'on the head's first line' (ed765958); wording only, nothing to file; precheck green",
+   "by": "ao-shiftlead-job-pr-6013",
+   "to": "fact-check",
+   "head": "ed765958a702479fbf450281bbb2effa7f0e5d6e",
+   "at": "2026-12-13T02:08:24Z"
   }
  ],
  "closed_at": null,
