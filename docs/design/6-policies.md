@@ -3238,7 +3238,7 @@ is agent code and needs no grant; a session doing the same work does.
     user manager, with a memory limit of its own (6 GB, 1 GB of swap; `sessionorc.ownscope`, TD-2577), so a suite
     that runs out of memory meets its own limit first, not the host agent's, whose cgroup it was in. Where no scope can be made
     (no systemd-run or user manager, as in a container, or a try that failed, asked again after ten minutes) it runs in the
-    host agent's as before, with a line in the log. The limit needs systemd 253 and the memory controller in the user
+    host agent's as before, with a line in the log. The limit needs systemd 254 and the memory controller in the user
     manager's, and the person's slice (`user-1000.slice`) above both can still be met first. `systemd-run --scope` runs it in
     the process that asked, so its pid, start time and session are its own. The sync pass's run is started the same way.
     It runs the command in a clean detached worktree of its own at the
