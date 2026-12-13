@@ -247,7 +247,7 @@ curate-input-28471            1/1     Running   3h
   <td style="width: 150px;"><div style="display: flex; gap: 4px; justify-content: flex-end;"><span class="btn sm"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="1.5"></rect><path d="M5 7l2 1.5L5 10"></path><path d="M8.5 10.5H11"></path></svg>Focus</span><span class="btn sm ghost">log</span></div></td>
 </tr></tbody></table></div>
   </div>
-  <div class="note">Buttons come from each repo's checked-in <span class="mono">.shiftlead.yml</span> (cmdorc command specs where cmdorc fits). A press starts <span class="mono">ao-&lt;repo&gt;-cmd-&lt;name&gt;</span> in tmux on that host, so the run gets the same Focus, running/exited state and run log as any session, but as kind: command it stays off the Sessions page and out of the urgency sort. The attention report's refresh is the attention command here — no second way to run a script. State is scraped (dashed pill): running while the pane has a process, exited with the exit code from the marker.</div>
+  <div class="note">Buttons come from each repo's checked-in <span class="mono">.shiftlead.yml</span> (cmdorc command specs where cmdorc fits). A press starts <span class="mono">ao-&lt;repo&gt;-cmd-&lt;name&gt;</span> in tmux on that host, so the run gets the same Focus, running/exited state and run log as any session, but as kind: command it stays off the Sessions page and out of the urgency sort. The attention report's refresh is the attention command here — no second way to run a script. State is scraped (dashed pill): running while the pane has a process, exited with the dead pane's exit code, as tmux reports it.</div>
 </div>
 </div>
 </x-dc>
