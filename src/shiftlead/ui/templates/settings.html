@@ -43,7 +43,7 @@
 {#- design §4.5 screen 16 **Settings** and *What moves* (TD-2894, built by TD-2903): two bands, *Set here* and *Read
     from files*, each section under a section head; the sections drawn are the state's — Usage only before the host is
     switched or while an account is seen only on a node, Teams only before the cut-over, Profiles only before the
-    switch — and the section index lists them, in the rail and, on a phone, as chips under the head -#}
+    switch — and the section index lists them, in the rail and, where the rail is a row (§4.5 *Widths*), as chips under the head -#}
 {% set show_usage = not usage_moved or usage_cards %}
 {% set set_here = [("usage", "Usage")] if show_usage else [] %}
 {% set set_here = set_here + [("prices", "Prices")] + ([] if cut_over else [("teams", "Teams")]) + [("repos", "Repos")] %}

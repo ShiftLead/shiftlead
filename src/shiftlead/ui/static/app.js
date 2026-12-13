@@ -895,8 +895,10 @@
     AO.barDecide = decide;
   };
 
-  // §4.5 screen 16 *The rail* (TD-2899): on a phone the settings rail is a row that scrolls sideways, faded at an edge
-  // with more beyond it; the current page is scrolled into view once
+  // §4.5 screen 16 *The rail* (TD-2899): at 1100 px and below (*Widths*) the settings rail is a row that scrolls sideways,
+  // faded at an edge with more beyond it; the current page is scrolled into view once, and again when the row's width
+  // changes (a window that crosses 1100 px, a tablet turned). The section chips are faded by it too; `AO.sectionIndex`
+  // scrolls those
   AO.railFade = function (rail) {
     if (!rail) return;
     const mark = () => {
@@ -905,10 +907,15 @@
       rail.classList.toggle("fade-r", more > 1 && rail.scrollLeft < more - 1);
     };
     rail.addEventListener("scroll", mark, { passive: true });
-    window.addEventListener?.("resize", mark);
-    const on = rail.querySelector("a.on");
-    if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = Math.max(0, on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2);
-    mark();
+    let wide = 0;
+    const show = () => {
+      wide = rail.clientWidth;
+      const on = rail.querySelector("a.on");
+      if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft += on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2;
+      mark();
+    };
+    window.addEventListener?.("resize", () => { if (rail.clientWidth === wide) mark(); else show(); });
+    show();
   };
 
   // A *more ▾* or *Snooze* menu is drawn fixed to the viewport, placed from its summary's rect
@@ -10945,6 +10952,7 @@
   fitUsage();
   AO.holdBar();
   AO.railFade($(".setrail"));
+  AO.railFade($(".setchips"));
   // design §4.5a the ***i*** mark (TD-157, built by TD-167): the team card's, the Focus header's and
   // the exited banner's. One delegated press for all of them — a header or a banner is redrawn by
   // the stream, which would drop a listener bound to the button — and which are open is this
@@ -11015,7 +11023,7 @@
     if (mode === "days") return `${n(days, 7)}d`;
     return mode === "due" || mode === "all" ? mode : "next:10";
   };
-  // §4.5 screen 16 *The section index* (TD-2903): the rail's links under Settings and the phone's chips, the section in
+  // §4.5 screen 16 *The section index* (TD-2903): the rail's links under Settings and, where the rail is a row, the chips; the section in
   // view marked as the current page is, with `aria-current="true"` — the last whose head has passed under the held bar
   AO.sectionIndex = function () {
     const links = $$(".railsecs a[data-sec], .setchips a[data-sec]");
@@ -11030,8 +11038,10 @@
       for (const sec of secs) if (sec.getBoundingClientRect().top <= line) cur = sec;
       // at the page's foot the last sections cannot reach the top: the last one is in view
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs.at(-1);
-      if (cur.id === shown) return;
-      shown = cur.id;
+      const chips = $(".setchips");
+      const at = `${cur.id} ${chips ? chips.clientWidth : 0}`;  // a desk draws no chips (0): scrolled again when their width changes
+      if (at === shown) return;
+      shown = at;
       links.forEach((a) => {
         const on = a.dataset.sec === cur.id;
         a.classList.toggle("on", on);

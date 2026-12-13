@@ -168,7 +168,7 @@
     const item = (r) => `<button type="button" class="fl${r === f ? " on" : ""}" data-fl="pick" data-id="${esc(idOf(r))}"${r === f ? ' aria-current="true"' : ""}><span class="flrow1"><span class="mono">${esc(r.name)}</span>${(r.problems || []).length ? badDot : ""}${stripOf(r)}</span><small>${r.place === "repo" ? `${esc(r.repo)} · ` : ""}${esc(sizeOf(r))}</small></button>`;
     const of = (p) => S.rows.filter((r) => r.place === p);
     const newBtn = `<button type="button" class="btn sm ghost" data-fl="new" title="${esc(page.dataset.helpNew)}">+ New flow</button>`;
-    // on a phone the list is a pick above the page, a failing flow's option marked (§4.5 screen 16)
+    // on a phone and in the middle the list is a pick above the page, a failing flow's option marked (§4.5 screen 16)
     const opt = (r) => `<option value="${esc(idOf(r))}"${r === f ? " selected" : ""}>${esc(r.name)}${r.place === "repo" ? ` (${esc(r.repo)})` : ""}${(r.problems || []).length ? " · problems" : ""}</option>`;
     const group = (label, rs) => (rs.length ? `<optgroup label="${label}">${rs.map(opt).join("")}</optgroup>` : "");
     let h = `<div class="flpick"><select class="input" id="flpick" data-fl="pickopt" aria-label="Flow">${group("Built in", of("builtin"))}${group("Yours", of("own"))}${group("In a repo", of("repo"))}</select>${newBtn}</div>`;
