@@ -1890,9 +1890,10 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* the header sticks at the top of its card while the card is in view, at the rail's offset */
 .flhrow { position: sticky; top: calc(var(--barh) + 12px); z-index: 1; background: var(--card); font-size: var(--t-small); color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 0 3px; }
 .flerow { padding: 6px 0; border-bottom: 1px solid var(--line2); font-size: var(--t-btn); }
-/* an edited card's Next holds its pick and its limit on one line */
-.flrec.edit :is(.flhrow, .flerow) { grid-template-columns: 120px minmax(96px, 1fr) minmax(250px, auto); }
-.flrec.edit .flnext { flex-wrap: nowrap; }
+/* an edited card's Next holds its pick and its limit on one line (311 px at the widest), in a column of one width: a
+   column sized by its content differs row by row, each row being a grid of its own (TD-3188) */
+.flrec.edit :is(.flhrow, .flerow) { grid-template-columns: 120px minmax(0, 1fr) 320px; }
+.flrec.edit .flans > :is(input, select) { min-width: 0; max-width: 100%; }  /* an answer's fields wrap inside it */
 .flerow:last-child { border-bottom: none; }
 .flerow.quiet .oc, .flerow.quiet .ck { color: var(--muted); }
 .flerow.err .oc { color: var(--stalled); }
