@@ -87,14 +87,16 @@ Each cured one page or one press. The budget is told on a promote's note and fai
 
 ## What is decided
 
-1. The rows the pages draw are a reading the UI process keeps beside the Inbox's counts, built on a change and never
-   by a request. Giving it to the host agent was drafted and dropped: the rows are classified by code the host agent
+1. The rows the pages draw are a reading the UI process keeps for as long as it runs, built on a change and never
+   by a request, and never behind a press: each answer to a press carries the count of the reading it produced. Giving it to the host agent was drafted and dropped: the rows are classified by code the host agent
    cannot import, the reason the counts are the UI's (TD-616).
 2. A slow press is an operation: the home's one record of a press under way, in memory, answered *running* after
    150 ms, its end pushed to every page once their rows show it; its failure is the row's error line, held by the home.
-   Each repo's writes take their own tree's lock.
-3. No press reloads the page; the three heavy pages send what the first paint draws.
-4. Presses are timed like pages; tests hold what no machine's load changes; times are told from real presses.
+   Each repo's writes take their own tree's lock, and the home removes what a write cut short by a restart leaves.
+3. No save reloads the page; the three heavy pages send what the first paint draws (210 to 325 KB gzipped against
+   a budget of 150, and 2.2 to 3.7 MB decoded against a new bound of 1 MB).
+4. Presses are timed like pages, the figures kept in a file so a promote does not lose them; tests hold what no
+   machine's load changes; times are told from real presses.
 5. Each operation carries its actor and each reading a person's view, for a team of several people (design §4.5c).
 
 ## What is not taken
