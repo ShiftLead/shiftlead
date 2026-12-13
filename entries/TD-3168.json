@@ -2,17 +2,17 @@
  "id": "TD-3168",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3168",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3168",
  "pr": 5998,
- "entered_at": "2026-12-13T00:19:09Z",
+ "entered_at": "2026-12-13T00:22:04Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4d6fb817edf5e284e009e3ba622e13a7e32fddb1",
+   "head": "b5ae4bfa096af56df1c442524119a067a56b6806",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-13T00:19:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on b5ae4bfa. 3 findings, 2 blocking. The 102 tests in the widths, queue, spend, shape and css files pass at this head. 1. BLOCKING. On a phone, a card's first line does not hold the id and priority on a Queue of several repos (Fix item 4; the \u00a74.5 *Widths* table: \"place, moves, id and priority\"). Your own shot 2026-12-12-td3168-queue-phone.png, columns 1-2, shows line 1 as grip, place and moves only, with samscrape-notices-engine#TD-3168 and H on line 2; the Waiting card's M also drops. It happens with much shorter names too. Measured with this app.css and a minimal card: at 390 px, with 13 characters before #TD-3168 (contractmatch) the priority drops alone to line 2, and from 16 the id goes with it; at 360 px the priority drops at 8-9 characters and the id at 11. Cause: a flex-wrap row breaks lines on the id's full width, so `.qid`'s `flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere` (app.css, the phone block) never shrinks it until it is already alone on a line. A small flex-basis with flex-grow 0 (e.g. `flex: 0 1 0` plus a sensible min-width, or an equivalent) lets the id break inside itself and keeps the priority beside it; check it at 360 and 390. The design sentence this PR adds (\"wraps where an id is too long for it\") is not in your list of choices, does not cover the priority dropping alone, and disagrees with the Widths table; the PR body says the first line holds all four. test_a_cards_head_on_a_phone_is_one_line_... only reads CSS strings, so it passes while the line wraps. 2. BLOCKING (merge). The branch now conflicts with origin/main (2c73bd6d, TD-3169 merged): docs/design/4.5-ui.md (the Builds line: both TD-3168 and TD-3169 built) and docs/ledger/TD-3171.md (both live gates, both ids out of Blocked by). app.css auto-merges; read the pages once after the rebase. 3. Minor. `.qplace:is(.multi, .qwait) { display: contents; }` in the phone block is not scoped to `.qhead`, so it also dissolves the Repo page's Waiting gutter (`.repopage .bgut .qwait`, equal specificity to `.qplace.qwait`, later). Its `flex-direction: row; align-items: baseline; padding-top: 4px` rule under Up next then does nothing. Scope it to `.qhead`. Found by reading the CSS, not rendered.",
+   "by": "ao-shiftlead-review-td-3168",
+   "to": "build",
+   "head": "b5ae4bfa096af56df1c442524119a067a56b6806",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3168",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-13T00:19:15Z",
+    "ended": "2026-12-13T00:22:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 735830,
+      "cache_write": 110064,
+      "input": 20,
+      "output": 10048,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6879
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 32,
+      "output": 13387,
+      "cache_read": 1903394,
+      "cache_write": 135646,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0572
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-13T00:22:04Z"
   }
  ],
  "intent": null,
