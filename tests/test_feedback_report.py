@@ -414,6 +414,12 @@ def test_the_report_has_the_title_table_marker_and_one_block_of_the_same_strings
     assert "\\u" not in text
 
 
+def test_a_recurred_findings_fix_keeps_the_id_it_recurs_from():
+    """TD-2953: `what` and `fix` each take the keep list; a third id, neither `recurs` nor known, is still `<ref>`."""
+    data = fr.validate(findings(new=[finding("a thing", "finish TD-5, not TD-6", recurs="TD-5")]))
+    assert fr.scrubbed(data, names())["new"][0]["fix"] == "finish TD-5, not <ref>"
+
+
 def test_forty_plain_findings_of_300_characters_fit(tmp_path):
     data = findings(new=[finding("w" * 300, "f" * 300)] * 40)
     got = run_report(tmp_path, data)
