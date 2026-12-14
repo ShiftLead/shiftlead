@@ -2,17 +2,18 @@
  "id": "TD-3198",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3198",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3198",
  "pr": 6067,
- "entered_at": "2026-12-14T22:34:02Z",
+ "entered_at": "2026-12-14T22:36:29Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2ffb87fc1a23e25ab3ac545a2d9f53c0f8ca9f6d",
+   "head": "790cd3212d5653c6ff95ea260d4d2cbe85d1c776",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T22:34:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship: the figures, the three design entries and the archive meet TD-3198's Done when; docs only. Three non-blocking findings. (1) \u00a74.5 Responsiveness rule 4 still says 'Nothing is built for it until rules 1 and 4 hold and it is read again (TD-3198)': TD-3198 is archived by this PR and was read before those rules hold (TD-3217, TD-3223 open); the later re-reads are TD-3252's and TD-3254's. (2) TD-3252 and TD-3253 report 0.85 s and 0.46 s that no step names, without the same day's TD-3218 reading on the same live build: X-Rows-Build 3.6-4.0 s in the UI process (told to TD-3217), a likely suspect the designer should check; I did not measure the link. (3) TD-3254's five named steps add to about 0.6 s of its 0.95 s server time and it says nothing of the rest, nor does its Fix step 2 name it.",
+   "by": "ao-shiftlead-review-td-3198",
+   "to": "protected-read",
+   "head": "790cd3212d5653c6ff95ea260d4d2cbe85d1c776",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3198",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T22:35:05Z",
+    "ended": "2026-12-14T22:36:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 230023,
+      "cache_write": 61573,
+      "input": 8,
+      "output": 3370,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.326
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 13056,
+      "cache_read": 948796,
+      "cache_write": 99257,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7174
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T22:36:29Z"
   }
  ],
  "intent": null,
