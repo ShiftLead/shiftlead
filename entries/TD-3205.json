@@ -2,22 +2,29 @@
  "id": "TD-3205",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3205",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3205",
  "pr": 6062,
- "entered_at": "2026-12-14T21:29:34Z",
+ "entered_at": "2026-12-14T21:32:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "74aff7c93fd9f4e6c8c60b0573f4d847d3d6a244",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:29:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at 74aff7c93. The pass does what TD-3205's Done when asks; tests/test_cutshort.py 7 passed; cadence/precheck green. Two minor findings, neither blocking. (1) docs/design/4.4-host-agent.md, 'What a cut-short write leaves': the lead sentence still says the branch and open pull request are left so 'that nothing removes today', which this PR makes false and which contradicts the next sentence; drop 'that nothing removes today' (the design is present tense). (2) src/sessionorc/cutshort.py sweep(): registered checkouts are deduplicated by directory name, so where two different repos share a directory name (a/app, b/app) only the first is ever swept and the second's left branches and pull requests stay, with nothing in the log; the branch names and lock are keyed by name, so deduplicating by resolved path instead would cover both.",
+   "by": "ao-shiftlead-review-td-3205",
+   "to": "protected-read",
+   "head": "74aff7c93fd9f4e6c8c60b0573f4d847d3d6a244",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3205",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:30:23Z",
+    "ended": "2026-12-14T21:32:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 917469,
+      "cache_write": 102890,
+      "input": 20,
+      "output": 11141,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7065
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:32:11Z"
   }
  ],
  "intent": null,
