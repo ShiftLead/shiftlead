@@ -1,27 +1,14 @@
 {
- "base": "8b3aff328ce0599e94eb1c2c93ea963c46a829a7",
- "ended": {
-  "at": "2026-12-13T01:29:50Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-3204"
- },
- "filing": 6014,
- "filing_gate": {
-  "at": "2026-12-13T02:30:22Z",
-  "outcome": "unread",
-  "reason": "no reading for an hour: the merge gate gave no reading"
- },
- "filing_head": "6dfda9b84d3da0ee60ffaa153f079767c06ae203",
- "fix_pr": 6013,
+ "base": "0593bb6005870fae5e7b29384834a920d8533a43",
+ "ended": null,
  "handed": [
   {
    "pr": 5909,
    "read_from": "4cbf26f0f5e48d773cfa59d0e22073aea03292f1"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "8b3aff328ce0599e94eb1c2c93ea963c46a829a7",
- "started_at": "2026-12-13T01:15:06Z"
+ "started_at": "2026-12-14T22:38:41Z"
 }
