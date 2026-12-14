@@ -2,17 +2,17 @@
  "id": "TD-3193",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3193",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3193",
  "pr": 6059,
- "entered_at": "2026-12-14T21:23:36Z",
+ "entered_at": "2026-12-14T21:28:58Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "9536c6b4944167ee9953ffc08825efcb7fc4bb0e",
+   "head": "f679bb43c0b5645ede706f8dfad46a28cd08ac76",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:23:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f679bb43c. The six earlier findings are fixed; test_press_ops, test_press_ops_js, test_board and the other press tests I ran pass (250). BLOCKING 1. The Repo page's ledger rows never get the home's failure line. opsmod.lay is called only in Readings.board_reading and Readings.ledger_for_you (src/shiftlead/ui/app.py:1984, :2301), but the Repo page builds its For you rows with a direct ledger_for_you(...) call (app.py:3080) and draws them with the same inbox row macro (repo_part.html:25). Those rows have no data-sig and no op_err. So an entry's decide or Lift the hold that fails after 'running' is lost on a reload and missing from a second Repo page, which is what the entry sets out to fix; and a press made there sends was='', so the Inbox and Queue never add 'It now reads as above' for it. Design 4.4 says the rows build lays each failed operation over its item's row and draws it for every page, and TD-3242 does not list this as unbuilt. Fix: lay the Repo page's fy rows too (opsmod.lay(opsmod.ledger_rows(fy), failed ops)), with a test that renders /repo/<name> with a failed operation. NOT BLOCKING 2. A witness for a press with no key is dropped. _applying_mark opens no operation when key is empty (agent_inbox.py, 'if not key: yield None'), and _press_ended returns early without one, so _op_witness and its {key} substitution never run; I reproduced it (keyed press witnessed, keyless not). Design 4.10 says the home writes it with {key} where the row sent no key. Board rows carry a key today, so either drop the {key} case from the code and design or witness a done press that opened no operation.",
+   "by": "ao-shiftlead-review-td-3193",
+   "to": "build",
+   "head": "f679bb43c0b5645ede706f8dfad46a28cd08ac76",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3193",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:24:10Z",
+    "ended": "2026-12-14T21:28:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2165555,
+      "cache_write": 175379,
+      "input": 32,
+      "output": 13303,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2678
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 74,
+      "output": 32623,
+      "cache_read": 5831259,
+      "cache_write": 196629,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2791
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:28:58Z"
   }
  ],
  "intent": null,
