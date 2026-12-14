@@ -2,17 +2,18 @@
  "id": "TD-3197",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3197",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3197",
  "pr": 6053,
- "entered_at": "2026-12-14T21:13:51Z",
+ "entered_at": "2026-12-14T21:17:42Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "dbb8c93d7ca4612011db8aa645f8008e7e319da2",
+   "head": "acd44f7b013fed2a0f9e38657752902a01c9e815",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:13:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship at acd44f7b. The new tests pass at the head (9 passed, browser ones included) and on a merge with current main (#6049 too). The Queue moves to TD-3223, as the PR says the person answered. One non-blocking finding: the card's member set in org.py team_summary is every record carrying the team badge, exited and closed ones included (team_groups filters none), so an ended stage's session still gets its newest five sent until its record is forgotten (a closed one, up to a day). Design \u00a74.5 Page loads and \u00a74.5a 'team card: Answer needed / Doing', and doing_shown's docstring, say an ended stage's session is the one left out. The sent rows are still bounded by 50 + 5 per record, so the page sizes hold; the wording (or a filter to records not ended, which must keep TD-705's auditor) is a later fix.",
+   "by": "ao-shiftlead-review-td-3197",
+   "to": "protected-read",
+   "head": "acd44f7b013fed2a0f9e38657752902a01c9e815",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3197",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:13:58Z",
+    "ended": "2026-12-14T21:17:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1063760,
+      "cache_write": 122996,
+      "input": 22,
+      "output": 11340,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8182
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 38,
+      "output": 15342,
+      "cache_read": 1790983,
+      "cache_write": 272306,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6009
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:17:42Z"
   }
  ],
  "intent": null,
