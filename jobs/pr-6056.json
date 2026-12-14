@@ -5,17 +5,29 @@
  "object": "6056",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-6056",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-14T16:44:07.322635+00:00",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "lift/TD-3218/live",
+ "pr": 6056,
+ "entered_at": "2026-12-14T20:32:11Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "live check re-run from origin/main: passed (promote/live holds the Event section); Log line fact-checked; precheck green on d60d3e2b8",
+   "by": "ao-shiftlead-job-pr-6056",
+   "to": "review",
+   "head": "d60d3e2b8ec9822c973edb10e82098d39d50ef9b",
+   "at": "2026-12-14T20:32:11Z"
+  }
+ ],
  "closed_at": null
 }
