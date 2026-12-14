@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6018",
+ "holder": null,
  "branch": "lift/TD-3154/live-td3163",
  "pr": 6018,
- "entered_at": "2026-12-14T14:05:20Z",
+ "entered_at": "2026-12-14T14:07:07Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "aff705b6b7bf20d334be3f3790a417bb4d203c62",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "aff705b6b7bf20d334be3f3790a417bb4d203c62",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "aff705b6b7bf20d334be3f3790a417bb4d203c62",
    "at": "2026-12-14T14:05:20Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at aff705b6b7bf20d334be3f3790a417bb4d203c62. The diff is one ledger file: TD-3154 loses its only Blocked by, event (live-td3163), and gains the lift's Log line; nothing else changes and the entry is in canonical form. Check re-run from the evidence: docs/ledger/TD-3154.md at 60dda11e holds the Event (live-td3163) text, 60dda11e is on main, and origin's promote/live (05bea7de) descends from it and holds the text too. What the gate stood for also holds: TD-3163's fix (#5957, 152ca6575) is an ancestor of 60dda11e and of today's live copy, and TD-3163 is archived Resolved. One finding, not blocking and not this PR's to fix: the gate's check reads the entry's own Event text at promote/live, and that text was filed in #5953 before #5957 merged, so the check could have passed on a live copy without the fix; it did not here. A later gate of this kind is better as ref-includes shiftlead@promote/live <the fix's commit>.",
+   "by": "ao-shiftlead-protected-read-job-pr-6018",
+   "to": "merge",
+   "head": "aff705b6b7bf20d334be3f3790a417bb4d203c62",
+   "at": "2026-12-14T14:07:07Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "aff705b6b7bf20d334be3f3790a417bb4d203c62",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
