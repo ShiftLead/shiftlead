@@ -558,8 +558,8 @@ class MailEntry:
     # Design §4.8a *An alarm's answers* (TD-077 b): a piece of work the **person** handed to this
     # session, which owes an outcome back exactly as the session's own answered question does.
     # TD-079's debt exists only on a session's *own* question to the person — it is read from the
-    # asker's outbox — so work that travels the other way had no debt at all. `identity_log` is
-    # its first and only writer; nothing else sets it until a design says so.
+    # asker's outbox — so work that travels the other way had no debt at all. §4.8a lists the acts
+    # that set it.
     handed: bool = False
     # An entry handed to a seat (design §4.10 *An entry handed to a seat*, TD-180, TD-218): the
     # Add entry form's `{repo, type}` — the repo's name in the home's registry and `debt` or
@@ -681,10 +681,9 @@ class MailEntry:
         person marked `handed` is a debt on its **addressee**, settled the same way and by the
         same command. Until it there was no such thing — a debt existed only on a session's own
         question — so a piece of work the person handed a session could be dropped in silence.
-        That branch reads **only** `from_`, `handed` and `outcome`: today `identity_log` is the
-        one writer and it always sends a `note`, which can never open or close, so `kind` and
-        `closed_reason` have nothing to say. A future writer that hands an `ask` would have to
-        settle what an unanswered one owes before setting the mark (review of PR #318)."""
+        A handed `ask` owes as a handed `note` does, whatever its `kind`: it ends by its outcome or
+        the person's Dismiss, never by a reply (§4.10 *An entry handed to a seat*). §4.8a lists the
+        acts that set the mark."""
         if self.handed:
             # one moved from a seat that could not answer owes on its copy, not here (§4.9b, TD-1480)
             return self.from_ == PERSON and not self.outcome and self.closed_reason != "rerouted"

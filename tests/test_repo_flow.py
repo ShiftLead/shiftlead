@@ -1,5 +1,7 @@
-"""TD-3041, design §4.9c *Where flows and roles live*, *The built-in flows*: shiftlead's own flow for ao-grind passes
-`ao flow check`, narrows its two audits to the paths each reads, fixes the docs wording itself and measures coverage."""
+"""Design §4.9c *A repo sets a built-in flow's audits without copying it*, *The built-in flows* (TD-3041, TD-3179): what
+this repo's `.shiftlead.yml` sets of `design-wise`'s two audits passes `ao flow check`, narrows each to the paths it
+reads, lets the docs audit fix the docs wording itself and measures coverage, and is the flow of shiftlead's own copy,
+`design-wise-shiftlead`, which stands until TD-3180."""
 
 from __future__ import annotations
 
@@ -13,11 +15,31 @@ from shiftlead import coverage as cov
 
 ROOT = Path(__file__).resolve().parents[1]
 FILE = ROOT / ".shiftlead" / "flows" / "design-wise-shiftlead" / flow3.FILE
+BUILTIN = "design-wise"
+
+
+def as_set() -> dict:
+    """`design-wise` as this repo sets it: the text a team's copy would hold."""
+    text = (flow3.PACKAGE_DIR / BUILTIN / flow3.FILE).read_text(encoding="utf-8")
+    laid = flow3.lay(BUILTIN, text, flow3.repo_flows_in(ROOT), repo_root=ROOT)
+    assert not laid.problems, laid.problems
+    return yaml.safe_load(laid.text)
 
 
 def audits() -> dict[str, dict]:
-    doc = yaml.safe_load(FILE.read_text(encoding="utf-8"))
-    return {a["name"]: a for a in doc["audits"]}
+    return {a["name"]: a for a in as_set()["audits"]}
+
+
+def test_the_builtin_as_this_repo_sets_it_passes_ao_flow_check(capsys):
+    assert cli.main(["flow", "check", BUILTIN, "--repo", str(ROOT)]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("OK")
+
+
+def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
+    got, copy = as_set(), yaml.safe_load(FILE.read_text(encoding="utf-8"))
+    assert got.pop(flow3.REPO_SET) == {"docs-audit": ["touching", "fixes"], "tests-audit": ["touching", "coverage"]}
+    assert (got.pop("name"), copy.pop("name")) == (BUILTIN, FILE.parent.name)
+    assert got == copy
 
 
 def test_the_repo_flow_passes_ao_flow_check(capsys):
@@ -53,12 +75,15 @@ def test_the_tests_audit_counts_code_and_tests_and_measures_python_coverage():
     (tool,) = c.tools
     assert (tool.name, tool.paths, tool.format) == ("python", ("src/**/*.py",), "cobertura")
     # every module under src/ is listed, a module no test imports at nought (§4.9c *A changed file its tool's report
-    # does not list*), and the report goes where the home reads it
+    # does not list*); the report is written under the command's own temp and copied where the home reads it, since
+    # the suite refuses a write under the runner's home (TD-3203)
     assert "--cov=src" in tool.run
-    assert f'--cov-report=xml:"${cov.REPORT_ENV}"' in tool.run
+    assert '--cov-report=xml:"$T/report.xml"' in tool.run
     assert "pdm sync" in tool.run
-    # a failed test is the precheck's to read; the measure fails only where no report is written
-    assert tool.run.rstrip().endswith(f'test -s "${cov.REPORT_ENV}"; }}')
+    # a failed test is the precheck's to read; the measure fails only where no report is written or copied
+    assert tool.run.rstrip().endswith(
+        f'test -s "$T/report.xml"; }} && cp "$T/report.xml" "${cov.REPORT_ENV}" && test -s "${cov.REPORT_ENV}"'
+    )
     assert c.ignore == ("tests/**", "docs/**", "**/*.md")
     assert c.unlisted == "ignore"
     assert c.waive_max == 20
