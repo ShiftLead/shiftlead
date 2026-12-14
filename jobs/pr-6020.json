@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6020",
+ "holder": null,
  "branch": "lift/TD-3171/live-td3170",
  "pr": 6020,
- "entered_at": "2026-12-14T14:47:19Z",
+ "entered_at": "2026-12-14T14:48:28Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "aa05ef6d75e0c45752545785e3c4f4c144833286",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "aa05ef6d75e0c45752545785e3c4f4c144833286",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "aa05ef6d75e0c45752545785e3c4f4c144833286",
    "at": "2026-12-14T14:47:19Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at aa05ef6d7. The diff is the one ledger file: event (live-td3170) leaves TD-3171's Blocked by, the other four gates stay, and one 'gate lifted' Log line is added; the Event section stays. I re-ran the check from the Log line's evidence: docs/ledger/TD-3171.md at 60dda11e2 holds the Event (live-td3170) text, 60dda11e2 is an ancestor of the commit tagged promote/live (dae24b7a3), where the text still holds, and TD-3170's build (79ec76b4d, #5973) is an ancestor of 60dda11e2, so the build is live in fact. Same shape as the merged sibling lift #6019; precheck green, mergeable. One finding, not blocking and not in this diff: the gate's check looks for the entry's own Event heading, so it passes as soon as the entry itself is live, whatever the build's state; here the build is live, so the lift is right. Note: #6021 to #6024 change the same Blocked by line and will each need the helper re-run on main's copy after this merges.",
+   "by": "ao-shiftlead-protected-read-job-pr-6020",
+   "to": "merge",
+   "head": "aa05ef6d75e0c45752545785e3c4f4c144833286",
+   "at": "2026-12-14T14:48:28Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "aa05ef6d75e0c45752545785e3c4f4c144833286",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
