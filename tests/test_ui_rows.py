@@ -474,3 +474,80 @@ class _never:
 
     async def __aexit__(self, *a):
         return False
+
+
+def test_a_sessions_state_moving_derives_no_repos_board_rows_again(tmp_path, monkeypatch):
+    """What every repo's board rows read beside their reading is what a doer resolves by — the teams and the built-in
+    tech leads' seats — never a session's state: one session going working to idle derives no repo again, and a seat
+    that moved derives every repo again (review of #6061, TD-3217)."""
+    from sessionorc import teamstore
+    from shiftlead.ui import inbox
+
+    home = _Home(tmp_path, roots=("samscrape", "contractmatch"))
+    ui = _home_app(monkeypatch, tmp_path, home)
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)  # a doer resolves through the records
+    seat = {**rec("tl-1", home.roots[0]), "builtin": "techlead", "team": "grind", "state": "idle"}
+    fleet = [rec("grinder-1", home.roots[0]), seat]
+
+    async def call(method, **kw):
+        if method == "list":
+            return [dict(f) for f in fleet]
+        return await ui.agent_call(method, **kw)
+
+    seen: list[str] = []
+    real = inbox.board_rows
+
+    def counted(got, *a, **k):
+        seen.append(got.get("for_test"))
+        return real(got, *a, **k)
+
+    monkeypatch.setattr(inbox, "board_rows", counted)
+
+    async def run():
+        rd = ui.Readings(call=call)
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        seen.clear()
+        fleet[0]["state"] = "idle"
+        seat["state"] = "working"
+        await rd.rows_build()
+        assert seen == [], "a session's state derived the board rows again"
+        seat["name"] = "tl-2"
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+
+    asyncio.run(run())
+
+
+def test_a_pages_read_hands_no_counts_to_the_page(tmp_path, monkeypatch):
+    """A `GET` is a page's read, never a press: whatever a call under it was answered with, it sets no `rows_at` and
+    asks for no build (review of #6061: every page read set the cookie and stirred the keeper)."""
+    from sessionorc import client as client_mod
+
+    home = _Home(tmp_path)
+    ui = _home_app(monkeypatch, tmp_path, home)
+    app = ui.create_app()
+
+    @app.get("/api/person/test_read")
+    async def test_read() -> dict:
+        client_mod.counts_box.get()["counts"] = {"n": {home.roots[0]: 99}, "rev": 99, "rank": 99}
+        return {"ok": True}
+
+    app.router.routes.insert(0, app.router.routes.pop())  # before the catch-all person route
+    with TestClient(app) as c:
+        c.get("/api/person/inbox")  # the first build kept
+        stirred: list[int] = []
+        monkeypatch.setattr(ui.RowsKeeper, "stir", lambda self: stirred.append(1))
+        r = c.get("/api/person/test_read")
+        assert r.status_code == 200 and rows.COOKIE not in r.cookies and stirred == []
+
+
+def test_the_inbox_draws_no_empty_line_while_the_rows_are_loading():
+    """Before the first build no section is empty, only still loading: the Inbox's script keeps each section's empty
+    line hidden while the page holds `data-rows-loading` (review of #6061, TD-3217)."""
+    from pathlib import Path
+
+    js = (Path(rows.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    at = js.index('const empty = $(".note.empty", sec);')
+    rule = js[at : js.index("\n", js.index("empty.hidden", at))]
+    assert '$("[data-rows-loading]")' in rule, rule

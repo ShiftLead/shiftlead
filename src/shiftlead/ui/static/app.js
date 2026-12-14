@@ -5328,8 +5328,10 @@
       sec.classList.toggle("railout", rail.sec.length > 0 && !rail.sec.includes(k));
       const h = c.heads[k];
       $("#n-" + k).textContent = c.filtered ? num(h, true) : h.all ? `${h.all}` : "";
-      // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing
-      const empty = $(".note.empty", sec); if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered);
+      // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing; and
+      // before the first build of the rows no section is empty, only still loading (§4.4 *The rows a page draws*)
+      const empty = $(".note.empty", sec);
+      if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered) || !!$("[data-rows-loading]");
     });
     const sz = $("#snoozedbox"); if (sz) sz.classList.toggle("railout", rail.sec.length > 0);
     // the find's own count, and the folds it opens (§4.5 screen 6 *Find*): a match inside FYI or

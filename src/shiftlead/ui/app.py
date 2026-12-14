@@ -2068,11 +2068,21 @@ class Readings:
         repos = repos if isinstance(repos, dict) else {}
         if built is None:
             return await asyncio.to_thread(board_reading, repos, boards_of, hands)
+        # what a doer's resolution reads (`doer_target`): the teams' repos and checkouts, and of the records the
+        # built-in tech leads' seats alone — never a session's state, which moves on every turn
+        seats = [
+            (f.get("id"), f.get("name"), f.get("team"), f.get("repo"), f.get("superseded_by"))
+            for f in fleet
+            if f.get("builtin") == "techlead"
+        ]
         beside = json.dumps(
             [
                 boards_of,
                 declared_of(repos),
-                [(f.get("id"), f.get("role"), f.get("team"), f.get("state")) for f in fleet],
+                host,
+                sorted((n, t.repo) for n, t in org.teams.items()),
+                org.checkouts,
+                sorted(seats, key=str),
             ],
             sort_keys=True,
             default=str,
@@ -2505,8 +2515,9 @@ def create_app() -> FastAPI:
         editor button every card and Focus header draws comes from it. A failed read keeps the last.
         Each request gets its own `repos` memo here (TD-739). The rows' keeper runs from the first request on
         (TD-3192). A request names the counts the page holds from its last press (`rows.COOKIE`), which its reads of
-        the kept rows wait for; a call that may write was answered with the counts its write produced, which ask the
-        keeper for a build and go back to the page for its re-reads, however the press ended (TD-3217)."""
+        the kept rows wait for; a press's call whose write moved a count was answered with them, which ask the keeper
+        for a build and go back to the page for its re-reads, however the press ended — a press being a request that
+        is not a read (TD-3217)."""
         _REPOS_MEMO.set({})
         _ROWS_AT.set(rows_mod.said(_unpack(request.cookies.get(rows_mod.COOKIE))))
         box: dict[str, Any] = {}
@@ -2524,7 +2535,8 @@ def create_app() -> FastAPI:
             response = await call_next(request)
             return response
         finally:  # done, refused or failed: a write's counts move what a row draws (TD-3192, TD-3217)
-            if (counts := box.get("counts")) is not None:
+            # a page's read is never a press: whatever a call under it was answered with, it names nothing to wait for
+            if (counts := box.get("counts")) is not None and request.method not in ("GET", "HEAD", "OPTIONS"):
                 rd.rows.stir()
                 if response is not None:
                     response.set_cookie(
