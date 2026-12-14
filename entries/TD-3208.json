@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3208",
+ "holder": null,
  "branch": "design-td-3208",
  "pr": 6046,
  "entered_at": "2026-12-14T20:33:19Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "7e0360c6c17f08468d725186180f002b5906b41b",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7e0360c6c17f08468d725186180f002b5906b41b",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -534,6 +539,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T20:33:19Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 7e0360c: ready, 3 non-blocking findings; precheck green, mergeable. Checked against code: the gate reply, node usage memory, login/held reads, org.load's keys, the reserve-clear path, the template's sections; live, claude-code:grind week 5 has no login on it on kmaster or contractmatch; PR #5163 still open. (1) \u00a74.2b The gauge says 'an account the page draws no gauge for is a row of Kept reserves' and that the Usage card moves 'whole'; only an account with a reserve is a row. Today's switched card (settings_page.switched_accounts) also draws accounts with no reserve, with fields and Save where a reading exists, so after TD-3214 a first reserve on one is ao gate only, which the audit table and the synopsis do not say. Fix: scope the sentence to reserves and say the loss. (2) \u00a74.5a You row calls the attachment bound 'a number field'; settings.html draws a text field taking <n>M or <n>G, 1M to 4G, 256M by default. (3) Past-tense notes in the design: \u00a74.5a You row '(TD-3208 found it drawn with no row)' and \u00a74.5 screen 8 '(TD-3208 read the page card by card ...)'; drop both, docs/history/TD-3208.md carries them.",
+   "by": "ao-shiftlead-fact-check-td-3208",
+   "to": "merge",
+   "head": "7e0360c6c17f08468d725186180f002b5906b41b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3208",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T20:33:27Z",
+    "ended": "2026-12-14T20:35:44Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1385600,
+      "cache_write": 143281,
+      "input": 26,
+      "output": 9405,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9443
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T20:35:44Z"
   }
  ],
  "intent": null,
@@ -580,5 +626,10 @@
   "ao-shiftlead-fact-check-td-3208": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7e0360c6c17f08468d725186180f002b5906b41b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
