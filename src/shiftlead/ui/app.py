@@ -1657,10 +1657,10 @@ def declared_of(rows: Any) -> dict[str, list[str]]:
 
 async def paths_for(call: Any, body: dict[str, Any]) -> dict[str, Any]:
     """`POST /api/paths` (§4.6 *A path in the Inbox and the Queue is a link too*, TD-1108): the runs one
-    item names, resolved by its context — `id:<record id>` on that record's host by `dir`, `repo:<root>`
-    against that checkout at the home, `home` for absolute and `~/` runs alone — with the context's
-    editor file form. The grammar and the bounds are a 400 before anything is read; a forgotten record
-    or an unregistered repo is a 200 that says `refused`, every run `null`; anything else that fails
+    item names, resolved by its context — `id:<record id>` on that record's host against its `cwd` then its
+    `dir`, `repo:<root>` against that checkout at the home, `home` for absolute and `~/` runs alone — with
+    the context's editor file form. The grammar and the bounds are a 400 before anything is read; a forgotten
+    record or an unregistered repo is a 200 that says `refused`, every run `null`; anything else that fails
     is the RPC's own non-200, so the page caches nothing."""
     runs, ctx = body.get("runs"), body.get("ctx")
     if not isinstance(runs, list) or not all(isinstance(r, str) for r in runs):

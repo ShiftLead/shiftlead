@@ -246,6 +246,21 @@ def test_a_busy_create_lock_or_a_tip_that_moves_before_the_delete_keeps_it(repo,
     assert kept(run(repo, hold=move)) == {"busy": "moved"} and exists(repo, "busy")
 
 
+def test_a_commit_made_and_reset_away_before_the_delete_keeps_it(repo, forge):
+    tip = branch(repo, "busy")
+    made = []
+
+    def commit_and_reset(main, name, path):
+        made.append(git(repo, "commit-tree", "HEAD^{tree}", "-p", tip, "-m", "reset away"))
+        git(repo, "update-ref", f"refs/heads/{name}", made[0])
+        git(repo, "update-ref", f"refs/heads/{name}", tip)
+        return lambda: None
+
+    assert kept(run(repo, hold=commit_and_reset)) == {"busy": "moved"}
+    assert git(repo, "rev-parse", "busy") == tip  # the tip alone says nothing: the commit is only in the reflog
+    assert made[0] in git(repo, "reflog", "show", "--format=%H", "busy").split()
+
+
 def test_the_default_and_the_counter_branch_are_never_weighed(repo, forge):
     git(repo, "branch", "--no-track", COUNTER_BRANCH, "origin/main")
     got = run(repo)
