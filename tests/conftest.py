@@ -97,6 +97,16 @@ def _no_real_repos_registry(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
 
 
 @pytest.fixture(autouse=True)
+def _no_real_cutshort_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The home's pass over what cut-short writes left at the forge (TD-3205) asks `gh` and origin of every
+    registered root at its first tick. A test never runs it: it reads nothing, and a test of the pass itself puts
+    back `cutshort.SWEEP` from `cutshort.sweep`, the real function."""
+    from sessionorc import cutshort
+
+    monkeypatch.setattr(cutshort, "SWEEP", lambda *a, **k: [])
+
+
+@pytest.fixture(autouse=True)
 def _no_real_gate_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     """The event runner (TD-1376) sweeps every registered root once a day in process (`gatesweep.sweep`),
     which runs the pinned checks, asks the forge and opens PRs. A test never runs it: every root reads as not
