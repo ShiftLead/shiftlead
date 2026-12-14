@@ -5,18 +5,19 @@
  "object": "6079",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
+ "stage": "build",
  "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261214T223841Z",
  "pr": 6079,
- "entered_at": "2026-12-14T23:30:10Z",
+ "entered_at": "2026-12-14T23:30:56Z",
  "counts": {
   "fact-check:changes-wanted": 3,
-  "build:work-pushed": 3
+  "build:work-pushed": 3,
+  "fact-check:refused": 1
  },
- "moves": 6,
+ "moves": 7,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
@@ -88,6 +89,15 @@
    "to": "merge",
    "head": "9b690d52ff883f136375333350a6683a4e18e277",
    "at": "2026-12-14T23:30:10Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "refused",
+   "reason": "the merge gate failed on ledger",
+   "by": "home",
+   "to": "build",
+   "head": "9b690d52ff883f136375333350a6683a4e18e277",
+   "at": "2026-12-14T23:30:56Z"
   }
  ],
  "closed_at": null,
@@ -98,9 +108,5 @@
   "README.md"
  ],
  "opened_at": "2026-12-14T22:57:41Z",
- "merging": {
-  "head": "9b690d52ff883f136375333350a6683a4e18e277",
-  "stage": "fact-check",
-  "outcome": "ship"
- }
+ "merging": null
 }
