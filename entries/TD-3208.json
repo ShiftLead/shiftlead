@@ -2,18 +2,19 @@
  "id": "TD-3208",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3208",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3208",
  "pr": 6046,
- "entered_at": "2026-12-14T16:51:25Z",
+ "entered_at": "2026-12-14T20:33:19Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "7e0360c6c17f08468d725186180f002b5906b41b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "7e0360c6c17f08468d725186180f002b5906b41b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -487,6 +493,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T16:51:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 7e0360c. Ready; 3 non-blocking findings. (1) Confirmed from the first read, still unsaid at this head: today's switched Usage card (settings_page.switched_accounts) draws every gate account the Tools page draws no gauge for, reserve or not, each with fields and Save, so a first reserve can be set there; after TD-3214 an account with no reserve and no gauge (met only on a node not switched, too large, or not yet reported) is on no page, and a kept row offers Clear alone: ao gate only. \u00a74.2b The gauge says the card 'moves here whole', and neither the audit table's 'remove' reason nor the synopsis' What it rules out says this. Fix: say it in those three places, or give the row a field. (2) \u00a74.5a's You row calls the attachment bound 'a number field'; settings.html draws a text field taking <n>M or <n>G, 1M to 4G, 256M by default (\u00a75 person.attach.max). Fix: word the row as the field is, with its bounds. (3) Two past-tense notes sit in the design, not the history: \u00a74.5a You row '(TD-3208 found it drawn with no row)' and \u00a74.5 screen 8 '(TD-3208 read the page card by card ...)', the latter also repeating the sentence before it about screen 16's What moves. Fix: drop them; docs/history/TD-3208.md already carries both. Checked and sound: the code names the design and TD-3214/TD-3215 cite (logins.account_of, _usage_remote_keys and its prune, _spend_named, _gate_accounts, _node_tools_held, tools.unreported's three wordings, _login_tree skipping an unfound tool, hosts.nodes, spend.prune keeping hosts, seats.figure_of's price order, org.load's five top-level keys and the director's four, usage_moved/show_usage, #settingstab and its test); no design passage outside the diff still describes a switched Usage card; the synopsis meets the README's shape; cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-second-read-td-3208",
+   "to": "fact-check",
+   "head": "7e0360c6c17f08468d725186180f002b5906b41b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3208",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T16:51:42Z",
+    "ended": "2026-12-14T20:33:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1766645,
+      "cache_write": 184410,
+      "input": 38,
+      "output": 10097,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6351
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T20:33:19Z"
   }
  ],
  "intent": null,
