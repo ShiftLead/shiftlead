@@ -2,17 +2,18 @@
  "id": "TD-3192",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3192",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3192",
  "pr": 6049,
- "entered_at": "2026-12-14T16:11:50Z",
+ "entered_at": "2026-12-14T16:14:33Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "367220027c7b8fa9ff6daf05c6a5c9325e30cc0c",
+   "head": "f8976eb262bde3abb534d7ff6d3b3d9bca4a2920",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T16:11:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f8976eb2. Ready: the kept rows do what the entry's split scope says, the rest is filed as TD-3217/TD-3218. Four non-blocking findings. (1) ui/rows.py build_once catches every Exception and logs nothing: a persistent derivation bug after one good build leaves the Inbox and Queue drawing old rows with no note and no log line (retried every 5 s); before this it failed the request. Log the first failure of a spell. (2) app.js (card page and Queue rows handlers) starts with rowsRev = null and takes the first rows message as its baseline, though rows.py join() and \u00a74.5 screen 12 say the page compares it with the rev it drew: a move between the page's render and its stream joining, or a UI restart where the new process's rev equals the old held one, is missed until the 30 s poll or a counts move. (3) No test drives RowsKeeper._follow (session-shape, repos, inbox, queue, gone events) or queue_moved: every keeper test uses a client that never connects, so the event-to-build wiring could break with the suite green. (4) The step 1 cure (lines= and asked= in sessionorc/queue.py and ledger_for_you) has no test that fails if it is reverted.",
+   "by": "ao-shiftlead-review-td-3192",
+   "to": "protected-read",
+   "head": "f8976eb262bde3abb534d7ff6d3b3d9bca4a2920",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3192",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T16:11:57Z",
+    "ended": "2026-12-14T16:14:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 698977,
+      "cache_write": 123118,
+      "input": 16,
+      "output": 9002,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7223
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 19711,
+      "cache_read": 1727877,
+      "cache_write": 144610,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1212
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T16:14:33Z"
   }
  ],
  "intent": null,
