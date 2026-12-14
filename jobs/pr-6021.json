@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6021",
+ "holder": null,
  "branch": "lift/TD-3171/live-td3166",
  "pr": 6021,
- "entered_at": "2026-12-14T14:56:13Z",
+ "entered_at": "2026-12-14T14:57:26Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "fce0845b8d6627e89911ee425415ad0530a86e89",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "fce0845b8d6627e89911ee425415ad0530a86e89",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "fce0845b8d6627e89911ee425415ad0530a86e89",
    "at": "2026-12-14T14:56:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at fce0845b8d6627e89911ee425415ad0530a86e89. The diff is docs/ledger/TD-3171.md alone: event (live-td3166) leaves Blocked by, its three unlifted gates and its Event section stay, and one helper-shaped Log line is added. Check re-run: the section was written by the TD-3166 build (#5989, 9d4bf51b0), which is an ancestor of the evidence commit 60dda11e2 and of promote/live (dae24b7a3), and the file at promote/live contains the text, so file-contains passes. No behaviour, design, control or UI change; precheck green.",
+   "by": "ao-shiftlead-protected-read-job-pr-6021",
+   "to": "merge",
+   "head": "fce0845b8d6627e89911ee425415ad0530a86e89",
+   "at": "2026-12-14T14:57:26Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "fce0845b8d6627e89911ee425415ad0530a86e89",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
