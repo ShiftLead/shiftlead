@@ -641,11 +641,19 @@ def repo_items(layout: list[dict[str, Any]] | None, name: str) -> list[dict[str,
 def doing_sent(
     rows: list[dict[str, Any]], chips: list[dict[str, Any]], opened: Collection[str], members: Collection[str] = ()
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
-    """What the Repo page's **Doing** sends (§4.5 *Page loads*: *only what is shown*, TD-3197): what a team card
-    sends (`doing_shown`: the newest `DOING_SHOWN` rows and each of the servicing teams' `members`' newest five) and
-    the chips of the doers among them, each count whole, and how many rows are left for *+n more*; the section whole
-    once `opened` names `doing`, which its *+n more* and a doer or team pick ask for."""
-    sent = rows if "doing" in opened else doing_shown(rows, members)
+    """What the Repo page's **Doing** sends (§4.5 *Page loads*: *only what is shown*, TD-3197): what the team cards
+    send, each servicing team's rows cut on their own (`doing_shown`: a team's newest `DOING_SHOWN` rows and each of
+    the teams' `members`' newest five), in the merged list's order, and the chips of the doers among them, each count
+    whole, and how many rows are left for *+n more*; the section whole once `opened` names `doing`, which its
+    *+n more* and a doer or team pick ask for."""
+    if "doing" in opened:
+        sent = rows
+    else:
+        teams: dict[str, list[dict[str, Any]]] = {}
+        for d in rows:
+            teams.setdefault(str(d.get("team") or ""), []).append(d)
+        kept = {id(d) for team in teams.values() for d in doing_shown(team, members)}
+        sent = [d for d in rows if id(d) in kept]
     if len(sent) == len(rows):
         return rows, chips, 0
     who = {str(d.get("name") or "") for d in sent}

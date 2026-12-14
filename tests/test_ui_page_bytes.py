@@ -103,7 +103,8 @@ def _home(root: str) -> tuple[dict, list, dict]:
     return {root: reading}, fleet, doing
 
 
-def _client(tmp_path, monkeypatch) -> TestClient:
+def _app(tmp_path, monkeypatch):
+    """The UI's app on the seeded home, its host agent a fake that answers from `_home`."""
     root = str(tmp_path / "samscrape")
     repos, fleet, doing = _home(root)
 
@@ -128,7 +129,11 @@ def _client(tmp_path, monkeypatch) -> TestClient:
     from shiftlead.ui import app as ui
 
     monkeypatch.setattr(ui, "LocalClient", Fake)
-    return TestClient(ui.create_app())
+    return ui.create_app()
+
+
+def _client(tmp_path, monkeypatch) -> TestClient:
+    return TestClient(_app(tmp_path, monkeypatch))
 
 
 def _sizes(html: str) -> tuple[int, int]:
@@ -165,8 +170,11 @@ def test_the_repo_pages_doing_sends_its_newest_rows_and_the_rest_on_its_read(tmp
         return html[html.index('<section class="rsec" id="doing">') :]
 
     page = doing(c.get("/repo/samscrape").text)
-    assert len(re.findall(r'class="rrow drow"', page)) == DOING_SHOWN
-    assert f'data-unfold="doing" data-unsent>+{3000 - DOING_SHOWN} more</button>' in page
+    # what the team cards send: each of the three teams' newest fifty, cut team by team
+    assert len(re.findall(r'class="rrow drow"', page)) == 3 * DOING_SHOWN
+    for t in TEAMS:
+        assert len(re.findall(rf'class="rrow drow" data-who="[^"]*" data-team="{t}"', page)) == DOING_SHOWN
+    assert f'data-unfold="doing" data-unsent>+{3000 - 3 * DOING_SHOWN} more</button>' in page
     # every count whole: a team's chip and *all* count the whole log; a doer's chip only where its rows are sent
     assert ">all (3000)<" in page and ">grind (1000)<" in page
     assert len(re.findall(r'data-who="[^"]+" aria-pressed', page)) < 3 * 200
@@ -200,3 +208,12 @@ def test_a_members_newest_five_are_sent_past_the_fifty_and_a_past_doers_are_not(
         busy + old, [{"who": w, "n": 1} for w in ("", "busy", "auditor", "ended")], (), {"auditor"}
     )
     assert more == 9 and [c["who"] for c in shown] == ["", "busy", "auditor"]
+
+
+def test_the_repo_pages_doing_cuts_each_team_as_its_card_does():
+    """Two servicing teams, one busy and one quiet: the quiet team's newest rows are sent though all of them are older
+    than the busy team's fifty, as its own card sends them (§4.5a *Repo page: doing filters*: what the cards send)."""
+    busy = [{"id": "b", "name": "b", "team": "busy", "text": f"busy {n}"} for n in range(2 * DOING_SHOWN)]
+    quiet = [{"id": f"q{n}", "name": f"q{n}", "team": "quiet", "text": f"quiet {n}"} for n in range(DOING_SHOWN + 3)]
+    sent, _, more = doing_sent(busy + quiet, [], ())
+    assert sent == busy[:DOING_SHOWN] + quiet[:DOING_SHOWN] and more == DOING_SHOWN + 3

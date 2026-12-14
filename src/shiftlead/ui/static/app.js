@@ -2916,7 +2916,8 @@
     if (fyi && got.fyi_n !== null && got.fyi_n !== undefined) { fyi.textContent = m ? `· ${m}` : ""; fyi.classList.toggle("hidden", !m); }
     if (Array.isArray(got.answered_marks)) { answeredMarks = got.answered_marks; syncAnsweredMarks(); }
     // the Org rollup's *m overdue* (TD-178): `null` is not known, and the rollup keeps what it showed
-    if (typeof got.overdue_n === "number") { overdueN = got.overdue_n; if (typeof syncSummaries === "function") syncSummaries(); }
+    // — the rollup's line alone: every summary's pass is the swaps' (TD-3197)
+    if (typeof got.overdue_n === "number") { overdueN = got.overdue_n; if (typeof syncRollup === "function") syncRollup(); }
     if (got.build_chip) { drawBuildChip(got.build_chip); fitUsage(); }
     return got;
   };
@@ -2995,10 +2996,10 @@
     const v = String(iso || "");
     return Date.parse(/T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v) ? v + "Z" : v);
   }
-  function fmtShortAge(iso) {
-    const t = utcParse(iso);
+  function fmtShortAge(iso) { return shortAgeAt(utcParse(iso), Date.now()); }
+  function shortAgeAt(t, now) {
     if (isNaN(t)) return "";
-    const s = Math.floor((Date.now() - t) / 1000);
+    const s = Math.floor((now - t) / 1000);
     if (s < 60) return "0m"; if (s < 3600) return Math.floor(s / 60) + "m";
     if (s < 86400) return Math.floor(s / 3600) + "h"; return Math.floor(s / 86400) + "d";
   }
@@ -3006,12 +3007,17 @@
   // Once a minute, the shape's own grain, and at once for rows just put on the page: the age from the
   // row's timestamp and the exact time in the reader's clock as its tooltip — never `.age[data-since]`,
   // whose one-second tick would write *45s* over it. A cell that cannot be read stays empty.
+  // One pass, each row's work once (TD-3197): the stamp parsed once, one clock read and one formatter for the
+  // pass — `toLocaleString` builds a formatter per call — and a cell written only where its words changed.
+  let localStamp = null;
   function showDoingAges(root) {
+    const now = Date.now();
+    localStamp = localStamp || new Intl.DateTimeFormat(undefined, { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
     $$("[data-doing-at]", root || document).forEach((el) => {
-      const iso = el.dataset.doingAt, d = new Date(utcParse(iso));
-      if (!iso || isNaN(d)) { el.textContent = ""; return; }
-      el.textContent = fmtShortAge(iso);
-      el.title = d.toLocaleString();
+      const iso = el.dataset.doingAt, t = iso ? utcParse(iso) : NaN;
+      const age = isNaN(t) ? "" : shortAgeAt(t, now), title = isNaN(t) ? null : localStamp.format(t);
+      if (el.textContent !== age) el.textContent = age;
+      if (title !== null && el.title !== title) el.title = title;
     });
   }
   AO.showDoingAges = showDoingAges;
@@ -3990,6 +3996,13 @@
   }
   function syncSummaries() {
     AO.showDoingAges(); // the Doing rows just swapped in: their tooltips in the reader's clock (TD-232)
+    syncRollup();
+    $$(".tsum").forEach((sum) => {
+      showSummary(sum);
+      AO.restoreScrolls(sum, scrollKept[sum.dataset.team]); delete scrollKept[sum.dataset.team];
+    });
+  }
+  function syncRollup() {
     // the rollup's window picker is the same one value (§4.5a *Sessions: rollup*), and its *in the
     // Inbox* is the top bar's count
     const ro = $("#rollup .rollup");
@@ -4005,10 +4018,6 @@
       const od = $("[data-inbox-overdue]", ro);
       if (od && overdueN !== null) { od.textContent = String(overdueN); od.parentElement.classList.toggle("hidden", !overdueN); }
     }
-    $$(".tsum").forEach((sum) => {
-      showSummary(sum);
-      AO.restoreScrolls(sum, scrollKept[sum.dataset.team]); delete scrollKept[sum.dataset.team];
-    });
   }
   function showSummary(sum) {
     const st = summaryState(sum);
@@ -7608,8 +7617,9 @@
     // the facet's *closed* block carries its window (`?win=week#completed`, TD-604): the page's one picker takes it
     const carried = new URLSearchParams(location.search).get("win");
     if (["day", "week", "month"].includes(carried)) store.set("win", carried);
-    function apply() {
-      syncSummaries();
+    // `synced`: the load's `layout()` has just run the summaries' pass, which is not run twice (TD-3197)
+    function apply(synced) {
+      if (synced !== true) syncSummaries();
       applyFolds();
       // Recently completed follows the page's one window picker (§4.5 screen 11 item 3, TD-604)
       const win = store.get("win", "day");
@@ -7727,7 +7737,7 @@
       if (i) { const panel = document.getElementById(i.getAttribute("aria-controls")); if (panel) { panel.hidden = !panel.hidden; i.setAttribute("aria-expanded", panel.hidden ? "false" : "true"); } }
     });
     layout();  // the cards' order, the folds and the facets' faces, as the Org draws them
-    apply();
+    apply(true);
     showHash();
     window.addEventListener("hashchange", showHash);
     setInterval(reread, 30000);  // the Inbox's poll; the events below are the fast path
