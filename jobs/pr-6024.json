@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-job-pr-6024",
  "branch": "lift/TD-3171/live-td3168",
  "pr": 6024,
  "entered_at": "2026-12-14T15:41:55Z",
@@ -16,7 +16,7 @@
   "review:ship": 1
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
