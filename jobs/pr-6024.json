@@ -5,19 +5,26 @@
  "object": "6024",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6024",
+ "stage": "build",
+ "holder": null,
  "branch": "lift/TD-3171/live-td3168",
  "pr": 6024,
- "entered_at": "2026-12-14T15:28:12Z",
+ "entered_at": "2026-12-14T15:30:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5da8addd0cc9df6a6d884acf83ec1624be1b9adb",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "5da8addd0cc9df6a6d884acf83ec1624be1b9adb",
    "at": "2026-12-14T15:28:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5da8addd0. The lift itself is correct: #5998 (TD-3168) added the Event (live-td3168) line, it is an ancestor of the checked commit 60dda11e2 and of live dae24b7, and the check's text is present at 60dda11e2. But the branch conflicts with main (GitHub: CONFLICTING) since #6023 lifted live-td3169 in docs/ledger/TD-3171.md. Rebase on main and resolve so that the whole Blocked by line is gone (both events are lifted) and both 2026-12-14 Log lines, td3169 and td3168, are kept. Taking either side of the Blocked by conflict as it stands would leave the entry blocked on an event already lifted, which never re-arms.",
+   "by": "ao-shiftlead-review-job-pr-6024",
+   "to": "build",
+   "head": "5da8addd0cc9df6a6d884acf83ec1624be1b9adb",
+   "at": "2026-12-14T15:30:21Z"
   }
  ],
  "closed_at": null
