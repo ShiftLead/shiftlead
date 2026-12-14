@@ -2,22 +2,29 @@
  "id": "TD-3223",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3223",
+ "stage": "design",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
- "entered_at": "2026-12-14T21:47:52Z",
+ "entered_at": "2026-12-14T21:50:16Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "c3cfa844c87fab59a0504db54d3898a8c74ff2b2",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:47:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6063 at c3cfa844c: changes wanted. The shape (thirty cards, a stub for each of the rest, whole counts) holds, but the holds-still comparison and the re-read rule across the thirty are incomplete, and would tell the false news the design says they will not. All in docs/design/4.5-ui.md, screen 12 Up next, Only what is shown; TD-3246 builds \"as written\", so each needs words there. 1 (blocking). A drawn card the reading has only as a stub: its items, rows and header are not covered. The text says only that the card counts as moved. The standing rule (The page holds still, Values are patched in place) marks an item or row the reading no longer holds in its block \"gone \u2014 refresh\" with its controls hidden, and a stub holds no blocks and no rows (AO.qDiff, static/app.js, marks every unit of such a card gone). One card arriving above the thirtieth would leave card thirty's controls dead. Say what such a card draws: kept as drawn, nothing marked gone or done (save perhaps a Decide/Do item whose key the stub no longer names), and whether its values freeze. 2 (blocking). A page sent whole for a reason other than \"the rest has been read\" does not carry open=up_next. Case a: load /queue?team=x (sent whole), then press All. reread() sends location.search (no pick now), so the reading is thirty and stubs while every card is drawn: hundreds of \"cards moved\" (and, with 1, gone rows), and Refresh folds the list back to thirty. Case b: Up next goes from 35 to 36 cards, and the five or six cards past thirty count as moved although none moved; the text says such a card \"has moved past the thirty\". Rule it: for instance a page that has once drawn Up next whole keeps asking with open=up_next until it is loaded again. Say too that a re-read sent without open=up_next that lands after the rest was read is dropped, as a re-read sent before a rank move is. 3 (blocking). A card moving up from a stub into the thirty with an ask already open counts as a new ask. The new text says it \"counts in n cards moved, never in n new\", but the standing order counts asks first, and an ask is \"a Decide or Do item not drawn in the block the reading holds it in\" (AO.qDiff: no drawn units, so every item counts). The key rule given covers only stubs in the reading. Say that an item key the drawn copy's stub names is not new. 4 (non-blocking). \"What reads the rest first\" leaves out a card's holds / releases link (a.holdsref with data-repo-href). app.js sends it to the Repo page when its target is not drawn (`if (!at || at.closest(\".qoff\"))`), so a link to a card past the thirty would leave the Queue, where today it scrolls to the card. Add it to the list. 5 (non-blocking). \"the head's restore of remembered picks on a bare /queue, which the page's data-qpend hide already covers\" is not borne out. apply() deletes data-qpend on its first run unless a wider window is loading (and the head drops it after 3 s), so the narrowed thirty show before the rest lands. Either say the hide is held until the rest is drawn (and for how long), or say the list fills in after.",
+   "by": "ao-shiftlead-first-read-td-3223",
+   "to": "design",
+   "head": "c3cfa844c87fab59a0504db54d3898a8c74ff2b2",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:48:14Z",
+    "ended": "2026-12-14T21:50:16Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 854610,
+      "cache_write": 146211,
+      "input": 18,
+      "output": 11656,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8724
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:50:16Z"
   }
  ],
  "intent": null,
