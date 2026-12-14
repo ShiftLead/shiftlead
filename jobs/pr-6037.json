@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6037",
+ "holder": null,
  "branch": "lift/TD-3153/until-2026-12-14",
  "pr": 6037,
- "entered_at": "2026-12-14T15:52:06Z",
+ "entered_at": "2026-12-14T15:53:21Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "e70b406fbff91ba2b719da116f57c679427ddca3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e70b406fbff91ba2b719da116f57c679427ddca3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "e70b406fbff91ba2b719da116f57c679427ddca3",
    "at": "2026-12-14T15:52:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at e70b406f: one file, docs/ledger/TD-3153.md. The lift removes the entry's only gate, until 2026-12-14, and adds the Log line ledger.py lift writes (by kmaster; date reached), the same shape as merged lifts (#5923). Check re-run: the UTC day is 2026-12-14, so the gate reads as lifted (design 4.4, cadence 2.14). Main's copy is unchanged since the base, precheck is green, no behaviour, control, UI or held path is touched.",
+   "by": "ao-shiftlead-protected-read-job-pr-6037",
+   "to": "merge",
+   "head": "e70b406fbff91ba2b719da116f57c679427ddca3",
+   "at": "2026-12-14T15:53:21Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "e70b406fbff91ba2b719da116f57c679427ddca3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
