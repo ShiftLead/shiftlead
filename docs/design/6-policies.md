@@ -3667,8 +3667,14 @@ teams:
     gate's pass, the projection notes, `_profile_over` (every restart, fill and wake that asks whether a
     profile is over its line) and the usage-only check ask; the spend readers of amounts (the metered
     reading's `pct` and the spend mark); and the `gate` RPC, whose reply is **`{accounts: {<key>:
-    {profiles, billing, reserves | amounts, windows, nodes}}}`** (`nodes`, where nodes have reported under the key, their
-    names), an account for each key under `usage_gate:`,
+    {profiles, billing, reserves | amounts, windows, nodes, on}}}`** (`nodes`, where nodes have reported under the key, their
+    names; `on`, on a switched host, `{logins, nodes, unsaid}`: the home's `logins.yml` logins whose account is the key;
+    each node of `hosts.yml` still on it as `{node, logins}`, by its held report's `held` (the logins named) or, with
+    no report held, by a use of the key; and the nodes that could say and have not — which the Tools page's *Kept
+    reserves* reads, §4.2b, TD-3208. A use is the spend ledger's `hosts` for the key, `_spend_named`, or a node's
+    usage call naming the key, which the host agent keeps for its run as `(host, key)` pairs beside
+    `_usage_remote_keys`, never forgetting one when the sessions under it end, as that map does), an account for
+    each key under `usage_gate:`,
     each account the adapters' profiles name and each a node has reported under, by a session's usage or spend
     call or in the report of its logins the home holds (§4.2b *A node's logins*) — one with no reading
     yet carries `windows: []`, so its card can take a first reserve, and an orphan key no profile names
