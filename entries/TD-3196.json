@@ -2,22 +2,29 @@
  "id": "TD-3196",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3196",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3196",
  "pr": 6052,
- "entered_at": "2026-12-14T15:48:59Z",
+ "entered_at": "2026-12-14T15:52:52Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6766cd6b65f9b3507814403f9c95264986f4b276",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T15:48:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Reviewed head 6766cd6b6. The 59 tests in the four touched test files pass, but none covers these; 1-3 reproduced in Chromium with the head's app.js on stub pages. Line numbers are src/shiftlead/ui/static/app.js. BLOCKING 1. A redraw saves a half-typed value. old.replaceWith(neu) (l.6621) removes the focused dirty input, Chromium fires its change event while it is still connected, and the old autosave handler runs. Team page: toggle Holds new work, start typing 15 in Reserve priority before the page read lands: the home is sent {reserve:'1'} and the field ends showing 5. Tools keep-back fields have the same change handler, so a partial reserve is written. A value the redraw restores programmatically then fires no change on leaving the field, so it can also show unsaved. Fix: the swap must not fire the old handlers (and a kept uncommitted value must still save); test it with a focused, half-typed autosave field. 2. Typing in the saved card during the read is overwritten. done is the whole card (redrawn: drawAgain(f, f), l.11390), so every other field of the team page's card takes the server's value. The old code did not reload while a field was focused, and the comment at l.11374 (a redraw never takes a field being typed in) still says so. Design rule 3 keeps every field outside what the save WROTE. 3. drawKey (l.6585) is not unique, and keyed() hands a duplicate key to the first element. (a) Weights rows have no id or data key: with an unsaved 99 typed in row 2's input price, saving the Teams card (or a Push press, or Clear stop time) puts 99 in row 1 and reverts row 2; Save then writes the wrong model's price. (b) A repo row's Promote auto, Pull and Sync boxes have no name and share one key: switch Pull off, then save the Teams card, and Promote auto is drawn OFF although it is on. Rows added with + model or removed with x are also lost by another card's redraw, which a Push press used to avoid by not reloading. NOT BLOCKING 4. A refused autosave value now rides along on every later save: type abc in Reserve priority, then toggle Holds new work: the post carries reserve:'abc' again and is refused, so the toggle is shown on but not saved. The removed reload existed for this; leave a refused field out of the next body until it is edited. 5. docs/ledger/TD-3222.md's Fix (and the archive log line of TD-3196) say AO.redraw, which is the row press's function; the draw is AO.drawAgain. A builder following the Fix would call the wrong one.",
+   "by": "ao-shiftlead-review-td-3196",
+   "to": "build",
+   "head": "6766cd6b65f9b3507814403f9c95264986f4b276",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3196",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T15:49:35Z",
+    "ended": "2026-12-14T15:52:52Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1401529,
+      "cache_write": 129756,
+      "input": 28,
+      "output": 16663,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.966
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T15:52:52Z"
   }
  ],
  "intent": null,
