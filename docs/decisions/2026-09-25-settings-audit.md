@@ -214,10 +214,10 @@ items stay: the page is still the one place for what it sets. Its verdicts, item
 | You | Telegram, Push, *this browser* | **keep** | One place each |
 | Read from files | Hosts and **suites at once** | **keep** | The one sight of `hosts.yml`; `scale.suites` set here alone |
 | Read from files | Profiles | **remove with TD-2056** | `profiles.yml` is gone on a switched host; the section is drawn only before the switch |
-| Read from files | Org | **rewrite** (TD-3215) | Past the cut-over it draws only `org.yml`'s teams, so it is an empty heading; it draws every key the file holds: the projects, the `roles:` overlay, `place:` and the director with each key it sets |
+| Read from files | Org | **rewrite** (TD-3215) | Past the cut-over it draws only `org.yml`'s teams, so it is an empty heading; it draws every key the file holds: the projects with their titles, the `roles:` overlay, `place:` and the director with each key it sets |
 | Read from files | the settings file, malformed `permissions:` notes | **keep** | The one place a malformed rule is said |
 | Elsewhere | *Flow on Settings →* on a group head, *today's flow pick is on Settings* on a team page | **remove with TD-2056** | Both link to a team card Settings no longer draws; both sit in first-shape branches |
 
 What the design changes: §4.5 screen 8 lists the page as screen 16 draws it, Usage drawn only before the switch;
 §4.2b gains *Kept reserves*; §4.5a gains *Tools page: Kept reserves* and the attachment bound, and its Usage, Save
-and read-only rows say what is drawn when. The first-shape items go with TD-2056, which carries the list.
+and read-only rows say what is drawn when; the top bar's gear hover, which names reserves among the settings moved here, is reworded with TD-3214. The first-shape items go with TD-2056, which carries the list.
