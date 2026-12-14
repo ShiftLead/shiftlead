@@ -2,17 +2,17 @@
  "id": "TD-3223",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3223",
+ "stage": "design",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
- "entered_at": "2026-12-14T22:01:58Z",
+ "entered_at": "2026-12-14T22:05:38Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c3cfa844c87fab59a0504db54d3898a8c74ff2b2",
+   "head": "09edaa82dd44dda87350b4846b02f20b60003c16",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T22:01:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6063 at 09edaa82: changes wanted. The five findings of the first read are answered. One hole is left in the rest read itself, and three smaller ones. All are in docs/design/4.5-ui.md, screen 12 Up next, Only what is shown; TD-3246 builds \"as written\". 1 (blocking). The rest read says nothing about a stubbed card that changed group or left between the load and the read. \"Its cards that the drawn copy's stubs name and that are not drawn yet are drawn below the thirtieth, in that reading's order, and the line goes.\" A stub whose card the reading now has In progress or Waiting is, by those words, drawn under Up next. Read as \"Up next's cards only\", it is drawn nowhere and the text does not say whether its stub stays: dropped, the heading's count falls with nothing drawn and the next comparison counts it \"new\" (in neither cards nor stubs of the drawn copy), though it did not arrive. A #TD-n address, Enter in the find box, a holds link or a pick aimed at that card \"acts once the rest is drawn\" and has nothing to act on. This is the ordinary case on a page left open a while, since claims and PRs move cards out of Up next all day. Say where such a card is drawn or how its stub is kept and counted until Refresh, and what an anchor or find aimed at it does; likewise one that has completed. 2 (non-blocking). A failed rest read is ruled only for the line's press. Say what a pick, a find, an anchor, a holds link, the restore (data-qpend) and a move past the thirtieth do when it fails. It matters for picks: the URL already carries the pick, so the next 30 s re-read is sent whole (\"a request carries a pick\") and is compared with a stubbed drawn copy, against \"Both copies of a stubbed page are stubbed alike\"; no rule covers that pair, and the stubbed cards the pick passes would read as moved up into the thirty. 3 (non-blocking). A back-forward return that reloads the page (from a message page or a holder, not from the back-forward cache) is served stubbed again, though the page had read the rest. The standing rule says such a return draws whole with \"scroll kept\" (The page holds still, These draw whole). A person who opened an item on card 200 and presses Back lands at the foot of thirty cards. Only the card page's stored place is in the list of what reads the rest. 4 (non-blocking). Stubs name a card's id and open members only, so /queue#TD-n for an archived row of a card past the thirty no longer reaches the card: today the row is found on it and its \"\u2713 n done\" fold opened. It now goes the archive road (the completed line, or the Repo page note). Name such rows in the stub, or say this is accepted.",
+   "by": "ao-shiftlead-first-read-td-3223",
+   "to": "design",
+   "head": "09edaa82dd44dda87350b4846b02f20b60003c16",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T22:02:58Z",
+    "ended": "2026-12-14T22:05:38Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 650247,
+      "cache_write": 126529,
+      "input": 16,
+      "output": 11226,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7484
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 14586,
+      "cache_read": 1187881,
+      "cache_write": 151327,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9888
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T22:05:38Z"
   }
  ],
  "intent": null,
