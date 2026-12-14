@@ -225,6 +225,9 @@ reach:                                        # §4.5b *The setting*: the person
   repos are not registered anywhere: New session takes a path, and the host agent remembers recent
   ones per host in `~/.shiftlead/recent_dirs`, and the login the person last started a session on, per tool, in
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
+- The person's saved prompts: `~/.shiftlead/prompts/*.md` on the home, one prompt a file, written in the person's
+  editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247). Nothing else writes there but **+ New**'s
+  empty file. Not in the home's tracked work tree: a person who wants the folder's history keeps it in git themselves.
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
   `agentorc`, is read by nothing; `ao org check` names a registered checkout that holds only it (TD-553):
 
@@ -242,9 +245,7 @@ roles:                                # §4.8 presets; every key optional, built
   hunter: {brief: docs/briefs/hunter.md, icon: search}   # icon: §4.8, one name from the fixed set
   manager: {brief: docs/briefs/manager.md, grants: [control]}
   techlead: {primer: docs/briefs/techlead-context.md}   # §4.9d: the built-in tech lead's first read (TD-2522's build)
-  plain: {prompts: [{label: review PR, text: "Review the PR I name next as the cadence says, then report."},
-                    {label: sweep, text: /stranded-work},
-                    {label: waiting on me, text: "What is waiting on me across this repo's board and my inbox?"}]}   # prompts: §4.8, the chips beside Send (TD-161)
+  # no prompts: here — a role carries none (§4.8); saved prompts are files in ~/.shiftlead/prompts/ (§4.5, TD-3247)
 controllers: [manager-ao-1]           # §4.8: who may act on a session started here (a preset may
                                       # override it with its own `controllers:`); omitted = nobody
 # ledger:                             # unset: docs/ledger where that is a directory, else docs/technical_debt.md (§4.4 *Either layout*) — what a TD-NNN reference resolves to: a ledger in ledgerboard format (*The seams*)
