@@ -225,7 +225,7 @@ reach:                                        # §4.5b *The setting*: the person
   repos are not registered anywhere: New session takes a path, and the host agent remembers recent
   ones per host in `~/.shiftlead/recent_dirs`, and the login the person last started a session on, per tool, in
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
-- The person's saved prompts: `~/.shiftlead/prompts/*.md` on the home, one prompt a file, written in the person's
+- The person's saved prompts: `~/.shiftlead/prompts/*.md` on the home (`$SHIFTLEAD_HOME/prompts/`), one prompt a file, written in the person's
   editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247). Nothing else writes there but **+ New**'s
   empty file. Not in the home's tracked work tree: a person who wants the folder's history keeps it in git themselves.
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
