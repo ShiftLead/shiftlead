@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-5964",
+ "holder": null,
  "branch": "td3173-docs-audit",
  "pr": 5964,
- "entered_at": "2026-12-14T14:12:02Z",
+ "entered_at": "2026-12-14T14:14:15Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "86893babe37d04f7c874fc4f913acfe786c22b7e",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "86893babe37d04f7c874fc4f913acfe786c22b7e",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "86893babe37d04f7c874fc4f913acfe786c22b7e",
    "at": "2026-12-14T14:12:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 86893babe37d04f7c874fc4f913acfe786c22b7e: three new ledger entries, no held path or code touched. Checked against the code and design at that head: orphan_then is at ui/inbox.py:2544-2570 and has no first-shape guard, nor has its caller (ui/app.py:2191); _question_end returns when the first shape is off; \u00a74.9e lists rule 8 among the rules that act on nothing; \u00a74.5a line 290 states the three team tails without that limit. Every line TD-3174 and TD-3175 name carries a first-shape \u00a74.9c item or rule citation, and a search of src finds no other (briefs.py:145 and flow3.py cite the flow checks' own rules, which the Done when leaves). \u00a74.9c has *What this replaces* and *A claim's chip is its stage*; #5927, #5929 and #5963 are merged as described; the ids are absent from main; precheck green on this head.",
+   "by": "ao-shiftlead-protected-read-job-pr-5964",
+   "to": "merge",
+   "head": "86893babe37d04f7c874fc4f913acfe786c22b7e",
+   "at": "2026-12-14T14:14:15Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "86893babe37d04f7c874fc4f913acfe786c22b7e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
