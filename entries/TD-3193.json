@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-build-td-3193",
  "branch": "build-td-3193",
  "pr": 6059,
  "entered_at": "2026-12-14T20:59:37Z",
@@ -12,7 +12,7 @@
   "review:changes-wanted": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -108,7 +108,19 @@
  "intent": null,
  "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-build-td-3193": {},
+  "ao-shiftlead-build-td-3193": {
+   "claude-opus-5-5": {
+    "input": 302,
+    "output": 96403,
+    "cache_read": 30930885,
+    "cache_write": 499516,
+    "turns": 147,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 12.1116
+    }
+   }
+  },
   "ao-shiftlead-review-td-3193": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
