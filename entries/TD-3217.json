@@ -2,22 +2,29 @@
  "id": "TD-3217",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3217",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3217",
  "pr": 6061,
- "entered_at": "2026-12-14T21:15:12Z",
+ "entered_at": "2026-12-14T21:23:31Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8d9e4971460bd72bb0ade487331b84b9519092e7",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:15:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8d9e4971460bd72bb0ade487331b84b9519092e7. Changes wanted: 3 blocking, 1 not. tests/test_ui_rows, test_smoke, test_queue and test_rank pass (122); the first two faults only show against a real host agent, which the tests' fake home stands in for. Measured on look_home scratch homes at the head and at the merge base. 1. BLOCKING. Every page read is treated as a press. agent_serve.py attaches `counts` to every method not in identity.READS, and `settings`, `host` and `inbox` (which the UI calls on ordinary GETs) are not in it. So LocalClient fills counts_box on plain reads, and app.py's middleware then calls rows.stir() and sets the `rows_at` cookie. Seen: GET /settings, /queue, /queue?part=1, /inbox, /api/person/inbox and / each answer with Set-Cookie rows_at (the base sets none), and 10 GET /settings added 7 `rows` build lines. This breaks \u00a74.5 rule 1 / \u00a74.4 (a build when what it reads moves, never by a request), and every later read waits on whatever the last GET saw. Fix: count only calls that write (an explicit set, or add the UI's reads to the excluded ones), and test it with a reply shaped as the real host's. 2. BLOCKING. A re-read after an Inbox press now takes about 1.7 s. A dismiss moves the inbox rev at once, but the Queue reading is derived again only at the next tick (2 s). made_from takes the lower rev, so the re-read that sends the press's rev waits for the tick, up to the 2 s bound. Five runs of note, dismiss, GET /api/person/inbox: re-read 949, 1729, 1739, 1746, 1729 ms at the head; 61 to 69 ms at the base. Every Inbox press (dismiss, reply, snooze) pays it, against TD-3190's press within a second, and a tick slower than 2 s times the wait out. Fix: derive the Queue in the press's own call when the inbox moves (as _applying_push does for marks), or do not hold a read on the Queue's inbox rev for rows that read the inbox live. 3. BLOCKING. The Inbox before the first build still draws a list's empty state. With the build held at a gate and a real browser on /inbox, the loading note draws and, under it, \"Nothing is waiting on you.\" and \"Nothing is steering.\" are visible (app.js unhides .note.empty when a section has no row). The design text in this PR says \"still loading, never a list's empty state\", and so does Done when. test_a_page_before_the_first_build_reads_as_still_loading checks only that the note is there. The UI check's screenshots are crops of the note alone, placed by script, so they do not show it. Fix: keep the empty lines hidden while data-rows-loading stands, test it, and retake the Inbox shot of the whole section. 4. Not blocking. \"A build of one moved repo derives that repo alone\" holds only for board rows, and rarely on a live org. The ledger's rows and the cards' mail are derived over every repo on every build (the ledger is the 210 ms part), and the kept board rows' key `beside` includes every session's state (app.py board_all), so one session going working to idle derives every repo again. Either narrow the key and keep the ledger rows per repo, or say so in the design and file the rest.",
+   "by": "ao-shiftlead-review-td-3217",
+   "to": "build",
+   "head": "8d9e4971460bd72bb0ade487331b84b9519092e7",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3217",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:18:05Z",
+    "ended": "2026-12-14T21:23:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3530966,
+      "cache_write": 146162,
+      "input": 54,
+      "output": 16182,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4528
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:23:31Z"
   }
  ],
  "intent": null,
