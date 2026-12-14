@@ -2387,7 +2387,7 @@ def create_app() -> FastAPI:
         the agent's `settings` read at most once in `DEFS_TTL` seconds, before a page is drawn — the
         editor button every card and Focus header draws comes from it. A failed read keeps the last.
         Each request gets its own `repos` memo here (TD-739). The rows' keeper runs from the first request on
-        (TD-3192), and a press that wrote what a row draws asks it for a build the next read waits for."""
+        (TD-3192), and a press on a row's paths, however it ended, asks it for a build the next read waits for."""
         _REPOS_MEMO.set({})
         rd.rows.start()
         now = time.monotonic()
@@ -2397,10 +2397,11 @@ def create_app() -> FastAPI:
                 uiconf.set_read(await call("settings"))
             except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
                 log.debug("the settings read failed; the last person: stands", exc_info=True)
-        response = await call_next(request)
-        if a_press(request.method, request.url.path, response.status_code):
-            rd.rows.pressed()
-        return response
+        try:
+            return await call_next(request)
+        finally:  # done, refused or failed: each end of a press moves what a row draws (TD-3192)
+            if a_press(request.method, request.url.path):
+                rd.rows.pressed()
 
     # this UI's own standing with the host agent (§4.8a *The UI must not run under a pane*, TD-2456)
     who_last = {"note": ""}
@@ -2453,7 +2454,7 @@ def create_app() -> FastAPI:
         steps, t0 = timing.begin(), time.perf_counter()
         response = await call_next(request)
         response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
-        if rd.rows.took_ms is not None:  # the kept rows' last build, which the smoke tells (TD-3192)
+        if rd.rows.took_ms is not None:  # the kept rows' last build, for a reader (TD-3192; told by TD-3217)
             response.headers["X-Rows-Build"] = f"{rd.rows.took_ms:.1f}"
         return response
 

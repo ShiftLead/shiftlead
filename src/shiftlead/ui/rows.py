@@ -14,16 +14,19 @@ for what falls due. One build runs at a time and at most one waits, whatever the
 host agent down — keeps the rows last built, and is tried again after `RETRY`.
 
 **What a request waits for.** A request before the first build waits for it, `WAIT` seconds at most. A request
-after a press this process answered waits, `WAIT` seconds at most, for a build begun after that press ended, so a
-re-read after a press never draws its row back (§4.5 *Responsiveness* rule 1). Past the wait it reads what is kept.
+after a press this process answered — refused or failed as well as done, since a press's `applying` mark is drawn
+while it runs and cleared when it ends whatever its end — waits, `WAIT` seconds at most, for a build begun after that
+press ended, so a re-read after a press never draws its row back (§4.5 *Responsiveness* rule 1). A build that failed
+after what a read waits for was asked answers it at once: while the host agent cannot be read, no read waits. Past
+the wait it reads what is kept.
 
 **`rev`** moves when a build's rows differ from the last kept, or when a `queue` event came since the last build (a
 Queue card's reading is read with the rows, so a page's re-read on `rows` stands for both); every page's stream is
 sent `{event: "rows", rev}` when it moves, as `counts` is, and a page re-reads its `part=1` on it.
 
 **Its time** is kept as a page's steps are (`timing.RECENT["rows"]`, the last `timing.KEPT` builds) and each page
-that reads it answers `X-Rows-Build` with the last build's milliseconds, which the smoke tells against
-`BUILD_BUDGET_MS`."""
+that reads it answers `X-Rows-Build` with the last build's milliseconds, for a reader; nothing tells it against
+§4.5's 200 ms yet (TD-3217, by TD-3191's file and the smoke's note)."""
 
 from __future__ import annotations
 
@@ -48,7 +51,6 @@ TICK = 60.0  # the minute's build, for what falls due
 RETRY = 5.0  # a failed build, or a lost subscription, is tried again after this
 WAIT = 2.0  # the most a request waits for a first build, or for a build begun after a press
 SEND_WAIT = 2.0  # one page's socket that takes longer than this to take a push is skipped, not waited on
-BUILD_BUDGET_MS = 200.0  # what the smoke tells a build's kept time against (§4.5 *Responsiveness*)
 
 Build = Callable[[], Awaitable[dict[str, Any]]]
 
@@ -60,10 +62,11 @@ def _shape(s: dict[str, Any]) -> tuple[Any, ...]:
     return tuple(json.dumps(s.get(k), sort_keys=True, default=str) for k in SHAPE_KEYS + LIGHT_KEYS)
 
 
-def a_press(method: str, path: str, status: int) -> bool:
-    """Whether a request this process answered was a press whose write a page's rows can draw: a write that
-    succeeded on one of `PRESS_PATHS`."""
-    return method not in ("GET", "HEAD", "OPTIONS") and status < 400 and path.startswith(PRESS_PATHS)
+def a_press(method: str, path: str) -> bool:
+    """Whether a request this process answered was a press whose write a page's rows can draw: a write on one of
+    `PRESS_PATHS`, whatever its status or end — a refused or failed press clears the `applying` mark a build during
+    it kept, and the re-read that puts its row back must not draw that mark (§4.4 *A press is drawn as it lands*)."""
+    return method not in ("GET", "HEAD", "OPTIONS") and path.startswith(PRESS_PATHS)
 
 
 class RowsKeeper:
@@ -93,8 +96,8 @@ class RowsKeeper:
         self._built_for = 0  # the presses the kept reading was built after
         self._queue_moved = False  # a `queue` event since the last build: the next one moves `rev`
         self._due: float | None = None  # when the next build is due (monotonic), None for none asked
-        self._tries = 0  # builds begun and ended, kept or failed
-        self._failed = False  # whether the last of them failed
+        self._failed = False  # whether the last build to end failed
+        self._tried_for = 0  # the presses that last build began after
         self._wake = asyncio.Event()
         self._built = asyncio.Event()  # set, and replaced, at each build's end
         self._task: asyncio.Task[None] | None = None
@@ -122,14 +125,15 @@ class RowsKeeper:
 
     async def get(self, wait: float = WAIT) -> dict[str, Any] | None:
         """The kept reading, a copy of its own; None before a first build that has not come within `wait`. After a
-        press this process answered, waits — `wait` at most — for a build begun after it. A build that fails
-        meanwhile ends the wait: the host agent cannot be read, and the rows last built, or none, are the answer."""
+        press this process answered, waits — `wait` at most — for a build begun after it. A build begun after that
+        which failed — before the read or during it — ends the wait at once: the host agent cannot be read, and the
+        rows last built, or none, are the answer."""
         if not KEEP:
             return None
         self.start()
-        need, tries, deadline = self._asked, self._tries, time.monotonic() + wait
+        need, deadline = self._asked, time.monotonic() + wait
         while self._blob is None or self._built_for < need:
-            if self._tries > tries and self._failed:
+            if self._failed and self._tried_for >= need:
                 break
             left = deadline - time.monotonic()
             if left <= 0:
@@ -167,14 +171,14 @@ class RowsKeeper:
             raise
         except Exception:  # noqa: BLE001 — the host agent down: the rows last built stand
             self._queue_moved = self._queue_moved or queue_moved
-            self._ended(failed=True)
+            self._ended(failed=True, asked=asked)
             return False
         took = (time.perf_counter() - t0) * 1000
         self.took_ms, self.builds = took, self.builds + 1
         timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": round(took, 1)})
         moved = got != self._kept or queue_moved
         self._kept, self._blob, self._built_for = got, pickle.dumps(got), asked
-        self._ended(failed=False)
+        self._ended(failed=False, asked=asked)
         if moved:
             self.rev += 1
             if self._moved is not None:
@@ -182,8 +186,8 @@ class RowsKeeper:
             await self._push({"event": "rows", "rev": self.rev})
         return True
 
-    def _ended(self, failed: bool) -> None:
-        self._tries, self._failed = self._tries + 1, failed
+    def _ended(self, failed: bool, asked: int) -> None:
+        self._failed, self._tried_for = failed, asked
         built, self._built = self._built, asyncio.Event()
         built.set()
 

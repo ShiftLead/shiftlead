@@ -176,12 +176,84 @@ def test_a_moved_rev_is_pushed_on_the_streams_and_a_same_build_moves_nothing():
     asyncio.run(run())
 
 
-def test_only_a_write_that_succeeded_on_a_press_path_is_a_press():
-    assert rows.a_press("POST", "/api/person/board_decide", 200)
-    assert rows.a_press("POST", "/api/rank/move", 200)
-    assert not rows.a_press("POST", "/api/person/board_decide", 409)
-    assert not rows.a_press("GET", "/api/person/inbox", 200)
-    assert not rows.a_press("POST", "/api/settings/you", 200)
+def test_a_write_on_a_press_path_is_a_press_whatever_its_end():
+    assert rows.a_press("POST", "/api/person/board_decide")
+    assert rows.a_press("POST", "/api/rank/move")
+    assert not rows.a_press("GET", "/api/person/inbox")
+    assert not rows.a_press("POST", "/api/settings/you")
+
+
+def test_a_refused_press_never_leaves_its_row_applying():
+    """§4.4 *A press is drawn as it lands*: a failure never leaves a row applying. A build during the press keeps
+    its `applying` mark; the press is refused, the mark cleared; the re-read that puts the row back waits for a
+    build begun after the refusal, never answering the mark kept during it."""
+
+    async def run():
+        state = {"mark": None}
+
+        async def build():
+            return {"board": ([{"id": "r", "applying": state["mark"]}], ""), "ledger": {"n": 0, "groups": []}}
+
+        keeper = rows.RowsKeeper(build, client=_never)
+        await keeper.get()
+        state["mark"] = "deciding"  # the press's mark, set before its write-back
+        assert await keeper.build_once()  # a build during the press keeps it
+        state["mark"] = None  # refused: the mark cleared
+        if rows.a_press("POST", "/api/person/board_decide"):  # as the UI's middleware does, at a 409
+            keeper.pressed()
+        got = await asyncio.wait_for(keeper.get(), 1.5)
+        assert got["board"][0][0]["applying"] is None
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_a_refused_press_through_the_ui_asks_for_a_build(tmp_path, monkeypatch):
+    ui = _app(monkeypatch, tmp_path, [])
+    made: list[rows.RowsKeeper] = []
+
+    class Seen(rows.RowsKeeper):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            made.append(self)
+
+    monkeypatch.setattr(ui, "RowsKeeper", Seen)
+    with TestClient(ui.create_app(), raise_server_exceptions=False) as c:
+        c.get("/settings")
+        before = made[0]._asked
+        r = c.post("/api/person/no-such-action", json={})
+        assert r.status_code >= 400
+        assert made[0]._asked == before + 1
+
+
+def test_while_builds_fail_a_read_waits_for_none():
+    """A build that failed after what a read waits for was asked answers the read at once, before a first build
+    and after a press alike; a press after the failure still waits for its own build's end."""
+
+    async def run():
+        up = {"on": False}
+
+        async def build():
+            if not up["on"]:
+                raise ConnectionError("the host agent is down")
+            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}}
+
+        keeper = rows.RowsKeeper(build, client=_never)
+        assert await asyncio.wait_for(keeper.get(), 1.5) is None  # the first build failed
+        t0 = asyncio.get_running_loop().time()
+        for _ in range(2):
+            assert await keeper.get() is None
+        keeper.pressed()
+        assert await asyncio.wait_for(keeper.get(), 1.5) is None  # the press's own build failed: no full wait
+        assert await keeper.get() is None
+        assert asyncio.get_running_loop().time() - t0 < 1.0  # none of the four waited the two seconds
+        up["on"] = True
+        keeper.pressed()
+        got = await asyncio.wait_for(keeper.get(), 1.5)  # the press after the failure waits for its own build
+        assert got["board"][0][0]["id"] == "x"
+        await keeper.stop()
+
+    asyncio.run(run())
 
 
 class _never:
