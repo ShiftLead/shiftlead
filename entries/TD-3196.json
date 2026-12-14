@@ -2,17 +2,17 @@
  "id": "TD-3196",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3196",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3196",
  "pr": 6052,
- "entered_at": "2026-12-14T21:01:34Z",
+ "entered_at": "2026-12-14T21:07:19Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f7a8792f03f7adce74de44e712374e0d436b6a26",
+   "head": "603eaca985247469abaa476d6a7ae22bc28be7e3",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:01:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 603eaca98. Changes wanted: the in-place draw drops state a page load used to restore, or leaves it half restored. 1-4 reproduced in Chromium with the head's app.js and team.js on a stub page (one other card's save, then `AO.drawAgain`); 5-6 are from the code. Blocking: 1. Settings: every open *i* panel closes on a save. The server draws `.helppanel` hidden, and `AO.applyHelpMarks()` runs only at top level in app.js, not in `AO.drawInits` or `drawSwap`. The reload used to reopen them (the browser remembers them as open), so this is a regression from a weights, team or Push save. Fix: apply the marks to the new region after the swap, and test it. 2. Team page: **+ New team** left open survives the redraw with an empty **Host** select (team.js fills it only on the open press and on a repo change), so **Make the team** fails the browser's `required` check. With one repo there is no repo change to make; only Cancel and reopen cures it. The repo warnings and the `Team = ...` line are not redrawn either. 3. Team page: pick another flow (the switch preview shows), then change a **When it runs** row. `#teamflow` is outside what that save wrote, so the pick is put back as typed, while `#teamswitch` comes back empty and hidden with no `change` fired. The page then shows a flow the team does not run, with no preview, no **Switch now** and no **Keep**; picking the same option again does nothing. Fix: either put the pick back to the running flow, or redraw its preview. Non-blocking: 4. Settings, You card: with **open in = template** picked and not saved, a weights or Push save keeps the pick but hides `#settemplate` (its show/hide is bound to `change`; the swap dispatches only `input`), so the typed URL fields vanish. `folder_first` / `wait.disabled` is bound the same way. 5. A refusal that lands after another save's swap is written into the detached old page: Tools `say` closes over the old `page` (for example **Check again**, about 2.5 s, failing after a keep-back save), team.js `said` likewise, and a team row's `say(f, ...)` when the other row's save and read finish first. Nothing is shown. 6. `.setchips` sits inside `.page`, and `AO.railFade($(\".setchips\"))` runs only at load, so on a phone or the middle width the section chips lose their fade edges after a save.",
+   "by": "ao-shiftlead-review-td-3196",
+   "to": "build",
+   "head": "603eaca985247469abaa476d6a7ae22bc28be7e3",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3196",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:01:59Z",
+    "ended": "2026-12-14T21:07:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 4364037,
+      "cache_write": 205602,
+      "input": 54,
+      "output": 20002,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8953
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 76,
+      "output": 42559,
+      "cache_read": 4551546,
+      "cache_write": 284211,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4729
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:07:19Z"
   }
  ],
  "intent": null,
