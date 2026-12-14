@@ -3780,7 +3780,10 @@ teams:
   (a)), and row 5's rule stands, **one text, the first that applies**: a pending permission or
   question, a `limited` reset or a `stalled?` note wins the slot, since each needs a person and the
   pause does not, and the mark is drawn once that clears; the Focus header shows the mark whatever
-  the slot shows. A mark, not a state — the session still reads `idle`. **Resume** is the record's
+  the slot shows. A mark, not a state — the session still reads `idle` in every payload, and its pill is drawn
+***limited · 70%***, the line after the word, so a paused session reads as one a limit holds, whichever limit (§4.2
+*Limited by your line*, TD-3207); its team's header says the gate holds it (§4.5a *team card: limited mark*), and a
+Queue row it holds reads *limited*, never *stalled* (§4.4 *A row's state*). **Resume** is the record's
   `resume_prompt` — *resume: carry on from where you paused* — sent once when every window of the
   profile is under its line and no sooner than `RESUME_MIN` (ten minutes) after the pause; the mark
   goes with it. A manager on the profile is paused like any worker (this section's opening
