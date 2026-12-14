@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6014",
+ "holder": null,
  "branch": "td3204-hosts-docstring",
  "pr": 6014,
- "entered_at": "2026-12-14T14:19:01Z",
+ "entered_at": "2026-12-14T14:20:50Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "5705f702abe3d878125b0052c48a308c3a0d27ae",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5705f702abe3d878125b0052c48a308c3a0d27ae",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "5705f702abe3d878125b0052c48a308c3a0d27ae",
    "at": "2026-12-14T14:19:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5705f702abe3d878125b0052c48a308c3a0d27ae. The diff is one new file, docs/ledger/TD-3204.md, and touches no held path. Its claims hold at the head: hosts.py's docstring (lines 13-14) says any other value of identity is observe; _identity returns off for a YAML False, so an unquoted false or no switches the check off; mode_of reads every other unknown word as observe; design 4.8a says the same since #6013 merged. The id's take 9f47ccd8 is the counter's take for TD-3204, no other entry or PR carries the finding, and the head has a passing cadence/precheck.",
+   "by": "ao-shiftlead-protected-read-job-pr-6014",
+   "to": "merge",
+   "head": "5705f702abe3d878125b0052c48a308c3a0d27ae",
+   "at": "2026-12-14T14:20:50Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "5705f702abe3d878125b0052c48a308c3a0d27ae",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
