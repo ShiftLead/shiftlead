@@ -227,7 +227,7 @@ reach:                                        # §4.5b *The setting*: the person
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
 - The person's saved prompts: `~/.shiftlead/prompts/*.md` on the home (`$SHIFTLEAD_HOME/prompts/`), one prompt a file, written in the person's
   editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247; *designed, not built*, TD-3248). ShiftLead
-  writes nothing there but **+ New**'s empty file. Not in the home's tracked work tree: a person who wants the folder's history keeps it in git themselves.
+  writes nothing there but **+ New**'s empty file. ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
   `agentorc`, is read by nothing; `ao org check` names a registered checkout that holds only it (TD-553):
 
