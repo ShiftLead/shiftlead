@@ -108,6 +108,17 @@ def _no_real_gate_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _rows_kept_only_when_marked(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Design §4.4 *The rows a page draws* (TD-3192): the UI keeps the ledger's and the boards' rows, built in the
+    background on its own RPCs. A test of something else counts the RPCs a page makes and reads its rows as the
+    page derives them — the same functions the build runs — so the keeper runs only in a test marked `keeps_rows`."""
+    from shiftlead.ui import rows
+
+    if request.node.get_closest_marker("keeps_rows") is None:
+        monkeypatch.setattr(rows, "KEEP", False)
+
+
+@pytest.fixture(autouse=True)
 def _person_text_off_unless_marked(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """Design §4.10 *Text a person reads is checked at its writer* (TD-1846): the home refuses an `ask` or `steer`
     to the person that fails the check. A test of something else sends the person whatever text it needs to drive

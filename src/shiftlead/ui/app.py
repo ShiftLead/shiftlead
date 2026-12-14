@@ -595,6 +595,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     team_notes,
     who_for_what,  # noqa: F401
 )
+from .rows import RowsKeeper, a_press
 from .spend import INTERACTIVE as SPEND_INTERACTIVE
 from .spend import OUTSIDE as SPEND_OUTSIDE
 from .spend import SPEND_TTL, shape_view, spend_picks, spend_view, titles_of
@@ -1749,6 +1750,9 @@ def not_own_shell(rec: dict[str, Any], name: str, directory: str) -> str | None:
 # long-lived request never holds a stale one.
 _REPOS_MEMO: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("repos_memo", default=None)
 REPOS_MEMO_TTL = 2.0
+# set inside the rows' build (TD-3192): there the board's and the ledger's reads derive, and everywhere else in a
+# process that keeps the rows they read what the build kept
+_DERIVING: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_deriving", default=False)
 # a burst of `usage` events (a session's report, the poll, a profile gone) is read once this long after the
 # first: one `usage` and one `gate` for the burst, never a pair per event (TD-2509)
 USAGE_SETTLE = 0.5
@@ -1802,6 +1806,32 @@ class Readings:
         self.lanes_cache: dict[str, tuple[float, Any]] = {}
         self.lanes_reading: dict[str, Any] = {}  # the lanes' read beside the events run (`refresh`, TD-2500)
         self.spend_cache: dict[str, Any] = {"at": 0.0, "teams": None}
+        # the rows a page draws, kept (§4.4 *The rows a page draws*, TD-3192): the UI's own; `ao inbox --counts`
+        # and `ao card`'s in-process road keep none, and derive as a request did before
+        self.rows: RowsKeeper | None = None
+
+    async def kept(self) -> dict[str, Any] | None:
+        """The kept rows (`RowsKeeper.get`), or None where this process keeps none, inside the build itself, or
+        before a first build that has not come within its wait — the read then derives, as before."""
+        if self.rows is None or _DERIVING.get():
+            return None
+        return await self.rows.get()
+
+    async def rows_build(self) -> dict[str, Any]:
+        """The rows' one build (TD-3192), on the readings whole: the `repos` reading once, without the ledger's
+        history alone, the records and the person inbox, then every repo's board rows and the ledger's rows that
+        wait on a person, each derived off the loop. Run by the keeper in a context of its own, never a request's."""
+        _DERIVING.set(True)
+        _REPOS_MEMO.set({"omit": ("ledger.recent",)})
+        with contextlib.suppress(Exception):  # display settings: a failed read keeps the last
+            uiconf.set_read(await self.call("settings"))
+        fleet = await self.call("list")
+        inbox = await self.person_inbox(fleet)
+        board = await self.board_all()
+        if board[1].startswith("board items are not shown"):  # the reading could not be had: no build
+            raise RuntimeError(board[1])
+        ledger = await self.ledger_view(fleet, inbox["entries"], inbox.get("handed") or ())
+        return {"board": board, "ledger": ledger}
 
     async def queue_cards(self) -> dict[str, tuple[str, str]]:
         """The open Queue cards' entries (`ui.queue.card_index`), which say where an Inbox row is drawn
@@ -1917,6 +1947,9 @@ class Readings:
         node the org is the home's (§4.4a), so a node draws none; an agent that cannot answer is said."""
         if hosts.is_node():
             return [], ""
+        if (kept := await self.kept()) is not None:  # read, never derived (TD-3192)
+            rows, note = kept["board"]
+            return rows, note
         await self.pull_marks()
         try:
             repos = await self.repos()
@@ -2225,7 +2258,12 @@ class Readings:
         definitions' team per repo; empty when either cannot be read — nothing is then drawn. `inbox` is the
         person inbox's entries (`person_inbox`'s), which draw a held entry the person answered as *answered —
         waiting on <asker>* (TD-1316), and `handed` its `handed` list, which draws an entry a step was handed for
-        *handed to <seat>* (TD-1660). The Queue draws these rows on their cards (TD-771)."""
+        *handed to <seat>* (TD-1660). The Queue draws these rows on their cards (TD-771).
+
+        Where the rows are kept (TD-3192) this is their read, and the arguments are the build's own; elsewhere it
+        derives, off the loop."""
+        if (kept := await self.kept()) is not None:
+            return kept["ledger"]
         repos: dict[str, Any] = {}
         named: dict[str, str] = {}
         with contextlib.suppress(Exception):
@@ -2233,7 +2271,7 @@ class Readings:
         with contextlib.suppress(Exception):
             # a switched team's too: the Queue's Teams picks filter by it (§4.9d, TD-2584)
             named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
-        return ledger_for_you(repos, fleet, named, None, inbox, handed=handed)
+        return await asyncio.to_thread(ledger_for_you, repos, fleet, named, None, inbox, handed=handed)
 
     async def card(self, id: str, words: bool) -> dict[str, Any] | None:
         """One Queue card whole (§4.7 *`ao card`*, §4.4 *One owner*, TD-1411): the one read behind both of `ao
@@ -2348,8 +2386,10 @@ def create_app() -> FastAPI:
         """The person's own (`person:` in the home's `settings.yml`, design §5, TD-146) read through
         the agent's `settings` read at most once in `DEFS_TTL` seconds, before a page is drawn — the
         editor button every card and Focus header draws comes from it. A failed read keeps the last.
-        Each request gets its own `repos` memo here (TD-739)."""
+        Each request gets its own `repos` memo here (TD-739). The rows' keeper runs from the first request on
+        (TD-3192), and a press that wrote what a row draws asks it for a build the next read waits for."""
         _REPOS_MEMO.set({})
+        rd.rows.start()
         now = time.monotonic()
         if now - settings_at["at"] > DEFS_TTL and not request.url.path.startswith("/static"):
             settings_at["at"] = now
@@ -2357,7 +2397,10 @@ def create_app() -> FastAPI:
                 uiconf.set_read(await call("settings"))
             except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
                 log.debug("the settings read failed; the last person: stands", exc_info=True)
-        return await call_next(request)
+        response = await call_next(request)
+        if a_press(request.method, request.url.path, response.status_code):
+            rd.rows.pressed()
+        return response
 
     # this UI's own standing with the host agent (§4.8a *The UI must not run under a pane*, TD-2456)
     who_last = {"note": ""}
@@ -2410,6 +2453,8 @@ def create_app() -> FastAPI:
         steps, t0 = timing.begin(), time.perf_counter()
         response = await call_next(request)
         response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
+        if rd.rows.took_ms is not None:  # the kept rows' last build, which the smoke tells (TD-3192)
+            response.headers["X-Rows-Build"] = f"{rd.rows.took_ms:.1f}"
         return response
 
     async def team_rows(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -2626,6 +2671,16 @@ def create_app() -> FastAPI:
         # the Inbox's counts, kept once and pushed (§4.4, TD-616); `LocalClient` read when it connects
         counts=CountsKeeper(counts_now, client=lambda: LocalClient(), omit=REPOS_OMIT_PAGE),
     )
+    # the rows a page draws, kept for the life of this process and pushed as `rows` on the counts' streams; the
+    # counts are counted from them, so a move recounts (§4.4 *The rows a page draws*, TD-3192)
+    rd.rows = h.rows = RowsKeeper(
+        rd.rows_build,
+        client=lambda: LocalClient(),
+        streams=lambda: h.counts.streams,
+        moved=lambda: h.counts.stir(),
+        omit=REPOS_OMIT_PAGE,
+    )
+    uiconf.listen(h.rows.stir)  # the person's settings say what a row draws (`board_show`, the switched teams)
     for register in (
         _pages_routes,
         _new_routes,
@@ -7888,6 +7943,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # every page's stream carries the Inbox's counts, light or full (§4.4, TD-616); inside
                 # the `try`, so a stream cancelled mid-join still leaves the keeper
                 await h.counts.join(ws)
+                h.rows.start()
+                await h.rows.join(ws)  # the `rows` rev held now, which the page compares with its own (TD-3192)
                 fan.join(st)
                 done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             finally:
