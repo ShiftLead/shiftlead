@@ -201,7 +201,8 @@ def _remove_tree(
         else:
             tally.keep(path, NOT_BOARD)
         return
-    if not board_mod._EDIT.acquire(blocking=False):
+    lock = board_mod.tree_lock_named(tree.parent.name)
+    if not lock.acquire(blocking=False):
         tally.keep(path, BUSY)
         return
     try:
@@ -230,7 +231,7 @@ def _remove_tree(
             os.rmdir(tree.parent)  # only if empty
         tally.gone(path)
     finally:
-        board_mod._EDIT.release()
+        lock.release()
 
 
 def _sweep_boards(
