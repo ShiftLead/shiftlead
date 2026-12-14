@@ -2,22 +2,29 @@
  "id": "TD-3225",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3225",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3225",
  "pr": 6074,
- "entered_at": "2026-12-14T22:41:43Z",
+ "entered_at": "2026-12-14T22:45:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a4c352da3ff2ece2730ba76f715dd755fa224ad9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T22:41:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "One wrong fact in the new line of docs/history/TD-3197.md (\u00a74.5), read at a4c352da3. It ends 'where on 2026-12-12 they sent 2.2 MB and 4.0 MB', but on 2026-12-12 the shiftlead Repo page sent 3.7 MB decoded, not 4.0 MB: design \u00a74.5 Responsiveness table (docs/design/4.5-ui.md, 'Repo (shiftlead) ... 325 KB / 3.7 MB'), TD-3197's Why ('2.2, 3.2 and 3.7 MB') and docs/decisions/2026-12-12-responsive-ui.md (3.71 MB). The 4.0 MB is TD-3197's own reading of 2026-12-14, in the history line just above. Fix: write 3.7 MB, or date the 2.2 and 4.0 MB pair 2026-12-14. The long-task figures for 2026-12-12 (2.5 to 3.5 s, 3.0 to 3.4 s) match the table. The result itself holds: a GET of the live copy (c5fe89c) in this review gave / 52,106 B gzipped / 395,924 B decoded and /repo/shiftlead 78,433 B / 768,174 B, both within bounds (long tasks not re-measured).",
+   "by": "ao-shiftlead-review-td-3225",
+   "to": "build",
+   "head": "a4c352da3ff2ece2730ba76f715dd755fa224ad9",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3225",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T22:43:56Z",
+    "ended": "2026-12-14T22:45:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 378220,
+      "cache_write": 68237,
+      "input": 12,
+      "output": 4686,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3955
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T22:45:00Z"
   }
  ],
  "intent": null,
