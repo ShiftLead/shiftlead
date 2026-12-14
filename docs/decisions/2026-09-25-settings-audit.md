@@ -187,3 +187,37 @@ in waiting* (§2) has its first key.
 **Round 4 (Sonnet, 2026-09-25, confirmation): READY — 0 BLOCK, 0 FIX, 1 NOTE (adopted: the gate reads `schedules:` only once TD-133 lands).** Verified: the text is internally consistent with §4 and the Open decisions, no leftover claim from an earlier draft; the read side matches how `gate` is served today and the write's refusal is `modes.offline_refusal`'s own template; the broadcast has direct precedent in the home's per-linked-node `intent` notifications; the round record matches the body. Status of this note: converged; the design round starts from it.
 
 **Landed (2026-09-25, the same PR):** §4.5 screen 8, §4.5a's Settings rows, §5's one file, §4.4a *Settings, replicated*, §6 *Team stop time* and the team's reserve priority, §4.7's commands, goal 12; TD-146–149.
+
+## 2026-12-14: what changed since, card by card (TD-3208)
+
+Since this audit the Tools page took the reserves and *trust a reading for* (TD-1953, TD-2894), the team pages
+took the flow pick and every running team's setting (TD-1153), the settings area became six pages (TD-2894), and
+the switch-over took `profiles.yml` and the org's teams (§4.9e). Paul found a Usage card on Settings for an
+account with no login and asked for a full review, on Sonnet, of what still belongs. Sonnet read every card,
+field and switch the page can draw against the other pages, the files and the code's readers (57 items). Most
+items stay: the page is still the one place for what it sets. Its verdicts, item by item:
+
+| Section | Item | Verdict | Reason |
+|---|---|---|---|
+| Usage | an account's reserve fields, amounts, the stale row, **Save** — on a switched host | **remove** (TD-3214) | Every reserve on a switched host is the Tools page's **keep back**; what the card still held was an account with no gauge there. On the live home that is `claude-code:grind`, week 5%: its `grind` profile went at the switch-over and no login is on it. It moves to the Tools page's *Kept reserves*, with **Clear** |
+| Usage | the same, and *trust a reading for* — before the switch | **keep until TD-2056** | A new home starts unswitched until TD-2056 makes it start switched; until then this card is the reserves' one place |
+| Prices | the weights (`spend.weights`) | **keep**, head reworded (TD-3215) | Settings is their one place; read by `seats.weight_for`. Not a metered login's own prices, which the head now says |
+| Teams | the **flow** pick, its link and *the org defines no teams* | **remove with TD-2056** | Not drawn past the cut-over (the team page decides the flow); still needed on a home before it |
+| Repos | **settle**, **keep ended sessions** | **keep** | One place each; read by the settle and forget paths |
+| Repos | per repo **Promote auto**, **Pull**, **Sync**, **Swept**, the `.shiftlead.yml` fold | **keep** | One place each; each has a reader (`agent_promote`, `agent_sync`, `settings.sweep`) |
+| Sweep | **on**, **every** | **keep** | Read after the cut-over (`stage_tick`, `stage_seats`) |
+| Sweep | **profile** | **remove with TD-2056** | Drawn only before the switch; a seat's login is the Built-in seats page's |
+| Director | **level**, **work**, **watch every**, **delegate**, **merge paths**, **review**, **digest at**, **Brief me**, the layers | **keep** | One place each; drawn where `org.yml` defines a director |
+| Director | **groom every** | **keep** | Nothing acts on it yet; TD-663 (PR #5163, open) builds its reader |
+| You | editor and its template, file link, terminal size and face, copy on select, composer, board items shown | **keep** | Yours everywhere, one key each; copy on select is also the Focus menu's, the same key |
+| You | **attachment bound** | **keep**, row written | Drawn with no §4.5a row; this design adds it to the *You* row |
+| You | Telegram, Push, *this browser* | **keep** | One place each |
+| Read from files | Hosts and **suites at once** | **keep** | The one sight of `hosts.yml`; `scale.suites` set here alone |
+| Read from files | Profiles | **remove with TD-2056** | `profiles.yml` is gone on a switched host; the section is drawn only before the switch |
+| Read from files | Org | **rewrite** (TD-3215) | Past the cut-over it draws only `org.yml`'s teams, so it is an empty heading; it draws the projects, the `roles:` overlay and the director the file holds |
+| Read from files | the settings file, malformed `permissions:` notes | **keep** | The one place a malformed rule is said |
+| Elsewhere | *Flow on Settings →* on a group head, *today's flow pick is on Settings* on a team page | **remove with TD-2056** | Both link to a team card Settings no longer draws; both sit in first-shape branches |
+
+What the design changes: §4.5 screen 8 lists the page as screen 16 draws it, Usage drawn only before the switch;
+§4.2b gains *Kept reserves*; §4.5a gains *Tools page: Kept reserves* and the attachment bound, and its Usage, Save
+and read-only rows say what is drawn when. The first-shape items go with TD-2056, which carries the list.
