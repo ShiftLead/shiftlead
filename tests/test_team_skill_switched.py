@@ -300,6 +300,28 @@ def test_what_a_switched_team_still_needs_is_in_the_shared_steps_not_part_b(left
     assert "removal keeps all four" in ledger
 
 
+def test_the_agent_rules_say_what_a_start_refuses_as_a3_and_the_code_do(home):
+    """TD-2945: rule 3 said nothing refuses a Start before the ledger's `Fields:` line is merged, against A3 and
+    `rpc_team_mark`. The line's lack is refused; a repo's lack of a supplement is not, and the rule warns of that."""
+
+    async def go():
+        for name in ("r-build", "r-two"):
+            await home.rpc_team_new(name=name, repo="r", flow="build")
+        reading = {"name": "r", "ledger": {"declared_teams": ["r-build"]}}  # no supplement: no `roles` read
+        home.readings = {"/x/r": reading}
+        with pytest.raises(RpcError, match="undeclared in r's ledger, so its Start is refused"):
+            await home.rpc_team_mark(team="r-two", started=True)
+        reading["ledger"]["declared_teams"] = ["r-build", "r-two"]
+        assert (await home.rpc_team_mark(team="r-two", started=True))["change"] == "r-two started"
+
+    asyncio.run(go())
+    text = " ".join(team_skill_text().split())
+    rules = text[text.index("## For an agent session told to do this") :]
+    assert "Until the `Fields:` line declares a repo's second team, that team's Start is refused (A3)" in rules
+    assert "**nothing refuses a Start** for a missing supplement or header line" in rules
+    assert "nothing refuses a Start before then" not in text
+
+
 def test_the_agent_rules_name_ao_team_list_on_either_home():
     """Third review of #5148: `ao team show` needs a name and none of A's reads lists the teams; since TD-2462
     `ao team list` lists switched teams (`cli._switched_rows`), so rule 2 names it for both shapes."""
