@@ -42,6 +42,7 @@ from .org import (
     _https,
     compact_line,
     completed_in,
+    doing_shown,
     drawn_facets,
     lane_count,
     repo_facet,
@@ -635,6 +636,20 @@ def repo_items(layout: list[dict[str, Any]] | None, name: str) -> list[dict[str,
         if (g.get("kind") == "repo" and g.get("repo") == name)
         or (g.get("kind") in ("team", "strip") and g.get("repo") == name)
     ]
+
+
+def doing_sent(
+    rows: list[dict[str, Any]], chips: list[dict[str, Any]], opened: Collection[str], members: Collection[str] = ()
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """What the Repo page's **Doing** sends (§4.5 *Page loads*: *only what is shown*, TD-3197): what a team card
+    sends (`doing_shown`: the newest `DOING_SHOWN` rows and each of the servicing teams' `members`' newest five) and
+    the chips of the doers among them, each count whole, and how many rows are left for *+n more*; the section whole
+    once `opened` names `doing`, which its *+n more* and a doer or team pick ask for."""
+    sent = rows if "doing" in opened else doing_shown(rows, members)
+    if len(sent) == len(rows):
+        return rows, chips, 0
+    who = {str(d.get("name") or "") for d in sent}
+    return sent, [c for c in chips if "team" in c or not c.get("who") or c["who"] in who], len(rows) - len(sent)
 
 
 def repo_doing(items: Collection[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:

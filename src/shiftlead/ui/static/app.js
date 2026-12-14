@@ -7625,6 +7625,8 @@
         c.setAttribute("aria-pressed", on ? "true" : "false");
       });
       $$("#doing .drow", box).forEach((r) => (r.hidden = (!!who && r.dataset.who !== who) || (!!team && r.dataset.team !== team)));
+      // a pick reads the Doing whole first: only its newest rows were sent (§4.5 *Page loads*, TD-3197)
+      if ((who || team) && !opened.has("doing") && $('#doing [data-unfold="doing"][data-unsent]', box)) unfold("doing");
     }
     // Only what is shown (§4.5 *Page loads*, TD-882): a folded list's rows past its fold, and a Recently
     // completed window wider than the one sent (`data-loaded`), come by the lists' read — `win` the window,

@@ -568,6 +568,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     debt_cards,  # noqa: F401
     design_builds,  # noqa: F401
     doing_chips,
+    doing_sent,
     entry_branch_exists,
     entry_hand,
     entry_line,
@@ -3075,8 +3076,19 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 ),
                 "boards": boards,
                 "horizon": hz,
-                "doing": drows[0],
-                "chips": doing_chips(drows[0], [g["team"] for g in serving]),
+                # only what is shown (§4.5 *Page loads*, TD-3197): the newest rows and their doers' chips, counts whole
+                **dict(
+                    zip(
+                        ("doing", "chips", "doing_more"),
+                        doing_sent(
+                            drows[0],
+                            doing_chips(drows[0], [g["team"] for g in serving]),
+                            opened,
+                            {str(m.get("id") or "") for m in members},
+                        ),
+                        strict=True,
+                    )
+                ),
                 "doer_w": drows[1],
                 # a file link (§4.6, TD-689): the file form with `:1`, the repo's checkout opened first; a v2
                 # directory's is the folder form with no line, one launch (§4.5a *Open ledger*, TD-1146)

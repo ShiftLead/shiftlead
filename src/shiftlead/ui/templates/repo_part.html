@@ -130,6 +130,7 @@
   <div class="rlist">
   {% for d in doing %}<div class="rrow drow" data-who="{{ d.name }}" data-team="{{ d.team }}" style="--doer-n: {{ doer_w or 1 }}"><span class="dage meta mono" data-doing-at="{{ d.at }}" title="{{ d.at }}">{{ d.age }}</span><a class="name mono" href="/focus/{{ d.id }}" title="{{ d.name }}">{{ d.name }}</a><span class="dtext">{{ d.text }}</span></div>
   {% else %}<div class="rrow meta">{{ 'no team services this repo' if not teams else 'no ao doing calls yet' }}</div>{% endfor %}
+  {% if doing_more %}<button class="rrow meta mono more" type="button" data-unfold="doing" data-unsent>+{{ doing_more }} more</button>{% endif %}
   </div>
 </section>
 </div>

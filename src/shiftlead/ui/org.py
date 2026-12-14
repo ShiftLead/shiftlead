@@ -722,6 +722,23 @@ def answer_members(answers: Collection[Mapping[str, Any]]) -> int:
 REF_WIDTH = 10  # *TDs in motion*'s reference column at most, in characters (§4.5a **Columns**, TD-252)
 HOLDERS_WIDTH = 14  # …and its holders column: one ordinary name; a longer list is cut and whole on hover
 DOER_WIDTH = 18  # the Doing list's doer column at most, in characters; a longer name is cut (§4.5a)
+DOING_SHOWN = 50  # a Doing list sends its newest this many rows at load (§4.5 *Page loads*, TD-3197)
+DOING_PER_MEMBER = 5  # …and each member's newest this many beside them (§4.8 *the doing log*, TD-705)
+
+
+def doing_shown(rows: list[dict[str, Any]], members: Collection[str]) -> list[dict[str, Any]]:
+    """What a page sends of a Doing list (§4.5 *Page loads*: *only what is shown*, TD-3197): of `rows`, newest first,
+    the newest `DOING_SHOWN`, and beside them each of the team's `members`' newest five (§4.8 *the doing log*: a
+    seldom member, an auditor, is never pushed out by busy grinders, TD-705), in the list's order. A doer that is
+    no member now — every stage's session is a doer of its own — is past the fifty only on the Repo page's read."""
+    seen: dict[str, int] = {}
+    out = []
+    for i, d in enumerate(rows):
+        who = str(d.get("id") or "")
+        seen[who] = seen.get(who, 0) + 1
+        if i < DOING_SHOWN or (who in members and seen[who] <= DOING_PER_MEMBER):
+            out.append(d)
+    return out
 
 
 def doing_rows(
@@ -839,6 +856,11 @@ def team_summary(
         "doing": (drows := doing_rows(team, doing, {m["id"]: str(m.get("name") or m["id"]) for m in members}, now)),
         # the doer column's width, set here from the names in the list so a filter moves no column (§4.5a)
         "doer_w": min(max((len(d["name"]) for d in drows), default=1), DOER_WIDTH),
+        # only what is shown (§4.5 *Page loads*, TD-3197): the card sends the newest fifty and each member's newest
+        # five, the rest a link to the Repo page's Doing, which reads them on its *+n more*
+        "doing_sent": (dsent := doing_shown(drows, {str(m.get("id") or "") for m in members})),
+        "doing_more": len(drows) - len(dsent),
+        "doing_repo": str((r or {}).get("name") or ""),
         "face": "answer" if answers else "doing",
         # the facets drawn: all three on a live team and on the Repo page; `drawn_facets` narrows it
         # for a team with nothing live (TD-418)

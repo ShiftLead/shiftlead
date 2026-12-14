@@ -1002,6 +1002,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .drow .dage { flex: none; width: 4ch; text-align: right; }
 .drow .name { font-family: "JetBrains Mono", monospace; color: var(--fg); text-decoration: none; flex: none; width: calc(var(--doer-n, 12) * 1ch); overflow: hidden; text-overflow: ellipsis; }
 .drow .dtext { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dfeed .dmore { flex: none; } /* the feed's last row, *+n more on the Repo page* (TD-3197): never shrunk away */
 .repopage .rrow.drow .dtext { white-space: normal; overflow-wrap: anywhere; } /* the Repo page's words wrap */
 @media (max-width: 720px) { .drow .dtext { white-space: normal; overflow-wrap: anywhere; } } /* the columns hold */
 /* the compact card (§4.5a *card: compact*): name and pill, one line, the foot — and no state glyph */
