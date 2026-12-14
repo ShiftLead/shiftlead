@@ -199,9 +199,9 @@ items stay: the page is still the one place for what it sets. Its verdicts, item
 
 | Section | Item | Verdict | Reason |
 |---|---|---|---|
-| Usage | an account's reserve fields, amounts, the stale row, **Save** — on a switched host | **remove** (TD-3214) | Every reserve on a switched host is the Tools page's **keep back**; what the card still held was an account with no gauge there. On the live home that is `claude-code:grind`, week 5%: its `grind` profile went at the switch-over and no login is on it. It moves to the Tools page's *Kept reserves*, with **Clear** |
+| Usage | an account's reserve fields, amounts, the stale row, **Save** — on a switched host | **remove** (TD-3214) | Every reserve on a switched host is the Tools page's **keep back**; what the card still held was an account with no gauge there. On the live home that is `claude-code:grind`, week 5%: its `grind` profile went at the switch-over and no login is on it. It moves to the Tools page's *Kept reserves*, which names a login or node still on an account and offers **Clear** only where none is |
 | Usage | the same, and *trust a reading for* — before the switch | **keep until TD-2056** | A new home starts unswitched until TD-2056 makes it start switched; until then this card is the reserves' one place |
-| Prices | the weights (`spend.weights`) | **keep**, head reworded (TD-3215) | Settings is their one place; read by `seats.weight_for`. Not a metered login's own prices, which the head now says |
+| Prices | the weights (`spend.weights`) | **keep**, head reworded (TD-3215) | Settings is their one place; read by `seats.weight_for`. They price a turn with no cost of its own and no login price; a metered login's own prices come first, which the head now says |
 | Teams | the **flow** pick, its link and *the org defines no teams* | **remove with TD-2056** | Not drawn past the cut-over (the team page decides the flow); still needed on a home before it |
 | Repos | **settle**, **keep ended sessions** | **keep** | One place each; read by the settle and forget paths |
 | Repos | per repo **Promote auto**, **Pull**, **Sync**, **Swept**, the `.shiftlead.yml` fold | **keep** | One place each; each has a reader (`agent_promote`, `agent_sync`, `settings.sweep`) |
