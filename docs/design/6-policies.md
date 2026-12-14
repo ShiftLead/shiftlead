@@ -3667,8 +3667,10 @@ teams:
     gate's pass, the projection notes, `_profile_over` (every restart, fill and wake that asks whether a
     profile is over its line) and the usage-only check ask; the spend readers of amounts (the metered
     reading's `pct` and the spend mark); and the `gate` RPC, whose reply is **`{accounts: {<key>:
-    {profiles, billing, reserves | amounts, windows, nodes}}}`** (`nodes`, where nodes have reported under the key, their
-    names), an account for each key under `usage_gate:`,
+    {profiles, billing, reserves | amounts, windows, nodes, on}}}`** (`nodes`, where nodes have reported under the key, their
+    names; `on`, on a switched host, `{logins, nodes}`: the home's `logins.yml` logins whose account is the key and the
+    nodes of `hosts.yml` still on it, which the Tools page's *Kept reserves* reads, §4.2b, TD-3208), an account for
+    each key under `usage_gate:`,
     each account the adapters' profiles name and each a node has reported under, by a session's usage or spend
     call or in the report of its logins the home holds (§4.2b *A node's logins*) — one with no reading
     yet carries `windows: []`, so its card can take a first reserve, and an orphan key no profile names

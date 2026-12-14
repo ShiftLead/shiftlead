@@ -214,7 +214,7 @@ items stay: the page is still the one place for what it sets. Its verdicts, item
 | You | Telegram, Push, *this browser* | **keep** | One place each |
 | Read from files | Hosts and **suites at once** | **keep** | The one sight of `hosts.yml`; `scale.suites` set here alone |
 | Read from files | Profiles | **remove with TD-2056** | `profiles.yml` is gone on a switched host; the section is drawn only before the switch |
-| Read from files | Org | **rewrite** (TD-3215) | Past the cut-over it draws only `org.yml`'s teams, so it is an empty heading; it draws the projects, the `roles:` overlay and the director the file holds |
+| Read from files | Org | **rewrite** (TD-3215) | Past the cut-over it draws only `org.yml`'s teams, so it is an empty heading; it draws every key the file holds: the projects, the `roles:` overlay, `place:` and the director with each key it sets |
 | Read from files | the settings file, malformed `permissions:` notes | **keep** | The one place a malformed rule is said |
 | Elsewhere | *Flow on Settings →* on a group head, *today's flow pick is on Settings* on a team page | **remove with TD-2056** | Both link to a team card Settings no longer draws; both sit in first-shape branches |
 
