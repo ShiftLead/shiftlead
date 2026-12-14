@@ -1186,6 +1186,10 @@ class HostAgent(
         # until a pass's fetch finds `origin/HEAD` moved or the ref gone (TD-1471)
         self._ledger_branch: dict[str, str] = {}
         self._repos_task: asyncio.Task[None] | None = None
+        # what a cut-short write left at the forge (§4.4 *What a cut-short write leaves*, TD-3205): its pass, and the
+        # monotonic time it last started, so the first tick runs it and then each hour
+        self._cutshort_task: asyncio.Task[Any] | None = None
+        self._cutshort_at = float("-inf")
         # the Queue's reading (§4.4 *The Queue*, TD-769): derived at the home, at most every ten seconds with nothing
         # moved (TD-2589), from the repo readings, the claims and the archive (`_queue_pass`), served by `queue`, told
         # by a `queue` event when it changes

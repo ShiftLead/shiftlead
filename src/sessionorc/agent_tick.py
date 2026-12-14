@@ -29,6 +29,7 @@ from sessionorc import (
     builtinstore,
     cachesweep,
     containers,
+    cutshort,
     director_merge,
     director_work,
     diskbook,
@@ -657,6 +658,15 @@ class TickMixin:
                         log.info("the witness log's months past the kept ones removed: %s", ", ".join(gone))
                 except OSError as e:
                     log.warning("pruning the witness log failed: %s", e)
+        if (
+            self.mode == "home"
+            and (self._cutshort_task is None or self._cutshort_task.done())
+            and time.monotonic() - self._cutshort_at >= cutshort.EVERY
+        ):
+            # what a write cut short by a stop left at the forge, at the start and each hour, in a task of its own
+            # (§4.4 *What a cut-short write leaves*, TD-3205): `gh` and `git` over the network, never the tick's wait
+            self._cutshort_at = time.monotonic()
+            self._cutshort_task = asyncio.create_task(asyncio.to_thread(cutshort.SWEEP, hosts.local_host().repos()))
         if self.mode == "home" and (self._repos_task is None or self._repos_task.done()):
             # detached as the usage refresh is: `gh` talks to the network (§4.4 *Repo facts*)
             self._repos_task = asyncio.create_task(self._refresh_repos())
