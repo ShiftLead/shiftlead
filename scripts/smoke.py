@@ -37,8 +37,9 @@ the person is looking, which would leave what falls due untold for two minutes (
 - It reads the home's press timings (`press-timings.jsonl`, the person's own presses, TD-3191): a control whose
   presses over the last week have a median, press to answer, over `PRESS_BUDGET` is told on the last line, one line
   a control, and fails nothing. It presses nothing itself.
-- The same file holds the UI's builds of the rows a page draws (a `rows` line each, §4.4 *The rows a page draws*,
-  TD-3217): a median over the last week past `ROWS_BUDGET` is told after the presses, and fails nothing.
+- Beside it the home's rows timings (`rows-timings.jsonl`, the UI's builds of the rows a page draws, a `rows` line
+  each, §4.4 *The rows a page draws*, TD-3217): a median over the last week past `ROWS_BUDGET` is told after the
+  presses, and fails nothing.
 - After a page's second load the browser half reads the document's width at each of `WIDTHS` (§4.5 *Widths*, TD-3170),
   with no load of its own: one wider than its window is told on the last line, one line a page, and fails nothing.
 
@@ -309,6 +310,11 @@ def press_file() -> Path:
     return Path(os.environ.get("SHIFTLEAD_HOME") or "~/.shiftlead").expanduser() / "press-timings.jsonl"
 
 
+def rows_file(press: Path) -> Path:
+    """The home's rows timings (`shiftlead.ui.timing.ROWS_FILE`, TD-3217), beside its press timings."""
+    return press.with_name("rows-timings.jsonl")
+
+
 def slow_presses(path: Path, now: datetime | None = None) -> list[str]:
     """§4.5 *Responsiveness* (TD-3191): each control whose presses in the press file over the last `PRESS_WEEK`
     have a median, press to answer, over `PRESS_BUDGET` — a line each for the promote's note, slowest first. A file
@@ -339,7 +345,7 @@ def slow_presses(path: Path, now: datetime | None = None) -> list[str]:
 
 
 def slow_rows(path: Path, now: datetime | None = None) -> list[str]:
-    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, each a `rows` line of the press file
+    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, each a `rows` line of the rows file
     with its `build_ms`, told when their median over the last `PRESS_WEEK` is past `ROWS_BUDGET` — one line, or none.
     A file that is absent or unreadable, or a line that does not read, tells nothing."""
     now = now or datetime.now(UTC)
@@ -1088,7 +1094,7 @@ def smoke(
         loads_out()
         s.told[:0] = over  # a page over its budget is told first, and fails nothing
         presses = slow_presses(press_path or press_file())
-        presses += slow_rows(press_path or press_file())  # the rows' build, after the presses (TD-3217)
+        presses += slow_rows(rows_file(press_path or press_file()))  # the rows' build, after the presses (TD-3217)
         for line in presses:
             print(line, flush=True)
         s.told[len(over) : len(over)] = presses  # a control whose presses are slow is told after them (TD-3191)

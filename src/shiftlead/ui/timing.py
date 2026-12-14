@@ -11,7 +11,12 @@ A press is timed the same way (§4.5 *Responsiveness*, *How it is known*; TD-319
 sends — any method but GET — answers `Server-Timing`, kept under `<METHOD> <its route>` (`press_key`), and the
 page's own figures for the press, sent to `POST /api/timing`, are kept here by control (`PRESSES`, the last
 `KEPT`) and appended to `press-timings.jsonl` in the home (`press_file`), trimmed back to its last `FILE_KEPT`
-lines once it passes `FILE_KEPT + FILE_SLACK`, and read back on the first press or read after a restart."""
+lines once it passes `FILE_KEPT + FILE_SLACK`, and read back on the first press or read after a restart.
+
+The UI's builds of the rows a page draws (§4.4 *The rows a page draws*, TD-3217) are timed in a file of their own,
+`rows-timings.jsonl` (`rows_file`, `keep_build`), its last `ROWS_KEPT` lines kept: a build runs every minute whatever
+moved, and more often on a busy home, so in the press file its lines would push the person's presses out of the week
+the smoke reads."""
 
 from __future__ import annotations
 
@@ -47,6 +52,8 @@ FILE = "press-timings.jsonl"  # in the home: a press's figures, one JSON line ea
 FILE_KEPT = 5000  # the press file's lines kept
 FILE_SLACK = 500  # lines past FILE_KEPT before it is cut back, so a press does not rewrite it each time
 FIGURES = ("mark_ms", "answer_ms", "end_ms")  # the press to its mark, to its answer, to its operation's end
+ROWS_FILE = "rows-timings.jsonl"  # in the home: the rows' builds, a `rows` line each, apart from the presses
+ROWS_KEPT = 20_000  # the rows file's lines kept: two weeks of a build a minute
 UNTIMED = {"/api/timing"}  # the figures' own beacon and read: no press
 
 _STEPS: ContextVar[dict[str, Any] | None] = ContextVar("server_timing", default=None)
@@ -132,6 +139,10 @@ def press_file(home: Path) -> Path:
     return home / FILE
 
 
+def rows_file(home: Path) -> Path:
+    return home / ROWS_FILE
+
+
 def _figure(v: Any) -> float | None:
     if v is None:
         return None
@@ -186,16 +197,36 @@ def keep_press(home: Path, rec: dict[str, Any]) -> None:
     with _FILE_LOCK:
         _load(path)
         PRESSES.setdefault(rec["control"], deque(maxlen=KEPT)).append(rec)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
-        _LOADED[str(path)] += 1
-        if _LOADED[str(path)] > FILE_KEPT + FILE_SLACK:
-            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)[-FILE_KEPT:]
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text("".join(lines), encoding="utf-8")
-            tmp.replace(path)
-            _LOADED[str(path)] = len(lines)
+        _append(path, rec, FILE_KEPT)
+
+
+def keep_build(home: Path, rec: dict[str, Any]) -> None:
+    """A build of the rows' time kept: appended to the home's rows file (`rows_file`), never the press file, cut back
+    to its last `ROWS_KEPT` lines once it passes them by a tenth. Blocking: run it off the loop."""
+    path = rows_file(home)
+    with _FILE_LOCK:
+        if str(path) not in _LOADED:
+            try:
+                with path.open("rb") as fh:
+                    _LOADED[str(path)] = sum(1 for _ in fh)
+            except FileNotFoundError:
+                _LOADED[str(path)] = 0
+        _append(path, rec, ROWS_KEPT)
+
+
+def _append(path: Path, rec: dict[str, Any], kept: int) -> None:
+    """`rec` appended to `path` as a JSON line, the file cut back to its last `kept` lines once it passes them by
+    `FILE_SLACK` or a tenth, whichever is more. Under the lock, its line count in `_LOADED`."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+    _LOADED[str(path)] += 1
+    if _LOADED[str(path)] > kept + max(FILE_SLACK, kept // 10):
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)[-kept:]
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text("".join(lines), encoding="utf-8")
+        tmp.replace(path)
+        _LOADED[str(path)] = len(lines)
 
 
 def readings(home: Path) -> dict[str, Any]:

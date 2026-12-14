@@ -1247,7 +1247,7 @@ def test_a_control_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, stu
 
 
 def test_slow_rows_is_the_weeks_median_of_the_rows_builds_past_200_ms(tmp_path):
-    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, a `rows` line each in the press file,
+    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, a `rows` line each in the rows file,
     told when their median over the last week is past `ROWS_BUDGET`; presses and old builds are not counted."""
     now = datetime(2026, 12, 14, 12, tzinfo=UTC)
     at = (now - timedelta(hours=1)).isoformat(timespec="seconds")
@@ -1264,8 +1264,45 @@ def test_slow_rows_is_the_weeks_median_of_the_rows_builds_past_200_ms(tmp_path):
     assert sm.slow_presses(f, now) == []  # a build is no press
 
 
+def test_a_week_of_rows_builds_leaves_a_week_old_press_told(tmp_path):
+    """The keeper builds every minute whatever moved, so its `rows` lines go to a file of their own: six days of a build
+    a minute through `timing.keep_build` (8,640 lines, past the press file's 5,000) leave 20 presses six days old in the
+    press file, still told, and the builds told from theirs (review of #6061, TD-3217)."""
+    from shiftlead.ui import timing
+
+    home = tmp_path / "home"
+    now = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    start = now - timedelta(days=6)
+    for i in range(20):
+        at = (start + timedelta(seconds=i)).isoformat(timespec="seconds")
+        timing.keep_press(home, {"at": at, "control": "dismiss", "page": "/queue", "ok": True, "answer_ms": 3000.0})
+    for m in range(6 * 24 * 60):
+        at = (start + timedelta(minutes=m)).isoformat(timespec="seconds")
+        timing.keep_build(home, {"at": at, "control": "rows", "build_ms": 250.0})
+    press = timing.press_file(home)
+    assert sm.slow_presses(press, now) == ["press dismiss over budget: median 3.0 s over 20 presses"]
+    assert sm.rows_file(press) == timing.rows_file(home)
+    assert sm.slow_rows(sm.rows_file(press), now) == ["rows build over budget: median 250 ms over 8640 builds"]
+    assert len(timing.rows_file(home).read_text().splitlines()) == 8640  # under its own 20,000: none cut
+
+
+def test_the_rows_file_is_cut_back_to_its_own_last_lines(tmp_path, monkeypatch):
+    """The rows file is cut as the press file is, at its own bound (`ROWS_KEPT`), counted afresh after a restart."""
+    from shiftlead.ui import timing
+
+    monkeypatch.setattr(timing, "ROWS_KEPT", 10)
+    monkeypatch.setattr(timing, "FILE_SLACK", 5)
+    f = timing.rows_file(tmp_path)
+    f.write_text("".join(json.dumps({"control": "rows", "build_ms": i}) + "\n" for i in range(12)))
+    for i in range(12, 16):
+        timing.keep_build(tmp_path, {"control": "rows", "build_ms": i})
+    got = [json.loads(x)["build_ms"] for x in f.read_text().splitlines()]
+    assert got == list(range(6, 16))
+    assert not timing.press_file(tmp_path).exists()
+
+
 def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, stub, capsys):
-    """The UI's keeper writes each build's time to the home's press file (`timing.keep_press`), and the smoke's note
+    """The UI's keeper writes each build's time to the home's rows file (`timing.keep_build`), and the smoke's note
     tells a slow one (TD-3217): a build held past 200 ms here, by the keeper itself."""
     import asyncio
 
@@ -1279,7 +1316,7 @@ def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, 
         return {"board": ([], "")}
 
     async def run():
-        keeper = rows.RowsKeeper(build, keep=lambda rec: timing.keep_press(home, rec))
+        keeper = rows.RowsKeeper(build, keep=lambda rec: timing.keep_build(home, rec))
         assert await keeper.build_once()
 
     asyncio.run(run())

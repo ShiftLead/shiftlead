@@ -463,6 +463,53 @@ def test_a_page_before_the_first_build_reads_as_still_loading(tmp_path, monkeypa
         assert not got["rows_loading"] and "TD-399" in json.dumps(got)
 
 
+def test_a_build_that_keeps_failing_is_logged_and_the_page_derives(tmp_path, monkeypatch, caplog):
+    """A surprise inside the build, with no reading ever kept: the reason is logged, once, with its traceback, and a
+    page derives as before — never *still loading* for good; once a build keeps a reading, the kept rows are read
+    again and the recovery is logged (review of #6061, TD-3217)."""
+    import logging
+
+    derived: list[str] = []
+    home = _Home(tmp_path)
+    ui = _home_app(monkeypatch, tmp_path, home, derived)
+    monkeypatch.setattr(rows, "WAIT", 0.2)
+    monkeypatch.setattr(rows, "RETRY", 0.05)
+    build = ui.Readings.rows_build
+    broken = {"on": True}
+
+    async def surprising(self):
+        if broken["on"]:
+            raise KeyError("a surprise")
+        return await build(self)
+
+    monkeypatch.setattr(ui.Readings, "rows_build", surprising)
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    with TestClient(ui.create_app()) as c:
+        c.get("/settings")
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and not any("the build failed" in r.message for r in caplog.records):
+            time.sleep(0.05)
+        time.sleep(0.2)  # a few retries: the same reason, not logged again
+        got = c.get("/api/person/inbox").json()
+        assert not got.get("rows_loading") and got["board_note"] != ui.ROWS_LOADING_NOTE and "TD-399" in json.dumps(got)
+        derived.clear()
+        page = c.get("/inbox").text
+        assert "data-rows-loading" not in page and "TD-399" in page
+        assert "ledger" in derived  # derived by the page's request, as before the keeper
+        page = c.get("/queue?part=1").text
+        assert "data-rows-loading" not in page
+        failed = [r for r in caplog.records if "the build failed" in r.message]
+        assert len(failed) == 1 and "KeyError: 'a surprise'" in failed[0].getMessage() and failed[0].exc_info
+        broken["on"] = False
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and not any("kept a reading again" in r.message for r in caplog.records):
+            time.sleep(0.05)
+        assert any("kept a reading again" in r.message for r in caplog.records)
+        derived.clear()
+        got = c.get("/api/person/inbox").json()
+        assert "TD-399" in json.dumps(got) and not [d for d in derived if not d.startswith("build:")], derived
+
+
 class _never:
     """A client whose subscription never connects: the keeper builds on its asks alone."""
 

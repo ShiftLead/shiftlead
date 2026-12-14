@@ -11,8 +11,11 @@ runs, not as long as a page's stream is open, so the first page after an idle ho
 **When it builds.** An input that carries a revision — a `repos`, `inbox` or `queue` event, a `gone`, a press this
 process answered, a settings write (`stir`) — asks for a build at once; a session's delta that moves what a row reads
 (`SHAPE_KEYS`, `LIGHT_KEYS`) is gathered for `GATHER` seconds, as a recount is; the minute builds for what falls due.
-One build runs at a time and at most one waits, whatever the burst. A build that fails — the host agent down — keeps
-the rows last built, and is tried again after `RETRY`.
+One build runs at a time and at most one waits, whatever the burst. A build that fails — the host agent down, or a
+surprise inside the build — keeps the rows last built, is logged (its first failure, and each new reason, with the
+traceback; its recovery), and is tried again after `RETRY`. While builds fail with none ever kept (`failing`), a read
+answers `None` at once and the request derives, as a process with no keeper does, so the page says what the
+derivation meets rather than *still loading* for good.
 
 **What it was made from.** A build answers, beside its rows, `counts` — each repo reading's `n`, the person inbox's
 `rev` and the rank's serial it was made from (`readcount`), each the lower of the `repos` reading's and the `queue`
@@ -33,8 +36,9 @@ build; a build that is not whole keeps its rows but leaves the move to the next 
 when it moves, as `counts` is, and a page re-reads on it.
 
 **Its time** is kept as a page's steps are (`timing.RECENT["rows"]`, the last `timing.KEPT` builds), answered by
-each page as `X-Rows-Build`, and appended to the home's press file (`keep`, TD-3191's) as a `rows` line, which the
-smoke's note tells against §4.5's 200 ms."""
+each page as `X-Rows-Build`, and appended to the home's rows file (`keep`, `timing.keep_build`) as a `rows` line,
+which the smoke's note tells against §4.5's 200 ms — a file of its own, never TD-3191's press file, whose presses a
+build a minute would push out of the week."""
 
 from __future__ import annotations
 
@@ -42,6 +46,7 @@ import asyncio
 import contextlib
 import contextvars
 import json
+import logging
 import pickle
 import time
 from collections import deque
@@ -65,6 +70,7 @@ COOKIE = "rows_at"  # the counts a press was answered with, handed to the page f
 COOKIE_AGE = 10  # seconds the page sends them: past the wait's bound, short of a later press's
 
 Build = Callable[[], Awaitable[dict[str, Any]]]
+log = logging.getLogger("uvicorn.error")  # the logger uvicorn already shows on the console
 
 
 def _now() -> str:
@@ -120,7 +126,7 @@ class RowsKeeper:
     """The kept `rows` reading (module docstring). `build()` derives it — a dict of rows, with its `counts` and
     `whole` beside them, which the keeper takes off — on the host agent's readings; `streams()` gives every page's
     open stream (the counts keeper's), which a moved `rev` is pushed to; `moved()` is told after each move (the counts
-    recount from the kept rows); `keep(record)` is given each build's time, a `rows` line for the press file."""
+    recount from the kept rows); `keep(record)` is given each build's time, a `rows` line for the rows file."""
 
     def __init__(
         self,
@@ -147,6 +153,7 @@ class RowsKeeper:
         self._unsaid = False  # a build that was not whole changed the rows: the next whole one moves `rev`
         self._due: float | None = None  # when the next build is due (monotonic), None for none asked
         self._failed = False  # whether the last build to end failed
+        self.error: str | None = None  # why the last build to end failed, None once one has kept a reading
         self._ends = 0  # builds ended, kept or failed
         self._wake = asyncio.Event()
         self._built = asyncio.Event()  # set, and replaced, at each build's end
@@ -172,6 +179,11 @@ class RowsKeeper:
         if task is not None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+
+    @property
+    def failing(self) -> bool:
+        """Whether builds fail with no reading ever kept: a read then derives, never waits on *still loading*."""
+        return self._failed and self._blob is None
 
     def ready(self, at: Mapping[str, Any] | None = None) -> bool:
         """Whether a reading is kept, made from readings at or past `at`."""
@@ -227,19 +239,26 @@ class RowsKeeper:
         except asyncio.CancelledError:
             task.cancel()
             raise
-        except Exception:  # noqa: BLE001 — the host agent down: the rows last built stand
+        except Exception as e:  # noqa: BLE001 — the host agent down, or a surprise: the rows last built stand
             self._queue_moved = self._queue_moved or queue_moved
+            why = f"{type(e).__name__}: {e}"
+            if why != self.error:  # its first failure, or a new reason: logged once, not every RETRY
+                log.warning("rows: the build failed (%s), the rows last built stand", why, exc_info=True)
+            self.error = why
             self._ended(failed=True)
             return False
         took = (time.perf_counter() - t0) * 1000
         counts, whole = got.pop("counts", None), bool(got.pop("whole", True))
         self.took_ms, self.builds = took, self.builds + 1
         timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": round(took, 1)})
-        if self._keep is not None:  # told against 200 ms by the smoke's note (§4.5 *Responsiveness*, TD-3217)
+        if self._keep is not None:  # the rows file, told against 200 ms by the smoke's note (§4.5, TD-3217)
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(self._keep, {"at": _now(), "control": "rows", "build_ms": round(took, 1)})
         moved = got != self._kept or queue_moved or self._unsaid
         self._kept, self._blob, self.counts = got, pickle.dumps(got), counts
+        if self.error is not None:
+            log.info("rows: a build kept a reading again, after %s", self.error)
+            self.error = None
         self._ended(failed=False)
         if moved and not whole:  # the repo readings past the cards under them: the next whole build says it
             self._unsaid, self._queue_moved = True, self._queue_moved or queue_moved

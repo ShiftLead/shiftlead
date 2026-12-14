@@ -1875,12 +1875,13 @@ class Readings:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
         (`_ROWS_AT`), or None where this process keeps none or inside the build itself — the read then derives, as
         before. Before a first build that has not come within its wait it is `_rows_loading()`: the page is drawn as
-        still loading, never a list's empty state (TD-3217)."""
+        still loading, never a list's empty state (TD-3217). While builds fail with none kept (`RowsKeeper.failing`,
+        the reason logged) it is None too: the request derives, and draws what that meets, never *still loading*."""
         if self.rows is None or _DERIVING.get():
             return None
         got = await self.rows.get(at=_ROWS_AT.get())
         if got is None:
-            return _rows_loading() if rows_mod.KEEP else None
+            return _rows_loading() if rows_mod.KEEP and not self.rows.failing else None
         return got
 
     async def mine(self) -> dict[str, Any] | None:
@@ -2852,8 +2853,9 @@ def create_app() -> FastAPI:
         streams=lambda: h.counts.streams,
         moved=lambda: h.counts.stir(),
         omit=REPOS_OMIT_PAGE,
-        # each build's time, a `rows` line in the home's press file, told by the smoke against 200 ms (TD-3217)
-        keep=lambda rec: timing.keep_press(paths.home(), rec),
+        # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
+        # push out — told by the smoke against 200 ms (TD-3217)
+        keep=lambda rec: timing.keep_build(paths.home(), rec),
     )
     uiconf.listen(h.rows.stir)  # the person's settings say what a row draws (`board_show`, the switched teams)
     for register in (
