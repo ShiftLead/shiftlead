@@ -2729,6 +2729,7 @@ def create_app() -> FastAPI:
         ledger_view=rd.ledger_view,  # the ledger's rows of *Later*, which the Queue draws on their cards (TD-771)
         card=rd.card,  # one Queue card whole, `ao card`'s read (§4.7, TD-1411)
         team_spend=rd.team_spend,  # each team card's *spend* figure (TD-832)
+        failed_ops=rd.failed_ops,  # a page's failed presses, laid over the Repo page's For you rows (TD-3193)
         needs_cache=needs_cache,  # the Inbox's needs rows for the Org's *asked you* lines (TD-354)
         # the Inbox's counts, kept once and pushed (§4.4, TD-616); `LocalClient` read when it connects
         counts=CountsKeeper(counts_now, client=lambda: LocalClient(), omit=REPOS_OMIT_PAGE),
@@ -3000,8 +3001,13 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # an older agent or a node's link down: the headers lose their notes, and the kind lists stand
         info: dict[str, Any] = {} if isinstance(first[1], Exception) else dict(first[1])
         queue: dict[str, Any] | None = None if isinstance(first[5], Exception) else first[5]
-        icons, seats, flows, spend, defs = await asyncio.gather(
-            role_icons(sessions), seats_of(sessions), flow_views(sessions, org), h.team_spend(), h.defs()
+        icons, seats, flows, spend, defs, failed = await asyncio.gather(
+            role_icons(sessions),
+            seats_of(sessions),
+            flow_views(sessions, org),
+            h.team_spend(),
+            h.defs(),
+            h.failed_ops(),
         )
         with timing.step("views"):
             vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
@@ -3086,6 +3092,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 repos,
                 handed=handed,
             )
+            # each row's signature and a failed press's line, as the Inbox's ledger rows have them (TD-3193)
+            opsmod.lay(ledger_rows(fy), failed)
             # an entry's own held row links its design and the design's synopsis, as on its card (TD-1531, TD-1536)
             fy_index = card_index(queue) if queue else None
             # a For you row an open undecided Decide or Do line of the horizon covers draws as its plain row: the
@@ -7512,13 +7520,19 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                         raise HTTPException(409, why)
             key = str(body.get("key") or "").strip()  # the row's id (§4.4 *A board line's id*, TD-603)
             more.update(_press_args(body))  # an operation, answered *running* past the page's wait (TD-3193)
-            if what == "decide" and body.get("not_clear"):  # the count: `<decide|act> <repo>:board:<key> -`
+            unclear = ""  # the count's target: `<decide|act> <repo>:<key> -`
+            if what == "decide" and body.get("not_clear"):
                 kind = "act" if str(body.get("kind") or "").lower() == "act" else "decide"  # the row's, for the count
                 name = await asyncio.to_thread(_repo_of_board, board)
-                # witnessed by the home once the operation ends done, never before (§4.4: after the act succeeds;
-                # a write-back outlives the page's wait, TD-3193); `{key}` is the written line's where the row sent none
-                more["witness"] = {"word": "not-clear", "target": f"{kind} {name}:{key or '{key}'} -"}
+                unclear = f"{kind} {name}:%s -"
+                if key:  # witnessed by the home once the operation ends done, never before (§4.4, TD-3193)
+                    more["witness"] = {"word": "not-clear", "target": unclear % key}
             got = await call("board_edit", board=board, line=line, text=text, action=what, due=due, key=key, **more)
+            if unclear and not key:
+                # a press with no key opens no operation, so its call ends with its act: witnessed here, after it
+                # succeeds, with the written line's key (§4.10 rule 6, TD-3193)
+                wrote = str((got if isinstance(got, dict) else {}).get("key") or "-")
+                await press_witnessed(call, "not-clear", unclear % wrote)
             return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "ledger":
             # design §4.5a **Inbox row: ledger entry** (§4.5 screen 6, TD-565): an answer by its index,

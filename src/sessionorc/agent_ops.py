@@ -233,7 +233,7 @@ class OpsMixin:
             op["state"] = "done"
             op["result"] = result if isinstance(result, dict) else {}
             if press.witness is not None:
-                self._op_witness(press, op["result"])
+                self._op_witness(press)
         else:
             op["state"] = "failed"
             if isinstance(err, asyncio.CancelledError):
@@ -247,14 +247,13 @@ class OpsMixin:
                 self._ops_of().pop(op["id"], None)
         self._op_tell(op)
 
-    def _op_witness(self, press: Press, result: dict[str, Any]) -> None:
+    def _op_witness(self, press: Press) -> None:
         """The press witnessed once its operation ended done (§4.4: recorded after the act succeeds; a refused or
         failed act sends nothing): the person's alone, at the home, in a task of its own; a refusal is swallowed,
         since the act stands whether or not it is recorded."""
         word, target = press.witness or ("", "")
         if press.actor != "person" or getattr(self, "mode", "home") != "home":
             return
-        target = target.replace("{key}", str(result.get("key") or "-"))
         of = getattr(self, "_witness_press_of", None)
         if of is None:
             return

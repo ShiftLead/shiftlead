@@ -110,6 +110,19 @@ def test_the_route_decides_a_board_line_with_the_fixed_answer_and_records_it(tmp
 
 
 @pytest.mark.unit
+def test_a_keyless_board_press_is_recorded_by_the_route_once_its_call_succeeds(tmp_path, monkeypatch):
+    """A row that sent no key opens no operation, so its call ends with its act: the route records the press itself
+    after it, with the written line's key from the reply, and names no witness to the home (§4.10 rule 6, TD-3193)."""
+    c, calls, ui = _route(tmp_path, monkeypatch, {"key": "board:0a1b2c3d", "id": "x"})
+    body = {"action": "decide", "not_clear": True, "board": "/r/b.md", "text": "Go?", "kind": "decide",
+            "answers": ["Go", "Not yet"], "line": 3}  # fmt: skip
+    assert c.post("/api/person/board", json=body).status_code == 200
+    (m1, kw1), (m2, kw2) = calls
+    assert m1 == "board_edit" and "witness" not in kw1
+    assert (m2, kw2) == ("witness_press", {"word": "not-clear", "target": "decide -:board:0a1b2c3d -", "dir": ""})
+
+
+@pytest.mark.unit
 def test_the_route_decides_a_ledger_entry_with_the_fixed_words_and_records_it(tmp_path, monkeypatch):
     c, calls, ui = _route(tmp_path, monkeypatch, {"decided": "x"})
     assert (
