@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-job-pr-6024",
  "branch": "lift/TD-3171/live-td3168",
  "pr": 6024,
  "entered_at": "2026-12-14T15:40:24Z",
@@ -15,7 +15,7 @@
   "review:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
