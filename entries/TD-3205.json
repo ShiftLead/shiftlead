@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3205",
+ "holder": null,
  "branch": "build-td-3205",
  "pr": 6062,
  "entered_at": "2026-12-14T21:32:11Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "74aff7c93fd9f4e6c8c60b0573f4d847d3d6a244",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "74aff7c93fd9f4e6c8c60b0573f4d847d3d6a244",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:32:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship, read at 74aff7c93 (protected read of src/sessionorc). The pass does what TD-3205's Done when asks: tests/test_cutshort.py 7 passed in a clone at the head, cadence/precheck is green on it. Checked against board.py at the head: every body _land opens a pull request with is matched (PR, RANK, LIFT, ASK, ARCHIVE, UNAPPLIED, CLEAR with a why); every _land call sits under tree_lock and all its callers run in the home's process, so the in-process lock tried without waiting does cover a write under way; age is measured from the pass's start, so a later repo is judged conservatively; the tick starts it only in home mode, detached in a thread, at the first tick and then hourly; no control is added, sessionorc imports nothing of shiftlead, and the design and history are in the same pull request. Two minor findings, neither blocking, both confirmed in the code. (1) docs/design/4.4-host-agent.md, 'What a cut-short write leaves': the lead sentence still says the branch and pull request are ones 'that nothing removes today', which this pull request makes false and the next sentence contradicts; drop those words. (2) src/sessionorc/cutshort.py sweep(): checkouts are deduplicated by directory name, so of two registered repos sharing a name (a/app, b/app) only the first is ever swept, and nothing in the log says the second was passed over; deduplicating by resolved path would cover both, since the lock and branch names are already keyed by name.",
+   "by": "ao-shiftlead-protected-read-td-3205",
+   "to": "merge",
+   "head": "74aff7c93fd9f4e6c8c60b0573f4d847d3d6a244",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3205",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:32:19Z",
+    "ended": "2026-12-14T21:34:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 669565,
+      "cache_write": 77556,
+      "input": 18,
+      "output": 7612,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0993
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:34:19Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3205": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "74aff7c93fd9f4e6c8c60b0573f4d847d3d6a244",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
