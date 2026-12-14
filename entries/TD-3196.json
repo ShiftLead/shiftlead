@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "review",
- "holder": "ao-shiftlead-review-td-3196",
+ "holder": null,
  "branch": "build-td-3196",
  "pr": 6052,
  "entered_at": "2026-12-14T22:19:55Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "build",
+  "count": "review:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "603eaca985247469abaa476d6a7ae22bc28be7e3",
+   "head": "2ad5abf8874bd2704e88fa5a9f98ef4b5c42cb2d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,79 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T22:19:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2ad5abf88. The last review's six are addressed, and the 66 tests in the five touched test files pass. One blocking finding. BLOCKING: `done` is still wider than what the press wrote, so unsaved typing is dropped. The design this PR adds says \"What the save wrote is its fields alone\", and the entry's Fix 2 keeps every other field as typed. Line numbers are src/shiftlead/ui/static/. (a) A node's Check again (app.js AO.tools, `AO.drawAgain(check, part(check))`) passes the node's whole part, though it writes no field. Reproduced in Chromium: a half-filled + Add login form in that part is closed and emptied. The home's Check again keeps it (part is null). An open, edited login Settings form there goes the same way. (b) team.js (`send`, Switch now) and builtins.js (`finish`) pass the whole #teamset / #bset box. Reproduced on the team page: a login typed in #teamaddtyped is wiped by a sessions-at-once +1. By the code, a move, remove or label press does the same, an unsaved flow pick and its preview revert to the running flow, and #baddtyped is wiped by a seat-model change. (c) From the code: a login's \u22ef label or note press passes the whole login row (app.js `act`, `drawAgain(b, row)`), which holds its Settings form, so typed settings are dropped. Cure: pass only what was written (Check again: null; a team, set or row press: the fields or elements that press changes), and test a typed field beside each press. None of this is worse than main's reload, which dropped everything; it is the part of the entry not yet done on those presses.",
+   "by": "ao-shiftlead-review-td-3196",
+   "to": "person",
+   "head": "2ad5abf8874bd2704e88fa5a9f98ef4b5c42cb2d",
+   "blocked": {
+    "to": "build",
+    "count": "review:changes-wanted"
+   },
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3196",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T22:20:25Z",
+    "ended": "2026-12-14T22:24:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2083928,
+      "cache_write": 154560,
+      "input": 38,
+      "output": 18768,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2228
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 134,
+      "output": 64923,
+      "cache_read": 9367563,
+      "cache_write": 494429,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5007
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T22:24:24Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Review ended as changes wanted, what next?",
+  "context": "Read at 2ad5abf88. The last review's six are addressed, and the 66 tests in the five touched test files pass. One blocking finding. BLOCKING: `done` is still wider than what the press wrote, so unsaved typing is dropped. The design this PR adds says \"What the save wrote is its fields alone\", and the entry's Fix 2 keeps every other field as typed. Line numbers are src/shiftlead/ui/static/. (a) A node's Check again (app.js AO.tools, `AO.drawAgain(check, part(check))`) passes the node's whole part, though it writes no field. Reproduced in Chromium: a half-filled + Add login form in that part is closed and emptied. The home's Check again keeps it (part is null). An open, edited login Settings form there goes the same way. (b) team.js (`send`, Switch now) and builtins.js (`finish`) pass the whole #teamset / #bset box. Reproduced on the team page: a login typed in #teamaddtyped is wiped by a sessions-at-once +1. By the code, a move, remove or label press does the same, an unsaved flow pick and its preview revert to the running flow, and #baddtyped is wiped by a seat-model change. (c) From the code: a login's \u22ef label or note press passes the whole login row (app.js `act`, `drawAgain(b, row)`), which holds its Settings form, so typed settings are dropped. Cure: pass only what was written (Check again: null; a team, set or row press: the fields or elements that press changes), and test a typed field beside each press. None of this is worse than main's reload, which dropped everything; it is the part of the entry not yet done on those presses.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-14T22:24:24Z",
+  "nonce": "0dcc671b2c77",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3196": {
