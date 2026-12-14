@@ -59,6 +59,9 @@ audits:
   # Under coverage the suite runs about four times slower, so its per-test timeout is 600 s, not 120; a test that fails
   # fails the precheck, not the measure, so the command fails only where no report is written (the sync's failure among
   # them). `whole` is main's figure at the build (2026-12-09: 90.2%), rounded down to 5.
+  # pytest-cov writes its report in the command's own temporary directory and the command copies it to the home's path
+  # once pytest has ended: the suite refuses every write under the runner's home (tests/conftest.py, TD-2446), where the
+  # home's path lies (TD-3203).
   - name: Tests audit
     model: sonnet
     every: 20 merged-pull-requests
@@ -75,8 +78,9 @@ audits:
             TMPDIR="$T" pdm sync -q -G ui -G dev &&
             { COVERAGE_FILE="$T/.coverage" TMPDIR="$T" TERM=xterm-256color
             pdm run pytest -q -n 8 -p no:cacheprovider --basetemp="$T/p" -o timeout=600 -o faulthandler_timeout=590
-            --cov=src --cov-report= --cov-report=xml:"$SHIFTLEAD_COVERAGE_REPORT";
-            test -s "$SHIFTLEAD_COVERAGE_REPORT"; }
+            --cov=src --cov-report= --cov-report=xml:"$T/report.xml";
+            test -s "$T/report.xml"; } &&
+            cp "$T/report.xml" "$SHIFTLEAD_COVERAGE_REPORT" && test -s "$SHIFTLEAD_COVERAGE_REPORT"
       ignore: ["tests/**", "docs/**", "**/*.md"]
       unlisted: ignore
       goal: {changed: 80, whole: 90}

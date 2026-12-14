@@ -630,6 +630,78 @@ def test_the_real_run_tool_says_a_failed_commands_exit_and_last_line(tmp_path):
         stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
 
 
+def test_a_failed_tools_output_is_kept_beside_its_report_and_named_in_the_reason(tmp_path):
+    """TD-3203: pytest prints an INTERNALERROR on stdout, which was sent nowhere, and its last stderr line said
+    nothing."""
+    kept = tmp_path / "r.output"
+    tool = cov.Tool("pytest", ("src/**",), "echo INTERNALERROR the cause; echo resolving >&2; exit 3", "cobertura")
+    with pytest.raises(cov.Unanswered) as e:
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert str(e.value) == f"pytest's command failed (exit 3: resolving); its output is in {kept}"
+    assert kept.read_text() == "== stdout ==\nINTERNALERROR the cause\n\n== stderr ==\nresolving\n"
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["r.output"]
+    fine = cov.Tool("pytest", ("src/**",), "echo fine", "cobertura")
+    stage_audit_measure.run_tool(fine, tmp_path, tmp_path / "r", {})
+    assert kept.read_text() == "== stdout ==\nfine\n\n== stderr ==\n"  # replaced each run
+
+
+def test_a_tools_kept_output_is_the_tail_of_each_stream(tmp_path, monkeypatch):
+    monkeypatch.setattr(stage_audit_measure, "OUTPUT_KEEP", 40)
+    run = "for i in $(seq 1 30); do echo line$i; echo err$i >&2; done; exit 1"
+    with pytest.raises(cov.Unanswered, match=r"\(exit 1: err30\); its output is in"):
+        stage_audit_measure.run_tool(cov.Tool("pytest", ("src/**",), run, "lcov"), tmp_path, tmp_path / "r", {})
+    out, _, err = (tmp_path / "r.output").read_text().partition("== stderr ==\n")
+    assert out.startswith("== stdout ==\n[... the first ") and out.rstrip().endswith("line30")
+    assert "line1\n" not in out and err.startswith("[... the first ") and err.endswith("err30\n")
+    assert len(out) < 200 and len(err) < 100
+
+
+def _audit_command(flow_file: str) -> str:
+    """The tests audit's coverage command as `flow_file` gives it."""
+    doc = yaml.safe_load((REPO / flow_file).read_text())
+    if flow_file == ".shiftlead.yml":
+        audit = doc["flows"]["design-wise"]["audits"]["tests-audit"]
+    else:
+        audit = next(a for a in doc["audits"] if a["name"] == "Tests audit")
+    return audit["coverage"]["tools"][0]["run"]
+
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+@pytest.mark.parametrize("flow_file", [".shiftlead.yml", ".shiftlead/flows/design-wise-shiftlead/flow.yml"])
+def test_the_tests_audits_report_step_writes_its_report_where_the_home_names_it_under_the_runners_home(
+    tmp_path, monkeypatch, flow_file
+):
+    """TD-3203: the home names the report under `~/.shiftlead/audits/`, and the suite refuses every write a pytest
+    process makes under the runner's home (TD-2446); the command's own pytest, on one test, with a scratch `HOME` the
+    suite takes for the runner's, writes its report there all the same. The sync is left out: the suite's own venv
+    runs it."""
+    import sys
+
+    run = _audit_command(flow_file)
+    for part in (
+        'pdm use -q "$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)" && ',
+        'TMPDIR="$T" pdm sync -q -G ui -G dev && ',
+    ):
+        assert run.count(part) == 1, part
+        run = run.replace(part, "")
+    one = "tests/test_audit_coverage.py::test_a_goal_over_no_lines_is_met"
+    for old, new in (("pdm run pytest", f'"{sys.executable}" -m pytest {one}'), ("-n 8", "-n 2")):
+        assert run.count(old) == 1, old
+        run = run.replace(old, new)
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("SHIFTLEAD_TEST_REAL_HOME", str(home))
+    at = stage_audit_measure.place("ao-grind", "tests-audit", home / ".shiftlead")
+    at.mkdir(parents=True)
+    report = at / "python.report"
+    stage_audit_measure.run_tool(cov.Tool("python", ("src/**/*.py",), run, "cobertura"), REPO, report, {})
+    roots, names = cov.cobertura(report.read_text())
+    assert any(names.values()) and "shiftlead/coverage.py" in names
+
+
 def test_the_real_run_tool_kills_the_whole_group_past_its_timeout(tmp_path):
     import os
     import time
