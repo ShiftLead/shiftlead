@@ -5,19 +5,26 @@
  "object": "6022",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6022",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3171/live-td3167",
  "pr": 6022,
- "entered_at": "2026-12-14T15:13:39Z",
+ "entered_at": "2026-12-14T15:14:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bed38586ca6f392b598bcb4a80cf20da0010f1da",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "bed38586ca6f392b598bcb4a80cf20da0010f1da",
    "at": "2026-12-14T15:13:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-job-pr-6022",
+   "to": "protected-read",
+   "head": "bed38586ca6f392b598bcb4a80cf20da0010f1da",
+   "at": "2026-12-14T15:14:21Z"
   }
  ],
  "closed_at": null
