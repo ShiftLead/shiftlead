@@ -2,17 +2,17 @@
  "id": "TD-3196",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3196",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3196",
  "pr": 6052,
- "entered_at": "2026-12-14T16:34:55Z",
+ "entered_at": "2026-12-14T16:38:41Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "6766cd6b65f9b3507814403f9c95264986f4b276",
+   "head": "f7a8792f03f7adce74de44e712374e0d436b6a26",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T16:34:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f7a8792f03f7adce74de44e712374e0d436b6a26. One blocking, two smaller. 1 and 2 reproduced in Chromium with the head's app.js on stub pages. 1. BLOCKING. A redraw keeps a dropdown nobody touched, and saving it then clears a setting. `drawChanged` (app.js, above AO.drawAgain) calls a select changed when any option has `selected !== defaultSelected`. A select the template draws with no `selected` attribute shows its first option, so it always reads as changed, and its old value is put back over the freshly read one. tools.html's login Settings **billing** and **pin** are drawn like that while unset. Scenario: the page shows billing \"not set\"; `ao login` (or another tab) sets it; **Check again**, or any other save on the page, redraws. The select still says \"not set\" while its `data-was` and the row's version are the new ones (reproduced: shown '', data-was 'metered'). Opening Settings, changing another field and pressing Save then sends billing: \"\" (or pin: \"\"), which `logins.setting_value` takes as clear. The old full load showed the new value. Cure: count a select as changed only against what it would show as drawn (no defaultSelected option means the first one), or give the empty options `selected`; test it with a select that has no `selected`. 2. Not blocking. A refusal's words are wiped by a redraw already under way. Toggle a team row (its read is out), then have the next row refused: the message is said on the old card, the first save's read swaps the card, and the message is gone while the refused value stays shown, unsaved, with only the amber edge (reproduced: said '', field 'abc'). Rule 3 says a save that fails is said at its field. 3. Not blocking. A redraw overtaken by a later one is handled as a failed read, and its `done` is dropped. The first caller says \"could not be read again\" / \"reload to see it drawn\" though the later read is on its way, and the later swap takes the first save's form for unsaved typing: two Tools presses inside one read leave e.g. the + Add login form reopened with what was already added. Merging the pending `done` lists and telling \"overtaken\" apart from \"failed\" cures both. (From the code, not run.)",
+   "by": "ao-shiftlead-review-td-3196",
+   "to": "build",
+   "head": "f7a8792f03f7adce74de44e712374e0d436b6a26",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3196",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T16:35:19Z",
+    "ended": "2026-12-14T16:38:41Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2183101,
+      "cache_write": 144642,
+      "input": 36,
+      "output": 20034,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2156
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 34,
+      "output": 19745,
+      "cache_read": 1855553,
+      "cache_write": 135371,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1101
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T16:38:41Z"
   }
  ],
  "intent": null,
