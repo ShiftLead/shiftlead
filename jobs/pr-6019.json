@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6019",
+ "holder": null,
  "branch": "lift/TD-3164/live",
  "pr": 6019,
- "entered_at": "2026-12-14T14:23:34Z",
+ "entered_at": "2026-12-14T14:24:41Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "8d9587ba7f2f382d8a753caa426e458c0442ebe4",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8d9587ba7f2f382d8a753caa426e458c0442ebe4",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "8d9587ba7f2f382d8a753caa426e458c0442ebe4",
    "at": "2026-12-14T14:23:34Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8d9587ba7. The diff is the lift alone: TD-3164's Blocked by line removed and one Log line added. Re-ran the check by hand: docs/ledger/TD-3164.md holds the Event (live) section at the evidence commit 60dda11e2 and at today's promote/live tag (05bea7de8); the build #5955 (645b14e9e) is an ancestor of both. Precheck green, merges clean onto main.",
+   "by": "ao-shiftlead-protected-read-job-pr-6019",
+   "to": "merge",
+   "head": "8d9587ba7f2f382d8a753caa426e458c0442ebe4",
+   "at": "2026-12-14T14:24:41Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "8d9587ba7f2f382d8a753caa426e458c0442ebe4",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
