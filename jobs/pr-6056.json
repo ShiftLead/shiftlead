@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6056",
+ "holder": null,
  "branch": "lift/TD-3218/live",
  "pr": 6056,
- "entered_at": "2026-12-14T20:33:29Z",
+ "entered_at": "2026-12-14T20:35:07Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "d60d3e2b8ec9822c973edb10e82098d39d50ef9b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d60d3e2b8ec9822c973edb10e82098d39d50ef9b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "d60d3e2b8ec9822c973edb10e82098d39d50ef9b",
    "at": "2026-12-14T20:33:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d60d3e2b8. One file, docs/ledger/TD-3218.md (no held path): drops Blocked by: event (live), adds the lift's Log line; the Event section stays. Re-ran the check from the evidence: docs/ledger/TD-3218.md at 094d3ac10 (#6049, the build the gate waits on) and at origin's promote/live tag (6ed178e98, which contains 094d3ac10) holds the Event (live) text, so file-contains passes and the build is live. ledger.py --check: 0 errors; cadence/precheck green; mergeable. No behaviour, control, UI or design change.",
+   "by": "ao-shiftlead-protected-read-job-pr-6056",
+   "to": "merge",
+   "head": "d60d3e2b8ec9822c973edb10e82098d39d50ef9b",
+   "at": "2026-12-14T20:35:07Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "d60d3e2b8ec9822c973edb10e82098d39d50ef9b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
