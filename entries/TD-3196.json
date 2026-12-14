@@ -13,13 +13,30 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "build",
   "count": "review:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "0dcc671b2c77",
+  "ask": "Review ended as changes wanted, what next?",
+  "context": "Read at 2ad5abf88. The last review's six are addressed, and the 66 tests in the five touched test files pass. One blocking finding. BLOCKING: `done` is still wider than what the press wrote, so unsaved typing is dropped. The design this PR adds says \"What the save wrote is its fields alone\", and the entry's Fix 2 keeps every other field as typed. Line numbers are src/shiftlead/ui/static/. (a) A node's Check again (app.js AO.tools, `AO.drawAgain(check, part(check))`) passes the node's whole part, though it writes no field. Reproduced in Chromium: a half-filled + Add login form in that part is closed and emptied. The home's Check again keeps it (part is null). An open, edited login Settings form there goes the same way. (b) team.js (`send`, Switch now) and builtins.js (`finish`) pass the whole #teamset / #bset box. Reproduced on the team page: a login typed in #teamaddtyped is wiped by a sessions-at-once +1. By the code, a move, remove or label press does the same, an unsaved flow pick and its preview revert to the running flow, and #baddtyped is wiped by a seat-model change. (c) From the code: a login's \u22ef label or note press passes the whole login row (app.js `act`, `drawAgain(b, row)`), which holds its Settings form, so typed settings are dropped. Cure: pass only what was written (Check again: null; a team, set or row press: the fields or elements that press changes), and test a typed field beside each press. None of this is worse than main's reload, which dropped everything; it is the part of the entry not yet done on those presses.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-14T22:24:24Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -418,20 +435,7 @@
    "at": "2026-12-14T22:24:24Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Review ended as changes wanted, what next?",
-  "context": "Read at 2ad5abf88. The last review's six are addressed, and the 66 tests in the five touched test files pass. One blocking finding. BLOCKING: `done` is still wider than what the press wrote, so unsaved typing is dropped. The design this PR adds says \"What the save wrote is its fields alone\", and the entry's Fix 2 keeps every other field as typed. Line numbers are src/shiftlead/ui/static/. (a) A node's Check again (app.js AO.tools, `AO.drawAgain(check, part(check))`) passes the node's whole part, though it writes no field. Reproduced in Chromium: a half-filled + Add login form in that part is closed and emptied. The home's Check again keeps it (part is null). An open, edited login Settings form there goes the same way. (b) team.js (`send`, Switch now) and builtins.js (`finish`) pass the whole #teamset / #bset box. Reproduced on the team page: a login typed in #teamaddtyped is wiped by a sessions-at-once +1. By the code, a move, remove or label press does the same, an unsaved flow pick and its preview revert to the running flow, and #baddtyped is wiped by a seat-model change. (c) From the code: a login's \u22ef label or note press passes the whole login row (app.js `act`, `drawAgain(b, row)`), which holds its Settings form, so typed settings are dropped. Cure: pass only what was written (Check again: null; a team, set or row press: the fields or elements that press changes), and test a typed field beside each press. None of this is worse than main's reload, which dropped everything; it is the part of the entry not yet done on those presses.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-14T22:24:24Z",
-  "nonce": "0dcc671b2c77",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3196": {
