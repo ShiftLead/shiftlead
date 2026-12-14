@@ -687,8 +687,10 @@ they are about behaving inside a session; these are about setting one up.
    writes are. What is yours: the repo's readiness (step 0b, a ledger entry's header lines by its
    own pull request), the ledger's `Fields:` line for a repo's second team (A3), and the repo's
    supplement in its `.shiftlead.yml` (A6) — each by the repo's pull request, each merged before the
-   Start, since nothing refuses a Start before then (A3), and each pulled into the team's registered
-   checkout, since a stage reads that checkout's files on disk, not the merge (A6). Before **+ New team**
+   Start. Until the `Fields:` line declares a repo's second team, that team's Start is refused (A3);
+   **nothing refuses a Start** for a missing supplement or header line, so check those two yourself. Pull
+   each into the team's registered checkout too, since a stage reads that checkout's files on disk, not
+   the merge (A6). Before **+ New team**
    check that the repo is served (step 0b): a switched home makes a team on an unserved repo but
    refuses its Start until the repo is served. Then tell the person, in one list, what is left for them to press (A1–A5, A7), and end your
    turn. Once they say it is started, read `ao team show <team>`.

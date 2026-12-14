@@ -8485,11 +8485,11 @@
   };
   // **A path in the Inbox and the Queue is a link too** (§4.6, §4.5a, TD-1108): the texts `AO.ITEM_TEXT` names
   // in a row the server gave a context (`data-paths-ctx`: `id:<record>`, `repo:<root>` or `home`), asked of
-  // `POST /api/paths` on the row's first hover by one asker per context, kept for the page's life. A context
-  // the route refused, or whose first answer has no file form, goes quiet: every later batch answers `null`
+  // `POST /api/paths` on the row's first hover by one asker per context and `cwd` pair, kept for the page's life.
+  // One the route refused, or whose first answer has no file form, goes quiet: every later batch answers `null`
   // with no fetch. The answer's `file`, `label` and `wait` are kept from the first answer. An `id:` row carries the
-  // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and the asker, its `meta` with it, is one per
-  // context and `cwd` pair, so a session that moved has each run asked again; the `ctx` sent is unchanged.
+  // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and it keys the asker, its `meta` with it,
+  // so a session that moved has each run asked again; the `ctx` sent is unchanged.
   AO.ITEM_TEXT = ".body, .boardreply";
   const itemAskers = new Map();
   const itemKey = (ctx, cwd) => `${ctx}\n${cwd || ""}`;
