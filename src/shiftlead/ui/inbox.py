@@ -3810,6 +3810,8 @@ def ledger_for_you(
     # while it waits on its session (TD-565) — names it, names its parent while it carries `decision (paul)`, or
     # lists it in `Parts:`, on any board the home reads (§4.4 *The card's status*, TD-1364)
     covered = queue_mod.open_decided_covers(boards, opens, linked, person_only=True)
+    # every board's `decide` lines, read once for every row's hold and pair rather than once a row (TD-3192)
+    lines = queue_mod._board_lines(boards)
     # each `decision (paul)` member's counted open work (§4.4 *The card's status*, TD-1926), by the Queue's builder
     origins = {n: lb.origin_path(str(r.get("remote") or "")) or "" for n, r in readings.items()}
     # a design with a question takes in its held builds' work (§4.4 *A design's question is asked once*, TD-2026)
@@ -3885,6 +3887,7 @@ def ledger_for_you(
                     entries=opens,
                     live=alive,
                     asker_repo=askers,
+                    lines=lines,
                 )  # fmt: skip
                 if not owner
                 else None
@@ -3913,6 +3916,7 @@ def ledger_for_you(
                 builds=builds,
                 boards=boards,
                 refs_open=linked,
+                lines=lines,
             )
             if pair:
                 pairs = [(a, "") for a in queue_mod.GATE_PAIR]

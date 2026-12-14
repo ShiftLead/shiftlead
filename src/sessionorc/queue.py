@@ -769,6 +769,7 @@ def gate_pair(
     builds: Any = (),
     boards: Mapping[str, Iterable[Mapping[str, Any]]] | None = None,
     refs_open: Mapping[str, str] | None = None,
+    lines: list[dict[str, Any]] | None = None,
 ) -> bool:
     """Whether a ledger entry is offered **the gate's own pair**, `Go | Not yet` (§4.5 screen 6 *The ledger's
     entries that wait on you*, TD-2172, built by TD-2186): it carries `decision (paul)`, has an `**Ask:**` and no
@@ -776,7 +777,8 @@ def gate_pair(
     answer), no design with a question (`builds`, its held builds: its Go is **Go now**) and no held build (`held`:
     its design's question is the one asked, TD-2021), and no open undecided line covers it (`covered_by_open_line`
     over `boards`, by repo name, linked through `refs_open`): that line is its question, answered in its place. `e`
-    carries its `repo`. One test, which the Inbox's reading and the home's `ledger_decide` both make."""
+    carries its `repo`; `lines` is `_board_lines(boards)`, passed by a caller that reads many entries (TD-3192). One
+    test, which the Inbox's reading and the home's `ledger_decide` both make."""
     return bool(
         ledger_mod.decided_by(dict(e), PERSON)
         and str(e.get("ask") or "").strip()
@@ -785,7 +787,7 @@ def gate_pair(
         and not fact
         and not held
         and not builds
-        and not (boards and covered_by_open_line(e, _board_lines(boards), refs_open or {}))
+        and not (boards and covered_by_open_line(e, _board_lines(boards) if lines is None else lines, refs_open or {}))
     )
 
 
@@ -1094,6 +1096,7 @@ def held_builds(
     linked: Mapping[str, str],
     *,
     lines: list[dict[str, Any]] | None = None,
+    asked: set[str] | None = None,
 ) -> list[str]:
     """A design's **held builds** (§4.4 *A design's question is asked once, on the design*, TD-2021, TD-2026), as
     `<repo>#TD-n` in key order: for an open entry (`design`, with its `repo`) carrying `decision (paul)` whose `Owner:`
@@ -1101,7 +1104,8 @@ def held_builds(
     (`_board_lines`, `_line_order`), its `Context:` naming the design alone with that gate — lists in `Parts:`, each
     a bare id of the design's repo, open in `entries`, `Part of` the design, carrying the gate itself, not the
     person's own, and named in the `Context:` of no open undecided line of its own. [] for any other entry. `lines`
-    is `_board_lines(boards)`, passed by a caller that reads many designs."""
+    is `_board_lines(boards)` and `asked` `_asked_lines(lines, linked)`, each passed by a caller that reads many
+    designs (TD-3192)."""
     if not ledger_mod.decided_by(dict(design), PERSON) or str(design.get("owner") or "").lower() == PERSON:
         return []
     repo = str(design.get("repo") or "")
@@ -1119,13 +1123,7 @@ def held_builds(
             newest = ln
     if newest is None:
         return []
-    asked = {  # the entries an open undecided line names in its own `Context:`
-        q
-        for ln in lines
-        if ln.get("open") and ln.get("decided") is None
-        for r in ln["refs"]
-        if (q := _line_qid(r, ln["repo"], linked))
-    }
+    asked = _asked_lines(lines, linked) if asked is None else asked
     out: list[str] = []
     for p in newest["parts"]:
         if "#" in p or newest["repo"] != repo:
@@ -1142,6 +1140,17 @@ def held_builds(
     return sorted(out, key=lambda q: _key_sort(str(entries[q].get("key") or ""), q))
 
 
+def _asked_lines(lines: Iterable[Mapping[str, Any]], linked: Mapping[str, str]) -> set[str]:
+    """The entries an open undecided `_board_lines` line names in its own `Context:`, as `<repo>#TD-n`."""
+    return {
+        q
+        for ln in lines
+        if ln.get("open") and ln.get("decided") is None
+        for r in ln["refs"]
+        if (q := _line_qid(r, ln["repo"], linked))
+    }
+
+
 def held_map(
     entries: Mapping[str, Mapping[str, Any]],
     boards: Mapping[str, Iterable[Mapping[str, Any]]],
@@ -1150,9 +1159,10 @@ def held_map(
     """`{build: design}` over every design with a question (§4.4 *A design's question is asked once, on the design*,
     TD-2026): `held_builds` read for each open entry of `entries`, the one reading every reader of the set reads."""
     lines = _board_lines(boards)
+    asked = _asked_lines(lines, linked)
     out: dict[str, str] = {}
     for q, e in entries.items():
-        for b in held_builds(e, entries, boards, linked, lines=lines):
+        for b in held_builds(e, entries, boards, linked, lines=lines, asked=asked):
             out.setdefault(b, q)
     return out
 
