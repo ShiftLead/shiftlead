@@ -2,22 +2,29 @@
  "id": "TD-3193",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3193",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3193",
  "pr": 6059,
- "entered_at": "2026-12-14T20:51:23Z",
+ "entered_at": "2026-12-14T20:59:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9536c6b4944167ee9953ffc08825efcb7fc4bb0e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T20:51:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9536c6b49. test_press_ops.py and test_board.py pass (96); the findings below are not covered by them. BLOCKING 1. A failed Not clear press is witnessed and counted. A page's board or ledger press now returns {op, state: running} after 150 ms without raising, so src/shiftlead/ui/app.py (~7520 board, ~7570 ledger) calls press_witnessed('not-clear', ...) before the write ends, even if it then fails. Design 4.4 (The home keeps a log of what it witnesses): recorded after the act succeeds; 'a refused or failed act sends nothing'. A write-back takes seconds, so this is the normal path. Fix: witness when the operation ends done, or keep these two presses from answering running; add a test with the gated write failing. 2. 'It now reads as above' appears when nothing changed. LEDGER_SIG (src/shiftlead/ui/ops.py:24) signs the whole 'answered' dict, which carries relative ages (age, outcome.replied_age, from _age(..., now): seconds, then minutes). Reproduced: the same row 30 s apart gives different sigs, and a failed Lift reads 'Hold not lifted: ... It now reads as above; press again to answer it.' Those are the rows with a blocked outcome where Lift the hold is pressed. Fix: leave ages (and anything else derived from now) out of the signature; test two builds at different times. 3. The page's own error line gives way to ANY held line, not this operation's. app.js (~5066) does delete AO.pressErrs[msg] whenever the row has data-op, so a row still carrying an earlier or another page's operation replaces the fresh error with the old one. Design 4.4 says it gives way once the rows carry THAT operation's line. The committed docs/mockups/reviews/2026-12-14-td3193-held-line-pressed.png is the pressing page (its toast is up) yet reads 'Pressed by you, on another page.', which contradicts the UI check and the 'on a page not theirs' rule. Fix: keep the operation id with the page's copy and give way only on a match; retake the screenshot. NOT BLOCKING 4. Design 4.4 (What is built) says Put on the board's page call names no wait. It does: app.js sends op and wait, app.py add passes _press_args. So its failed operation is kept a day and drawn nowhere; correct the sentence and TD-3242. 5. agent_ops.py:174 ends a failed operation only where its primary target matches, not its 'also' targets (a lift's builds), so their lines can outlive the target's next operation. 6. No test runs the new page code (opWait, opsResume, the held line, the restart's words), including the Done-when's restart case; the UI check says it was read in code only.",
+   "by": "ao-shiftlead-review-td-3193",
+   "to": "build",
+   "head": "9536c6b4944167ee9953ffc08825efcb7fc4bb0e",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3193",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T20:51:44Z",
+    "ended": "2026-12-14T20:59:37Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 4576529,
+      "cache_write": 185244,
+      "input": 62,
+      "output": 26064,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.917
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T20:59:37Z"
   }
  ],
  "intent": null,
