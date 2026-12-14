@@ -2224,8 +2224,14 @@ async def test_an_orphaned_questions_answer_is_read_at_once_on_the_stale_checkou
 
 
 def _member(agent, ref: str) -> dict:
-    """The Queue's row for `ref` (`<repo>#TD-n`) in the home's last reading."""
-    for c in (agent._queue or {}).get("cards") or ():
+    """The Queue's row for `ref` (`<repo>#TD-n`) in the home's last reading as it is served: a running operation's
+    marks laid over it, as `rpc_queue` lays them (TD-3193: setting a mark runs no pass)."""
+    from sessionorc import queue as queue_mod
+
+    got = agent._queue or {}
+    if agent._applying and got:
+        got = queue_mod.lay_held(got, {r: agent._applied(r, v) for r, v in agent._repos.items()})
+    for c in got.get("cards") or ():
         for r in [c.get("top"), *(c.get("rows") or [])]:
             if isinstance(r, dict) and r.get("qid") == ref:
                 return r
@@ -2361,7 +2367,11 @@ async def test_a_ledger_decide_marks_the_entrys_member(agent, repo, tmp_path, mo
         await real_mark(root)
         seen.append(json.loads(json.dumps(agent._applying.get(root) or {})))
 
+    async def start(root):  # a mark set (TD-3193): pushed with no pass, recorded as the clear is
+        seen.append(json.loads(json.dumps(agent._applying.get(root) or {})))
+
     monkeypatch.setattr(agent, "_applying_push", push)
+    monkeypatch.setattr(agent, "_applying_start", start)
     await agent.rpc_ledger_decide(repo=str(repo), id="TD-190", words="blue", caller=None)
     assert ran.is_set()
     k = f"ledger:{repo.name}#TD-190"
@@ -2383,6 +2393,7 @@ async def test_a_press_cancelled_during_its_first_push_leaves_no_mark(agent, rep
             await asyncio.sleep(30)
 
     monkeypatch.setattr(agent, "_applying_push", hang)
+    monkeypatch.setattr(agent, "_applying_start", hang)  # the first push is the start's (TD-3193)
 
     async def press():
         async with agent._applying_mark(repo, "board:k", "done"):

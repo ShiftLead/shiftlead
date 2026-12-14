@@ -46,6 +46,9 @@ class _Home(InboxMixin, MailMixin):
     async def _applying_push(self, root: str) -> None:
         self.marked.extend(k for k in (self._applying.get(root) or {}) if k not in self.marked)
 
+    async def _applying_start(self, root: str) -> None:  # a mark set: pushed with no Queue pass (TD-3193)
+        await self._applying_push(root)
+
     async def _reread_board(self, root: str) -> None:
         return None
 

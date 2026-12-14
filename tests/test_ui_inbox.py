@@ -3744,19 +3744,22 @@ def test_every_inbox_control_has_its_verb_under_way():
     assert 'board_done: "checking off…"' in js
     row = (root / "templates/inbox_row.html").read_text()
     macro = row[row.index("{% macro row(e, section") :]
-    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 5  # each of the five row shapes
-    assert row.count('class="st rowerr"') == 5  # and nowhere else, so a row has one
+    # each of the five row shapes: a board and a ledger row by `rowerr(e)`, which draws the line the home holds for a
+    # failed press (TD-3193), hidden where there is none
+    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 3
+    assert macro.count("{{ rowerr(e) }}") == 2
+    assert row.count('class="st rowerr"') == 5  # and nowhere else (the macro's two branches), so a row has one
     # the frame of a press: marked before the request leaves, the row out first when the press takes it
     assert (
         'pressed(key === "board_decide" ? body.answer : undefined);\n'
-        "      const res = await act(id, action2 || action, body);" in js
+        "      const res = await act(id, action2 || action, body, opPress);" in js
     )
     assert (
         'waiting = AO.toast(lifting ? "lifting the hold…" : r4 ? `${r4[0]} — writing on the board…` : '
         'action === "board" ? '
         "`${what} — landing on the board…` : `${what}…`, true, null, true);" in js
     )
-    assert "const err = AO.pressErrs[msg] || kept[msg];" in js
+    assert "const mine = AO.pressErrs[msg] || kept[msg];" in js
     # `say` is the handler's own, declared partway down it: nothing above the declaration may call it
     handler = js[js.index('const b = ev.target.closest("[data-act], [data-copy]");') :]
     assert "say(" not in handler[: handler.index("const say = ")]

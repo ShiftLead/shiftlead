@@ -1,0 +1,174 @@
+"""TD-3193, design §4.4 *A press is an operation*: the page's half (`act`, `AO.opWait`, `AO.opHeard`, the poll beneath
+the stream, `AO.opsResume`, `AO.restoreRowErrs` with the line the home holds), run as itself under node against stubs
+of the page. A press answered *running* ends by its `op` event, a failed one rejecting with its operation's id; a poll
+that finds the home restarted ends it with the restart's words, and so does a load that asks after it; the page's own
+copy of a refusal gives way to the rows' line of that operation alone, never to an earlier one's."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+APP = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js"
+
+PROBE = r"""
+const fs = require("fs");
+const noop = () => {};
+const tick = () => new Promise((r) => setImmediate(r));
+function el(props) {
+  return Object.assign({
+    dataset: {}, style: {}, textContent: "", hidden: false,
+    classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
+    addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], closest: () => null,
+    setAttribute: noop, remove: noop, appendChild: noop, insertBefore: noop,
+  }, props || {});
+}
+const store = {};
+global.sessionStorage = {
+  getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); },
+};
+global.localStorage = { getItem: () => null, setItem: noop };
+const timers = [];
+global.setTimeout = (f) => { timers.push(f); return timers.length; };
+global.clearTimeout = noop; global.setInterval = noop;
+const rows = {};
+const document = {
+  documentElement: el(), body: el(), addEventListener: noop, createElement: () => el(),
+  querySelector: (sel) => { const m = /data-msg="([^"]*)"/.exec(sel); return m ? rows[m[1]] || null : null; },
+  querySelectorAll: () => [],
+};
+global.window = {}; global.document = document;
+global.matchMedia = () => ({ matches: false });
+global.location = { pathname: "/queue", protocol: "http:", host: "x", search: "" };
+global.CSS = { escape: (s) => s };
+global.Event = class { constructor(t) { this.type = t; } };
+let answer = {}, opsAnswer = { started: "S1", ops: [] };
+const posted = [];
+global.fetch = async (url, init) => {
+  const path = String(url).split("?")[0];
+  if (path === "/api/ops") return { ok: true, json: async () => opsAnswer };
+  const body = init && init.body ? JSON.parse(init.body) : null;
+  posted.push({ path, body });
+  // the home answers *running* with the page's own id
+  return { ok: true, json: async () => (answer.state === "running" ? { ...answer, op: body.op } : answer) };
+};
+eval(fs.readFileSync(process.argv[2], "utf8"));
+const AO = window.AO;
+AO.toast = noop;
+const settle = async (p) => {
+  try { return { ok: true, v: await p }; }
+  catch (e) { return { ok: false, msg: e.message, status: e.status, op: e.op }; }
+};
+function row(msg, held) {
+  const er = el({ dataset: held ? { ...held } : {}, hidden: !held });
+  const q = (s) => (s === ".rowerr" ? er : s === ".rowerr[data-op]" && held ? er : null);
+  const r = el({ dataset: { msg }, querySelector: q });
+  er.closest = () => r;
+  rows[msg] = r;
+  return { r, er };
+}
+function root(list) {
+  const all = (sel) => (sel === ".mailrow[data-msg] .rowerr" ? list.map((x) => x.er)
+    : sel === ".mailrow[data-msg]" ? list.map((x) => x.r) : []);
+  return { querySelectorAll: all };
+}
+async function run() {
+  const out = {};
+  // a press answered *running*, ended by its failed operation's event
+  answer = { state: "running", started: "S1" };
+  const p1b = settle(AO.act("person", "board", { action: "decide" }, { was: "sig-a", msg: "m1" }));
+  await tick(); await tick();
+  const sent = posted[posted.length - 1].body, id2 = sent.op;
+  out.sent = { wait: sent.wait, was: sent.was, has_op: !!sent.op, mine: AO.opMine(sent.op) };
+  out.kept = JSON.parse(store["ao.ops"] || "{}");
+  AO.opHeard({ id: id2, state: "running" });
+  AO.opHeard({ id: id2, state: "failed", error: "the line moved", sent: false });
+  out.failed = await p1b;
+  out.failed.id = id2;
+  out.kept_after = Object.keys(JSON.parse(store["ao.ops"] || "{}"));
+  // done by its event: the call's result
+  const p2 = settle(AO.act("person", "ledger", { id: "TD-1" }, { was: "", msg: "m2" }));
+  await tick(); await tick();
+  AO.opHeard({ id: posted[posted.length - 1].body.op, state: "done", result: { decided: "x" } });
+  out.done = await p2;
+  // the poll beneath the stream: the home restarted, the operation unknown — the restart's words
+  const p3 = settle(AO.act("person", "board", {}, { was: "", msg: "m3" }));
+  await tick(); await tick();
+  opsAnswer = { started: "S2", ops: [] };
+  while (timers.length) { await timers.shift()(); await tick(); }
+  out.restarted = await p3;
+  // a load asks after what this tab waited on: the home restarted, so the row draws the restart's words
+  store["ao.ops"] = JSON.stringify({ "op-gone": { started: "S1", msg: "m4" } });
+  const r4 = row("m4");
+  await AO.opsResume();
+  const left = Object.keys(JSON.parse(store["ao.ops"]));
+  out.resume = { err: (AO.pressErrs.m4 || {}).words, drawn: r4.er.textContent, kept: left };
+  // …and one still running is waited on again
+  store["ao.ops"] = JSON.stringify({ "op-run": { started: "S2", msg: "m5" } });
+  opsAnswer = { started: "S2", ops: [{ id: "op-run", state: "running" }] };
+  await AO.opsResume();
+  out.rewait = Object.keys(JSON.parse(store["ao.ops"]));
+  AO.opHeard({ id: "op-run", state: "done", result: {} });
+  await tick();
+  out.rewait_after = Object.keys(JSON.parse(store["ao.ops"]));
+  // the held line: the page's copy of op-new stands over a row still carrying op-old's line...
+  AO.pressErrs = {};
+  AO.pressErrs.m6 = AO.pressErr("not decided: fresh", false, "", "op-new");
+  const old = row("m6", { op: "op-old", words: "not decided: old", sent: "", actor: "person" });
+  AO.restoreRowErrs(root([old]), {});
+  out.older = { kept: !!AO.pressErrs.m6, drawn: old.er.textContent };
+  // ...and gives way once the rows carry op-new's, drawn as the rows say with no *by* on the pressing tab
+  AO.opMineAdd("op-new");
+  const fresh = row("m6", {
+    op: "op-new", words: "not decided: fresh", sent: "", changed: "1", answers: "1", actor: "person",
+  });
+  AO.restoreRowErrs(root([fresh]), {});
+  out.match = { kept: !!AO.pressErrs.m6, drawn: fresh.er.textContent };
+  // another page's line, with no copy here: *Pressed by you, on another page.*
+  const other = row("m7", { op: "op-elsewhere", words: "not done: no", sent: "1", actor: "person" });
+  AO.restoreRowErrs(root([other]), {});
+  out.other = other.er.textContent;
+  console.log(JSON.stringify(out));
+}
+run().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+
+def _run(tmp_path: Path) -> dict:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the page's half is JavaScript, and nothing else runs it")
+    script = tmp_path / "press_ops_probe.js"
+    script.write_text(PROBE)
+    out = subprocess.run([node, str(script), str(APP)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@pytest.mark.unit
+def test_the_page_waits_on_its_operation_and_draws_the_homes_line(tmp_path):
+    got = _run(tmp_path)
+    # a press is sent as an operation: the page's id, its wait and the row's signature
+    assert got["sent"] == {"wait": 0.15, "was": "sig-a", "has_op": True, "mine": True}
+    assert got["failed"]["id"] in got["kept"], "kept in the tab's session storage while it runs"
+    # a failed operation's event rejects the press as a refusal (nothing sent: 409), carrying its operation's id
+    assert got["failed"]["ok"] is False and got["failed"]["msg"] == "the line moved"
+    assert got["failed"]["status"] == 409 and got["failed"]["op"] == got["failed"]["id"]
+    assert got["failed"]["id"] not in got["kept_after"]
+    assert got["done"] == {"ok": True, "v": {"decided": "x"}}
+    # the poll finds the home restarted with the operation gone: the restart's words, a verdict unknown
+    restart = "the home restarted while this was under way — look before you press again"
+    assert got["restarted"] == {"ok": False, "msg": restart, "status": 503}
+    # a load: the restart's words on the row, the operation let go; a running one waited on again until it ends
+    assert got["resume"] == {"err": restart, "drawn": restart, "kept": []}
+    assert got["rewait"] == ["op-run"] and got["rewait_after"] == []
+    # the page's copy gives way to the rows' line of its own operation alone
+    assert got["older"] == {"kept": True, "drawn": "not decided: fresh"}
+    assert got["match"]["kept"] is False
+    again = "It now reads as above; press again to answer it."
+    assert got["match"]["drawn"] == f"Not decided: fresh. Nothing was sent. {again}"
+    assert got["other"] == "Not done: no. Pressed by you, on another page."

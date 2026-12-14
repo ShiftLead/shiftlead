@@ -510,6 +510,37 @@ def test_a_build_that_keeps_failing_is_logged_and_the_page_derives(tmp_path, mon
         assert "TD-399" in json.dumps(got) and not [d for d in derived if not d.startswith("build:")], derived
 
 
+def test_an_operations_end_makes_a_read_wait_for_a_build_begun_after_it():
+    """An `op` event's end names no counts (TD-3255): the keeper takes it as a press it did not answer, so a read waits
+    for a build begun after it — here held at a gate — and draws what the operation wrote (TD-3193, TD-3217)."""
+
+    async def run():
+        state = {"v": 1}
+        gate = asyncio.Event()
+        gate.set()
+
+        async def build():
+            v = state["v"]
+            await gate.wait()
+            return {"board": ([], str(v))}
+
+        keeper = rows.RowsKeeper(build, client=_never)
+        try:
+            assert (await keeper.get(wait=2))["board"][1] == "1"
+            gate.clear()
+            state["v"] = 2  # the operation's write, which the next build reads
+            keeper.pressed()
+            reader = asyncio.ensure_future(keeper.get(wait=2))
+            await asyncio.sleep(0.1)
+            assert not reader.done()  # it waits for the build begun after the end
+            gate.set()
+            assert (await reader)["board"][1] == "2"
+        finally:
+            await keeper.stop()
+
+    asyncio.run(run())
+
+
 class _never:
     """A client whose subscription never connects: the keeper builds on its asks alone."""
 

@@ -229,10 +229,13 @@ def test_the_click_handler_and_the_queue_are_wired():
     # the two refusal branches give the press's one back, and a lift whose reply failed after it (TD-1843 step 5)
     assert JS.count("AO.qcardBack(") == 3
     assert (
-        "AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig); delete AO.inflight[qled];\n"
+        "AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op); delete AO.inflight[qled];\n"
         "        AO.qcardBack(qled);" in JS
     )
-    assert "AO.pressErrs[msgOf] = AO.pressErr(words, AO.maySent(e), atSig);\n          AO.qcardBack(msgOf);" in JS
+    assert (
+        "AO.pressErrs[msgOf] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op);\n"
+        "          AO.qcardBack(msgOf);" in JS
+    )
     # the Queue's re-read reapplies the keep before the items' own keep takes a left row out
     q = JS[JS.index("AO.queue = function") :]
     assert q.index("AO.qcardReapply(lists);") < q.index("AO.restoreRowErrs(lists, errs);")
