@@ -6,18 +6,23 @@ run's own, as a plain start's are, and what finds or kills the run by them is un
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
+
+from sessionorc.suites import proc_start
 
 log = logging.getLogger("shiftlead.ownscope")
 
 CGROUPS = Path("/sys/fs/cgroup")
 MEMORY = "6G"  # a suite of this repo takes about 3 GB
 PROBE_TIMEOUT = 10.0
+END_WAIT = 60.0  # seconds a killed run is given to be gone: a suite's memory is given back first
 RETRY = 600.0  # seconds before a no is asked again
 _used = False
 _answer: bool | None = None
@@ -98,4 +103,43 @@ def kill(pid: int) -> bool:
     except OSError as e:
         log.warning("the scope of run %s could not be killed: %s", pid, e)
         return False
+    return True
+
+
+def _live_group(pgid: int) -> bool:
+    """Whether a process of the group still runs; a zombie, which only waits for its parent, does not."""
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            state, _ppid, group = stat.read_text(encoding="utf-8", errors="replace").rsplit(")", 1)[1].split()[:3]
+        except (OSError, ValueError, IndexError):
+            continue  # gone under the read
+        if int(group) == pgid and state not in ("Z", "X"):
+            return True
+    return False
+
+
+def _populated(at: str) -> bool:
+    """Whether a process still runs in the cgroup or under it; one that is gone holds none."""
+    try:
+        return "populated 1" in (CGROUPS / at.lstrip("/") / "cgroup.events").read_text()
+    except OSError:
+        return False
+
+
+def end(pid: int, start: int, wait: float = END_WAIT) -> bool:
+    """KILL a run an earlier host agent started and left, its scope and then its process group, and wait until none of
+    it runs (TD-3202). Only while `pid`'s start time is still `start`: a number taken since is another process, and
+    nothing is sent. False where some of it still runs after `wait` seconds."""
+    if proc_start(pid) != start:
+        return True
+    at = _cgroup(pid)
+    scoped = kill(pid)
+    if proc_start(pid) in (start, None):  # None: reaped since, and its number is not given out while its group lives
+        with contextlib.suppress(OSError):
+            os.killpg(pid, signal.SIGKILL)
+    until = time.monotonic() + wait
+    while _live_group(pid) or (scoped and _populated(at)):
+        if time.monotonic() >= until:
+            return False
+        time.sleep(0.1)
     return True
