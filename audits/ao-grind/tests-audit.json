@@ -25,10 +25,12 @@
   "reason": "TD-3226, TD-3227, TD-3228, TD-3229, TD-3230, TD-3231, TD-3232, TD-3233, TD-3234, TD-3235, TD-3236, TD-3237, TD-3238, TD-3239, TD-3240"
  },
  "filing": 6060,
- "filing_head": "e1921f9a97308437441a97f0497090542cd3fff0",
- "filing_merge": {
-  "since": "2026-12-14T20:54:40Z"
+ "filing_gate": {
+  "at": "2026-12-14T20:54:38Z",
+  "outcome": "merged",
+  "reason": "merged at e1921f9a9730"
  },
+ "filing_head": "e1921f9a97308437441a97f0497090542cd3fff0",
  "handed": [
   {
    "pr": 5780,
