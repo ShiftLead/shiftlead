@@ -2,17 +2,17 @@
  "id": "TD-3207",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3207",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
- "entered_at": "2026-12-14T15:20:35Z",
+ "entered_at": "2026-12-14T15:23:50Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9d02e785e755e7c55e4e47cc520d8c83749cab8f",
+   "head": "59e5e029567f7f0b965414dc2d28a3a0f265ea08",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T15:20:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 59e5e029567f. The four findings of the first read are answered. Five new or remaining ones, one blocking. 1 (blocking) The way out of the pause is written backwards. The line is 100 minus the reserve (sessionorc/settings.py line()), and the gate holds while the reading is at or over it (crossed()). A session at 82% against an 80% line goes on only if the line is RAISED, that is, the person keeps back less. The design says \"lower the line\": \u00a74.5a state pill hover (\"to go on now, lower the line (`ao gate`, or keep back on the Tools page)\", the text TD-3210 step 3 has the build put on screen), \u00a74.5a team card: limited mark (\"lower the line\", TD-3211 step 2), \u00a74.4 A holder a limit holds (\"how to lower the line\", \"lowers it from the team header's mark\"), TD-3211's Why, and the synopsis (twice). A person who does as the hover says stays paused. The existing paused \u00b7 usage mark has it right (\"a lower reserve\"). Say raise the line, or keep back less, in every one of them. 2 (non-blocking) On a row the person's own session holds, TD-3209 step 3 (_holder_stuck False for a gated holder) makes _state_word read a red PR as \"#n failing \u00b7 being fixed\" when the only unattended claimer is paused (fixing = any(not stuck)). \u00a74.4 beside it says an idle session is fixing nothing, and the new bullet says nothing fixes it while the limit holds. Count a limit-held claimer as not fixing there, and test it. 3 (non-blocking) A reader of limited is left out: the Sessions page's title badge \"n limited\" (templates/org.html, static/app.js, ui/app.py) counts state == limited only. With four paused members the rollup's Agents reads limited (4) and the badge shows nothing. Say whether it counts them, and put it in TD-3210. 4 (nit) The new \u00a74.5a text reads as built: \"built by TD-3209\", \"built by TD-3211\" and the changed pill, card and ao status rows carry no *designed, not built*, the file's mark for an unbuilt control. 5 (nit) The pill hover names \"keep back on the Tools page\" on every host. The mark's own row says a host not switched sets it on Settings' Usage card instead.",
+   "by": "ao-shiftlead-first-read-td-3207",
+   "to": "design",
+   "head": "59e5e029567f7f0b965414dc2d28a3a0f265ea08",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T15:20:56Z",
+    "ended": "2026-12-14T15:23:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2122744,
+      "cache_write": 201299,
+      "input": 28,
+      "output": 12697,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3567
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 36,
+      "output": 18827,
+      "cache_read": 2477211,
+      "cache_write": 176722,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3907
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T15:23:50Z"
   }
  ],
  "intent": null,
