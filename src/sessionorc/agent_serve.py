@@ -672,6 +672,11 @@ class ServeMixin:
                 return refused
         resp = await self._dispatch_inner(req, link_host=link_host)
         via_home = resp.pop("_via_home", False)
+        if self.mode == "home" and str(req.get("method") or "") not in identity.READS:
+            # every answer to a call that may write — done, refused or failed — carries the readings' counts its
+            # write produced, which a page's re-read sends back (§4.4 *It is never behind a press*, TD-3217)
+            with contextlib.suppress(Exception):
+                resp["counts"] = self._counts()
         caller = req.get("caller")
         if not mail.is_person(caller) and self.mode == "node" and not via_home and "mail" not in resp:
             # A read this node served alone (§4.4a, step 4b.2): the inbox is at the home, and the

@@ -2,6 +2,7 @@
 {% from "queue_row.html" import pbadge, holder %}
 {# The Queue page's lists (design §4.5 screen 12; TD-771), re-read whole with `?part=1` #}
 {% if agent_down %}<div class="warn">the host agent is not answering — nothing to draw</div>
+{% elif rows_loading %}<div class="note" data-rows-loading>{{ rows_loading_note }}</div>
 {% elif not q.served %}<div class="warn" id="noqueue">{{ why or 'the home serves no Queue yet: a node, or a home before its first tick' }}</div>
 {% else %}
 

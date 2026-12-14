@@ -7,6 +7,7 @@ read through it: the suite patches both there.
 
 from __future__ import annotations
 
+import copy
 import functools
 import re
 import subprocess
@@ -636,36 +637,65 @@ def board_reading(
     repos: Mapping[str, Any] | None,
     repos_of: Mapping[str, Mapping[str, Any]] | None = None,
     hands: Callable[[str, str], Mapping[str, Any] | None] | None = None,
+    kept: dict[str, Any] | None = None,
+    beside: str = "",
 ) -> tuple[list[dict[str, Any]], str]:
     """The Inbox's board rows (`board_rows`) from the host agent's repo readings — the `repos` RPC,
     each checkout's `boards` (§4.4 *Each reading has one owner*, *The boards*, TD-615) — and a note
     saying what could not be read, never drawn as an empty board (§4.5 *no silent failure path*): a
-    reading the host agent could not take again keeps its last items and says since when."""
+    reading the host agent could not take again keeps its last items and says since when.
+
+    `kept` is the rows' build's own (§4.4 *The rows a page draws*, TD-3217): each repo's rows and note by root, with
+    the reading's `n` and `beside` (what every repo's rows read besides its own reading: `repos_of` and `hands`'
+    inputs, as the caller says them) they were derived from. A repo whose `n` and `beside` hold is not derived
+    again; a reading with no `n` always is. Every repo it no longer reads is dropped from it."""
     rows: list[dict[str, Any]] = []
     notes: list[str] = []
+    for root in [r for r in (kept or {}) if r not in (repos or {})]:
+        kept.pop(root, None)  # type: ignore[union-attr]
     for root, r in sorted((repos or {}).items()):
         if not isinstance(r, dict):
             continue
-        name = str(r.get("name") or Path(str(root)).name)
-        got = r.get("boards")
-        if not isinstance(got, dict):
-            if workorders_mod.board_path(str(root))[0] != "absent":  # a reading from before its first board read
-                notes.append(f"the board of {name} has not been read yet")
+        sig = (r.get("n"), beside)
+        if kept is not None and r.get("n") is not None and (got := kept.get(root)) is not None and got[0] == sig:
+            rows += copy.deepcopy(got[1])
+            notes += got[2]
             continue
-        own = board_rows(got, repos_of, hands)
-        # a design's answer is routed on the stored work order (§6 rule 6 *save a design's answer*, TD-1705): the
-        # row carries the join's fields, which the *pickable by* words read and never re-derive
-        stored = {str(o["id"]): o for o in teamrun.work_orders(r)}
-        for row in own:
-            o = stored.get(_board_order(row)) if row.get("decided") else None
-            if o is not None and (routed := {k: o[k] for k in workorders_mod.ROUTED if o.get(k)}):
-                row["routed"] = routed
-        if got.get("error"):
-            since = f" since {got['failed_at']}" if got.get("failed_at") else ""
-            shown = "its rows are the last reading" if own else "no row is shown"
-            notes.append(f"the board of {name} could not be read{since} ({got['error']}): {shown}")
-        rows += own
+        n_rows, n_notes = len(rows), len(notes)
+        _board_repo(root, r, repos_of, hands, rows, notes)
+        if kept is not None:
+            kept[root] = (sig, copy.deepcopy(rows[n_rows:]), notes[n_notes:])
     return rows, "; ".join(notes)
+
+
+def _board_repo(
+    root: str,
+    r: dict[str, Any],
+    repos_of: Mapping[str, Mapping[str, Any]] | None,
+    hands: Callable[[str, str], Mapping[str, Any] | None] | None,
+    rows: list[dict[str, Any]],
+    notes: list[str],
+) -> None:
+    """One repo's board rows and note (`board_reading`'s), appended to `rows` and `notes`."""
+    name = str(r.get("name") or Path(str(root)).name)
+    got = r.get("boards")
+    if not isinstance(got, dict):
+        if workorders_mod.board_path(str(root))[0] != "absent":  # a reading from before its first board read
+            notes.append(f"the board of {name} has not been read yet")
+        return
+    own = board_rows(got, repos_of, hands)
+    # a design's answer is routed on the stored work order (§6 rule 6 *save a design's answer*, TD-1705): the
+    # row carries the join's fields, which the *pickable by* words read and never re-derive
+    stored = {str(o["id"]): o for o in teamrun.work_orders(r)}
+    for row in own:
+        o = stored.get(_board_order(row)) if row.get("decided") else None
+        if o is not None and (routed := {k: o[k] for k in workorders_mod.ROUTED if o.get(k)}):
+            row["routed"] = routed
+    if got.get("error"):
+        since = f" since {got['failed_at']}" if got.get("failed_at") else ""
+        shown = "its rows are the last reading" if own else "no row is shown"
+        notes.append(f"the board of {name} could not be read{since} ({got['error']}): {shown}")
+    rows += own
 
 
 def _same_ref(a: Any, b: Any) -> bool:

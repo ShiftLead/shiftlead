@@ -1940,6 +1940,7 @@ class InboxMixin:
         a log line: the press goes on, and the next tick's push carries the mark as it then stands."""
         try:
             if root in self._repos:
+                self._repos.bump(root)  # the mark is laid over the view: its count moves (TD-3217)
                 await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
             await self._queue_pass(datetime.now(UTC))
         except Exception:  # noqa: BLE001
