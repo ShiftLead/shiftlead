@@ -5,18 +5,36 @@
  "object": "6079",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6079",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261214T223841Z",
  "pr": 6079,
- "entered_at": "2026-12-14T22:57:41Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-14T23:04:17Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "26940e9e4f1d0dea2640a387b92afa8424dc81f0",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of #6079 at 26940e9e. Three changed or newly-covered sentences say what the code does not; all are wording fixes, and I found none that changes what the code should do. 1. docs/design/4.5-ui.md, Responsiveness header: 'built in part: what is not built is marked where it stands' is false for the unmarked TD-3199 test list under 'How it is known' ('What does not vary with the machine is a test's ...'). TD-3199 is Open. 'no save's handler in the page's scripts calls location.reload' is false: the settings and tools saves in ui/static/app.js still reload (TD-3196). 'two browsers ... each drawing the other's press with its name' is TD-3242's, unbuilt. 'each page of a seeded home ... under 150 KB' is not held for the Queue: tests/test_ui_page_bytes.py covers only / and the Repo page (the Queue is TD-3223). Mark these designed, not built. 2. Same section, rule 1: 'A page re-reads its part=1 when the rows rev it holds is behind, not on every event' is true only of the Queue and a card's page (the two 'rows' listeners in app.js, lines 6658 and 7750; 4.4 'What is built (TD-3192)' says the same). The Inbox and Repo pages have no rows listener; 'the Repo page re-reads on rows' is TD-3217 step 6, unbuilt. Under the new header this needs its mark. 3. docs/design/4.4-host-agent.md, 'Not yet (TD-3217)': '(a press that marks a row; any other, such as a rank move, not at all)' is wrong for Put on the board and an orphaned question's answer. They mark no row but open an operation on mail:<entry id> (agent_inbox.py _applying_mark's mail branch), its end sends an op event, and RowsKeeper._follow calls pressed() for any op that is no longer running (rows.py 259-263), so their re-read is held too. Say 'a press that runs as an operation'. The other changed passages (cut-short sweep, the mark's life, the timed-out measure's reason, the TD-3214/TD-3215/TD-3217 marks) I read against the code and found nothing to report.",
+   "by": "ao-shiftlead-fact-check-job-pr-6079",
+   "to": "build",
+   "head": "26940e9e4f1d0dea2640a387b92afa8424dc81f0",
+   "at": "2026-12-14T23:04:17Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
