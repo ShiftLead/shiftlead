@@ -2,17 +2,18 @@
  "id": "TD-3193",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3193",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3193",
  "pr": 6059,
- "entered_at": "2026-12-14T21:44:47Z",
+ "entered_at": "2026-12-14T21:50:38Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f679bb43c0b5645ede706f8dfad46a28cd08ac76",
+   "head": "254ba7cf8906afd9f09e91ee58af8f0c694f30d5",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:44:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 254ba7cf8 against TD-3193's Done when and design \u00a74.4 A press is an operation: ship. Checked: the design is in the same PR, the UI check has its page-widths line and its three screenshots match their claims, cadence/precheck is green on this head, and test_press_ops, test_press_ops_js, test_board, test_not_clear_board and test_ui_repo_page pass here (121). Three minor findings, none blocking, each from reading the code. (1) app.js AO.opHeard drops an op's end that arrives before AO.opWait has registered its waiter (the event can beat the 'running' answer when the write ends just after 150 ms); only the 5 s poll ends it then, past \u00a74.5's 1 s. (2) app.js opPoll treats an operation the home no longer knows, with the start time unchanged, as done with an empty result, so the press code draws and toasts success; a failed one is removed by the target's next operation, so with the event missed a failed press can read as written. (3) ui/ops.py answers_drawn returns true for any unanswered row, so a changed act line with no Answers, or a ledger Do row, says 'press again to answer it' where \u00a74.4 says only 'It now reads as above'.",
+   "by": "ao-shiftlead-review-td-3193",
+   "to": "protected-read",
+   "head": "254ba7cf8906afd9f09e91ee58af8f0c694f30d5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3193",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:45:13Z",
+    "ended": "2026-12-14T21:50:38Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 3468422,
+      "cache_write": 200172,
+      "input": 42,
+      "output": 23111,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7256
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 120,
+      "output": 54521,
+      "cache_read": 9443917,
+      "cache_write": 385189,
+      "turns": 60,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.975
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:50:38Z"
   }
  ],
  "intent": null,
