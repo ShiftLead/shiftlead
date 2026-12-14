@@ -5754,7 +5754,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if got is not None:
             # what is attached to a card (§4.5 screen 12, TD-771, TD-828)
             repos_omit(REPOS_OMIT_INBOX)
-            with contextlib.suppress(HTTPException):
+            with contextlib.suppress(HTTPException), timing.step("mail"):  # a page's step (TD-3250)
                 fleet = await call("list")
                 one = templates.get_template("queue_mail.html")
                 origin = page_origin(request)
@@ -5857,22 +5857,23 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         carries where the page opens at load (`data-goto`: the card drawing `item=` or `row=`, else the Queue's find
         for the id)."""
         rd = await queue_read(request)
-        view = queue_view(rd.got, datetime.now(UTC), rd.mail, (rd.info or {}).get("promotes"), rd.fleet)
-        found = card_page_find(view, cid) if rd.got is not None else None
-        qp = request.query_params
-        goto = ""
-        if rd.got is not None and found is None:
-            to = card_page_goto(view, card_index(rd.got), qp.get("row") or "", qp.get("item") or "")
-            keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
-            goto = f"/card/{quote(to, safe='')}?{keep}" if to and to != cid else f"/queue#{quote(cid, safe='')}"
-        c = (found or {}).get("card")
-        # the units the page drew that another card draws now (`u=`, the re-read's own keys): *gone — now on <card>*
-        units = qp.getlist("u")[:400]
-        now = (
-            card_page_now(view, card_index(rd.got), str((c or {}).get("id") or cid), units)
-            if units and rd.got is not None
-            else {}
-        )
+        with timing.step("views"):  # the Queue's view, the card found in it and where it went (TD-3250)
+            view = queue_view(rd.got, datetime.now(UTC), rd.mail, (rd.info or {}).get("promotes"), rd.fleet)
+            found = card_page_find(view, cid) if rd.got is not None else None
+            qp = request.query_params
+            goto = ""
+            if rd.got is not None and found is None:
+                to = card_page_goto(view, card_index(rd.got), qp.get("row") or "", qp.get("item") or "")
+                keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
+                goto = f"/card/{quote(to, safe='')}?{keep}" if to and to != cid else f"/queue#{quote(cid, safe='')}"
+            c = (found or {}).get("card")
+            # the units the page drew that another card draws now (`u=`, the re-read's own keys): *gone — now on <card>*
+            units = qp.getlist("u")[:400]
+            now = (
+                card_page_now(view, card_index(rd.got), str((c or {}).get("id") or cid), units)
+                if units and rd.got is not None
+                else {}
+            )
         # the page's top entry among the reading's completed ids, which the bar reads *done* by once the view holds
         # no card with the page's id (§4.5 screen 12 *The card's page*)
         top = "" if cid.startswith("loose:") else (_refs_of(cid) or [cid])[0]

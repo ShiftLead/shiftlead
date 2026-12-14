@@ -150,3 +150,22 @@ def test_the_client_draws_now_on_links_to_other_cards_and_the_left_box():
     assert "`/card/${encodeURIComponent(q)}?row=${encodeURIComponent(q)}`" in body
     # a box open over a card that left: words kept, send disabled, its line
     assert '"the card has left the Queue"' in body and "b.disabled = true" in body
+
+
+def test_a_cards_page_says_where_its_time_went_and_its_loads_are_kept(tmp_path, monkeypatch):
+    """§4.5 *Page loads*, *Measured on every load* (TD-3250): a card's page answers `Server-Timing` naming its
+    steps — its RPCs, its attached mail, its view of the Queue, the render — and `total`, and the load is kept
+    under `/card/{cid}`, its re-read apart."""
+    from shiftlead.ui import timing
+
+    monkeypatch.setattr(timing, "RECENT", {})
+    c = client(monkeypatch, tmp_path, fake(queue()))
+    r = c.get(f"/card/{quote('s#TD-20', safe='')}")
+    assert r.status_code == 200
+    steps = [p.partition(";dur=")[0] for p in r.headers["server-timing"].split(", ")]
+    assert steps[-1] == "total" and {"rpc_queue", "mail", "inbox", "views", "render"} <= set(steps)
+    c.get(f"/card/{quote('s#TD-20', safe='')}?part=1")
+    assert list(timing.RECENT) == ["/card/{cid}", "/card/{cid}?part=1"]
+    kept = timing.RECENT["/card/{cid}"][-1]
+    assert list(kept)[-1] == "total" and all(kept["total"] >= ms for ms in kept.values())
+    assert timing.route_key("/card/loose:other#TD-9/x") == "/card/{cid}" and timing.route_key("/card/") is None
