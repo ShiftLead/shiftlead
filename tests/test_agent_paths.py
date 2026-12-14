@@ -817,6 +817,54 @@ async def test_a_pane_made_again_mid_attempt_is_not_piped(agent, tmp_path, monke
     assert not [f for f in paths.runs_dir().glob("*") if f.name.startswith(sid)]
 
 
+@pytest.mark.parametrize("gone", ["forgotten", "replaced"])
+@pytest.mark.parametrize("case", ["made", "found"])
+async def test_a_record_gone_while_its_attempt_succeeds_is_not_brought_back(agent, tmp_path, monkeypatch, case, gone):
+    """TD-2955: an attempt that succeeds for a record since forgotten saves nothing (a save writes the file again),
+    and gives its log to no other record made under that id meanwhile (design §4.1)."""
+    from sessionorc import agent_tick
+    from sessionorc.models import Session
+
+    await park_ticks(agent)
+    await _no_sweep(agent)
+    sid = "ao-forgot-1"
+    paths.runs_dir().mkdir(parents=True, exist_ok=True)
+    own = paths.runs_dir() / f"{sid}-{_stamp(time.time() - 60)}.log" if case == "found" else None
+    await _shell(agent, sid, tmp_path, "made", logfile=own)
+    owner, name = (agent_tick, "_found_run_log") if case == "found" else (agent.tmux, "pipe_pane_id")
+    real = getattr(owner, name)
+    done, release, got = threading.Event(), threading.Event(), []
+
+    def held(*a):
+        got.append(real(*a))  # the attempt's last step off the loop has succeeded: only its return is held
+        done.set()
+        assert release.wait(20)
+        return got[-1]
+
+    monkeypatch.setattr(owner, name, held)
+    await agent.tick()
+    assert await asyncio.to_thread(done.wait, 10)
+    s = agent.sessions[sid]
+    assert agent.store.load(sid) is not None
+    agent._forget(sid)
+    assert agent.store.load(sid) is None
+    if gone == "replaced":
+        other = Session(id=sid, name="forgot-1", kind="interactive", adapter="shell", dir="", host=agent.host)
+        agent.sessions[sid] = other
+        agent.store.save(other)
+    release.set()
+    await agent._log_task
+    # the attempt did succeed: its log is there, and no failure was recorded
+    assert len(got) == 1 and len(_logs(sid)) == 1 and sid not in agent._log_failed
+    if case == "found":
+        assert got == [str(own)]
+    if gone == "forgotten":
+        assert agent.store.load(sid) is None and sid not in agent.sessions
+    else:
+        assert agent.store.load(sid).run_log is None and agent.sessions[sid] is other and other.run_log is None
+    assert s.run_log is None
+
+
 async def test_a_tools_shell_is_adopted_with_no_log(agent, tmp_path):
     from sessionorc import naming
 
