@@ -439,6 +439,8 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     COMPLETED_ROWS,  # noqa: F401
     COMPLETED_WORD,  # noqa: F401
     DOER_WIDTH,  # noqa: F401
+    DOING_PER_MEMBER,  # noqa: F401
+    DOING_SHOWN,  # noqa: F401
     FACETS,  # noqa: F401
     GREY_YOU,  # noqa: F401
     HEADS_EVERY,  # noqa: F401
@@ -476,6 +478,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     completed_in,  # noqa: F401
     completed_title,  # noqa: F401
     doing_rows,  # noqa: F401
+    doing_shown,  # noqa: F401
     drawn_facets,  # noqa: F401
     entries_by_id,
     lane_count,  # noqa: F401
