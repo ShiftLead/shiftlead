@@ -5,22 +5,22 @@
  "object": "6079",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6079",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261214T223841Z",
  "pr": 6079,
- "entered_at": "2026-12-14T23:09:14Z",
+ "entered_at": "2026-12-14T23:11:51Z",
  "counts": {
-  "fact-check:changes-wanted": 1,
+  "fact-check:changes-wanted": 2,
   "build:work-pushed": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "26940e9e4f1d0dea2640a387b92afa8424dc81f0",
+   "head": "70c481e74f662fa8f183d4b1dd17bd3296180669",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -43,6 +43,15 @@
    "to": "fact-check",
    "head": "70c481e74f662fa8f183d4b1dd17bd3296180669",
    "at": "2026-12-14T23:09:14Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of 70c481e74. Two sentences say what the code does not, and one minor one over-reaches. The rest of the changed sentences I checked bear out. None would change what the code should do. 1. (blocking) docs/design/4.5-ui.md, *Responsiveness*, *How it is known*, new \"Built:\" list: \"a counter on the derivations shows a page request ran none\". A Repo page request does run one: src/shiftlead/ui/app.py:3090 calls ledger_for_you on every /repo/<name> read, and rule 1 itself says the Repo page's lists are still derived per request. The test (tests/test_ui_rows.py, test_a_page_request_derives_nothing_once_the_rows_are_kept) counts only ledger_for_you and board_reading, and only on /queue, /inbox, /queue?part=1 and /api/person/inbox. Say it as: a counter on the ledger's and the boards' rows' derivations shows that a Queue or Inbox read ran neither. 2. (blocking) Same section: the heading now says \"what is not built is marked where it stands\", but rule 2's \"That line is one the home now holds, so it is there after a load and in every tab ... and drawn while the row is\" is unmarked for a mail row, where it is not built. \u00a74.4 *What is built (TD-3193)* says Put on the board's failed operation \"is kept a day and drawn on no row\", and an orphaned question's answer keeps none (its call names no wait). Mark the mail row's line *designed, not built*, TD-3242, at that sentence. 3. (minor) docs/design/4.5-ui.md, screen 6, after rule 4: \"A write-back that runs past 150 ms is answered *running*\". An orphaned question's answer writes the board and is not: /api/person/reply calls msg with no press args (app.py), msg is not in PRESS_RPCS, and \u00a74.4 says \"whose page's call names none\". Say \"a board's or a ledger's write-back\".",
+   "by": "ao-shiftlead-fact-check-job-pr-6079",
+   "to": "build",
+   "head": "70c481e74f662fa8f183d4b1dd17bd3296180669",
+   "at": "2026-12-14T23:11:51Z"
   }
  ],
  "closed_at": null,
