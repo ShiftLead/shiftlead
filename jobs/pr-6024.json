@@ -6,23 +6,28 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6024",
+ "holder": null,
  "branch": "lift/TD-3171/live-td3168",
  "pr": 6024,
- "entered_at": "2026-12-14T15:41:55Z",
+ "entered_at": "2026-12-14T15:43:27Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
   "review:ship": 1
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "15fb5be3bfac0b989dcd9e6a8898398a671dd6a7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "15fb5be3bfac0b989dcd9e6a8898398a671dd6a7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -62,7 +67,21 @@
    "to": "protected-read",
    "head": "15fb5be3bfac0b989dcd9e6a8898398a671dd6a7",
    "at": "2026-12-14T15:41:55Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 15fb5be3b. The diff is one file, docs/ledger/TD-3171.md: the last gate, event (live-td3168), leaves Blocked by (the other four are already lifted on main) and one Log line records the lift in the same form as the earlier four. Re-ran the check from the evidence: the event section was written by 2b17a8441 (#5998, TD-3168's build), which is an ancestor of the evidence commit 60dda11e2; that commit's copy of the entry holds the text, and it is an ancestor of the live ref promote/live (dae24b7a3), whose copy holds it too. So TD-3168's build is in what runs, as design 4.9b's live gate asks. No finding.",
+   "by": "ao-shiftlead-protected-read-job-pr-6024",
+   "to": "merge",
+   "head": "15fb5be3bfac0b989dcd9e6a8898398a671dd6a7",
+   "at": "2026-12-14T15:43:27Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "15fb5be3bfac0b989dcd9e6a8898398a671dd6a7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
