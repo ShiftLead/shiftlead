@@ -2,22 +2,29 @@
  "id": "TD-3191",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3191",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3191",
  "pr": 6050,
- "entered_at": "2026-12-14T15:10:59Z",
+ "entered_at": "2026-12-14T15:14:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f59eede2ea2182c42264afe61ad2b4d59f39dbc2",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T15:10:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on PR #6050 at head f59eede2ea2182c42264afe61ad2b4d59f39dbc2 (read by refs; no code run). The server half, the store, the trim, the restart read-back and the smoke line match the design. The browser half does not time every press. 1. BLOCKING. Only presses that go through the `[data-act]` click handler are timed (`AO.pressSent` is called only from `pressed`/`qpressed` in static/app.js). The entry (\"the page's script times each press\"), \u00a74.5 How it is known (\"the page times each press itself\", now marked built 2026-12-14), the title and the history line all say every press. Sent with no figure, among others: team Start / Wind down / Stop now (`data-team-act` -> `teamAct`), the Focus composer's Send (`#send`), the Queue and Repo move buttons and drag (`/api/rank/move`), every Settings save, the team, flow, tool and built-in pages' saves (team.js, flows.js, builtins.js), Add entry, and Dismiss all (`AO.dismissOnScreen`). Their routes get Server-Timing, but press-timings.jsonl never holds them, so the smoke can never tell a slow one, team start among them. Either time these, each by its control's wire name, or say in \u00a74.5 and the entry which presses are timed and file the rest. 2. `board_add`: after a refused send the dialog stays open. Cancel then resolves null, `finally` runs `AO.pressTimed`, and the beacon goes with ok: true and an answer_ms holding the person's whole time at the dialog. A second send counts from the first one (`pressSent` ignores it), so typing the fix is in the figure. This contradicts \"the person's own time at the ask is no figure\". 3. `answer_ms` and `mark_ms` are read inside requestAnimationFrame, which does not run in a hidden tab. A person who presses and switches tabs gets a figure that lasts until they come back, and for a control pressed once or twice a week that is a false \"press over budget\" note. Drop the figure, or take the time in the handler, when `document.visibilityState` is hidden at any point of the press. 4. A look's Works / Not right\u2026 (`board_notright`, and `board_reply` when it decides) draws the decided line and then awaits `AO.handOn`, a second write. `answer_ms` is read in `finally`, after it, though \u00a74.5 counts the press to its result drawn. 5. `test_the_page_times_each_press_and_sends_it_by_a_beacon` only matches strings in app.js. It passes with a wrong figure (say `clock.moving` inverted, or `mark` never set), and it did not catch 2 or 4. Other tests run app.js under node, so the clock can be tested by behaviour: the figures sent for an answered press, a refused one and a dismissed ask.",
+   "by": "ao-shiftlead-review-td-3191",
+   "to": "build",
+   "head": "f59eede2ea2182c42264afe61ad2b4d59f39dbc2",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3191",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T15:12:51Z",
+    "ended": "2026-12-14T15:14:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 410461,
+      "cache_write": 111409,
+      "input": 12,
+      "output": 2698,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5547
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T15:14:30Z"
   }
  ],
  "intent": null,
