@@ -2,17 +2,17 @@
  "id": "TD-3217",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3217",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3217",
  "pr": 6061,
- "entered_at": "2026-12-14T21:55:38Z",
+ "entered_at": "2026-12-14T21:58:50Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8d9e4971460bd72bb0ade487331b84b9519092e7",
+   "head": "be1a9a1fcb8de0b3ba480c290bbe1b28e7a5e5a2",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T21:55:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at be1a9a1fcb8de0b3ba480c290bbe1b28e7a5e5a2. The four findings of the read at 8d9e497 are dealt with (the fourth filed as TD-3245). tests/test_ui_rows, test_smoke, test_readcount_answers, test_queue and test_rank pass (128). Changes wanted: 1 blocking, 1 not. 1. BLOCKING. The `rows` build lines push the person's press timings out of the press file. The keeper appends one line per build to press-timings.jsonl (app.py `keep=` -> timing.keep_press), which keeps only the last 5,000 lines (FILE_KEPT, cut at 5,500). The keeper's ticker builds every 60 s whatever moved (rows.py _ticker), so an idle org writes 1,440 lines a day and the file holds under 4 days; a busy one (a build per repos/inbox/queue event and per gathered session delta) far less. The smoke reads \"presses over the last week\" and \"rows builds over the week\" from that file, so TD-3191's press telling is lost. Reproduced at the head: 20 presses of 3.0 s six days old, told as \"press dismiss over budget: median 3.0 s over 20 presses\"; after six days of one rows line a minute through keep_press, slow_presses returns []. Fix: keep the rows lines apart (their own file, or a cap per control so they never evict a press), and test that a week of builds leaves a week-old press told. \u00a74.4 and timing.py's docstring say where they go. 2. Not blocking. A build that keeps failing now reads as \"still loading\" for good, with nothing logged. Readings.kept() answers _rows_loading() whenever get() returns None, where it derived per request before, and RowsKeeper.build_once swallows the exception without a log line. So one surprise inside rows_build (which now also runs the queue read, ledger_for_you and the cards' mail), or a repos read that raises \"board items are not shown\", leaves Queue, Inbox and card pages reloading every 2 s on \"the rows are still loading\" with the reason nowhere; the counts and `ao card` through the UI read the same empty view, so the Inbox number drops its board and ledger rows and `ao card` shows a card without its mail, with no note. Fix: log the build's exception, and once a build has failed with none kept, say so (or derive, as before) rather than \"loading\".",
+   "by": "ao-shiftlead-review-td-3217",
+   "to": "build",
+   "head": "be1a9a1fcb8de0b3ba480c290bbe1b28e7a5e5a2",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3217",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T21:55:51Z",
+    "ended": "2026-12-14T21:58:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 895003,
+      "cache_write": 119654,
+      "input": 18,
+      "output": 12404,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7817
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 62,
+      "output": 20630,
+      "cache_read": 4202944,
+      "cache_write": 154513,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6651
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T21:58:50Z"
   }
  ],
  "intent": null,
