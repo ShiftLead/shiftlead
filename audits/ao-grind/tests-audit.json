@@ -1,11 +1,6 @@
 {
- "base": "4d331245cacf07f8386a61c2c62d90bc2de0e07a",
- "ended": {
-  "at": "2026-12-13T00:18:19Z",
-  "line": "7dcf20fe",
-  "outcome": "other",
-  "reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)"
- },
+ "base": "094d3ac1018d82129391e2e67a9c526b20ee995d",
+ "ended": null,
  "handed": [
   {
    "pr": 5780,
@@ -17,13 +12,12 @@
   }
  ],
  "holder": null,
- "measure": "ended",
- "measure_by": "2026-12-12T17:36:23Z",
+ "measure": "queued",
+ "measure_by": "2026-12-14T14:44:07Z",
  "offers": 0,
  "person_line": "7dcf20fe",
  "person_reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)",
  "read_from": "10f3a2e427ad06dbbf124179f44b431fcd06b593",
  "repeats": 0,
- "slot_at": "2026-12-13T00:10:10Z",
- "started_at": "2026-12-13T00:09:54Z"
+ "started_at": "2026-12-14T16:18:54Z"
 }
