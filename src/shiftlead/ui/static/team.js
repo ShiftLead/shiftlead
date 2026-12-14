@@ -1,8 +1,13 @@
 // A switched team's page (design §4.9d *The page*, §4.5a *Team page*, TD-2060). Every press is one `team_set`, the
 // person's own act, with the version the page was drawn at; the host agent refuses a stale one, and the page reloads.
 (function () {
-  const post = async (url, body) => {
-    const r = await fetch(url, {
+  // each press timed by the page as `control` (§4.5 *Responsiveness*, TD-3191): its answer is drawn right after `post`
+  // returns, so the frame after it is the answer's
+  // untimed where app.js's clock is not loaded (a test that runs this file alone)
+  const timed = (control, run) => (typeof window !== "undefined" && window.AO && window.AO.timePress
+    ? window.AO.timePress(control, run) : run({ fetch: (u, i) => fetch(u, i) }));
+  const post = (url, body, control) => timed(control, async (clock) => {
+    const r = await clock.fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -11,7 +16,7 @@
     let why = r.statusText;
     try { why = (await r.json()).detail || why; } catch (e) { /* the status line stands */ }
     return { ok: false, why };
-  };
+  });
   const shout = (el, words) => { el.textContent = words; el.hidden = false; };
   const AWAY = "The host agent did not answer, so nothing was changed.";
 
@@ -55,7 +60,7 @@
       const body = Object.fromEntries(["name", "label", "repo", "host", "flow"].map((k) => [k, form.elements[k].value.trim()]));
       if (!body.label) delete body.label;
       try {
-        const r = await post("/api/teams/new", body);
+        const r = await post("/api/teams/new", body, "team_new");
         if (r.ok) { location.href = `/teams/${encodeURIComponent(r.got.team)}`; return; }
         shout(said, r.why);
       } catch (e) { shout(said, AWAY); }
@@ -75,7 +80,7 @@
       said.hidden = true;
       del.disabled = true;
       try {
-        const r = await post(`/api/teams/${encodeURIComponent(del.dataset.team)}/delete`, { version: del.dataset.version });
+        const r = await post(`/api/teams/${encodeURIComponent(del.dataset.team)}/delete`, { version: del.dataset.version }, "team_delete");
         if (r.ok) { location.href = "/teams"; return; }
         shout(said, r.why);
       } catch (e) { shout(said, AWAY); }
@@ -89,10 +94,10 @@
   if (!box) return;
   const said = document.getElementById("teamsaid");
   const order = JSON.parse(box.dataset.order);
-  const send = async (change) => {
+  const send = (change) => timed("team_set", async (clock) => {
     said.hidden = true;
     try {
-      const r = await fetch(`/api/teams/${encodeURIComponent(box.dataset.team)}/set`, {
+      const r = await clock.fetch(`/api/teams/${encodeURIComponent(box.dataset.team)}/set`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...change, version: box.dataset.version }),
@@ -105,7 +110,7 @@
       said.textContent = "The host agent did not answer, so nothing was changed.";
     }
     said.hidden = false;
-  };
+  });
   // the flow pick and the switch preview (§4.9d *The flow pick and a switch*, §4.5a *Team page: the switch preview*,
   // TD-2062): a pick writes nothing; it reads what the switch would do, and **Switch now** is the switch itself
   const pick = document.getElementById("teamflow");
@@ -153,7 +158,7 @@
         go.disabled = no.disabled = pick.disabled = true;  // one switch at a time: the pick waits for its answer
         said.hidden = true;
         try {
-          const done = await post(`/api/teams/${team}/switch`, { flow, version: box.dataset.version });
+          const done = await post(`/api/teams/${team}/switch`, { flow, version: box.dataset.version }, "team_switch");
           if (done.ok) return location.reload();
           shout(said, done.why);
         } catch (e) { shout(said, AWAY); }

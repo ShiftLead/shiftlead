@@ -405,7 +405,7 @@ def test_open_shell_here_never_moves_the_pressing_page(tmp_path, monkeypatch):
     # inside the click, and the browser blocks it as a pop-up
     handler = js[js.index('document.addEventListener("click", async (ev) => {') :]
     hand = re.search(
-        r'if \(action === "shell-here"\) \{\s*'
+        r'if \(action === "shell-here"\) \{\s*(?:AO\.pressSent\(clock, key\);[^\n]*\s*)?'
         r"await AO\.shellHere\(id, b\.dataset\.dir, ev\.shiftKey \|\| !!AO\.poppedId\);\s*return;",
         handler,
     )

@@ -141,10 +141,16 @@
     }
     S.pending = false; render();
   }
-  async function post(path, body) {
-    const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (!res.ok) { let t = res.statusText; try { t = (await res.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
-    return res.json();
+  // a Save or a Delete is a press, timed by the page as `control` (§4.5 *Responsiveness*, TD-3191), its answer drawn
+  // right after `post` returns; the check the page asks for on each edit is no press and is not timed
+  async function post(path, body, control) {
+    const go = async (send) => {
+      const res = await send(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) { let t = res.statusText; try { t = (await res.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
+      return res.json();
+    };
+    const timed = control && typeof window !== "undefined" && window.AO && window.AO.timePress;  // app.js's clock, where loaded
+    return timed ? window.AO.timePress(control, (clock) => go(clock.fetch)) : go(fetch);
   }
   // A walk holds stage indexes, so any edit of the flow ends it.
   const touched = () => { S.walk = null; say(""); ask(); render(); };
@@ -517,7 +523,7 @@
     // What was sent is what is recorded: the person may edit, or pick another flow, while the reply is on its way.
     const { text, info } = S.check, name = f.name, keys = stagesOf(f).map((s) => [s, keyOf(s.name)]), sent = JSON.stringify(clean(f.doc));
     try {
-      const got = await post("/api/flows/save", { name, text, version: f.version || null, renames: renames(f) });
+      const got = await post("/api/flows/save", { name, text, version: f.version || null, renames: renames(f) }, "flow_save");
       const shown = S.sel === idOf(f);
       f.version = got.version; f.text = text; f.problems = []; f.info = info;
       if (f.name !== name) { f.name = name; f.doc.name = name; if (shown) { S.sel = idOf(f); ask(); } }
@@ -528,7 +534,7 @@
   }
   async function del(f) {
     try {
-      if (f.version) await post("/api/flows/save", { name: f.name, version: f.version, delete: true });
+      if (f.version) await post("/api/flows/save", { name: f.name, version: f.version, delete: true }, "flow_delete");
       S.rows = S.rows.filter((r) => r !== f); select(S.rows[0] || null); say("");
     } catch (e) { S.del = false; say(e.message); }
     render();
