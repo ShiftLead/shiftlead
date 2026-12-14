@@ -3763,7 +3763,9 @@ teams:
   you have, then stop and wait for a resume* — which a working session takes as its next prompt
   (§4.3: a busy session queues the text), and marks the record `gated: {profile, label, pct, line,
   since, next, resets, sent_at}` — `next` being when the line next moves or the window resets,
-  whichever is sooner, `resets` the window's reset, and `sent_at` when the pause prompt **landed**,
+  whichever is sooner, `resets` the window's reset, `switched` whether the gate's host is switched (§4.9d; so a
+  hover and the team mark name the page its line is set on, §4.2 *Limited by your line*; TD-3207, *designed, not
+  built*, TD-3209), `team_extra` and `projected` where they apply (below), and `sent_at` when the pause prompt **landed**,
   as `wrapup_sent_at` is to `wrapup_at` (§4.4a): the mark is written the tick the line is crossed,
   the send is retried on every tick until it lands, and a card reads the two apart — *paused ·
   usage* once the mark exists, *· pause sent* once it landed. A session sitting on a permission or a
@@ -3780,7 +3782,10 @@ teams:
   (a)), and row 5's rule stands, **one text, the first that applies**: a pending permission or
   question, a `limited` reset or a `stalled?` note wins the slot, since each needs a person and the
   pause does not, and the mark is drawn once that clears; the Focus header shows the mark whatever
-  the slot shows. A mark, not a state — the session still reads `idle`. **Resume** is the record's
+  the slot shows. A mark, not a state — the session still reads `idle` in every payload, and its pill is drawn
+***limited · 70%***, the line after the word (*working* while its own subagent or background shell runs, §4.2), so a paused session reads as one a limit holds, whichever limit (§4.2
+*Limited by your line*, TD-3207); its team's header says the gate holds it (§4.5a *team card: limited mark*), and a
+Queue row it holds reads *limited*, never *stalled* (§4.4 *A row's state*). **Resume** is the record's
   `resume_prompt` — *resume: carry on from where you paused* — sent once when every window of the
   profile is under its line and no sooner than `RESUME_MIN` (ten minutes) after the pause; the mark
   goes with it. A manager on the profile is paused like any worker (this section's opening

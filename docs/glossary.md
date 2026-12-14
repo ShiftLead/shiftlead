@@ -303,6 +303,7 @@ not mix:
   new session. — *proposed* (design §4.5a).
 - **states** — `working`, `idle`, `needs-you`, `limited`, `stalled?`, `exited`, `closed`,
   `unreachable`, `scheduled` (design §2). — *proposed*.
+- **limited** — of a session: a limit holds it, whichever limit (design §4.2 *Limited by your line*, TD-3207, 2026-12-14). The state `limited` is the tool's own limit (a cap, or the tool's limit message); an `idle` session the usage gate paused, with none of its own work live, is drawn *limited · 80%*, the line it crossed after the word, its state still `idle`. On the Queue a row whose holder a limit holds reads *limited*, never *stalled*.
 - **killed (an ending)** — of a session: its process was ended by a signal nobody in shiftlead sent (the kernel's OOM
   killer, a stray `kill`), read from tmux's dead pane; the record is `exited` and its ending says *killed*. The
   person is told once per incident, with the sessions whose tmux session vanished (*pane gone*), but not of their own
