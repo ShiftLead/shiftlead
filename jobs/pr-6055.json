@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6055",
+ "holder": null,
  "branch": "lift/TD-3212/live",
  "pr": 6055,
- "entered_at": "2026-12-14T20:29:14Z",
+ "entered_at": "2026-12-14T20:30:07Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "53c4c7f68e75deb3ffd5b27c78c5127d9fe984d0",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "53c4c7f68e75deb3ffd5b27c78c5127d9fe984d0",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "53c4c7f68e75deb3ffd5b27c78c5127d9fe984d0",
    "at": "2026-12-14T20:29:14Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 53c4c7f6: one ledger file, TD-3212, drops Blocked by: event (live) and adds the lift's Log line, same shape as #6024. Re-ran the check from the Log line's evidence: 094d3ac1 is on main, was promoted (its promote log ends smoke passed, the promote/live tag stood on it), and holds docs/ledger/TD-3212.md with the Event (live) line; the entry was filed by #6044 itself (38b17c43), an ancestor of 094d3ac1, so the entry being live means the fix is. The check still passes at the tag's present commit 6ed178e9. No held path, no behaviour, design or UI change. cadence/precheck green.",
+   "by": "ao-shiftlead-protected-read-job-pr-6055",
+   "to": "merge",
+   "head": "53c4c7f68e75deb3ffd5b27c78c5127d9fe984d0",
+   "at": "2026-12-14T20:30:07Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "53c4c7f68e75deb3ffd5b27c78c5127d9fe984d0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
