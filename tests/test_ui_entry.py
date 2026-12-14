@@ -310,7 +310,7 @@ def test_no_read_of_the_plan_blanks_a_line_or_disables_hand_while_it_waits():
     from shiftlead.ui import app as ui
 
     js = (Path(ui.__file__).parent / "static" / "app.js").read_text()
-    body = js[js.index("    async function plan() {") : js.index("    hand.onclick = async () => {")]
+    body = js[js.index("    async function plan() {") : js.index("    hand.onclick = () => AO.timePress(")]
     assert 'textContent = ""' not in body and 'handWhy = "…"' not in body
     assert "if (el && el.textContent !== text) el.textContent = text;" in js
     assert 'put("#entryline", v.name_why || v.line || "");' in body

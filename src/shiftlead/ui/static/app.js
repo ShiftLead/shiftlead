@@ -199,10 +199,10 @@
 
   // The Focus pane's **copy on select** (§4.5a, TD-174): written to the person's settings, which
   // every browser reads; a refusal puts the box back and says why.
-  AO.setCopyOnSelect = async function (box) {
+  AO.setCopyOnSelect = (box) => AO.timePress("copy_on_select", async (clock) => {
     const want = !!box.checked;
     try {
-      const r = await fetch("/api/settings/person", {
+      const r = await clock.fetch("/api/settings/person", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ terminal: { copy_on_select: want } }),
       });
@@ -211,8 +211,9 @@
     } catch (e) {
       box.checked = !want;
       AO.toast(`copy on select not saved: ${e.message}`);
+      clock.refused = true;
     }
-  };
+  });
 
   // ---- actions: every data-act button posts to /api/sessions/<id>/<act> ----
   async function act(id, action, body) {
@@ -511,7 +512,7 @@
       if (compose.disabled) { closed(); return; }
       if (b.disabled) return;
       b.disabled = true;
-      try { await post({ text, key: AO.mintKey() }); sent(); } catch (err) { fail(err); } finally { b.disabled = false; }
+      try { await AO.timePress("send", (clock) => clock.sent(() => post({ text, key: AO.mintKey() }))); sent(); } catch (err) { fail(err); } finally { b.disabled = false; }
     });
   };
   // How long the composer waits on a send before Send is pressable again under the same key.
@@ -555,7 +556,8 @@
       hold.timer = later(reopen, AO.SEND_PAGE_SECONDS * 1000);
       sendBtn.disabled = true; sendBtn.textContent = "Sending…"; redraw();
       try {
-        await post({ text, key });
+        // the press timed from its send to the frame that draws its answer (§4.5 *Responsiveness*, TD-3191)
+        await AO.timePress("send", (clock) => clock.sent(() => post({ text, key })));
         if (!hold || hold.key !== key) return;
         end();
         if (compose.value.startsWith(text)) {
@@ -1302,7 +1304,7 @@
   // pick another board or fix the date rather than start again from the row.
   // a board row's line text, written once on the row rather than on each of its buttons (TD-738)
   const lineText = (b) => (b.closest(".mailrow") || b).dataset.text || "";
-  AO.boardAdd = function (b, onSend) {
+  AO.boardAdd = function (b, onSend, onRefused) {
     const dlg = $("#boardadd");
     if (!dlg) { AO.toast("Put on the board: this page has no form for it"); return Promise.resolve(null); }
     const sel = $("#baboard"), text = $("#batext"), due = $("#badue"), err = $("#baerr"), go = $("#bago");
@@ -1341,6 +1343,7 @@
         } catch (e) {
           err.textContent = `not put on the board: ${e.message}`; err.hidden = false;
           const r = b.closest(".mailrow"); if (r) { AO.unPend(r); delete AO.inflight[r.dataset.msg]; }  // a send again marks it again
+          if (onRefused) onRefused();  // the refusal drawn is this send's answer (§4.5 *Responsiveness*, TD-3191)
         } finally { go.disabled = false; }
       };
       dlg.addEventListener("close", () => resolve(done), { once: true });
@@ -1871,9 +1874,84 @@
     });
   };
 
+  // §4.5 *Responsiveness*, *How it is known* (TD-3191): each press is timed by the page and its figures sent to the
+  // UI by a beacon — the press to the frame that marks it (`mark_ms`) and to the frame that draws its answer
+  // (`answer_ms`, what the budget counts), by control (its wire name, `AO.pressKey`; a press outside the click
+  // handler by its own, `AO.timePress`). The press is the moment it is sent — the click, or for one that asks first
+  // (a prompt, a composer, a confirm) the ask's answer — so a person's time at the ask is no figure, and a press that
+  // never sends (an ask dismissed) sends none. Each send is a press: one sent again after its answer (a dialog that
+  // stays open on a refusal) is timed afresh. A frame does not run in a hidden tab, so a press the tab was hidden at
+  // any point of sends nothing: its figures would be the person's time away.
+  const frame = (f) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(f) : setTimeout(f, 0));
+  const hiddenNow = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+  AO.pressBeacon = (fig) => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+        navigator.sendBeacon("/api/timing", new Blob([JSON.stringify(fig)], { type: "application/json" }));
+      }
+    } catch (e) { /* the figures fail nothing */ }
+  };
+  AO.pressClock = () => ({ control: "", t0: 0, mark: null, refused: false, moving: false, hidden: false, drawn: false, seen: null });
+  const pressEnd = (clock) => {
+    if (clock.seen && typeof document !== "undefined" && document.removeEventListener) document.removeEventListener("visibilitychange", clock.seen);
+    clock.seen = null;
+  };
+  AO.pressSent = (clock, control) => {
+    if (!clock) return;
+    if (clock.control && !clock.drawn) return;  // a re-mark before the answer is the same press
+    pressEnd(clock);
+    Object.assign(clock, { control, t0: performance.now(), mark: null, refused: false, hidden: hiddenNow(), drawn: false });
+    clock.seen = () => { if (hiddenNow()) clock.hidden = true; };
+    if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", clock.seen);
+    const t0 = clock.t0;
+    frame(() => { if (clock.t0 === t0 && clock.mark === null) clock.mark = performance.now() - t0; });
+  };
+  // the press's answer is drawn now: timed in the frame that draws it (at once, for an answer that moves the page
+  // away), and sent; a later call for the same send changes nothing, so a press's second write (a hand-on after its
+  // decide) is no part of its figure
+  AO.pressDrawn = (clock, { refused, moving } = {}) => {
+    if (!clock || !clock.control || clock.drawn) return;
+    clock.drawn = true;
+    if (refused !== undefined) clock.refused = !!refused;
+    if (moving !== undefined) clock.moving = !!moving;
+    const { control, t0, refused: no } = clock;
+    const send = () => {
+      if (clock.t0 === t0) pressEnd(clock);
+      if (clock.hidden || hiddenNow()) return;
+      AO.pressBeacon({ control, page: typeof location !== "undefined" ? location.pathname : "", ok: !no,
+        mark_ms: clock.t0 === t0 ? clock.mark : null, answer_ms: performance.now() - t0, end_ms: null });
+    };
+    if (clock.moving) return send();
+    // a page that goes before the frame (a reload, a link the answer follows) sends the figure as it goes
+    unsent.add(send);
+    frame(() => { if (unsent.delete(send)) send(); });
+  };
+  const unsent = new Set();
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("pagehide", () => { [...unsent].forEach((f) => { unsent.delete(f); f(); }); });
+  }
+  AO.pressTimed = (clock) => AO.pressDrawn(clock);
+  // a press outside the click handler (§4.5 *Responsiveness*): `run(clock)` sends through `clock.fetch` or
+  // `clock.sent(() => <a request>)` — the first send starts the clock, after any ask — and its answer is drawn when it returns;
+  // a request answered with an error, or one that throws, is a refused press. `clock.moving` before a page move.
+  AO.timePress = async (control, run) => {
+    const clock = AO.pressClock();
+    clock.sent = (send) => {  // `send` a function that sends: the clock starts before it runs
+      AO.pressSent(clock, control);
+      let p; try { p = Promise.resolve(send()); } catch (e) { p = Promise.reject(e); }  // sent now, in the press
+      return p.then((r) => { if (r && r.ok === false) clock.refused = true; return r; },
+        (e) => { clock.refused = true; throw e; });
+    };
+    clock.fetch = (url, init) => clock.sent(() => fetch(url, init));
+    try { return await run(clock); }
+    catch (e) { clock.refused = true; throw e; }
+    finally { AO.pressDrawn(clock); }
+  };
+
   document.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-act], [data-copy]");
     if (!b) return;
+    const clock = AO.pressClock();
     // a control whose press is in flight, or one the template draws marked, sends nothing and asks nothing (TD-1997)
     if (AO.pressMarked(b)) { ev.preventDefault(); return; }
     // a write that rejects or throws (no clipboard outside a secure context) is refused aloud, as copyWith's (TD-1292)
@@ -1936,6 +2014,7 @@
     // the row as the page draws it now: a re-read while the request was out has replaced the captured node
     const fresh = () => (row && row.isConnected ? row : msgOf ? document.querySelector(`.mailrow[data-msg="${CSS.escape(msgOf)}"]`) : null);
     const pressed = (text) => {
+      AO.pressSent(clock, key);
       // a press with no row (§4.5 screen 6 rule 2, TD-1997): the control itself, in the press's frame; a Queue card's
       // ⋯ press keeps `qpressed`'s drawing
       if (!row && !qt) {
@@ -1973,6 +2052,7 @@
     };
     // the ⋯'s press: the target's state cell and its ⋯ off; the card's *ledger · your decision* row for the entry leaves
     const qpressed = () => {
+      AO.pressSent(clock, key);
       const text = lifting ? "lifting the hold…" : `${r4[0]} — writing on the board…`;
       AO.drawQState(qt, text, true);
       AO.inflight[qkey] = { kind: "qrow", text };
@@ -2009,7 +2089,10 @@
     const menu = b.closest("details.more"); if (menu) menu.open = false;
     try {
       // §4.5a *Focus: Open shell here* (TD-577): the pressing page stays; the shell opens beside it
-      if (action === "shell-here") { await AO.shellHere(id, b.dataset.dir, ev.shiftKey || !!AO.poppedId); return; }
+      if (action === "shell-here") {
+        AO.pressSent(clock, key);  // timed as every press is (§4.5 *Responsiveness*, TD-3191): its answer the tab it opens
+        await AO.shellHere(id, b.dataset.dir, ev.shiftKey || !!AO.poppedId); return;
+      }
       let body = {};
       // The Focus header's toggle carries the mode it is drawn for (TD-096: it is re-drawn in place
       // from the pushed delta, and `.btn.on` is a style); a card's *more* entry carries `.on`.
@@ -2205,6 +2288,7 @@
           if (r) { r.querySelectorAll(".st.boardreply[data-drawn]").forEach((x) => x.remove()); AO.qcardOff(r, msgOf); }
           if (f) f.kind = "decided";
           answered(`decided: ${res.decided} · ${AO.today()}`);
+          AO.pressDrawn(clock);  // the decided line is the press's answer: the hand-on after it is a second write
           // a live look's Reply that filled *Not right* hands its entry on, as **Not right…** does
           if (at.pair) {
             const [handed, ok] = await AO.handOn(at.repo, at.head, res.decided);
@@ -2240,6 +2324,7 @@
         });
         const answer = res.decided || said;  // the filled answer the call returns, never the words sent
         answered(`decided: ${answer} · ${AO.today()}`);  // the decided line on the decide's answer, the toast after both
+        AO.pressDrawn(clock);  // …which is the press's answer: the hand-on after it is a second write
         if (!at.pair) {
           say(`decided: ${answer} — landed on the board on origin; the item stays, as its session's work order`, true);
         } else {
@@ -2353,7 +2438,8 @@
         return;
       }
       if (action === "board_add") {
-        const res = await AO.boardAdd(b, pressed);
+        // a refused send leaves the dialog open: its refusal is that send's answer, and a send again a press of its own
+        const res = await AO.boardAdd(b, pressed, () => AO.pressDrawn(clock, { refused: true }));
         if (!res) return;
         say(res.dismiss_refused
           ? `on the board, committed — but the entry stayed: ${res.dismiss_refused}`
@@ -2595,6 +2681,8 @@
       else if (markKey) delete AO.inflight[markKey];
       // a refused press draws its refusal and ends its card's hold: the values that waited are drawn with it
       if (refusedOn && atCard) document.dispatchEvent(new CustomEvent("ao:refused", { detail: { card: atCard } }));
+      clock.refused = refusedOn; clock.moving = moving;
+      AO.pressTimed(clock);
     }
   });
 
@@ -3951,16 +4039,19 @@
     if (pendingTeams.has(team)) return;
     pendingTeams.add(team); btn.disabled = true;
     let gone = 0;
+    // timed as one press, from its first removal to its last drawn (§4.5 *Responsiveness*, TD-3191)
+    await AO.timePress("forget_all", async (clock) => {
     try {
       for (const id of ids) {
         try {
-          await AO.act(id, "remove", {});
+          await clock.sent(() => AO.act(id, "remove", {}));
           gone++;
           const c = $(`#card-${CSS.escape(id)}`); if (c) { AO.handRing(c); c.remove(); }
         } catch (err) { AO.toast(`${id}: ${err.message}`); }
       }
     } finally { pendingTeams.delete(team); btn.disabled = false; }
     AO.toast(`${team}: forgot ${gone} of ${ids.length}`, gone === ids.length);
+    });
   }
   // A stop returns before its manager does (design §4.9: the members settle first, which is minutes).
   // Nothing pushes that outcome, so the page asks for it — bounded, and only while one is pending —
@@ -4028,8 +4119,9 @@
   async function flowApply(btn) {
     const name = btn.dataset.flowApply;
     btn.disabled = true;
+    await AO.timePress("flow_apply", async (clock) => {
     try {
-      const r = await fetch(`/api/teams/${encodeURIComponent(name)}/flow/apply`, { method: "POST" });
+      const r = await clock.fetch(`/api/teams/${encodeURIComponent(name)}/flow/apply`, { method: "POST" });
       let o = {}; try { o = await r.json(); } catch (e) {}
       if (!r.ok) throw new Error(o.detail || r.statusText);
       const lines = [...(o.applied || []), ...(o.skipped || []), ...(o.stays || [])].map((d) => d.line);
@@ -4039,6 +4131,7 @@
       AO.toast(`${name}: ${e.message}`);
       btn.disabled = false;
     }
+    });
   }
 
   // design §4.5a *Settings page: Teams* **flow** (§4.9c *Switching*, TD-356, TD-359; the team card's
@@ -4057,8 +4150,10 @@
     const stop = what !== "start";
     const url = `/api/teams/${encodeURIComponent(name)}/${stop ? "stop" : "start"}`;
     btn.disabled = true;
+    // Start, Wind down and Stop now each timed as `team_<its data-team-act>` (§4.5 *Responsiveness*, TD-3191)
+    await AO.timePress(`team_${what}`, async (clock) => {
     try {
-      const r = await fetch(url, {
+      const r = await clock.fetch(url, {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ now: what === "stopnow", anyway }),
       });
       let o = {}; try { o = await r.json(); } catch (e) {}
@@ -4094,6 +4189,7 @@
       syncTeams();  // the button on the page now may not be the one that was pressed
       if (AO.teamHeadMoved) AO.teamHeadMoved();  // the team page's head (§4.5a *Team page: the head*, TD-2059)
     }
+    });
   }
 
   // ---- Inbox (design §4.5 screen 6, §4.5a **Inbox page**; TD-069 step 1) ----
@@ -4197,10 +4293,12 @@
       const ids = [...on].filter((r) => !r.hidden).map((r) => r.dataset.msg).filter(Boolean);  // on screen: a row the rail hides is not
       if (!ids.length) return AO.toast(empty, true);
       if (!confirm(ask(ids.length))) return;
-      try {
-        await act("person", "dismiss", { msg: ids });
-        AO.toast(`dismissed ${ids.length} — the sender is told where one was owed`, true);
-      } catch (err) { AO.toast(`dismiss failed: ${err.message}`); }
+      await AO.timePress("dismiss_all", async (clock) => {
+        try {
+          await clock.sent(() => act("person", "dismiss", { msg: ids }));
+          AO.toast(`dismissed ${ids.length} — the sender is told where one was owed`, true);
+        } catch (err) { AO.toast(`dismiss failed: ${err.message}`); }
+      });
       if (refresh) refresh();
     });
   };
@@ -5387,10 +5485,12 @@
       const u = (all.find(([k]) => k === line) || [])[1];
       const ask = AO.membersMaxConfirm(line, u, n, team, v.live);
       if (ask && !confirm(ask)) return load();
-      const r = await fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "max", line, n }) });
-      const got = await r.json();
-      if (!r.ok) { say(got.detail || "refused"); return load(); }
-      say(""); AO.toast(got.text, true); return load();
+      await AO.timePress("members_max", async (clock) => {
+        const r = await clock.fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "max", line, n }) });
+        const got = await r.json();
+        if (!r.ok) say(got.detail || "refused"); else { say(""); AO.toast(got.text, true); }
+      });
+      return load();
     };
     $("#memberslist").onclick = async (ev) => {
       const z = ev.target.closest("[data-msize]");
@@ -5398,25 +5498,34 @@
         const e = v.members.find((m) => String(m.index) === z.dataset.msize); if (!e) return;
         const step = Number(z.dataset.step), ask = step < 0 ? AO.membersSizeConfirm(e, team) : "";
         if (ask && !confirm(ask)) return;
-        const r = await fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "size", line: e.name || e.role, step }) });
-        const got = await r.json();
-        if (!r.ok) return say(got.detail || "refused");
-        say(""); AO.toast(got.text, true); return load();
+        const ok = await AO.timePress("members_size", async (clock) => {
+          const r = await clock.fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "size", line: e.name || e.role, step }) });
+          const got = await r.json();
+          if (!r.ok) return say(got.detail || "refused");
+          say(""); AO.toast(got.text, true); return true;
+        });
+        return ok ? load() : undefined;
       }
       const b = ev.target.closest("[data-mremove]"); if (!b || b.disabled) return;
       const e = v.members.find((m) => String(m.index) === b.dataset.mremove); if (!e) return;
       if (!confirm(AO.membersConfirm(e, team))) return;
-      const r = await fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "remove", index: e.index, role: e.role }) });
-      const got = await r.json();
-      if (!r.ok) return say(got.detail || "refused");
-      say(""); AO.toast(got.text, true); await load();
+      const ok = await AO.timePress("members_remove", async (clock) => {
+        const r = await clock.fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "remove", index: e.index, role: e.role }) });
+        const got = await r.json();
+        if (!r.ok) return say(got.detail || "refused");
+        say(""); AO.toast(got.text, true); return true;
+      });
+      if (ok) await load();
     };
     $("#maddgo").onclick = async () => {
       const body = { action: "add", role: $("#maddrole").value, name: $("#maddname").value, lane: $("#maddlane").value };
-      const r = await fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const got = await r.json();
-      if (!r.ok) return say(got.detail || "refused");
-      say(""); AO.toast(got.text, true); await load();
+      const ok = await AO.timePress("members_add", async (clock) => {
+        const r = await clock.fetch(`/api/teams/${encodeURIComponent(team)}/members`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const got = await r.json();
+        if (!r.ok) return say(got.detail || "refused");
+        say(""); AO.toast(got.text, true); return true;
+      });
+      if (ok) await load();
     };
     if (!dlg.open) dlg.showModal();
   }
@@ -5505,19 +5614,19 @@
       if (entryAttach) entryAttach.refuse(v.attach || "");
       handState();
     }
-    hand.onclick = async () => {
+    hand.onclick = () => AO.timePress("entry_hand", async (clock) => {
       if (busy) return;
       busy = true; handState();
       let r, got;
       try {
-        r = await fetch("/api/entry/hand", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), team: picked() }) });
+        r = await clock.fetch("/api/entry/hand", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), team: picked() }) });
         got = await r.json();
       } catch (e) { busy = false; handState(); return say(`the page could not ask: ${e.message}`); }
       if (!r.ok) { busy = false; handState(); return say(got.detail || "refused"); }
       busy = false;
       dlg.close();
       AO.toast(got.text, true, got.href);
-    };
+    });
     $("#entrywhere").textContent = repo;
     $("#entrywhat").value = ""; $("#entryseat").textContent = ""; $("#entrywhen").textContent = ""; $("#entryline").textContent = "";
     named = false; nameBox.value = ""; nameBox.placeholder = ""; nameBox.classList.remove("bad"); $("#entryline").classList.remove("bad");
@@ -5526,19 +5635,20 @@
     dlg.querySelector("input[name=entrytype][value=debt]").checked = true;
     dlg.querySelector("input[name=entrypriority][value=medium]").checked = true;  // each opening starts at Medium
     dlg.querySelectorAll("input[name=entrytype]").forEach((x) => { x.onchange = plan; });
-    $("#entrygo").onclick = async () => {
+    $("#entrygo").onclick = () => AO.timePress("entry_session", async (clock) => {
       $("#entrygo").disabled = true;
       let r, got;
       try {
-        r = await fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), name: typed() }) });
+        r = await clock.fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), name: typed() }) });
         got = await r.json();
       } catch (e) { $("#entrygo").disabled = false; return say(`the page could not ask: ${e.message}`); }
       if (!r.ok) { $("#entrygo").disabled = false; return say(got.detail || "refused"); }
       try { localStorage.setItem(AO.draftKey(got.id), got.text); } catch (_) { /* no storage: Focus opens with an empty composer */ }
       // …and Focus opens it, filled and focused, once: a draft the person folded stays on the bar (TD-500)
       try { sessionStorage.setItem("ao.draft.open", got.id); } catch (_) { /* no storage: it waits on the bar */ }
+      clock.moving = true;
       location.href = `/focus/${encodeURIComponent(got.id)}`;
-    };
+    });
     say(""); plan();
     if (!dlg.open) dlg.showModal();
     $("#entrywhat").focus();
@@ -6015,10 +6125,13 @@
         if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${m.refused}`; why.hidden = false; }
         return;
       }
+      // the move is drawn in the press's frame and its answer is the refusal's put-back, or none: timed to the frame
+      // after the answer either way (§4.5 *Responsiveness*, TD-3191)
+      await AO.timePress("rank_move", async (clock) => {
       placeCards(m.order);
       if (latest) still.moved(m.latest);
       try {
-        const r = await fetch("/api/rank/move", {
+        const r = await clock.fetch("/api/rank/move", {
           method: "POST", headers: { "content-type": "application/json" },
           body: JSON.stringify({ ids: card.dataset.ids.split(" "), prev: m.prev, next: m.next, ...(scope ? { scope } : {}) }),
         });
@@ -6028,6 +6141,7 @@
         if (latest) still.refused(latest);  // that one card back, in both copies
         if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${err.message}`; why.hidden = false; }
       }
+      });
     }
     let dragged = null;
     box.addEventListener("dragstart", (e) => {
@@ -6551,11 +6665,11 @@
   AO.briefs = function () {
     const page = $("#briefspage"); if (!page) return;
     const said = $("#briefssaid", page);
-    const save = async (body) => {
-      const r = await fetch("/api/briefs/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const save = (body) => AO.timePress("brief_save", async (clock) => {
+      const r = await clock.fetch("/api/briefs/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} said.textContent = t; said.hidden = false; return false; }
       return true;
-    };
+    });
     const add = $("#briefnew", page), blank = $("#briefblank", page);
     if (add && blank) add.addEventListener("click", () => { blank.hidden = false; $("[name=name]", blank).focus(); });
     $$("form.briefform", page).forEach((f) => {
@@ -6577,12 +6691,17 @@
   // the cure after a *cannot run* (design §4.9d *A team that cannot run says why*, TD-2770) on a team's page and a
   // built-in set's: **Clear pin** writes the login's pin through its Settings' own road, at the version the page read;
   // **Sign in** opens its tools shell; **Check again** reads a node's tools; **Add** is the band's own add (`add`)
+  // a page's own `post` is timed as a press named by its path (`/api/tools/check` → `tools_check`), its answer the
+  // frame after the caller draws what it returned (§4.5 *Responsiveness*, TD-3191)
+  AO.pressOfPath = (path) => String(path).replace(/^\/api\//, "").replace(/[^a-z0-9]+/gi, "_");
   AO.cures = function (box, { say, add }) {
-    const post = async (path, body) => {
-      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    // untimed where the page's clock is not loaded (a test that runs this part alone)
+    const timed = AO.timePress ? (path, run) => AO.timePress(AO.pressOfPath(path), run) : (path, run) => run({ fetch: (u, i) => fetch(u, i) });
+    const post = (path, body) => timed(path, async (clock) => {
+      const r = await clock.fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
       return r.json();
-    };
+    });
     box.addEventListener("click", async (ev) => {
       const b = ev.target.closest("button[data-cure]"); if (!b || b.disabled) return;
       const what = b.dataset.cure, login = b.dataset.cureLogin;
@@ -6610,11 +6729,11 @@
       const said = (part(el) && $(".toolssaid", part(el))) || $("#toolssaid", page);
       said.textContent = text; said.hidden = false; said.classList.add("warn");
     };
-    const post = async (path, body) => {
-      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+    const post = (path, body) => AO.timePress(AO.pressOfPath(path), async (clock) => {
+      const r = await clock.fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
       if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
       return r.json();
-    };
+    });
     // *trust a reading for* in the head on a switched host (§4.5a *Tools page: trust a reading for*, TD-2903): the
     // Settings card's own write on Enter or on leaving the field, then the page draws afresh; its words under the head
     // while it has focus, and a refusal there, in red, until the field changes
@@ -7989,12 +8108,14 @@
     if (mnote) mnote.addEventListener("click", async (e) => {
       const b = e.target.closest("#memberteamstart"); if (!b) return;
       const team = teamSel.value; b.disabled = true;
+      await AO.timePress("team_start", async (clock) => {
       try {
-        const r = await fetch(`/api/teams/${encodeURIComponent(team)}/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+        const r = await clock.fetch(`/api/teams/${encodeURIComponent(team)}/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
         let o = {}; try { o = await r.json(); } catch (x) { o = {}; }
         if (!r.ok) { mnote.innerHTML = `⚠ <b>${esc(o.detail || r.statusText)}</b>`; return; }
         lineKey = ""; applyMember();  // the line read again: the team's run now holds the member
       } catch (x) { b.disabled = false; }
+      });
     });
     if (rmode) rmode.addEventListener("click", (e) => {
       const a = e.target.closest("[data-mode]"); if (!a) return;
@@ -11071,25 +11192,27 @@
       };
       AO.teamHeadMoved = () => [0, 3000, 10000, 30000].forEach((ms) => setTimeout(reread, ms));
     }
-    const post = async (section, body) => {
-      const r = await fetch(`/api/settings/${section}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    // each Settings write timed as `settings_<section>` (§4.5 *Responsiveness*, TD-3191)
+    const post = (section, body) => AO.timePress(`settings_${section}`, async (clock) => {
+      const r = await clock.fetch(`/api/settings/${section}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
       return r.json();
-    };
+    });
     // the refusal, or the *applies on the next tick*, in place on the card (§4.5a: refusals are the RPC's words in place)
     const say = (form, text, bad) => {
       const el = $(".setsaid", form); if (!el) return AO.toast(text, !bad);
       el.textContent = text; el.classList.toggle("warn", !!bad);
     };
     // **Brief me** (§4.5a Director card, §4.9b *Brief me*, TD-1938): starts the person's own session and opens its Focus
-    $$(".setdirbrief", page).forEach((btn) => btn.addEventListener("click", async () => {
+    $$(".setdirbrief", page).forEach((btn) => btn.addEventListener("click", () => AO.timePress("director_brief", async (clock) => {
       btn.disabled = true;
       try {
-        const r = await fetch("/api/director/brief", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+        const r = await clock.fetch("/api/director/brief", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
         if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
-        location.href = (await r.json()).focus;
-      } catch (err) { say(btn.closest("form"), err.message, true); btn.disabled = false; }
-    }));
+        const to = (await r.json()).focus;
+        clock.moving = true; location.href = to;
+      } catch (err) { say(btn.closest("form"), err.message, true); btn.disabled = false; clock.refused = true; }
+    })));
     $$(".setcard[data-section='usage'] .setin", page).forEach((inp) => {
       const out = inp.parentElement.querySelector(".setline");
       inp.addEventListener("input", () => {

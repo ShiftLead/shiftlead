@@ -5,17 +5,28 @@ render, the total — and the last `KEPT` per route are kept here, in memory, ne
 A request's steps live in a context variable the page middleware sets (`begin`), so every `step` the
 request runs — on the loop or on a worker thread `asyncio.to_thread` started, which copies the context —
 adds to its own request's figures, and one outside any page request (the counts keeper, the events
-stream) adds to nothing."""
+stream) adds to nothing.
+
+A press is timed the same way (§4.5 *Responsiveness*, *How it is known*; TD-3191): every route a page's press
+sends — any method but GET — answers `Server-Timing`, kept under `<METHOD> <its route>` (`press_key`), and the
+page's own figures for the press, sent to `POST /api/timing`, are kept here by control (`PRESSES`, the last
+`KEPT`) and appended to `press-timings.jsonl` in the home (`press_file`), trimmed back to its last `FILE_KEPT`
+lines once it passes `FILE_KEPT + FILE_SLACK`, and read back on the first press or read after a restart."""
 
 from __future__ import annotations
 
 import functools
+import json
+import math
 import re
+import threading
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 KEPT = 20  # the last loads kept per route
@@ -32,8 +43,17 @@ PAGE_ROUTES = (
     (re.compile(r"/api/fold"), "/api/fold"),  # a Queue card's fold, read on its first open (TD-891)
 )
 
+FILE = "press-timings.jsonl"  # in the home: a press's figures, one JSON line each (TD-3191)
+FILE_KEPT = 5000  # the press file's lines kept
+FILE_SLACK = 500  # lines past FILE_KEPT before it is cut back, so a press does not rewrite it each time
+FIGURES = ("mark_ms", "answer_ms", "end_ms")  # the press to its mark, to its answer, to its operation's end
+UNTIMED = {"/api/timing"}  # the figures' own beacon and read: no press
+
 _STEPS: ContextVar[dict[str, Any] | None] = ContextVar("server_timing", default=None)
 RECENT: dict[str, deque[dict[str, float]]] = {}
+PRESSES: dict[str, deque[dict[str, Any]]] = {}  # by control, the last KEPT presses' figures (TD-3191)
+_FILE_LOCK = threading.Lock()
+_LOADED: dict[str, int] = {}  # the press file read back, by path: its line count since
 
 
 def route_key(path: str, part: bool = False) -> str | None:
@@ -91,3 +111,97 @@ def finish(steps: dict[str, Any], key: str, total_ms: float) -> str:
     got = {**steps["ms"], "total": total_ms}
     RECENT.setdefault(key, deque(maxlen=KEPT)).append({k: round(v, 1) for k, v in got.items()})
     return ", ".join(f"{name};dur={ms:.1f}" for name, ms in got.items())
+
+
+def press_key(method: str, route: Any, params: dict[str, Any]) -> str | None:
+    """The key a press route's answers are kept under: `<METHOD> <route>`, its `{action}` or `{verb}` written in
+    (the session route's kill and the person route's board are each a control of their own), or None for a GET,
+    a path no route matched or matched for another method (a 405), and the figures' own routes."""
+    path = getattr(route, "path", None)
+    if method == "GET" or method not in (getattr(route, "methods", None) or ()) or not isinstance(path, str):
+        return None
+    if path in UNTIMED:
+        return None
+    for name in ("action", "verb"):
+        if name in params:
+            path = path.replace(f"{{{name}}}", str(params[name]))
+    return f"{method} {path}"
+
+
+def press_file(home: Path) -> Path:
+    return home / FILE
+
+
+def _figure(v: Any) -> float | None:
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v) or not 0 <= v <= 86_400_000:
+        raise ValueError(f"a figure must be milliseconds from 0 to a day, not {v!r}")
+    return round(float(v), 1)
+
+
+def press_record(body: Any, now: datetime | None = None) -> dict[str, Any]:
+    """The kept form of a press's figures as the page sent them: its control (its §4.5a wire name), the page it
+    was pressed on, whether it was answered or refused, and each figure in ms — `answer_ms` required, the
+    others null where the page had none. Anything else is a `ValueError`."""
+    if not isinstance(body, dict):
+        raise ValueError("a press's figures are a JSON object")
+    control, page = body.get("control"), body.get("page") or ""
+    if not isinstance(control, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", control):
+        raise ValueError("a press names its control by its wire name")
+    if not isinstance(page, str) or len(page) > 200:
+        raise ValueError("a press's page is its path")
+    figs = {k: _figure(body.get(k)) for k in FIGURES}
+    if figs["answer_ms"] is None:
+        raise ValueError("a press has its answer's figure")
+    at = (now or datetime.now(UTC)).isoformat(timespec="seconds")
+    return {"at": at, "control": control, "page": page, "ok": body.get("ok") is not False, **figs}
+
+
+def _load(path: Path) -> None:
+    """The press file read back into `PRESSES` once per path (a restart's first press or read), under the lock."""
+    key = str(path)
+    if key in _LOADED:
+        return
+    n = 0
+    try:
+        with path.open(encoding="utf-8") as fh:
+            for line in fh:
+                n += 1
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict) and isinstance(rec.get("control"), str):
+                    PRESSES.setdefault(rec["control"], deque(maxlen=KEPT)).append(rec)
+    except FileNotFoundError:
+        pass
+    _LOADED[key] = n
+
+
+def keep_press(home: Path, rec: dict[str, Any]) -> None:
+    """A press's record kept: in memory by control and appended to the home's press file, cut back to its last
+    `FILE_KEPT` lines once it passes `FILE_KEPT + FILE_SLACK`. Blocking: run it off the loop."""
+    path = press_file(home)
+    with _FILE_LOCK:
+        _load(path)
+        PRESSES.setdefault(rec["control"], deque(maxlen=KEPT)).append(rec)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+        _LOADED[str(path)] += 1
+        if _LOADED[str(path)] > FILE_KEPT + FILE_SLACK:
+            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)[-FILE_KEPT:]
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text("".join(lines), encoding="utf-8")
+            tmp.replace(path)
+            _LOADED[str(path)] = len(lines)
+
+
+def readings(home: Path) -> dict[str, Any]:
+    """`GET /api/timing`'s answer: the page loads' and press routes' `Server-Timing` by route, and the presses'
+    figures by control, the press file read back first. Blocking: run it off the loop."""
+    with _FILE_LOCK:
+        _load(press_file(home))
+        presses = {k: list(v) for k, v in PRESSES.items()}
+    return {"routes": {k: list(v) for k, v in RECENT.items()}, "presses": presses}

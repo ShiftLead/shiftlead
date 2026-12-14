@@ -4,6 +4,8 @@ in memory, and no header on a route that is no page."""
 
 from __future__ import annotations
 
+import json
+import re
 import types
 
 import pytest
@@ -359,3 +361,299 @@ def test_settings_reads_its_files_off_the_loops_thread(tmp_path, monkeypatch):
     monkeypatch.setattr(ui.profiles_mod, "load", recorded)
     assert TestClient(ui.create_app()).get("/settings").status_code == 200
     assert {"loop", "files"} <= set(where) and where["files"] != where["loop"]
+
+
+# ---- presses (§4.5 *Responsiveness*, *How it is known*; TD-3191) ----
+
+
+def _press_routes(app) -> list[tuple[str, str, object]]:
+    """Every route a press can send: any method but GET, the figures' own beacon aside."""
+    out = []
+    for route in app.routes:
+        for method in sorted(getattr(route, "methods", None) or ()):
+            if method not in ("GET", "HEAD") and route.path not in timing.UNTIMED:
+                out.append((method, route.path, route))
+    return out
+
+
+def test_every_press_route_answers_where_its_time_went(tmp_path, monkeypatch):
+    """Each route a page's press sends answers `Server-Timing`, kept under its method and route: every one of the
+    app's, its handler stood in for by a stub so no press has an effect (the middleware is what is held)."""
+    c = _client(monkeypatch, tmp_path, [])
+    routes = _press_routes(c.app)
+    assert len(routes) > 40 and ("POST", "/api/sessions/{sid}/{action}") in [(m, p) for m, p, _ in routes]
+
+    async def stub(scope, receive, send):
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    for _, _, route in routes:
+        monkeypatch.setattr(route, "app", stub)
+    for method, path, _ in routes:
+        url = re.sub(r"\{(\w+)(:\w+)?\}", lambda m: "kill" if m[1] in ("action", "verb") else "x", path)
+        r = c.request(method, url)
+        steps = _steps(r.headers["server-timing"])
+        assert list(steps)[-1] == "total", (method, path)
+        key = f"{method} {path.replace('{action}', 'kill').replace('{verb}', 'kill')}"
+        assert key in timing.RECENT, key
+    assert "POST /api/sessions/{sid}/kill" in timing.RECENT and "POST /api/person/kill" in timing.RECENT
+
+
+def test_a_press_names_its_rpcs_and_a_refused_one_is_timed_too(tmp_path, monkeypatch):
+    calls: list[str] = []
+    c = _client(monkeypatch, tmp_path, calls)
+    r = c.post("/api/sessions/ao-x/kill", json={})
+    steps = _steps(r.headers["server-timing"])
+    assert list(steps)[-1] == "total" and {f"rpc_{m}" for m in calls} <= set(steps) | {"rpc_settings", "rpc_whoami"}
+    assert any(n.startswith("rpc_") for n in steps)
+    assert "POST /api/sessions/{sid}/kill" in timing.RECENT
+    r = c.post("/api/rank/move", content=b"not json")  # refused: timed all the same
+    assert r.status_code >= 400 and "total" in _steps(r.headers["server-timing"])
+    assert "server-timing" not in c.post("/api/no-such-route").headers  # no route: no press
+
+
+def _beacon(c, **kw):
+    body = {"control": "kill", "page": "/queue", "ok": True, "mark_ms": 12.3, "answer_ms": 340.0, "end_ms": None, **kw}
+    return c.post("/api/timing", json=body)
+
+
+def test_a_press_is_kept_in_memory_and_the_home_and_a_restart_keeps_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c = _client(monkeypatch, tmp_path, [])
+    assert _beacon(c).json() == {"kept": True}
+    assert _beacon(c, control="board_decide", mark_ms=None, ok=False).status_code == 200
+    got = c.get("/api/timing").json()
+    assert got["presses"]["kill"][0] | {"at": ""} == {
+        "at": "", "control": "kill", "page": "/queue", "ok": True, "mark_ms": 12.3, "answer_ms": 340.0, "end_ms": None,
+    }  # fmt: skip
+    assert got["presses"]["board_decide"][0]["ok"] is False and got["presses"]["board_decide"][0]["mark_ms"] is None
+    assert "POST /api/timing" not in got["routes"]  # the figures' own beacon is no press
+    lines = (tmp_path / "home" / timing.FILE).read_text().splitlines()
+    assert [json.loads(ln)["control"] for ln in lines] == ["kill", "board_decide"]
+    # a restart: memory gone, the file read back on the first read
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c2 = _client(monkeypatch, tmp_path, [])
+    again = c2.get("/api/timing").json()["presses"]
+    assert [p["answer_ms"] for p in again["kill"]] == [340.0] and len(again["board_decide"]) == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"page": "/q", "answer_ms": 1},  # no control
+        {"control": "kill everything", "answer_ms": 1},  # no wire name
+        {"control": "kill"},  # no answer
+        {"control": "kill", "answer_ms": -1},
+        {"control": "kill", "answer_ms": "fast"},
+        {"control": "kill", "answer_ms": 1, "mark_ms": float("inf")},
+        ["kill"],
+    ],
+)
+def test_figures_that_do_not_read_are_refused_and_kept_nowhere(tmp_path, monkeypatch, bad):
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c = _client(monkeypatch, tmp_path, [])
+    r = c.post("/api/timing", content=json.dumps(bad, allow_nan=True), headers={"content-type": "application/json"})
+    assert r.status_code == 422 and timing.PRESSES == {}
+    assert not (tmp_path / "home" / timing.FILE).exists()
+
+
+def test_memory_keeps_twenty_a_control_and_the_file_its_last_lines(tmp_path, monkeypatch):
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    monkeypatch.setattr(timing, "FILE_KEPT", 30)
+    monkeypatch.setattr(timing, "FILE_SLACK", 5)
+    home = tmp_path / "home"
+    for n in range(36):
+        timing.keep_press(home, timing.press_record({"control": "kill", "answer_ms": n}))
+    assert [p["answer_ms"] for p in timing.PRESSES["kill"]] == list(range(16, 36))
+    lines = timing.press_file(home).read_text().splitlines()
+    assert [json.loads(ln)["answer_ms"] for ln in lines] == list(range(6, 36))  # cut back past 35, to its last 30
+    timing.keep_press(home, timing.press_record({"control": "kill", "answer_ms": 36}))
+    assert len(timing.press_file(home).read_text().splitlines()) == 31  # appended, not cut again until past 35
+
+
+CLOCK_PRELUDE = """
+const fs = require("fs");
+const noop = () => {};
+const el = () => ({ dataset: {}, style: {}, addEventListener: noop, appendChild: noop,
+  classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
+  querySelector: () => null, querySelectorAll: () => [], contains: () => false });
+const docOn = {}, winOn = {};
+const document = { documentElement: el(), body: el(), querySelector: () => null, querySelectorAll: () => [],
+  visibilityState: "visible", createElement: () => el(),
+  addEventListener: (k, f) => { (docOn[k] = docOn[k] || []).push(f); },
+  removeEventListener: (k, f) => { docOn[k] = (docOn[k] || []).filter((g) => g !== f); } };
+global.window = { addEventListener: (k, f) => { (winOn[k] = winOn[k] || []).push(f); } };
+global.document = document;
+global.localStorage = { getItem: () => null, setItem: noop };
+global.matchMedia = () => ({ matches: false });
+global.setInterval = noop; global.setTimeout = noop; global.clearTimeout = noop;
+global.location = { pathname: "/queue", protocol: "http:", host: "x" };
+// the page's clock and frames, the test's: a frame runs only when the test draws one
+let T = 0; const frames = [], beacons = [];
+Object.defineProperty(globalThis, "performance", { value: { now: () => T }, configurable: true });
+global.requestAnimationFrame = (f) => frames.push(f);
+const draw = (at) => { T = at; frames.splice(0).forEach((f) => f()); };
+global.Blob = class { constructor(parts) { this.text = parts.join(""); } };
+Object.defineProperty(globalThis, "navigator", { configurable: true,
+  value: { sendBeacon: (url, b) => { beacons.push({ url, ...JSON.parse(b.text) }); return true; } } });
+let answer = null;  // the request a press sends, answered by the test
+global.fetch = () => new Promise((ok, no) => { answer = { ok, no }; });
+const tick = () => new Promise((r) => setImmediate(r));
+const hide = (state) => { document.visibilityState = state; (docOn.visibilitychange || []).forEach((f) => f()); };
+eval(fs.readFileSync(process.argv[2], "utf8"));
+const AO = window.AO;
+"""
+
+CLOCK_PROBE = (
+    CLOCK_PRELUDE
+    + """
+(async () => {
+  const out = {};
+  const sent = () => beacons.splice(0).map(({ url, control, page, ok, mark_ms, answer_ms, end_ms }) =>
+    ({ url, control, page, ok, mark_ms, answer_ms, end_ms }));
+  // an answered press: sent at 100, marked in the frame at 116, answered at 400 and drawn in the frame at 420
+  T = 100;
+  let p = AO.timePress("team_start", async (clock) => (await clock.fetch("/api/teams/t/start", {})).ok);
+  draw(116); T = 400; answer.ok({ ok: true }); await tick(); await p; draw(420);
+  out.answered = sent();
+  // a refused one: the request answered with an error
+  T = 1000; p = AO.timePress("rank_move", (clock) => clock.fetch("/api/rank/move", {}));
+  draw(1010); T = 1200; answer.ok({ ok: false }); await tick(); await p; draw(1230);
+  out.refused = sent();
+  // one whose request throws: refused, and the throw goes on to its caller
+  T = 2000; p = AO.timePress("send", (clock) => clock.sent(() => fetch("/x"))).then(() => "resolved", (e) => e.message);
+  draw(2016); answer.no(new Error("gone")); await tick(); draw(2100);
+  out.threw = await p;
+  out.threw_sent = sent();
+  // a dismissed ask sends nothing, however long the person took at it
+  T = 3000; await AO.timePress("dismiss_all", async () => { T = 9000; return null; }); draw(9016);
+  out.dismissed = sent();
+  // a tab hidden at any point of the press: no figure, though it was visible again by the answer
+  T = 10000; p = AO.timePress("send", (clock) => clock.fetch("/x", {}));
+  hide("hidden"); T = 60000; hide("visible"); draw(60016); answer.ok({ ok: true }); await tick(); await p; draw(60030);
+  out.hidden_between = sent();
+  // a frame that only runs when the tab comes back: no figure either
+  T = 61000; p = AO.timePress("send", (clock) => clock.fetch("/x", {}));
+  draw(61016); answer.ok({ ok: true }); await tick(); await p; document.visibilityState = "hidden"; draw(99000);
+  document.visibilityState = "visible";
+  out.hidden_at_answer = sent();
+  out.listeners_left = (docOn.visibilitychange || []).length;
+  // a dialog left open on a refusal: the refusal is that send's answer; a send again is a press of its own, its
+  // figure counted from its own send, and the dialog's close after a refusal sends nothing more
+  let clock = AO.pressClock();
+  T = 0; AO.pressSent(clock, "board_add"); draw(16); T = 300; AO.pressDrawn(clock, { refused: true }); draw(310);
+  T = 20000; AO.pressSent(clock, "board_add"); draw(20016); T = 20500; AO.pressTimed(clock); draw(20510);
+  out.resend = sent();
+  clock = AO.pressClock();
+  T = 0; AO.pressSent(clock, "board_add"); draw(16); T = 300; AO.pressDrawn(clock, { refused: true }); draw(310);
+  T = 50000; AO.pressTimed(clock); draw(50010);
+  out.refused_then_cancelled = sent();
+  // the decided line drawn is the answer: the second write after it (a hand-on) is no part of the figure
+  clock = AO.pressClock();
+  T = 0; AO.pressSent(clock, "board_notright"); draw(16); T = 200; AO.pressSent(clock, "board_notright");
+  AO.pressDrawn(clock); draw(210); T = 5000; clock.refused = false; AO.pressTimed(clock); draw(5010);
+  out.second_write = sent();
+  // an answer that moves the page is sent at once; one the page leaves before its frame, as the page goes
+  clock = AO.pressClock(); T = 0; AO.pressSent(clock, "resume"); draw(16);
+  T = 700; clock.moving = true; AO.pressTimed(clock);
+  out.moving = sent();
+  clock = AO.pressClock(); T = 0; AO.pressSent(clock, "entry_session"); draw(16); T = 800; AO.pressTimed(clock);
+  T = 820; (winOn.pagehide || []).forEach((f) => f()); draw(900);
+  out.pagehide = sent();
+  out.of_path = AO.pressOfPath("/api/tools/login/shell");
+  console.log(JSON.stringify(out));
+})();
+"""
+)
+
+
+def _node_probe(tmp_path, probe):
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the page's clock is JavaScript, and nothing else runs it")
+    script = tmp_path / "clock_probe.js"
+    script.write_text(probe)
+    app_js = Path(timing.__file__).parent / "static" / "app.js"
+    out = subprocess.run([node, str(script), str(app_js)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_the_page_times_a_press_from_its_send_to_its_answer_drawn(tmp_path):
+    """§4.5 *Responsiveness*, *How it is known* (TD-3191), the page's clock run as itself under node: the figures
+    sent for an answered press, a refused one, one that throws and a dismissed ask; a hidden tab sends none; each send
+    is a press; the answer is the frame that draws the press's own result, never a second write after it."""
+    got = _node_probe(tmp_path, CLOCK_PROBE)
+    fig = {"url": "/api/timing", "page": "/queue", "end_ms": None}
+    assert got["answered"] == [{**fig, "control": "team_start", "ok": True, "mark_ms": 16, "answer_ms": 320}]
+    assert got["refused"] == [{**fig, "control": "rank_move", "ok": False, "mark_ms": 10, "answer_ms": 230}]
+    assert got["threw"] == "gone" and got["threw_sent"] == [
+        {**fig, "control": "send", "ok": False, "mark_ms": 16, "answer_ms": 100}
+    ]
+    assert got["dismissed"] == []
+    assert got["hidden_between"] == [] and got["hidden_at_answer"] == [] and got["listeners_left"] == 0
+    assert got["resend"] == [
+        {**fig, "control": "board_add", "ok": False, "mark_ms": 16, "answer_ms": 310},
+        {**fig, "control": "board_add", "ok": True, "mark_ms": 16, "answer_ms": 510},
+    ]
+    assert got["refused_then_cancelled"] == [
+        {**fig, "control": "board_add", "ok": False, "mark_ms": 16, "answer_ms": 310}
+    ]
+    assert got["second_write"] == [{**fig, "control": "board_notright", "ok": True, "mark_ms": 16, "answer_ms": 210}]
+    assert got["moving"] == [{**fig, "control": "resume", "ok": True, "mark_ms": 16, "answer_ms": 700}]
+    assert got["pagehide"] == [{**fig, "control": "entry_session", "ok": True, "mark_ms": 16, "answer_ms": 820}]
+    assert got["of_path"] == "tools_login_shell"
+
+
+# What the page sends with no clock (§4.5 *Responsiveness*): the press handler's own channel and its presses' sends,
+# each after its `pressed`; an upload's pieces; a press's second write; the reads sent as a POST; the Fit's kept
+# grid; the service worker's resubscribe. A new raw write is either timed or added here, saying why.
+UNTIMED_SENDS = {
+    ("app.js", 'fetch(id === "person" ? `/api/person/${action}`'): "act: the handler's channel and `clock.sent`'s",
+    ("app.js", 'fetch(url, { method: "POST", body: fd })'): "an Attach's upload: timed at the server alone",
+    ("app.js", 'fetch("/api/entry/hand"'): "handOn: a second write after the press's answer",
+    ("app.js", "fetch(`/api/teams/${encodeURIComponent(team)}/start`"): "the handler's work_start, after `pressed`",
+    ("app.js", 'fetch("/api/ledger/start"'): "the handler's ledger_start, after `pressed`",
+    ("app.js", "fetch(`/api/sessions/${encodeURIComponent(id)}/paths`"): "a read: the paths a screen names",
+    ("app.js", 'fetch("/api/paths"'): "a read: the paths a screen names",
+    ("app.js", 'fetch("/api/settings/person"'): "the Fit's kept grid, sent on the bridge's answer",
+    ("sw.js", 'fetch("/api/settings/push_subscribe"'): "the service worker's resubscribe: no page, no press",
+}
+
+
+def test_every_write_the_page_sends_is_timed_or_named_as_no_press():
+    """A press the page sends a request for is timed (§4.5 *Responsiveness*, TD-3191): every raw `fetch` that writes
+    — any method but GET — in the page's scripts is one `UNTIMED_SENDS` names, each with its reason; every other goes
+    through `clock.fetch`, `clock.sent` or the press handler."""
+    from pathlib import Path
+
+    static = Path(timing.__file__).parent / "static"
+    found = []
+    for name in ("app.js", "team.js", "flows.js", "builtins.js", "sw.js"):
+        js = (static / name).read_text()
+        for m in re.finditer(r"(?<![\w.])fetch\(", js):
+            call = js[m.start() : m.start() + 400]
+            stmt = call[: call.find(";") + 1] if ";" in call else call
+            if re.search(r'method:\s*"(POST|PUT|PATCH|DELETE)"', stmt):
+                found.append((name, call))
+    named = []
+    for name, call in found:
+        hits = [k for k in UNTIMED_SENDS if k[0] == name and call.startswith(k[1])]
+        assert len(hits) == 1, f"{name}: an untimed write — time it, or name it in UNTIMED_SENDS: {call[:120]!r}"
+        named.append(hits[0])
+    assert sorted(set(named)) == sorted(UNTIMED_SENDS)  # nothing named that no longer sends
+    js = (static / "app.js").read_text()
+    # the handler: a look's decided line is the press's answer, timed before its hand-on (a second write)
+    for hand in ("AO.handOn(at.repo, at.head, res.decided)", "AO.handOn(at.repo, at.head, answer)"):
+        before = js[: js.index(hand)]
+        assert "AO.pressDrawn(clock);" in before[before.rindex("answered(") :], hand
+    tail = js[js.index("clock.refused = refusedOn; clock.moving = moving;") :]
+    assert tail.index("AO.pressTimed(clock);") < tail.index("\n  });")  # in the handler's own `finally`

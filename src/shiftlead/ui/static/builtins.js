@@ -2,9 +2,14 @@
 // the person's own act, with the version the page was drawn at; the host agent refuses a stale one.
 (function () {
   const AWAY = "The host agent did not answer, so nothing was changed.";
-  const post = async (url, body) => {
+  // each press timed by the page as `control` (§4.5 *Responsiveness*, TD-3191): its answer is drawn right after `post`
+  // returns, so the frame after it is the answer's
+  // untimed where app.js's clock is not loaded (a test that runs this file alone)
+  const timed = (control, run) => (typeof window !== "undefined" && window.AO && window.AO.timePress
+    ? window.AO.timePress(control, run) : run({ fetch: (u, i) => fetch(u, i) }));
+  const post = (url, body, control) => timed(control, async (clock) => {
     try {
-      const r = await fetch(url, {
+      const r = await clock.fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -13,8 +18,8 @@
       let why = r.statusText;
       try { why = (await r.json()).detail || why; } catch (e) { /* the status line stands */ }
       return { ok: false, why };
-    } catch (e) { return { ok: false, why: AWAY }; }
-  };
+    } catch (e) { clock.refused = true; return { ok: false, why: AWAY }; }
+  });
   const shout = (el, words) => { el.textContent = words; el.hidden = false; };
 
   const form = document.getElementById("bnew");
@@ -28,7 +33,7 @@
       const body = { name: form.elements.name.value.trim() };
       const label = form.elements.label.value.trim();
       if (label) body.label = label;
-      const r = await post("/api/builtins/new", body);
+      const r = await post("/api/builtins/new", body, "builtins_new");
       if (r.ok) location.href = `/builtins/${encodeURIComponent(r.got.set)}`;
       else shout(said, r.why);
     });
@@ -42,7 +47,7 @@
   const finish = (r) => { if (r.ok) location.reload(); else shout(said, r.why); };
   const send = async (change) => {
     said.hidden = true;
-    finish(await post(`/api/builtins/${encodeURIComponent(name)}/set`, { ...change, version }));
+    finish(await post(`/api/builtins/${encodeURIComponent(name)}/set`, { ...change, version }, "builtins_set"));
   };
 
   const label = document.getElementById("blabel");
@@ -61,7 +66,7 @@
     if (el.dataset.seat) send({ models: { ...models, [el.dataset.seat]: el.value } });
     else if (el.dataset.repo) {
       said.hidden = true;
-      finish(await post("/api/builtins/repo", { repo: el.dataset.repo, set: el.value, version }));
+      finish(await post("/api/builtins/repo", { repo: el.dataset.repo, set: el.value, version }, "builtins_repo"));
     }
   });
   AO.cures(box, { say: (words) => shout(said, words), add });
@@ -88,7 +93,7 @@
     const out = document.getElementById("bdeletesaid");
     out.hidden = true;
     del.disabled = true;
-    const r = await post(`/api/builtins/${encodeURIComponent(name)}/delete`, { version });
+    const r = await post(`/api/builtins/${encodeURIComponent(name)}/delete`, { version }, "builtins_delete");
     if (r.ok) { location.href = "/builtins"; return; }
     shout(out, r.why);
     del.disabled = false;

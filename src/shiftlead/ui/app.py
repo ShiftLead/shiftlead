@@ -2403,14 +2403,39 @@ def create_app() -> FastAPI:
         """Each page route's `Server-Timing` (§4.5 *Page loads*, *Measured on every load*; TD-881): its RPCs by
         name, the person inbox, the board and ledger reads, the render and the total, the person's settings
         read included — the outermost of the page's middleware, so the total is the whole request's. The
-        last twenty per route are kept in memory (`timing.RECENT`)."""
+        last twenty per route are kept in memory (`timing.RECENT`). Every route a press sends — any method but
+        GET — is timed the same way, kept under its method and route (§4.5 *Responsiveness*, TD-3191)."""
+        if request.method != "GET":
+            steps, t0 = timing.begin(), time.perf_counter()
+            response = await call_next(request)
+            scope = request.scope
+            key = timing.press_key(request.method, scope.get("route"), scope.get("path_params") or {})
+            if key is not None:
+                response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
+            return response
         key = timing.route_key(request.url.path, bool(request.query_params.get("part")))
-        if key is None or request.method != "GET":
+        if key is None:
             return await call_next(request)
         steps, t0 = timing.begin(), time.perf_counter()
         response = await call_next(request)
         response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
         return response
+
+    @app.post("/api/timing")
+    async def press_timing(request: Request) -> dict[str, Any]:
+        """A press's figures from the page that timed it (§4.5 *Responsiveness*, *How it is known*; TD-3191): kept
+        by control in memory and appended to the home's `press-timings.jsonl`. A malformed one is a 422."""
+        try:
+            rec = timing.press_record(json.loads(await request.body() or b"null"))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from None
+        await asyncio.to_thread(timing.keep_press, paths.home(), rec)
+        return {"kept": True}
+
+    @app.get("/api/timing")
+    async def timing_read() -> dict[str, Any]:
+        """The page loads' and press routes' `Server-Timing` by route and the presses' figures by control."""
+        return await asyncio.to_thread(timing.readings, paths.home())
 
     async def team_rows(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The definitions' rows for a delta's headers, with what a team with no record holds (TD-781)."""
