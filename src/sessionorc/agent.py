@@ -70,6 +70,7 @@ from sessionorc import digest as digest_mod
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import memory as memory_mod
+from sessionorc import queue as queue_mod
 from sessionorc import scratch as scratch_mod
 from sessionorc import seats as seats_mod
 from sessionorc import settings as settings_mod
@@ -1177,6 +1178,10 @@ class HostAgent(
         # (`_applied`), never in `_repos` nor saved with it, so no tick's read drops it and none outlives the home
         self._applying: dict[str, dict[str, dict[int, dict[str, Any]]]] = {}
         self._applying_seq = 0
+        # by id: the operations a press runs as (§4.4 *A press is an operation*, TD-3193) — running, done for ten
+        # minutes, failed for a day where a page pressed; in memory alone, as the marks are
+        self._ops: dict[str, dict[str, Any]] = {}
+        self._ops_tasks: set[asyncio.Task[Any]] = set()  # a press's task answered *running*, held until it ends
         # by root: the archive's entries the last ledger read gave, read through the same compare against origin
         # as the open entries (`ledger.archived`, TD-1471) — the Queue's archive, kept in memory beside the
         # reading, never in it nor saved with it; installed with the reading it was read with
@@ -1651,7 +1656,13 @@ class HostAgent(
         `sessionorc.queue.reading` derives them, with the moves not yet landed applied (`_queue_ranked`);
         `omit` as the `repos` RPC takes it. The home's: a
         node, or a home before its first tick, serves an empty reading."""
-        got = self._queue_ranked(self._queue or {"cards": [], "completed": [], "other_work": [], "at": None})
+        got = self._queue or {"cards": [], "completed": [], "other_work": [], "at": None}
+        if self._applying and self._queue:
+            # a running operation's marks laid over the reading as it is served: setting one runs no pass (§4.4 *A
+            # press is an operation*, TD-3193), and a mark already in the reading is laid again to the same words
+            applied = {r: self._applied(r, v) for r, v in self._repos.items()}
+            got = queue_mod.lay_held(got, applied)
+        got = self._queue_ranked(got)
         return reports.omitted(got, omit) if omit else got
 
     def _witness_begin(self) -> None:

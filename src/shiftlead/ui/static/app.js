@@ -216,7 +216,14 @@
   });
 
   // ---- actions: every data-act button posts to /api/sessions/<id>/<act> ----
-  async function act(id, action, body) {
+  // `press` (a board's or a ledger's press, §4.4 *A press is an operation*, TD-3193): `{was, msg}`, the pressed row's
+  // signature as the row carries it and its entry id. The press is sent as an operation — an `id` made here, the
+  // page's wait (150 ms) and `was` — and a press answered *running* is answered here when its operation ends, so what
+  // the press draws is what its call's return drew before (rule 0)
+  async function act(id, action, body, press) {
+    const asOp = !!press && id === "person" && (action === "board" || action === "ledger");
+    const op = asOp ? AO.mintKey() : "";
+    if (asOp) body = { ...(body || {}), op, wait: AO.OP_WAIT, was: press.was || "" };
     // the top bar's person inbox is no session: its Reply and delete have their own routes (§4.5a)
     const r = await fetch(id === "person" ? `/api/person/${action}` : `/api/sessions/${id}/${action}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}),
@@ -225,9 +232,118 @@
       let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
       const err = new Error(t); err.status = r.status; throw err;  // a 503 is a verdict unknown (TD-806)
     }
-    return r.json();
+    const res = await r.json();
+    if (asOp && res && res.state === "running" && res.op) return AO.opWait(res.op, res.started, press.msg || "");
+    return res;
   }
   AO.act = act;
+
+  // §4.4 *A press is an operation* (TD-3193): the operations this page waits on, by id. Kept in the tab's session
+  // storage with the home's start time and the row's entry id, so a load asks after them (`AO.opsResume`); ended by
+  // the operation's `op` event on the stream, or by an ask (`GET /api/ops`) — at once on a load, and with each poll
+  // where the page has no stream.
+  AO.OP_WAIT = 0.15;
+  AO.OP_RESTART = "the home restarted while this was under way — look before you press again";
+  const opWaiters = {};
+  const opStore = {
+    read() { try { return JSON.parse(sessionStorage.getItem("ao.ops") || "{}") || {}; } catch (e) { return {}; } },
+    write(v) { try { sessionStorage.setItem("ao.ops", JSON.stringify(v)); } catch (e) { /* no storage: no resume */ } },
+    put(id, rec) { const v = this.read(); v[id] = rec; this.write(v); },
+    drop(id) { const v = this.read(); delete v[id]; this.write(v); },
+  };
+  // the operations this tab made: their failed line draws no *by <name>* here (§4.4)
+  AO.opMine = (id) => { try { return (sessionStorage.getItem("ao.opsMine") || "").split(",").includes(id); } catch (e) { return false; } };
+  const opMineAdd = (id) => {
+    try {
+      const was = (sessionStorage.getItem("ao.opsMine") || "").split(",").filter(Boolean).slice(-49);
+      sessionStorage.setItem("ao.opsMine", [...was, id].join(","));
+    } catch (e) { /* no storage */ }
+  };
+  // the operation's end as its call's return would have been: done, its result; failed, a refusal in its words, sent
+  // or not as the home says; unknown to the home, ended (its re-read says what landed), unless the home restarted
+  const opEnded = (op) => {
+    if (op.state === "done") return { ok: true, value: op.result || {} };
+    const err = new Error(op.error || "it failed"); err.status = op.sent ? 503 : 409; err.op = op.id;
+    return { ok: false, value: err };
+  };
+  AO.opWait = function (id, started, msg) {
+    opStore.put(id, { started: started || "", msg: msg || "" });
+    opMineAdd(id);
+    return new Promise((resolve, reject) => {
+      opWaiters[id] = (end) => { delete opWaiters[id]; opStore.drop(id); (end.ok ? resolve : reject)(end.value); };
+      opPollSoon();
+    });
+  };
+  AO.opHeard = function (op) {
+    if (!op || !op.id || op.state === "running") return;
+    const w = opWaiters[op.id];
+    if (w) w(opEnded(op));
+  };
+  // asks the home after the operations this page waits on: one it no longer knows is ended — with the restart's words
+  // where its start time moved
+  AO.opsAsk = async function (ids) {
+    if (!ids.length) return null;
+    const r = await fetch(`/api/ops?ids=${encodeURIComponent(ids.join(","))}`);
+    if (!r.ok) return null;
+    return r.json();
+  };
+  let opPoll = null;
+  const opPollSoon = () => {
+    if (opPoll) return;
+    // the stream ends an operation; this ask is the floor beneath it — a stream that dropped the event, or no stream
+    opPoll = setTimeout(async () => {
+      opPoll = null;
+      const ids = Object.keys(opWaiters);
+      if (!ids.length) return;
+      try {
+        const got = await AO.opsAsk(ids);
+        if (got) {
+          const known = Object.fromEntries((got.ops || []).map((o) => [o.id, o]));
+          const kept = opStore.read();
+          ids.forEach((i) => {
+            const o = known[i], w = opWaiters[i];
+            if (!w) return;
+            if (o) { if (o.state !== "running") w(opEnded(o)); return; }
+            const restarted = kept[i] && kept[i].started && got.started && kept[i].started !== got.started;
+            if (restarted) { const e = new Error(AO.OP_RESTART); e.status = 503; w({ ok: false, value: e }); }
+            else w({ ok: true, value: {} });
+          });
+        }
+      } catch (e) { /* asked again below */ }
+      if (Object.keys(opWaiters).length) opPollSoon();
+    }, 5000);
+  };
+  // a load: the operations this tab waited on when it went. Running, its row is drawn under way by the home's mark,
+  // and the page re-reads when it ends; failed, the rows carry its line; unknown, ended — the restart's words on its
+  // row where the home's start time moved
+  AO.opsResume = async function () {
+    // the lines the home holds, as the page drew them from the rows (a Queue card's as its press line)
+    document.querySelectorAll(".mailrow[data-msg] .rowerr[data-op]").forEach((el) => AO.drawHeldErr(el.closest(".mailrow"), el));
+    const kept = opStore.read(), ids = Object.keys(kept);
+    if (!ids.length) return;
+    let got = null;
+    try { got = await AO.opsAsk(ids); } catch (e) { return; }
+    if (!got) return;
+    const known = Object.fromEntries((got.ops || []).map((o) => [o.id, o]));
+    ids.forEach((i) => {
+      const o = known[i], rec = kept[i] || {};
+      if (o && o.state === "running") {
+        AO.opWait(i, rec.started, rec.msg).then(() => AO.refreshInboxPage && AO.refreshInboxPage(),
+          (e) => { AO.toast(e.message); if (AO.refreshInboxPage) AO.refreshInboxPage(); });
+        return;
+      }
+      opStore.drop(i);
+      if (!o && rec.started && got.started && rec.started !== got.started) {
+        if (rec.msg) AO.pressErrs[rec.msg] = AO.pressErr(AO.OP_RESTART, true, "");
+        const row = rec.msg ? document.querySelector(`.mailrow[data-msg="${CSS.escape(rec.msg)}"]`) : null;
+        if (row) AO.drawPressErr(row, AO.pressErrs[rec.msg]); else AO.toast(AO.OP_RESTART);
+      }
+    });
+  };
+  if (typeof document !== "undefined" && document.addEventListener) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { AO.opsResume(); });
+    else setTimeout(() => AO.opsResume(), 0);
+  }
   // §4.5 *Focus watches* (TD-2444): the mode fields of the view a Focus page last drew (`drawn`) stand against a view
   // whose mode is older — the events stream can run minutes behind the record, so a page loaded or pressed on meanwhile
   // is sent old deltas — and the rest of that view is drawn as it came. Older is an earlier `mode_at`, or none where
@@ -1338,7 +1454,7 @@
         go.disabled = true;
         if (onSend) onSend();  // the row is marked once the form sends (§4.5 screen 6, TD-340)
         try {
-          done = await act("person", "board", body);
+          done = await act("person", "board", body, { was: "", msg: b.dataset.msg || "" });
           dlg.close("done");
         } catch (e) {
           err.textContent = `not put on the board: ${e.message}`; err.hidden = false;
@@ -1610,9 +1726,15 @@
   // only where the press wrote nothing; *It now reads as above…* once a re-read drew the item otherwise
   AO.pressErrLine = (err) => {
     const w = String(err.words || "").trim(), s = w.charAt(0).toUpperCase() + w.slice(1);
-    return [/[.?!]$/.test(s) ? s : `${s}.`, err.sent ? "" : "Nothing was sent.",
-      err.changed ? "It now reads as above; press again to answer it." : ""].filter(Boolean).join(" ");
+    // a line the home holds (TD-3193) says *press again* only where the row still draws an answer
+    const again = err.answers === false ? "It now reads as above." : "It now reads as above; press again to answer it.";
+    return [/[.?!]$/.test(s) ? s : `${s}.`, err.sent ? "" : "Nothing was sent.", err.changed ? again : "",
+      err.by ? `Pressed by ${err.by}.` : ""].filter(Boolean).join(" ");
   };
+  // the line the home holds for a failed operation (§4.4 *A press is an operation*, TD-3193), as the rows drew it
+  AO.heldErr = (el) => ({ words: el.dataset.words || "", sent: el.dataset.sent === "1", was: "", changed: el.dataset.changed === "1",
+    answers: el.dataset.answers === "1", op: el.dataset.op,
+    by: AO.opMine(el.dataset.op) ? "" : el.dataset.actor === "person" ? "you, on another page" : el.dataset.actor || "" });
   // a refusal on its row: on a Queue card's item with a bar, its press line (red, replacing the item's other press
   // line while it stands); anywhere else, the row's error line as before
   AO.drawPressErr = function (row, err) {
@@ -1629,6 +1751,13 @@
     row.querySelectorAll(".qpress:not(.qp-err)").forEach((p) => { p.hidden = true; });
     line.dataset.words = err.words; line.dataset.sent = err.sent ? "1" : "";
     line.textContent = AO.pressErrLine(err);
+  };
+  // a line the home holds, drawn: on a Queue card's item as its red press line; elsewhere the rows' words stand, with
+  // *by <name>* where another page pressed
+  AO.drawHeldErr = function (row, el) {
+    const err = AO.heldErr(el);
+    if (row.querySelector(".qabar") && row.closest(".qcard")) { AO.drawPressErr(row, err); return; }
+    el.hidden = false; el.textContent = AO.pressErrLine(err);
   };
   AO.clearPressErr = function (row) {
     if (!row) return;
@@ -2005,7 +2134,11 @@
     const qkey = qt ? AO.qKey(qt) : "", qled = qt ? `ledger:${b.dataset.repo}:${b.dataset.ref}` : "";
     let waiting = null, left = false;
     // the item as drawn at the press, so a refusal can tell when a re-read draws it otherwise (TD-1843)
-    const atSig = AO.itemSig(row || (qled ? document.querySelector(`.mailrow[data-msg="${CSS.escape(qled)}"]`) : null));
+    const atRow = row || (qled ? document.querySelector(`.mailrow[data-msg="${CSS.escape(qled)}"]`) : null);
+    const atSig = AO.itemSig(atRow);
+    // a board's or a ledger's press is an operation (§4.4, TD-3193): it carries the row's signature as the rows
+    // build made it (`data-sig`), never one of the page's making, and its entry id for a load to find it by
+    const opPress = { was: (atRow && atRow.dataset.sig) || "", msg: msgOf || qled || "" };
     const say = (text, ok, href) => {
       if (!waiting) return AO.toast(text, ok, href);
       const w = waiting; waiting = null;
@@ -2280,7 +2413,7 @@
         pressed(m.text);
         const res = await act("person", "board", {
           action: "reply", board: at.board, line: Number(at.line), text: atLine, key: at.key || "", reply: m.text, refs,
-        });
+        }, opPress);
         if (res.decided) {
           // words that filled a form decided the line (§4.4 *A Reply that fills a form decides*, TD-1698): drawn
           // decided by the answer the call returns, the Queue card's item to *Waiting on them* on the re-read
@@ -2321,7 +2454,7 @@
         const res = await act("person", "board", {
           action: "decide", board: at.board, line: Number(at.line), text: atLine, key: at.key || "",
           answer: said, answers: JSON.parse(at.answers || "[]"), form: Number(at.form || 1),
-        });
+        }, opPress);
         const answer = res.decided || said;  // the filled answer the call returns, never the words sent
         answered(`decided: ${answer} · ${AO.today()}`);  // the decided line on the decide's answer, the toast after both
         AO.pressDrawn(clock);  // …which is the press's answer: the hand-on after it is a second write
@@ -2347,7 +2480,7 @@
           if (!m) return;
           want.road = at.road; want.words = m.text;
           if (qt) qpressed(); else pressed();
-          const res = await act("person", "ledger", want);
+          const res = await act("person", "ledger", want, opPress);
           if (qt) qanswered(); else answered();
           const told = (res.told || []).length ? ` · told ${res.told.join(", ")}` : "";
           say(`decided: ${res.decided || at.road} — written on the board on origin, ${at.ref}'s work order${told}`, true);
@@ -2361,7 +2494,7 @@
           want.lift_reply = at.liftReply;
           want.builds = liftBuilds(at);  // Go now's held builds, an empty list under a plain Lift (TD-2027)
           pressed();
-          const res = await act("person", "ledger", want);
+          const res = await act("person", "ledger", want, opPress);
           answered();
           if (res.failed) {
             const words = `The hold on ${at.ref} is lifted; telling ${at.name || "its asker"} failed: ${res.failed}`;
@@ -2379,7 +2512,7 @@
           want.lift = true;
           want.builds = liftBuilds(at);  // Go now's held builds, an empty list under a plain Lift (TD-2027)
           if (qt) qpressed(); else pressed();
-          const res = await act("person", "ledger", want);
+          const res = await act("person", "ledger", want, opPress);
           if (qt) qanswered(); else answered();
           say(res.gone ? `${at.ref} is no longer held` : liftedWords(at.ref, res), true);
           if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
@@ -2396,7 +2529,7 @@
         else if (b.dataset.go) want.go = true;
         else want.answer = Number(b.dataset.index);
         pressed();
-        const res = await act("person", "ledger", want);
+        const res = await act("person", "ledger", want, opPress);
         answered();
         say(`decided: ${res.decided || at.answer} — written on the board on origin, ${at.ref}'s work order`, true);
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
@@ -2515,7 +2648,7 @@
         return;
       }
       pressed(key === "board_decide" ? body.answer : undefined);
-      const res = await act(id, action2 || action, body);
+      const res = await act(id, action2 || action, body, opPress);
       // the mode switch's answer carries the record's mode: the Focus page drawing it draws it now (§4.5 *Focus
       // watches*, TD-2444), not when its events stream catches up
       if (action === "mode" && res && res.mode && typeof AO.modeAnswered === "function") AO.modeAnswered(id, res.mode);
@@ -3158,6 +3291,7 @@
           reconnected = false;  // held back: this stream is the page's own from here on
         }
         if (!up) { up = true; streamsUp++; }
+        if (ev.event === "op") { AO.opHeard(ev.op); return; }  // a press's operation moved (TD-3193)
         if (ev.event === "usage") onUsage(ev); else if (ev.event === "counts") AO.drawCounts(ev); else onEvent(ev);
       };
       // a close the page caused by leaving is no outage (TD-372); the reconnect stays, so a page
@@ -4904,6 +5038,7 @@
     const kept = {};
     if (root) root.querySelectorAll(".rowerr:not([hidden]), .qpress.qp-err").forEach((el) => {
       const row = el.closest(".mailrow"), m = row && row.dataset.msg;
+      if (el.dataset.op || (row && row.querySelector(".rowerr[data-op]"))) return;  // the home's: the rows draw it again
       if (m) kept[m] = AO.pressErrs[m] || AO.pressErr(el.dataset.words || el.textContent, el.dataset.sent === "1", "");
     });
     return kept;
@@ -4926,6 +5061,13 @@
     });
     if (root) root.querySelectorAll(".mailrow[data-msg] .rowerr").forEach((el) => {
       const r = el.closest(".mailrow"), msg = r.dataset.msg;
+      if (el.dataset.op) {
+        // the home holds this row's line (TD-3193): the page's own copy gives way to it, and it is drawn as the rows
+        // say — its *It now reads as above* the rows build's, never the page's
+        delete AO.pressErrs[msg];
+        AO.drawHeldErr(r, el);
+        return;
+      }
       const err = AO.pressErrs[msg] || kept[msg];  // a refused press, held by the page (TD-340)
       if (!err) return;
       AO.pressErrs[msg] = err;  // one drawn from the row alone is held from here, so a later re-read can mark it

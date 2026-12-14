@@ -1,0 +1,260 @@
+"""A press is an operation (design §4.4 *A press is an operation*, §4.5 *Responsiveness* rule 2; TD-3193).
+
+The host agent's one record of a press under way, **`ops`**, in memory: `{id, actor, kind, target, root, state,
+words, answer, error, sent, was, n, rev, at, ended}`. An RPC a press calls (`PRESS_RPCS`) runs its body as the
+operation's task (`OpsMixin._press_call`); the operation itself is opened where the body's checks that read nothing
+but the home's memory have passed — where it takes its first mark (`_applying_mark`) — so a press those checks
+refuse is answered at once and is no operation.
+
+**Two ways to wait, one path.** A page's call names a wait (`wait`, seconds: the page's 150 ms): work that ends in
+time answers as it always has, and otherwise the call answers `{op, state: "running", started}` and the task goes on
+whatever becomes of the connection. `ao` and a session name none and are answered at the end, as before.
+
+**How it ends.** After the write's re-read and the Queue's pass, which the mark's clearing runs: *done*, with the
+call's result; or *failed*, with the home's words and `sent` (whether anything may have been written: a refusal in
+the home's words wrote nothing, any other failure may have). Each move is an **`op`** event. A done operation is
+kept `DONE_KEPT` seconds, for a page that asks after it; a failed one of a page's press (`page`) is the row's error
+line, kept `FAILED_KEPT` seconds or until its target's next operation; one of a call that named no wait keeps none.
+Nothing is written down: a restart of the home ends every operation, and a page that asks after one the home does
+not know, with the home's start time changed, says the home restarted (§4.4)."""
+
+from __future__ import annotations
+
+import asyncio
+import contextvars
+import logging
+import secrets
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from .agent_common import RpcError
+
+log = logging.getLogger(__name__)
+
+# the RPCs a press calls that run as an operation (§4.4): a board line's Done, Snooze, Due, Decide, its Reply and
+# Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply
+PRESS_RPCS = frozenset({"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply"})
+WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms
+DONE_KEPT = 600.0  # seconds a done operation is kept, for a page that asks after it
+FAILED_KEPT = 86400.0  # …and a failed one of a page's press: the row's error line for a day at most
+WAS_MAX = 64  # the pressed row's signature, kept unread
+ID_MAX = 64
+
+PRESS: contextvars.ContextVar[Press | None] = contextvars.ContextVar("press", default=None)
+
+
+@dataclass
+class Press:
+    """One press's call: the `id` the page made (the home's own where it named no wait), how long the call waits
+    (None: to the end), the pressed row's signature, and its operation once one is opened."""
+
+    id: str
+    kind: str
+    actor: str
+    wait: float | None = None
+    was: str = ""
+    op: dict[str, Any] | None = None
+    opened: asyncio.Event = field(default_factory=asyncio.Event)
+    wrapped: bool = True  # ended by `_press_call`'s task; False for a press opened with no call around it
+
+    @property
+    def page(self) -> bool:
+        """A page's press: one that named a wait. Only it leaves a failed line (§4.4)."""
+        return self.wait is not None
+
+    @classmethod
+    def take(cls, params: dict[str, Any], kind: str, caller: Any) -> Press:
+        """The press of a call, its `op`, `wait` and `was` taken out of `params` (they are the call's, not the
+        method's). A malformed one is refused at once, as any bad parameter is."""
+        raw_id, raw_wait, raw_was = params.pop("op", None), params.pop("wait", None), params.pop("was", None)
+        wait: float | None = None
+        if raw_wait is not None:
+            try:
+                wait = min(max(float(raw_wait), 0.0), WAIT_MAX)
+            except (TypeError, ValueError):
+                raise RpcError(f"a press's wait is a number of seconds, not {raw_wait!r}") from None
+        oid = " ".join(str(raw_id or "").split())[:ID_MAX] if wait is not None else ""
+        return cls(
+            id=oid or new_id(),
+            kind=kind,
+            actor=actor_of(caller),
+            wait=wait,
+            was=str(raw_was or "")[:WAS_MAX] if wait is not None else "",
+        )
+
+
+def new_id() -> str:
+    return "op-" + secrets.token_hex(8)
+
+
+def actor_of(caller: Any) -> str:
+    """Who pressed: `person` for the person (no caller in the envelope, §4.8a), else the session's address."""
+    return "person" if caller is None else str(caller)
+
+
+def public(op: dict[str, Any]) -> dict[str, Any]:
+    """An operation as it is told and served: its fields, without the monotonic times the home keeps."""
+    return {k: v for k, v in op.items() if not k.startswith("_")}
+
+
+class OpsMixin:
+    """The `ops` record on the host agent (module docstring). Expects `_ops`, `_ops_tasks`, `_bg`, `started_at`,
+    `person_store` and `_broadcast` from the agent, each read where it is there."""
+
+    def _ops_of(self) -> dict[str, dict[str, Any]]:
+        """The record, made on first use where the agent did not make it (a test's home of a mixin or two)."""
+        return self.__dict__.setdefault("_ops", {})
+
+    # ---- the call ----
+
+    async def _press_call(self, press: Press, method: Any, params: dict[str, Any]) -> Any:
+        """Run `method(**params)` as the press's task (§4.4 *One path, two ways to wait*). With no wait, its result
+        or refusal at the end, as before; with one, the result if the work ends within it — or before it opens an
+        operation, as a refusal from memory does — else `{op, state: running, started}`, the task going on."""
+        token = PRESS.set(press)
+        try:
+            task = asyncio.ensure_future(method(**params))
+        finally:
+            PRESS.reset(token)
+        task.add_done_callback(lambda t: self._press_ended(press, t))
+        if press.wait is None:
+            return await task
+        held: set[asyncio.Future[Any]] = self.__dict__.setdefault("_ops_tasks", set())
+        held.add(task)  # held: the task outlives the call that started it
+        task.add_done_callback(held.discard)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + press.wait
+        opened = asyncio.ensure_future(press.opened.wait())
+        try:
+            while not task.done():
+                left = deadline - loop.time()
+                if press.op is not None and left <= 0:
+                    return {"op": press.id, "state": "running", "started": getattr(self, "started_at", "")}
+                waits: set[asyncio.Future[Any]] = {task}
+                if press.op is None:
+                    waits.add(opened)
+                timeout = left if left > 0 else None
+                await asyncio.wait(waits, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+                if press.op is None and opened.done():  # opened: from here, only the deadline and the end count
+                    continue
+        finally:
+            opened.cancel()
+        return task.result()
+
+    def _press_ended(self, press: Press, task: asyncio.Future[Any]) -> None:
+        """The press's task ended: its operation, if it opened one, ends with it."""
+        # the exception retrieved here, so a task answered *running* never logs it unread
+        err: BaseException | None = asyncio.CancelledError() if task.cancelled() else task.exception()
+        if press.op is None or not press.wrapped:
+            return
+        self._op_end(press, err, None if err is not None else task.result())
+
+    # ---- the record ----
+
+    def _op_open(self, root: str, target: str, act: str, answer: str) -> tuple[Press, dict[str, Any]]:
+        """The press's operation on `target`, opened at its first mark (the checks from memory passed): a new one,
+        or the press's own with `target` added where it marks several (a lift with its builds). A failed operation
+        on the same target ends here (§4.4: *it ends at its target's next operation*). A mark with no press around
+        it — a call no `PRESS_RPCS` names — is an operation of the home's own making, ended by its mark."""
+        press = PRESS.get()
+        if press is None:
+            press = Press(id=new_id(), kind="", actor="person", wrapped=False)
+        now = datetime.now(UTC).isoformat()
+        words = " ".join(str(answer or "").split())
+        if press.op is not None:
+            also = press.op.setdefault("also", [])
+            if target != press.op["target"] and target not in also:
+                also.append(target)
+            self._op_tell(press.op)
+            return press, press.op
+        self._ops_prune()
+        for k, o in list(self._ops_of().items()):
+            if o["state"] == "failed" and o["target"] == target and o.get("root") == root:
+                del self._ops_of()[k]
+        if press.id in self._ops_of():  # a page's id is its own; one sent twice is a second press
+            press.id = new_id()
+        op = {
+            "id": press.id,
+            "actor": press.actor,
+            "kind": press.kind,
+            "target": target,
+            "root": root,
+            "state": "running",
+            "words": act,
+            "answer": words,
+            "error": "",
+            "sent": False,
+            "was": press.was,
+            "n": None,  # the repo reading's count: TD-3217's
+            "rev": None,
+            "at": now,
+            "ended": None,
+            "page": press.page,
+            "_t": time.monotonic(),
+        }
+        self._ops_of()[press.id] = op
+        press.op = op
+        press.opened.set()
+        self._op_tell(op)
+        return press, op
+
+    def _op_end(self, press: Press, err: BaseException | None, result: Any) -> None:
+        op = press.op
+        if op is None or op["state"] != "running":
+            return
+        op["ended"] = datetime.now(UTC).isoformat()
+        op["_t"] = time.monotonic()
+        op["rev"] = getattr(getattr(self, "person_store", None), "rev", None)
+        if err is None:
+            op["state"] = "done"
+            op["result"] = result if isinstance(result, dict) else {}
+        else:
+            op["state"] = "failed"
+            if isinstance(err, asyncio.CancelledError):
+                op["error"], op["sent"] = "the home stopped while this was under way", True
+            else:
+                # a refusal in the home's words wrote nothing; any other failure may have
+                op["error"], op["sent"] = str(err) or type(err).__name__, not isinstance(err, RpcError)
+            if isinstance(err, RpcError) and getattr(err, "data", None):
+                op["error_data"] = err.data
+            if not press.page:  # `ao` was answered its refusal: nothing is kept (§4.4)
+                self._ops_of().pop(op["id"], None)
+        self._op_tell(op)
+
+    def _op_tell(self, op: dict[str, Any]) -> None:
+        """An `op` event for every stream: the operation as it now stands."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        tell = getattr(self, "_broadcast", None)
+        if tell is None:
+            return
+        task = asyncio.ensure_future(tell({"event": "op", "op": public(op)}))
+        bg: set[asyncio.Task[Any]] = self.__dict__.setdefault("_bg", set())
+        bg.add(task)
+        task.add_done_callback(bg.discard)
+
+    def _ops_prune(self) -> None:
+        now = time.monotonic()
+        for k, o in list(self._ops_of().items()):
+            kept = DONE_KEPT if o["state"] == "done" else FAILED_KEPT if o["state"] == "failed" else None
+            if kept is not None and now - o["_t"] > kept:
+                del self._ops_of()[k]
+
+    async def rpc_ops(self, ids: list[str] | None = None, failed: bool = False) -> dict[str, Any]:
+        """**`ops`** (§4.4 *A press is an operation*): the operations named by `ids` that the home still knows — a
+        page asking after its own on a load — or, with `failed`, every failed one a page's press left, which the
+        UI's rows build lays over its rows; with `started`, the home's start time, by which a page tells an
+        operation the home forgot in a restart from one it let go."""
+        self._ops_prune()
+        if ids is not None:
+            want = {str(i) for i in ids}
+            got = [public(o) for k, o in self._ops_of().items() if k in want]
+        elif failed:
+            got = [public(o) for o in self._ops_of().values() if o["state"] == "failed"]
+        else:
+            got = [public(o) for o in self._ops_of().values()]
+        return {"started": getattr(self, "started_at", ""), "ops": got}

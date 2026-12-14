@@ -256,6 +256,11 @@ class RowsKeeper:
                     if known.get(str(s.get("id"))) != shape:
                         known[str(s.get("id"))] = shape
                         self._ask(urgent=False)
+                elif kind == "op":
+                    # a press's operation ended (TD-3193): the page that waits on it re-reads, and that re-read
+                    # waits for a build begun after it, as one after a press this process answered does
+                    if (ev.get("op") or {}).get("state") != "running":
+                        self.pressed()
                 elif kind in ("inbox", "repos", "queue", "gone"):
                     if kind == "gone":
                         known.pop(str(ev.get("id")), None)

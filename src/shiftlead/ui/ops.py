@@ -1,0 +1,131 @@
+"""A press's operation on the rows a page draws (design §4.4 *A press is an operation*, §4.5 screen 12 *A press is
+never left stranded*; TD-3193).
+
+The home holds a failed operation of a page's press; the rows build reads them (the `ops` RPC, `failed`) and lays each
+over its item's row as `op_err`, so the row's error line is the home's, there after a load and in every tab. Each
+row carries its **signature** (`sig`), made here from its data in the part that is the same for every reader — never
+by the page — which the page sends back with a press as `was`; the home keeps it unread. A row whose signature is no
+longer `was` keeps the line, which then says *It now reads as above* (and *press again to answer it* where the row
+still draws an answer): the comparison is made at each build, with no latch."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Iterable, Mapping
+from pathlib import Path
+from typing import Any
+
+from sessionorc import queue as queue_mod
+
+# what a board row's and a ledger row's signature reads: its question, its state, its answers — for an entry, the
+# board line that covers it (`answered`) too
+BOARD_SIG = ("text", "kind", "answers", "decided", "default")
+LEDGER_SIG = ("title", "ask", "answers", "default", "held", "answered", "lift_item", "open_work", "then_yours")
+
+
+def sig(row: Mapping[str, Any]) -> str:
+    """A row's signature: 40 hex characters, under the home's 64."""
+    keys = BOARD_SIG if row.get("row") == "board" else LEDGER_SIG
+    blob = json.dumps({k: row.get(k) for k in keys}, sort_keys=True, default=str)
+    return hashlib.sha1(blob.encode(), usedforsecurity=False).hexdigest()
+
+
+def board_target(row: Mapping[str, Any]) -> tuple[str, str] | None:
+    """`(root, target)` of a board row as an operation names it (`board:<key>` on the repo's root)."""
+    key = str(row.get("key") or "")
+    return (_root(row.get("root")), f"board:{key}") if key else None
+
+
+def ledger_target(row: Mapping[str, Any]) -> tuple[str, str] | None:
+    name, tid = str(row.get("name") or ""), str(row.get("id") or "")
+    return (_root(row.get("root")), f"ledger:{queue_mod.qid(name, tid)}") if name and tid else None
+
+
+def _root(r: Any) -> str:
+    if not r:
+        return ""
+    try:
+        return str(Path(str(r)).expanduser().resolve())
+    except OSError:
+        return str(r)
+
+
+def answers_drawn(row: Mapping[str, Any]) -> bool:
+    """Whether the row draws an answer for its reader now: its answers, a Go with it, a Lift the hold."""
+    if row.get("applying") or row.get("then_yours"):
+        return False
+    if row.get("row") == "board":
+        return not row.get("decided")
+    return bool(row.get("answers") or row.get("lift_item")) or not row.get("answered")
+
+
+def line(err: Mapping[str, Any]) -> str:
+    """The error line's words, as the page's `AO.pressErrLine` writes them: the home's words with a capital and a
+    stop, *Nothing was sent.* where nothing may have been written, and the *It now reads as above* close."""
+    w = str(err.get("words") or "").strip()
+    s = (w[:1].upper() + w[1:]) if w else ""
+    parts = [s if s.endswith((".", "?", "!")) else f"{s}."]
+    if not err.get("sent"):
+        parts.append("Nothing was sent.")
+    if err.get("changed"):
+        parts.append(
+            "It now reads as above; press again to answer it." if err.get("answers") else "It now reads as above."
+        )
+    return " ".join(p for p in parts if p)
+
+
+NOT = {
+    "decide": "not decided",
+    "reply": "not replied",
+    "done": "not checked off",
+    "snooze": "not snoozed",
+    "due": "not moved",
+    "lift": "hold not lifted",
+    "back to design": "not sent back to design",
+    "add": "not written",
+}
+
+
+def op_err(op: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
+    """The row's error line from a failed operation: the words a refusal on the page has (*not decided: …*), whether
+    anything may have been sent, who pressed, and whether the row reads otherwise than when it was pressed."""
+    words = str(op.get("words") or "")
+    if row.get("row") == "ledger" and words == "done":
+        words = "done-road"
+    head = {"done-road": "not done"}.get(words) or NOT.get(words) or f"not {words}"
+    was = str(op.get("was") or "")
+    s = sig(row)
+    out = {
+        "op": str(op.get("id") or ""),
+        "words": f"{head}: {op.get('error') or 'it failed'}",
+        "sent": bool(op.get("sent")),
+        "actor": str(op.get("actor") or ""),
+        "changed": bool(was) and was != s,
+        "answers": answers_drawn(row),
+    }
+    out["line"] = line(out)
+    return out
+
+
+def lay(rows: Iterable[dict[str, Any]], ops: Iterable[Mapping[str, Any]]) -> None:
+    """Each row's `sig`, and each failed operation's line over its item's row (`op_err`), in place; the newest
+    failure on a target is the one drawn. A row with no failure has `op_err` None."""
+    failed: dict[tuple[str, str], Mapping[str, Any]] = {}
+    for op in sorted((o for o in ops if isinstance(o, Mapping)), key=lambda o: str(o.get("ended") or "")):
+        if op.get("state") != "failed":
+            continue
+        for t in [op.get("target"), *(op.get("also") or ())]:
+            failed[(_root(op.get("root")), str(t or ""))] = op
+    for row in rows:
+        if not isinstance(row, dict) or row.get("row") not in ("board", "ledger"):
+            continue
+        row["sig"] = sig(row)
+        at = board_target(row) if row["row"] == "board" else ledger_target(row)
+        op = failed.get(at) if at else None
+        row["op_err"] = op_err(op, row) if op is not None else None
+
+
+def ledger_rows(lf: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Every row of a `ledger_for_you` reading, in its groups."""
+    return [r for g in lf.get("groups") or () if isinstance(g, Mapping) for r in g.get("rows") or ()]

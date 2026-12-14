@@ -64,6 +64,7 @@ from shiftlead.cli import stop_time as clistop
 from . import cards as cards_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
+from . import ops as opsmod
 from . import phone, repo_board, timing, uiconf
 from . import settings_page as setmod
 from .cards import (  # re-exported: routes, templates and tests read these from the app (TD-196)
@@ -1496,6 +1497,20 @@ def _no_line(words: str) -> bool:
     return (words.startswith(head) and tail in words) or (" was closed " in words and board_mod.MOVED in words)
 
 
+def _press_args(body: Mapping[str, Any]) -> dict[str, Any]:
+    """A page's press as an operation (§4.4 *A press is an operation*, TD-3193): the `id` it made, the wait it names
+    (seconds; the page's 150 ms) and the pressed row's signature as the row carried it, passed to the RPC as they
+    came; none where the page sent no `op`, which is then answered at the end."""
+    oid = str(body.get("op") or "").strip()
+    if not oid:
+        return {}
+    try:
+        wait = min(max(float(body.get("wait") if body.get("wait") is not None else 0.15), 0.0), 5.0)
+    except (TypeError, ValueError):
+        wait = 0.15
+    return {"op": oid[:64], "wait": wait, "was": str(body.get("was") or "")[:64]}
+
+
 def _row_line(body: Mapping[str, Any]) -> int | None:
     """A board press's `line`, where the row still sends one (a v2 board's), else None: a v3 item has no line, and
     its `key` names it (ledgerboard v3.0, TD-1881)."""
@@ -1965,7 +1980,18 @@ class Readings:
         hands = doer_hands(org, host, declared_of(repos), fleet)
         # off the loop (TD-670): every repo's board rows and their standings run to ~40 ms on the live
         # home, on every recount of the Inbox's counts as on the page's read
-        return await asyncio.to_thread(board_reading, repos if isinstance(repos, dict) else {}, boards_of, hands)
+        rows, note = await asyncio.to_thread(board_reading, repos if isinstance(repos, dict) else {}, boards_of, hands)
+        opsmod.lay(rows, await self.failed_ops())  # each row's signature, and a failed press's line (TD-3193)
+        return rows, note
+
+    async def failed_ops(self) -> list[dict[str, Any]]:
+        """The failed operations of a page's press the home holds (§4.4 *A press is an operation*, TD-3193), which the
+        rows lay over their items' rows; none where the home cannot say (an older home, the agent down)."""
+        try:
+            got = await self.call("ops", failed=True)
+        except Exception:  # noqa: BLE001 — no line is drawn rather than no rows
+            return []
+        return [o for o in (got or {}).get("ops") or () if isinstance(o, dict)]
 
     async def board_items(self) -> tuple[list[dict[str, Any]], str]:
         """The Inbox's **due** board rows and the note beside them: what is counted is what is due,
@@ -2271,7 +2297,9 @@ class Readings:
         with contextlib.suppress(Exception):
             # a switched team's too: the Queue's Teams picks filter by it (§4.9d, TD-2584)
             named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
-        return await asyncio.to_thread(ledger_for_you, repos, fleet, named, None, inbox, handed=handed)
+        lf = await asyncio.to_thread(ledger_for_you, repos, fleet, named, None, inbox, handed=handed)
+        opsmod.lay(opsmod.ledger_rows(lf), await self.failed_ops())  # as a board row's (TD-3193)
+        return lf
 
     async def card(self, id: str, words: bool) -> dict[str, Any] | None:
         """One Queue card whole (§4.7 *`ao card`*, §4.4 *One owner*, TD-1411): the one read behind both of `ao
@@ -2477,6 +2505,14 @@ def create_app() -> FastAPI:
             raise HTTPException(422, str(e)) from None
         await asyncio.to_thread(timing.keep_press, paths.home(), rec)
         return {"kept": True}
+
+    @app.get("/api/ops")
+    async def ops_read(ids: str = "") -> dict[str, Any]:
+        """The operations a page waits on, by the `id`s it made (§4.4 *A press is an operation*, TD-3193), and the
+        home's start time: a page asks on a load and with each poll where it has no stream. One the home no longer
+        knows is absent from `ops`."""
+        want = [i for i in (x.strip() for x in ids.split(",")) if i][:50]
+        return await call("ops", ids=want)
 
     @app.get("/api/timing")
     async def timing_read() -> dict[str, Any]:
@@ -7405,7 +7441,16 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 refs = [str(r) for r in body.get("refs") or () if str(r).strip()]
                 # §4.4 *A board line's id* (TD-603): the row's id, by which the agent finds the line first
                 key = str(body.get("key") or "").strip()
-                got = await call("board_reply", board=board, line=line, text=text, reply=reply, refs=refs, key=key)
+                got = await call(
+                    "board_reply",
+                    board=board,
+                    line=line,
+                    text=text,
+                    reply=reply,
+                    refs=refs,
+                    key=key,
+                    **_press_args(body),
+                )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if what == "add":
                 # §4.5a *Inbox row: FYI* → **Put on the board** (TD-140): the form's board, text and
@@ -7415,7 +7460,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 due = str(body.get("due") or "").strip()
                 if not ref or not board or not text or not due:
                     raise HTTPException(400, "Put on the board names the entry, the board, the text and a Due date")
-                got = await call("board_edit", board=board, action="add", text=text, due=due, entry=ref)
+                got = await call(
+                    "board_edit", board=board, action="add", text=text, due=due, entry=ref, **_press_args(body)
+                )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if what not in BOARD_ACTS:
                 raise HTTPException(400, f"a board row's act is {', '.join(BOARD_ACTS)}, not {what!r}")
@@ -7464,6 +7511,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     if root and (why := await asyncio.to_thread(road_refusal, org, root, "session", host_name())):
                         raise HTTPException(409, why)
             key = str(body.get("key") or "").strip()  # the row's id (§4.4 *A board line's id*, TD-603)
+            more.update(_press_args(body))  # an operation, answered *running* past the page's wait (TD-3193)
             got = await call("board_edit", board=board, line=line, text=text, action=what, due=due, key=key, **more)
             if what == "decide" and body.get("not_clear"):  # the count: `<decide|act> <repo>:board:<key> -`
                 found = got if isinstance(got, dict) else {}
@@ -7487,12 +7535,16 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     repo = next((str(p) for p in hosts.local_host().repos() if Path(p).expanduser().name == repo), repo)
                 # **Go now** (§4.4 *Go now lifts the design and its builds*, TD-2027): the held builds the page drew,
                 # always sent, so a set that changed since is the home's 409
-                got = await call("ledger_decide", repo=repo, id=ref, lift=True, builds=_lift_builds(body))
+                got = await call(
+                    "ledger_decide", repo=repo, id=ref, lift=True, builds=_lift_builds(body), **_press_args(body)
+                )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if lift_msg := str(body.get("lift_reply") or "").strip():
                 # a `blocked` outcome's **Lift the hold** (§4.4 *The outcome's lift and reply*, TD-1879): one request,
                 # the entry's lift and then the person's reply to the question `lift_reply` names
-                got = await call("ledger_lift_reply", repo=repo, id=ref, msg=lift_msg, builds=_lift_builds(body))
+                got = await call(
+                    "ledger_lift_reply", repo=repo, id=ref, msg=lift_msg, builds=_lift_builds(body), **_press_args(body)
+                )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if road := str(body.get("road") or ""):
                 # **Done…** / **Back to design…** (§4.5 screen 12 *any open row*, TD-905): refused here where
@@ -7502,11 +7554,18 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 org, _notes = await asyncio.to_thread(org_here)
                 if why := await asyncio.to_thread(road_refusal, org, repo, road, host_name()):
                     raise HTTPException(409, why)
-                got = await call("ledger_decide", repo=repo, id=ref, road=road, words=str(body.get("words") or ""))
+                got = await call(
+                    "ledger_decide",
+                    repo=repo,
+                    id=ref,
+                    road=road,
+                    words=str(body.get("words") or ""),
+                    **_press_args(body),
+                )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if body.get("not_clear"):
                 # **Not clear** (§4.10 rule 6, TD-1853): the fixed words as every Reply on an entry, then the count
-                got = await call("ledger_decide", repo=repo, id=ref, words=LEDGER_NOT_CLEAR)
+                got = await call("ledger_decide", repo=repo, id=ref, words=LEDGER_NOT_CLEAR, **_press_args(body))
                 name = Path(repo).expanduser().name or "-"
                 await press_witnessed(call, "not-clear", f"entry {name}:{ref} -")
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
@@ -7525,7 +7584,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 if not words:
                     raise HTTPException(400, "a ledger Reply needs its words")
                 more["words"] = words
-            got = await call("ledger_decide", repo=repo, id=ref, **more)
+            got = await call("ledger_decide", repo=repo, id=ref, **more, **_press_args(body))
             return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "dismiss":
             # design §4.10 *The Inbox is a queue* (TD-079 step 2): **Dismiss** and **Dismiss all**.
@@ -7837,6 +7896,10 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 run.to_all(run.live, ev)
             if run.full:
                 run.dirty.set()
+        elif ev.get("event") == "op":
+            # a press's operation moved (§4.4 *A press is an operation*, TD-3193): passed to every page as it comes,
+            # the page that waits on it ending its press by it, and the rows build reading a failed one
+            run.to_all(run.live, ev)
         elif ev.get("event") == "queue":
             # the Queue's reading moved (§4.4 *Each reading has one owner*, TD-769): a page drawing cards
             # re-reads them (the Repo page, TD-770); the reading itself stays at the home, a page asks

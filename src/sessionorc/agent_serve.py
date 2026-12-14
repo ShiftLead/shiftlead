@@ -18,6 +18,7 @@ from typing import Any
 from sessionorc import (
     adapters,
     agent_common,
+    agent_ops,
     identity,
     link,
     logins,
@@ -738,6 +739,14 @@ class ServeMixin:
             # `try` and drop the connection without a reply (red-team of PR #248)
             return {"id": rid, "error": "params must be an object"}
         params = dict(req.get("params") or {})
+        press: agent_ops.Press | None = None
+        if name in agent_ops.PRESS_RPCS:  # the call's own, never the method's (§4.4 *A press is an operation*)
+            try:
+                who = req.get("caller")
+                who = who if mail.is_person(who) else self._caller_address(who, link_host)
+                press = agent_ops.Press.take(params, str(name), who)
+            except RpcError as e:
+                return {"id": rid, "error": str(e)}
         if ignored := _drop_unknown(method, params):
             # logged with the method, because the reply cannot tell a client newer than this agent
             # from a caller bug of the same age, and the second is worth finding in a log
@@ -780,7 +789,10 @@ class ServeMixin:
                 # after the gate: a client that put its own `caller` in `params` does not get to
                 # choose who it is.
                 params["caller"] = caller
-            resp: dict[str, Any] = {"id": rid, "result": await method(**params)}
+            if press is not None:  # run as an operation's task: answered *running* past the page's wait (TD-3193)
+                resp: dict[str, Any] = {"id": rid, "result": await self._press_call(press, method, params)}
+            else:
+                resp = {"id": rid, "result": await method(**params)}
         except RpcError as e:
             resp = {"id": rid, "error": str(e), **({"error_data": e.data} if e.data else {})}
         except TypeError as e:
