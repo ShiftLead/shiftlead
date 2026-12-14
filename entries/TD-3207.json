@@ -2,22 +2,29 @@
  "id": "TD-3207",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3207",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
- "entered_at": "2026-12-14T14:28:49Z",
+ "entered_at": "2026-12-14T14:34:08Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "9d02e785e755e7c55e4e47cc520d8c83749cab8f",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-14T14:28:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9d02e785e. Four findings, three blocking. 1 (blocking) The Queue cannot tell the two limits apart. \u00a74.4 *A holder a limit holds is not stalled* says a limited row has the holder's pill beside it, reading limited or limited \u00b7 80%, so the word says a limit holds the row and the pill says which. It also sends the person to that pill's hover to lower the line. TD-3209 step 4 says the template draws the holder pill from pill where it reads state today. It reads no state: templates/queue_row.html:64 draws the session name alone, hover \"holds it: <name>\", with a fixed working-green dot (.qpill::before in the CSS). queue_card.html uses the same macro. So a tool-limited holder and a line-paused one look the same on the Queue, which fails the Done when, and the synopsis claim of rows reading limited beside the holder's pill tells nothing apart. Design what the pill draws (word, colour, hover), in \u00a74.5 and \u00a74.5a, or put the line in the row word, and correct TD-3209. 2 (blocking) \u00a74.5a does not have the new link. \u00a74.5 screen 12 now makes a row's limited a link to the held record's Focus, but row *Queue card: holder's word* (4.5a-controls.md:166), which lists every state word that opens a holder (with you in, held by, stalled, the restart words), is unchanged. Add limited there, header rule included. 3 (blocking) TD-3210 step 2 puts the composed string \"limited \u00b7 80%\" in pill_word, and that is the filter and tally key, not only the drawn word. static/app.js orgPasses compares data-pill exactly with the state: word, and ui/org.py:1040 tallies the rollup's Agents line by pill_word against ROLLUP_STATES. Built as written, a gated member drops out of the Agents totals and state:limited hides it, while step 5 counts it under limited. Keep pill_word \"limited\" and put the percent in the label. The design should also say that state:limited finds these cards, and that the Sessions rollup counts them: \u00a74.5a says it for the folded header only (row *team card: limited mark*), and row *Sessions: rollup* is unchanged. 4 (nit) The one test is named agent_common.line_holds, but shiftlead/ui/queue.py:573 already has a line_holds (a different reading, imported by ui/app.py). Pick another name.",
+   "by": "ao-shiftlead-first-read-td-3207",
+   "to": "design",
+   "head": "9d02e785e755e7c55e4e47cc520d8c83749cab8f",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T14:29:29Z",
+    "ended": "2026-12-14T14:34:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2283184,
+      "cache_write": 174889,
+      "input": 34,
+      "output": 18576,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.342
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-14T14:34:08Z"
   }
  ],
  "intent": null,
