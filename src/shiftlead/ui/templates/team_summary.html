@@ -95,11 +95,13 @@
       {# **Ages and columns** (§4.5a, TD-232): age · doer · words in columns; the doer's width is the
          server's (`doer_w`), the age moves in the browser once a minute from `data-doing-at` #}
       <div class="dfeed" data-keep-scroll="doing" style="--doer-n: {{ m.doer_w or 1 }}">
-      {% for d in m.doing %}
+      {% for d in (m.doing_sent if m.doing_sent is defined else m.doing) %}
       <div class="drow"><span class="dage meta mono" data-doing-at="{{ d.at }}" title="{{ d.at }}">{{ d.age }}</span> <a class="name" href="/focus/{{ d.id }}" title="{{ d.name }}">{{ d.name }}</a> <span class="dtext" title="{{ d.text }}">{{ d.text }}</span></div>
       {% else %}
       <div class="meta">no ao doing calls yet — a member's word for what it is on lands here</div>
       {% endfor %}
+      {#- only what is shown (§4.5 *Page loads*, TD-3197): the newest fifty, then the rest on the Repo page #}
+      {% if m.doing_more %}<div class="drow dmore meta">{% if m.doing_repo %}<a href="/repo/{{ m.doing_repo | urlencode }}#doing">+{{ m.doing_more }} more on the Repo page</a>{% else %}+{{ m.doing_more }} more{% endif %}</div>{% endif %}
       </div>
     </div>
   </div>
