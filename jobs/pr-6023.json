@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6023",
+ "holder": null,
  "branch": "lift/TD-3171/live-td3169",
  "pr": 6023,
- "entered_at": "2026-12-14T15:25:02Z",
+ "entered_at": "2026-12-14T15:27:48Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "887e8df1970eded5d961b70ede33ae0ca4b4d025",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "887e8df1970eded5d961b70ede33ae0ca4b4d025",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "887e8df1970eded5d961b70ede33ae0ca4b4d025",
    "at": "2026-12-14T15:25:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 887e8df1970eded5d961b70ede33ae0ca4b4d025. Against origin/main the diff is docs/ledger/TD-3171.md alone: event (live-td3169) leaves Blocked by (live-td3168 stays), and one Log line records the lift with its evidence, in the form of the three lifts before it. Check re-run: the Event (live-td3169) section was added by the build's own merge (4d331245c, #5999), which is an ancestor of the cited 60dda11e and of promote/live as it stands now (dae24b7a), whose TD-3171.md holds the text; file-contains passes. The Event section stays, as cadence \u00a72.14 says. No held path, no behaviour, design or UI change. 0 findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-6023",
+   "to": "merge",
+   "head": "887e8df1970eded5d961b70ede33ae0ca4b4d025",
+   "at": "2026-12-14T15:27:48Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "887e8df1970eded5d961b70ede33ae0ca4b4d025",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
