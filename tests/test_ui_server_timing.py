@@ -4,6 +4,8 @@ in memory, and no header on a route that is no page."""
 
 from __future__ import annotations
 
+import json
+import re
 import types
 
 import pytest
@@ -359,3 +361,129 @@ def test_settings_reads_its_files_off_the_loops_thread(tmp_path, monkeypatch):
     monkeypatch.setattr(ui.profiles_mod, "load", recorded)
     assert TestClient(ui.create_app()).get("/settings").status_code == 200
     assert {"loop", "files"} <= set(where) and where["files"] != where["loop"]
+
+
+# ---- presses (§4.5 *Responsiveness*, *How it is known*; TD-3191) ----
+
+
+def _press_routes(app) -> list[tuple[str, str, object]]:
+    """Every route a press can send: any method but GET, the figures' own beacon aside."""
+    out = []
+    for route in app.routes:
+        for method in sorted(getattr(route, "methods", None) or ()):
+            if method not in ("GET", "HEAD") and route.path not in timing.UNTIMED:
+                out.append((method, route.path, route))
+    return out
+
+
+def test_every_press_route_answers_where_its_time_went(tmp_path, monkeypatch):
+    """Each route a page's press sends answers `Server-Timing`, kept under its method and route: every one of the
+    app's, its handler stood in for by a stub so no press has an effect (the middleware is what is held)."""
+    c = _client(monkeypatch, tmp_path, [])
+    routes = _press_routes(c.app)
+    assert len(routes) > 40 and ("POST", "/api/sessions/{sid}/{action}") in [(m, p) for m, p, _ in routes]
+
+    async def stub(scope, receive, send):
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    for _, _, route in routes:
+        monkeypatch.setattr(route, "app", stub)
+    for method, path, _ in routes:
+        url = re.sub(r"\{(\w+)(:\w+)?\}", lambda m: "kill" if m[1] in ("action", "verb") else "x", path)
+        r = c.request(method, url)
+        steps = _steps(r.headers["server-timing"])
+        assert list(steps)[-1] == "total", (method, path)
+        key = f"{method} {path.replace('{action}', 'kill').replace('{verb}', 'kill')}"
+        assert key in timing.RECENT, key
+    assert "POST /api/sessions/{sid}/kill" in timing.RECENT and "POST /api/person/kill" in timing.RECENT
+
+
+def test_a_press_names_its_rpcs_and_a_refused_one_is_timed_too(tmp_path, monkeypatch):
+    calls: list[str] = []
+    c = _client(monkeypatch, tmp_path, calls)
+    r = c.post("/api/sessions/ao-x/kill", json={})
+    steps = _steps(r.headers["server-timing"])
+    assert list(steps)[-1] == "total" and {f"rpc_{m}" for m in calls} <= set(steps) | {"rpc_settings", "rpc_whoami"}
+    assert any(n.startswith("rpc_") for n in steps)
+    assert "POST /api/sessions/{sid}/kill" in timing.RECENT
+    r = c.post("/api/rank/move", content=b"not json")  # refused: timed all the same
+    assert r.status_code >= 400 and "total" in _steps(r.headers["server-timing"])
+    assert "server-timing" not in c.post("/api/no-such-route").headers  # no route: no press
+
+
+def _beacon(c, **kw):
+    body = {"control": "kill", "page": "/queue", "ok": True, "mark_ms": 12.3, "answer_ms": 340.0, "end_ms": None, **kw}
+    return c.post("/api/timing", json=body)
+
+
+def test_a_press_is_kept_in_memory_and_the_home_and_a_restart_keeps_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c = _client(monkeypatch, tmp_path, [])
+    assert _beacon(c).json() == {"kept": True}
+    assert _beacon(c, control="board_decide", mark_ms=None, ok=False).status_code == 200
+    got = c.get("/api/timing").json()
+    assert got["presses"]["kill"][0] | {"at": ""} == {
+        "at": "", "control": "kill", "page": "/queue", "ok": True, "mark_ms": 12.3, "answer_ms": 340.0, "end_ms": None,
+    }  # fmt: skip
+    assert got["presses"]["board_decide"][0]["ok"] is False and got["presses"]["board_decide"][0]["mark_ms"] is None
+    assert "POST /api/timing" not in got["routes"]  # the figures' own beacon is no press
+    lines = (tmp_path / "home" / timing.FILE).read_text().splitlines()
+    assert [json.loads(ln)["control"] for ln in lines] == ["kill", "board_decide"]
+    # a restart: memory gone, the file read back on the first read
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c2 = _client(monkeypatch, tmp_path, [])
+    again = c2.get("/api/timing").json()["presses"]
+    assert [p["answer_ms"] for p in again["kill"]] == [340.0] and len(again["board_decide"]) == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"page": "/q", "answer_ms": 1},  # no control
+        {"control": "kill everything", "answer_ms": 1},  # no wire name
+        {"control": "kill"},  # no answer
+        {"control": "kill", "answer_ms": -1},
+        {"control": "kill", "answer_ms": "fast"},
+        {"control": "kill", "answer_ms": 1, "mark_ms": float("inf")},
+        ["kill"],
+    ],
+)
+def test_figures_that_do_not_read_are_refused_and_kept_nowhere(tmp_path, monkeypatch, bad):
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    c = _client(monkeypatch, tmp_path, [])
+    r = c.post("/api/timing", content=json.dumps(bad, allow_nan=True), headers={"content-type": "application/json"})
+    assert r.status_code == 422 and timing.PRESSES == {}
+    assert not (tmp_path / "home" / timing.FILE).exists()
+
+
+def test_memory_keeps_twenty_a_control_and_the_file_its_last_lines(tmp_path, monkeypatch):
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    monkeypatch.setattr(timing, "FILE_KEPT", 30)
+    monkeypatch.setattr(timing, "FILE_SLACK", 5)
+    home = tmp_path / "home"
+    for n in range(36):
+        timing.keep_press(home, timing.press_record({"control": "kill", "answer_ms": n}))
+    assert [p["answer_ms"] for p in timing.PRESSES["kill"]] == list(range(16, 36))
+    lines = timing.press_file(home).read_text().splitlines()
+    assert [json.loads(ln)["answer_ms"] for ln in lines] == list(range(6, 36))  # cut back past 35, to its last 30
+    timing.keep_press(home, timing.press_record({"control": "kill", "answer_ms": 36}))
+    assert len(timing.press_file(home).read_text().splitlines()) == 31  # appended, not cut again until past 35
+
+
+def test_the_page_times_each_press_and_sends_it_by_a_beacon():
+    """The page's script (§4.5 *Responsiveness*): a press's clock starts where it is sent — each of the click
+    handler's `pressed` and `qpressed` — and its figures go to `POST /api/timing` once its handler has answered."""
+    from pathlib import Path
+
+    js = (Path(timing.__file__).parent / "static" / "app.js").read_text()
+    assert js.count("AO.pressSent(clock, key);") == 2
+    assert "const pressed = (text) => {\n      AO.pressSent(clock, key);" in js
+    assert "const qpressed = () => {\n      AO.pressSent(clock, key);" in js
+    tail = js[js.index("clock.refused = refusedOn; clock.moving = moving;") :]
+    assert tail.index("AO.pressTimed(clock);") < tail.index("\n  });")  # in the handler's own `finally`
+    assert 'navigator.sendBeacon("/api/timing"' in js and "answer_ms: performance.now() - clock.t0" in js

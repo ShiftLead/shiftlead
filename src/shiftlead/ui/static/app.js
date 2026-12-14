@@ -1871,9 +1871,38 @@
     });
   };
 
+  // §4.5 *Responsiveness*, *How it is known* (TD-3191): each press is timed by the page and its figures sent to the
+  // UI by a beacon — the press to the frame that marks it (`mark_ms`) and to the frame that draws its answer
+  // (`answer_ms`, what the budget counts), by control (its wire name, `AO.pressKey`). The press is the moment it is
+  // sent — the click, or for one that asks first (a prompt, a composer) the ask's answer — so a person's reading
+  // time is no figure; a press that never sends (an ask dismissed) sends no figures.
+  const frame = (f) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(f) : setTimeout(f, 0));
+  AO.pressClock = () => ({ control: "", t0: 0, mark: null, refused: false, moving: false });
+  AO.pressSent = (clock, control) => {
+    if (!clock || clock.control) return;  // the first send is the press's: a re-mark on the answer is no second one
+    clock.control = control; clock.t0 = performance.now();
+    frame(() => { clock.mark = performance.now() - clock.t0; });
+  };
+  AO.pressTimed = (clock) => {
+    if (!clock || !clock.control) return;
+    const send = () => {
+      const fig = { control: clock.control, page: location.pathname, ok: !clock.refused,
+        mark_ms: clock.mark, answer_ms: performance.now() - clock.t0, end_ms: null };
+      // a beacon outlives a page the answer moves away from; a page with none sends nothing
+      try {
+        if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+          navigator.sendBeacon("/api/timing", new Blob([JSON.stringify(fig)], { type: "application/json" }));
+        }
+      } catch (e) { /* the figures fail nothing */ }
+    };
+    // the answer is drawn in the frame after its handler: timed there, unless the answer moves the page away
+    if (clock.moving) send(); else frame(send);
+  };
+
   document.addEventListener("click", async (ev) => {
     const b = ev.target.closest("[data-act], [data-copy]");
     if (!b) return;
+    const clock = AO.pressClock();
     // a control whose press is in flight, or one the template draws marked, sends nothing and asks nothing (TD-1997)
     if (AO.pressMarked(b)) { ev.preventDefault(); return; }
     // a write that rejects or throws (no clipboard outside a secure context) is refused aloud, as copyWith's (TD-1292)
@@ -1936,6 +1965,7 @@
     // the row as the page draws it now: a re-read while the request was out has replaced the captured node
     const fresh = () => (row && row.isConnected ? row : msgOf ? document.querySelector(`.mailrow[data-msg="${CSS.escape(msgOf)}"]`) : null);
     const pressed = (text) => {
+      AO.pressSent(clock, key);
       // a press with no row (§4.5 screen 6 rule 2, TD-1997): the control itself, in the press's frame; a Queue card's
       // ⋯ press keeps `qpressed`'s drawing
       if (!row && !qt) {
@@ -1973,6 +2003,7 @@
     };
     // the ⋯'s press: the target's state cell and its ⋯ off; the card's *ledger · your decision* row for the entry leaves
     const qpressed = () => {
+      AO.pressSent(clock, key);
       const text = lifting ? "lifting the hold…" : `${r4[0]} — writing on the board…`;
       AO.drawQState(qt, text, true);
       AO.inflight[qkey] = { kind: "qrow", text };
@@ -2595,6 +2626,8 @@
       else if (markKey) delete AO.inflight[markKey];
       // a refused press draws its refusal and ends its card's hold: the values that waited are drawn with it
       if (refusedOn && atCard) document.dispatchEvent(new CustomEvent("ao:refused", { detail: { card: atCard } }));
+      clock.refused = refusedOn; clock.moving = moving;
+      AO.pressTimed(clock);
     }
   });
 

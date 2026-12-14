@@ -34,6 +34,9 @@ the person is looking, which would leave what falls due untold for two minutes (
 - Each page is loaded twice, the first printed *cold* and the second judged against §4.5 *Page loads*'
   budget (`BUDGET`, `WIRE_BUDGET`, `DOM_BUDGET`, TD-805): a page over it is told on the last line, naming
   the page and its longest `Server-Timing` step, and fails nothing (TD-881).
+- It reads the home's press timings (`press-timings.jsonl`, the person's own presses, TD-3191): a control whose
+  presses over the last week have a median, press to answer, over `PRESS_BUDGET` is told on the last line, one line
+  a control, and fails nothing. It presses nothing itself.
 - After a page's second load the browser half reads the document's width at each of `WIDTHS` (§4.5 *Widths*, TD-3170),
   with no load of its own: one wider than its window is told on the last line, one line a page, and fails nothing.
 
@@ -67,6 +70,7 @@ import os
 import re
 import shlex
 import socket
+import statistics
 import subprocess
 import sys
 import threading
@@ -108,6 +112,8 @@ DOWN = 3  # `ao`'s exit when the host agent does not answer (§4.7)
 # the HTML on the wire, and DOM ready, in seconds and bytes
 BUDGET = {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/settings": 0.2}
 WIRE_BUDGET = 150 * 1024
+PRESS_BUDGET = 1.0  # §4.5 *Responsiveness*: a press's answer, in seconds, its median over the week told (TD-3191)
+PRESS_WEEK = 7 * 86400.0
 DOM_BUDGET = 1.0
 DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domContentLoadedEventEnd ?? null"
 # §4.5 *Widths* (TD-3170): each shape at a common width and at its narrowest, in px, and the height they are read at
@@ -293,6 +299,40 @@ def over_budget(got: dict[str, Any], dom: float | None = None) -> str | None:
     return f"{got['page']} over budget: {', '.join(over)}" + (
         f" — longest step {longest[0]} {longest[1]:.0f} ms" if longest else ""
     )
+
+
+def press_file() -> Path:
+    """The home's press timings (`shiftlead.ui.timing.FILE`, TD-3191): `$SHIFTLEAD_HOME`'s, else `~/.shiftlead`'s."""
+    return Path(os.environ.get("SHIFTLEAD_HOME") or "~/.shiftlead").expanduser() / "press-timings.jsonl"
+
+
+def slow_presses(path: Path, now: datetime | None = None) -> list[str]:
+    """§4.5 *Responsiveness* (TD-3191): each control whose presses in the press file over the last `PRESS_WEEK`
+    have a median, press to answer, over `PRESS_BUDGET` — a line each for the promote's note, slowest first. A file
+    that is absent or unreadable, or a line that does not read, tells nothing: the figures fail nothing."""
+    now = now or datetime.now(UTC)
+    by: dict[str, list[float]] = {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+            at = datetime.fromisoformat(rec["at"])
+            ms = float(rec["answer_ms"])
+            control = str(rec["control"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        if at.tzinfo is not None and (now - at).total_seconds() <= PRESS_WEEK:
+            by.setdefault(control, []).append(ms)
+    medians = {c: statistics.median(v) for c, v in by.items()}
+    slow = sorted((c for c, m in medians.items() if m > PRESS_BUDGET * 1000), key=lambda c: -medians[c])
+    told = []
+    for c in slow:
+        n = len(by[c])
+        told.append(f"press {c} over budget: median {medians[c] / 1000:.1f} s over {n} press{'' if n == 1 else 'es'}")
+    return told
 
 
 def too_wide(row: dict[str, Any]) -> str | None:
@@ -924,6 +964,7 @@ def smoke(
     units_bound: float = UNITS_BOUND,
     proc: Path = Path("/proc"),
     cpus: int | None = None,
+    press_path: Path | None = None,
 ) -> int:
     """The smoke: prints its log lines, and its verdict as the last line. 0 when everything passed, 1 on a failure,
     `NO_VERDICT` where it cannot judge. `sha` is the promoted commit the running build must be, None to skip that
@@ -1016,6 +1057,10 @@ def smoke(
         over = [o for got in loads[1::2] if (o := over_budget(got, dom_at(got["route"], 1)))]
         loads_out()
         s.told[:0] = over  # a page over its budget is told first, and fails nothing
+        presses = slow_presses(press_path or press_file())
+        for line in presses:
+            print(line, flush=True)
+        s.told[len(over) : len(over)] = presses  # a control whose presses are slow is told after them (TD-3191)
     except Failed as e:
         loads_out()
         print(f"smoke failed: {e}", flush=True)

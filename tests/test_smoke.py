@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import types
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -192,6 +193,7 @@ def _run(tmp_path, port, capsys, **kw):
     kw.setdefault("cpus", 4)
     kw.setdefault("pause", 0.05)
     kw.setdefault("before_file", tmp_path / sm.BEFORE_FILE)
+    kw.setdefault("press_path", tmp_path / "no-presses.jsonl")
     code = sm.smoke(wait_bound=kw.pop("wait_bound", 3.0), **kw)
     lines = capsys.readouterr().out.strip().splitlines()
     return code, lines
@@ -1198,3 +1200,47 @@ def test_the_run_takes_the_reading_before_the_install_and_git_ignores_it(monkeyp
     monkeypatch.setenv("SHIFTLEAD_PROMOTE_FROM", FROM)
     monkeypatch.setenv("SHIFTLEAD_PROMOTE_SHA", SHA)
     assert sm.main(["--before"]) == 0 and got == {"frm": FROM, "sha": SHA}
+
+
+def _presses(path, rows):
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows) + "not json\n")
+    return path
+
+
+def test_slow_presses_are_the_controls_whose_weeks_median_is_over_a_second(tmp_path):
+    """§4.5 *Responsiveness* (TD-3191): the median, press to answer, of each control's presses in the last week."""
+    now = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    day = timedelta(days=1)
+
+    def at(ago):
+        return (now - ago).isoformat(timespec="seconds")
+
+    f = _presses(tmp_path / "p.jsonl", [
+        *({"at": at(day), "control": "board_decide", "answer_ms": ms} for ms in (900, 2400, 2600)),
+        *({"at": at(day), "control": "kill", "answer_ms": ms} for ms in (100, 3000, 200)),
+        {"at": at(8 * day), "control": "kill", "answer_ms": 9000},  # older than the week
+        {"at": at(8 * day), "control": "ledger", "answer_ms": 9000},
+        *({"at": at(2 * day), "control": "ledger_reply", "answer_ms": ms} for ms in (1200, 1500)),
+        {"at": at(day), "control": "mode"},  # no figure: left out
+    ])  # fmt: skip
+    assert sm.slow_presses(f, now) == [
+        "press board_decide over budget: median 2.4 s over 3 presses",
+        "press ledger_reply over budget: median 1.4 s over 2 presses",
+    ]
+    assert sm.slow_presses(tmp_path / "absent.jsonl", now) == []
+
+
+def test_a_control_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, stub, capsys):
+    port, _, _ = stub
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    f = _presses(tmp_path / "p.jsonl", [
+        {"at": now, "control": "kill", "answer_ms": 80},
+        {"at": now, "control": "board_decide", "answer_ms": 1800},
+    ])  # fmt: skip
+    code, lines = _run(tmp_path, port, capsys, press_path=f)
+    assert (
+        code == 0
+        and lines[-1] == f"smoke passed; press board_decide over budget: median 1.8 s over 1 press; {sm.SKIPPED}"
+    )
+    assert "press board_decide over budget: median 1.8 s over 1 press" in lines[:-1]
+    assert sm.press_file().name == "press-timings.jsonl"
