@@ -1968,11 +1968,18 @@ class InboxMixin(OpsMixin):
     async def _applying_start(self, root: str) -> None:
         """A mark set or moved: `repos` pushed with it, and the Queue told by a `queue` event, which serves its reading
         with the running marks laid over it (`rpc_queue`): setting one runs no pass of the Queue (§4.4 *A press is an
-        operation*, TD-3193). A surprise is a log line: the press goes on."""
+        operation*, TD-3193). The mark is laid over the view, so the repo's count moves (§4.4 *It is never behind a
+        press*, TD-3217), and the `queue` reading's count of it with it where the reading was at the count before:
+        it lays the running marks live, so it is whole at the new one. A surprise is a log line: the press goes on."""
         try:
             if root in self._repos:
+                was = self._repos.n.get(root)
+                now = self._repos.bump(root)
+                said = self._queue_counts
+                if said is not None and was is not None and said["n"].get(root) == was:
+                    said["n"][root] = now
                 await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
-            await self._broadcast({"event": "queue"})
+            await self._broadcast({"event": "queue", "counts": self._queue_said()})
         except Exception:  # noqa: BLE001
             log.exception("pushing the press mark of %s failed", root)
 
