@@ -1,0 +1,321 @@
+"""A press is an operation (design §4.4 *A press is an operation*, §4.5 *Responsiveness* rule 2; TD-3193).
+
+On a test's host agent, with the board's write (`board.write_back`) held at a gate the test opens — never a sleep —
+a page's press (a call naming a wait) is answered *running* and its work goes on; `ao`'s (no wait) is answered at the
+end; each move is an `op` event; a failed press of a page's leaves its line, which the UI's rows lay over the row."""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+import time
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from test_board import GATED, _gated, _registered, repo  # noqa: F401 — `repo` is the fixture
+
+from sessionorc import agent_inbox, agent_ops, board
+from sessionorc import queue as queue_mod
+from sessionorc.client import AgentError, LocalClient
+from shiftlead.ui import ops as opsmod
+
+
+class Gate:
+    """`board.write_back` held until `open()`: the slow home a test drives (TD-3199 takes it over)."""
+
+    def __init__(self, monkeypatch, fail: Exception | None = None) -> None:
+        self.started, self.release, self.fail = threading.Event(), threading.Event(), fail
+        real = agent_inbox.board_mod.write_back
+
+        def held(*a: Any, **kw: Any) -> Any:
+            self.started.set()
+            assert self.release.wait(30), "the test never opened the gate"
+            if self.fail is not None:
+                raise self.fail
+            return real(*a, **kw)
+
+        monkeypatch.setattr(agent_inbox.board_mod, "write_back", held)
+
+    async def reached(self) -> None:
+        for _ in range(3000):
+            if self.started.is_set():
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError("the write never reached the gate")
+
+    def open(self) -> None:
+        self.release.set()
+
+
+async def _decide_item(agent, repo) -> dict:  # noqa: F811
+    return next(
+        it for b in agent._repos[str(repo)]["boards"]["boards"] for it in b["items"] if it.get("kind") == "decide"
+    )
+
+
+def _press(repo, key: str, **more: Any) -> dict[str, Any]:  # noqa: F811
+    return {"board": str(repo / board.BOARD), "text": GATED, "action": "decide", "answer": "Go",
+            "answers": ["Go", "Not yet"], "key": key, **more}  # fmt: skip
+
+
+async def _ops_heard(agent) -> list[dict]:
+    heard: list[dict] = []
+    real = agent._broadcast
+
+    async def tap(ev: dict) -> None:
+        if ev.get("event") == "op":
+            heard.append(ev["op"])
+        await real(ev)
+
+    agent._broadcast = tap
+    return heard
+
+
+async def test_a_pages_press_answers_running_and_ends_by_its_event(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """The press answers *running* while the write is held; the row reads its verb (the mark, on the board item and
+    on the Queue as served) until the gate opens; then the operation ends *done* with the call's result, its event
+    sent after the re-read, and the mark is gone."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    heard = await _ops_heard(agent)
+    await agent._queue_pass(datetime.now(UTC))
+    key = (await _decide_item(agent, repo))["key"]
+    gate = Gate(monkeypatch)
+    async with LocalClient() as me:
+        got = await me.call("board_edit", **_press(repo, key, op="op-page-1", wait=0.15, was="sig-1"))
+        assert got == {"op": "op-page-1", "state": "running", "started": agent.started_at}
+        await gate.reached()
+        ops = await me.call("ops", ids=["op-page-1"])
+        (op,) = ops["ops"]
+        assert op["state"] == "running" and op["kind"] == "board_edit" and op["target"] == key
+        assert op["actor"] == "person" and op["was"] == "sig-1" and op["words"] == "decide" and op["answer"] == "Go"
+        assert ops["started"] == agent.started_at
+        # the row reads its verb meanwhile: the mark on the item, laid over the Queue as it is served
+        view = agent._repo_view(str(repo))
+        item = next(it for b in view["boards"]["boards"] for it in b["items"] if it.get("key") == key)
+        assert item["applying"]["act"] == "decide" and item["applying"]["op"] == "op-page-1"
+        served = await me.call("queue")
+        member = next(
+            r for c in served["cards"] for r in [c["top"], *c["rows"]] if r and r.get("qid", "").endswith("#TD-190")
+        )
+        assert member["state"] == "answered — applying"
+        # another read answers while it runs: the home is not held by the press
+        assert (await me.call("ops", failed=True))["ops"] == []
+        gate.open()
+        for _ in range(3000):
+            if any(o["id"] == "op-page-1" and o["state"] != "running" for o in heard):
+                break
+            await asyncio.sleep(0.01)
+        end = [o for o in heard if o["id"] == "op-page-1"][-1]
+        assert end["state"] == "done" and end["result"]["action"] == "decide" and end["result"]["answer"] == "Go"
+        assert agent._applying == {}, "the mark ended with the write, before the operation"
+        assert (await me.call("ops", ids=["op-page-1"]))["ops"][0]["state"] == "done", "kept, for a page that asks"
+    assert [o["state"] for o in heard if o["id"] == "op-page-1"][0] == "running"
+
+
+async def test_ao_naming_no_wait_is_answered_at_the_end(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """`ao board edit` names no wait: the same press, on the same home, is answered when the write has landed."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    key = (await _decide_item(agent, repo))["key"]
+    gate = Gate(monkeypatch)
+    async with LocalClient() as me:
+        call = asyncio.ensure_future(me.call("board_edit", **_press(repo, key)))
+        await gate.reached()
+        await asyncio.sleep(0.3)  # past a page's wait: still not answered
+        assert not call.done()
+        gate.open()
+        got = await call
+    assert got["action"] == "decide" and "op" not in got
+
+
+async def test_a_failed_pages_press_leaves_its_line_until_the_next_press(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """A write made to fail ends the operation *failed*, with the home's words and nothing sent for a refusal; it is
+    kept for every page (`ops` with `failed`) until the target's next operation, which ends it. `ao`'s failure keeps
+    nothing. A refusal the home's memory gives is answered at once and is no operation."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    heard = await _ops_heard(agent)
+    key = (await _decide_item(agent, repo))["key"]
+    gate = Gate(monkeypatch, fail=board.Refused("the line moved on origin"))
+    async with LocalClient() as me:
+        got = await me.call("board_edit", **_press(repo, key, op="op-fail", wait=0.15, was="sig-x"))
+        assert got["state"] == "running"
+        gate.open()
+        for _ in range(3000):
+            if any(o["id"] == "op-fail" and o["state"] == "failed" for o in heard):
+                break
+            await asyncio.sleep(0.01)
+        (op,) = (await me.call("ops", failed=True))["ops"]
+        assert op["id"] == "op-fail" and op["error"] == "the line moved on origin" and op["sent"] is False
+        assert agent._applying == {}
+        # a refusal from memory: at once, no operation, and the failed one stands
+        with pytest.raises(AgentError, match="word for word"):
+            await me.call("board_edit", **_press(repo, key, answer="Maybe", op="op-bad", wait=0.15))
+        assert [o["id"] for o in (await me.call("ops", failed=True))["ops"]] == ["op-fail"]
+        assert not any(o["id"] == "op-bad" for o in heard)
+        # `ao`'s failure: answered its refusal, nothing kept — and, the target's next operation, the line ends
+        gate2 = Gate(monkeypatch, fail=board.Refused("still moved"))
+        gate2.open()
+        with pytest.raises(AgentError, match="still moved"):
+            await me.call("board_edit", **_press(repo, key))
+        assert (await me.call("ops", failed=True))["ops"] == []
+
+
+async def test_an_operation_with_no_call_around_it_ends_with_its_mark(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """A mark taken in-process (no press's call: an orphaned question's answer) is an operation of the home's own
+    making: it opens and ends with its write, and a failure keeps no line."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    heard = await _ops_heard(agent)
+    key = (await _decide_item(agent, repo))["key"]
+    async with agent._applying_mark(str(repo), f"board:{key}", "done"):
+        (op,) = agent._ops_of().values()
+        assert op["state"] == "running" and op["page"] is False
+    assert op["state"] == "done"
+    with pytest.raises(RuntimeError):
+        async with agent._applying_mark(str(repo), f"board:{key}", "done"):
+            raise RuntimeError("boom")
+    assert all(o["state"] != "failed" for o in agent._ops_of().values()), "no page pressed: no line kept"
+    await asyncio.sleep(0.05)  # the events are sent by tasks of their own
+    assert [o["state"] for o in heard] == ["running", "done", "running", "failed"]
+
+
+def test_a_press_takes_its_call_fields_out_of_the_params():
+    """`op`, `wait` and `was` are the call's: taken out before the method sees them; a page's id is kept, `ao`'s is
+    the home's own; a wait is bounded and `was` cut to 64 characters."""
+    p = {"op": "op-1", "wait": 0.15, "was": "x" * 100, "key": "k"}
+    press = agent_ops.Press.take(p, "board_edit", None)
+    assert p == {"key": "k"} and press.id == "op-1" and press.page and len(press.was) == 64 and press.actor == "person"
+    press = agent_ops.Press.take({"op": "op-2"}, "board_edit", "ao-w")
+    assert press.id.startswith("op-") and press.id != "op-2" and not press.page and press.actor == "ao-w"
+    assert agent_ops.Press.take({"wait": 99}, "board_edit", None).wait == agent_ops.WAIT_MAX
+    with pytest.raises(agent_ops.RpcError):
+        agent_ops.Press.take({"wait": "soon"}, "board_edit", None)
+
+
+def _row(**kw: Any) -> dict[str, Any]:
+    return {"row": "board", "key": "abc", "root": "/r", "text": "decide … Answers: Go | Not yet", "kind": "decide",
+            "answers": ["Go", "Not yet"], "decided": None, "default": "", **kw}  # fmt: skip
+
+
+def test_the_rows_lay_a_failed_operation_over_its_row():
+    """The rows build makes each row's signature from its data and lays a failed operation's line over its item's
+    row: its words, nothing sent, the presser; once the row reads otherwise than `was`, *It now reads as above*, with
+    *press again* only where the row still draws an answer; a row that reads as `was` again stops saying it."""
+    row = _row()
+    opsmod.lay([row], [])
+    sig = row["sig"]
+    assert len(sig) <= agent_ops.WAS_MAX and row["op_err"] is None
+    op = {"id": "op-f", "state": "failed", "root": "/r", "target": "board:abc", "words": "decide",
+          "error": "the line moved", "sent": False, "was": sig, "actor": "person",
+          "ended": "2026-12-14T10:00:00+00:00"}  # fmt: skip
+    rows = [_row(), _row(key="other")]
+    opsmod.lay(rows, [op])
+    err = rows[0]["op_err"]
+    assert err["words"] == "not decided: the line moved" and err["changed"] is False and err["actor"] == "person"
+    assert err["line"] == "Not decided: the line moved. Nothing was sent."
+    assert rows[1]["op_err"] is None
+    moved = _row(answers=["Go", "Not yet", "Later"])
+    opsmod.lay([moved], [op])
+    assert moved["op_err"]["line"].endswith("It now reads as above; press again to answer it.")
+    decided = _row(decided={"answer": "Go"})
+    opsmod.lay([decided], [op])
+    assert decided["op_err"]["line"].endswith("It now reads as above.")
+    back = _row()
+    opsmod.lay([back], [op])
+    assert back["op_err"]["changed"] is False, "compared at each build, with no latch"
+
+
+def test_a_ledger_rows_signature_and_its_line():
+    row = {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": ["Go"], "answered": None}
+    op = {"id": "op-l", "state": "failed", "root": "/r", "target": f"ledger:{queue_mod.qid('r', 'TD-60')}",
+          "words": "lift", "error": "no", "sent": True, "was": "", "actor": "person", "ended": "x"}  # fmt: skip
+    opsmod.lay([row], [op])
+    assert row["op_err"]["words"] == "hold not lifted: no" and row["op_err"]["changed"] is False
+    assert row["op_err"]["line"] == "Hold not lifted: no."
+
+
+async def test_a_pages_not_clear_is_witnessed_only_once_its_operation_ends_done(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """A page's **Not clear** names its witness with the press: the home records it once the operation ends done,
+    never when the call is answered *running*, and a write that then fails records nothing (§4.4 *The home keeps a
+    log of what it witnesses*: after the act succeeds)."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    heard = await _ops_heard(agent)
+    seen: list[tuple[str, str]] = []
+
+    async def witnessed(word: str, target: str, dir: Any) -> dict:
+        seen.append((word, target))
+        return {"id": "w-1"}
+
+    monkeypatch.setattr(agent, "_witness_press_of", witnessed)
+    key = (await _decide_item(agent, repo))["key"]
+    wit = {"word": "not-clear", "target": f"decide r:{key} -"}
+
+    async def ended(oid: str) -> dict:
+        for _ in range(3000):
+            if ends := [o for o in heard if o["id"] == oid and o["state"] != "running"]:
+                await asyncio.sleep(0.05)  # the witness runs in a task of its own
+                return ends[-1]
+            await asyncio.sleep(0.01)
+        raise AssertionError(f"{oid} never ended")
+
+    async with LocalClient() as me:
+        gate = Gate(monkeypatch, fail=board.Refused("the line moved on origin"))
+        got = await me.call("board_edit", **_press(repo, key, op="op-nc-1", wait=0.15, witness=wit))
+        assert got["state"] == "running" and seen == [], "answered running: nothing witnessed yet"
+        gate.open()
+        assert (await ended("op-nc-1"))["state"] == "failed"
+        assert seen == [], "a failed act sends nothing"
+        gate.fail = None  # the same gate, held again, the write going through this time
+        gate.started.clear()
+        gate.release.clear()
+        got = await me.call("board_edit", **_press(repo, key, op="op-nc-2", wait=0.15, witness=wit))
+        assert got["state"] == "running" and seen == []
+        gate.open()
+        assert (await ended("op-nc-2"))["state"] == "done"
+        assert seen == [("not-clear", f"decide r:{key} -")]
+    with pytest.raises(agent_ops.RpcError):
+        agent_ops.Press.take({"witness": {"word": "nope", "target": "x"}}, "board_edit", None)
+
+
+def test_an_unchanged_ledger_row_signs_the_same_at_two_builds():
+    """What a build derives from its time — the answer's age, a blocked outcome's `replied_age` — is no part of the
+    signature, so a failed Lift on an unchanged row never says *It now reads as above*."""
+    from datetime import timedelta
+
+    from shiftlead.ui import inbox as inbox_mod
+
+    replied = {"at": "2026-12-14T10:00:05+00:00"}
+    got = {"mid": "m-1", "asker": "ao-w", "kind": "ask", "closed_at": "2026-12-14T10:00:00+00:00",
+           "outcome": {"state": "blocked", "text": "stuck", "replied": replied}}  # fmt: skip
+    t0 = datetime(2026, 12, 14, 10, 0, 40, tzinfo=UTC)
+
+    def row(now: datetime) -> dict[str, Any]:
+        lift = {"root": "/r", "id": "TD-60", "go_builds": []}
+        answered = inbox_mod._held_answered(got, [], {}, now, lift)
+        return {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": [],
+                "answered": answered, "lift_item": "TD-60"}  # fmt: skip
+
+    a, b = row(t0), row(t0 + timedelta(seconds=30))
+    assert a["answered"]["age"] != b["answered"]["age"], "the ages moved between the builds"
+    assert opsmod.sig(a) == opsmod.sig(b)
+    op = {"id": "op-l", "state": "failed", "root": "/r", "target": f"ledger:{queue_mod.qid('r', 'TD-60')}",
+          "words": "lift", "error": "no", "sent": True, "was": opsmod.sig(a), "actor": "person"}  # fmt: skip
+    opsmod.lay([b], [op])
+    assert b["op_err"]["changed"] is False and "now reads" not in b["op_err"]["line"]
+
+
+async def test_a_failed_lifts_line_on_a_build_ends_at_that_builds_next_operation(agent):
+    """A failed operation's `also` targets (a lift's builds) end there at their own next operation, as its target's
+    does; its line on the target stands."""
+    agent._ops_of()["op-lift"] = {"id": "op-lift", "state": "failed", "root": "/r", "target": "ledger:a",
+                                  "also": ["ledger:b", "ledger:c"], "_t": time.monotonic()}  # fmt: skip
+    token = agent_ops.PRESS.set(agent_ops.Press(id="op-next", kind="ledger_decide", actor="person", wait=0.15))
+    try:
+        agent._op_open("/r", "ledger:b", "decide", "Go")
+    finally:
+        agent_ops.PRESS.reset(token)
+    assert agent._ops_of()["op-lift"]["also"] == ["ledger:c"] and agent._ops_of()["op-lift"]["target"] == "ledger:a"

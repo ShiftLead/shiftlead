@@ -2105,16 +2105,25 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {#- every row carries an error line (§4.5a *Inbox row: pending*, TD-340): a refused write, or a press
     that took its row away and was refused, drawn there once the refresh brings the row back. A board row
     carries its line's text once, as `data-text`, and its buttons read it from the row (TD-738) -#}
+{#- a failed press's line the home holds (§4.4 *A press is an operation*, TD-3193): drawn from the rows, for every
+    page and through a load, its words as the rows build wrote them; `data-op` says it is the home's, which the page's
+    own copy gives way to -#}
+{% macro rowerr(e) -%}
+{%- set x = e.op_err %}
+{%- if x %}<div class="st rowerr" role="alert" data-op="{{ x.op }}" data-words="{{ x.words }}" data-sent="{{ '1' if x.sent else '' }}" data-changed="{{ '1' if x.changed else '' }}" data-answers="{{ '1' if x.answers else '' }}" data-actor="{{ x.actor }}">{{ x.line }}</div>
+{%- else %}<div class="st rowerr" role="alert" hidden></div>{% endif %}
+{%- endmacro %}
+
 {% macro row(e, section, origin_first=False) -%}
 {%- if e.row == 'board' %}
-<div class="mailrow boardrow" tabindex="0"{{ paths_attr(e) }} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="board" data-rkind="board" data-section="{{ section }}" data-teams="{{ (e.teams or []) | join(' ') }}"{% if e.director %} data-director{% endif %} data-repo="{{ e.repo_name or '' }}" data-repo-label="{{ e.repo }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %} data-text="{{ e.text }}">
+<div class="mailrow boardrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="board" data-rkind="board" data-section="{{ section }}" data-teams="{{ (e.teams or []) | join(' ') }}"{% if e.director %} data-director{% endif %} data-repo="{{ e.repo_name or '' }}" data-repo-label="{{ e.repo }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %} data-text="{{ e.text }}">
 {% call read_line(e, section) %}{{ board(e, section, origin_first) }}{% endcall %}
-<div class="st rowerr" role="alert" hidden></div>
+{{ rowerr(e) }}
 </div>
 {%- elif e.row == 'ledger' %}
-<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }} data-msg="{{ e.row_id }}" data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.row_id }}" data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {% call read_line(e, section) %}{{ ledger(e, section) }}{% endcall %}
-<div class="st rowerr" role="alert" hidden></div>
+{{ rowerr(e) }}
 </div>
 {%- elif e.row == 'trail' %}
 <div class="mailrow trailrow" tabindex="0" data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="trail" data-rkind="trail" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>

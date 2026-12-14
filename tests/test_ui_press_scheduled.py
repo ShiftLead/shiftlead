@@ -109,7 +109,7 @@ def test_a_scheduled_pages_presses_reload_or_leave_at_their_response():
     assert "AO.focusForgotten(AO.scheduledName || id);" in block
     # the block sits after the request is answered, never before it leaves
     assert src.index("      if (AO.scheduledId && id === AO.scheduledId) {") > src.index(
-        "const res = await act(id, action2 || action, body);"
+        "const res = await act(id, action2 || action, body, opPress);"
     )
 
 
