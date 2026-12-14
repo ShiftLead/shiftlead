@@ -2,22 +2,29 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3253",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-14T23:10:34Z",
+ "entered_at": "2026-12-14T23:14:44Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3f3c1c9e493f7bac08a71b1e9029f77ead569dd1",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T23:10:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6081 at 3f3c1c9e. The direction is sound, but \u00a74.5 \"The Inbox's own time\" and TD-3262 would make the Inbox stale or silent in ways it is not today. A request now derives everything fresh. Checked against the code at this head; no code was run. Blocking (4): 1. State rows go stale. \"A state row is built when its record's delta moves what a row reads (SHAPE_KEYS, LIGHT_KEYS)\": those keys (ui/org.py:43-62) do not cover what state_rows reads (ui/inbox.py, state_rows): pending (text, tool_use_id, deadline), alarms, ready, the restart, cadence and held marks, doing, title, suspended_note. A newer permission on a session that stays needs-you moves none of the keys, so the row keeps the old text and data-call until the minute's build, and Allow/Deny answer a superseded call. An identity alarm is as late. Name the fields a row reads (or build on any change to a row's view), and have TD-3262 test a pending that changes with no state change. The \"about five seconds plus a rebuild\" in \"How fresh\" and in the synopsis is false for these. 2. A press is missed. The team-start row's Start posts to /api/teams/{name}/start (static/app.js, work_start without data-running). That is neither under /api/sessions/{sid}/ nor in rows.PRESS_PATHS. The script re-reads at once, gets the kept rows, and draws the row back until the 5 s gather and a build. Add it, and check any other route a state or home row posts to. 3. A down host agent is no longer seen. api_person_inbox answers agent_down, needs: null and why only because person_inbox / person_states raise 503. With both read from memory, the full poll makes no RPC at all (the usage chip is the page's alone), and the page's chip_usage swallows errors. The kept rows are then drawn as current, with no banner, and counts_of over them never yields the null shape. \u00a74.4 says the kept rows stand \"under the note ... as now\", but neither \u00a74.5 nor TD-3262 says how a request or the counts keeper learns the agent is down. Say it (for example from the keeper's failed build) and test it with the rows kept: tests/conftest.py sets rows.KEEP = False by default, so \"the Inbox's tests pass unchanged\" cannot catch this. 4. Looking loses its at-once read. Today a page becoming the first visible one stirs a recount, which reads the person inbox with watching (CountsKeeper.visible: \"so the home hears Looking without waiting for the minute\"). After TD-3262 the recount counts kept sections and reads nothing, and only a build reads with watching, so the home may not hear for up to 60 s and can send a Telegram note for a row on screen. \u00a74.10 \"When: once, after a minute\" still says the read is made \"at each recount\" and the PR does not touch it. Keep the read on visible, or ask a build then, and update \u00a74.10. Not blocking (3): 5. \"A permission answered here still leaves at once\": the re-read waits 2 s at most for a new build, and the same paragraph gives the rows' build as 1.4 to 4 s, with TD-3262 adding the state rows and sections to it. Past 2 s the answered row is drawn back. TD-3217's per-repo build may cure this; say what build time the claim needs, or make it a Done-when figure. 6. \"A poll with watching=1 from a page with no stream makes that one read itself\": the server cannot tell whether the polling page has a stream (the query is only counts, since, watching), and the Inbox page polls the full read every 20 s with its stream up. Say \"every poll with watching=1\", or name the client parameter and put app.js in TD-3262's Location. 7. The synopsis leaves out that the home's rows (promote, CI, space, memory, processes left, room, killed, stuck) are now rebuilt only on the minute or a repos/inbox event, where every load and poll reads them fresh today. \u00a74.5 says so, and it is a choice the person would weigh.",
+   "by": "ao-shiftlead-first-read-td-3253",
+   "to": "design",
+   "head": "3f3c1c9e493f7bac08a71b1e9029f77ead569dd1",
+   "findings": {
+    "all": 7,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T23:11:48Z",
+    "ended": "2026-12-14T23:14:44Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1914987,
+      "cache_write": 184042,
+      "input": 28,
+      "output": 16465,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2839
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T23:14:44Z"
   }
  ],
  "intent": null,
