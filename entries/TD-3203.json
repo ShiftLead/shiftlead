@@ -2,22 +2,29 @@
  "id": "TD-3203",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3203",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3203",
  "pr": 6044,
- "entered_at": "2026-12-14T14:36:20Z",
+ "entered_at": "2026-12-14T14:40:42Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b793f2ae328e5c980257ef03ed24e923b86ce32e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
    },
    "at": "2026-12-14T14:36:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b793f2ae. The fix does what TD-3203 asks: both copies of the command write under $T and copy to the home's path, and a failed tool's output is kept and named. tests/test_audit_coverage.py and tests/test_repo_flow.py: 74 passed here. Two non-blocking findings, each reproduced. (1) docs/design/4.9c-flows.md says a command that fails OR outlasts its timeout ends with a reason quoting stderr's last line, but run_tool's timeout reason quotes none ('p outlasted its timeout of 0 minutes; its output is in ...' with 'boom' on stderr): quote it, or limit the sentence to failures. (2) src/shiftlead/stage_audit_measure.py _tail: when a cut stream has no newline before its end in the last 256 KB, partition() drops the whole tail, so the file keeps only '[... the first N bytes are not kept]' and the failure reason quotes that note as stderr's last line; keep the cut data when no line start is found.",
+   "by": "ao-shiftlead-review-td-3203",
+   "to": "protected-read",
+   "head": "b793f2ae328e5c980257ef03ed24e923b86ce32e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3203",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T14:37:14Z",
+    "ended": "2026-12-14T14:40:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 375991,
+      "cache_write": 65270,
+      "input": 12,
+      "output": 5886,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3952
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "3c3fde5c226bb95dd8cc8fc896940cff5728c8b09c0d3decc5d3f2229724c550"
+   },
+   "at": "2026-12-14T14:40:42Z"
   }
  ],
  "intent": null,
