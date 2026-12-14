@@ -996,6 +996,22 @@ def test_the_skill_asks_for_no_loop_on_ao_status():
     assert "read `ao status --json` once on a later turn, never in a loop" in flat
 
 
+def test_the_skill_gives_a_send_to_an_unreachable_record_the_exit_code_it_has(monkeypatch, capsys):
+    """TD-2897 (design §4.4a): the home refuses an act on a record whose host's link is down, and `ao` exits 1 on
+    a refusal. The skill said exit 3, which is the local host agent not answering: *run it again*."""
+
+    def refused(method, **params):
+        raise cli.AgentError("runs on laptop: unreachable since t — the lid closed; refused, not queued")
+
+    monkeypatch.setattr(cli, "call_sync", refused)
+    assert cli.main(["send", "ao-x-w@laptop", "hi"]) == 1
+    assert "refused, not queued" in capsys.readouterr().err
+    skill = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "skill.md").read_text()
+    flat = " ".join(skill.split())
+    assert "`unreachable` (its machine's link is down: refused, not queued, exit 1)" in flat
+    assert not re.search(r"unreachable`[^.|]*exit 3", flat)
+
+
 def test_the_grinder_preset_says_a_board_line_is_named_with_its_due_date():
     """TD-220 slice 5 (design §4.5 screen 6 *The board's horizon*): the Inbox draws a line not yet due
     only as far as the person's mode reaches, so a worker that names one says when it is due."""

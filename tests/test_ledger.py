@@ -241,6 +241,15 @@ def test_the_template_offers_the_declared_owner_and_kind_words(declared):
         assert {w.strip() for w in line[1].split("|")} == words, f"{name}: the template and the Fields: line differ"
 
 
+def test_the_template_carries_the_type_line_after_priority():
+    """TD-2881: the template has cadence §2.11's `Type`, right after Priority, with the pinned script's words."""
+    template = re.search(r"<!-- Entry template:(.*?)-->", TEXTS[OPEN], re.S)
+    assert template, "the preamble carries an entry template in a comment"
+    line = re.search(r"^\*\*Priority:\*\* [^\n]+\n\*\*Type:\*\* (.+)$", template[1], re.M)
+    assert line, "the template has a Type line right after Priority"
+    assert {w.strip() for w in line[1].split("|")} == set(_script().TYPES)
+
+
 def test_every_open_entry_carries_the_header_in_order_with_known_values(declared):
     """TD-118: `Owner` and `Kind` after `Added`, so an out-of-work search filters on them.
 

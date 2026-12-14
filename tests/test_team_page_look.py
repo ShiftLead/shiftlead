@@ -29,7 +29,7 @@ def _rule(sel: str, css: str = CSS) -> str:
 
 
 def _phone(css: str) -> str:
-    return css.split("@media (max-width: 720px) {")[1].split("\n}\n")[0]
+    return "\n".join(b.split("\n}\n")[0] for b in css.split("@media (max-width: 720px) {")[1:])
 
 
 @pytest.fixture

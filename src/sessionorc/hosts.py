@@ -1,14 +1,19 @@
-"""`~/.shiftlead/hosts.yml` — the hosts shiftlead knows about (design §5). Phase 1 reads only the
-`local` entry, on the machine the UI and the host agent share; the ssh transport entries arrive
-with phase 2 (TD-004). Both processes read it: the UI for the name and VS Code links, the host
-agent for run-log retention.
+"""`~/.shiftlead/hosts.yml` — the hosts shiftlead knows about (design §5). Every host has its own.
+It is read for the `local:` entry, this host itself, and for three top-level keys, `home:`, `nodes:` and `link:`,
+which join hosts into one org (below). The UI, `ao` and the host agent all read it through this module.
+
+Every key of `local:`, each with its default (the value shown, unless the comment names another):
 
 ```yaml
 local:
-  name: kmaster            # what the UI shows
-  vscode_host: kmaster     # the ssh alias VS Code Remote-SSH resolves (your ~/.ssh/config)
+  name: kmaster            # what the UI shows; unset: the machine's short hostname
+  vscode_host: kmaster     # the ssh alias VS Code Remote-SSH resolves (your ~/.ssh/config); unset: `name`
   local: false             # true → vscode://file/… links (the UI runs on the machine you sit at)
   volatile: false          # true → a laptop: an unreachable agent is expected (asleep), not an alert
+  identity: observe        # off | observe | enforce: whether the host agent checks who is calling it, and whether it
+                           # refuses a call that fails the check; any other value is observe (§4.8a)
+  person: true             # false → a node that carries agents only: no call on it is taken as the person's; any
+                           # value that is no true or false is false (§4.4a *A node that carries no person*)
   repos_registry: ~/my-repos.txt   # one main-checkout path per line, `#` comments, in place of both rosters;
                                    # unset: `repos.txt` under the home, then agent-cadence's
                                    # ~/.config/agent-cadence/repos.txt imported on the default home (§5)
@@ -24,8 +29,8 @@ local:
 ```
 
 A top-level **`home: <host name>`** (design §4.4a, TD-057 step 2) makes this host agent a *node* of
-that home; without it, or naming this host itself, the agent is the home — phase 1 exactly. The
-link between them (step 3a) reads two more top-level keys:
+that home; without it, or naming this host itself, the agent is the home. The link between them
+(step 3a) reads the other two top-level keys:
 
 ```yaml
 # on the home: who may dial in. A list of names, or a mapping when a node has flags.
@@ -266,6 +271,12 @@ def _flag(v: object) -> bool:
     return v is True
 
 
+def _identity(v: object) -> str:
+    """`identity:` as `sessionorc.identity.mode_of` reads it, here and in a `nodes:` entry (§4.8a): YAML reads an
+    unquoted `off` as False, so False is the word `off`; absent or empty is '' (the default)."""
+    return "off" if v is False else str(v or "").strip().lower()
+
+
 def _days(v: object, default: int = DEFAULT_RUNS_KEEP_DAYS) -> int:
     """`runs_keep_days` and the disk sweep's bounds (§4.6, TD-1945): a non-negative int, else the default (a
     string, a float, a negative)."""
@@ -319,6 +330,6 @@ def local_host() -> Host:
         scratch_keep_hours=_days(data.get("scratch_keep_hours"), DEFAULT_SCRATCH_KEEP_HOURS),
         worktree_keep_days=_days(data.get("worktree_keep_days"), DEFAULT_WORKTREE_KEEP_DAYS),
         cache_keep_days=_days(data.get("cache_keep_days"), DEFAULT_CACHE_KEEP_DAYS),
-        identity=str(data.get("identity") or ""),
+        identity=_identity(data.get("identity")),
         person=person_flag(data.get("person"), "local"),
     )

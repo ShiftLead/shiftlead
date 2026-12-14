@@ -1,0 +1,15 @@
+{#- the cure after a *cannot run* (design §4.9d *A team that cannot run says why*; §4.5a *Team page, Built-in seats page: cannot run*, TD-2770), from `shiftlead.cure`. `add` is the band's **Add a login** (`#teamadd`, `#badd`), where Add is a press, or the page whose list it is, where it is a link. `AO.cures` sends the presses -#}
+{% macro tools_link(one, node, words) %}<a href="/tools#{{ ('login-' ~ (node ~ '.' if node else '') ~ one.login) | urlencode }}">{{ words }}</a>{% endmacro %}
+{% macro press(act, one, node, words) %}<button class="btn sm link" type="button" data-cure="{{ act }}" data-cure-login="{{ one.login }}"{% if node %} data-cure-host="{{ node }}"{% endif %}{% if act == 'pin' %} data-cure-version="{{ one.version or '' }}" title="{{ help_title('clear-pin') }}"{% endif %}>{{ words }}</button>{% endmacro %}
+{% macro named(one, node) %}<span class="mono" title="{{ one.login }}">{{ one.shown }}</span>{% endmacro %}
+{% macro cure(c, add) %}{% if c %}<span class="cure"> —{% if c.said %} {{ c.said }}{% if c.to_tools %} · <a href="/tools">Tools</a>{% endif %}{% endif %}
+{%- for x in c.logins %}{% if not loop.first %};{% endif %}
+  {%- if x.kind == "pin" %} {{ named(x) }} is pinned to {{ x.pin }} · {{ press("pin", x, c.node, "Clear pin") }}
+  {%- elif x.kind == "sign_in" %} {{ named(x) }} is not signed in{% if x.pin %} and pinned to {{ x.pin }}{% endif %}: {% if c.node %}sign in inside <span class="mono">{{ c.node }}</span>: <span class="mono">ao login shell {{ x.login.partition(":")[2] }}</span>{% else %}{{ press("shell", x, none, "Sign in") }}{% endif %}{% if x.pin %}, and {{ press("pin", x, c.node, "Clear pin") }}{% endif %}
+  {%- elif x.kind == "name_account" %} {{ named(x) }} is signed in{% if x.pin %} and pinned to {{ x.pin }}{% endif %}: {{ tools_link(x, c.node, "Name its account") }}{% if x.pin %}, and {{ press("pin", x, c.node, "Clear pin") }}{% endif %}
+  {%- elif x.kind == "no_tool" and c.node %} <span class="mono">{{ x.tool }}</span> is not installed on <span class="mono">{{ c.node }}</span>: <span class="mono">ao tools install {{ x.tool }}</span> in its shell, then {{ press("check", x, c.node, "Check again") }}
+  {%- elif x.kind == "no_tool" %} <span class="mono">{{ x.tool }}</span> is not installed here: <a href="/tools#tool-{{ x.tool | urlencode }}">Install</a>
+  {%- elif x.kind == "absent" %} {{ named(x) }} is not on <span class="mono">{{ c.node }}</span>: <a href="/tools#node-{{ c.node | urlencode }}">add it there on Tools</a>
+  {%- endif %}{% endfor %}
+{%- if c.add %} <a href="{{ add }}">add a login</a>{% if c.add == "model" %} whose account offers {{ c.model }} · <a href="/tools">Tools</a>{% endif %}{% endif %}
+{%- for x in c.others %} · or add {{ named(x) }}, which offers {{ c.model }}{% if x.why %} ({{ x.why }}){% endif %} · {% if add.startswith("#") %}{{ press("add", x, none, "Add") }}{% else %}<a href="{{ add }}">Add</a>{% endif %}{% endfor %}</span>{% endif %}{% endmacro %}

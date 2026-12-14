@@ -244,7 +244,7 @@ def test_a_sets_tab_carries_its_standing_node_marks_and_the_page_draws_them(monk
     page = setmod.builtins_page({**view, "tools": {"tools": []}})
     tabs = {x["name"]: x["dot"] for x in page["tabs"]}
     assert tabs["default"] == words and not tabs["cheap"]
-    assert next(s for s in page["seats"] if s["key"] == "sweeper")["on_nodes"] == [words]
+    assert next(s for s in page["seats"] if s["key"] == "sweeper")["node_cannot_run"] == {"n": words}
     director = team_show.builtins_view(name="cheap", doc=doc, rows=rows, roots=[], director=True, set_marks=set_marks)
     assert next(s for s in director["seats"] if s["key"] == "prompts")["node_cannot_run"] == {}, "the director's"
 
@@ -254,7 +254,7 @@ def test_a_sets_tab_carries_its_standing_node_marks_and_the_page_draws_them(monk
     monkeypatch.setattr(app_mod, "agent_call", call)
     with TestClient(app_mod.create_app()) as c:
         text = c.get("/builtins/default").text
-    assert f'<span class="note bnode">{words}</span>' in text
+    assert f'<span class="note bnode">{words}<span class="cure">' in text
     assert f'aria-label="cannot run" title="{words}"' in text
 
 

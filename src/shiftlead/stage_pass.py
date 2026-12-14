@@ -581,6 +581,7 @@ def repo_facts(
     named: Callable[[str], Mapping[str, Any] | None] | None = None,
     limits: stage_size.Limits | None = None,
     gates: bool = True,
+    jobs: Collection[int] = (),
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -589,7 +590,7 @@ def repo_facts(
     line on open pull requests is offered no new entry (`holds_new`); its entries already in a stage carry on. None:
     the pull requests could not be read, so no entry of the team can be told from one whose work is in flight.
     `limits` are the team's numbers, from which each offer's room is counted; without them `within_size` is taken as
-    given."""
+    given. `jobs` are the pull requests the repo's open job records name (`stage_job.named_prs`)."""
     wanted = sorted(
         {
             r["pr"]
@@ -614,6 +615,7 @@ def repo_facts(
         teams=teams_on(read),
         rows=rows,
         held=held_read(rows, sessions, checkouts, local=local),
+        jobs=jobs,
         branches=branches,
         protected=protected,
         sessions=seen.sessions,
@@ -628,6 +630,12 @@ def repo_facts(
         limits=limits,
         gates=gates,
     )
+
+
+# a team's flow as `repo_pass`'s `flows` holds it where git could not read what its repo sets of it: neither passing nor
+# failing, so the team runs its copy and nobody is told (§4.9c *Settings git could not read are neither none nor wrong*,
+# TD-3160). Any other flow with no text is one that fails, which the person is told of
+UNREAD: tuple[str | None, tuple[str, ...]] = (None, ("its repo's settings of it could not be read",))
 
 
 @dataclass
@@ -761,10 +769,12 @@ def repo_pass(
     carry: Carry | None = None,
 ) -> RepoPass:
     """One pass over a repo's teams. `flows` holds each team's flow as read now (None: unreadable) and its check's
-    problems; `facts` makes a team's `RepoFacts` from the flow it runs and the records (`repo_facts`, its reads bound);
+    problems, or `UNREAD`; `facts` makes a team's `RepoFacts` from the flow it runs and the records (`repo_facts`, its
+    reads bound);
     `reach` gives a team its `Reach` from the flow it runs, the last good copy while its flow fails. A team's flow copy
     is read before its pass, so the flow its records were written under is known before the copy is replaced. The
-    person is told of a failing flow once, until it passes again, and the closed records are swept once for the repo,
+    person is told of a failing flow once, until it passes again, a pass that could not read it in between changing
+    nothing of that, and the closed records are swept once for the repo,
     after its teams.
 
     The pass is two sweeps (§4.9 *The order a short room is shared in*, TD-2512): every team's open records (`which`
@@ -846,7 +856,14 @@ def _repo_team(
         return None
     flow = team_flow(current, problems, kept)
     failing = flow.problems if flow is not None else tuple(problems) or ("the flow could not be read",)
-    if failing:
+    if (current, tuple(problems)) == UNREAD:  # what was told stands as it was
+        log.warning(
+            "team %s's flow: %s this pass, so it %s",
+            team,
+            UNREAD[1][0],
+            "runs its copy" if flow is not None else "waits for the next, having no copy",
+        )
+    elif failing:
         if state.told.get(team) != failing:
             tell[team] = state.told[team] = failing
     else:

@@ -122,11 +122,12 @@ class DirectorMixin:
         delegation*, TD-1936): the director seat's alone, under `merge`. The host agent reads the PR from the forge
         now, *head moved* first against `head` and the rest at that head, never from the reading, and refuses, naming
         why: *not the director*, *director.work is off*, *merge not delegated*, *not a GitHub repo*, *no checkout on
-        this host*, *no agent-cadence pin*, *head moved: <sha>*, *a fork's PR*, *the director's own PR*, *not waiting
-        on your merge*, *held by <session>*, *not ready*, *outside merge paths: <file>*, *gate: FAIL <row>*. Then, one
-        merge at a time in the repo, in its own detached tree under `merges/<repo>/` moved to the PR's base, cadence
-        step 5: the gate, the squash message signed by the seat's name and the merge at `head`. On success the act
-        record, a `note --shows act` from the seat to the person (§4.9b *How the person sees the acts*)."""
+        this host*, *no agent-cadence pin*, *head moved: <sha>*, *a fork's PR*, *another login's PR*,
+        *the home's login is unread*, *the director's own PR*, *not waiting on your merge*, *held by <session>*,
+        *not ready*, *outside merge paths: <file>*, *gate: FAIL <row>*. Then, one merge at a time in the
+        repo, in its own detached tree under `merges/<repo>/` moved to the PR's base, cadence step 5: the gate, the
+        squash message signed by the seat's name and the merge at `head`. On success the act record, a `note
+        --shows act` from the seat to the person (§4.9b *How the person sees the acts*)."""
         me = self._graph().get(str(caller)) if caller is not None else None  # type: ignore[attr-defined]
         if me is None or not director_work.director_seat(me):
             raise RpcError(director_merge.NOT_DIRECTOR)
@@ -159,6 +160,11 @@ class DirectorMixin:
             raise RpcError(director_merge.HEAD_MOVED.format(head=got["head"]))
         if got["fork"]:
             raise RpcError(director_merge.FORK)
+        whose = await asyncio.to_thread(self._outside, root, {**got, "number": n})  # type: ignore[attr-defined]
+        if whose == reports.LOGIN_UNREAD:  # waited on, never a merge on a guess (§4.4, TD-3150)
+            raise RpcError(f"{reports.LOGIN_UNREAD}: try again (design §4.4)")
+        if whose:
+            raise RpcError(f"{director_merge.ANOTHERS}: {whose}")
         refused = self._merge_refusal(me, r, n, got)
         if refused:
             raise RpcError(refused)

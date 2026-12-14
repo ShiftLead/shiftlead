@@ -14,6 +14,7 @@
     <div class="fhead"><span class="kind">Technical debt{% if led.n is not none %} ({{ led.n }} open){% endif %}</span>{% if led.lanes %}<span class="tipmark" tabindex="0" role="img" aria-label="{{ led.lanes.text }}" title="{{ led.lanes.text }}">i</span>{% endif %}
       <button class="btn sm ghost" type="button" data-addentry="{{ r.name }}" title="write what you have; a session drafts the entry (design §4.9)">Add entry…</button><span class="grow"></span>
       <span class="seg" data-pick="led">{% for w in ('open', 'day', 'week', 'month') %}<button type="button" data-v="{{ w }}"{% if w != 'open' and not led.windows %} disabled title="the ledger's history could not be read{% if led.history_error %}: {{ led.history_error }}{% endif %}"{% endif %}>{{ w }}</button>{% endfor %}</span></div>
+    {% if not led.windows %}<div class="offwhy">day, week and month: the ledger's history could not be read{% if led.history_error %}: {{ led.history_error }}{% endif %}</div>{% endif %}
     {% if led.n is none %}
     <div class="meta dim" title="{{ led.error or 'not read yet' }}">could not look</div>
     {% else %}

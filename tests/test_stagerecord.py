@@ -439,11 +439,12 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
         "stage_merge.py",
         "stage_pass.py",
         "stage_tick.py",
+        "switchover.py",
         "team_show.py",
     ]  # stage_job takes only the job key's pattern, stage_job_make, stage_job_end and stage_job_merge write a job's
     # record, stage_job_pass and stage_job_tick read the seats' records, stage_audit_pass reads and writes an audit's
     # run record, stage_audit_measure writes a measure's states (TD-3040), stage_audit_end writes a run's end, and
-    # team_show and job_prs only read
+    # team_show, job_prs and switchover (an open job's pull requests, TD-3150) only read
 
 
 def test_the_home_archives_an_entry_in_one_pull_request_and_a_second_call_writes_nothing(repo):

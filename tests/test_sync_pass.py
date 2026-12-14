@@ -282,6 +282,18 @@ async def test_another_login_is_refused_at_once_with_no_comment_and_the_order_sa
 
 
 @pytest.mark.integration
+async def test_another_logins_sync_stamped_by_the_reading_is_no_order_and_a_handed_one_is_the_teams(agent, gh):
+    """TD-3150, design §6 *Sync*: the decline reads no hand-over, so a handed sync is refused by the pass too and is
+    then an order; not handed over it is no order at all."""
+    _reading(agent, _pr(author="mallory", outside="author mallory is not the home's"))
+    await agent._sync_pass()
+    assert agent._repos[ROOT]["sync"]["1097"]["verdict"] == "refused" and await _orders(agent) == []
+    _reading(agent, _pr(author="mallory", handed=True))
+    await agent._sync_pass()
+    assert agent._repos[ROOT]["sync"]["1097"]["verdict"] == "refused" and len(await _orders(agent)) == 1
+
+
+@pytest.mark.integration
 async def test_a_repo_with_no_gate_is_unserved_its_sync_pr_not_read_and_nothing_written(agent, gh):
     """§6 *Sync*, TD-1011: an unserved repo's PR is the person's — not read, nothing written, off or on."""
     gh["gated"] = None
@@ -378,7 +390,8 @@ async def test_a_pass_that_covers_the_repo_holds_a_green_pr_back_and_one_that_ca
     assert agent._repos[ROOT]["sync"]["1097"]["tries"] == 1
     assert await _orders(agent) == [], "green and unjudged under a pass that covers it: the home's"
     agent._sync_ran.clear()
-    gh["login"], agent._sync_login = None, None
+    gh["login"] = None
+    agent._logins.clear()
     await agent._sync_pass()
     assert ROOT not in agent._sync_ran and len(await _orders(agent)) == 1, "no login: no cover, the team's"
 

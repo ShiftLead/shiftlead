@@ -636,7 +636,6 @@ def builtins_page(show: Mapping[str, Any]) -> dict[str, Any]:
                 **s,
                 "options": list(dict.fromkeys([*listed, *([s["model"]] if s.get("model") else [])])),
                 "on_login": words,
-                "on_nodes": list((s.get("node_cannot_run") or {}).values()),  # each node it cannot run the seat on
             }
         )
     name = str(show.get("set"))
@@ -700,6 +699,7 @@ def switched_team(show: Mapping[str, Any], tools: Mapping[str, Any] | None) -> d
         "word": _switched_word(show.get("head") or {}),
         "running": (show.get("head") or {}).get("word") == "running",
         "cannot_run": show.get("cannot_run"),
+        "cure": show.get("cure"),
         "no_precheck": show.get("no_precheck"),
         # the home reads the team's repo as unserved: the head's line, and Start drawn disabled (§4.9d, TD-2936)
         "unserved": "; ".join(str(x) for x in show.get("unserved") or ()),
@@ -707,6 +707,7 @@ def switched_team(show: Mapping[str, Any], tools: Mapping[str, Any] | None) -> d
         "unread": show.get("unread"),
         "builtins": show.get("builtins"),
         "builtins_cannot_run": show.get("builtins_cannot_run") or [],
+        "builtins_cures": show.get("builtins_cures") or {},
         "builtins_note": show.get("builtins_note"),
         "flow": flow.get("name"),
         "flow_read": bool(flow.get("read")),

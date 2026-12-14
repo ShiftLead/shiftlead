@@ -964,6 +964,16 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "clear-pin",
+        "Clear pin",
+        "Team page, Built-in seats page: cannot run",
+        (
+            "Takes the pin off this login, so it offers every model its account does. A pin keeps a login to one "
+            "model, and here it is why nothing in the list can run the model named. Refused if the login was changed "
+            "since the page read it; the line goes once the login is read again."
+        ),
+    ),
+    Help(
         "tools-install",
         "Install",
         "Tools page: Not ready to run here",
@@ -1072,8 +1082,9 @@ HELP: tuple[Help, ...] = (
         "Copy",
         "Flows page",
         (
-            "Makes a flow of your own from the one shown, which is how a built-in is changed. Nothing is written "
-            "until you press Save."
+            "Makes a flow of your own from the one shown, which is how a built-in's stages are changed. A repo can "
+            "set what a built-in's audits read, fix and measure in its .shiftlead.yml, with no copy. Nothing is "
+            "written until you press Save."
         ),
     ),
     Help(
@@ -1257,6 +1268,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "tools",
         "Tools",
         (
+            "clear-pin",
             "tools-check",
             "tools-install",
             "tools-label",

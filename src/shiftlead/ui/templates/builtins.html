@@ -10,6 +10,7 @@
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
   {% if b %}
   <div class="row wrap teamtabs">{% for x in b.tabs %}<a class="teamtab{% if x.name == b.set %} on{% endif %}" href="/builtins/{{ x.name | urlencode }}"{% if x.name == b.set %} aria-current="page"{% endif %}>{% if x.dot %}<span class="teamdot" role="img" aria-label="cannot run" title="{{ x.dot }}">!</span>{% endif %}{{ x.name }}</a>{% endfor %}<span class="grow"></span><span class="tabnew">{% if b.cut_over %}<button class="btn sm ghost" type="button" id="bnewopen">+ New set</button>{% else %}<button class="btn sm ghost" type="button" disabled title="after the switch-over">+ New set</button>{% endif %}</span></div>
+  {% if not b.cut_over %}<div class="offwhy">+ New set: after the switch-over</div>{% endif %}
   {% if b.cut_over %}<form class="card pad setcard" id="bnew" hidden>
     <div class="h2">New set</div>
     <label class="setrow"><span class="setlabel">Name</span><input class="input setin" name="name" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" autocomplete="off" spellcheck="false"><span class="note">fixed once made</span></label>
@@ -25,9 +26,10 @@
   <section class="isec"><div class="h2">The seats</div>
     <div class="note">Five seats stand outside every flow. A set gives each one a model, and every team of a repo that uses the set is served by it.</div>
     {#- a seat is a row, *name | model pick on login | what it does* (§4.5 screen 16 *A team and the built-in seats*) -#}
+    {%- from "cure.html" import cure with context %}
     <div class="card bseats">{% for s in b.seats %}<div class="bseat">
       <b>{{ s.name }}</b>
-      {% if s.director %}<span class="note">the director answers these</span>{% else %}<span class="bpick"><select class="input setin" data-seat="{{ s.key }}" aria-label="{{ s.name }} model">{% for m in s.options %}<option value="{{ m }}"{% if m == s.model %} selected{% endif %}>{{ m }}</option>{% endfor %}</select> <span class="note">{{ s.on_login }}</span>{% for w in s.on_nodes %}<span class="note bnode">{{ w }}</span>{% endfor %}</span>{% endif %}
+      {% if s.director %}<span class="note">the director answers these</span>{% else %}<span class="bpick"><select class="input setin" data-seat="{{ s.key }}" aria-label="{{ s.name }} model">{% for m in s.options %}<option value="{{ m }}"{% if m == s.model %} selected{% endif %}>{{ m }}</option>{% endfor %}</select> <span class="note">{{ s.on_login }}{{ cure(s.cure, "#badd") }}</span>{% for node, w in (s.node_cannot_run or {}).items() %}<span class="note bnode">{{ w }}{{ cure((s.node_cures or {}).get(node), "#badd") }}</span>{% endfor %}</span>{% endif %}
       <span class="note">{{ s.does }} · acts for {{ s.for }}</span>
     </div>{% endfor %}</div>
     {% for n in b.node_notes %}<div class="note bnodenote">{{ n }}</div>{% endfor %}

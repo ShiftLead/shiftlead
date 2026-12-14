@@ -10,6 +10,7 @@
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable</div>
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
   <div class="row wrap teamtabs">{% for x in tabs %}<a class="teamtab{% if x == team %} on{% endif %}" href="/teams/{{ x | urlencode }}"{% if x == team %} aria-current="page"{% endif %}>{% if dots and dots.get(x) %}<span class="teamdot" role="img" aria-label="cannot run" title="{{ dots[x] }}">!</span>{% endif %}{{ x }}</a>{% endfor %}<span class="grow"></span><span class="tabnew">{% if new_team %}<button class="btn sm ghost" type="button" id="teamnewopen">+ New team</button>{% else %}<button class="btn sm ghost" type="button" disabled title="after the switch-over">+ New team</button>{% endif %}</span></div>
+  {% if not new_team %}<div class="offwhy">+ New team: after the switch-over</div>{% endif %}
   {% if new_team %}<form class="card pad setcard" id="teamnew" hidden data-hosts="{{ new_team.hosts | tojson | forceescape }}" data-teams="{{ new_team.teams | tojson | forceescape }}" data-declared="{{ new_team.declared | tojson | forceescape }}" data-unserved="{{ new_team.unserved | tojson | forceescape }}">
     <div class="h2">New team</div>
     <label class="setrow"><span class="setlabel">Name</span><input class="input setin" name="name" required maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" autocomplete="off" spellcheck="false"><span class="note">fixed once made</span></label>
@@ -52,6 +53,8 @@
           </span></label>
         </span>
         <span class="note setstarts">{{ sc.starts }}</span>
+        {% set metered = sc.options | selectattr('disabled') | list %}{% if metered %}<span class="offwhy">not offered: {% for o in metered %}{{ o.shown or o.name }}{{ ', ' if not loop.last }}{% endfor %} — {{ metered[0].title }}</span>
+        {% elif not sc.can and sc.why != sc.starts %}<span class="offwhy">{{ sc.why }}</span>{% endif %}
       </div>{% endif %}
       <div class="setrow"><span class="setlabel">Stops</span>
         <span class="setpicks"><select class="input setin" name="stops" data-was="{{ 'at' if t.until else 'never' }}"><option value="never"{% if not t.until %} selected{% endif %}>never</option><option value="at"{% if t.until %} selected{% endif %}>at</option></select>

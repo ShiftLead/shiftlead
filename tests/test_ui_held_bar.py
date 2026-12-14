@@ -27,7 +27,7 @@ const cls = () => { const set = new Set(); return { set, contains: (c) => set.ha
 let focusVisible = false;
 const reads = [];  // what each :focus-visible read saw
 const on = {}, barOn = {}, mqOn = {};
-const bar = { offsetHeight: 107, classList: cls(), addEventListener: (k, f) => { barOn[k] = f; },
+const bar = { offsetHeight: 107, offsetWidth: 390, classList: cls(), addEventListener: (k, f) => { barOn[k] = f; },
   querySelector: (s) => (s === ":focus-visible" ? (reads.push(focusVisible), focusVisible ? {} : null) : null) };
 const newmenu = { open: false };
 const props = {};
@@ -35,8 +35,9 @@ const root = { dataset: {}, scrollHeight: 3000, style: { setProperty: (k, v) => 
 const document = { documentElement: root, body: el(), addEventListener: noop, createElement: el,
   querySelectorAll: () => [], querySelector: (s) => (s === ".topbar" ? bar : s === "#newmenu" ? newmenu : null) };
 const mq = { matches: true, addEventListener: (k, f) => { mqOn[k] = f; } };
-let observed = null;
-global.window = { scrollY: 0, innerHeight: 844, matchMedia: () => mq, addEventListener: (k, f) => { on[k] = f; },
+let observed = null; const asked = [];
+global.window = { scrollY: 0, innerHeight: 844, matchMedia: (q) => { asked.push(q); return mq; },
+  addEventListener: (k, f) => { on[k] = f; },
   ResizeObserver: class { constructor(f) { this.f = f; } observe(t) { observed = t; this.f(); } } };
 global.document = document; global.Event = class { constructor(t) { this.type = t; } };
 global.localStorage = { getItem: () => null, setItem: noop };
@@ -59,7 +60,8 @@ out.rules = {
 // wired: the page's own listeners, as a phone scrolls
 const away = () => bar.classList.contains("away");
 const scroll = (y) => { window.scrollY = y; on.scroll(); return away(); };
-out.wired = { barh: props["--barh"], observed: observed === bar, passive: typeof on.scroll };
+out.wired = { barh: props["--barh"], observed: observed === bar, passive: typeof on.scroll,
+  asked: asked.includes(AO.NARROW_Q) };
 const run = [];
 for (let y = 0; y <= 130; y += 2) run.push(scroll(y));  // a slow touch scroll down, 2 px a step
 out.slow = { first_away: 2 * run.indexOf(true), at_130: away() };
@@ -110,7 +112,9 @@ def test_bar_away_rules_a_to_d_first_match_wins_and_every_threshold_strict():
 @pytest.mark.unit
 def test_a_phone_scroll_sends_the_bar_away_and_brings_it_back_by_the_clamped_distance():
     got = _probe()
-    assert got["wired"] == {"barh": "107px", "observed": True, "passive": "function"}, "--barh is the bar's height"
+    assert got["wired"] == {"barh": "107px", "observed": True, "passive": "function", "asked": True}, (
+        "--barh is the bar's height, and the query is a phone held either way (§4.5 *Phone layout*, TD-3167)"
+    )
     # a slow run of 2 px steps adds up: (b) holds the anchor at 110, and 116 is the first step more than 4 px past it
     assert got["slow"] == {"first_away": 116, "at_130": True}
     assert got["reversal"] == [True, True, True, False, False, False], "4 px up keeps it away; 6 px brings it back"
@@ -136,7 +140,14 @@ def test_the_stylesheet_holds_the_bar_and_the_rails_ride_under_it():
     assert "html:has(.topbar.away) { scroll-padding-top: 8px; }" in css
     assert "html:has(body.popped) { --barh: 0px; }" in css
     assert ".rail { position: sticky; top: calc(var(--barh) + 12px);" in css
-    phone = css.split("@media (max-width: 720px) {", 1)[1].split("\n}\n", 1)[0]
+    narrow = "@media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {"
+    (phone,) = [b for b in css.split(narrow)[1:] if ".topbar.away {" in b.split("\n}\n", 1)[0]]
+    phone = phone.split("\n}\n", 1)[0]
+    assert css.count(".topbar.away { transform:") == 1, "one query lets the bar go"
+    # what sticks under the bar moves up while it is away (TD-3167)
+    assert "html:has(.topbar.away) :is(.rail, .setrail, .flhrow) { top: 12px; }" in css
+    away = css.split("html:has(.topbar.away) :is(.inboxwrap > .rail, .setrail) {", 1)[1].split("}", 1)[0]
+    assert "max-height: calc(100dvh - 12px);" in away
     assert ".topbar.away { transform: translateY(-100%); transition: transform .15s ease-out; }" in phone
     assert "@media (prefers-reduced-motion: reduce) { .topbar.away { transition: none; } }" in css
     js = (UI / "static" / "app.js").read_text()

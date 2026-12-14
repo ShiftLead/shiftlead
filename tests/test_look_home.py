@@ -128,6 +128,24 @@ def test_v2_writes_the_fixture_ledger_as_a_directory_the_reader_reads(tmp_path):
     assert {e["id"] for e in got["entries"]} == {"TD-001", "TD-002", "TD-003", "TD-004"}
 
 
+def test_a_repo_and_a_session_have_names_that_outgrow_a_narrow_window(tmp_path):
+    """TD-3170: the pages have rows worth measuring (§4.5 *Widths*); the long repo is served as its twin is, with one
+    entry and an empty board, and the last fixture session is started in it."""
+    pinned_script("nudge_user_attention.py")
+    from sessionorc import ledger
+
+    lh = _load()
+    repo = lh.write_fixtures(tmp_path)
+    long = tmp_path / lh.LONG_REPO
+    assert (tmp_path / "repos.txt").read_text().splitlines() == [str(repo), str(long)]
+    (entry,) = ledger.reading(long, datetime.now(UTC), with_history=False)["entries"]
+    assert entry["id"] == "TD-001" and len(entry["title"]) > 90
+    assert not [p for p in (long / "docs" / "user_attention").glob("*.md") if p.name != "README.md"]
+    for r in (repo, long):
+        assert subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True).stdout == b""
+    assert min(len(lh.LONG_REPO), len(lh.LONG_SESSION)) > 45
+
+
 def test_a_scratch_home_lies_under_the_runs_scratch(tmp_path, monkeypatch):
     lh = _load()
     monkeypatch.setenv("SHIFTLEAD_SCRATCH", str(tmp_path))

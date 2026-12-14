@@ -40,7 +40,7 @@ def test_a_tools_heading_carries_add_login_and_its_form_opens_under_it(monkeypat
 
 def test_each_login_is_a_four_column_row_and_its_settings_a_titled_panel(monkeypatch):
     text = page(monkeypatch, read())
-    rows = re.findall(r'<div class="toollogin" data-login="([\w:-]+)"(.*?)</form></div>', text, re.S)
+    rows = re.findall(r'<div class="toollogin" id="[^"]+" data-login="([\w:-]+)"(.*?)</form></div>', text, re.S)
     assert len(rows) == 5
     for _, row in rows:
         cells = re.findall(r'<div class="(tlname|tlwhere|tlstate|tlacts)"', row)
@@ -51,7 +51,9 @@ def test_each_login_is_a_four_column_row_and_its_settings_a_titled_panel(monkeyp
     gemini = dict(rows)["gemini:gemini-paul"]
     where = gemini[gemini.index('class="tlwhere"') : gemini.index('class="tlstate"')]
     # the pin beside the folder; the mismatch mark and the warnings on lines under it
-    assert re.search(r'toolfolder">~/.gemini-paul</span> <span class="note toolpin"><i>pinned: flash-lite</i>', where)
+    # a folder too long for its column breaks after a `/` (§4.5 *Widths*, TD-3169): a browser offers no break there
+    folder, pin = '<span class="mono note toolfolder">~/<wbr>.gemini-paul</span>', "<i>pinned: flash-lite</i>"
+    assert f'{folder} <span class="note toolpin">{pin}' in where
     assert "⚠" in where and where.count('class="note toolwarn"') == 3
 
 

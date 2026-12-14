@@ -58,7 +58,20 @@ from sessionorc.models import (
     tokens_short,
 )
 from sessionorc.tmux import attach_argv
-from shiftlead import connect, doctor, feedback, flow3, flowdefs, layers, orgcheck, repoconfig, service, teamrun, teams
+from shiftlead import (
+    connect,
+    cure,
+    doctor,
+    feedback,
+    flow3,
+    flowdefs,
+    layers,
+    orgcheck,
+    repoconfig,
+    service,
+    teamrun,
+    teams,
+)
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead.cardtext import (  # `ao card`'s names, kept where they were (TD-1903)
@@ -1164,7 +1177,8 @@ def _org_here() -> orgmod.Org:
 
 def cmd_flow_check(args: argparse.Namespace) -> int:
     """`ao flow check <file> [--repo DIR]` (design §4.7, §4.9c *A flow is usable only when it flows*, TD-2047): each
-    problem and exit 1, or what the check says of a usable flow and `OK`. Reads and writes nothing else."""
+    problem and exit 1, or what the check says of a usable flow and `OK`. A built-in, by name or by file, is checked as
+    `DIR`'s `.shiftlead.yml` sets its audits (TD-3160). Writes nothing."""
     got = flow3.check_file(args.file, repo=args.repo)
     if getattr(args, "json", False):
         print(json.dumps({"usable": got.usable, "problems": got.problems, "info": got.info}, indent=1))
@@ -1249,9 +1263,14 @@ def cmd_flow_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _order(show: dict[str, Any]) -> list[str]:
+    return [str(lg["login"]) for lg in show.get("logins") or ()]
+
+
 def _cannot_run() -> dict[str, str]:
-    """Each switched team that cannot run its flow, in the page's words (§4.9d *A team that cannot run says why*). A
-    host agent that does not answer costs this reading alone."""
+    """Each switched team that cannot run its flow, in the page's words (§4.9d *A team that cannot run says why*), its
+    cure in the same line with the verb in place of the press (TD-2770). A host agent that does not answer costs this
+    reading alone."""
     doc = settings_mod.read() or {}
     out: dict[str, str] = {}
     for team in sorted(doc.get("teams") or {}):
@@ -1263,7 +1282,7 @@ def _cannot_run() -> dict[str, str]:
             except AgentError:
                 continue
             if got.get("cannot_run"):
-                out[team] = got["cannot_run"]
+                out[team] = got["cannot_run"] + cure.words(got.get("cure"), team, _order(got))
     return out
 
 
@@ -1727,11 +1746,12 @@ def _team_show_prose(got: dict[str, Any]) -> None:
         print(f"repo: {got['repo']}  host: {got.get('host') or '-'}  built-in set: {held}")
     # a repo the home reads as unserved, beside *cannot run* (§4.9d *A team whose repo is unserved*, TD-2936)
     unserved = "; ".join(str(x) for x in got.get("unserved") or ())
-    for line in (got.get("cannot_run"), unserved, got.get("no_precheck"), got.get("note"), got.get("unread")):
+    cannot = got.get("cannot_run") and got["cannot_run"] + cure.words(got.get("cure"), got["team"], _order(got))
+    for line in (cannot, unserved, got.get("no_precheck"), got.get("note"), got.get("unread")):
         if line:
             print(line)
     for line in got.get("builtins_cannot_run") or ():
-        print(line)
+        print(line + cure.words((got.get("builtins_cures") or {}).get(line)))
     if got.get("builtins_note"):
         print(f"built-in set {got['builtins']}: {got['builtins_note']}")
     flow = got.get("flow")
@@ -1790,8 +1810,9 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
     if got.get("note"):
         print(got["note"])
         return
+    cures = {s["cannot_run"]: s.get("cure") for s in got["seats"] if s.get("cannot_run")}
     for line in got.get("cannot_run") or ():
-        print(line)
+        print(line + cure.words(cures.get(line)))
     for s in got["seats"]:
         if s["director"]:
             print(f"  {s['name']}: the director answers these")
@@ -1799,8 +1820,8 @@ def _builtins_show_prose(got: dict[str, Any]) -> None:
         lk = s["now"]["login"]
         now = _shown_as(lk, labels.get(lk)) if lk else _NOW_WORDS[s["now"]["state"]]
         print(f"  {s['name']}  {s['model']} on {now}  acts for {s['for']}")
-        for line in (s.get("node_cannot_run") or {}).values():
-            print(f"    {line}")
+        for host, line in (s.get("node_cannot_run") or {}).items():
+            print(f"    {line}{cure.words((s.get('node_cures') or {}).get(host))}")
     for line in got.get("node_notes") or ():
         print(line)
     for lg in got.get("logins") or ():
@@ -2584,11 +2605,13 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         sweeps = [e for e in gates if e.get("sweep") and e.get("sweep") != "record"]
         records = [e for e in gates if e.get("sweep") == "record"]  # the sweep's record PRs, counted apart (TD-2225)
         filings = [e for e in reds if e.get("filing")]  # and a filing PR's, apart from the red ones (TD-1811)
-        n = len(reds) - len(syncs) - len([e for e in reds if e.get("lift") or e.get("sweep")]) - len(filings)
+        handed = [e for e in reds if e.get("handed")]  # one the person handed over, green or red, apart too (TD-3162)
+        n = len([e for e in reds if not any(e.get(k) for k in ("sync", "lift", "sweep", "handed", "filing"))])
         decided += f", {len(syncs)} sync PR{'' if len(syncs) == 1 else 's'} to land" if syncs else ""
         decided += f", {len(lifts)} lift PR{'' if len(lifts) == 1 else 's'} to take" if lifts else ""
         decided += f", {len(sweeps)} sweep PR{'' if len(sweeps) == 1 else 's'} to take" if sweeps else ""
         decided += f", {len(records)} record PR{'' if len(records) == 1 else 's'} to take" if records else ""
+        decided += f", {len(handed)} handed PR{'' if len(handed) == 1 else 's'} to take" if handed else ""
         decided += f", {n} red PR{'' if n == 1 else 's'} nobody holds" if n else ""
         decided += f", {len(filings)} filing PR{'' if len(filings) == 1 else 's'} nobody holds" if filings else ""
         orders = [*orders, *reds]
@@ -2728,11 +2751,11 @@ def _repo_list(e: dict[str, Any]) -> str:
 def _lifts(r: dict[str, Any]) -> dict[str, list[int]]:
     """Each live check's open lift PRs (§4.7 `ao repo`, §4.9b, TD-1452), by entry id, from the repo reading's
     open-PR list — the list the work orders read, no new forge call: a PR whose branch is
-    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or a fork's left out as the orders leave
-    them out."""
+    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or one outside the org's left out as the
+    orders leave them out."""
     out: dict[str, list[int]] = {}
     for p in (r.get("prs") or {}).get("open") or []:
-        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or p.get("fork"):
+        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or workorders.theirs(p):
             continue
         if (got := reports.lift_of(p.get("branch"))) and got[2]:  # a live check's gate alone (TD-1854)
             out.setdefault(got[0], []).append(int(p["number"]))
@@ -3022,6 +3045,8 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 if e.get("sweep"):  # the gate sweep's board PR or its record PR (§4.4, TD-1854, TD-2225)
                     word, what = workorders.sweep_words(e)
                     said = f" · {word} since {e.get('sweep_since') or '?'}: {what}"
+                if e.get("handed"):  # another login's PR the person handed over (§4.4, TD-3162)
+                    said = f" · handed since {e.get('handed_since') or '?'}: {e.get('reason') or ''}"
                 if e.get("filing"):  # a filing PR nobody holds, after the red and lift ones (§4.4, TD-1811)
                     said = f" · filing, open since {str(e.get('filing_since') or '?')[:10]}: nobody holds it"
                 prio = str(e.get("priority") or "High")
@@ -4200,6 +4225,8 @@ def _pr_wait(args: argparse.Namespace) -> int:
         print(f"PR #{args.n} {word}{tail}")
         if got.get("precheck"):
             print(f"run `{got['precheck']}` (in the background): nothing else checks this head")
+        elif got.get("precheck_unread"):
+            print(f"{got['precheck_unread']}, so whose PR this is is not known: wait again")
         if got.get("read_error"):
             print(f"the home's last read of the PRs failed: {got['read_error']}")
 
@@ -7317,8 +7344,12 @@ def build_parser() -> argparse.ArgumentParser:
     fsub = p.add_subparsers(dest="action", required=True)
     q = fsub.add_parser("check", help="run the check on a flow.yml: each problem, or what goes to the person and OK")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
-    q.add_argument("file", help="the flow.yml")
-    q.add_argument("--repo", help="the checkout to check it against: a merge destination needs that repo's merge gate")
+    q.add_argument("file", help="the flow.yml, or a built-in flow's name")
+    q.add_argument(
+        "--repo",
+        help="the checkout to check it against: a merge destination needs that repo's merge gate, and a built-in is "
+        "checked as its .shiftlead.yml sets its audits",
+    )
     q.set_defaults(fn=cmd_flow_check)
     q = fsub.add_parser("list", help="every flow the org can see, whether each is usable, and which are in use")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")

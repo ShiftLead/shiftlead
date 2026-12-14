@@ -14,7 +14,7 @@ import pytest
 import yaml
 from conftest import wait_for_sync
 
-from sessionorc import containers, logins, paths
+from sessionorc import containers, identity, logins, paths
 from sessionorc.client import LocalClient
 from sessionorc.containers import ContainerError, ContainerNode, Runner
 from sessionorc.store import HostStore
@@ -1036,10 +1036,11 @@ async def test_a_runner_can_be_cancelled_mid_action_and_shutdown_and_forget_do_i
 # -- a promote leaves a node behind: the build, said in the hello (found live 2026-09-18) -----------------
 
 
-def test_the_nodes_identity_mode_is_said_at_the_home_and_a_change_restarts_the_agent(home):
+def test_the_nodes_identity_mode_is_said_at_the_home_and_a_change_restarts_the_agent(home, monkeypatch):
     """The node's `hosts.yml` is rewritten from the home on every provision, so a mode set by hand
     inside lasts until the next promote. `nodes.<name>.identity` is where it is said (§4.8a), and
     the agent reads it once at start — so a changed entry restarts an agent that is otherwise current."""
+    monkeypatch.setattr(identity, "DEFAULT_MODE", "observe")  # conftest patches it to `off` for the suite
     n = containers.node("contractmatch")
     ours = containers.home_build()
     (n.node_dir / "home").mkdir(parents=True)
@@ -1062,6 +1063,15 @@ def test_the_nodes_identity_mode_is_said_at_the_home_and_a_change_restarts_the_a
     hosts_yml.write_text(said.replace("    container:", "    identity: enforced\n    container:"))
     containers.host_up("contractmatch", Fake(pid="4242\n"))
     assert "identity" not in node_hosts.read_text()
+
+    # an unquoted `off`, which YAML reads as False, is the word, and the node reads it as `off` too (TD-3186)
+    hosts_yml.write_text(said.replace("    container:", "    identity: off\n    container:"))
+    assert identity.mode_of(containers.node("contractmatch").identity) == "off"
+    containers.host_up("contractmatch", Fake(pid="4242\n"))
+    assert yaml.safe_load(node_hosts.read_text())["local"]["identity"] == "off"
+    for unsaid in ("", "    identity:\n", "    identity: on\n", "    identity: nonsense\n"):
+        hosts_yml.write_text(said.replace("    container:", f"{unsaid}    container:"))
+        assert identity.mode_of(containers.node("contractmatch").identity) == "observe", unsaid
 
 
 def test_a_build_is_the_wheels_content_and_an_agent_on_an_older_one_is_restarted(home):

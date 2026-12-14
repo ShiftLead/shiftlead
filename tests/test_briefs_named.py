@@ -82,3 +82,12 @@ def test_the_readme_lists_each_live_brief_and_what_archive_holds():
     for gone in ("grinder-ao-1.md", "grinder-ao-2.md", "manager-ao-1.md", "docs-audit.md", "test-audit.md"):
         assert (BRIEFS / "archive" / gone).is_file() and not (BRIEFS / gone).exists(), gone
         assert f"`{gone}`" in readme, gone
+
+
+def test_both_briefs_name_the_check_and_its_widths():
+    """design §4.9b *A UI change is verified by its builder* (TD-3170)."""
+    for name in ("builder.md", "reviewer.md"):
+        text = (ROOT / "docs" / "briefs" / name).read_text(encoding="utf-8")
+        line = next((ln for ln in text.splitlines() if "scripts/page_widths.py" in ln), "")
+        assert "UI check" in line and "360, 721 and 1101 px" in line, name
+        assert all(w in line for w in ("a phone", "the middle", "a desk")), name

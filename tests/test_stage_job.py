@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from shiftlead import stage_work
 from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, Holder
 from shiftlead.stage_job import (
     JobAct,
@@ -495,3 +496,17 @@ def test_a_killed_job_waits_while_another_job_session_of_the_seat_is_live() -> N
     assert choose(held(offers=1), JobReading(holder=KILLED, **busy)) is None
     review = JobReading(holder=KILLED, at_job_stage=False, **busy)  # a review stage's session never waits on the seat
     assert counted(choose(held(stage="review"), review)) == ("offer-again", "review-killed", False)
+
+
+def test_a_handed_pr_asks_for_a_job_of_its_own_kind_unless_an_entrys_work_or_a_records() -> None:
+    """TD-3162, design §4.4 *What a hand-over gives*."""
+    over = {"handed": True, "handed_since": "2026-11-24T02:00:00Z"}
+    green, its_red = red(12, red_since=None, reason="review and merge it", **over), red(13, **over)
+    asked = PrObject("2026-11-24T02:00:00Z", "handed")
+    assert pr_objects([green, its_red], {}, {}) == {"pr-12": asked, "pr-13": asked}
+    # its branch names a pickable entry: the entry's offer takes the PR, and the seat skips it
+    prs = [row(12, "td2053-fix", handed=True, author="mallory"), row(13, "patch-1", handed=True, author="mallory")]
+    work = entries_work(["TD-2053"], {}, prs)
+    assert work == {12} and stage_work.entry_work("TD-2053", prs).state == "take"
+    assert set(pr_objects([green, its_red], {}, {}, work=work)) == {"pr-13"}
+    assert set(pr_objects([green, its_red], {"TD-7": waiting("TD-7", pr=12)}, {})) == {"pr-13"}

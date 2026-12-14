@@ -51,8 +51,9 @@ change in behaviour is a change to the design first, and the dated fact goes to 
 - Python **3.12+** (kmaster runs 3.13), managed with **pdm**; `requires-python >= 3.12`.
 - **ruff** at line length 120 for lint and format.
 - One distribution, `shiftlead`, with an `[ui]` extra; two import packages: `sessionorc`
-  (tmux, hosts, ssh, pty bridge, run logs, the `shell` adapter) and `shiftlead` (hook adapters,
-  profiles, policies, Ready to close, the board). `sessionorc` never imports `shiftlead`.
+  (the host agent: tmux, hosts, ssh, run logs, the `shell` adapter, the tick's policies, the board's
+  reader and writer) and `shiftlead` (the `ao` command, hook adapters, profiles, the stage pass, the
+  web pages with their pty bridge, Ready to close). `sessionorc` never imports `shiftlead`.
 - Adapters live under `shiftlead/adapters/<tool>/`; core never imports tool-specific names
   outside the adapter (design §4.3).
 - `pdm run test` (private tmux sockets, temp `SHIFTLEAD_HOME`; never the user's server),
@@ -144,7 +145,11 @@ What a build, review, audit or design session is told as *This repo's rules* is 
 - **A conflict in a ledger entry** resolves by taking main's copy and running the helper's command again on it; one
   **on the board** as *Session Hygiene* below says (design §4.4 *Two PRs' records merge in either order*).
 - **An unattended session never** restarts the `shiftlead-agent` / `shiftlead-ui` user units, creates or kills `ao-*` tmux
-  sessions, edits `~/.claude/settings.json` or `~/.claude.json`, or prechecks or merges a fork's pull request.
+  sessions, edits `~/.claude/settings.json` or `~/.claude.json`, or prechecks or merges a fork's pull request, or one
+  another login opened that the person has not handed over (design §4.4 *Another login's PR is no work order either*):
+  its author (`gh pr view <n> --json author`) is not the account its own `gh` is logged in as
+  (`gh api user --jq .login`), and the Repo page has no **handed** tag for it. `ao pr wait <n> --json` says it as
+  `outside`, absent or null for the org's own and for one handed over.
 
 ## Session Hygiene — Never Strand Work
 
@@ -183,8 +188,9 @@ A PR's gate is its `cadence/precheck` status, not GitHub Actions:
 command instead (`pdm run test-docs`, the host-log validation, the ledger check and lint, TD-1483), so its green is not the
 whole suite, which main's own precheck runs (design §6 *The precheck on main*). A fork's PR is the exception (TD-1285): `ci.yml` runs on it in Actions (and by
 hand), and its precheck runs a stranger's code here, so it is Paul's alone, after reading the diff and
-seeing that run green, with `--fork-ok`. A session never prechecks a fork's PR, and ShiftLead never
-hands it one as a work order. Self-authored PRs get an independent cheaper-model review before merge; doc-only PRs get a
+seeing that run green, with `--fork-ok`. Another login's PR from a branch of this repo is Paul's the same
+way, without `--fork-ok`, until it is handed over (design §4.4, TD-3149). A session never prechecks either, and
+ShiftLead never hands it one as a work order. Self-authored PRs get an independent cheaper-model review before merge; doc-only PRs get a
 fact-check against the repo. **A protected change** — a PR touching a path in `.shiftlead.yml`'s `held:` — is read, where
 its flow's route has one, by a review stage with `only-when: protected-files`, never by an ask (design §4.9c *A review that runs only sometimes*).
 Since the switch-over (design §4.9e) nobody asks a reader and `ao pr held` answers that no PR is held, for every PR:
@@ -251,6 +257,7 @@ Fix them upstream in agent-cadence and bump the pin (`agent-cadence bump`, a rev
 | Whether gortex (a code-graph MCP server) makes shiftlead's sessions cheaper: a four-task trial, and why it is not taken | [docs/decisions/2026-11-28-gortex.md](docs/decisions/2026-11-28-gortex.md) |
 | Whether the tools, flows and slow-down work left the design needlessly complicated: what is kept, what goes with TD-2056, and the two runtime changes (for discussion) | [docs/decisions/2026-12-01-simplification-review.md](docs/decisions/2026-12-01-simplification-review.md) |
 | Whether T3 Code (one app over every coding agent, desktop to phone) and FirstMate (one agent that runs a crew) take shiftlead's ground, what is left that is only shiftlead's, and five lessons (for discussion) | [docs/decisions/2026-12-12-t3-code-firstmate.md](docs/decisions/2026-12-12-t3-code-firstmate.md) |
+| How every press and every page come to answer within a second: the live readings, the kept rows and the one record of a press under way, and what was not taken | [docs/decisions/2026-12-12-responsive-ui.md](docs/decisions/2026-12-12-responsive-ui.md) |
 | A design in plain words, for the person (one page per design, linked from its Queue card) | [docs/synopses/](docs/synopses/README.md), one `TD-<design>.md` per design |
 | Mockup sources and regeneration | [docs/mockups/README.md](docs/mockups/README.md) |
 | Working cadence (sessions, reviews, TD flow) | `cadence.md` in the pinned agent-cadence (`agent-cadence path cadence.md`; edit it in agent-cadence, never here) |

@@ -57,11 +57,12 @@
      session's profile names — `<tool> · <account>`, grouped by `usage_accounts` — printing that
      account's **worst** window — the label and the number the adapter gave, never a field name of
      any one tool — with the rest, and the profiles sharing it, on hover. `app.js` re-sorts and
-     collapses them to `+n` when they stop fitting; an account at or near a cap is never the one
-     collapsed. A reading prints its age once it is old, and reads *unknown since* past three hours
+     collapses them to `+n` when they stop fitting; that collapse never takes an account at or near
+     a cap. A reading prints its age once it is old, and reads *unknown since* past three hours
      (TD-233): `usage_chip`; `data-usage` is what `app.js` draws it again from as it ages. A press
-     opens the Spend page on All (§4.5 screen 13, TD-832). #}
-  <a class="mono dim" id="usagechip" href="/spend" title="subscription usage per account a live session is running under: the worst quota window the tool reports, the rest on hover; press it for the Spend page">{% for name, u in (usage or {}).items() %}{% set c = usage_chip(name, u) %}{% if c %}<span data-account="{{ name }}" data-usage='{{ u|tojson }}' data-pct="{{ c.pct }}" data-near="{{ 1 if c.near else '' }}"{% if c.cls %} class="{{ c.cls }}"{% endif %} title="{{ c.title }}">{{ c.text }}</span> {% endif %}{% endfor %}<span id="usagemore" class="hidden"></span></a>
+     opens the Spend page on All (§4.5 screen 13, TD-832). On a phone, and wider where the near ones do not fit, one account is drawn, the nearest its
+     line, as `data-short` or `data-num` alone, every other in the `+n` (TD-3167). #}
+  <a class="mono dim" id="usagechip" href="/spend" title="subscription usage per account a live session is running under: the worst quota window the tool reports, the rest on hover; press it for the Spend page">{% for name, u in (usage or {}).items() %}{% set c = usage_chip(name, u) %}{% if c %}<span data-account="{{ name }}" data-usage='{{ u|tojson }}' data-gap="{{ '' if c.gap is none else c.gap }}" data-short="{{ c.short }}" data-num="{{ c.num }}" data-pct="{{ c.pct }}" data-near="{{ 1 if c.near else '' }}"{% if c.cls %} class="{{ c.cls }}"{% endif %} title="{{ c.title }}">{{ c.text }}</span> {% endif %}{% endfor %}<span id="usagemore" class="hidden"></span></a>
   {# design §4.5a Sessions top bar **build** chip (TD-539, TD-062): display only, on every page, always
      drawn — *live <MM-DD HH:MM>*, the live commit's time, `data-at` the instant `app.js` prints in
      the browser's zone, then `data-rest` (*· main +n*, *· promoting…*, *· held*, *· main unknown*).
@@ -71,7 +72,7 @@
   {% if build_chip %}<span class="mono {{ build_chip.cls }}" id="buildchip" title="{{ build_chip.title }}"{% if build_chip.at %} data-at="{{ build_chip.at }}" data-rest="{{ build_chip.rest }}"{% endif %}{% if build_chip.href %} data-href="{{ build_chip.href }}" data-link="{{ build_chip.link }}"{% endif %}>{% if build_chip.href and build_chip.text.endswith(build_chip.link) %}{{ build_chip.text[:build_chip.text|length - build_chip.link|length] }}<a href="{{ build_chip.href }}" title="the Inbox's promote row">{{ build_chip.link }}</a>{% else %}{{ build_chip.text }}{% endif %}</span>{% else %}<span class="mono hidden" id="buildchip"></span>{% endif %}
   {# the page's own host; its dot the `stalled?` colour while the host agent is down: drawn so here when the page
      renders with `agent_down` (beside its banner), turned by `drawDown` and the Inbox poll after (§4.2, TD-2979) #}
-  <span class="mono dim" id="hostchip">{{ host }} <span id="hostdot"{% if agent_down %} class="down"{% endif %}>●</span></span>
+  <span class="mono dim" id="hostchip" title="this page's host: {{ host }}"><span class="hostname">{{ host }} </span><span id="hostdot"{% if agent_down %} class="down"{% endif %}>●</span></span>
   </span>
   {# **the tools**: Settings as a gear (not a tab: Settings is read and set, not worked in), ◐ and ?, at the
      bar's button height with no border; then + New ▾, the bar's one filled button #}
@@ -198,7 +199,7 @@
       <input type="file" id="entryattachfile" multiple hidden>
       <button type="button" class="btn sm ghost hidden" id="entryattachcancel" title="cancel this upload: nothing of it is kept" aria-label="cancel the upload">✕</button>
       <span class="note" id="entryattachnote">or paste a screenshot, or drop a file on the box.</span></div>
-    {#- Type and Priority each a row of bordered options; below 640px the options share one row in equal columns -#}
+    {#- Type and Priority each a row of bordered options; at 720px and below the options share one row in equal columns -#}
     <div class="field"><span class="fieldcap">Type</span><div class="entryopts" role="radiogroup" aria-label="Type" style="--n: 2;">
       <label class="entryopt"><input type="radio" name="entrytype" value="debt" checked><span class="entryword"><span>debt</span><span class="note">something wrong now</span></span></label>
       <label class="entryopt"><input type="radio" name="entrytype" value="feature"><span class="entryword"><span>feature</span><span class="note">something new</span></span></label>
@@ -212,9 +213,10 @@
     {#- §4.5a *Add entry form: Hand to the techlead* (TD-740): where two or more teams service the repo, the
         optional **Team** pick — blank hands to the first with a techlead seat, a pick to that team's -#}
     <div class="row gap wrap" id="entryteamrow" hidden><label class="fieldcap" for="entryteam">Team</label><select class="input" id="entryteam" style="width: auto; flex: none;"></select><span class="note">Its techlead takes the entry.</span></div>
-    {#- the two ways out side by side under a rule, Hand on the left; stacked, Hand first, below 640px -#}
+    {#- the two ways out side by side under a rule, Hand on the left; stacked, Hand first, at 720px and below -#}
     <div class="entryways">
       <div class="entryway"><div class="row gap wrap"><button class="btn primary" type="button" id="entryhand" disabled>Hand to the techlead</button><span class="mono" id="entryseat"></span></div>
+        <span class="offwhy" id="entryhandoff" hidden></span>
         <span class="note" id="entryhandwhat">Drafts the entry and lands it by PR; its questions and the result come to your Inbox.</span>
         <span class="note" id="entrywhen"></span></div>
       <div class="entryway"><div class="row gap entrynamed"><button class="btn" type="button" id="entrygo" title="what the session is told besides is on its Focus, in the Session card under told at start">Open a session</button>

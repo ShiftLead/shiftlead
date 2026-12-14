@@ -9,8 +9,10 @@ from datetime import datetime
 from typing import Any
 
 MAIL_WORDS_CUT = "its words are the person's to read"
-# `shiftlead.ui.queue.NOT_MAIL`, which needs the [ui] extra
-CARD_NOT_MAIL = ("board", "ledger", "red_pr", "fork_pr", "stuck")
+# the rows that are no mail, so whose words are printed whole (`shiftlead.ui.queue.NOT_MAIL`)
+CARD_NOT_MAIL = ("board", "ledger", "red_pr", "fork_pr", "login_pr", "stuck")
+# a PR row's kind in `ao`'s listings, which it has none of its own for
+PR_KINDS = {"red_pr": "red PR", "fork_pr": "fork PR", "login_pr": "login PR"}
 # a Start session's card block is cut past this many characters, at an item's or a row's boundary (TD-1903)
 CARD_PROMPT_CAP = 12000
 CARD_DATA = (
@@ -44,7 +46,7 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
     moves = which == "board" or bool(row.get("handed_row"))
     st = row.get("stuck") if moves and isinstance(row.get("stuck"), Mapping) else None
     stuck = st if st is not None and not st.get("waiting_until") else None
-    kind = "stuck" if stuck else {"red_pr": "red PR", "fork_pr": "fork PR"}.get(which) or str(row.get("kind") or "")
+    kind = "stuck" if stuck else PR_KINDS.get(which) or str(row.get("kind") or "")
     head = [str(x.get("item") or row.get("id") or "")]
     if kind:
         head.append(kind)
@@ -73,7 +75,7 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
     elif which == "ledger":
         body += [str(row.get(k) or "") for k in ("title", "ask", "detail")]
         body += _answer_lines(row.get("answers"), row.get("default"), row.get("consequences"))
-    elif which in ("red_pr", "fork_pr"):
+    elif which in PR_KINDS:
         body += [str(row.get("title") or ""), str(row.get("text") or "")]
     elif which == "stuck":  # the home's words, never mail's: *stuck <age>: <the work> — <reason>* (TD-1497)
         body.append(str(row.get("text") or ""))

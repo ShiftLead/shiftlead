@@ -13,15 +13,15 @@
    `/api/tools/login/<verb>` and `/api/tools/account/label`, each its `ao login` / `ao account` verb. Under the home's, a
    part per node of `hosts.yml` from its last report (`nodes`, TD-2767), its controls posting with its `host` (TD-2768). #}
 {#- a login's row (§4.5 screen 16 *Tools*, TD-2900): four columns, the same on every card — label ✎ and name | folder,
-    its pin beside it, then the team list, the note in italics, the mismatch mark and each warning on lines under it |
+    broken only after a `/` or a `-` where it is too long (§4.5 *Widths*), its pin beside it, then the team list, the note in italics, the mismatch mark and each warning on lines under it |
     state | actions — with its Settings form, an inset panel, under the row. `node`: a node's login (§4.2b *A node's
     logins*), drawn with the same controls, each sent to the node (TD-2768), but Sign in and Open a shell here: a sign-in
     is made inside the node -#}
 {% macro login_row(c, lg, node="") %}{% set fill_id = (node ~ "." if node else "") ~ lg.fill_id %}
-      <div class="toollogin" data-login="{{ c.adapter }}:{{ lg.name }}" data-version="{{ lg.version or '' }}" data-label="{{ lg.label or '' }}" data-note="{{ lg.note or '' }}" data-ended="{{ lg.ended_records or 0 }}">
+      <div class="toollogin" id="login-{{ node ~ '.' if node else '' }}{{ c.adapter }}:{{ lg.name }}" data-login="{{ c.adapter }}:{{ lg.name }}" data-version="{{ lg.version or '' }}" data-label="{{ lg.label or '' }}" data-note="{{ lg.note or '' }}" data-ended="{{ lg.ended_records or 0 }}">
         <div class="tlname"><span class="mono toolloginname">{{ lg.label or lg.name }}</span><button class="btn sm link toolpen" type="button" data-tool-act="label" title="{{ help_title('tools-label') }}" aria-label="label {{ lg.name }}">✎</button>
           {%- if lg.label %}<div class="mono note">{{ lg.name }}</div>{% endif %}</div>
-        <div class="tlwhere"><div><span class="mono note toolfolder">{{ lg.shown }}</span>{% if lg.pin %} <span class="note toolpin"><i>pinned: {{ lg.pin }}</i></span>{% endif %}</div>
+        <div class="tlwhere"><div><span class="mono note toolfolder">{% for part in lg.shown.split('/') %}{{ part }}{% if not loop.last %}/<wbr>{% endif %}{% endfor %}</span>{% if lg.pin %} <span class="note toolpin"><i>pinned: {{ lg.pin }}</i></span>{% endif %}</div>
           {%- if lg.lists %}<div class="note toollists">{% if lg.lists.teams or lg.lists.sets or lg.lists.director %}in {% for x in lg.lists.teams %}<a href="/teams/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.sets or lg.lists.director %}, {% endif %}{% endfor %}{% for x in lg.lists.sets %}built-in set <a href="/builtins/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.director %}, {% endif %}{% endfor %}{% if lg.lists.director %}the director's list{% endif %}{% else %}in no team's list{% endif %}</div>{% endif %}
           {%- if lg.note %}<div class="note toolnote"><i>{{ lg.note }}</i></div>{% endif %}
           {%- if lg.mismatch %}<div class="note toolwarn"><span class="toolmark" aria-hidden="true">⚠</span> these logins read different accounts: this one launches nothing until they agree</div>{% endif %}
@@ -151,7 +151,7 @@
     {% if shared %}<div class="note toolnrwhy">{{ shared }}</div>{% endif %}
     <div class="toolnrlist">
     {% for c in t.not_ready %}
-    <div class="toolnr" data-adapter="{{ c.adapter }}"><div class="tlname toolnrname">{{ c.label }}</div>
+    <div class="toolnr"{% if not node %} id="tool-{{ c.adapter }}"{% endif %} data-adapter="{{ c.adapter }}"><div class="tlname toolnrname">{{ c.label }}</div>
       <div class="tlwhere mono toolnrver">{% if c.installed %}{{ c.short or "version not read" }} installed{% else %}not installed{% endif %}</div>
       <div class="tlstate note">{% if not shared %}{{ ns.rs[loop.index0] }}{% endif %}</div>
       <div class="tlacts">{% if c.supported and c.install_command and not node %}<button class="btn sm toolinstall" type="button" data-tool="{{ c.adapter }}" title="{{ help_title('tools-install') }}"{% if agent_down %} disabled{% endif %}>Install</button>{% endif %}</div></div>
@@ -183,7 +183,7 @@
   {{ tool_sections(t) }}
   {% for n in nodes %}
   {#- a node's part (§4.2b *The page's section for a node*, §4.5a *Tools page: a node's part*; TD-2767, its controls TD-2768) -#}
-  <section class="toolsnode" data-node="{{ n.node }}" aria-label="Tools on {{ n.node }}">
+  <section class="toolsnode" id="node-{{ n.node }}" data-node="{{ n.node }}" aria-label="Tools on {{ n.node }}">
   {%- if n.why %}
     <div class="note toolsnodewhy">{{ n.why }}</div>
   {%- else %}

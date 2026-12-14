@@ -729,7 +729,7 @@ def focus_session_card(profile, adapter_id, tmux, started, last, mode, stops, lo
         <dt>last output</dt><dd>{last}</dd>
         <dt>mode</dt><dd>{mode}</dd>
         <dt>stops</dt><dd><span class="badge" title="click to set or change it, empty to clear">{stops}</span></dd>
-        <dt>run log</dt><dd><a href="#">{log}</a></dd>
+        <dt>run log</dt><dd class="mono" style="font-size: 12px;"><a href="#" title="~/.shiftlead/runs/{log} — opens the pane's raw output in VS Code, control codes and all (design §4.5a, TD-3184)">{log}</a></dd>
         {recent_row}
         {links_row}
         <dt>rounds</dt><dd class="mono" style="font-size: 12px;" title="the session's round log (ao log), display only (design §4.8, TD-175)">20:14 round 41: two claims re-checked · 20:02 round 40: #811 in review</dd>
@@ -823,8 +823,7 @@ def focus():
         <div><span style="color: #065f46;">M</span> scripts/recover_stuck_notices.py</div>
         <div><span style="color: #065f46;">M</span> tests/test_scripts/test_recover_stuck_notices.py</div>
         <div><span style="color: #1f5fa8;">A</span> docs/claude-memory/project_td301.md</div>
-      </div>
-      <div style="display: flex; gap: 6px; margin-top: 10px;"><span class="btn" style="height: 24px; font-size: 12px;">diff</span><span class="btn" style="height: 24px; font-size: 12px;">log</span><span class="btn" style="height: 24px; font-size: 12px;">PRs</span></div>''')}
+      </div>''')}
     <div class="card" style="padding: 12px;">
       <div class="side-h"><span class="chev">▾</span><span>Reports</span><span style="flex-grow: 1;"></span><span class="meta">1/3 done · 2 filed</span></div>
       <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; margin-top: 8px;">
@@ -837,7 +836,7 @@ def focus():
       <div class="note" style="margin-top: 8px;">Both channels, as the session declared them or the agent derived them from the branch and its PRs (dashed). <b>Drop</b> records the person's decision as a declaration, so the next tick cannot put the claim back.</div>
     </div>
     {side_card("Ready to close", '<span class="btn sm" style="opacity: .5;">Close</span>', "", open_=False)}
-    {focus_session_card("claude-code · grind (pro) · sonnet", "1c8e0b2f…f42a", "ao-samscrape-tdgrind-1", "2026-09-04 20:02 MDT · 3h 14m", "14 s ago", "unattended", "stops 06:00", "tdgrind-1-20260904.log · 1.2 MB", "none", "under orc-1 ×", open_=True, files=(("scripts/recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/scripts/recover_stuck_notices.py", "20:11", True), ("tests/test_scripts/test_recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/tests/test_scripts/test_recover_stuck_notices.py", "20:09", True), ("docs/technical_debt.md", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/docs/technical_debt.md", "19:52", False)), links=(("eyecantell/samscrape#811", "https://github.com/eyecantell/samscrape/pull/811", "20:03"), ("github.com/eyecantell/samscrape/actions/runs/38071…/job/114281…", "https://github.com/eyecantell/samscrape/actions/runs/38071122904/job/114281004412", "20:05"), ("docs.pytest.org/en/stable/how-to/capture-warnings.html", "https://docs.pytest.org/en/stable/how-to/capture-warnings.html", "19:48")))}
+    {focus_session_card("claude-code · grind (pro) · sonnet", "1c8e0b2f…f42a", "ao-samscrape-tdgrind-1", "2026-09-04 20:02 MDT · 3h 14m", "14 s ago", "unattended", "stops 06:00", "tdgrind-1-20260904.log", "none", "under orc-1 ×", open_=True, files=(("scripts/recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/scripts/recover_stuck_notices.py", "20:11", True), ("tests/test_scripts/test_recover_stuck_notices.py", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/tests/test_scripts/test_recover_stuck_notices.py", "20:09", True), ("docs/technical_debt.md", "/home/kmaster/samscrape/.claude/worktrees/tdgrind-1/docs/technical_debt.md", "19:52", False)), links=(("eyecantell/samscrape#811", "https://github.com/eyecantell/samscrape/pull/811", "20:03"), ("github.com/eyecantell/samscrape/actions/runs/38071…/job/114281…", "https://github.com/eyecantell/samscrape/actions/runs/38071122904/job/114281004412", "20:05"), ("docs.pytest.org/en/stable/how-to/capture-warnings.html", "https://docs.pytest.org/en/stable/how-to/capture-warnings.html", "19:48")))}
   </div>
 </div>
 </div>
@@ -1455,7 +1454,7 @@ def commands():
     <div class="grp" style="padding: 0;"><span>Recent runs</span><span class="path">each run is a session of kind command — same tmux, same log, same Focus; hidden from the Sessions page unless "show command runs" is on</span></div>
     <div class="card"><table><tbody>{rows}</tbody></table></div>
   </div>
-  <div class="note">Buttons come from each repo's checked-in <span class="mono">.shiftlead.yml</span> (cmdorc command specs where cmdorc fits). A press starts <span class="mono">ao-&lt;repo&gt;-cmd-&lt;name&gt;</span> in tmux on that host, so the run gets the same Focus, running/exited state and run log as any session, but as kind: command it stays off the Sessions page and out of the urgency sort. The attention report's refresh is the attention command here — no second way to run a script. State is scraped (dashed pill): running while the pane has a process, exited with the exit code from the marker.</div>
+  <div class="note">Buttons come from each repo's checked-in <span class="mono">.shiftlead.yml</span> (cmdorc command specs where cmdorc fits). A press starts <span class="mono">ao-&lt;repo&gt;-cmd-&lt;name&gt;</span> in tmux on that host, so the run gets the same Focus, running/exited state and run log as any session, but as kind: command it stays off the Sessions page and out of the urgency sort. The attention report's refresh is the attention command here — no second way to run a script. State is scraped (dashed pill): running while the pane has a process, exited with the dead pane's exit code, as tmux reports it.</div>
 </div>
 </div>
 ''' + TAIL
@@ -2598,7 +2597,7 @@ def focus_ended():
       <span style="font-size: 15px; font-weight: 600; color: #7c3d00;">closed by you · 18:42</span>
       <span style="display: flex; gap: 6px; flex-wrap: wrap;"><span class="btn sm primary">Resume</span><span class="btn sm">Resume with changes…</span><span class="btn sm">New session here</span><span class="btn sm ghost" title="forget the record: it, its report line and its mail go; the worktree, run log and conversation stay&#10;forgotten by itself a day after the close">Forget</span></span>
       <span style="flex-grow: 1;"></span>
-      <span class="btn sm link" title="A closed record is forgotten by itself a day after the close; its run log and transcript stay readable until then. Resume starts it again under its own name, attended." style="min-width: 26px; padding: 0 6px; font-style: italic; font-family: Georgia, serif;">i</span>
+      <span class="btn sm link" title="A closed record is forgotten by itself a day after the close; its run log stays on its host after that, until the disk sweep takes it. Resume starts it again under its own name, attended." style="min-width: 26px; padding: 0 6px; font-style: italic; font-family: Georgia, serif;">i</span>
     </div>
     {ending_card()}
     <div class="note">Was: <i>closed by you · 18:42 — This session's process has closed. Its pane is gone (killed, or the tmux server restarted); the run log stays readable — or read its transcript.</i> a dead terminal and a composer with nothing to type to; the composer is not drawn now. The cause's guess stays only where the record names none (a pane found gone, a close with no closer). dc-paul is Paul's interactive session in dc-grind and not supervised, so no Restart; a supervised member's banner adds <b>Restart</b> after Resume. The card is the session's own story: the day around it is the Spend page's, the windows the top bar's chip.</div>

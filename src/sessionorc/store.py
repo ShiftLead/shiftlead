@@ -363,12 +363,16 @@ class AttentionStore:
 
     A third, `notified` (§4.10 *Told on Telegram when nobody is looking*, TD-319): the rows the home
     told the person about, `{row key: when}`, held on the store itself and written with every save, so
-    a restart does not tell a standing row twice. A key leaves when its row ends."""
+    a restart does not tell a standing row twice. A key leaves when its row ends.
+
+    A fourth, `handed` (§4.4 *The person's row*, TD-3150): the PRs of another login the person handed to the sessions,
+    `{"<repo>#<n>": {at, head}}`. A line leaves when its PR is read closed or merged."""
 
     def __init__(self, path: Path | None = None):
         self.path = path or paths.attention_file()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.notified: dict[str, str] = {}
+        self.handed: dict[str, dict[str, Any]] = {}
 
     def load(self) -> tuple[list[dict[str, Any]], dict[str, str]]:
         try:
@@ -377,12 +381,16 @@ class AttentionStore:
             snoozed = {str(k): str(v) for k, v in (raw.get("snoozed") or {}).items() if v}
             told = raw.get("notified") or {}
             self.notified = {str(k): str(v) for k, v in told.items() if v} if isinstance(told, dict) else {}
+            handed = raw.get("handed")
+            handed = handed if isinstance(handed, dict) else {}
+            self.handed = {str(k): dict(v) for k, v in handed.items() if isinstance(v, dict)}
             return trail, snoozed
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return [], {}
 
     def save(self, trail: list[dict[str, Any]], snoozed: dict[str, str]) -> None:
-        doc = {"trail": trail, "snoozed": snoozed, **({"notified": self.notified} if self.notified else {})}
+        doc = {"trail": trail, "snoozed": snoozed}
+        doc |= {k: v for k, v in (("notified", self.notified), ("handed", self.handed)) if v}
         _atomic_write(self.path, json.dumps(doc, indent=1))
 
 

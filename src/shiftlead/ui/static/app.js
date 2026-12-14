@@ -348,6 +348,9 @@
   // The folded Focus's terminal height: from its top to the bar (and the page's foot under it), never
   // under the 360px floor. `top` is the terminal's top in the document, `below` what stands under it.
   AO.termFill = (viewport, top, below) => Math.max(360, Math.floor(viewport - top - below));
+  // A disabled control's reason beside it (design §4.5 *Widths*, TD-3166): the stylesheet draws `.offwhy` on a phone or a
+  // touch screen, where no `title` is ever read.
+  AO.offWhy = (el, why) => { if (!el) return; const t = why || ""; if (el.textContent !== t) el.textContent = t; el.hidden = !t; };
   // ---- the phone's Focus (design §4.5 *Phone layout*, TD-003, built by TD-1299) ----
   // **The narrow query**, the one `focus.html` reads before the first paint and app.css's `html.phonefocus` stands
   // for: a phone upright (720 px and below), or on its side (a coarse pointer under 500 px of height).
@@ -856,13 +859,20 @@
   // where a card starts to count as in view: under the following bar and its 5 px edge, else the viewport's top
   AO.qbarEdge = (bar) => (bar && bar.classList.contains("qwaits") ? bar.getBoundingClientRect().bottom + 5 : 0);
   // `--barh` follows the bar's height (the scroll padding and every rail's `top` read it); on a wide screen
-  // `decide` returns at once, so a window narrowed into a phone's width mid-session is already wired.
+  // `decide` returns at once, so a window narrowed into a phone's width mid-session is already wired. The same observer
+  // fits the readings when the bar's width changes, or the bar is drawn again (a Focus leaving its phone's screen).
   AO.holdBar = function () {
     const bar = $(".topbar");
     if (!bar || !window.matchMedia) return;
     const root = document.documentElement;
-    if (window.ResizeObserver) new window.ResizeObserver(() => root.style.setProperty("--barh", `${bar.offsetHeight}px`)).observe(bar);
-    const phone = window.matchMedia("(max-width: 720px)");
+    if (window.ResizeObserver) {
+      let width = bar.offsetWidth;
+      new window.ResizeObserver(() => {
+        if (bar.offsetWidth !== width) { width = bar.offsetWidth; AO.fitBar(); }
+        root.style.setProperty("--barh", `${bar.offsetHeight}px`);
+      }).observe(bar);
+    }
+    const phone = window.matchMedia(AO.NARROW_Q);  // a phone held either way (§4.5 *Phone layout*)
     let away = false, anchorY = 0;
     const clampedY = () => Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight));
     const held = () => {
@@ -885,8 +895,10 @@
     AO.barDecide = decide;
   };
 
-  // §4.5 screen 16 *The rail* (TD-2899): on a phone the settings rail is a row that scrolls sideways, faded at an edge
-  // with more beyond it; the current page is scrolled into view once
+  // §4.5 screen 16 *The rail* (TD-2899): at 1100 px and below (*Widths*) the settings rail is a row that scrolls sideways,
+  // faded at an edge with more beyond it; the current page is scrolled into view once, and again when the row's width
+  // changes (a window that crosses 1100 px, a tablet turned). The section chips are faded by it too; `AO.sectionIndex`
+  // scrolls those
   AO.railFade = function (rail) {
     if (!rail) return;
     const mark = () => {
@@ -895,10 +907,15 @@
       rail.classList.toggle("fade-r", more > 1 && rail.scrollLeft < more - 1);
     };
     rail.addEventListener("scroll", mark, { passive: true });
-    window.addEventListener?.("resize", mark);
-    const on = rail.querySelector("a.on");
-    if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = Math.max(0, on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2);
-    mark();
+    let wide = 0;
+    const show = () => {
+      wide = rail.clientWidth;
+      const on = rail.querySelector("a.on");
+      if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft += on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2;
+      mark();
+    };
+    window.addEventListener?.("resize", () => { if (rail.clientWidth === wide) mark(); else show(); });
+    show();
   };
 
   // A *more ▾* or *Snooze* menu is drawn fixed to the viewport, placed from its summary's rect
@@ -1338,7 +1355,7 @@
     board_done: "checking off…", board_snooze: "snoozing…", board_decide: "deciding…", board_hand: "handing…", board_reply: "sending…",
     board_notright: "deciding…", board_add: "writing…", ledger: "deciding…", ledger_reply: "deciding…", ledger_start: "starting…", snooze: "snoozing…", attention_snooze: "snoozing…",
     dismiss: "dismissing…", identity_ack: "dismissing…", clear_work: "dismissing…",
-    clear_mark: "dismissing…", killed_dismiss: "dismissing…", unmail: "deleting…", allow: "sending…", deny: "sending…",
+    clear_mark: "dismissing…", killed_dismiss: "dismissing…", pr_hand: "handing over…", unmail: "deleting…", allow: "sending…", deny: "sending…",
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
     suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", work_start: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
@@ -1350,14 +1367,14 @@
   const PRESS_NOT = {
     board_done: "checked off", board_snooze: "snoozed", snooze: "snoozed", attention_snooze: "snoozed",
     dismiss: "dismissed", identity_ack: "dismissed", clear_work: "dismissed",
-    clear_mark: "dismissed", killed_dismiss: "dismissed", unmail: "deleted", allow: "allowed", deny: "denied",
+    clear_mark: "dismissed", killed_dismiss: "dismissed", pr_hand: "handed over", unmail: "deleted", allow: "allowed", deny: "denied",
     gowithit: "sent", notclear: "sent back", identity_log: "logged", restart: "restarted", resume: "resumed", "reopen-push": "resumed",
     "switch-profile": "switched",
   };
   // the presses that take their row away: it leaves as the request leaves (rule 3); a state or board
   // row leaves on any answer but Suspend and a decide, as it did on the answer before
   const PRESS_LEAVES = ["board_done", "board_snooze", "snooze", "attention_snooze", "dismiss", "identity_ack",
-    "clear_work", "clear_mark", "killed_dismiss", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
+    "clear_work", "clear_mark", "killed_dismiss", "pr_hand", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
     "reopen-push"];
   AO.pressKey = (action, boardAct) => (action === "board" ? `board_${boardAct || ""}` : action);
   AO.pressVerb = (key) => PRESS_VERBS[key] || key;
@@ -2093,6 +2110,8 @@
       if (action === "clear_mark") body = { sid: b.dataset.sid, kind: b.dataset.kind, pr: b.dataset.pr ? Number(b.dataset.pr) : null };
       // §4.5a **Inbox row: sessions killed** (TD-2820): **Dismiss** is `killed_dismiss` with the incident's key alone
       if (action === "killed_dismiss") body = { key: b.dataset.key };
+      // §4.5a **Inbox row: another login's PR** (TD-3151): **Hand over** is `pr_hand` with the PR and the head drawn
+      if (action === "pr_hand") body = { repo: b.dataset.repo, n: Number(b.dataset.n), head: b.dataset.head };
       // a team that runs on (§6 rule 8 *A member that finished while its team runs on*, TD-466): **Start**
       // is `work_start` with the team, which replays the named members alone; a bound's refusal is the row's words
       if (action === "work_start" && b.dataset.running) body = { team: b.dataset.team };
@@ -2480,6 +2499,7 @@
       if (action === "ci_rerun") say(`re-run asked of ${res.asked} run${res.asked === 1 ? "" : "s"} in ${res.owner || b.dataset.owner}${res.refused ? ` — GitHub refused ${res.refused}${res.why ? `: ${res.why}` : ""}` : ""}; the row stays while they run`, !res.refused);
       if (action === "ci_rerun" && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
+      if (action === "pr_hand") say(b.dataset.toast, true);
       if (action === "killed_dismiss") say("dismissed — no session changed; an ended one keeps its Resume on its card", true);
       if (action === "clear_mark") say(!(res.cleared || []).length ? "nothing was standing any more" : res.kind === "held" ? "dismissed — the crossings stay on the record; the next one is a note again" : "dismissed — the read stays on the record; a later failing read is a row again", true);
       if (action === "suspend") say(`${b.dataset.name || "it"} is suspended — only you lift it, by resuming it or forgetting it`, true);
@@ -2809,7 +2829,7 @@
     if (Array.isArray(got.answered_marks)) { answeredMarks = got.answered_marks; syncAnsweredMarks(); }
     // the Org rollup's *m overdue* (TD-178): `null` is not known, and the rollup keeps what it showed
     if (typeof got.overdue_n === "number") { overdueN = got.overdue_n; if (typeof syncSummaries === "function") syncSummaries(); }
-    if (got.build_chip) drawBuildChip(got.build_chip);
+    if (got.build_chip) { drawBuildChip(got.build_chip); fitUsage(); }
     return got;
   };
   // A page whose `/events` stream is up draws the counts it pushes and polls nothing (§4.4, TD-616);
@@ -2826,9 +2846,12 @@
     const md = `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
     return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}-${md}`;
   }
+  // On a phone the time is left out where `data-rest` says anything (*main +14*, *held*), and the `title` keeps it (TD-3167).
+  let buildTitle = null;
   function drawBuildChip(c) {
     const el = $("#buildchip");
     if (!el) return;
+    if (c || buildTitle === null) buildTitle = (c ? c.title : el.title) || "";
     if (c) {
       el.className = `mono ${c.cls || ""}`; el.title = c.title || "";
       if (c.at) { el.dataset.at = c.at; el.dataset.rest = c.rest || ""; } else { delete el.dataset.at; delete el.dataset.rest; }
@@ -2836,8 +2859,11 @@
     }
     const when = el.dataset.at ? buildStamp(el.dataset.at) : "";
     // at load with no `data-at` the server's own rendering stands
-    const full = when ? `live ${when}${el.dataset.rest || ""}` : c ? c.text || "" : null;
-    if (full === null) return;
+    const whole = when ? `live ${when}${el.dataset.rest || ""}` : c ? c.text || "" : null;
+    if (whole === null) return;
+    const short = !!when && !!el.dataset.rest && phoneBar();
+    const full = short ? el.dataset.rest.replace(/^ · /, "") : whole;
+    el.title = short ? `${whole}\n${buildTitle}` : buildTitle;
     const link = el.dataset.link, href = el.dataset.href;
     if (link && href && full.endsWith(link)) {
       el.textContent = full.slice(0, -link.length);
@@ -3175,10 +3201,12 @@
     const sharing = usageProfiles(u);
     if (sharing) title += `\n\n${sharing}`;
     const near = n >= NEAR_CAP;
-    return { text, title, pct: n, cls: n >= 100 ? "cap" : near ? "near" : "", near };
+    const num = spend(worst), line = amount(worst);
+    return { text, title, pct: n, cls: n >= 100 ? "cap" : near ? "near" : "", near, num, short: line ? `${num} / ${line}` : num, gap: line && pct(worst) !== null ? 100 - n : null };
   }
   // How old a reading may be before the chip says so (§4.5a *The age*, TD-233 slice 1), in seconds:
   // `USAGE_AGED` and the rest in app.py are the same three numbers.
+  const NO_NUMBER = { num: "usage ?", short: "usage ?", gap: null };  // a phone's chip with no number to offer (TD-3167)
   const USAGE_AGED = 5 * 60, USAGE_FRESH = 15 * 60, USAGE_UNKNOWN = 3 * 3600;
   const USAGE_SOURCE = { asked: "asked of the endpoint", reported: "reported by a session" };
   // An instant off a record, or null for what `_instant` would not read: an ISO date, a naive one UTC.
@@ -3209,7 +3237,7 @@
       if (typeof u.retry_after === "number") why += `, which asked to be left ${Math.max(1, Math.ceil(u.retry_after / 60))} min`;
     }
     const sharing = usageProfiles(u);
-    if (!windows.length) return { text: `${profile}: no reading yet`, title: `no usage reading for ${profile} yet — ${why}` + (sharing ? `\n\n${sharing}` : ""), pct: 0, cls: "unknown", near: false };
+    if (!windows.length) return { text: `${profile}: no reading yet`, title: `no usage reading for ${profile} yet — ${why}` + (sharing ? `\n\n${sharing}` : ""), pct: 0, cls: "unknown", near: false, ...NO_NUMBER };
     now = typeof now === "number" ? now : Date.now();
     const at = instant(u.fetched), secs = at === null ? null : Math.max(0, (now - at) / 1000);
     const read = at === null ? null : { secs, age: usageAge(secs), clock: usageClock(at, now), source: USAGE_SOURCE[String(u.source || "asked")] || String(u.source) };
@@ -3229,7 +3257,7 @@
     if (gone.has(worst) || (projected === null && read && read.secs > USAGE_UNKNOWN)) {
       // the number is no longer offered as the account's (§4.5a *The age*); it stays on the hover
       const since = gone.has(worst) ? instant(worst.resets) : at;
-      return { text: `${profile} · ${worst.label} unknown since ${usageClock(since, now)} (was ${worst.pct}%)`, title, pct: 0, cls: "unknown", near: false };
+      return { text: `${profile} · ${worst.label} unknown since ${usageClock(since, now)} (was ${worst.pct}%)`, title, pct: 0, cls: "unknown", near: false, ...NO_NUMBER };
     }
     const n = shown([worst, row]);
     const near = n >= 100 || (row ? n >= row.line - 10 : n >= NEAR_CAP);
@@ -3239,7 +3267,7 @@
     if (read && read.secs > USAGE_AGED) text += ` · ${read.age}`;  // *Claude · paul · week 88% · 6h* (TD-230)
     if (row && projected !== null) text += ` · projected ${projected}% / ${row.line}%`;  // *week 88% · 2h · projected 96% / 95%* (TD-233)
     if (read && read.secs > USAGE_FRESH) cls = (cls + " old").trim();  // still red at a cap
-    return { text, title, pct: n, cls, near };
+    return { text, title, pct: n, cls, near, num: `${n}%`, short: row ? `${n}% / ${row.line}%` : `${n}%`, gap: (row ? row.line : 100) - n };
   };
   function onUsage(ev) {
     const chip = $("#usagechip"); if (!chip) return;
@@ -3258,10 +3286,14 @@
   function drawUsage(el, c) {
     el.dataset.pct = c.pct;
     el.dataset.near = c.near ? "1" : "";
+    el.dataset.gap = c.gap === null ? "" : c.gap; el.dataset.short = c.short; el.dataset.num = c.num;
     el.textContent = c.text;
     el.className = c.cls;
     el.title = c.title;
+    wholeUsage.set(el, { text: c.text, title: c.title });
   }
+  // each account's whole reading, which a phone's one number stands for and its `title` keeps
+  const wholeUsage = new WeakMap();
   // A reading ages with no event to say so — the endpoint refusing is exactly when none comes — so
   // each chip is drawn again once a minute from the reading it holds (`data-usage`, TD-233 slice 1).
   function ageUsage() {
@@ -3274,25 +3306,65 @@
     fitUsage();
   }
   setInterval(ageUsage, 60e3);
-  // Chips side by side while they fit; past that the worst accounts and `+n`, which shows the rest
-  // on hover. No rotation: a display that rotates hides the number at the moment it is looked at,
-  // and the one that matters may be the one off screen (TD-073, decided by Paul 2026-09-19).
+  // The one account a phone's chip draws (§4.5a **usage** *On a phone*, TD-3167), as an index into `list`, the chips in
+  // the order they are drawn: one at or near a cap first, then the smallest gap to its line, then the higher number;
+  // one with no number to offer (`gap` null) after every one that has one.
+  AO.nearestAccount = function (list) {
+    const none = (c) => (c.gap === null || c.gap === undefined ? 1 : 0);
+    const before = (a, b) => none(a) - none(b) || (b.near ? 1 : 0) - (a.near ? 1 : 0) || (none(a) ? 0 : a.gap - b.gap || b.pct - a.pct);
+    let best = list.length ? 0 : -1;
+    list.forEach((c, i) => { if (before(c, list[best]) < 0) best = i; });
+    return best;
+  };
+  // Whether the bar has a phone's shape (§4.5 *Widths*).
+  function phoneBar() { return !!window.matchMedia && window.matchMedia("(max-width: 720px)").matches; }
+  // What the readings draw in the room they have (§4.5a *the bar's three groups* **Widths**, **usage**; TD-3167).
+  // Wider than a phone (TD-3187): chips side by side while they fit; past that the host's name goes, then all but the
+  // worst accounts collapse into `+n`, which shows them on hover, never one at or near a cap in it; then the phone's
+  // one number where the near accounts alone do not fit. A phone: the one number, and where the strip has
+  // no room its line goes, then a `+n` that counts no near account, then the build chip's words are cut. No rotation: a
+  // display that rotates hides the number at the moment it is looked at (TD-073, decided by Paul 2026-09-19).
   function fitUsage() {
     const chip = $("#usagechip"); if (!chip) return;
-    const more = $("#usagemore"), spans = [...chip.querySelectorAll("[data-account]")];
-    spans.forEach((s) => s.classList.remove("hidden"));
-    if (!more) return;
-    more.classList.add("hidden"); more.textContent = ""; more.title = "";
-    // Hide the least important first: lowest worst-window percentage, and never one at or near a cap
-    // — near its line where a profile on the account has a reserve (TD-100), which is the chip's own `near`.
-    const droppable = spans.filter((s) => !s.dataset.near).sort((a, b) => (+a.dataset.pct || 0) - (+b.dataset.pct || 0));
-    const hidden = [];
-    while (chip.scrollWidth > chip.clientWidth + 1 && droppable.length) {
-      const s = droppable.shift(); s.classList.add("hidden"); hidden.push(s);
-      more.textContent = `+${hidden.length}`; more.classList.remove("hidden");
+    const more = $("#usagemore"), strip = $("#readings"), spans = [...chip.querySelectorAll("[data-account]")];
+    const whole = (s) => { if (!wholeUsage.has(s)) wholeUsage.set(s, { text: s.textContent, title: s.title }); return wholeUsage.get(s); };
+    spans.forEach((s) => { const w = whole(s); s.classList.remove("hidden"); if (s.textContent !== w.text) s.textContent = w.text; s.title = w.title; });
+    if (!more || !strip) return;
+    strip.classList.remove("nohost"); strip.classList.remove("cut");
+    const count = (hidden) => {
+      const worst = hidden.some((s) => s.classList.contains("cap")) ? "cap" : hidden.some((s) => s.dataset.near) ? "near" : "";
+      more.className = hidden.length ? worst : "hidden";
+      more.textContent = hidden.length ? `+${hidden.length}` : "";
+      more.title = hidden.map((s) => `${whole(s).text} — ${whole(s).title}`).join("\n\n");  // a chip's title is lines now: a blank line between chips (TD-270)
+    };
+    count([]);
+    const fits = () => strip.scrollWidth <= strip.clientWidth + 1;
+    if (!phoneBar()) {
+      if (fits()) return;
+      strip.classList.add("nohost");
+      // Hide the least important first: lowest worst-window percentage, and never one at or near a cap
+      // — near its line where a profile on the account has a reserve (TD-100), which is the chip's own `near`.
+      const droppable = spans.filter((s) => !s.dataset.near).sort((a, b) => (+a.dataset.pct || 0) - (+b.dataset.pct || 0));
+      const hidden = [];
+      while (!fits() && droppable.length) { const s = droppable.shift(); s.classList.add("hidden"); hidden.push(s); count(hidden); }
+      if (fits()) return;
     }
-    if (hidden.length) more.title = hidden.map((s) => `${s.textContent} — ${s.title}`).join("\n\n");  // a chip's title is lines now: a blank line between chips (TD-270)
+    const one = spans[AO.nearestAccount(spans.map((s) => ({ near: !!s.dataset.near, pct: +s.dataset.pct || 0, gap: s.dataset.gap ? +s.dataset.gap : null })))];
+    if (one) {
+      const rest = spans.filter((s) => s !== one);
+      one.classList.remove("hidden"); rest.forEach((s) => s.classList.add("hidden"));
+      one.textContent = one.dataset.short; one.title = `${whole(one).text}\n${whole(one).title}`;
+      count(rest);
+      if (!fits()) one.textContent = one.dataset.num;
+      if (!fits() && !rest.some((s) => s.dataset.near)) {
+        count([]);
+        if (rest.length) one.title += `\n\n${rest.map((s) => `${whole(s).text} — ${whole(s).title}`).join("\n\n")}`;  // the +n's list, with nothing else to hold it
+      }
+    }
+    if (!fits()) strip.classList.add("cut");
   }
+  // The readings redrawn for the window they are in: a crossing of 720 px changes the build chip's words too.
+  AO.fitBar = function () { drawBuildChip(null); fitUsage(); };
   // design §4.5 *The host agent's down banner* (TD-372): drawn only once the socket has stayed
   // down for `AO.DOWN_GRACE`, so a navigation or a promote's two-second restart draws nothing; any
   // message clears it at once. A close while one is already pending or shown keeps the first.
@@ -5393,6 +5465,7 @@
       const empty = !$("#entrywhat").value.trim();
       hand.disabled = busy || !!handWhy || empty;
       hand.title = handWhy || (empty ? "write what the entry is first" : "");
+      AO.offWhy($("#entryhandoff"), handWhy ? "" : hand.title);  // a seat's own reason is the line under it
     };
     $("#entrywhat").oninput = handState;
     // no read of the plan blanks a line (TD-1190): each is written from the answer, and only where its text changed
@@ -6501,6 +6574,33 @@
   // The Tools page (design §4.2b *The page*, §4.5 screen 14, TD-1973): **Check again** reads this host's tools again
   // and draws the page afresh; **Install** opens the tool's install shell (TD-1972) and goes to its Focus, where the
   // install line waits typed for the person's Enter. A refusal is the host agent's words, in place.
+  // the cure after a *cannot run* (design §4.9d *A team that cannot run says why*, TD-2770) on a team's page and a
+  // built-in set's: **Clear pin** writes the login's pin through its Settings' own road, at the version the page read;
+  // **Sign in** opens its tools shell; **Check again** reads a node's tools; **Add** is the band's own add (`add`)
+  AO.cures = function (box, { say, add }) {
+    const post = async (path, body) => {
+      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} throw new Error(t); }
+      return r.json();
+    };
+    box.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button[data-cure]"); if (!b || b.disabled) return;
+      const what = b.dataset.cure, login = b.dataset.cureLogin;
+      if (what === "add") return add(login);
+      const at = b.dataset.cureHost ? { host: b.dataset.cureHost } : {};
+      b.disabled = true;
+      try {
+        if (what === "shell") {
+          const s = await post("/api/tools/login/shell", { login });
+          location.href = "/focus/" + encodeURIComponent(s.id);
+          return;
+        }
+        if (what === "pin") await post("/api/tools/login/settings", { login, version: b.dataset.cureVersion || null, changes: { pin: "" }, ...at });
+        else await post("/api/tools/check", at);
+        location.reload();
+      } catch (e) { say(e.message); b.disabled = false; }
+    });
+  };
   AO.tools = function () {
     const page = $("#toolspage"); if (!page) return;
     // a press in a node's part sends its `host` and is answered there (§4.2b *A node's logins*, TD-2768)
@@ -8385,11 +8485,11 @@
   };
   // **A path in the Inbox and the Queue is a link too** (§4.6, §4.5a, TD-1108): the texts `AO.ITEM_TEXT` names
   // in a row the server gave a context (`data-paths-ctx`: `id:<record>`, `repo:<root>` or `home`), asked of
-  // `POST /api/paths` on the row's first hover by one asker per context, kept for the page's life. A context
-  // the route refused, or whose first answer has no file form, goes quiet: every later batch answers `null`
+  // `POST /api/paths` on the row's first hover by one asker per context and `cwd` pair, kept for the page's life.
+  // One the route refused, or whose first answer has no file form, goes quiet: every later batch answers `null`
   // with no fetch. The answer's `file`, `label` and `wait` are kept from the first answer. An `id:` row carries the
-  // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and the asker, its `meta` with it, is one per
-  // context and `cwd` pair, so a session that moved has each run asked again; the `ctx` sent is unchanged.
+  // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and it keys the asker, its `meta` with it,
+  // so a session that moved has each run asked again; the `ctx` sent is unchanged.
   AO.ITEM_TEXT = ".body, .boardreply";
   const itemAskers = new Map();
   const itemKey = (ctx, cwd) => `${ctx}\n${cwd || ""}`;
@@ -10843,10 +10943,12 @@
 
   // The top bar is on every page and its chips are rendered server-side, so the fit is set up here
   // rather than in any one page's init (the script tag is at the end of the body: the DOM is up).
-  window.addEventListener?.("resize", fitUsage);  // `?.`: the node probe of test_ui_inbox has no real window
+  window.addEventListener?.("resize", AO.fitBar);  // `?.`: the node probe of test_ui_inbox has no real window
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitUsage);  // the strip is measured in its own face
   fitUsage();
   AO.holdBar();
   AO.railFade($(".setrail"));
+  AO.railFade($(".setchips"));
   // design §4.5a the ***i*** mark (TD-157, built by TD-167): the team card's, the Focus header's and
   // the exited banner's. One delegated press for all of them — a header or a banner is redrawn by
   // the stream, which would drop a listener bound to the button — and which are open is this
@@ -10917,7 +11019,7 @@
     if (mode === "days") return `${n(days, 7)}d`;
     return mode === "due" || mode === "all" ? mode : "next:10";
   };
-  // §4.5 screen 16 *The section index* (TD-2903): the rail's links under Settings and the phone's chips, the section in
+  // §4.5 screen 16 *The section index* (TD-2903): the rail's links under Settings and, where the rail is a row, the chips; the section in
   // view marked as the current page is, with `aria-current="true"` — the last whose head has passed under the held bar
   AO.sectionIndex = function () {
     const links = $$(".railsecs a[data-sec], .setchips a[data-sec]");
@@ -10932,8 +11034,10 @@
       for (const sec of secs) if (sec.getBoundingClientRect().top <= line) cur = sec;
       // at the page's foot the last sections cannot reach the top: the last one is in view
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = secs.at(-1);
-      if (cur.id === shown) return;
-      shown = cur.id;
+      const chips = $(".setchips");
+      const at = `${cur.id} ${chips ? chips.clientWidth : 0}`;  // a desk draws no chips (0): scrolled again when their width changes
+      if (at === shown) return;
+      shown = at;
       links.forEach((a) => {
         const on = a.dataset.sec === cur.id;
         a.classList.toggle("on", on);
@@ -11118,9 +11222,9 @@
       if (save) save.disabled = !dirty && !$(".setstale", f);
       if (cancel) cancel.hidden = !dirty;
       // **Send a test** sends the saved values, so not while the card holds others (§4.5a **You**: **Telegram**)
-      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; }
+      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; AO.offWhy($(".settgoff", f), dirty ? test.title : ""); }
       // **Make key** waits while the Push card holds changes not yet saved (§4.5a **You**: **Push**)
-      const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; }
+      const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; AO.offWhy($(".setpushoff", f), make.title); }
       // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
       // ticked, so both are set in one edit, and hides again when Cancel puts the toggle back
       const dirWork = f.elements.director_work, dirWatch = $(".setdirwatch", f); if (dirWork && dirWatch) dirWatch.hidden = !dirWork.checked;

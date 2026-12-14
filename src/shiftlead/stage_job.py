@@ -36,7 +36,7 @@ from shiftlead.stagerecord import JOB_KEY
 SEATS = ("board-answers", "unheld-pull-requests")
 
 JobActName = Literal["reconcile", "offer", "offer-again"]
-PR_KINDS = ("red", "filing", "sync", "lift", "sweep", "record", "fix")  # the orders a pull request's job is (§4.9c)
+PR_KINDS = ("red", "filing", "handed", "sync", "lift", "sweep", "record", "fix")  # a pull request's job's (§4.9c)
 FIX = "fix"  # an audit's fix pull request's job, written at the run's end, never by the trigger (TD-3039)
 
 
@@ -264,6 +264,18 @@ def board_objects(orders: Iterable[Mapping[str, Any]], entries: Mapping[str, Map
     return out
 
 
+def named_prs(jobs: Mapping[str, Mapping[str, Any]]) -> frozenset[int]:
+    """The pull requests the open job records name, each its record's `pr` or a `pr-<n>` record's object, one waiting
+    on the person too: an entry whose id such a branch holds waits while the job is open (§4.9d *A pull request a job
+    record names is that job's*, TD-3150)."""
+    out: set[int] = set()
+    for key, r in jobs.items():
+        if _open(r):
+            named = [r.get("pr"), str(key)[3:] if str(key).startswith("pr-") else None]
+            out |= {int(str(n)) for n in named if str(n).isdecimal()}
+    return frozenset(out)
+
+
 def entries_work(
     pickable: Iterable[str],
     entries: Mapping[str, Mapping[str, Any]],
@@ -296,10 +308,12 @@ def pr_objects(
 ) -> dict[str, PrObject]:
     """The trigger of the seat for pull requests nobody holds (design §4.9c *Two of the five are not seats today*): of
     a repo reading's pull request orders (`teamrun.pr_orders`, each unheld and past its bound), the key of each red,
-    filing, sync, lift or sweep pull request that asks for a job, with when it asked, on its kind's own stamp
-    (`red_since`, `filing_since`, `sync_since`, `lift_since`, `sweep_since`). A fork's sync is left out (`fork_sync`,
-    a sync row with no `fork` read as a fork's), so a stranger's pull request never reaches a session; another
-    login's sync and a sync draft are the seat's, and a lift or sweep order is never a fork's or a draft's. A pull
+    filing, handed, sync, lift or sweep pull request that asks for a job, with when it asked, on its kind's own stamp
+    (`red_since`, `filing_since`, `handed_since`, `sync_since`, `lift_since`, `sweep_since`).
+    A fork's sync is left out (`fork_sync`, a sync row with no `fork` read as a fork's), so a stranger's pull request
+    never reaches a session; another
+    login's sync is an order only once the person handed it over (`workorders.is_sync_order`), and is then the seat's as
+    a sync draft is, and a lift or sweep order is never a fork's or a draft's. A pull
     request an open stage record names (`entries`), or a board answer's open job (`jobs`), is that record's; one in
     `work` is a pickable entry's (`entries_work`). A pull request from the fix branch of an audit run that holds its
     lease (`fixing`), and one an audit's fix job holds (`kind: fix`), are skipped too (§4.9c *An audit may fix the docs
@@ -322,7 +336,7 @@ def pr_objects(
         key = f"pr-{num}"
         if not JOB_KEY.fullmatch(key):
             continue  # no pull request's number: never a job, and never a raise that stops the pass
-        kind = next((k for k in ("sync", "lift", "sweep", "filing") if o.get(k)), "red")
+        kind = next((k for k in ("sync", "lift", "sweep", "handed", "filing") if o.get(k)), "red")
         reason = str(o.get("reason") or "") if kind == "sync" else ""
         since = str(o.get(f"{kind}_since") or "")
         if kind == "sweep" and o.get("sweep") == "record":

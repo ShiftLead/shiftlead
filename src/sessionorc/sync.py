@@ -25,7 +25,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import cadence, paths, promote, yamltext
+from sessionorc import cadence, paths, promote, reports, yamltext
 from sessionorc import held as held_mod
 from sessionorc.workorders import _git as _git_bytes
 from sessionorc.workorders import default_branch
@@ -278,13 +278,9 @@ def prune(sync: dict[str, Any], prs: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def decline(pr: dict[str, Any], login: str | None) -> str | None:
-    """Why a green sync PR is not the home's to check, or None (§6 *Sync*'s two kinds)."""
-    if pr.get("fork"):
-        return "forked"
-    author = str(pr.get("author") or "")
-    if not login or author.lower() != login.lower():
-        return f"author {author or '(unknown)'} is not the home's"
-    return None
+    """Why a green sync PR is not the home's to check, or None (§6 *Sync*'s two kinds): `reports.outside` with no
+    hand-over, so a sync PR the person handed over is still never the pass's to merge (§4.4, TD-3150)."""
+    return reports.outside(pr, login)
 
 
 def block_body(line: str) -> str:
@@ -303,10 +299,25 @@ def _gh(root: Path | str, args: list[str], timeout: float = GH_TIMEOUT) -> tuple
     return None, cp.stdout or ""
 
 
-def gh_login() -> str | None:
-    """The home's own `gh` login (`gh api user`), the account `sync-all.sh` pushes as; None unread."""
-    why, out = _gh(Path.home(), ["api", "user", "--jq", ".login"])
+def gh_login(host: str = "") -> str | None:
+    """The home's own `gh` login (`gh api user`), the account `sync-all.sh` pushes as, on `host` (github.com where
+    none is given); None unread."""
+    why, out = _gh(Path.home(), ["api", *(["--hostname", host] if host else []), "user", "--jq", ".login"])
     return out.strip() or None if why is None else None
+
+
+def login_host(remote: str) -> tuple[str, str]:
+    """`(forge, host)`, the one account an origin's PRs are read against: each forge's host has its own login."""
+    forge, where = reports.forge_of(remote)
+    return forge, where.partition("/")[0]
+
+
+def home_login(forge: str, host: str) -> str | None:
+    """The home's own login on a forge's host (`login_host`): `gh`'s, or on GitLab `glab`'s `username`; None unread."""
+    if forge != "gitlab":
+        return gh_login(host) if host else gh_login()
+    got, why = reports._glab_api(Path.home(), host, "user", GH_TIMEOUT)
+    return str(got.get("username") or "") or None if why is None and isinstance(got, dict) else None
 
 
 def comment(root: Path | str, number: int, body: str) -> str | None:

@@ -92,18 +92,32 @@ def entry_on(root: Path | str, ref: str, read: LedgerRead, tid: str, index: Ledg
     return EntryOn(standing, text=own if own is not None else entry_text(read.text, tid))
 
 
+def _repo_file_at(root: Path | str, ref: str) -> tuple[bool, str | None]:
+    """`.shiftlead.yml` at `ref`: whether git answered, and its text, None where the tree holds no such file."""
+    listed = ledger._git(root, "ls-tree", "--full-tree", "--name-only", ref, "--", repoconfig.FILE)
+    if listed is None or not listed.strip():
+        return listed is not None, None
+    text = ledger._git(root, "show", f"{ref}:{repoconfig.FILE}")
+    return text is not None, text
+
+
+def repo_flows_at(root: Path | str, ref: str) -> flow3.RepoFlows | None:
+    """What the repo sets of the built-in flows' audits at `ref`, `.shiftlead.yml`'s `flows:` (§4.9c *A repo sets a
+    built-in flow's audits without copying it*, TD-3160). None: git could not read it, which is neither no settings (no
+    file there, or no key) nor wrong ones."""
+    read, text = _repo_file_at(root, ref)
+    return flow3.repo_flows(text) if read else None
+
+
 def protected_at(root: Path | str, ref: str) -> list[str] | None:
     """The repo's protected files, `.shiftlead.yml`'s `held:` at `ref`. Empty: the tree was read and holds no such file
     or no such key. None: it could not be read or is not valid, so an `only-when` stage keeps its review. This reads the
     file itself because `held.repo_key` answers an unreadable file with an empty list."""
-    listed = ledger._git(root, "ls-tree", "--full-tree", "--name-only", ref, "--", repoconfig.FILE)
-    if listed is None:
+    read, text = _repo_file_at(root, ref)
+    if not read:
         return None
-    if not listed.strip():
-        return []
-    text = ledger._git(root, "show", f"{ref}:{repoconfig.FILE}")
     if text is None:
-        return None
+        return []
     try:
         return repoconfig.held_for(repoconfig.load_text(text, root)) or []
     except ValueError:
@@ -557,7 +571,8 @@ class RepoFacts:
     sessions were read this pass, so a node nobody reached is never read as its session gone. `open_asks` are the
     addresses with an open ask of their own, `merging` the entries whose merge is in flight, and `was` the flow the
     team's records were written under, read before its copy is replaced. `held` is `held_read`'s, None where it could
-    not be known. `may_start` is whether the team may start a session; `limits` its numbers (§4.9d *Sessions at once*),
+    not be known, and `jobs` the pull requests an open job record names.
+    `may_start` is whether the team may start a session; `limits` its numbers (§4.9d *Sessions at once*),
     from which the pass works out each entry's `within_size`, and None where the caller gives none, so `within_size`
     is taken as given. `gates` False: the repo reads unserved, so no `merging` record's gate is run (TD-2936).
     """
@@ -573,6 +588,7 @@ class RepoFacts:
     teams: Collection[str] = ()
     rows: tuple[Mapping[str, Any], ...] = ()
     held: Collection[int] | None = ()
+    jobs: Collection[int] = ()
     branches: Collection[str] = ()
     protected: Collection[str] | None = None
     sessions: Mapping[str, Session] | None = None
@@ -655,6 +671,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         teams=repo.teams,
         rows=repo.rows,
         held=repo.held or (),
+        jobs=repo.jobs,
         branches=repo.branches,
         was=_written_under(repo, written_under),
         session=repo.sessions.get(holder) if holder and repo.sessions is not None else None,

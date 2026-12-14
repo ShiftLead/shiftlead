@@ -154,6 +154,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     NEAR_CAP,  # noqa: F401
     NO_CONTROLLERS,  # noqa: F401
     NO_GRANTS,  # noqa: F401
+    NO_NUMBER,  # noqa: F401
     PLACE_TTL,  # noqa: F401
     PLACE_WAIT,  # noqa: F401
     TOPBAR_TITLES,  # noqa: F401
@@ -269,6 +270,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     CI_BILLING_REASON,  # noqa: F401
     GH_USER_TTL,  # noqa: F401
     GH_USER_WAIT,  # noqa: F401
+    HAND_TITLE,  # noqa: F401
     INBOX_SECTIONS,  # noqa: F401
     LOOK_KINDS,  # noqa: F401
     NEEDS_YOU_ROWS,  # noqa: F401
@@ -385,6 +387,8 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     ledger_rows,  # noqa: F401
     left_behind_rows,
     live_look,  # noqa: F401
+    login_pr_rows,
+    login_pr_state,  # noqa: F401
     look_pair,  # noqa: F401
     look_review,  # noqa: F401
     look_seat,
@@ -574,6 +578,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     fork_title,  # noqa: F401
     ledger_lists,  # noqa: F401
     line_title,  # noqa: F401
+    login_tag,  # noqa: F401
     missing_seams,
     org_layout,
     pr_rows,  # noqa: F401
@@ -1652,10 +1657,10 @@ def declared_of(rows: Any) -> dict[str, list[str]]:
 
 async def paths_for(call: Any, body: dict[str, Any]) -> dict[str, Any]:
     """`POST /api/paths` (§4.6 *A path in the Inbox and the Queue is a link too*, TD-1108): the runs one
-    item names, resolved by its context — `id:<record id>` on that record's host by `dir`, `repo:<root>`
-    against that checkout at the home, `home` for absolute and `~/` runs alone — with the context's
-    editor file form. The grammar and the bounds are a 400 before anything is read; a forgotten record
-    or an unregistered repo is a 200 that says `refused`, every run `null`; anything else that fails
+    item names, resolved by its context — `id:<record id>` on that record's host against its `cwd` then its
+    `dir`, `repo:<root>` against that checkout at the home, `home` for absolute and `~/` runs alone — with
+    the context's editor file form. The grammar and the bounds are a 400 before anything is read; a forgotten
+    record or an unregistered repo is a 200 that says `refused`, every run `null`; anything else that fails
     is the RPC's own non-200, so the page caches nothing."""
     runs, ctx = body.get("runs"), body.get("ctx")
     if not isinstance(runs, list) or not all(isinstance(r, str) for r in runs):
@@ -1989,6 +1994,8 @@ class Readings:
             + red_pr_rows(repos, fleet, cut_over=await asyncio.to_thread(teamstore.first_shape_off))
             # §4.5a *Inbox row: fork's PR* (TD-1292): ready to precheck, in any repo; the line's host the home's
             + fork_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
+            # §4.5a *Inbox row: another login's PR* (TD-3151): not handed over, in any repo
+            + login_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
             # §4.5a *Inbox row: CI not starting* (TD-687): the home's spells, Open's billing page off the loop
             + await asyncio.to_thread(ci_not_run_kinds, ci_not_run_rows(home.get("ci_spells")))
             # §4.5a *Inbox row: temporary space low* (TD-2083): the home's spells, a row per host and pool
@@ -2706,6 +2713,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += red_pr_rows(repos, sessions, cut_over=cut_over)
         # …and a fork's PR ready to precheck, in any repo (§4.5a *Inbox row: fork's PR*, TD-1292)
         promos += fork_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
+        # …and another login's PR not handed over, in any repo (§4.5a *Inbox row: another login's PR*, TD-3151)
+        promos += login_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
         # …and an account whose CI never starts (§4.5a *Inbox row: CI not starting*, TD-687)
         promos += ci_not_run_rows(None if agent_down else (info or {}).get("ci_spells"))
         # …and a host's temporary space low (§4.5a *Inbox row: temporary space low*, TD-2083)
@@ -7456,6 +7465,14 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if not key:
                 raise HTTPException(400, "killed_dismiss names the incident's key")
             got = await call("killed_dismiss", key=key)
+            return JSONResponse({"ok": True, **got})
+        if action == "pr_hand":
+            # design §4.5a **Inbox row: another login's PR** (§4.4, TD-3151): **Hand over**, the person's own, gives the
+            # PR to the sessions at the head the row was drawn from; a refusal comes back in the agent's words
+            repo, n = str(body.get("repo") or "").strip(), body.get("n")
+            if not repo or not isinstance(n, int):
+                raise HTTPException(400, "pr_hand names the repo and the pull request's number")
+            got = await call("pr_hand", repo=repo, n=n, head=str(body.get("head") or ""))
             return JSONResponse({"ok": True, **got})
         if action == "attention_snooze":
             # design §4.5a **Inbox row: state** / §4.10: a **state row's** snooze — `stalled?` and

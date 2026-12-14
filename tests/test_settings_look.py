@@ -5,10 +5,14 @@ team and set wrappers keeping the page's gap, and the gauge's words under it."""
 
 from __future__ import annotations
 
+import json
 import pathlib
 import re
+import shutil
+import subprocess
 
 import pytest
+from conftest import scratch_dir
 from fastapi.testclient import TestClient
 
 STATIC = pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static"
@@ -131,11 +135,8 @@ def test_delete_is_the_last_row_disabled_with_its_reason_where_the_read_shows_a_
 
 # ---- TD-3157: the fields, heads and tap targets left to draw as screen 16 says ----
 
+MIDDLE = "@media (max-width: 1100px) {"  # a phone and the middle (design §4.5 *Widths*)
 TOUCH = "@media (max-width: 720px), (pointer: coarse) {"
-FIELD = (
-    ".setarea .page :is(input.input, select.input, input.setin, select.setin)"
-    ':not([type="checkbox"]):not([type="radio"])'
-)
 
 
 def _blocks(head: str) -> list[str]:
@@ -145,7 +146,7 @@ def _blocks(head: str) -> list[str]:
 
 def _area_touch() -> str:
     """The hit-area rule's query: the settings area's one block for a phone or a touch screen."""
-    (block,) = [b for b in _blocks(TOUCH) if ".setarea :is(.btn" in b]
+    (block,) = [b for b in _blocks(TOUCH) if ".setarea .flmove button" in b]
     return block
 
 
@@ -184,9 +185,7 @@ def test_every_field_takes_the_compact_field():
 
 def test_a_touch_screens_fields_do_not_zoom_the_page():
     block = _area_touch()
-    assert FIELD + " { height: 40px; font-size: var(--t-field); }" in block
-    assert ".setarea .page textarea:is(.input, .mono) { font-size: var(--t-field); }" in block
-    assert CSS.count("height: 40px; font-size: var(--t-field); }") == 1, "one query says a phone's field size"
+    assert "--t-field" not in block, "a field's size is the block's every page shares (tests/test_ui_widths.py)"
     assert (
         ".briefspage textarea" in CSS
         and '<textarea class="mono" name="text"' in (TEMPLATES / "briefs.html").read_text()
@@ -196,8 +195,8 @@ def test_a_touch_screens_fields_do_not_zoom_the_page():
 def test_an_unsaved_flows_name_keeps_its_size():
     rule = ".setarea .page.flowspage .flhead input.input.flname"
     assert "font-size: var(--t-title)" in _rule(rule) and "font-weight: 600" in _rule(".flhead .flname")
-    # it outranks the compact field: six classes over that rule's five
-    assert rule.count(".") > 2 + 1 + FIELD.count(":not(")
+    # a phone's field size is the same 16 px, so the shared block's rule changes nothing in it
+    assert "--t-title: 16px" in CSS and "--t-field: 16px" in CSS
 
 
 def test_the_small_cards_rows_are_one_column_on_a_phone():
@@ -212,8 +211,7 @@ def test_hit_areas_are_forty_pixels_on_a_touch_screen():
         '.setarea input[type="checkbox"]::after { content: ""; position: absolute; inset: -12px -5px; }',  # 16 + 24
         '.setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }',  # 14 + 26
         '.setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }',
-        ".setarea .page details.more .menu button { min-height: 40px; }",
-        ".setarea .flmove button { min-width: 40px; min-height: 40px; }",
+        ".setarea .flmove button { min-width: 40px; }",
         ".setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em;"
         " min-height: 40px; }",
         ".setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }",
@@ -240,8 +238,108 @@ def test_a_narrow_card_is_drawn_as_a_phone_draws_it():
     assert "container: teamcard / inline-size" in CSS
 
 
+def test_an_edited_cards_heading_and_rows_share_their_columns():
+    # each row is a grid of its own, so a column sized by its content starts elsewhere on each (TD-3188)
+    (cols,) = re.findall(r"\n\.flrec\.edit :is\(\.flhrow, \.flerow\) \{ grid-template-columns: ([^;]*); \}", CSS)
+    assert cols == "120px minmax(0, 1fr) 320px"
+    assert "nowrap" not in "".join(re.findall(r"\.flrec\.edit \.flnext \{([^}]*)\}", CSS)), "a wide limit wraps"
+
+
+def test_a_stacked_cards_next_is_no_wider_than_its_card():
+    # a pick is as wide as its longest option until something above it has a width (TD-3189)
+    (phone,) = [b for b in _blocks("@media (max-width: 720px) {") if ".flhrow { display: none; }" in b]
+    (to,) = re.findall(r"\.flrec\.edit \.flerow \.to \{([^}]*)\}", phone)  # the narrow card's block says the same
+    assert "justify-self: start" in to and "max-width: 100%" in to
+    assert "max-width: 100%" in _rule(".flrec.edit .flans > :is(input, select)")
+
+
 def test_the_rail_scrolls_inside_the_window():
     rail = _rule(".setrail")
     assert "max-height: calc(100dvh - var(--barh) - 12px)" in rail and "overflow-y: auto" in rail
-    (phone,) = [b for b in _blocks("@media (max-width: 720px) {") if ".setrail { position: static;" in b]
-    assert "max-height: none" in phone, "on a phone it is a row, not held"
+    (row,) = [b for b in _blocks(MIDDLE) if ".setrail { position: static;" in b]
+    assert "max-height: none" in row, "on a phone and in the middle it is a row, not held"
+
+
+# ---- TD-3169: the middle, 721 to 1100 px ----
+
+
+def test_the_rail_is_a_row_and_the_chips_are_drawn_up_to_1100_px():
+    """Design §4.5 *Widths*: the rail, the section chips and the flow pick change at 1100 px, each card at 720."""
+    (rail,) = [b for b in _blocks(MIDDLE) if ".setrail { position: static;" in b]
+    for rule in (
+        ".setrail .raillabel { display: none; }",
+        ".setarea > .page { max-width: none; padding-left: 16px; padding-right: 16px; }",
+        ":is(.setrail, .setchips).fade-r { mask-image:",
+    ):
+        assert rule in rail, rule
+    (chips,) = [b for b in _blocks(MIDDLE) if ".setchips { display: flex;" in b]
+    assert ".setrail .railsecs { display: none; }" in chips
+    (flows,) = [b for b in _blocks(MIDDLE) if ".flcols {" in b]
+    for rule in (
+        ".flhrow, .flerow { grid-template-columns: 120px minmax(0, 1fr) 210px; }",
+        ".fllist .flitems { display: none; }",
+        ".fllist .flpick { display: flex;",
+        ".fladd .flpal { display: block;",
+    ):
+        assert rule in flows, rule
+    # what screen 16 says of a phone alone stays a phone's
+    phone = "\n".join(_blocks("@media (max-width: 720px) {"))
+    middle = rail + chips + flows
+    for rule in (
+        ".sethead .setheadright { flex-basis: 100%; }",
+        ".teamtabs { flex-wrap: nowrap;",
+        ".flhrow { display: none; }",
+        ".setpage .setrepohead { display: none; }",
+        ".briefspage .bhead { display: none; }",
+        ".toolspage .tlname { grid-area: name; }",
+    ):
+        assert rule in phone and rule not in middle, rule
+
+
+RAIL_PROBE = """
+const fs = require("fs");
+const noop = () => {};
+const el = () => ({ dataset: {}, style: {}, classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
+  addEventListener: noop, querySelector: () => null, querySelectorAll: () => [] });
+const onResize = [];
+global.window = { matchMedia: () => ({ matches: false, addEventListener: noop }),
+  addEventListener: (t, f) => { if (t === "resize") onResize.push(f); } };
+global.document = { documentElement: el(), body: el(), addEventListener: noop, createElement: el,
+  querySelector: () => null, querySelectorAll: () => [] };
+global.localStorage = { getItem: () => null, setItem: noop };
+global.matchMedia = () => ({ matches: false });
+global.setInterval = noop; global.setTimeout = noop; global.clearTimeout = noop;
+global.location = { pathname: "/", protocol: "http:", host: "x" };
+global.fetch = () => Promise.reject(new Error("no calls"));
+eval(fs.readFileSync(process.argv[2], "utf8"));
+// a desk's rail, 170 px with nothing beyond it, then a row of 600 px whose marked link stands at 500 to 580
+const on = { offsetWidth: 80, getBoundingClientRect: () => ({ left: 500 - rail.scrollLeft }) };
+const classes = new Set();
+const rail = { clientWidth: 170, scrollWidth: 170, left: 0, addEventListener: noop, querySelector: () => on,
+  getBoundingClientRect: () => ({ left: 0 }),
+  get scrollLeft() { return this.left; },
+  set scrollLeft(v) { this.left = Math.max(0, Math.min(v, this.scrollWidth - this.clientWidth)); },
+  classList: { toggle: (c, set) => (set ? classes.add(c) : classes.delete(c)) } };
+const said = [];
+const say = () => said.push([rail.scrollLeft, [...classes].sort().join(" ")]);
+const resize = (c, s) => { rail.clientWidth = c; rail.scrollWidth = s; onResize.forEach((f) => f()); say(); };
+window.AO.railFade(rail); say();
+resize(360, 600);              // the window narrows to a row: the marked link comes into view, the fade with it
+rail.scrollLeft = 0; resize(360, 600);  // the same width again (a phone's address bar): where the person left it
+resize(700, 700);              // it all fits
+console.log(JSON.stringify(said));
+"""
+
+
+def test_a_window_that_narrows_to_the_row_brings_the_marked_page_into_view():
+    """`AO.railFade` runs as itself at every width, with no reload (§4.5 screen 16 *The rail*)."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the rail's fade is JavaScript, and nothing else runs it")
+    probe = scratch_dir("ao-rail-fade-") / "probe.js"
+    probe.write_text(RAIL_PROBE, encoding="utf-8")
+    out = subprocess.run([node, str(probe), str(STATIC / "app.js")], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout) == [[0, ""], [240, "fade-l"], [0, "fade-r"], [0, ""]]
+    # the section chips take the same fade
+    assert 'AO.railFade($(".setchips"));' in (STATIC / "app.js").read_text(encoding="utf-8")

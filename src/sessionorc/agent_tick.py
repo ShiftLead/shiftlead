@@ -5928,8 +5928,11 @@ class TickMixin:
             got = {}
             # the archive's entries each ledger read gave (`_archived`), and the branch names a fetch found moved
             side: dict[str, Any] = {"archived": {}, "branches": dict(self._ledger_branch), "moved": set()}
+            closed: list[tuple[str, dict[str, Any]]] = []  # the hand-overs whose PR the pass reads closed (TD-3150)
+            side["stamp"] = self._outside_stamp(closed)
             if todo:
                 got = await asyncio.to_thread(read, todo, prev, full, roots, live, ledgers, boards, keys, emit, side)
+            self._drop_handed(closed)
             for r in side["moved"]:
                 self._ledger_branch.pop(r, None)
             if due:
@@ -6244,8 +6247,8 @@ class TickMixin:
 
     def ready_in_paths(self) -> list[str]:
         """The PRs the director's `merge` may wake on (§6 rule 3, §4.9b, TD-1936): each open PR read `ready` and
-        waiting on the person's merge, every file it changes in `director.merge_paths` as read in its repo, not a
-        fork's — `<repo>#<n>`, in order."""
+        waiting on the person's merge, every file it changes in `director.merge_paths` as read in its repo, none
+        outside the org's (§4.4, TD-3150) — `<repo>#<n>`, in order."""
         out: list[str] = []
         for r in director_work.by_name(self._repos).values():
             bound = r.get("merge_bound")
@@ -6253,7 +6256,7 @@ class TickMixin:
                 continue
             b = director_merge.Bound.of(bound)
             for p in ((r.get("prs") or {}).get("open") or []) if isinstance(r.get("prs"), dict) else []:
-                if not isinstance(p, dict) or not p.get("ready") or not p.get("waits_merge") or p.get("fork"):
+                if not isinstance(p, dict) or not p.get("ready") or not p.get("waits_merge") or workorders.theirs(p):
                     continue
                 if b.outside(p.get("files") or []) is None:
                     out.append(f"{r.get('name')}#{p['number']}")
@@ -6584,7 +6587,7 @@ class TickMixin:
         `side`, where given, is what the pass hands back beside the readings (TD-1471): under `archived` each root's
         archive entries its ledger read gave (`ledger.archived`, kept by the host agent as `_archived`, never in the
         reading), from `branches` each root's default branch's name as the tick keeps it, and into `moved` the
-        roots whose fetch found that name moved."""
+        roots whose fetch found that name moved; its `stamp` is the pass's `_outside_stamp` (TD-3150)."""
         now = datetime.now(UTC)
         stamp = now.isoformat()
         by_remote: dict[str, dict[str, Any]] = {}
@@ -6600,7 +6603,7 @@ class TickMixin:
                 out[root], arch, fetched = TickMixin._read_repo(
                     root, old, root in full, now, by_remote, resolve, reader, ledger=led, boards=boards,
                     held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
-                    branch=((side or {}).get("branches") or {}).get(root),
+                    branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
                 )  # fmt: skip
                 if side is not None:
                     if arch is not None:
@@ -6628,7 +6631,8 @@ class TickMixin:
     def _fork_lines(root: str, prs: Any) -> Any:
         """The PR reading as `root`'s checkout gives it (design §4.5 screen 11 *Review*, TD-1292): each
         fork's PR row carries `precheck_line`, the person's `--fork-ok` line led by `cd <root>`
-        (`cadence.precheck_person`), for this checkout's own root. The reading is shared by every checkout
+        (`cadence.precheck_person`), for this checkout's own root, and another login's not handed over the same
+        line without `--fork-ok` (`reports.another_login`, TD-3151). The reading is shared by every checkout
         of one remote (`by_remote`), so the rows are copied, never written in place; a GitLab reading's
         rows, which carry no `prechecked`, get none."""
         rows = prs.get("open") if isinstance(prs, dict) else None
@@ -6636,9 +6640,11 @@ class TickMixin:
             return prs
         out: list[Any] = []
         for p in rows:
-            if isinstance(p, dict) and (p.get("fork") or "precheck_line" in p):
+            if isinstance(p, dict) and (p.get("fork") or reports.another_login(p) or "precheck_line" in p):
                 p = {k: v for k, v in p.items() if k != "precheck_line"}
-                line = cadence_mod.precheck_person(root, p["number"]) if p.get("fork") and "prechecked" in p else None
+                fork = bool(p.get("fork"))
+                theirs = (fork or reports.another_login(p)) and "prechecked" in p
+                line = cadence_mod.precheck_person(root, p["number"], fork=fork) if theirs else None
                 if line:
                     p["precheck_line"] = line
             out.append(p)
@@ -6673,6 +6679,7 @@ class TickMixin:
         roster: list[str] | None = None,
         emit: Callable[[str, str, str, datetime], None] | None = None,
         branch: str | None = None,
+        stamp: Callable[..., Any] | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]] | None, workorders.Fetched | None]:
         """One checkout's reading (`_read_repos`), the archive's entries its ledger read gave (None: not read, or
         failed) and the outcome of its fetch (None: none run): `by_remote` holds the PR readings taken in this
@@ -6680,8 +6687,9 @@ class TickMixin:
         ledger as it stands (a pass for the board alone); `boards` is the board's clock (`_read_boards`);
         `roster` the registry's checkouts, where the seams find agent-cadence's (§5 *Which agent-cadence*).
         A due pass fetches the default branch (`branch`, the tick's name for it) **before** it reads the ledger,
-        and the board's read reuses that fetch (§4.4 *The ledger is read against origin*, TD-1471)."""
-        stamp = now.isoformat()
+        and the board's read reuses that fetch (§4.4 *The ledger is read against origin*, TD-1471). `stamp` says whose
+        each open PR is (`_outside_stamp`, TD-3150), a reading that failed stamped again as it stands."""
+        at = now.isoformat()
         remote = reports._git(root, "remote", "get-url", "origin") if due else None
         remote = (remote or "").strip() if due else str(old.get("remote") or "")
         fetched = workorders.fetch_origin(root, branch) if due and remote else None
@@ -6704,7 +6712,9 @@ class TickMixin:
                 fresh = reports.pr_reading(
                     root, now, old=prs, held=held, remote=remote, emit=emit, filing=filing, ready=ready
                 )
-                prs = {**(prs or {}), "error": fresh["error"], "failed_at": stamp} if "error" in fresh else fresh
+                prs = {**(prs or {}), "error": fresh["error"], "failed_at": at} if "error" in fresh else fresh
+                if stamp is not None:
+                    prs = stamp(root, remote, prs, "error" not in fresh)
                 if remote:
                     by_remote[remote] = prs
             prs = TickMixin._fork_lines(root, prs)  # this checkout's own copy (§4.5 screen 11, TD-1292)
@@ -6722,7 +6732,7 @@ class TickMixin:
                 log.exception("reading the seams of %s failed", root)
             seams = seams_mod.with_adoption(seams, root, prs)  # *adoption PR #n open* (§5 *The seams*, TD-1010)
         TickMixin._settle_ledger(root, remote, led, seams, now, fresh=ledger and "error" not in led)
-        bds, wos = TickMixin._read_boards(root, old, due, boards, stamp, fetched=fetched)
+        bds, wos = TickMixin._read_boards(root, old, due, boards, at, fetched=fetched)
         merge_bound = old.get("merge_bound")
         if due:  # `director.merge_paths` read against this repo's own globs (§4.9b, §5, TD-1936)
             merge_bound = TickMixin._merge_bound(root)
@@ -6739,7 +6749,7 @@ class TickMixin:
             **({"merge_bound": merge_bound} if merge_bound else {}),
             # what closed, and by which PR (§4.4 *Repo facts*, TD-604): the history's and the PRs' join
             "completed": ledger_mod.completed(led.get("recent"), (prs or {}).get("recent")),
-            "at": stamp if due else str(old.get("at") or stamp),
+            "at": at if due else str(old.get("at") or at),
         }
         return reading, archived, fetched
 

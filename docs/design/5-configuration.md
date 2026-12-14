@@ -254,6 +254,9 @@ held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (
 
 settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over settings.yml's settle:, key by key
                                       # this repo's own flows and roles are directories in .shiftlead/, not keys (§4.9c)
+flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (TD-3160):
+  design-wise:                        # a built-in flow; a team running it runs it with these, read at origin's default branch
+    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `touching:`, `fixes:` and `coverage:`, each replacing the flow's whole
 teams:                                # §4.9: the repo's own teams, aggregated into the org; org.yml wins a name
   grind: {flows: [build], manager: {role: manager, name: manager}, members: [{role: grinder, count: 2, name: grinder}]}
 ready_when: [tree_clean, branch_pushed, pr_merged, no_subagents, ledger_touched]   # read by nothing yet
@@ -277,6 +280,10 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   `worktrees:` are refused, the error naming where each is decided — the adapter per session and per
   profile, and a session's worktree always `<repo>/.claude/worktrees/<name>` (the host agent creates it
   there, and no key of this file moves it). **`anchor:`** is retired (§4.9b *No anchor seat*): `anchor: false` is read and passed over, any other value refused as retired, since no seat runs in a main checkout (§9 invariant 2).
+
+  **`flows:`** is checked with the flow it sets, not as this file loads: a wrong one is a problem of that flow, whose team
+  keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
+  TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that.
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
@@ -318,8 +325,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   - **the ledger**, in ledgerboard format at `ledger:` — a file, or a v2 directory of one file per entry
     (§4.4 *Either layout*; default `docs/ledger` where that is a directory, else `docs/technical_debt.md`) — the format
     `ShiftLead/ledgerboard`'s `SPEC.md` defines and its package reads — the one parser,
-    vendored as `src/sessionorc/ledgerboard/` (v2.5, TD-1415) at the release the pinned tree's
-    `scripts/ledgerboard/` names (§8 *Which side a thing lives on*).
+    vendored as `src/sessionorc/ledgerboard/` (TD-1415) at the release the pinned tree's
+    `scripts/ledgerboard/` names, which each file's first line says (§8 *Which side a thing lives on*).
 
   **agent-cadence's own repo is its source**, not a consumer: a checkout whose root holds `files/` and `sync.sh` or, once
   `sync.sh` retires, `launcher/INTERFACE` (TD-1024) carries no lock and is at its own head, so its tree is itself (no lock, no `OLDEST` check)
@@ -453,8 +460,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
   started outside ShiftLead misses the cadence's nudge*, and nothing more. The line has **vintages**, each
   agent-cadence's seed of its day: the adapter knows the current one (`CADENCE_HOOK_LINE`) and the ones before it
-  that a repo may still carry (`CADENCE_HOOK_LINES_PAST`: the 2026-09-25 main-checkout line, then the 2026-09-11
-  `$CLAUDE_PROJECT_DIR` line — agent-cadence's seed since it became one line), and any of them reads as present — a repo not yet synced is not warned for an older seed. Two more words read the line
+  that a repo may still carry (`CADENCE_HOOK_LINES_PAST`, newest first: the current line under the tool's old name, dev-cadence, then the
+  2026-09-25 main-checkout line, then the 2026-09-11 `$CLAUDE_PROJECT_DIR` line — agent-cadence's seed since it became one line), and any of them reads as present — a repo not yet synced is not warned for an older seed. Two more words read the line
   (TD-1024): where no SessionStart command is a vintage this build knows but one names agent-cadence's runner or
   launcher (`cadence_hooks.sh`, `agent-cadence hook`), it warns *SessionStart line is not one this build knows:
   agent-cadence's seed may be newer than ShiftLead's copy — or copy the line from agent-cadence's

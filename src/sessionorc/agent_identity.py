@@ -327,7 +327,7 @@ class IdentityMixin:
             self.identity_store.save(self.identity_alarms)
 
     async def rpc_identity_ack(self, id: str | None = None, caller: Any = None) -> dict[str, Any]:
-        """**Acknowledge** an identity alarm list (design §4.8a, §4.5a **Inbox row: identity
+        """**Dismiss** an identity alarm list (design §4.8a, §4.5a **Inbox row: identity
         alarm**): clears one record's `identity_alarms`, or — with no `id` — the host's own list,
         so the row leaves the person's Inbox. *A person has seen this and decided what it was.*
 

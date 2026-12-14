@@ -556,3 +556,17 @@ def test_a_repeat_of_a_job_end_on_a_holderless_record_answers_as_a_repeat():
     assert store.record["holder"] is None and not store.record.get("waits")
     got = _leased(store)
     assert got["repeat"] and got["went"] == "review" and len(store.writes) == 1
+
+
+@pytest.mark.parametrize(
+    ("outside", "words"),
+    [
+        ("author m is not the home's", "#41 is not the org's own: author m is not the home's"),
+        ("the home's login is unread", "^the home's login is unread: try again$"),
+    ],
+)
+def test_a_job_never_ends_on_another_logins_pull_request(outside, words):
+    """TD-3150, design §4.9c *Work in flight*."""
+    store = Store(_record())
+    with pytest.raises(Refused, match=words):
+        _end(store, facts=Fake(_pr(outside=outside)))

@@ -963,6 +963,22 @@ def test_in_flight_lists_the_entries_taken_up_those_that_wait_and_branches_nothi
     assert "    nothing will read: td5-lost — holds TD-5 and has no open pull request" in lines
 
 
+def test_in_flight_waits_for_a_jobs_and_another_logins_pull_request(tmp_path):
+    """TD-3150, design §4.9e *Work in flight*: the six cases the Offer act waits on, said here too."""
+    prs = [
+        Pr(10, "td1-x"),
+        {**Pr(11, "td2-y"), "author": "m", "outside": "author m is not the home's"},
+        {**Pr(12, "td3-z"), "outside": "the home's login is unread"},
+    ]
+    entries = [Entry("TD-1"), Entry("TD-2"), Entry("TD-3")]
+    readings = {str(tmp_path): {"name": "r", "ledger": {"entries": entries}, "prs": {"open": prs}}}
+    org = SimpleNamespace(teams={"grind": SimpleNamespace(repo="r")}, unlanded={})
+    (f,) = switchover.in_flight(readings, org, branches_of=lambda _r: frozenset(), jobs_of=lambda _r: frozenset({10}))
+    assert f.taken == []
+    assert f.waits == [("TD-1", "#10 is an open job's"), ("TD-2", "#11 is m's, not handed over")]
+    assert [tid for tid, _ in f.unknown] == ["TD-3"]
+
+
 def test_in_flight_says_a_repo_not_read_and_reads_no_branch_of_a_checkout_that_is_not_here(tmp_path):
     org = SimpleNamespace(teams={"a": SimpleNamespace(repo="r"), "b": SimpleNamespace(repo="s")}, unlanded={})
     readings = {

@@ -6,7 +6,10 @@ from typing import Any
 
 import pytest
 
-from shiftlead.stage_work import branch_ids, entry_work
+from sessionorc import reports
+from shiftlead.stage_acts import Act, Reading, choose
+from shiftlead.stage_job import named_prs
+from shiftlead.stage_work import branch_ids, entry_work, may_be_work
 
 
 def pr(number: int, branch: str, **over: Any) -> dict[str, Any]:
@@ -129,3 +132,43 @@ def test_a_gate_sweep_or_sync_pull_request_is_never_the_work_and_hides_none(othe
 def test_a_filing_word_from_an_older_head_is_not_trusted():
     got = entry_work("TD-2051", [pr(4, "td2051-a", filing=True, filing_head="older")])
     assert got.state == "unread"
+
+
+THEIRS = {"author": "mallory", "outside": "author mallory is not the home's"}
+
+
+@pytest.mark.parametrize("over", [{}, {"draft": True}])
+def test_another_logins_pull_request_makes_its_entry_wait_until_it_is_handed_over(over):
+    """TD-3150, design §4.4 *An entry waits for another login's PR*: offered to nobody, a draft too, and never a
+    record's own; handed over, the entry's next offer takes it; a fork's is no entry's work, as before."""
+    got = entry_work("TD-2051", [pr(4, "td2051-a", **THEIRS, **over)])
+    assert (got.state, got.why, got.ours) == ("wait", "#4 is mallory's, not handed over", False)
+    if not over:
+        handed = entry_work("TD-2051", [pr(4, "td2051-a", author="mallory", handed=True)])
+        assert (handed.state, handed.ours) == ("take", True)
+    fork = pr(4, "td2051-a", fork=True, outside=reports.FORKED)
+    assert entry_work("TD-2051", [fork]).state == "none"
+
+
+def test_an_entry_waits_while_the_homes_login_is_unread_rather_than_be_offered_afresh():
+    got = entry_work("TD-2051", [pr(4, "td2051-a", outside=reports.LOGIN_UNREAD)])
+    assert got.state == "unread" and "login is unread" in got.why
+    assert may_be_work(pr(4, "td2051-a", outside=reports.LOGIN_UNREAD))
+
+
+def test_an_entry_waits_for_a_pull_request_an_open_job_record_names():
+    """Design §4.9d *A pull request a job record names is that job's*: while that job is open."""
+    jobs = {"pr-4": {"pr": None}, "pr-5": {"closed_at": "x"}, "board-1a2b3c4d": {"pr": 6}, "pr-7": {"waits": "person"}}
+    assert named_prs(jobs) == {4, 6, 7}
+    got = entry_work("TD-2051", [pr(4, "td2051-a")], jobs=named_prs(jobs))
+    assert (got.state, got.why, got.ours) == ("wait", "#4 is an open job's", False)
+    assert entry_work("TD-2051", [pr(5, "td2051-a")], jobs=named_prs(jobs)).state == "take"
+
+
+def test_no_record_takes_another_logins_pull_request_as_the_one_its_holder_opened():
+    record = {"id": "TD-7", "stage": "build", "holder": "s", "pr": None}
+    ours = Reading(work=entry_work("TD-7", [pr(4, "td7-a", draft=True)]))
+    assert choose(record, ours) == Act("reconcile", "found-pr")
+    for over in (THEIRS, {"outside": reports.LOGIN_UNREAD}):
+        act = choose(record, Reading(work=entry_work("TD-7", [pr(4, "td7-a", **over)])))
+        assert act != Act("reconcile", "found-pr")

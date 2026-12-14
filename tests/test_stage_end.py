@@ -16,7 +16,7 @@ from typing import ClassVar
 
 import pytest
 
-from sessionorc import agent_stage, identity, modes
+from sessionorc import agent_stage, identity, modes, reports
 from sessionorc.agent_common import RpcError
 from shiftlead import stage_end
 from shiftlead.stage_end import PullRequest, Refused, end
@@ -134,6 +134,8 @@ def test_work_pushed_is_taken_and_writes_the_branch_and_pull_request():
         (Fake(_pr(files=("src/x.py",))), "does not archive"),
         (Fake(_pr(state="CLOSED")), "not open"),
         (Fake(_pr(fork=True)), "not open"),
+        (Fake(_pr(outside="author m is not the home's")), "#9 is not the org's own: author m is not the home's"),
+        (Fake(_pr(outside=reports.LOGIN_UNREAD)), "^the home's login is unread: try again$"),
         (Fake(_pr(), on="some-branch"), "does not name"),
     ],
 )
@@ -556,6 +558,9 @@ class _Agent(agent_stage.StageMixin):
     def _address(self, s):
         return s.id
 
+    def _outside(self, _root, _pr):
+        return None
+
 
 def test_only_the_session_itself_ends_its_stage(monkeypatch):
     monkeypatch.setattr(agent_stage, "stage_calls", lambda: pytest.fail("the body was reached"))
@@ -798,6 +803,27 @@ def test_the_forge_facts_read_one_open_pull_request_of_this_repo(monkeypatch):
     assert facts.pull_request("td7-thing", None).precheck is False
     monkeypatch.setattr(facts, "_gh", lambda *_a: "[]")
     assert facts.pull_request("td7-thing", None) is None
+
+
+def test_the_forge_facts_say_whose_a_pull_request_is_by_the_homes_word(monkeypatch):
+    """TD-3150: its author read with it and judged by what the home hands down, a node's session's too; with no word
+    of the home's it is not known, so no end takes it."""
+    row = {"number": 9, "headRefOid": HEAD, "headRefName": "td7-thing", "state": "OPEN", "author": {"login": "m"}}
+
+    def whose(pr):
+        return reports.outside(pr, "home", {10})
+
+    for facts, want in (
+        (stage_end.ForgeFacts("/nowhere", whose), "author m is not the home's"),
+        (stage_end.NodeFacts("/nowhere", {}, whose), "author m is not the home's"),
+        (stage_end.ForgeFacts("/nowhere"), reports.LOGIN_UNREAD),
+    ):
+        monkeypatch.setattr(facts, "_gh", lambda *a: json.dumps(row))
+        pr = facts.pull_request(None, 9)
+        assert (pr.author, pr.outside) == ("m", want)
+    facts = stage_end.ForgeFacts("/nowhere", whose)
+    monkeypatch.setattr(facts, "_gh", lambda *a: json.dumps({**row, "number": 10}))
+    assert facts.pull_request(None, 10).outside is None, "handed over: the org's own"
 
 
 @pytest.mark.parametrize("ref", ["board:1a2b3c4d", "pr:41", "audit:t/docs"])

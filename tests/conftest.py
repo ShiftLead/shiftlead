@@ -990,6 +990,22 @@ def _temp_os_home(factory: pytest.TempPathFactory) -> None:
     os.environ["HOME"] = str(os_home)
 
 
+@pytest.fixture
+def browser_python(monkeypatch) -> str:
+    """The smoke venv's interpreter, where it starts a browser; the test is skipped where there is none. The venv and
+    its browser are the machine's, read by their paths, with the test's own `HOME` for what the browser writes."""
+    home = Path(os.environ["SHIFTLEAD_TEST_REAL_HOME"])
+    py = home / ".local" / "share" / "shiftlead-smoke" / "bin" / "python"
+    if not py.exists():
+        pytest.skip("no smoke venv: scripts/smoke.py --setup")
+    if not os.environ.get("PLAYWRIGHT_BROWSERS_PATH"):
+        monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(home / ".cache" / "ms-playwright"))
+    code = "from playwright.sync_api import sync_playwright as s\nwith s() as p: p.chromium.launch().close()"
+    if subprocess.run([str(py), "-c", code], capture_output=True, timeout=60).returncode:
+        pytest.skip("the smoke venv starts no browser here")
+    return str(py)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _never_this_machines_home(tmp_path_factory):
     """No test reads this machine's `~/.shiftlead` or `~/.claude` (TD-044).

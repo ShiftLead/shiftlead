@@ -732,10 +732,17 @@ def _metered_chip(
     if sharing := _usage_profiles(u):
         title += f"\n\n{sharing}"
     near = n >= NEAR_CAP
-    return {"text": text, "title": title, "pct": n, "cls": "cap" if n >= 100 else "near" if near else "", "near": near}
+    cls = "cap" if n >= 100 else "near" if near else ""
+    num, line = spend(worst), amount(worst)
+    return {"text": text, "title": title, "pct": n, "cls": cls, "near": near, "num": num,
+            "short": f"{num} / {line}" if line else num,
+            "gap": 100 - n if line and pct(worst) is not None else None}  # fmt: skip
 
 
 METERED_KINDS = (("input", "in"), ("output", "out"), ("cache_read", "cache read"), ("cache_write", "cache write"))
+
+
+NO_NUMBER = {"num": "usage ?", "short": "usage ?", "gap": None}  # a phone's chip with no number to offer
 
 
 def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any] | None:
@@ -756,8 +763,10 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
     its reset is never the worst while one is not. The age replaced the word *stale* (TD-087), which
     said a reading was old and not how old; the hover still says when it was taken, from where, and
     why the poll since failed. A refusal with no reading ever held is `<profile>: no reading yet`: a
-    chip that silently went out is what TD-087 was. An `ok` answer with no windows is an adapter that
-    reports no quota, which has no chip. `now` is for the tests.
+    chip that silently went out is what TD-087 was. **On a phone** one account is drawn (§4.5a, TD-3167):
+    `short` is its number and its line, `num` the number alone, and `gap` how far it stands from its
+    line (None: no number to offer), by which `AO.nearestAccount` picks it. An `ok` answer with
+    no windows is an adapter that reports no quota, which has no chip. `now` is for the tests.
 
     `app.js`'s `AO.usageChip` is the same rule for a pushed `usage` event; the tests hold the two
     to the same cases."""
@@ -785,7 +794,8 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
         title = f"no usage reading for {prof} yet — {why}"
         if sharing:
             title += f"\n\n{sharing}"
-        return {"text": f"{prof}: no reading yet", "title": title, "pct": 0, "cls": "unknown", "near": False}
+        text = f"{prof}: no reading yet"
+        return {"text": text, "title": title, "pct": 0, "cls": "unknown", "near": False, **NO_NUMBER}
     now = now or datetime.now(UTC)
     read = usage_read(u, now)
     # A window past its reset is unknown until it is read again — never zero, never a cap (§4.4)
@@ -818,7 +828,7 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
         # the number is no longer offered as the account's (§4.5a *The age*); it stays on the hover
         since = _instant(worst["resets"]) if id(worst) in gone else _instant(u.get("fetched"))
         text = f"{prof} · {worst.get('label')} unknown since {usage_clock(since, now)} (was {worst['pct']:g}%)"
-        return {"text": text, "title": title, "pct": 0, "cls": "unknown", "near": False}
+        return {"text": text, "title": title, "pct": 0, "cls": "unknown", "near": False, **NO_NUMBER}
     n = shown(worst, row)
     near = n >= 100 or (n >= row["line"] - 10 if row else n >= NEAR_CAP)
     cls = "cap" if n >= 100 else "near" if near else ""
@@ -831,7 +841,10 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
         text += f" · projected {projected:g}% / {row['line']:g}%"  # *week 88% · 2h · projected 96% / 95%* (TD-233)
     if read and read["secs"] > USAGE_FRESH:
         cls = f"{cls} old".strip()  # still red at a cap: it is the best evidence there is
-    return {"text": text, "title": title, "pct": n, "cls": cls, "near": near}
+    num = f"{n:g}%"
+    return {"text": text, "title": title, "pct": n, "cls": cls, "near": near, "num": num,
+            "short": f"{num} / {row['line']:g}%" if row else num,
+            "gap": (row["line"] if row else 100) - n}  # fmt: skip
 
 
 def with_lines(usage: Any, gate: Any) -> dict[str, Any]:

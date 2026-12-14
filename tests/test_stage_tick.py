@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from sessionorc import paths
-from shiftlead import flow3, stage_end, stage_merge, stage_size, stage_tick
+from shiftlead import flow3, stage_end, stage_merge, stage_pass, stage_size, stage_tick
+from shiftlead.stage_fetch import flow_doc_of
 from shiftlead.stage_tick import Kept, flow_now, run
-from shiftlead.stagerecord import StageStore
+from shiftlead.stagerecord import StageStore, flow_version
 
 README = "# Ledger\n\nLedgerboard: 2\n"
 ENTRY = "## TD-7: Entry 7\n\n**Priority:** Low\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** x.\n"
@@ -872,7 +873,7 @@ def test_the_second_look_reads_a_switch_of_the_flow_pick(root: Path) -> None:
 @pytest.mark.unit
 def test_the_second_look_reads_the_flow_as_read_now(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     look = _look(root)
-    monkeypatch.setattr(stage_tick, "flow_now", lambda _root, _name: ("format: 3\nname: build\n", ()))
+    monkeypatch.setattr(stage_tick, "flow_now", lambda _root, _name, **_k: ("format: 3\nname: build\n", ()))
     assert look() == "team t's flow build moved"
 
 
@@ -1061,3 +1062,138 @@ def test_a_merging_record_of_an_unserved_repo_is_not_gated_and_stays_merging_unt
     assert all(st.act is None for t in got.teams.values() for st in t.steps), "no refusal counted, nothing offered"
     a_pass(root, Kept(), prs=open_, host_teams=STARTED)
     assert gated == ["TD-7"], "the next pass that reads it served gates it"
+
+
+# -- a repo's settings for a built-in flow's audits (§4.9c *A repo sets a built-in flow's audits without copying it*,
+# TD-3177) ------------------------------------------------------------------------------------------------------------
+
+WISE = {"repo": "r", "host": "h", "flow": "design-wise"}
+REF = "origin/main"
+SETS = "flows: {{design-wise: {{audits: {{docs-audit: {{{keys}}}}}}}}}\n"
+TOUCHING = SETS.format(keys="touching: [src/**]")
+COVERS = SETS.format(keys="coverage: {tools: [{name: py, paths: ['src/**'], run: make cov, format: lcov}]}")
+
+
+def package(name: str) -> str:
+    return (flow3.PACKAGE_DIR / name / flow3.FILE).read_text(encoding="utf-8")
+
+
+def merged(root: Path, text: str) -> None:
+    """The repo's `.shiftlead.yml` as its default branch holds it once a pull request of it has merged."""
+    (root / ".shiftlead.yml").write_text(text, encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "settings")
+    git(root, "push", "-q", "origin", "main")
+
+
+def blind(monkeypatch: pytest.MonkeyPatch, verb: str = "ls-tree") -> None:
+    """git fails to read `.shiftlead.yml`, and reads everything else."""
+    from sessionorc import ledger
+
+    real = ledger._git
+
+    def failing(where: Any, *args: str, **kw: Any) -> str | None:
+        return None if args[0] == verb and ".shiftlead.yml" in args[-1] else real(where, *args, **kw)
+
+    monkeypatch.setattr(ledger, "_git", failing)
+
+
+@pytest.mark.integration
+def test_a_builtin_is_read_as_the_repo_sets_it_at_origin_and_as_it_is_with_no_settings(root: Path) -> None:
+    assert flow_now(root, "design-wise", ref=REF) == (package("design-wise"), ())
+    merged(root, "board: docs/b.md\n")
+    assert flow_now(root, "design-wise", ref=REF) == (package("design-wise"), ())
+    merged(root, TOUCHING)
+    text, problems = flow_now(root, "design-wise", ref=REF)
+    assert problems == () and "repo-set:" in str(text)
+    assert flow_now(root, "design-wise", ref=REF) == (text, ())
+    assert flow_now(root, "design-wise") == (package("design-wise"), ()), "a reader of stages alone takes the package's"
+    assert flow_now(root, "build", ref=REF) == (package("build"), ())
+    assert flow_version(str(text), [])[1] != flow_version(package("design-wise"), [])[1]
+
+
+@pytest.mark.integration
+def test_a_setting_reaches_a_running_team_once_it_merges_and_never_from_the_checkout(
+    root: Path, quiet: list[str]
+) -> None:
+    kept, teams, store = Kept(), {"t": WISE}, StageStore(root)
+    a_pass(root, kept, teams=teams)
+    assert store.flow("t") == package("design-wise")
+    (root / ".shiftlead.yml").write_text(TOUCHING, encoding="utf-8")
+    a_pass(root, kept, teams=teams)
+    assert store.flow("t") == package("design-wise"), "the checkout's file is not read"
+    merged(root, TOUCHING)
+    got = a_pass(root, kept, teams=teams)
+    doc = flow_doc_of(store.flow("t")) or {}
+    assert doc["audits"][0]["touching"] == ["src/**"] and doc["repo-set"] == {"docs-audit": ["touching"]}
+    assert doc["stages"] == (flow_doc_of(package("design-wise")) or {})["stages"] and got.tell == {}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "text, both", [(SETS.format(keys="fixes: null"), False), ("flows: {mine: {audits: {}}}\n", True), ("- x\n", True)]
+)
+def test_a_wrong_setting_leaves_the_team_its_copy_and_is_told_once(
+    root: Path, quiet: list[str], text: str, both: bool
+) -> None:
+    kept, store = Kept(), StageStore(root)
+    teams = {"t": WISE, "u": {**WISE, "flow": "build-review"}}
+    merged(root, TOUCHING)
+    a_pass(root, kept, teams=teams)
+    good = store.flow("t")
+    merged(root, text)
+    flows = {t: flow_now(root, e["flow"], ref=REF) for t, e in teams.items()}
+    assert flows["t"][1][0].startswith(".shiftlead.yml: ") and bool(flows["u"][1]) is both
+    got = a_pass(root, kept, teams=teams)
+    assert set(got.tell) == ({"t", "u"} if both else {"t"}) and got.tell["t"] == flows["t"][1]
+    assert got.unread == () and a_pass(root, kept, teams=teams).tell == {}
+    assert store.flow("t") == good
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("verb", ["ls-tree", "show"])
+def test_settings_git_cannot_read_run_the_copy_and_tell_nobody_nor_again(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch, verb: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    kept, teams, store = Kept(), {"t": WISE}, StageStore(root)
+    merged(root, TOUCHING)
+    a_pass(root, kept, teams=teams)
+    good = store.flow("t")
+    merged(root, SETS.format(keys="fixes: null"))
+    assert set(a_pass(root, kept, teams=teams).tell) == {"t"}
+    with monkeypatch.context() as m:
+        blind(m, verb)
+        assert flow_now(root, "design-wise", ref=REF) == stage_pass.UNREAD
+        got = a_pass(root, kept, teams=teams)
+        assert got.tell == {} and got.unread == () and store.flow("t") == good
+        assert "could not be read this pass, so it runs its copy" in caplog.text
+        fresh = a_pass(root, kept, teams={"t": WISE, "new": WISE})
+        assert fresh.tell == {} and fresh.unread == ("new",), "a team with no copy waits for the next pass"
+    assert a_pass(root, kept, teams=teams).tell == {}, "a problem already told is not told again"
+
+
+@pytest.mark.integration
+def test_a_second_look_whose_reading_turned_unread_takes_the_offer_back(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git(root, "fetch", "-q", "origin")
+    look = _look(root)
+    assert look() is None
+    blind(monkeypatch)
+    assert look() == "team t's flow build moved"
+
+
+@pytest.mark.integration
+def test_a_node_teams_flow_with_coverage_is_a_problem_and_the_homes_is_not(root: Path, quiet: list[str]) -> None:
+    kept, store = Kept(), StageStore(root)
+    teams = {"t": WISE, "n": {**WISE, "host": "box"}}
+    a_pass(root, kept, teams=teams)
+    merged(root, COVERS)
+    got = a_pass(root, kept, teams=teams)
+    assert got.tell == {"n": ("Docs audit measures coverage on the home's host, and n runs on box",)}
+    assert store.flow("n") == package("design-wise") and "coverage:" in str(store.flow("t"))
+    mine = root / flow3.REPO_DIR / "mine"
+    mine.mkdir(parents=True)
+    own = flow_now(root, "design-wise", ref=REF)[0] or ""
+    (mine / flow3.FILE).write_text(own[: own.index("repo-set:")].replace("name: design-wise", "name: mine"))
+    assert any("measures coverage" in p for p in flow_now(root, "mine", ref=REF, team="n", node="box")[1])

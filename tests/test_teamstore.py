@@ -261,10 +261,13 @@ def test_team_show_reads_this_hosts_logins_with_the_teams_reserve(agent, monkeyp
     agent.rpc_tools, agent.rpc_gate = tools, gate
     agent._graph, agent._host_rec = (lambda: {}), {}
     agent._usage, agent._usage_acct = {}, {}
+    held = {"tools": [{"adapter": "claude", "accounts": [], "logins": [{"name": "far"}]}]}
+    agent._node_tools = {"laptop": {"read": held}, "box": {"too_large": True}}
     monkeypatch.setattr("sessionorc.agent_settings.home_call", lambda name: SimpleNamespace(call=call))
     assert asyncio.run(agent.rpc_team_show(team="a")) == {"team": "a"}
     assert seen["rows"]["claude:x"]["at_reserve"] is True and seen["head"]["word"] == "stopped"
     assert seen["node_mark"] is None
+    assert seen["own"].rows == seen["rows"] and seen["elsewhere"] == {"claude:far"}, "what a node's report holds"
     agent._host_rec = {"teams": {"a": {"node_cannot_run": {"model": "opus"}}}}
     asyncio.run(agent.rpc_team_show(team="a"))
     assert seen["node_mark"] == {"model": "opus"}, "the home's mark of a team on a node reaches the read"

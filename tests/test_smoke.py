@@ -3,10 +3,13 @@ server and a stub `ao`, never the live UI."""
 
 from __future__ import annotations
 
+import asyncio
 import gzip
 import importlib.util
 import json
 import re
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -15,6 +18,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+import uvicorn
+from fastapi import FastAPI, Request, WebSocket
+from fastapi.responses import HTMLResponse, Response
 
 from shiftlead import service
 
@@ -434,19 +440,24 @@ def test_the_reach_url_is_read_from_settings_and_handed_to_the_smoke(tmp_path, m
 
 
 class _Page:
-    """A fake Playwright page: `script` fires its `pageerror` during the load, `never` times out every `goto`,
-    `script-never` does both, `once` times out the first, `refused` raises another error."""
+    """A fake Playwright page: `wide` is wider than its window, `script` fires its `pageerror` during the load, `never`
+    times out every `goto`, `script-never` does both, `once` times out the first, `refused` raises another error."""
 
     def __init__(self, behave: dict[str, str], error: type, timeout: type):
         self.behave, self.error, self.timeout, self.handlers, self.loads = behave, error, timeout, {}, 0
         self.gotos = 0
 
+    def add_init_script(self, script):
+        assert script == sm.UNSEEN and not self.gotos  # before the page's first load (TD-3183)
+        self.unseen = True
+
     def on(self, event, fn):
         self.handlers[event] = fn
 
     def goto(self, url, wait_until, timeout):
-        b = self.behave.get("/" + url.split("://", 1)[1].partition("/")[2])
-        assert wait_until == "load" and timeout == 500
+        self.route = "/" + url.split("://", 1)[1].partition("/")[2]
+        b = self.behave.get(self.route)
+        assert wait_until == "load" and timeout == 500 and self.unseen
         if b in ("script", "script-never"):
             self.handlers["pageerror"](RuntimeError("TypeError: x is undefined\n    at app.js:1"))
         self.gotos += 1
@@ -456,12 +467,23 @@ class _Page:
             raise self.error("net::ERR_CONNECTION_REFUSED at http://ui/\n=== logs ===")
         self.loads += 1
 
+    def set_viewport_size(self, size):
+        self.at = size["width"]
+
     def evaluate(self, script):
+        if script == sm.DOC_WIDTH:  # `wide` is a page whose document is never under 1139 px
+            return max(self.at, 1139) if self.behave.get(self.route) == "wide" else self.at
         assert script == sm.DOM_READY
         return 300 if self.loads == 1 else 120  # the second load, its static files cached, is quicker
 
     def close(self):
         pass
+
+
+def _verdicts(capsys) -> dict[str, dict]:
+    """`browse`'s printed rows by route, its lines of widths left out."""
+    rows = map(json.loads, capsys.readouterr().out.strip().splitlines())
+    return {r["route"]: r for r in rows if "widths" not in r}
 
 
 def _playwright(monkeypatch, behave: dict[str, str], launch_error: Exception | None = None) -> list[str]:
@@ -511,7 +533,7 @@ def test_browse_reports_a_script_error_and_retries_a_load_that_never_fired(monke
         {"/inbox": "script", "/queue": "never", "/": "once", "/repo/shiftlead": "never", "/settings": "refused"},
     )
     assert sm.browse("http://ui", bound=0.5, pause=0, retried={"/repo/shiftlead"}) == 0
-    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    rows = _verdicts(capsys)
     assert list(rows) == [r for _, r in sm.PAGES]
     assert rows["/inbox"]["error"] == "script error: TypeError: x is undefined" and not rows["/inbox"]["slow"]
     assert rows["/queue"]["error"] == "load never fired within 0.5 s, twice: Timeout 500ms exceeded."
@@ -525,15 +547,123 @@ def test_browse_reports_a_script_error_and_retries_a_load_that_never_fired(monke
     assert log == ["browser closed", "stopped"]
 
 
+def test_browse_reads_the_documents_width_at_six_windows_with_no_load_of_its_own(monkeypatch, capsys):
+    """design §6 *This repo's smoke*, *It tells of a page wider than its window* (TD-3170): after a page's second load,
+    on a line of its own; none for a page that did not load, and none in the reading before the install."""
+    _playwright(monkeypatch, {"/": "wide", "/settings": "refused"})
+    assert sm.browse("http://ui", bound=0.5, pause=0) == 0
+    rows = [json.loads(ln) for ln in capsys.readouterr().out.strip().splitlines()]
+    assert [r["route"] for r in rows if "widths" not in r] == [r for _, r in sm.PAGES]
+    widths = {r["route"]: r["widths"] for r in rows if "widths" in r}
+    assert widths["/"] == {"1440": 1440, "1101": 1139, "820": 1139, "721": 1139, "390": 1139, "360": 1139}
+    assert widths["/queue"] == {str(w): w for w in sm.WIDTHS} and "/settings" not in widths
+    assert rows[0]["dom"] == [300, 120]  # two loads, as ever
+    assert sm.browse("http://ui", bound=0.5, pause=0, once=True) == 0
+    assert "widths" not in capsys.readouterr().out
+
+
+def test_a_page_wider_than_its_window_is_told_with_each_width_and_fails_nothing(tmp_path, stub, capsys):
+    port, _, _ = stub
+    assert sm.WIDTHS == (1440, 1101, 820, 721, 390, 360)
+    fits = {str(w): w for w in sm.WIDTHS}
+    wide = {"/": fits | {"1101": 1139, "820": 1139, "721": 1139}, "/settings": fits | {"721": 774}}
+    rows = []
+    for page, route in sm.PAGES:
+        rows += [{"page": page, "route": route, "error": None}]
+        rows += [{"page": page, "route": route, "widths": wide.get(route, fits)}]
+    code, lines = _run(tmp_path, port, capsys, venv=_venv(tmp_path / "a", rows))
+    assert code == 0 and lines[-1] == (
+        "smoke passed; Sessions / wider than the window at 1101 px (1139 px), 820 px (1139 px), 721 px (1139 px)"
+        "; Settings /settings wider than the window at 721 px (774 px)"
+    )
+    assert len([ln for ln in lines if ln.startswith("browser ")]) == len(sm.PAGES)  # a line a page, as before
+
+
 def test_browse_reports_a_script_error_on_a_page_whose_load_also_never_fires(monkeypatch, capsys):
     """design §6 *The smoke* (TD-2989): an uncaught script error is the build's and fails at once, even where the
     page's `load` never fires either: it is never reported as mere slowness, retried or spent."""
     _playwright(monkeypatch, {"/inbox": "script-never", "/queue": "script-never"})
     assert sm.browse("http://ui", bound=0.5, pause=0, retried={"/queue"}) == 0
-    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    rows = _verdicts(capsys)
     for route in ("/inbox", "/queue"):  # retried and failed twice; its retry spent by the HTTP half
         assert rows[route]["error"] == "script error: TypeError: x is undefined", route
         assert rows[route]["slow"] is False, route
+
+
+# A page that says whether it is looked at as `app.js` does: on its event stream at open, and on its count read. Its
+# `load` waits for `/held`, which the server answers once this load has said both.
+LOOKED_AT = """<!doctype html><html><head><script src=/kept.js></script></head><body><script>
+const n = Math.random(), seen = () => document.visibilityState === "visible";
+const ws = new WebSocket(`ws://${location.host}/events?n=${n}`);
+ws.onopen = () => ws.send(JSON.stringify({ visible: seen(), hidden: document.hidden }));
+fetch(`/api/person/inbox?counts=1${seen() ? "&watching=1" : ""}&n=${n}`);
+const held = new Image(); held.src = `/held?n=${n}`; document.body.append(held);
+</script></body></html>
+"""
+
+
+@pytest.fixture
+def looked_at():
+    """A server of `LOOKED_AT` on every page; yields its address, what each stream said, each count read's query and
+    each request of the script the pages keep in the browser's cache."""
+    app = FastAPI()
+    said: dict[str, dict] = {}
+    counts: dict[str, str] = {}
+    kept: list[str] = []
+
+    @app.websocket("/events")
+    async def events(ws: WebSocket):
+        await ws.accept()
+        async for text in ws.iter_text():
+            said[ws.query_params["n"]] = json.loads(text)
+
+    @app.get("/api/person/inbox")
+    async def inbox(request: Request):
+        counts[request.query_params["n"]] = request.url.query
+        return {}
+
+    @app.get("/held")
+    async def held(n: str):
+        for _ in range(1000):
+            if n in said and n in counts:
+                break
+            await asyncio.sleep(0.01)
+        return Response(status_code=204)
+
+    @app.get("/kept.js")
+    async def script():
+        kept.append("asked")
+        return Response("", media_type="text/javascript", headers={"Cache-Control": "max-age=600"})
+
+    @app.get("/{route:path}")
+    async def page(route: str):
+        return HTMLResponse(LOOKED_AT)
+
+    sock = socket.create_server(("127.0.0.1", 0))
+    server = uvicorn.Server(uvicorn.Config(app, log_level="error", lifespan="off"))
+    t = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+    t.start()
+    yield f"http://127.0.0.1:{sock.getsockname()[1]}", said, counts, kept
+    server.should_exit = True
+    t.join(10)
+    sock.close()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("once", [False, True])
+def test_no_page_tells_the_home_that_the_person_is_looking(looked_at, browser_python, once):
+    """design §6 *This repo's smoke*, *It never tells the home that the person is looking* (TD-3183): the smoke's
+    browser half and the reading's before the install, in a real browser. Each load opens its stream and asks its
+    count, and says on both that it is hidden; the second load still has the first's cache."""
+    url, said, counts, kept = looked_at
+    argv = [browser_python, str(SCRIPT), "--browser", url, *(["--once"] if once else [])]
+    p = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+    rows = [r for r in map(json.loads, p.stdout.splitlines()) if "widths" not in r]
+    assert p.returncode == 0 and [r["error"] for r in rows] == [None] * len(sm.PAGES), p.stdout + p.stderr
+    loads = len(sm.PAGES) * (1 if once else 2)
+    assert list(said.values()) == [{"visible": False, "hidden": True}] * loads
+    assert sorted(counts.values()) == sorted(f"counts=1&n={n}" for n in said)
+    assert len(kept) == len(sm.PAGES)  # once a page: its second load reads it from the cache
 
 
 def test_browse_that_cannot_launch_is_unavailable_with_its_first_line(monkeypatch, capsys):
@@ -994,7 +1124,7 @@ def test_before_writes_the_browser_reading_and_none_where_the_venv_is_absent(tmp
 def test_browse_once_loads_each_page_once_cold_with_no_retry(monkeypatch, capsys):
     log = _playwright(monkeypatch, {"/inbox": "script", "/queue": "never", "/": "once", "/settings": "refused"})
     assert sm.browse("http://ui", bound=0.5, pause=0, once=True) == 0
-    rows = {r["route"]: r for r in map(json.loads, capsys.readouterr().out.strip().splitlines())}
+    rows = _verdicts(capsys)
     assert list(rows) == [r for _, r in sm.PAGES]
     assert rows["/repo/shiftlead"]["error"] is None and isinstance(rows["/repo/shiftlead"]["load"], float)
     assert rows["/"]["load"] is None and rows["/"]["slow"]  # never retried: its one load did not fire

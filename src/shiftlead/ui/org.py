@@ -311,7 +311,8 @@ def repo_facet(
     red = [
         {**x, "age": _age(x["since"], now)}
         for x in teamrun.red_prs(r, fleet, now)
-        if x["word"] not in ("filing", "lift", "sweep")
+        # nor is a green one the person handed over, but a handed one that is red still counts (TD-3162)
+        if x["word"] not in ("filing", "lift", "sweep") and x.get("red_since")
     ]
     # CI that never started, counted apart from red (§4.4, TD-686): the person's, not a lane's
     not_run = [p for p in open_ or [] if isinstance(p, dict) and p.get("checks") == "not_run"]

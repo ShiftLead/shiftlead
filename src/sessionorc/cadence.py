@@ -324,18 +324,20 @@ def precheck_typed(root: Path | str, pr: int) -> str:
     return f"python3 {'files/' if is_source(root) else ''}scripts/{PRECHECK_SCRIPT} --pr {pr}"
 
 
-def precheck_person(root: Path | str, pr: int) -> str | None:
+def precheck_person(root: Path | str, pr: int, fork: bool = True) -> str | None:
     """The `precheck.py --pr <pr> --fork-ok` line the person types for a fork's PR in `root` (design §4.5
-    screen 11 *Review*, TD-1292), never a session's: `cd <root> && ` and, in a pinned repo, the console
-    script `agent-cadence run …`, which resolves the pin from the checkout it runs in; else the layout's own
-    copy, None where that file is not on disk. It never resolves the tree, which can block for minutes."""
+    screen 11 *Review*, TD-1292), with no `--fork-ok` for another login's (`fork` False, TD-3151), never a
+    session's: `cd <root> && ` and, in a pinned repo, the console script `agent-cadence run …`, which
+    resolves the pin from the checkout it runs in; else the layout's own copy, None where that file is not on disk.
+    It never resolves the tree, which can block for minutes."""
     lead = f"cd {shlex.quote(str(root))} && "
+    ok = ["--fork-ok"] if fork else []
     if pinned(root):
-        return lead + shlex.join(["agent-cadence", "run", PRECHECK_SCRIPT, "--pr", str(pr), "--fork-ok"])
+        return lead + shlex.join(["agent-cadence", "run", PRECHECK_SCRIPT, "--pr", str(pr), *ok])
     rel = f"{'files/' if is_source(root) else ''}scripts/{PRECHECK_SCRIPT}"
     if not (Path(root) / rel).is_file():
         return None
-    return lead + f"python3 {rel} --pr {pr} --fork-ok"
+    return lead + shlex.join(["python3", rel, "--pr", str(pr), *ok])
 
 
 STATES = ("open", "merged", "closed")

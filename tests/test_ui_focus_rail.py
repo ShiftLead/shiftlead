@@ -199,6 +199,5 @@ def test_the_phones_focus_column_takes_the_pages_width_not_its_terminals():
     content's width — the terminal's grid, once fit — and a 600px page scrolled to 2488px sideways
     on a scratch home; stretched, the column is the page's width and the terminal fits it."""
     css = (UI / "static" / "app.css").read_text()
-    phone = css[css.index("@media (max-width: 720px)") :]
-    phone = phone[: phone.index("\n}\n")]
+    phone = "\n".join(b.split("\n}\n")[0] for b in css.split("@media (max-width: 720px) {")[1:])
     assert ".page.focus { flex-direction: column; align-items: stretch; }" in phone

@@ -47,6 +47,8 @@ from sessionorc.queue import (  # noqa: F401 — the home's
 )
 from sessionorc.queue import refs as _refs
 from shiftlead import review as review_mod
+from shiftlead import stage_work
+from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
 from shiftlead.org import DIRECTOR_TRIGGER
 
 from .common import _age, _instant, card_path, close_state, editor_file_link, promote_reading
@@ -191,7 +193,8 @@ def _item_home(
     (`sweep`), which stays on the Inbox tab whatever its title names (TD-1854). `tied` says how its entry was found
     (screen 6 *What tied it*, TD-1411): `{by, ref}`, `by` where its first held ref — the one that sets `on_card` —
     was read (`context` for a board line; `about`, else `words`, the subject and text read as one, for mail; `pr`
-    for a red PR, its title; `title` for a fork's PR) and `ref` that ref as the card's index matched it; None for
+    for a red PR, its title; `title` for a fork's PR; `pr` for another login's, its branch, else
+    its title) and `ref` that ref as the card's index matched it; None for
     an `inbox` home. Nothing on the page draws it.
 
     A bare `TD-n` is its own repo's wherever the row names one (screen 6 *A bare ref elsewhere*, TD-1509): a board
@@ -262,6 +265,12 @@ def _item_home(
         refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "pr"
     elif kind == "fork_pr":  # by its title alone: a fork's branch is a stranger's name (TD-1292)
         refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "title"
+    elif kind == "login_pr":
+        # another login's PR (TD-3151): by the one entry id its branch holds, since that entry waits on it (§4.9e *Work
+        # in flight*), and by its title only where the branch holds none
+        ids = stage_work.branch_ids(e.get("branch"))
+        named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
+        refs, by = own_refs(_refs(named_in), e.get("repo")), "pr"
     elif kind == "stuck":
         # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
         # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
@@ -932,7 +941,7 @@ def want_of(e: Mapping[str, Any], sec: str) -> str:
     row = e.get("row")
     if row == "ledger":
         return "do" if e.get("why") == "yours" else "decide"
-    if row in ("red_pr", "fork_pr"):
+    if row in PR_KINDS:
         return "do"
     if stuck_line(e):
         # a stuck decided line or handed entry moved to the Do group (§6 rule 13 *What the person sees*, TD-1497)
@@ -1031,10 +1040,10 @@ def item_ref(e: Mapping[str, Any]) -> str:
 
 def items_n(wants: Mapping[str, Any]) -> int:
     """The items on a card that count for the header's **Start session** (§4.5 screen 12 *Started from the header
-    on a card with items*, TD-1338, built by TD-1340): every Decide and Do item but a red PR or a fork's PR, one
-    whose entry another session holds included, and every item *with you in <name>*; an item *answered — waiting
-    on <asker>*, in `wants['answered']`, only where no other session holds its entry (`starts`, TD-1843; beside a
-    holder it draws its button all the same, TD-1984, but does not count) — an *applying*, *waits until* or
+    on a card with items*, TD-1338, built by TD-1340): every Decide and Do item but a red PR, a fork's PR or another
+    login's, one whose entry another session holds included, and every item *with you in <name>*; an item *answered —
+    waiting on <asker>*, in `wants['answered']`, only where no other session holds its entry (`starts`, TD-1843; beside
+    a holder it draws its button all the same, TD-1984, but does not count) — an *applying*, *waits until* or
     *handed to <seat>* item never. With one the item's button is the header's; with two or more the header draws
     its own beside them, and its press walks them all. A stopped holder's state row and a stuck row are outside them
     (TD-1468, TD-1497)."""
@@ -1099,11 +1108,12 @@ def asked_once(mine: Iterable[str], card: Mapping[str, Any] | None) -> list[str]
 
 def item_id(e: Mapping[str, Any]) -> str:
     """An attached item's id as `ao card` prints it (§4.7 *`ao card`*, TD-1411): `item_ref`, else *fork PR
-    <repo>#<n>* for a fork's PR (its `pr`, so two repos' cannot collide), else its row's `id`."""
+    <repo>#<n>* for a fork's PR and *login PR <repo>#<n>* for another login's (its `pr`, so two repos' cannot collide),
+    else its row's `id`."""
     if ref := item_ref(e):
         return ref
-    if e.get("row") == "fork_pr":
-        return f"fork PR {e.get('repo')}#{e.get('pr')}"
+    if e.get("row") in PR_KINDS:
+        return f"{PR_KINDS[e['row']]} {e.get('repo')}#{e.get('pr')}"
     return str(e.get("id") or "")
 
 
@@ -1122,7 +1132,7 @@ def _repo_of(e: Mapping[str, Any]) -> str:
     """An attached item's repo (TD-1411): a board line's `repo_name`, a ledger row's `name`, a PR row's `repo`;
     "" for mail."""
     row = e.get("row")
-    key = {"board": "repo_name", "ledger": "name", "red_pr": "repo", "fork_pr": "repo"}.get(str(row or ""))
+    key = {"board": "repo_name", "ledger": "name", **dict.fromkeys(PR_KINDS, "repo")}.get(str(row or ""))
     return str(e.get(key) or "") if key else ""
 
 
@@ -1236,7 +1246,7 @@ def attach(
             # standing in its place (TD-1926, TD-2172): *with you* and *answered* are no question to draw over
             return
         # starts no session (TD-1246, TD-1292, TD-1468, TD-1497)
-        pr_row = e.get("row") in ("red_pr", "fork_pr", "stuck", *HOLDER_ROWS) or stuck_line(e)
+        pr_row = e.get("row") in (*PR_KINDS, "stuck", *HOLDER_ROWS) or stuck_line(e)
         # an item *answered — waiting on <asker>* draws one too (TD-1843), beside a holder as any item's (TD-1984);
         # it counts only where no other session holds its entry (`starts`, below)
         waiting = want == "answered" and answered_case(e) in ("waiting", "early")
@@ -1258,7 +1268,8 @@ def attach(
                 # with no words
                 **({"subject": _head_words(e, 12, whole_subject=True)} if card.startswith(LOOSE) else {}),
                 "red": e.get("row") == "red_pr",
-                "fork": e.get("row") == "fork_pr",  # a fork's PR: no Start session, as a red PR's (TD-1292)
+                # a fork's PR or another login's: no Start session, as a red PR's (TD-1292, TD-3151)
+                "fork": e.get("row") in ("fork_pr", "login_pr"),
                 # a stopped holder's state row: its own controls, no Start session and outside the header's count
                 **({"holder": True} if e.get("row") in HOLDER_ROWS else {}),
                 # a stuck row drawn as an item of its own: its Open alone, no Start session, outside that count
@@ -1286,7 +1297,7 @@ def attach(
             mentioned.setdefault(m, {}).setdefault(str(e.get("id") or words), words)
             if raw:
                 row = str(e.get("row") or "")
-                kind = str(e.get("kind") or {"red_pr": "red PR", "fork_pr": "fork PR"}.get(row, ""))
+                kind = str(e.get("kind") or PR_KINDS.get(row, ""))
                 one = {"item": item_id(e), "row_kind": row, "kind": kind, "words": words}
                 mentioned_items.setdefault(m, {}).setdefault(str(e.get("id") or words), one)
 
@@ -1348,7 +1359,7 @@ def card_wants(got: Mapping[str, list[Any]] | None, top: str, one_repo: bool) ->
 
 # what `card_view` keeps of a mail item's row, a ledger row's `answered` and a queue row's `answered` where it
 # serves no mail's words (`ao card` under a pane, §4.7, TD-1411): ids, kinds, names and times, never the words
-NOT_MAIL = ("board", "ledger", "red_pr", "fork_pr", "stuck")  # a stuck row's words are the home's, not mail's
+NOT_MAIL = CARD_NOT_MAIL  # a stuck row's words are the home's, not mail's
 MAIL_KEEP = ("id", "kind", "from", "from_name", "at")
 HELD_ANSWERED_KEEP = ("asker", "name", "kind", "age", "mid", "until", "board")
 ROW_ANSWERED_KEEP = ("mid", "asker", "name", "kind", "until", "closed_at")
