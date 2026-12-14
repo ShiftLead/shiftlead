@@ -2,22 +2,29 @@
  "id": "TD-3197",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3197",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3197",
  "pr": 6053,
- "entered_at": "2026-12-14T16:49:08Z",
+ "entered_at": "2026-12-14T20:31:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "dbb8c93d7ca4612011db8aa645f8008e7e319da2",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T16:49:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dbb8c93d7. The byte bounding works: the new tests pass, 4 of 6 fail with main's two templates, a quiet current member's row is still sent on both pages, and the screenshots match the UI check. 1 (blocking). Step 2 of the entry's Fix is neither done nor recorded, yet TD-3197 is archived Resolved. The step reads: 'The script's per-row and per-card work at load is done once and in one pass; find the repeated task and remove it.' The only app.js change is the two-line chip-pick read, and the PR body, the history, TD-3223 and TD-3225 say nothing about that step. TD-3225 reads long tasks on Sessions and the Repo page after the promote but carries no work to find a repeated task. Do the step, or file it as an entry Part of TD-3190, or record in the PR and docs/history/TD-3197.md what was looked for and why nothing is left to remove. 2 (not blocking). The design says the Repo page's Doing sends what the team cards send (\u00a74.5 screen 11 and Page loads, \u00a74.5a 'Repo page: doing filters'). With two or more servicing teams it does not: each card sends its own newest 50, while doing_sent takes the newest 50 of the merged feed, plus each member's newest five (3 teams of 1,000 calls: 50 rows in total, not 150). Say 'the newest fifty of the merged list' or cut per team. 3 (not blocking). Nothing tests the chip-pick read. With app.js's 'if ((who || team) && !opened.has(\"doing\") ...) unfold(\"doing\")' disabled, test_ui_page_bytes.py and every UI test that mentions doing still pass (534), although a remembered or pressed pick would then filter only the sent rows.",
+   "by": "ao-shiftlead-review-td-3197",
+   "to": "build",
+   "head": "dbb8c93d7ca4612011db8aa645f8008e7e319da2",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3197",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T16:49:42Z",
+    "ended": "2026-12-14T20:31:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1330456,
+      "cache_write": 262088,
+      "input": 32,
+      "output": 9469,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4092
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T20:31:58Z"
   }
  ],
  "intent": null,
