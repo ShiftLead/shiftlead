@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6064",
+ "holder": null,
  "branch": "lift/TD-3225/live",
  "pr": 6064,
- "entered_at": "2026-12-14T21:54:00Z",
+ "entered_at": "2026-12-14T21:55:28Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "eca41e4c12e7ce844abaa0057741e63fd1501b9a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eca41e4c12e7ce844abaa0057741e63fd1501b9a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "eca41e4c12e7ce844abaa0057741e63fd1501b9a",
    "at": "2026-12-14T21:54:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at eca41e4c1. The diff is one ledger file: TD-3225 drops event (live) from Blocked by and logs the lift. Re-ran the check against promote/live as it stands (origin tag at c5fe89cd0, no branch shadowing it): docs/ledger/TD-3225.md there contains the Event (live) section, and #6053 (5e612dbe7), the only PR that wrote the entry, is an ancestor of the live commit. The evidence sha also carries the section. No held path, no behaviour, design or UI change.",
+   "by": "ao-shiftlead-protected-read-job-pr-6064",
+   "to": "merge",
+   "head": "eca41e4c12e7ce844abaa0057741e63fd1501b9a",
+   "at": "2026-12-14T21:55:28Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "eca41e4c12e7ce844abaa0057741e63fd1501b9a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
