@@ -52,9 +52,24 @@ HEAD_MAX = 60
 ANSWER_MAX = 80  # an answer in a commit subject
 SUBJECT_MAX = 250  # a board commit's subject, which is its PR's title
 GIT_TIMEOUT = 20.0
-# One edit at a time on this host: each is a read, a write and a commit, and two interleaved would
-# leave a commit saying *done* over a file where the other's write undid it (review of PR #474).
-_EDIT = threading.Lock()
+# One edit at a time on a tree (§4.4 *One lock a tree*, TD-3194): each is a read, a write and a commit, and two
+# interleaved would leave a commit saying *done* over a file where the other's write undid it (review of PR #474).
+# A thread's lock, keyed by the tree's repo name (`tree_dir`'s `<repo>`), so one repo's write never waits on another's.
+_TREE_LOCKS: dict[str, threading.Lock] = {}
+_TREE_LOCKS_LOCK = threading.Lock()
+
+
+def tree_lock(root: Path | str) -> threading.Lock:
+    """The lock of the host agent's own tree for the repo at `root` (`tree_dir(root)`): every board, ledger and rank
+    write there takes it, and the home's sweep tries it without waiting (§4.4 *One lock a tree*, TD-3194)."""
+    return tree_lock_named(Path(root).name)
+
+
+def tree_lock_named(name: str) -> threading.Lock:
+    """`tree_lock` by the tree's repo name, `boards/<name>/tree`'s `<name>`, as the home's sweep knows it."""
+    with _TREE_LOCKS_LOCK:
+        return _TREE_LOCKS.setdefault(name, threading.Lock())
+
 
 # **Have a session do it** (TD-1543, built by TD-1624; §4.5 screen 12 *Three verbs: Have a session do it*, §4.4
 # *Decide*): the fixed answer an open `act` line's press writes, exactly as the page sends it, and the asker's mark
@@ -829,7 +844,7 @@ def write_back(
         raise Refused(WHY_ON_DONE)
     if action == "snooze" and not due:
         due = _day("").isoformat()
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _write_back(root, text, action, due, reply, answer, clock, key, why, on_decide))
 
@@ -1025,7 +1040,7 @@ def delegated_decide(root: str | Path, key: str, answer: str, delegate: str, *, 
     delegate = _norm(delegate)
     if not delegate:
         raise Refused("a delegated answer names its delegate (design §4.4 *A delegated answer*)")
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _delegated_decide(root, str(key), answer, delegate, today, clock))
 
@@ -1098,7 +1113,7 @@ def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     root = Path(root)
     if not workorders.is_work_order(str(key or "")):
         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         t, _ = _tree(root, clock)
         b = _board(t, workorders.board_rel(root))
@@ -1292,7 +1307,7 @@ def add_gate_decided(
     gate = f"decision ({person})"
     item = ledgerboard._sweep_item("uncovered", tid, tid, gate, ask=ask, title=title)
     lifts = [a for a in ledgerboard.SWEEP_DECISION_ANSWERS if not ledgerboard.waiting_only(a)]
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1335,7 +1350,7 @@ def _insert(root: Path, plan: Any, msg: Callable[[lb_board.Plan], str]) -> dict[
     """An add's press: `plan(stub)` — ledgerboard's `plan_add` on the board whose stub is `stub` in the host
     agent's own tree, reset to origin's head — written there, committed under `msg(plan)` (the subject carries
     the drawn id, TD-1881) and landed by its own PR as an edit is."""
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1445,7 +1460,7 @@ def lift_on_press(
     bids = [b for b in dict.fromkeys(bids) if b != tid]
     if shutil.which("gh") is None:
         raise unreachable("gh is not installed")
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _lift_on_press(root, tid, answer, dict(held or {}), entry_holder, clock, bids))
 
@@ -1609,7 +1624,7 @@ def ask_on_entry(
     decision on the entry, a sweep that would file other than one item, and the writer refusing the text raise
     `QuestionRefused`; every other refusal is a plain `Refused` (§4.9c *A refused landing is said once*)."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1758,7 +1773,7 @@ def archive_entry(root: str | Path, tid: str, why: str) -> dict[str, Any]:
     as it stands, landed as one pull request of the host agent's own. Returns the landing's `{commit, message, pr}`, or
     `{"gone": True}` for an entry already archived or missing, so a second call after a crash writes nothing."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1814,7 +1829,7 @@ def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str
     `closed`, or `{"nothing": True}` where there is nothing of that question to clear (already cleared, answered, or
     the entry gone)."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1882,7 +1897,7 @@ def note_unapplied(root: str | Path, tid: str, label: str, mark: str) -> dict[st
     landing's `{commit, message, pr}`, or `{"nothing": True}` where the Log already says so or the entry is archived
     or missing, so a second call after a crash writes nothing."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -2068,7 +2083,7 @@ def land_rank(root: str | Path, rel: str, lines: dict[str, str | None], msg: str
     the later is made once more on origin's new head. Returns `{commit, message, pr}`, or None when origin's
     file already says every line; raises `Refused` with nothing changed on origin."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _land_rank(root, rel, lines, msg, clock))
 
