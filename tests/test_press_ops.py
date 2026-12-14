@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -234,3 +235,87 @@ def test_a_ledger_rows_signature_and_its_line():
     opsmod.lay([row], [op])
     assert row["op_err"]["words"] == "hold not lifted: no" and row["op_err"]["changed"] is False
     assert row["op_err"]["line"] == "Hold not lifted: no."
+
+
+async def test_a_pages_not_clear_is_witnessed_only_once_its_operation_ends_done(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """A page's **Not clear** names its witness with the press: the home records it once the operation ends done,
+    never when the call is answered *running*, and a write that then fails records nothing (§4.4 *The home keeps a
+    log of what it witnesses*: after the act succeeds)."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    heard = await _ops_heard(agent)
+    seen: list[tuple[str, str]] = []
+
+    async def witnessed(word: str, target: str, dir: Any) -> dict:
+        seen.append((word, target))
+        return {"id": "w-1"}
+
+    monkeypatch.setattr(agent, "_witness_press_of", witnessed)
+    key = (await _decide_item(agent, repo))["key"]
+    wit = {"word": "not-clear", "target": f"decide r:{key} -"}
+
+    async def ended(oid: str) -> dict:
+        for _ in range(3000):
+            if ends := [o for o in heard if o["id"] == oid and o["state"] != "running"]:
+                await asyncio.sleep(0.05)  # the witness runs in a task of its own
+                return ends[-1]
+            await asyncio.sleep(0.01)
+        raise AssertionError(f"{oid} never ended")
+
+    async with LocalClient() as me:
+        gate = Gate(monkeypatch, fail=board.Refused("the line moved on origin"))
+        got = await me.call("board_edit", **_press(repo, key, op="op-nc-1", wait=0.15, witness=wit))
+        assert got["state"] == "running" and seen == [], "answered running: nothing witnessed yet"
+        gate.open()
+        assert (await ended("op-nc-1"))["state"] == "failed"
+        assert seen == [], "a failed act sends nothing"
+        gate.fail = None  # the same gate, held again, the write going through this time
+        gate.started.clear()
+        gate.release.clear()
+        got = await me.call("board_edit", **_press(repo, key, op="op-nc-2", wait=0.15, witness=wit))
+        assert got["state"] == "running" and seen == []
+        gate.open()
+        assert (await ended("op-nc-2"))["state"] == "done"
+        assert seen == [("not-clear", f"decide r:{key} -")]
+    with pytest.raises(agent_ops.RpcError):
+        agent_ops.Press.take({"witness": {"word": "nope", "target": "x"}}, "board_edit", None)
+
+
+def test_an_unchanged_ledger_row_signs_the_same_at_two_builds():
+    """What a build derives from its time — the answer's age, a blocked outcome's `replied_age` — is no part of the
+    signature, so a failed Lift on an unchanged row never says *It now reads as above*."""
+    from datetime import timedelta
+
+    from shiftlead.ui import inbox as inbox_mod
+
+    replied = {"at": "2026-12-14T10:00:05+00:00"}
+    got = {"mid": "m-1", "asker": "ao-w", "kind": "ask", "closed_at": "2026-12-14T10:00:00+00:00",
+           "outcome": {"state": "blocked", "text": "stuck", "replied": replied}}  # fmt: skip
+    t0 = datetime(2026, 12, 14, 10, 0, 40, tzinfo=UTC)
+
+    def row(now: datetime) -> dict[str, Any]:
+        lift = {"root": "/r", "id": "TD-60", "go_builds": []}
+        answered = inbox_mod._held_answered(got, [], {}, now, lift)
+        return {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": [],
+                "answered": answered, "lift_item": "TD-60"}  # fmt: skip
+
+    a, b = row(t0), row(t0 + timedelta(seconds=30))
+    assert a["answered"]["age"] != b["answered"]["age"], "the ages moved between the builds"
+    assert opsmod.sig(a) == opsmod.sig(b)
+    op = {"id": "op-l", "state": "failed", "root": "/r", "target": f"ledger:{queue_mod.qid('r', 'TD-60')}",
+          "words": "lift", "error": "no", "sent": True, "was": opsmod.sig(a), "actor": "person"}  # fmt: skip
+    opsmod.lay([b], [op])
+    assert b["op_err"]["changed"] is False and "now reads" not in b["op_err"]["line"]
+
+
+async def test_a_failed_lifts_line_on_a_build_ends_at_that_builds_next_operation(agent):
+    """A failed operation's `also` targets (a lift's builds) end there at their own next operation, as its target's
+    does; its line on the target stands."""
+    agent._ops_of()["op-lift"] = {"id": "op-lift", "state": "failed", "root": "/r", "target": "ledger:a",
+                                  "also": ["ledger:b", "ledger:c"], "_t": time.monotonic()}  # fmt: skip
+    token = agent_ops.PRESS.set(agent_ops.Press(id="op-next", kind="ledger_decide", actor="person", wait=0.15))
+    try:
+        agent._op_open("/r", "ledger:b", "decide", "Go")
+    finally:
+        agent_ops.PRESS.reset(token)
+    assert agent._ops_of()["op-lift"]["also"] == ["ledger:c"] and agent._ops_of()["op-lift"]["target"] == "ledger:a"

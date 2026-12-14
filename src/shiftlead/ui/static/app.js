@@ -1713,7 +1713,9 @@
   // have been sent (`sent`), the item's bar as drawn when pressed (`was`) and whether a re-read has drawn it otherwise
   // since (`changed`) — §4.5 screen 12 *A press is never left stranded*, case *refused* (TD-1843)
   AO.pressErrs = {};
-  AO.pressErr = (words, sent, was) => ({ words, sent: !!sent, was: was || "", changed: false });
+  // `op`: the operation the refusal ended, where it was one (TD-3193) — the page's copy gives way to the rows' line
+  // of that operation alone
+  AO.pressErr = (words, sent, was, op) => ({ words, sent: !!sent, was: was || "", changed: false, op: op || "" });
   // whether a refused request may still have reached the home: no answer at all, or a verdict unknown (TD-806)
   AO.maySent = (e) => !e || !e.status || e.status === 503;
   // what a re-read may change on an item: its bar's controls and its press line, its ages aside
@@ -2765,7 +2767,7 @@
         const words = `${r4[1]}: ${e.message}`;
         say(words);
         const t = AO.qFind(qkey); if (t) AO.unDrawQState(t);
-        AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig); delete AO.inflight[qled];
+        AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op); delete AO.inflight[qled];
         AO.qcardBack(qled);  // the card's pill, look and summary back at once (TD-1461)
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
         return;
@@ -2778,7 +2780,7 @@
         const words = `${r4[1]}: ${e.message}`;
         say(words);
         if (msgOf) {
-          AO.pressErrs[msgOf] = AO.pressErr(words, AO.maySent(e), atSig);
+          AO.pressErrs[msgOf] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op);
           AO.qcardBack(msgOf);  // the card's pill, look and summary back at once (TD-1461)
           const r = fresh();
           if (r && drawn) { AO.unDraw(r); AO.drawPressErr(r, AO.pressErrs[msgOf]); }
@@ -2795,7 +2797,7 @@
       // Only the presses that write the board line are writes (TD-234): a failed Snooze or Delete
       // wrote nothing, and its toast says so in its own words
       const writes = ["reply", "answer", "gowithit", "ledger", "ledger_reply"].includes(action);
-      const err = AO.pressErr(writes ? `not written: ${e.message}` : `not ${PRESS_NOT[key] || AO.pressVerb(key).replace(/…$/, "")}: ${e.message}`, AO.maySent(e), atSig);
+      const err = AO.pressErr(writes ? `not written: ${e.message}` : `not ${PRESS_NOT[key] || AO.pressVerb(key).replace(/…$/, "")}: ${e.message}`, AO.maySent(e), atSig, e && e.op);
       if (writes) AO.drawPressErr(b.closest(".mailrow"), err);
       // a row the press took away comes back with the next refresh, carrying the refusal on its error
       // line until its next press or a reload — the page holds it, nothing at the home does (TD-340)
@@ -5063,14 +5065,16 @@
     });
     if (root) root.querySelectorAll(".mailrow[data-msg] .rowerr").forEach((el) => {
       const r = el.closest(".mailrow"), msg = r.dataset.msg;
-      if (el.dataset.op) {
-        // the home holds this row's line (TD-3193): the page's own copy gives way to it, and it is drawn as the rows
-        // say — its *It now reads as above* the rows build's, never the page's
+      const mine = AO.pressErrs[msg] || kept[msg];
+      if (el.dataset.op && (!mine || mine.op === el.dataset.op)) {
+        // the home holds this row's line (TD-3193): the page's own copy gives way to it once the rows carry that
+        // operation's line — never an earlier one's or another page's — and it is drawn as the rows say, its *It
+        // now reads as above* the rows build's, never the page's
         delete AO.pressErrs[msg];
         AO.drawHeldErr(r, el);
         return;
       }
-      const err = AO.pressErrs[msg] || kept[msg];  // a refused press, held by the page (TD-340)
+      const err = mine;  // a refused press, held by the page (TD-340), over any other operation's line the rows carry
       if (!err) return;
       AO.pressErrs[msg] = err;  // one drawn from the row alone is held from here, so a later re-read can mark it
       // the re-read drew the item otherwise than it was pressed: say so, from now until it goes (TD-1843)

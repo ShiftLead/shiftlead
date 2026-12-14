@@ -101,10 +101,12 @@ def test_the_route_decides_a_board_line_with_the_fixed_answer_and_records_it(tmp
     body = {"action": "decide", "not_clear": True, "board": "/r/b.md", "text": "Go?", "kind": "act",
             "answers": ["Go", "Not yet"], "key": "board:0a1b2c3d"}  # fmt: skip
     assert c.post("/api/person/board", json=body).status_code == 200
-    (method, kw), press = calls
+    # the press names its witness, which the home records once its operation ends done (§4.4, TD-3193): the route
+    # records nothing itself, since a page's press may be answered *running* before the write ends
+    ((method, kw),) = calls
     assert method == "board_edit" and kw["action"] == "decide"
     assert kw["answer"] == board.NOT_CLEAR and kw["answers"] == ["Go", "Not yet"]
-    assert press == ("witness_press", {"word": "not-clear", "target": "act -:board:0a1b2c3d -", "dir": ""})
+    assert kw["witness"] == {"word": "not-clear", "target": "act -:board:0a1b2c3d -"}
 
 
 @pytest.mark.unit
@@ -113,8 +115,7 @@ def test_the_route_decides_a_ledger_entry_with_the_fixed_words_and_records_it(tm
     assert (
         c.post("/api/person/ledger", json={"repo": "/s/shiftlead", "id": "TD-7", "not_clear": True}).status_code == 200
     )
-    assert calls == [
-        ("ledger_decide", {"repo": "/s/shiftlead", "id": "TD-7", "words": ui.LEDGER_NOT_CLEAR}),
-        ("witness_press", {"word": "not-clear", "target": "entry shiftlead:TD-7 -", "dir": ""}),
-    ]
+    wit = {"word": "not-clear", "target": "entry shiftlead:TD-7 -"}  # recorded by the home at the end (TD-3193)
+    want = {"repo": "/s/shiftlead", "id": "TD-7", "words": ui.LEDGER_NOT_CLEAR, "witness": wit}
+    assert calls == [("ledger_decide", want)]
     assert ui.LEDGER_NOT_CLEAR == "Not clear: rewrite it — the person could not follow it."

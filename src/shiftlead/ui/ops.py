@@ -24,10 +24,21 @@ BOARD_SIG = ("text", "kind", "answers", "decided", "default")
 LEDGER_SIG = ("title", "ask", "answers", "default", "held", "answered", "lift_item", "open_work", "then_yours")
 
 
+def _timeless(v: Any) -> Any:
+    """`v` without what is derived from the time of the build (an `age`, a `replied_age`: *30 s*, then *1 min*), so a
+    row unchanged signs the same at every build."""
+    if isinstance(v, Mapping):
+        return {k: _timeless(x) for k, x in v.items() if not (k == "age" or str(k).endswith("_age"))}
+    if isinstance(v, list | tuple):
+        return [_timeless(x) for x in v]
+    return v
+
+
 def sig(row: Mapping[str, Any]) -> str:
-    """A row's signature: 40 hex characters, under the home's 64."""
+    """A row's signature: 40 hex characters, under the home's 64. What a build derives from its time (an age) is left
+    out, so the signature moves only when the row does."""
     keys = BOARD_SIG if row.get("row") == "board" else LEDGER_SIG
-    blob = json.dumps({k: row.get(k) for k in keys}, sort_keys=True, default=str)
+    blob = json.dumps({k: _timeless(row.get(k)) for k in keys}, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode(), usedforsecurity=False).hexdigest()
 
 

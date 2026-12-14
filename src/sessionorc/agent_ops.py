@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from . import witness
 from .agent_common import RpcError
 
 log = logging.getLogger(__name__)
@@ -58,6 +59,9 @@ class Press:
     op: dict[str, Any] | None = None
     opened: asyncio.Event = field(default_factory=asyncio.Event)
     wrapped: bool = True  # ended by `_press_call`'s task; False for a press opened with no call around it
+    # the press the home witnesses once its operation ends done (§4.4 *The home keeps a log of what it witnesses*:
+    # after the act succeeds) — a page's **Not clear**, `(word, target)`, `{key}` in the target the written line's key
+    witness: tuple[str, str] | None = None
 
     @property
     def page(self) -> bool:
@@ -69,6 +73,7 @@ class Press:
         """The press of a call, its `op`, `wait` and `was` taken out of `params` (they are the call's, not the
         method's). A malformed one is refused at once, as any bad parameter is."""
         raw_id, raw_wait, raw_was = params.pop("op", None), params.pop("wait", None), params.pop("was", None)
+        raw_wit = params.pop("witness", None)
         wait: float | None = None
         if raw_wait is not None:
             try:
@@ -82,7 +87,20 @@ class Press:
             actor=actor_of(caller),
             wait=wait,
             was=str(raw_was or "")[:WAS_MAX] if wait is not None else "",
+            witness=_witness_of(raw_wit),
         )
+
+
+def _witness_of(raw: Any) -> tuple[str, str] | None:
+    """A call's `witness`, `{word, target}`: the press the home records once the operation ends done; a malformed one
+    is refused at once."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or not str(raw.get("word") or "").strip() or not str(raw.get("target") or "").strip():
+        raise RpcError("a press's witness names its word and its target (design §4.4)")
+    if str(raw["word"]).strip() not in witness.PRESS_WORDS:
+        raise RpcError(f"a press's witness: {raw['word']!r} is not a press word (design §4.4)")
+    return str(raw["word"]).strip(), str(raw["target"]).strip()
 
 
 def new_id() -> str:
@@ -171,8 +189,12 @@ class OpsMixin:
             return press, press.op
         self._ops_prune()
         for k, o in list(self._ops_of().items()):
-            if o["state"] == "failed" and o["target"] == target and o.get("root") == root:
+            if o["state"] != "failed" or o.get("root") != root:
+                continue
+            if o["target"] == target:
                 del self._ops_of()[k]
+            elif target in (o.get("also") or ()):  # a lift's build: its line there ends, the target's stands
+                o["also"] = [t for t in o["also"] if t != target]
         if press.id in self._ops_of():  # a page's id is its own; one sent twice is a second press
             press.id = new_id()
         op = {
@@ -210,6 +232,8 @@ class OpsMixin:
         if err is None:
             op["state"] = "done"
             op["result"] = result if isinstance(result, dict) else {}
+            if press.witness is not None:
+                self._op_witness(press, op["result"])
         else:
             op["state"] = "failed"
             if isinstance(err, asyncio.CancelledError):
@@ -222,6 +246,32 @@ class OpsMixin:
             if not press.page:  # `ao` was answered its refusal: nothing is kept (§4.4)
                 self._ops_of().pop(op["id"], None)
         self._op_tell(op)
+
+    def _op_witness(self, press: Press, result: dict[str, Any]) -> None:
+        """The press witnessed once its operation ended done (§4.4: recorded after the act succeeds; a refused or
+        failed act sends nothing): the person's alone, at the home, in a task of its own; a refusal is swallowed,
+        since the act stands whether or not it is recorded."""
+        word, target = press.witness or ("", "")
+        if press.actor != "person" or getattr(self, "mode", "home") != "home":
+            return
+        target = target.replace("{key}", str(result.get("key") or "-"))
+        of = getattr(self, "_witness_press_of", None)
+        if of is None:
+            return
+
+        async def go() -> None:
+            try:
+                await of(word, target, None)
+            except Exception:  # noqa: BLE001 — the act stands
+                log.info("%s %s: the press was not witnessed", word, target)
+
+        try:
+            task = asyncio.ensure_future(go())
+        except RuntimeError:
+            return
+        bg: set[asyncio.Task[Any]] = self.__dict__.setdefault("_bg", set())
+        bg.add(task)
+        task.add_done_callback(bg.discard)
 
     def _op_tell(self, op: dict[str, Any]) -> None:
         """An `op` event for every stream: the operation as it now stands."""

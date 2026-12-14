@@ -7512,12 +7512,13 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                         raise HTTPException(409, why)
             key = str(body.get("key") or "").strip()  # the row's id (§4.4 *A board line's id*, TD-603)
             more.update(_press_args(body))  # an operation, answered *running* past the page's wait (TD-3193)
-            got = await call("board_edit", board=board, line=line, text=text, action=what, due=due, key=key, **more)
             if what == "decide" and body.get("not_clear"):  # the count: `<decide|act> <repo>:board:<key> -`
-                found = got if isinstance(got, dict) else {}
                 kind = "act" if str(body.get("kind") or "").lower() == "act" else "decide"  # the row's, for the count
-                ref, name = str(found.get("key") or key or "-"), await asyncio.to_thread(_repo_of_board, board)
-                await press_witnessed(call, "not-clear", f"{kind} {name}:{ref} -")
+                name = await asyncio.to_thread(_repo_of_board, board)
+                # witnessed by the home once the operation ends done, never before (§4.4: after the act succeeds;
+                # a write-back outlives the page's wait, TD-3193); `{key}` is the written line's where the row sent none
+                more["witness"] = {"word": "not-clear", "target": f"{kind} {name}:{key or '{key}'} -"}
+            got = await call("board_edit", board=board, line=line, text=text, action=what, due=due, key=key, **more)
             return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "ledger":
             # design §4.5a **Inbox row: ledger entry** (§4.5 screen 6, TD-565): an answer by its index,
@@ -7565,9 +7566,12 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if body.get("not_clear"):
                 # **Not clear** (§4.10 rule 6, TD-1853): the fixed words as every Reply on an entry, then the count
-                got = await call("ledger_decide", repo=repo, id=ref, words=LEDGER_NOT_CLEAR, **_press_args(body))
                 name = Path(repo).expanduser().name or "-"
-                await press_witnessed(call, "not-clear", f"entry {name}:{ref} -")
+                # witnessed by the home once the operation ends done (§4.4, TD-3193), as a board line's Not clear
+                wit = {"word": "not-clear", "target": f"entry {name}:{ref} -"}
+                got = await call(
+                    "ledger_decide", repo=repo, id=ref, words=LEDGER_NOT_CLEAR, witness=wit, **_press_args(body)
+                )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if body.get("go"):
                 more["go"] = True
