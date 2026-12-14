@@ -2,17 +2,18 @@
  "id": "TD-3191",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3191",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3191",
  "pr": 6050,
- "entered_at": "2026-12-14T16:04:32Z",
+ "entered_at": "2026-12-14T16:07:46Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f59eede2ea2182c42264afe61ad2b4d59f39dbc2",
+   "head": "3974ada47c03e18059adc1b2886d09090dd1358f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T16:04:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3974ada4. Ready. The five findings on f59eede are fixed; tests/test_ui_server_timing.py and tests/test_smoke.py pass (94); precheck green. Two minor, non-blocking, both from reading the code (no browser run): (1) Open shell here opening a new tab (not a popped window or Shift) is in practice never timed: AO.shellHere's window.open takes the pressing page hidden, and a hidden press sends nothing (static/app.js, the shell-here branch and pressDrawn), so the comment 'timed as every press is' overstates it. (2) rank_move's clock starts at clock.fetch, after placeCards and still.moved have drawn the move, so mark_ms is not the press to its mark and answer_ms leaves out the redraw of the move; team_* and other timePress presses likewise start after the button is marked off.",
+   "by": "ao-shiftlead-review-td-3191",
+   "to": "protected-read",
+   "head": "3974ada47c03e18059adc1b2886d09090dd1358f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3191",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T16:04:47Z",
+    "ended": "2026-12-14T16:07:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1403014,
+      "cache_write": 147835,
+      "input": 24,
+      "output": 10865,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9806
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 11077,
+      "cache_read": 1132507,
+      "cache_write": 138719,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8922
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T16:07:46Z"
   }
  ],
  "intent": null,
