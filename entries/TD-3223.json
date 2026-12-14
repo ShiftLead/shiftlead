@@ -2,17 +2,17 @@
  "id": "TD-3223",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3223",
+ "stage": "design",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
- "entered_at": "2026-12-14T22:22:26Z",
+ "entered_at": "2026-12-14T22:26:26Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "09edaa82dd44dda87350b4846b02f20b60003c16",
+   "head": "d10e27b32968199a86888ff0b00c991d0f1a64e9",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T22:22:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d10e27b32968199a86888ff0b00c991d0f1a64e9. The stub shape, the whole counts and the bar's rules across the thirty hold against the Queue code. Four gaps, the first one blocking. All are in docs/design/4.5-ui.md screen 12 *Up next: Only what is shown*, and TD-3246 copies them. 1. (blocking) A Back or Forward return loses `qrest` and the scroll place after ordinary use. The design writes `qrest` once, \"when the page draws Up next whole\", keeping what the state holds. But the page's own history writes pass null state: setPicks does pushState(null) or replaceState(null) on every chip, switch press and find keystroke (app.js:7162), and two other paths call replaceState(null) (app.js:7212, 7268). So: read the rest, press a team chip, press All, open a Focus, press Back with no bfcache. That entry has no `qrest`, so the page loads stubbed and the place is gone, against \"a page that had read Up next's rest reading it again first\". Typing a find and clearing it wipes `qrest` on the same entry. Say that a whole page's later history writes carry `qrest`, or that `pagehide` writes `qrest` along with the offset, and put a test for it in TD-3246. 2. A return by \u2039 Queue that reloads has two scroll targets and no rule between them. The entry has `qrest` with a pixel offset, and sessionStorage has the card's screen place (app.js:7708-7713, \"the anchor that card\"). The design and TD-3246 apply the offset to any back_forward load with `qrest`; only the parenthesis \"from a Focus, a holder or a message page\" suggests otherwise. If a card above left or moved while the person was on the card's page, the offset lands on another card. Say that a stored \u2039 Queue place wins over the offset. 3. A stub has no Director flag. The `@director` chip passes a card by `data-director`, whatever its repo (AO.qPass), and a stub carries only repos and needs-you. After a failed rest read with that pick, or on a stand-in, the stubs cannot be judged and Up next's count is wrong. Add the flag to the stub, or say what `@director` does with one. 4. A re-topped stub is not covered. The drawn copy's stubs \"keep their places, ids\", and the rest draws each stub as the reading's card, matched by open members, so it has the new id while the drawn `data-upnext` still holds the old one. placeCards sorts by `order.indexOf(data-card)`, so the next rank move throws that card (-1) to the top. Say the re-top rewrite of `data-upnext` (*The page holds still*) applies to a stub too.",
+   "by": "ao-shiftlead-first-read-td-3223",
+   "to": "design",
+   "head": "d10e27b32968199a86888ff0b00c991d0f1a64e9",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T22:23:27Z",
+    "ended": "2026-12-14T22:26:26Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 662406,
+      "cache_write": 140419,
+      "input": 16,
+      "output": 13261,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8268
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 44,
+      "output": 32483,
+      "cache_read": 2319585,
+      "cache_write": 297452,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9786
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T22:26:26Z"
   }
  ],
  "intent": null,
