@@ -40,6 +40,7 @@ PAGE_ROUTES = (
     (re.compile(r"/spend"), "/spend"),
     (re.compile(r"/repo/[^/]+"), "/repo/{name}"),
     (re.compile(r"/transcript/[^/]+"), "/transcript/{sid}"),
+    (re.compile(r"/card/.+"), "/card/{cid}"),  # a card's page; its id, decoded, may hold a slash (TD-3250)
     (re.compile(r"/api/fold"), "/api/fold"),  # a Queue card's fold, read on its first open (TD-891)
 )
 
