@@ -33,8 +33,8 @@ def sig(row: Mapping[str, Any]) -> str:
 
 def board_target(row: Mapping[str, Any]) -> tuple[str, str] | None:
     """`(root, target)` of a board row as an operation names it (`board:<key>` on the repo's root)."""
-    key = str(row.get("key") or "")
-    return (_root(row.get("root")), f"board:{key}") if key else None
+    key = str(row.get("key") or "")  # the row's id, `board:<8 hex>` (§4.4 *A board line's id*), the press's key
+    return (_root(row.get("root")), key if key.startswith("board:") else f"board:{key}") if key else None
 
 
 def ledger_target(row: Mapping[str, Any]) -> tuple[str, str] | None:

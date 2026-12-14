@@ -223,7 +223,7 @@
   async function act(id, action, body, press) {
     const asOp = !!press && id === "person" && (action === "board" || action === "ledger");
     const op = asOp ? AO.mintKey() : "";
-    if (asOp) body = { ...(body || {}), op, wait: AO.OP_WAIT, was: press.was || "" };
+    if (asOp) { body = { ...(body || {}), op, wait: AO.OP_WAIT, was: press.was || "" }; AO.opMineAdd(op); }
     // the top bar's person inbox is no session: its Reply and delete have their own routes (§4.5a)
     const r = await fetch(id === "person" ? `/api/person/${action}` : `/api/sessions/${id}/${action}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}),
@@ -253,7 +253,7 @@
   };
   // the operations this tab made: their failed line draws no *by <name>* here (§4.4)
   AO.opMine = (id) => { try { return (sessionStorage.getItem("ao.opsMine") || "").split(",").includes(id); } catch (e) { return false; } };
-  const opMineAdd = (id) => {
+  const opMineAdd = AO.opMineAdd = (id) => {
     try {
       const was = (sessionStorage.getItem("ao.opsMine") || "").split(",").filter(Boolean).slice(-49);
       sessionStorage.setItem("ao.opsMine", [...was, id].join(","));
@@ -318,7 +318,7 @@
   // row where the home's start time moved
   AO.opsResume = async function () {
     // the lines the home holds, as the page drew them from the rows (a Queue card's as its press line)
-    document.querySelectorAll(".mailrow[data-msg] .rowerr[data-op]").forEach((el) => AO.drawHeldErr(el.closest(".mailrow"), el));
+    if (document.querySelectorAll) document.querySelectorAll(".mailrow[data-msg] .rowerr[data-op]").forEach((el) => AO.drawHeldErr(el.closest(".mailrow"), el));
     const kept = opStore.read(), ids = Object.keys(kept);
     if (!ids.length) return;
     let got = null;
@@ -334,16 +334,13 @@
       }
       opStore.drop(i);
       if (!o && rec.started && got.started && rec.started !== got.started) {
-        if (rec.msg) AO.pressErrs[rec.msg] = AO.pressErr(AO.OP_RESTART, true, "");
+        const words = AO.OP_RESTART, atSig = "";  // the press's own signature is gone with the page that made it
+        if (rec.msg) AO.pressErrs[rec.msg] = AO.pressErr(words, true, atSig);
         const row = rec.msg ? document.querySelector(`.mailrow[data-msg="${CSS.escape(rec.msg)}"]`) : null;
         if (row) AO.drawPressErr(row, AO.pressErrs[rec.msg]); else AO.toast(AO.OP_RESTART);
       }
     });
   };
-  if (typeof document !== "undefined" && document.addEventListener) {
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { AO.opsResume(); });
-    else setTimeout(() => AO.opsResume(), 0);
-  }
   // §4.5 *Focus watches* (TD-2444): the mode fields of the view a Focus page last drew (`drawn`) stand against a view
   // whose mode is older — the events stream can run minutes behind the record, so a page loaded or pressed on meanwhile
   // is sent old deltas — and the rest of that view is drawn as it came. Older is an earlier `mode_at`, or none where
@@ -1759,6 +1756,11 @@
     if (row.querySelector(".qabar") && row.closest(".qcard")) { AO.drawPressErr(row, err); return; }
     el.hidden = false; el.textContent = AO.pressErrLine(err);
   };
+  // a load asks after its operations once the page is drawn (TD-3193): no timer, and nothing asked with none kept
+  if (typeof document !== "undefined" && document.addEventListener) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { AO.opsResume(); });
+    else AO.opsResume();
+  }
   AO.clearPressErr = function (row) {
     if (!row) return;
     const er = row.querySelector(".rowerr"); if (er) { er.hidden = true; er.textContent = ""; }

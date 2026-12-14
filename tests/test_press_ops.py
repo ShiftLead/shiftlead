@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from test_board import GATED, _gated, _registered, repo  # noqa: F401 — `repo` is the fixture
 
 from sessionorc import agent_inbox, agent_ops, board
+from sessionorc import queue as queue_mod
 from sessionorc.client import AgentError, LocalClient
 from shiftlead.ui import ops as opsmod
 
@@ -76,6 +78,7 @@ async def test_a_pages_press_answers_running_and_ends_by_its_event(agent, repo, 
     _gated(repo)
     await _registered(agent, repo, tmp_path, monkeypatch)
     heard = await _ops_heard(agent)
+    await agent._queue_pass(datetime.now(UTC))
     key = (await _decide_item(agent, repo))["key"]
     gate = Gate(monkeypatch)
     async with LocalClient() as me:
@@ -84,7 +87,7 @@ async def test_a_pages_press_answers_running_and_ends_by_its_event(agent, repo, 
         await gate.reached()
         ops = await me.call("ops", ids=["op-page-1"])
         (op,) = ops["ops"]
-        assert op["state"] == "running" and op["kind"] == "board_edit" and op["target"] == f"board:{key}"
+        assert op["state"] == "running" and op["kind"] == "board_edit" and op["target"] == key
         assert op["actor"] == "person" and op["was"] == "sig-1" and op["words"] == "decide" and op["answer"] == "Go"
         assert ops["started"] == agent.started_at
         # the row reads its verb meanwhile: the mark on the item, laid over the Queue as it is served
@@ -147,7 +150,7 @@ async def test_a_failed_pages_press_leaves_its_line_until_the_next_press(agent, 
         assert op["id"] == "op-fail" and op["error"] == "the line moved on origin" and op["sent"] is False
         assert agent._applying == {}
         # a refusal from memory: at once, no operation, and the failed one stands
-        with pytest.raises(AgentError, match="not one of"):
+        with pytest.raises(AgentError, match="word for word"):
             await me.call("board_edit", **_press(repo, key, answer="Maybe", op="op-bad", wait=0.15))
         assert [o["id"] for o in (await me.call("ops", failed=True))["ops"]] == ["op-fail"]
         assert not any(o["id"] == "op-bad" for o in heard)
@@ -174,6 +177,7 @@ async def test_an_operation_with_no_call_around_it_ends_with_its_mark(agent, rep
         async with agent._applying_mark(str(repo), f"board:{key}", "done"):
             raise RuntimeError("boom")
     assert all(o["state"] != "failed" for o in agent._ops_of().values()), "no page pressed: no line kept"
+    await asyncio.sleep(0.05)  # the events are sent by tasks of their own
     assert [o["state"] for o in heard] == ["running", "done", "running", "failed"]
 
 
@@ -225,8 +229,8 @@ def test_the_rows_lay_a_failed_operation_over_its_row():
 
 def test_a_ledger_rows_signature_and_its_line():
     row = {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": ["Go"], "answered": None}
-    op = {"id": "op-l", "state": "failed", "root": "/r", "target": "ledger:r#TD-60", "words": "lift", "error": "no",
-          "sent": True, "was": "", "actor": "person", "ended": "x"}  # fmt: skip
+    op = {"id": "op-l", "state": "failed", "root": "/r", "target": f"ledger:{queue_mod.qid('r', 'TD-60')}",
+          "words": "lift", "error": "no", "sent": True, "was": "", "actor": "person", "ended": "x"}  # fmt: skip
     opsmod.lay([row], [op])
     assert row["op_err"]["words"] == "hold not lifted: no" and row["op_err"]["changed"] is False
     assert row["op_err"]["line"] == "Hold not lifted: no."
