@@ -5,22 +5,22 @@
  "object": "6079",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6079",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261214T223841Z",
  "pr": 6079,
- "entered_at": "2026-12-14T23:17:11Z",
+ "entered_at": "2026-12-14T23:20:11Z",
  "counts": {
-  "fact-check:changes-wanted": 2,
+  "fact-check:changes-wanted": 3,
   "build:work-pushed": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "70c481e74f662fa8f183d4b1dd17bd3296180669",
+   "head": "0030ccdd7d8391edd4aeb9143c24530cd79c9089",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -61,6 +61,15 @@
    "to": "fact-check",
    "head": "0030ccdd7d8391edd4aeb9143c24530cd79c9089",
    "at": "2026-12-14T23:17:11Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 0030ccdd7. One sentence says what the code does not: docs/design/4.5-ui.md, screen 6 (end of \"A control answers the press\"): \"A board's or a ledger's press whose write-back runs past 150 ms is answered *running* and its work goes on\". Not so for Have a session do it on a board line naming its Doer: (board_hand, TD-1660). app.js sends it with act(id, \"board\", body) and no press argument, so no op or wait is sent; app.py board_hand calls board_edit with no _press_args (the closing Done, and the fallback decide), so it is answered at the end while the row stays handing\u2026 . Fix in the wording: except that press from the sentence. It is not a finding the code must answer: screen 12 already has that row wait for the route's one answer. (\u00a74.4 \"The page sends op, wait and was with a board's and a ledger's press\" has the same exception; this PR did not change it, so it is not counted.) The other changed sentences in 4.2b, 4.4, 4.5, 4.5a, 4.9c and 6 match the code at this head.",
+   "by": "ao-shiftlead-fact-check-job-pr-6079",
+   "to": "build",
+   "head": "0030ccdd7d8391edd4aeb9143c24530cd79c9089",
+   "at": "2026-12-14T23:20:11Z"
   }
  ],
  "closed_at": null,
