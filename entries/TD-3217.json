@@ -2,17 +2,17 @@
  "id": "TD-3217",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3217",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3217",
  "pr": 6061,
- "entered_at": "2026-12-14T22:38:59Z",
+ "entered_at": "2026-12-14T22:43:21Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "be1a9a1fcb8de0b3ba480c290bbe1b28e7a5e5a2",
+   "head": "189c77db8a26dcd1e4abb81dd2099f7d4f3bb53f",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T22:38:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 189c77db8a26dcd1e4abb81dd2099f7d4f3bb53f. Changes wanted: 1 blocking, 1 not. The earlier rounds' findings are dealt with. tests/test_ui_rows, test_smoke, test_readcount_answers, test_press_ops, test_queue and test_rank pass (142); the fault below shows only against a real host agent with the board write held. 1. BLOCKING. While a press is running, the kept rows never draw its mark. Setting a mark moves no count: `_applying_start` (agent_inbox.py, also `_remark`'s road) does not call `self._repos.bump(root)`; only the clear in `_applying_push` does. Since this PR, a build reuses a repo's cached board rows while its `n` and `beside` hold (`board_reading`'s `kept`), so every build made during the operation serves the rows from before the press. Probed with the write held at a gate, one `Readings` built before and during a page's `board_edit` decide: the cached build's row reads `applying: None`; a fresh `Readings` on the same home reads `{'act': 'decide', ...}`. So the Inbox, a board row's fold and a card's mail draw the pressed row as untouched, answer buttons and all, for as long as the write takes; main draws it under way (TD-1508, and \u00a74.4 *A press is an operation*: the row reads its verb meanwhile). Also from the same cause: the page's `running` answer carries no counts (the box is empty; `n` is the same before and while the mark stands), so no `rows_at` cookie is set and no later read waits, where main's `a_press` made every read after that answer wait for a build holding the mark. It contradicts this PR's own text: `n` moves when a press's mark laid over the view moves (\u00a74.4, readcount.py). Fix: move the count when a mark is set or changed, and have the `queue` reading's counts keep up (`rpc_queue` lays running marks live, but names the last pass's `n`, so a bare bump would leave builds not whole until the tick's pass); or key the kept board rows on the repo's marks too. Test it as above: build, hold the write at a gate, build again on the same `Readings`, and the row reads applying. 2. Not blocking. agent_ops.py still says `\"n\": None, # the repo reading's count: TD-3217's`. This PR archives TD-3217 and leaves the field None; the work is TD-3255's.",
+   "by": "ao-shiftlead-review-td-3217",
+   "to": "build",
+   "head": "189c77db8a26dcd1e4abb81dd2099f7d4f3bb53f",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3217",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T22:39:50Z",
+    "ended": "2026-12-14T22:43:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1678036,
+      "cache_write": 203184,
+      "input": 22,
+      "output": 9259,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.241
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 82,
+      "output": 33471,
+      "cache_read": 5242434,
+      "cache_write": 276535,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4895
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T22:43:21Z"
   }
  ],
  "intent": null,
