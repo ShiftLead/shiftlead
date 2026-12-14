@@ -362,6 +362,8 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .boardkey { font-family: "JetBrains Mono", monospace; font-size: var(--t-mono-s); font-weight: 400 !important; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; cursor: copy; }
 .boardkey:hover { color: var(--fg); background: var(--hover); }
 .inboxpage .mailrow .st { font-size: var(--t-mono-s); color: var(--muted); } .inboxpage .mailrow .st.dflt { color: var(--strong); }
+/* a failed press's line (TD-3193) wraps its words' long paths in a narrow column, the Repo page's For you */
+.mailrow .rowerr { overflow-wrap: anywhere; }
 /* the whole text, no scroll box: a 2,000-character message reads in full, and an unbroken token wraps */
 .inboxpage .mailrow .body { font-size: var(--t-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* §4.5a **subject** (§4.10 *A subject on every entry*, TD-566): the row's first text line, bold, one line
