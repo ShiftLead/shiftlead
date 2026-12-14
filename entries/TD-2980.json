@@ -2,22 +2,29 @@
  "id": "TD-2980",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2980",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2980",
  "pr": 6072,
- "entered_at": "2026-12-14T22:31:23Z",
+ "entered_at": "2026-12-14T22:33:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "3b93fea4edfc5566b86516cae6ea539e4f27d276",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -89,6 +96,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T22:31:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ship, read at 3b93fea4. Ledger only; the journal lines it cites (superseded, the mode flips, the 15:11:37 ending line, no ending line for pid 1818967), Paul's Held and the carried #6068 lines check out; the missing own ending line and its stand-in are stated openly. Two nits in the entry's Log, neither blocking: (1) 'every ending line from 2026-12-12 names an unattended build or review pane' is inexact: the 15:11:37 line it cites names ao-td2980-check-td2980, neither (it was unattended, so the conclusion holds); (2) 'pid 2586304 no longer runs' on 12-14 shows nothing: it was a sleep 600 started 12-09 23:53:58 and would have exited on its own by 00:04, so the ended-once-gone half rests on the 15:11:37 stand-in alone.",
+   "by": "ao-shiftlead-review-td-2980",
+   "to": "protected-read",
+   "head": "3b93fea4edfc5566b86516cae6ea539e4f27d276",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2980",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T22:31:35Z",
+    "ended": "2026-12-14T22:33:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 146357,
+      "cache_write": 56603,
+      "input": 6,
+      "output": 4347,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2992
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T22:33:22Z"
   }
  ],
  "intent": null,
