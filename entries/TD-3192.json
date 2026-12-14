@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3192",
+ "holder": null,
  "branch": "build-td-3192",
  "pr": 6049,
  "entered_at": "2026-12-14T16:14:33Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "f8976eb262bde3abb534d7ff6d3b3d9bca4a2920",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f8976eb262bde3abb534d7ff6d3b3d9bca4a2920",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T16:14:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at f8976eb2. Ready. The held path, src/sessionorc/queue.py, is behaviour-neutral: gate_pair's lines= and held_builds' asked= are the same values the functions computed themselves (_board_lines(boards), and the open undecided lines' refs over all lines, independent of the design), no caller mutates them, agent_inbox's ledger_decide passes neither and is unchanged, and sessionorc imports nothing of shiftlead. Design (\u00a74.4, \u00a74.5, \u00a74.7), history, UI check with its page_widths line and the screenshot are there and match; no \u00a74.5a control is added. Four non-blocking findings, for TD-3217: (1) rows.py build_once catches every Exception with no log line, so a build that keeps failing after one good build leaves old rows drawn with nothing said. (2) No test drives RowsKeeper._follow: every keeper test's client never connects; read by eye it matches CountsKeeper._follow and client.subscribe(omit). (3) The derive-counter test covers /queue, /inbox, part=1 and /api/person/inbox, not a card's page or /api/fold, which step 5 names; both read through the same board_all and ledger_view. (4) app.js takes the first rows message as its baseline (rowsRev = null), so a move between a page's render and its stream joining waits for the 30 s poll or a counts move; the queue event had the same gap before.",
+   "by": "ao-shiftlead-protected-read-td-3192",
+   "to": "merge",
+   "head": "f8976eb262bde3abb534d7ff6d3b3d9bca4a2920",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3192",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.346 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T16:15:00Z",
+    "ended": "2026-12-14T16:17:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1082718,
+      "cache_write": 109122,
+      "input": 24,
+      "output": 13792,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.143
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-14T16:17:55Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3192": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f8976eb262bde3abb534d7ff6d3b3d9bca4a2920",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
