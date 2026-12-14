@@ -46,6 +46,8 @@ log = logging.getLogger(__name__)
 AGENT_START = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")  # this host agent's own start: a measure's `measure_by`
 RESULT = "coverage.json"
 RUN = ".run.json"  # a running tool's pid and start time, beside its report
+OUTPUT = ".output"  # what a tool printed, beside its report (TD-3203)
+OUTPUT_KEEP = 256 * 1024  # bytes of each stream's tail kept
 GIT_TIMEOUT = 120.0
 MEMORY = "8G"  # a tool's own limit: this repo's suite under coverage peaked at 4.6 GB (2026-12-12)
 
@@ -272,33 +274,68 @@ def checkout(root: Path | str) -> Callable[[Path, str], None]:
 def run_tool(tool: cov.Tool, tree: Path, report: Path, slot_env: Mapping[str, str]) -> None:
     """A tool's `run` in the tree, in a scope (`ownscope`) and a process group of its own, `SHIFTLEAD_COVERAGE_REPORT`
     naming its report and the measure's slot (`slot_env`) marking a suite it starts as nested; past its timeout the
-    scope and the group are killed. Its pid is kept beside the report while it runs (`end_earlier`)."""
+    scope and the group are killed. Its pid is kept beside the report while it runs (`end_earlier`). What it prints,
+    stdout and stderr, is kept beside the report too (`<tool>.output`, TD-3203), the tail of each bounded and the file
+    replaced each run, and a command that fails or outlasts its timeout names that file in its reason."""
     env = {**os.environ, **slot_env, cov.REPORT_ENV: str(report)}
     env.pop("SHIFTLEAD_SESSION", None)
     argv, own = ownscope.command(["/bin/sh", "-c", tool.run], env, MEMORY)
-    with subprocess.Popen(
-        argv,
-        cwd=tree,
-        env=own,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,
-    ) as p:
-        kept = _keep_run(report, p.pid)
-        try:
-            _, err = p.communicate(timeout=tool.timeout)
-        except subprocess.TimeoutExpired:
-            ownscope.kill(p.pid)
-            with contextlib.suppress(OSError):
-                os.killpg(p.pid, signal.SIGKILL)
-            p.communicate()
-            raise cov.Unanswered(f"{tool.name} outlasted its timeout of {tool.timeout // 60} minutes") from None
-        finally:
-            kept.unlink(missing_ok=True)
+    output = report.with_suffix(OUTPUT)
+    streams = [report.with_suffix(f"{OUTPUT}.{n}") for n in ("stdout", "stderr")]
+    timed_out = False
+    try:
+        with (
+            open(streams[0], "wb") as out,
+            open(streams[1], "wb") as err,
+            subprocess.Popen(argv, cwd=tree, env=own, stdout=out, stderr=err, start_new_session=True) as p,
+        ):
+            kept = _keep_run(report, p.pid)
+            try:
+                p.wait(timeout=tool.timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                ownscope.kill(p.pid)
+                with contextlib.suppress(OSError):
+                    os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+            finally:
+                kept.unlink(missing_ok=True)
+        said = _keep_output(output, *streams)
+    finally:
+        for f in streams:
+            f.unlink(missing_ok=True)
+    where = f"; its output is in {output}" if output.exists() else ""
+    if timed_out:
+        raise cov.Unanswered(f"{tool.name} outlasted its timeout of {tool.timeout // 60} minutes{where}")
     if p.returncode != 0:
-        said = ((err or "").strip().splitlines() or ["no output"])[-1][:200]
-        raise cov.Unanswered(f"{tool.name}'s command failed (exit {p.returncode}: {said})")
+        raise cov.Unanswered(f"{tool.name}'s command failed (exit {p.returncode}: {said or 'no output'}){where}")
+
+
+def _tail(f: Path) -> bytes:
+    """The last `OUTPUT_KEEP` bytes of `f`, from the start of a line where it was cut."""
+    with open(f, "rb") as h:
+        size = h.seek(0, os.SEEK_END)
+        h.seek(max(0, size - OUTPUT_KEEP))
+        data = h.read()
+    if size > OUTPUT_KEEP:
+        data = b"[... the first %d bytes are not kept]\n" % (size - len(data)) + data.partition(b"\n")[2]
+    return data
+
+
+def _keep_output(output: Path, stdout: Path, stderr: Path) -> str:
+    """The tool's output kept in `output`, each stream's tail under a heading of its own, replacing an earlier run's;
+    returns stderr's last line (at most 200 characters) for a reason. A write that fails keeps nothing and says so."""
+    out, err = _tail(stdout), _tail(stderr)
+    lines = err.decode("utf-8", "replace").strip().splitlines()
+    tmp = output.with_suffix(f"{OUTPUT}.tmp")
+    try:
+        tmp.write_bytes(b"== stdout ==\n" + out + b"\n== stderr ==\n" + err)
+        tmp.replace(output)
+    except OSError:
+        log.exception("the output of %s was not kept", output.stem)
+        tmp.unlink(missing_ok=True)
+        output.unlink(missing_ok=True)
+    return lines[-1][:200] if lines else ""
 
 
 def slot_taker(root: Path | str) -> Callable[[str], Any]:
