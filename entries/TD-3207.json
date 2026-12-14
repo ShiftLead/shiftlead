@@ -13,13 +13,30 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "4131681a2a03",
+  "ask": "First read ended as changes wanted, what next?",
+  "context": "First read of #6043 at d9bde1dcb (docs only; read by refs against the code, no tests run). The design matches the entry's Done when and the builds are filed Part of TD-3207. Five findings; 1 is blocking. 1 (blocking). The projection wording contradicts itself and is missing from the control table. 4.2 \"Limited by your line\" says every text, the paused\u00b7usage mark among them, writes a projection \"as \u00a76 does\": \"week projected 96% \u2265 95%, last read 6h ago\". \u00a76 (6-policies.md:3627, unchanged here) writes \"paused \u00b7 usage (projected week 96% \u2265 95%, last read 6h ago)\": different words and shape. The 4.5a row \"card / Focus header: paused \u00b7 usage mark\", which this PR edits, still gives only \"<profile> <label> n% \u2265 line%\" with no projection form, while TD-3209 step 2 has gated_view write a third composition (\"paused \u00b7 usage \u2014 paul week projected 96% \u2265 95%, \u2026\"). Fix: pick one wording, write it in the 4.5a row, and make \u00a76's sentence agree. 2. The mark does not carry the account the new texts need. The hover reads \"claude-code:paul week 82%\", the team mark groups members \"sharing the account and the line\" and links /tools#<account key>, but gated holds only profile (agent_tick.py:1284-1295). The design adds switched and no account, says the composer reads only the view, and TD-3209 step 2 says to compose it as gated_view does, which prints the profile. Say where the key comes from (an account field on the mark, or the record's login on a switched host and a lookup elsewhere), or have the texts name the profile. 3. \"limited\" hides a claimer who is working. 4.4 and TD-3209 step 4 read limited where ANY claim's holder is held (and none stuck), even if another claim's holder is working on the red PR, so \"#n failing \u00b7 being fixed\" or \"in review #n\" is replaced. The stated reason (\"nothing fixes it while the limit holds\") is then false, and step 3 reads the same pair as \"being fixed\" on the person's own row. Either require that no claim's record is at work, or say the override is intended. 4. The synopsis leaves out that limited replaces \"in review #n\" and \"#n failing \u00b7 being fixed\" on a team's row. It only says such a row reads limited instead of stalled; the person would weigh losing the PR word (synopses/README: none of the design's choices left out). 5. The holder pill's new hover (\"holds it: <name> \u00b7 limited by your line\" / \"\u00b7 limited by the tool's own limit\") is in 4.5 screen 12 and TD-3209 but not in 4.5a; the holder's-word row gives only the violet dot. Checked and borne out: the doorbell skips a gated record (agent_wake.py:144); queue._holder_stuck is the only stuck test queue.py's rows call; the title badge and team counts do read state today, as TD-3210 says.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-14T16:34:34Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,20 +435,7 @@
    "at": "2026-12-14T16:34:34Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "First read ended as changes wanted, what next?",
-  "context": "First read of #6043 at d9bde1dcb (docs only; read by refs against the code, no tests run). The design matches the entry's Done when and the builds are filed Part of TD-3207. Five findings; 1 is blocking. 1 (blocking). The projection wording contradicts itself and is missing from the control table. 4.2 \"Limited by your line\" says every text, the paused\u00b7usage mark among them, writes a projection \"as \u00a76 does\": \"week projected 96% \u2265 95%, last read 6h ago\". \u00a76 (6-policies.md:3627, unchanged here) writes \"paused \u00b7 usage (projected week 96% \u2265 95%, last read 6h ago)\": different words and shape. The 4.5a row \"card / Focus header: paused \u00b7 usage mark\", which this PR edits, still gives only \"<profile> <label> n% \u2265 line%\" with no projection form, while TD-3209 step 2 has gated_view write a third composition (\"paused \u00b7 usage \u2014 paul week projected 96% \u2265 95%, \u2026\"). Fix: pick one wording, write it in the 4.5a row, and make \u00a76's sentence agree. 2. The mark does not carry the account the new texts need. The hover reads \"claude-code:paul week 82%\", the team mark groups members \"sharing the account and the line\" and links /tools#<account key>, but gated holds only profile (agent_tick.py:1284-1295). The design adds switched and no account, says the composer reads only the view, and TD-3209 step 2 says to compose it as gated_view does, which prints the profile. Say where the key comes from (an account field on the mark, or the record's login on a switched host and a lookup elsewhere), or have the texts name the profile. 3. \"limited\" hides a claimer who is working. 4.4 and TD-3209 step 4 read limited where ANY claim's holder is held (and none stuck), even if another claim's holder is working on the red PR, so \"#n failing \u00b7 being fixed\" or \"in review #n\" is replaced. The stated reason (\"nothing fixes it while the limit holds\") is then false, and step 3 reads the same pair as \"being fixed\" on the person's own row. Either require that no claim's record is at work, or say the override is intended. 4. The synopsis leaves out that limited replaces \"in review #n\" and \"#n failing \u00b7 being fixed\" on a team's row. It only says such a row reads limited instead of stalled; the person would weigh losing the PR word (synopses/README: none of the design's choices left out). 5. The holder pill's new hover (\"holds it: <name> \u00b7 limited by your line\" / \"\u00b7 limited by the tool's own limit\") is in 4.5 screen 12 and TD-3209 but not in 4.5a; the holder's-word row gives only the violet dot. Checked and borne out: the doorbell skips a gated record (agent_wake.py:144); queue._holder_stuck is the only stuck test queue.py's rows call; the title badge and team counts do read state today, as TD-3210 says.",
-  "answers": {
-   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-14T16:34:34Z",
-  "nonce": "4131681a2a03",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3207": {
