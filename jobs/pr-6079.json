@@ -5,18 +5,18 @@
  "object": "6079",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-6079",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261214T223841Z",
  "pr": 6079,
- "entered_at": "2026-12-14T23:30:56Z",
+ "entered_at": "2026-12-15T00:11:31Z",
  "counts": {
   "fact-check:changes-wanted": 3,
-  "build:work-pushed": 3,
+  "build:work-pushed": 4,
   "fact-check:refused": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -98,6 +98,15 @@
    "to": "build",
    "head": "9b690d52ff883f136375333350a6683a4e18e277",
    "at": "2026-12-14T23:30:56Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "The merge gate's ledger row failed only because the PR title named two ledger ids with no ledger file changed; retitled, and check_cadence now passes at 9b690d52 (precheck green, last fact-check SHIP). No file changed.",
+   "by": "ao-shiftlead-job-pr-6079",
+   "to": "fact-check",
+   "head": "9b690d52ff883f136375333350a6683a4e18e277",
+   "at": "2026-12-15T00:11:31Z"
   }
  ],
  "closed_at": null,
