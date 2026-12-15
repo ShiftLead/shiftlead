@@ -1,0 +1,221 @@
+# ADR 2026-12-14: Docker Sandboxes — a microVM for an unattended agent, and what it would take to run shiftlead's sessions in one
+
+Status: decided 2026-12-14 — **a future feature, after the release** (Paul; *Decision* below). **Nothing here changes the design by itself.** It says what
+Docker Sandboxes is, which of shiftlead's problems it touches, where it does not fit, and what a first
+trial would be. Research was read-only: nothing was installed or run, and no docker, tmux or `ao`
+command was issued. Every fact about Docker is from the vendor's own pages (read 2026-12-14) and is
+a vendor claim until a trial shows it. What could not be confirmed is marked **unconfirmed**.
+
+## Context
+
+shiftlead runs many Claude Code sessions unattended (workers, reviewers, stage sessions), most with
+`--dangerously-skip-permissions` (§4.3, the adapter's skip flag), each in a git worktree on the
+person's machine. Today the only walls around such a session are the OS user, the identity check
+(§4.8a: *tamper-evidence, not a wall*) and, for a repo that wants one, a **container node**
+(§4.4a): the home brings up a devcontainer, installs its own agent in it, and the node dials the
+home over a per-node link socket. Docker Sandboxes ([product page](https://www.docker.com/products/docker-sandboxes/))
+is Docker's answer to the same worry: run an agent unattended with the permission prompts off,
+because the box, not the prompt, is the safety.
+
+## What it is
+
+| | |
+|---|---|
+| Shape | The `sbx` CLI. **A microVM per sandbox**, with its own kernel and its own private Docker Engine; *"No, these aren't containers"* ([product page](https://www.docker.com/products/docker-sandboxes/)). Docker's own VMM over each OS's hypervisor: Hypervisor.framework (macOS), Windows Hypervisor Platform, **KVM on Linux** ([why microVMs](https://www.docker.com/blog/why-microvms-the-architecture-behind-docker-sandboxes/)). Firecracker was rejected there as having no macOS or Windows support; gVisor is not discussed. |
+| Where it runs | Locally on macOS, Windows and Linux, and as Cloud Sandboxes on Docker's infrastructure (`sbx move <name> --to cloud`). Docker Desktop is not required; `sbx` installs as its own CLI ([product page](https://www.docker.com/products/docker-sandboxes/)). The older Desktop-integrated `docker sandbox` commands are **deprecated** for `sbx` ([docs](https://docs.docker.com/ai/sandboxes/docker-desktop/)). Linux install is an apt package (`docker-sbx`) from Docker's repo ([one-pager](https://www.docker.com/guide/Docker-Sandboxes-OnePager/), via search result; not opened). |
+| Headless Linux | The [FAQ](https://docs.docker.com/ai/sandboxes/faq/) says secrets are kept in a permission-protected file where no Secret Service runs. Whether a headless server needs `/dev/kvm` and nested virtualization where the host is itself a VM: the 0.56.0 release notes add a `/dev/kvm` error message, the requirements page was not found. **Unconfirmed.** |
+| Agents | Claude Code, Codex, Copilot, Cursor, Devin, Docker Agent, Droid, Kiro, OpenCode, and a bare `shell` sandbox ([agents](https://docs.docker.com/ai/sandboxes/agents/)). Gemini and Grok are not on that list; the product page names Gemini, Warp and NanoClaw. The two pages disagree. |
+| Launch | `sbx run claude [path] [-- args]` starts the VM and attaches the agent to the terminal. With no args it runs `claude --dangerously-skip-permissions`; args after `--` are passed to Claude, and one starting with `-` goes after the default flag ([Claude Code page](https://docs.docker.com/ai/sandboxes/agents/claude-code/)). `sbx create` makes one without running it; `sbx ls`, `stop`, `rm`. |
+| Attach and exec | `sbx exec [-it] <sandbox> <cmd>` runs a command inside; with no `-i`/`-t` it is non-interactive. **Exec sessions cannot detach** and `--detach-keys` is unsupported ([exec](https://docs.docker.com/reference/cli/sbx/exec/)). A running agent can be detached with Ctrl+\ ([product page](https://www.docker.com/products/docker-sandboxes/)). Whether `sbx run` works from a pane with no controlling terminal, or from a script: **unconfirmed**. |
+| Workspace | Default is a **direct mount**: a filesystem passthrough, not a sync, read-write, appearing **at the same absolute path as on the host**. Other modes: *mountless* (no host files) and **clone mode** (the repo read-only at `/run/sandbox/source`, the agent in a private clone, a `sandbox-<name>` git remote added to the host repo) ([architecture](https://docs.docker.com/ai/sandboxes/architecture/)). Git worktrees as a mounted directory are not described; the Claude page says parallel tasks each need their own worktree or clone. |
+| Credentials | The agent sees a sentinel; a host-side proxy swaps in the real key in HTTP headers, so the secret never enters the VM. `sbx secret set anthropic` for an API key; a subscription logs in with `/login` inside and the token stays on the host ([architecture](https://docs.docker.com/ai/sandboxes/architecture/), [get started](https://docs.docker.com/ai/sandboxes/get-started/)). The sandbox **reads no `~/.claude`** from the host: only project-level config in the working directory ([Claude Code page](https://docs.docker.com/ai/sandboxes/agents/claude-code/)). |
+| Network | All outbound TCP goes through a proxy on the host with a **deny-by-default policy**, presets chosen on first run (*Balanced*); UDP and ICMP blocked; the default allow list holds broad wildcards such as `*.googleapis.com`. Sandboxes cannot reach each other ([security](https://docs.docker.com/ai/sandboxes/security/)). Central policy for an organisation is a separate paid tier. |
+| What is not isolated | A direct mount is read-write, so git hooks and `package.json` scripts run by the agent land on the host tree; local stdio MCP servers run on the host, outside the VM ([security](https://docs.docker.com/ai/sandboxes/security/)). |
+| Persistence | A sandbox keeps its images, packages and agent state until `sbx rm`; stopping the agent keeps the VM. Files in a direct mount stay on the host ([architecture](https://docs.docker.com/ai/sandboxes/architecture/)). Behaviour across a host reboot: **unconfirmed**. |
+| Price | The CLI and local compute are **free, including for commercial work**; cloud is metered by the second ($0.07/h micro to $1.12/h XL); model inference is the person's own key; organisation policy management is paid ([docs](https://docs.docker.com/ai/sandboxes/), [product page](https://www.docker.com/products/docker-sandboxes/)). Sign-in to Docker is expected: it gives each sandbox a verified identity, and the account id goes into telemetry unless turned off with `sbx settings set telemetry.disabled true` ([FAQ](https://docs.docker.com/ai/sandboxes/faq/)). Whether a local sandbox runs with no sign-in at all: **unconfirmed**. |
+| Maturity | Young and moving fast: release notes begin at 0.54.0 (2026-11-16) and reach 0.56.0 (2026-12-09), with **breaking changes in 0.54 and 0.55** (credential substitution, rm refusing a running sandbox, clone-mode remote transport) ([release notes](https://docs.docker.com/ai/sandboxes/release-notes.md)). The product page shows `sbx v0.53.0` and a *New* badge. No stability promise was found. Independent write-ups and security reviews: none credible found; this is vendor material only. |
+
+**Alternatives, in one paragraph.** A devcontainer or plain `docker run` is a shared-kernel container: cheap and what shiftlead's
+container node already is, but the agent has no engine of its own without mounting the socket or running
+privileged. Claude Code's own sandbox mode confines Bash with the OS (bubblewrap on Linux, Seatbelt on macOS)
+inside one session and leaves the rest of the machine to the permission rules; it is the adapter's to wire,
+not a node. gVisor and Firecracker are what a self-built microVM or user-space-kernel path would use; both
+mean building the launch, credential and network layers Docker ships. A VM per host (the ssh node kind) is the heaviest and
+already works.
+
+## What problem it solves for shiftlead
+
+- **A safer `--dangerously-skip-permissions`.** Real, and the one reason to look. Today an unattended
+  worker with the skip flag has the person's uid on the home. A container node cuts that to a mount set the
+  home chose, but shares the host kernel and has the home's link directory in it. A microVM with a
+  deny-by-default network and no real secret inside is a materially smaller blast radius. It also helps the
+  existing worry in §4.4a that a repo's mount can carry the person's credentials.
+- **Network egress control.** shiftlead has none today; a worker can reach any host. The proxy and policy
+  are the one feature a container node cannot give without building it.
+- **Secrets kept out of the agent.** The header-substitution proxy is better than the node's
+  `nodes/<name>/env` file (a token inside the container). It covers HTTP headers only; a `gh` token used by `git push`
+  over HTTPS fits, SSH and non-header secrets do not.
+- **Per-session environments with a private Docker engine.** A worker that runs `docker compose` in tests
+  needs no host socket. shiftlead has no such need stated today.
+- **Remote hosts.** Cloud Sandboxes would put a session where no machine of the person's is, but then the
+  home cannot reach it: the link dials from inside, and Cloud's network is Docker's. Not a problem shiftlead has now (§7 phase 2 is the person's own hosts).
+
+It does **not** solve: a person's interactive session (they want their own `~/.claude`, MCP servers and no
+wall); or the identity problem (§4.8a still proves nothing against code the agent writes).
+
+## Where it does not fit
+
+Each is a fit problem with the way out, or the plain fact that there is none.
+
+1. **The session is a tmux session; `sbx run` is the agent's terminal.** shiftlead owns tmux (§4.1): the
+   host agent makes the session, sends keys, captures the pane, and the Focus terminal attaches to it.
+   Under `sbx` the agent is the VM's foreground process. Way out, using what exists: **the container node's
+   shape, with `sbx` in the place of `docker`.** tmux and `shiftlead-agent` run *inside* the sandbox
+   (`sbx exec`, non-interactive, starts the agent as `docker exec -d` does today), the sandbox is a host, and
+   the session is a tmux session in it. The `shell` sandbox (no agent) is the right base. Reaching it for
+   Focus is `sbx exec -it <name> tmux attach`, which cannot detach, as `docker exec -it … tmux attach` can't
+   either; tmux's own detach key still leaves the pane. **Unconfirmed:** that `sbx exec` can start a
+   long-lived background process that outlives the exec, as `docker exec -d` does (`exec` has no `-d`;
+   `nohup`/`setsid` inside would be the test).
+2. **Hooks reach the host agent over a unix socket.** The per-launch `--settings` layer (§4.2) runs a hook command
+   that talks to `SHIFTLEAD_HOME`'s socket. A microVM has no unix-socket path to the host; its only door is the
+   proxied outbound TCP. The container node avoids this by running its **own** host agent inside and dialing
+   *out* over a bind-mounted link directory. A microVM has no bind of a host directory but the workspace.
+   Way out: the same as item 1 — the agent in the sandbox is a full node, hooks talk to it locally, and the
+   link to the home is one more outbound TCP connection through the proxy. That needs a **TCP link transport**
+   (the design's `link:` takes `{socket: …}` or ssh today, §4.4a line 568) and a policy rule allowing the home's
+   host and port. A TCP listener on the home is a new thing to authenticate (the link socket's rule — *the
+   connection is the node* — has no counterpart over TCP), so it needs a per-node token or key. This is the
+   largest piece of design work. Alternative with no new transport: mount the home's link directory as the
+   *workspace* of a second mount. **Unconfirmed** whether `sbx` takes more than one mount or passes a unix
+   socket through virtiofs; a socket file on a passthrough mount would not carry connections anyway (virtiofs does not forward them).
+3. **Same absolute path, one checkout (invariant 2, §4.4a).** Good news: direct mounts appear at the same
+   absolute path, which is the rule the container node was built around, so `occupants()` and `git worktree`
+   behave. But the agent writes the person's real tree read-write, including `.git/hooks`. Clone mode
+   avoids that and breaks the rule instead: a private clone has its own path and shiftlead's worktrees are
+   then not the person's. Way out for an unattended worker: **a worktree the home made under the checkout**,
+   mounted, with the `.git` pointer resolving because the main repo's path is also mounted read-write for the
+   objects. That puts the main repo's `.git` writable in the VM anyway. Honest answer: a sandbox does not
+   protect the repo from the agent's commits, only the host from the agent's processes; protection of the repo is the
+   existing branch → PR flow and the pre-push hook.
+4. **The tool's config.** The sandbox reads no host `~/.claude`; shiftlead's adapter launches Claude with a
+   `CLAUDE_CONFIG_DIR` per profile (§4.2a) and `--settings <layer>`. In a node that is a path under
+   `/shiftlead/profiles/…` on the node's volume, so the same arrangement works if the node's volume is
+   reachable — it is, as the workspace is the only mount `sbx` takes by default, so the volume has to be a
+   second mount or live inside the workspace (outside git; a hole in the idea of a clean workspace).
+   **Unconfirmed:** whether `sbx run claude` can be made to take `CLAUDE_CONFIG_DIR` (`-e` exists on `exec`/`run`) and the
+   `--settings` flag (args after `--` are passed through), the two things the adapter needs.
+5. **Login.** shiftlead's logins are the person's own folders (§4.2b), signed in by hand once. `sbx`'s own
+   login keeps the OAuth token on the host and injects it, which is better than a copy in the node, but it is a
+   second credential store beside `logins.yml`, and it covers Claude, not a shiftlead profile's account choice.
+   Way out: one `sbx secret set anthropic` per account and a profile option naming it; usage polling
+   (the adapter reads the account's usage) would need the key in the home, not the VM. Not solved here.
+6. **Gemini and Grok adapters.** Not on Docker's agents page. A `shell` sandbox runs any CLI by hand, so
+   the node shape works for them; the secret proxy would not know their hosts or headers.
+7. **Cost of a VM per session.** Each sandbox is a VM plus its own daemon; Docker states the overhead itself.
+   shiftlead runs tens of sessions. One sandbox **per node** (many sessions in it, each a tmux session) is the
+   cheap shape and gives up per-session isolation: the sessions in it share the VM, as they share a container node
+   today. One per session is possible only for the few worth the cost (an audit of a stranger's code).
+8. **A moving target.** Two releases in four weeks with breaking changes, a deprecated predecessor command
+   and a CLI that the product page shows at 0.53. shiftlead pins agent-cadence for the same reason
+   (TD-129); the equivalent here is to pin an `sbx` version in the node's entry and to not build a surface on `sbx`'s
+   exact flags until it settles.
+9. **Sign-in and telemetry.** A Docker account tied to a self-hosted tool whose design goal is *non-intrusive*
+   (§2). Telemetry can be turned off; whether the sandbox then runs signed out is **unconfirmed**.
+
+## Options
+
+| | What | Cost | Verdict |
+|---|---|---|---|
+| A. Don't take | Keep the container node as the only box | none | Leaves the egress and secret problems |
+| B. Watch | Re-read at 1.0 or at the next breaking-change-free month | none | Cheap, safe |
+| C. **Trial**, one node, by hand | A `shell` sandbox as a host by hand, nothing wired into shiftlead | an afternoon | Answers the unconfirmed items |
+| D. A new node kind | `nodes: x: {sandbox: {…}}` beside `container:`, with `ao host up` using `sbx` | a design round plus a TCP link transport | Only after C passes |
+| E. A launch wrapper in the adapter | `claude` becomes `sbx run claude -- …` under the host agent's tmux | small | Rejected below |
+
+**E is rejected.** It puts the VM *between* tmux and the tool's pane, but the hooks (item 2) then have no
+socket, the adapter's `--settings` layer and `CLAUDE_CONFIG_DIR` may not pass, and core would name a tool's
+runtime outside the adapter (§4.3: core never imports tool-specific names). A sandbox is a **place** a host
+runs, which is what a node already is; it is not a way to start one tool.
+
+## Recommendation: trial (C), then consider D only if it passes. Do not integrate yet.
+
+Docker Sandboxes touches a real gap — egress control and a secret kept out of an agent that runs with
+every prompt off — and it fits the architecture in the one shape the design already has: **a node**, not a
+wrapper and not a profile option. It does not fit as it stands, because the hooks' unix socket has no path
+out of a microVM and `sbx exec` cannot detach, and the tool is three releases old with breaking changes
+in two of them. The right move is a measured trial that answers the unconfirmed items, then a design
+round if, and only if, they come out well. Nothing in the design or the code changes now.
+
+### The minimal trial
+
+On a scratch machine or a scratch home (`scripts/look_home.py`, a throwaway profile config dir; never the
+live ones), by hand, with a repo copy:
+
+1. Install `sbx` (pinned version), set `telemetry.disabled`, run signed out if it allows. Record: needs
+   `/dev/kvm`? works on kmaster as it is (kmaster is a bare machine or a VM)?
+2. `sbx create` a `shell` sandbox on a scratch worktree; `sbx exec` a script that installs tmux and runs
+   `setsid tmux new -d` — does the tmux server outlive the exec, and survive `sbx stop` / `sbx run`
+   (the persistence question)?
+3. `sbx exec -it … tmux attach` from a pty — does the Focus bridge's key pump (`app.py`'s `docker exec`
+   path) work with it in place of `docker exec`, scroll commands included?
+4. Run `claude --settings <a hook layer> ` with `CLAUDE_CONFIG_DIR` set, via `sbx exec -e`, and a hook
+   command that writes a line to a TCP listener on the host. Does the policy allow a named host and port?
+   Does the line arrive?
+5. Run the existing smoke of a scratch home against that node by hand-writing a `link: {tcp: …}` stub.
+   (Only if 4 passes.)
+6. Measure: the VM's start time, memory per idle sandbox, and what the agent can still reach (`curl` to an
+   unlisted host, a write to `.git/hooks` of the mounted tree).
+
+The trial is ended by a short note appended to this document, as the gortex trial's was, with the numbers.
+A pass is items 2, 3 and 4 working; any one failing closes D.
+
+### If it passes: where it plugs in
+
+- **§4.4a.** A node's entry gains a runtime beside `container:`; the generated definition, provisioning, supervision
+  (the tick's check/start/version loop), `reach` and `forget` are the container node's with `docker` replaced by
+  `sbx`. Written as a table of the runtime's calls (create, exec-detached, exec-it, inspect, remove) so a third
+  runtime is a column, not a copy.
+- **§4.4a link.** A TCP transport for the link, with a per-node secret, and a rule in the node's network
+  policy generated by the home from the home's own address.
+- **§4.5b.** One more row in the reachability table.
+- **§4.3, §4.2a.** No change: the adapter stays ignorant; a profile says which node it runs on, as now.
+- **§9.** Invariant 2 (one agent per directory) holds if the mount path is the same; say in the design that a
+  sandbox protects the host from the agent's processes and not the repo from its commits.
+- **§10.** The questions below, dated.
+
+## Decision (Paul, 2026-12-14)
+
+Docker Sandboxes is a good way to give **additional isolation to a person who wants it**. To shiftlead a
+VM or microVM is **just another node, controlled by the person**: a person who wants the security posture
+chooses to run sessions in a sandbox, and one who does not is unaffected. That choice is a win if the work
+to integrate it is not prohibitive. It is a **future feature**: `sbx` gets time to mature first, and it does
+not slow the release. The trial (C) and the node runtime (D) wait under the ledger entry this PR files;
+questions 1 and 3 below are answered by the decision (an opt-in node, per node), the rest stay open for that
+entry's design round.
+
+## Questions for Paul
+
+1. Is the goal a **safer skip flag for unattended workers** or **egress control** or both? If neither is felt
+   today, option B (watch) is the answer, and the trial can wait.
+2. Is a **Docker account and telemetry** acceptable on kmaster, given the non-intrusive goal, if the trial shows
+   the CLI will not run signed out?
+3. One sandbox **per node** (cheap, as the container node) or **per session** (strong, a VM each)?
+4. Does a **TCP link transport** into the home belong in the design? It is the first listener on a network
+   interface the home would open; today every path to the home is a `0600` unix socket or ssh.
+5. Which work is worth the wall first: audits of other people's code and fork PRs (which a session never
+   prechecks, AGENTS.md), or the ordinary grind?
+6. May the trial run on kmaster itself (it takes `/dev/kvm` and installs an apt repo), or on a separate machine?
+
+## What was checked
+
+[Product page](https://www.docker.com/products/docker-sandboxes/) · [docs home](https://docs.docker.com/ai/sandboxes/) ·
+[get started](https://docs.docker.com/ai/sandboxes/get-started/) · [architecture](https://docs.docker.com/ai/sandboxes/architecture/) ·
+[security](https://docs.docker.com/ai/sandboxes/security/) · [agents](https://docs.docker.com/ai/sandboxes/agents/) ·
+[Claude Code](https://docs.docker.com/ai/sandboxes/agents/claude-code/) · [FAQ](https://docs.docker.com/ai/sandboxes/faq/) ·
+[sbx exec](https://docs.docker.com/reference/cli/sbx/exec/) · [release notes](https://docs.docker.com/ai/sandboxes/release-notes.md) ·
+[why microVMs](https://www.docker.com/blog/why-microvms-the-architecture-behind-docker-sandboxes/). Each was read through a
+summarising fetch, not in full, so a figure that matters (a price, a flag) is read again at the vendor before it is acted on.
+The January 2026 launch post and Docker's KVM/Linux requirements page were found but not read; independent
+write-ups were not found. On shiftlead's side: §4.4a *A container node* and *Reach*, §4.2, §4.8a and
+`src/sessionorc/containers.py` (every docker call it makes sits in that module).
