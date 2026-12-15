@@ -121,7 +121,8 @@ def test_built_in_seats_add_a_login_sends_the_pick_or_a_nodes_typed_login(monkey
     assert at == sorted(at) and 'placeholder="tool:name"' in foot
     assert "baddtypedgo" not in page and page.count(">Add a login</button>") == 1
     js = (STATIC / "builtins.js").read_text(encoding="utf-8")
-    assert 'add(document.getElementById("baddtyped").value.trim() || document.getElementById("baddpick").value)' in js
+    # the typed login where one is typed, else the pick; both are what the press wrote (§4.5 *Responsiveness*, rule 3)
+    assert "add(typed.value.trim() || pick.value, [typed, pick])" in js
     assert page.count('<li class="teamlogin"') == 2 and "if not usable, then" in page
 
 
