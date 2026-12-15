@@ -347,6 +347,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     board_body,  # noqa: F401
     board_card,  # noqa: F401
     board_choices,  # noqa: F401
+    board_consequences,  # noqa: F401
     board_detail,  # noqa: F401
     board_due_now,  # noqa: F401
     board_hand_of,  # noqa: F401
