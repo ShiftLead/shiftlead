@@ -2,22 +2,29 @@
  "id": "TD-3214",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3214",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
- "entered_at": "2026-12-15T00:09:55Z",
+ "entered_at": "2026-12-15T00:16:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f19fa81986209d05ae483e66b2bcdb6a78defd63",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T00:09:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f19fa81986. The home path does what the entry says, the screenshots match the UI check, and the touched test files pass (165). Two findings, one blocking. 1 (blocking). On a node's web page, Kept reserves offers Clear on a reserve that the home's login is on. tools_page (src/shiftlead/ui/app.py) builds the rows for any switched host, and a node serves `gate` itself from the replica of the home's settings.yml. There `_gate_on` reads the node's own logins.yml, and `hosts.nodes()` is empty. So every account the node has no login on comes back as `on: {logins: [], nodes: [], unsaid: []}`, and the row reads \"no login is on it\" with Clear. I ran it with a node's hosts.yml: `claude-code:paul week 5%` gave can_clear=True. A person's set_settings is forwarded from a node to the home while the link is up (\u00a74.4a), so the press removes the home's reserve, and unattended sessions can then use what it held back. The design puts Kept reserves at the foot of the home's host's part, and Clear only where no login and no node is on the account. Fix: no kept rows at a node (hosts.is_node(), as node_tools already does), with a test. 2 (not blocking). A logins.yml that does not parse now fails the whole `gate` and `settings` reads. `_gate_on` (src/sessionorc/agent_settings.py) calls logins.load() without catching LoginError. I ran the same test at both commits: at the merge base `gate` and `settings` answer, and at f19fa81986 both fail with LoginError. That takes `ao gate` and the Settings page's read down over a typo in another file. Fix: catch LoginError there and leave `on` out, with a test.",
+   "by": "ao-shiftlead-review-td-3214",
+   "to": "build",
+   "head": "f19fa81986209d05ae483e66b2bcdb6a78defd63",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T00:12:38Z",
+    "ended": "2026-12-15T00:16:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1875674,
+      "cache_write": 148185,
+      "input": 32,
+      "output": 15056,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1185
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T00:16:15Z"
   }
  ],
  "intent": null,
