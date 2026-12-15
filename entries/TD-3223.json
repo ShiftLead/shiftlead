@@ -2,18 +2,19 @@
  "id": "TD-3223",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3223",
+ "stage": "design",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
- "entered_at": "2026-12-15T14:48:24Z",
+ "entered_at": "2026-12-15T14:51:11Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "888d96c356b33195c5e55e9e1be5023f66ad9284",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "888d96c356b33195c5e55e9e1be5023f66ad9284",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -627,6 +633,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T14:48:24Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6063 at 888d96c35: changes wanted. 3 findings, 1 blocking, each checked against the code at that head. The earlier findings are answered: the shape-of-a-reading rule, the bounded picks, the restore and the comparison across the thirty hold against app.js and ui/queue.py. 1. BLOCKING. The message page's own Back loses the place, and no rule covers its address. Its \u2039 Back (and Esc, which presses it) is a plain link, not a history step: inbox_entry.html's #msgback goes to back_url, which app.py's inbox_entry_page builds as /queue?<picks>#<message id>. So the load is a `navigate`, not `back_forward`: by the design it clears `qrest` and stays stubbed. The anchor is a message id, which today onCard finds by .mailrow[data-msg] and showHash rings. On a stubbed page the anchor rule knows only a card id, an open member or an archived row (\"An id the stubs do not name goes the archive road\"), so findHash reads find=m-..., the server's find_miss is None for a message id, and the page lands nowhere. Case: press +n more up next (or any pick), open an item on card 45, press \u2039 Back or Esc. Today the item is ringed; as designed the person is at the top of thirty cards. This is against \u00a74.5a *Inbox message page* (\"returns to the list at the same row, ringed\"), the new \"from a Focus, a holder or a message page; scroll kept\" text, and the synopsis's \"Back brings the rest again and puts you where you were\". A stub could not answer it as it stands: it carries Decide and Do keys alone, and a Read item opens its message page too. Fix: make a message id an address that reads the rest first. Either the stub names every mail item the card draws, Read included, or a #m-... that no drawn row holds reads the rest before it gives up. Say it in *What reads the rest first*, *Addresses*, the \u00a74.5a row and TD-3246, with a browser test of that link from a card past the thirty. 2. Not blocking. An archived row is not reachable by /queue#TD-n today, so \"lands on it as on a drawn card's, the fold opened for a folded archived row as today\" is not so. queue.py `_row` gives an archived row anchor \"\" and queue_row.html then writes no id; onCard looks up an id, a data-msg or a data-card, never data-qid. So showHash goes to the Recently completed line or the archive note, for a drawn card too. Built as written, an anchor to a done row on a stubbed card reads the whole rest (about 2.6 MB on the live Queue) and then lands on the completed line it could have had at once; TD-3246's test \"/queue#TD-n naming an archived parent drawn in place (reads the rest, lands on it)\" cannot pass without a change nothing names. A holds link to such a row likewise goes to the Repo page. Fix: either say in the design and TD-3246 that an archived row gains an address (onCard matching data-qid, say), or drop archived rows from what an anchor or a holds link reads the rest for and keep today's road. The stub still needs their ids for the *done* patch. 3. Not blocking. j / k on a message page opened from a stubbed Queue stop at the drawn cards. AO.openEntry keeps the order from the drawn .qcard:not(.qoff) rows, so under /queue?filter=needs-you with more than thirty Up next cards passing, \"the next and previous entry of the list as it was filtered\" (\u00a74.5a *Inbox message page*) ends at the thirtieth and the page says \"n of <the short total>\". Say this is accepted, or have the stubs carry what the order needs (the same item ids as finding 1). Not findings: cadence/precheck is green on this head, and nothing under src/ or tests/ changes, so no UI check is owed.",
+   "by": "ao-shiftlead-second-read-td-3223",
+   "to": "design",
+   "head": "888d96c356b33195c5e55e9e1be5023f66ad9284",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T14:48:32Z",
+    "ended": "2026-12-15T14:51:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 802483,
+      "cache_write": 182286,
+      "input": 16,
+      "output": 9431,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3181
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T14:51:11Z"
   }
  ],
  "intent": null,
