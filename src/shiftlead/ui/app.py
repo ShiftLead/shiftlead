@@ -6633,7 +6633,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # **suites at once** (§4.5a *Settings page*, §6 *Suites at once*, TD-2591): the home's host card alone
                 "suites": setmod.suites_card(got.get("suites")),
                 "profile_cards": setmod.profile_cards(profiles, default),
-                "org_cards": setmod.org_cards(org.teams),
+                "org_cards": setmod.org_cards(org, cut_over=bool(got.get("cut_over"))),
                 "files": {
                     "settings": str(got.get("file") or ""),
                     "profiles": str(profiles_mod.profiles_file()),

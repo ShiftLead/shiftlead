@@ -123,6 +123,8 @@
   {# **Prices** (§4.5 screen 16: the weights card under its own head) #}
   <section class="isec" id="sec-prices">
     <div class="row gap sechead"><h2 class="h2">Prices</h2><span class="note">$ per million tokens, by model prefix</span><span class="grow"></span><a class="note" href="/spend" title="the Spend page: which teams and seats spent the quota, weighed at these prices">by seat →</a></div>
+    {#- what the weights price (TD-3215): a metered login's own prices price its turns first (`seats.figure_of`) #}
+    <div class="note setpricesfor">What a turn with no cost of its own and no login price is priced at. A metered login's own prices, its Settings form on the Tools page, price its turns first.</div>
     {#- **weights** (§4.5a *Settings page: Usage*, §5 `spend.weights`; TD-818, built by TD-832): the prices the
         seat pass weighs a turn with no cost of its own at, a row per model prefix (longest wins), **+ model**
         and a row's **×**, written whole through set_settings — the rows that differ from the design's own -#}
@@ -520,14 +522,14 @@
   </section>
   {%- endif %}
 
-  {% set info_org = "The teams the org defines: their projects, manager, techlead seat, members and host. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand, or with the team card's Members dialog. A definition is never written from this page." %}
+  {% if cut_over %}{% set info_org = "What org.yml holds: its projects with their titles, repos and checkouts, the roles: overlay on every role, place: (where a repo's team lands) and the director seat. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand. A definition is never written from this page." %}{% else %}{% set info_org = "What org.yml holds: its projects with their titles, repos and checkouts, the roles: overlay on every role, place: (where a repo's team lands), the director seat, and the teams it defines — their repo, manager, techlead seat, members and host. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand, or with the team card's Members dialog. A definition is never written from this page." %}{% endif %}
   <section class="isec" id="sec-org">
     <div class="row gap sechead"><h2 class="h2">Org</h2>{{ imark("org", "Org", info_org) }}<span class="note mono">org.yml</span></div>
     {{ panel("org", info_org) }}
     {% for o in org_cards %}
     <div class="setflat setcard">
-      <div class="row gap wrap"><span class="h2 mono">{{ o.name }}</span><span class="note">team</span></div>
-      {{ rows(o.rows) }}
+      <div class="row gap wrap"><span class="h2{% if o.mono %} mono{% endif %}">{{ o.name }}</span><span class="note">{{ o.tag }}</span></div>
+      {% if o.rows %}{{ rows(o.rows) }}{% elif o.empty %}<div class="note">{{ o.empty }}</div>{% endif %}
     </div>
     {% endfor %}
     <div class="setflat setcard">{{ filefoot(files.org, reads.org[0], reads.org[1]) }}</div>

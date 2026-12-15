@@ -1878,3 +1878,79 @@ def test_the_page_says_a_repo_that_sets_no_precheck_on_its_flow_band(world, clie
     assert band.replace("&#39;", "'") == why
     monkeypatch.setattr(fleet, "handle", lambda m, p: _switched_show() if m == "team_show" else handle(m, p))
     assert 'id="teamnoprecheck"' not in client.get("/teams/solo").text
+
+
+ORG_PAST_CUT = {
+    "projects": {
+        "guardians": {"title": "Guardians", "repos": {"guardians": {"devenv": "/workspaces/guardians"}}},
+        "ao": {"repos": {"shiftlead": {HOST: "/home/k/shiftlead", "devenv": "/w/shiftlead"}}},
+    },
+    "roles": {"grinder": {"context": {"bound": "300k"}, "profile": "grind"}, "auditor": {}},
+    "place": {"sam-grind": "devenv"},
+    "director": {"model": "opus", "logins": ["claude-code:paul", "claude-code:work"], "profile": "grind",
+                 "brief": "docs/briefs/director.md"},
+}  # fmt: skip
+
+
+def test_org_cards_draw_every_key_the_file_holds_past_the_cut_over(tmp_path):
+    """TD-3215 (§4.5 screen 8 *Org*, screen 16 *What moves*): past the cut-over Org draws the projects with their
+    titles and checkouts, the `roles:` overlay, `place:` and the director's every key; a key not set draws no row."""
+    from shiftlead import org as orgmod
+
+    f = tmp_path / "org.yml"
+    f.write_text(yaml.safe_dump(ORG_PAST_CUT, sort_keys=False))
+    cards = {c["name"]: c for c in setmod.org_cards(orgmod.load(f), cut_over=True)}
+    assert list(cards) == ["Guardians", "ao", "roles", "place", "director"]
+    rows = {n: {r["key"]: r["value"] for r in c["rows"]} for n, c in cards.items()}
+    assert cards["Guardians"]["tag"] == "project guardians" and cards["ao"]["tag"] == "project"
+    assert rows["Guardians"] == {"guardians": "devenv: /workspaces/guardians"}
+    assert rows["ao"] == {"shiftlead": f"{HOST}: /home/k/shiftlead; devenv: /w/shiftlead"}
+    assert rows["roles"] == {"grinder": "context.bound 300k · profile grind", "auditor": "nothing set"}
+    assert rows["place"] == {"sam-grind": "devenv"}
+    assert rows["director"] == {
+        "model": "opus", "logins": "claude-code:paul → claude-code:work", "profile": "grind",
+        "brief": "docs/briefs/director.md",
+    }  # fmt: skip
+    f.write_text(yaml.safe_dump({"director": {}}))
+    (only,) = setmod.org_cards(orgmod.load(f), cut_over=True)
+    assert only["name"] == "director" and only["rows"] == [] and only["empty"] == "on the defaults"
+    f.write_text(yaml.safe_dump({"director": {"model": "sonnet"}}))
+    (only,) = setmod.org_cards(orgmod.load(f), cut_over=True)
+    assert [r["key"] for r in only["rows"]] == ["model"]  # a key the file does not set draws no row
+
+
+def test_the_org_section_draws_teams_before_the_cut_over_and_what_the_file_holds_after(world, client, monkeypatch):
+    """TD-3215: the Settings page's Org section, before the cut-over a card per team as before beside the projects,
+    after it no team card and an info text that names no Members dialog; the Prices head says what the weights price."""
+    tmp_path, fleet = world
+    plain = fleet.handle
+    marker = {"cut_over": None}
+
+    def handle(method, params):
+        if method == "settings":
+            return {"teams": {}, "labels": {}, **marker}
+        try:
+            return plain(method, params)
+        except AssertionError:  # the page's other reads (gate, tools, …), none of them this test's
+            return {}
+
+    monkeypatch.setattr(fleet, "handle", handle)
+    doc = dict(ORG_PAST_CUT)
+    doc["teams"] = {"ao-grind": {"repo": "shiftlead", "manager": {"role": "manager"}, "members": [{"role": "grinder"}]}}
+    doc["place"] = {}
+    write_org(tmp_path, doc)
+
+    def org_section(page):
+        return page[page.index('id="sec-org"') : page.index('id="sec-settingsfile"')]
+
+    page = client.get("/settings").text
+    sec = org_section(page)
+    assert '>ao-grind</span><span class="note">team</span>' in sec and "Guardians" in sec
+    assert "Members dialog" in sec
+    prices = page[page.index('id="sec-prices"') : page.index('id="sec-prices"') + 900]
+    assert "no cost of its own and no login price" in prices and "Tools page" in prices
+    marker["cut_over"] = "2026-12-01"
+    sec = org_section(client.get("/settings").text)
+    assert "ao-grind" not in sec and "Members dialog" not in sec
+    for words in ("Guardians", "project guardians", "context.bound 300k", "claude-code:paul → claude-code:work"):
+        assert words in sec, words
