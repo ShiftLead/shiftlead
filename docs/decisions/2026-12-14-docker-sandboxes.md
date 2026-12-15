@@ -32,7 +32,7 @@ because the box, not the prompt, is the safety.
 | Network | All outbound TCP goes through a proxy on the host with a **deny-by-default policy**, presets chosen on first run (*Balanced*); UDP and ICMP blocked; the default allow list holds broad wildcards such as `*.googleapis.com`. Sandboxes cannot reach each other ([security](https://docs.docker.com/ai/sandboxes/security/)). Central policy for an organisation is a separate paid tier. |
 | What is not isolated | A direct mount is read-write, so git hooks and `package.json` scripts run by the agent land on the host tree; local stdio MCP servers run on the host, outside the VM ([security](https://docs.docker.com/ai/sandboxes/security/)). |
 | Persistence | A sandbox keeps its images, packages and agent state until `sbx rm`; stopping the agent keeps the VM. Files in a direct mount stay on the host ([architecture](https://docs.docker.com/ai/sandboxes/architecture/)). Behaviour across a host reboot: **unconfirmed**. |
-| Price | The CLI and local compute are **free, including for commercial work**; cloud is metered by the second ($0.07/h micro to $1.12/h XL); model inference is the person's own key; organisation policy management is paid ([docs](https://docs.docker.com/ai/sandboxes/), [product page](https://www.docker.com/products/docker-sandboxes/)). Sign-in to Docker is expected: it gives each sandbox a verified identity, and the account id goes into telemetry unless turned off with `sbx settings set telemetry.disabled true` ([FAQ](https://docs.docker.com/ai/sandboxes/faq/)). Whether a local sandbox runs with no sign-in at all: **unconfirmed**. |
+| Price | The CLI and local compute are **free, including for commercial work**; cloud is metered by the second ($0.07/h micro to $1.12/h XL); model inference is the person's own key; organisation policy management is paid ([docs](https://docs.docker.com/ai/sandboxes/), [product page](https://www.docker.com/products/docker-sandboxes/)). Sign-in to Docker is expected: it gives each sandbox a verified identity, and the account id goes into telemetry unless turned off with `sbx settings set telemetry.disabled true` and then `sbx daemon restart` ([FAQ](https://docs.docker.com/ai/sandboxes/faq/)). Whether a local sandbox runs with no sign-in at all: **unconfirmed**. |
 | Maturity | Young and moving fast: release notes begin at 0.54.0 (2026-11-16) and reach 0.56.0 (2026-12-09), with **breaking changes in 0.54 and 0.55** (credential substitution, rm refusing a running sandbox, clone-mode remote transport) ([release notes](https://docs.docker.com/ai/sandboxes/release-notes.md)). The product page shows `sbx v0.53.0` and a *New* badge. No stability promise was found. Independent write-ups and security reviews: none credible found; this is vendor material only. |
 
 **Alternatives, in one paragraph.** A devcontainer or plain `docker run` is a shared-kernel container: cheap and what shiftlead's
@@ -116,7 +116,7 @@ Each is a fit problem with the way out, or the plain fact that there is none.
    shiftlead runs tens of sessions. One sandbox **per node** (many sessions in it, each a tmux session) is the
    cheap shape and gives up per-session isolation: the sessions in it share the VM, as they share a container node
    today. One per session is possible only for the few worth the cost (an audit of a stranger's code).
-8. **A moving target.** Two releases in four weeks with breaking changes, a deprecated predecessor command
+8. **A moving target.** Three minor releases in about four weeks, two with breaking changes, a deprecated predecessor command
    and a CLI that the product page shows at 0.53. shiftlead pins agent-cadence for the same reason
    (TD-129); the equivalent here is to pin an `sbx` version in the node's entry and to not build a surface on `sbx`'s
    exact flags until it settles.
@@ -190,9 +190,11 @@ Docker Sandboxes is a good way to give **additional isolation to a person who wa
 VM or microVM is **just another node, controlled by the person**: a person who wants the security posture
 chooses to run sessions in a sandbox, and one who does not is unaffected. That choice is a win if the work
 to integrate it is not prohibitive. It is a **future feature**: `sbx` gets time to mature first, and it does
-not slow the release. The trial (C) and the node runtime (D) wait under the ledger entry this PR files;
-questions 1 and 3 below are answered by the decision (an opt-in node, per node), the rest stay open for that
-entry's design round.
+not slow the release. The trial (C) and the node runtime (D) wait under the ledger entry this PR files.
+The decision answers two questions below in part: question 1, in that the isolation is wanted as a choice for
+the person who wants it (which of its protections matter most stays open); question 3, in that a sandbox is a
+node, so the sessions in it share it (whether such a node holds one session or many stays open). The rest stay
+open for that entry's design round.
 
 ## Questions for Paul
 
