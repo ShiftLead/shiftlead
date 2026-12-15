@@ -2,22 +2,29 @@
  "id": "TD-3171",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3171",
+ "stage": "build",
+ "holder": null,
  "branch": "td-3171-live-read",
  "pr": 6083,
- "entered_at": "2026-12-15T00:10:00Z",
+ "entered_at": "2026-12-15T00:12:07Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "40114655303497ab804d7f35a82c52bcaac5f8df",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T00:10:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 401146553 (ledger only; the archive meets TD-3171's Done when in form). Changes wanted: 3 findings, 2 blocking. 1 (blocking) docs/ledger/TD-3265.md, Why/Fix/Done when: the cause is wrong. The holder column is already capped at 14 characters and cut with an ellipsis (src/shiftlead/ui/org.py:723 HOLDERS_WIDTH, :843 who_w = min(.., 14); also at 2994e1b; \u00a74.5a *team card: TDs in motion* says \"the holders 14\"). So a seat named audit-ao-grind-docs-audit adds nothing past 14, and the Fix's second option (a cap on the holder column with an ellipsis) is already built. The live shot the run saved (sessions-1101x800.png) shows the titles crushed to one character with ordinary holders (design-td-3253, build-td-3217) and no long seat name: the fixed tracks together (stage, priority, ref, 14-char holder, PR) fill the facet at 1101. Rewrite the Why on that, drop the cap option (or say a narrower cap), and make Done when's fixture one with ordinary build-td-NNNN holders and a PR with a state. 2 (blocking) Spend figures are cut at desk width too, and nothing files it. In the run's own shots spend-1440x900-light.png and spend-1101x800.png the three-digit figures are cut through the last digit (\u2248$317, \u2248$395, \u2248$533 \u2026): .spendpage is max-width 1100px (app.css:1653), so 30 bars stay about 30 px wide at any desk width. The script does not flag it (over 3 characters of room), and TD-3171's Fix asked for the shots to be read against \u00a74.5 Widths. TD-3264 says the fault is in the middle and the desk keeps its figures; its \"draw the middle as a phone does\" would leave the desk cut, and its Done when already passes at 1101 and 1440 with cut figures. Widen TD-3264 (title, Why, Fix, Done when: no figure cut, judged on the shots or by scrollWidth <= clientWidth) or file a second entry, and correct the Log line and PR body. 3 (non-blocking) docs/ledger/TD-3264.md Fix: the second option, a figure \"only where its bar is wide enough\", cannot be done \"with the four width queries alone\": a bar's width depends on the count of bars and the page, not on a window query.",
+   "by": "ao-shiftlead-review-td-3171",
+   "to": "build",
+   "head": "40114655303497ab804d7f35a82c52bcaac5f8df",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3171",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T00:10:18Z",
+    "ended": "2026-12-15T00:12:07Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 475773,
+      "cache_write": 84674,
+      "input": 14,
+      "output": 4550,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4794
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T00:12:07Z"
   }
  ],
  "intent": null,
