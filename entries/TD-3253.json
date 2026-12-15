@@ -2,17 +2,17 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3253",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-14T23:29:12Z",
+ "entered_at": "2026-12-15T00:11:41Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3f3c1c9e493f7bac08a71b1e9029f77ead569dd1",
+   "head": "9ba3cc70a483589d061380eb8b9141c1f47394c7",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-14T23:29:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted at 9ba3cc70a. 7 findings, 3 blocking. The pull request also conflicts with main in docs/design/4.5-ui.md (TD-3250, #6076), so it needs a rebase with the fix. BLOCKING 1. The press wait for session rows is designed on a mechanism TD-3262's own blocker removes. \u00a74.5 \"A press\" and TD-3262 step 6 add `/api/sessions/`, `/api/teams/` and `/new` to `PRESS_PATHS`. TD-3262 is Blocked by TD-3217, and TD-3217 (#6061, read at 7fc19900) deletes `PRESS_PATHS`, `rows.a_press` and `RowsKeeper.pressed()` on a press: a re-read now waits on counts (repo readings' `n`, person inbox `rev`, rank). A session press moves none of them (`Counted.bump` runs only on a reading's replacement and on press or balance marks; `_counts_answer` returns no counts when nothing moved), so no cookie is set and no build is asked. Built as written on top of #6061, a killed session's or answered permission's row is drawn back from the kept rows. \u00a74.4 \"It is never behind a press\", which this design edits, already says counts. Say how a session, team or new-session press is waited for under counts (for example the middleware calling `pressed()` for those paths, which #6061 keeps for operation ends). 2. \"Never draws it back\" does not hold with `PRESS_WAIT` = 5 s. One build runs at a time and a press waits for a build begun after it, so a press made during a build waits out that build and then a whole new one: with the design's own 1.4 to 4 s builds, up to about 8 s. Past 5 s the re-read draws the old row; for a state row nothing on the page suppresses it (`app.js` drops the `AO.inflight` entry at the answer for a press that is not rule 4). TD-3263's criterion \"the build's longest under 5 s\" passes while this fails; it needs about half the bound, or the design needs another way to hold the row out. 3. Any failed build is drawn as \"the host agent is down\". \u00a74.5 \"The host agent down\" and TD-3262 step 7 mark the reading down on a failed build. The keeper catches every exception in a build (#6061's docstring: \"the host agent down, or a surprise inside the build\"). Once the build runs `view()` on every record, `state_rows` and `inbox_sections`, one bad record would make the Inbox say the host agent is unreachable, with `needs: null` and blank counts, while the agent is answering. Mark it down only on a lost subscription or a build whose RPCs failed as unreachable, and say what a build that fails otherwise draws. NOT BLOCKING 4. TD-3262's \"Done when\" contradicts TD-3261. TD-3261 times `rail_counts` and `tab_counts` as the step `sections`; TD-3262 keeps `rail_counts` on the request and requires ten loads to name only `rpc_*`, `rows` and `render`. With both built, `sections` is named. \u00a74.5 item 2's list of the request's steps has the same gap. 5. The design says nothing about what now moves `rev`. The keeper moves it whenever the built rows differ, and the state rows carry `doing`, ages and countdown words. With `ROW_KEYS` in the same reading, a session's `doing` or unread change moves `rev`, so every open Queue, card and Repo page re-reads its part on it, which adds the loop load this design is trying to remove. A separate `rev` for the Inbox's rows, or a comparison that leaves out the clock words, would avoid it. 6. \"The build chip is the one the counts hold\": the counts keeper runs only while a stream is open and drops its reading when the last one leaves (`counts.py` `join`/`leave`), so a load from a new tab with no other page open has none to draw. Say what the page draws then. 7. \u00a74.10 is edited (Looking: at each build, at once, and on every `watching=1` poll) but `docs/history/TD-3253.md` has lines only under \u00a74.4 and \u00a74.5 (AGENTS.md: the dated fact goes under the same section).",
+   "by": "ao-shiftlead-first-read-td-3253",
+   "to": "design",
+   "head": "9ba3cc70a483589d061380eb8b9141c1f47394c7",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-14T23:29:43Z",
+    "ended": "2026-12-15T00:11:41Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2523889,
+      "cache_write": 170359,
+      "input": 42,
+      "output": 16207,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3484
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 32,
+      "output": 21300,
+      "cache_read": 2330753,
+      "cache_write": 197933,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4709
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T00:11:41Z"
   }
  ],
  "intent": null,
