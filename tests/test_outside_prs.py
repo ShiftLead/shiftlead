@@ -143,6 +143,7 @@ async def test_a_hand_over_is_dropped_only_once_its_pr_is_read_closed(home):
     agent, root, state, read = home
     line = {"at": "t", "head": "h"}
     agent.attention_store.handed = {"r#4": line}
+    agent.attention_store.save(agent.trail, agent.attention_snoozed)  # as the press saves it
     read()  # the number could not be read
     state["one"] = {4: {"number": 4, "state": "open"}}
     read()
