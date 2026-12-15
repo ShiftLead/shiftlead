@@ -2,16 +2,17 @@
  "id": "TD-3223",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3223",
+ "stage": "design",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
- "entered_at": "2026-12-15T00:51:37Z",
+ "entered_at": "2026-12-15T00:55:01Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "98cbe19c24cf9068359df6e57c5285390fc02b08",
+   "head": "1f147d88dd638bb40fdb92fb37a9ec173707e2a3",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T00:51:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 1f147d88. 6 findings, 2 blocking. Checked against the Queue's script and server code. BLOCKING 1. The archive road sends Up next whole, though the design says only a typed or shared address does. `/queue#TD-n` for an id on no drawn card, stub or held completed line runs `findHash` (app.js), which fetches `/queue?part=1&win=month&find=<id>`. By *When Up next is sent whole*, any request with `find=` is sent whole, and the design says that road stays \"as today\". So this read is about 3.2 MB, parsed to take only the completed lines or the find's note. It happens on an ordinary anchor, e.g. any entry closed before the held window (*day*). That contradicts \"only an address typed or shared with `find=` in it sends it, never a bare `/queue`\". Rule the case (e.g. this read asks for Up next stubbed), and name it in TD-3246 with a test. 2. Picks dropped by `hidden()` are not ruled. On an anchor, a completed line or a loose card that the picks hide, `showHash`/`showLine` call `hidden()`, which clears the picks and calls `apply()`. It is not in *What reads the rest first* (a chip, the switch, a find keystroke, the head's restore). Example: a remembered team pick, then a bare `/queue#TD-n` naming another team's Waiting or In progress card. The head restores the pick, the page is stubbed for that team, and `hidden()` drops the pick. Up next then shows one team's thirty cards with gaps where every other team's belong, under all-teams counts. The next 30 s re-read carries no pick, so it is bounded to the first thirty of the whole order and the bar says cards moved. Say that this drop is a pick (reads the rest), and cover the restore's re-read that is still out at that moment. NOT BLOCKING 3. \u00a74.5 *Responsiveness* rule 4 (4.5-ui.md line 4803) still says \"the Queue's size is left to TD-3223, not yet designed\". This PR designs it. 4. `#qnone` (\"no open card fits these picks\") is judged in the browser over drawn cards only (`applyPicks`). A pick whose matching cards are all stubs shows it while the rest is out, and for good on a failed read, beside \"Up next (n of 381)\". The design and TD-3246 list the counts that add stubs, not this note. 5. Under a chip or the switch, a drawn card can become a stub because the picks stopped passing it (its need was answered elsewhere on `filter=needs-you`), not because it \"moved past the thirty\". Its values are then frozen: the header still says Needs you and counts in the needs-you numbers, and an archived row is not marked done, until Refresh. Today those values are patched. Only a stub's flags are patched, not a drawn card's from its stub. 6. `base.html`'s head script restores remembered picks with `history.replaceState(null, \u2026)` before app.js runs. On a Back load of a bare `/queue` entry, with a pick remembered since (another tab, or a later visit), it wipes that entry's `qrest` and offset. TD-3246 names three history writes to carry `qrest` and not this one.",
+   "by": "ao-shiftlead-first-read-td-3223",
+   "to": "design",
+   "head": "1f147d88dd638bb40fdb92fb37a9ec173707e2a3",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T00:52:18Z",
+    "ended": "2026-12-15T00:55:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 484079,
+      "cache_write": 111619,
+      "input": 14,
+      "output": 3427,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5776
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 100,
+      "output": 79741,
+      "cache_read": 5605140,
+      "cache_write": 623589,
+      "turns": 50,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.413
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T00:55:01Z"
   }
  ],
  "intent": null,
