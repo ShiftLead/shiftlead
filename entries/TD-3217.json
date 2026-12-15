@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "review",
- "holder": "ao-shiftlead-review-td-3217",
+ "holder": null,
  "branch": "build-td-3217",
  "pr": 6061,
  "entered_at": "2026-12-15T00:09:51Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "build",
+  "count": "review:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "189c77db8a26dcd1e4abb81dd2099f7d4f3bb53f",
+   "head": "7fc19900166a1646c08c0849ec265e3ff383da3d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,79 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T00:09:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7fc19900166a1646c08c0849ec265e3ff383da3d. Changes wanted: 2 blocking, 1 not. The earlier rounds' findings are dealt with. tests/test_ui_rows, test_smoke, test_readcount_answers, test_press_ops, test_queue, test_queue_every, test_queue_answered_hold, test_rank and test_ui_repos_omit pass (188). The UI check's two screenshots match their lines. 1. BLOCKING. A read can wait 4 s, past the design's \"two seconds at most\". Each `RowsKeeper.get` starts its own 2 s deadline, and one request calls `kept()` more than once (Queue: the `loading` check in app.py, then `card_mail`'s `mine()`; Inbox: `board_all`, then `ledger_view`). Measured with the fake home, the build held and one repo count moved: /queue 4.03 s, /queue?part=1 4.01 s, /inbox 4.15 s, /api/person/inbox 4.04 s. This matters more than before: a read used to wait only after a press this UI answered, and now every Queue, Inbox or card read waits whenever the `queue` reading is past the kept rows, after any write anywhere. The entry's log has the live build at 3.5 to 4 s, so such a read blocks for about the whole build (TD-3190 is the one-second goal). Fix: one deadline for the whole request (or read the kept rows once per request), and a test with the build held that asserts one request waits about WAIT, not twice it. 2. BLOCKING. The PR conflicts with main since #6079 (GitHub: CONFLICTING): docs/design/4.4-host-agent.md, 4.5-ui.md and 6-policies.md. Resolving is not a take-ours: #6079 says in \u00a74.5 that the Inbox page hears no `rows` event yet, which is still true at this head (app.js handles `rows` on the Queue, card and Repo pages only), so keep that fact and drop what this PR builds from main's \"not yet\" lists. Then precheck the new head. 3. Not blocking. Before the first build, past its 2 s, `ao card` through the UI (`Readings._card`) draws the card from the empty \"loading\" view: its mail is missing with no note (`card_mail` ignores `loading`), where it was derived before. `counts_now` likewise counts no board or ledger row and claims the number. After a UI restart on the live home the first build is past 2 s, so this is reachable. Derive for these two, or say loading in their answers.",
+   "by": "ao-shiftlead-review-td-3217",
+   "to": "person",
+   "head": "7fc19900166a1646c08c0849ec265e3ff383da3d",
+   "blocked": {
+    "to": "build",
+    "count": "review:changes-wanted"
+   },
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3217",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T00:16:41Z",
+    "ended": "2026-12-15T00:23:38Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2146441,
+      "cache_write": 151093,
+      "input": 36,
+      "output": 19607,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2298
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 114,
+      "output": 47060,
+      "cache_read": 8081885,
+      "cache_write": 488395,
+      "turns": 56,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0408
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T00:23:38Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Review ended as changes wanted, what next?",
+  "context": "Read at 7fc19900166a1646c08c0849ec265e3ff383da3d. Changes wanted: 2 blocking, 1 not. The earlier rounds' findings are dealt with. tests/test_ui_rows, test_smoke, test_readcount_answers, test_press_ops, test_queue, test_queue_every, test_queue_answered_hold, test_rank and test_ui_repos_omit pass (188). The UI check's two screenshots match their lines. 1. BLOCKING. A read can wait 4 s, past the design's \"two seconds at most\". Each `RowsKeeper.get` starts its own 2 s deadline, and one request calls `kept()` more than once (Queue: the `loading` check in app.py, then `card_mail`'s `mine()`; Inbox: `board_all`, then `ledger_view`). Measured with the fake home, the build held and one repo count moved: /queue 4.03 s, /queue?part=1 4.01 s, /inbox 4.15 s, /api/person/inbox 4.04 s. This matters more than before: a read used to wait only after a press this UI answered, and now every Queue, Inbox or card read waits whenever the `queue` reading is past the kept rows, after any write anywhere. The entry's log has the live build at 3.5 to 4 s, so such a read blocks for about the whole build (TD-3190 is the one-second goal). Fix: one deadline for the whole request (or read the kept rows once per request), and a test with the build held that asserts one request waits about WAIT, not twice it. 2. BLOCKING. The PR conflicts with main since #6079 (GitHub: CONFLICTING): docs/design/4.4-host-agent.md, 4.5-ui.md and 6-policies.md. Resolving is not a take-ours: #6079 says in \u00a74.5 that the Inbox page hears no `rows` event yet, which is still true at this head (app.js handles `rows` on the Queue, card and Repo pages only), so keep that fact and drop what this PR builds from main's \"not yet\" lists. Then precheck the new head. 3. Not blocking. Before the first build, past its 2 s, `ao card` through the UI (`Readings._card`) draws the card from the empty \"loading\" view: its mail is missing with no note (`card_mail` ignores `loading`), where it was derived before. `counts_now` likewise counts no board or ledger row and claims the number. After a UI restart on the live home the first build is past 2 s, so this is reachable. Derive for these two, or say loading in their answers.",
+  "answers": {
+   "Carry on \u2014 a session takes the move that was stopped, and its counts start again": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-15T00:23:38Z",
+  "nonce": "a9fe8311b2d7",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3217": {
