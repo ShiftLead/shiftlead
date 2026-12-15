@@ -1,7 +1,8 @@
 """The rows a page draws, kept by the UI process (design §4.4 *The rows a page draws*, §4.5 *Responsiveness* rule 1;
 TD-3192): a page request derives no ledger or board rows once a build has kept them, the first page after every
 stream has closed reads them, a re-read after a press waits for a build begun after it, and a build reads the
-`repos` reading once."""
+`repos` reading once; the keeper follows the host agent's events, each kind asking for a build or not (TD-3236), and
+its stop ends it."""
 
 from __future__ import annotations
 
@@ -261,6 +262,167 @@ async def _until(ok, within: float = 5.0) -> None:
     while not ok():
         assert asyncio.get_running_loop().time() - t0 < within, "not within the bound"
         await asyncio.sleep(0.02)
+
+
+class _Feed:
+    """A client whose `list` answers `sessions` and whose subscription yields what the test puts on `events`; the
+    queue's `join()` returns once the keeper has handled every event put, since the next is asked for only then."""
+
+    def __init__(self, sessions: list[dict]) -> None:
+        self.sessions = sessions
+        self.events: asyncio.Queue = asyncio.Queue()
+        self.subscribed = asyncio.Event()
+        self.entered = 0
+
+    def __call__(self, *a, **k):
+        return self
+
+    async def __aenter__(self):
+        self.entered += 1
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def call(self, method, **kw):
+        assert method == "list", method
+        return [dict(s) for s in self.sessions]
+
+    async def subscribe(self, omit=None):
+        self.subscribed.set()
+        while True:
+            ev = await self.events.get()
+            yield ev
+            self.events.task_done()
+
+
+async def _following(feed: _Feed, build=None):
+    """A started keeper on `feed`, subscribed, its asks recorded from here on (`True` urgent, `False` gathered,
+    `"pressed"` a press's)."""
+
+    async def constant():
+        return {"board": ([], ""), "ledger": {"n": 0, "groups": []}}
+
+    keeper = rows.RowsKeeper(build or constant, client=feed)
+    keeper.start()
+    await asyncio.wait_for(feed.subscribed.wait(), 1)
+    asks: list = []
+    ask, pressed = keeper._ask, keeper.pressed
+
+    def record(urgent):
+        asks.append(urgent)
+        ask(urgent)
+
+    def press():
+        asks.append("pressed")
+        pressed()
+
+    keeper._ask, keeper.pressed = record, press
+    return keeper, asks
+
+
+async def _send(feed: _Feed, *events: dict) -> None:
+    for ev in events:
+        feed.events.put_nowait(ev)
+    await asyncio.wait_for(feed.events.join(), 1)
+
+
+_S1 = {"id": "s1", "state": "idle", "name": "grinder-1"}
+
+
+@pytest.mark.parametrize(
+    ("event", "asked"),
+    [
+        ({"event": "session", "session": {**_S1, "state": "working"}}, [False]),  # moved: gathered
+        ({"event": "session", "session": {**_S1, "cpu": 3}}, []),  # nothing a row reads moved
+        ({"event": "session", "session": {"id": "s2", "state": "idle"}}, [False]),  # one not known yet
+        ({"event": "inbox"}, [True]),
+        ({"event": "repos"}, [True]),
+        ({"event": "queue"}, [True]),
+        ({"event": "gone", "id": "s1"}, [True]),
+        ({"event": "op", "op": {"state": "running"}}, []),
+        ({"event": "op", "op": {"state": "done"}}, ["pressed", True]),
+        ({"event": "counts"}, []),
+    ],
+)
+def test_each_event_the_keeper_hears_asks_for_its_build_or_none(event, asked):
+    async def run():
+        feed = _Feed([_S1])
+        keeper, asks = await _following(feed)
+        await _send(feed, event)
+        assert asks == asked  # a `queue` event's move of `rev` is the end-to-end test's
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_a_session_moved_twice_the_same_way_asks_once_and_a_gone_one_is_forgotten():
+    async def run():
+        feed = _Feed([_S1])
+        keeper, asks = await _following(feed)
+        working = {"event": "session", "session": {**_S1, "state": "working"}}
+        await _send(feed, working, working)
+        assert asks == [False]
+        await _send(feed, {"event": "gone", "id": "s1"}, working)  # back under the same id: news again
+        assert asks == [False, True, False]
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_the_events_build_and_a_queue_event_moves_rev_on_the_same_rows(monkeypatch):
+    """End to end: a moved session's delta builds once `GATHER` has passed, an unmoved one never, and a `queue`
+    event builds at once and moves `rev` though the rows built are the same (a Queue card is read with them)."""
+    monkeypatch.setattr(rows, "GATHER", 0.05)
+
+    async def run():
+        feed = _Feed([_S1])
+        built = asyncio.Event()
+
+        async def build():
+            built.set()
+            return {"board": ([], ""), "ledger": {"n": 0, "groups": []}}
+
+        keeper, _ = await _following(feed, build)
+
+        async def settled():
+            while keeper._due is not None:
+                await asyncio.sleep(0.01)
+
+        await asyncio.wait_for(settled(), 1)
+        builds, rev = keeper.builds, keeper.rev
+        await _send(feed, {"event": "session", "session": {**_S1, "cpu": 9}})
+        await asyncio.sleep(0.2)
+        assert keeper.builds == builds  # nothing a row reads moved
+        built.clear()
+        await _send(feed, {"event": "session", "session": {**_S1, "state": "working"}})
+        await asyncio.wait_for(built.wait(), 1)
+        await asyncio.wait_for(settled(), 1)
+        assert keeper.builds == builds + 1 and keeper.rev == rev  # the same rows: no move
+        built.clear()
+        await _send(feed, {"event": "queue"})
+        await asyncio.wait_for(built.wait(), 1)
+        await asyncio.wait_for(settled(), 1)
+        assert keeper.builds == builds + 2 and keeper.rev == rev + 1
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_the_keepers_stop_ends_its_following_and_never_follows_again():
+    """`stop()` cancels the task while it follows: the cancel is passed on, never taken for a lost subscription
+    that is followed again after `RETRY`."""
+
+    async def run():
+        feed = _Feed([_S1])
+        keeper, _ = await _following(feed)
+        task = keeper._task
+        await asyncio.wait_for(keeper.stop(), 1)
+        assert task is not None and task.done() and task.cancelled()
+        await asyncio.sleep(0.05)
+        assert feed.entered == 1
+
+    asyncio.run(run())
 
 
 class _never:
