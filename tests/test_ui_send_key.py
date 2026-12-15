@@ -235,12 +235,13 @@ PRESS_PROBE = (
     try { await press({ target: { closest: () => button } }); } catch (_) { /* the toast's DOM is not here */ }
   }
   out.wrapup = posts;
-  // a chip: its text and a key of its own, the chip held until the send answers
-  const sends = [], fails = [];
-  let shut = 0, done = 0;
+  // a pinned prompt: its text and a key of its own, the chip held until the send answers
+  const sends = [], fails = [], inserted = [];
+  let shut = 0, done = 0, timer = null;
   const chip = stub({ dataset: { text: "run the suite" }, disabled: false });
   const compose = stub({ value: "", disabled: false });
   AO.wireChip(chip, { compose, post: (body) => new Promise((ok, no) => sends.push({ body, ok, no })),
+    insert: (t) => inserted.push(t), later: (f) => { timer = f; return 1; }, cancel: () => { timer = null; },
     sent: () => done++, closed: () => shut++, fail: (e) => fails.push(e.message) });
   chip.on.click({});
   out.held = chip.disabled;
@@ -250,8 +251,20 @@ PRESS_PROBE = (
   out.released = chip.disabled;
   chip.on.click({}); sends[1].no(new Error("prompt-stuck")); await tick();
   out.chip = { bodies: sends.map((s) => s.body), done, fails, disabled: chip.disabled };
-  chip.on.click({ shiftKey: true }); out.shift = { value: compose.value, sends: sends.length };
-  compose.disabled = true; chip.on.click({}); out.closed = { shut, sends: sends.length };
+  chip.on.click({ shiftKey: true });
+  out.shift = { value: compose.value, inserted: inserted.slice(), sends: sends.length };
+  // a long press on a touch screen puts it in, and the click that ends it sends nothing
+  const touch = { pointerType: "touch", clientX: 5, clientY: 5 };
+  chip.on.pointerdown(touch); timer(); chip.on.pointerup({}); chip.on.click({});
+  out.long = { inserted: inserted.length, sends: sends.length };
+  // a finger that moves is no long press; a mouse press never starts one
+  chip.on.pointerdown(touch); chip.on.pointermove({ clientX: 40, clientY: 5 }); out.moved = timer === null;
+  chip.on.pointerdown({ pointerType: "mouse", clientX: 5, clientY: 5 }); out.mouse = timer === null;
+  // a disabled box: Shift+press and a long press do nothing, and the long press's click sends nothing either
+  compose.disabled = true;
+  chip.on.click({ shiftKey: true }); chip.on.pointerdown(touch); timer(); chip.on.click({});
+  out.off = { inserted: inserted.length, shut, sends: sends.length };
+  chip.on.click({}); out.closed = { shut, sends: sends.length };
   console.log(JSON.stringify(out));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
@@ -273,13 +286,18 @@ def test_each_wrap_up_press_posts_a_key_of_its_own(pressed):
 
 @pytest.mark.unit
 def test_a_chip_press_sends_its_text_under_its_own_key_and_a_press_while_out_sends_nothing(pressed):
-    """§4.5a *Focus composer* **prompt chips** (TD-170, TD-841): the chip is held while its send is out."""
+    """§4.5a *Focus composer* **pinned prompts** (TD-3248, TD-841): the chip is held while its send is out;
+    Shift+press and a long press put it in the composer, and do nothing while the box is disabled."""
     assert pressed["held"] is True and pressed["while_out"] == 1 and pressed["released"] is False
     first, second = pressed["chip"]["bodies"]
     assert first["text"] == second["text"] == "run the suite"
     assert first["key"] and second["key"] and first["key"] != second["key"]
     assert pressed["chip"] == {**pressed["chip"], "done": 1, "fails": ["prompt-stuck"], "disabled": False}
-    assert pressed["shift"] == {"value": "run the suite", "sends": 2}  # Shift fills the box, sends nothing
+    # Shift+press puts it in through the one insert (TD-3248), never by replacing the box, and sends nothing
+    assert pressed["shift"] == {"value": "", "inserted": ["run the suite"], "sends": 2}
+    assert pressed["long"] == {"inserted": 2, "sends": 2}  # the click ending a long press sends nothing
+    assert pressed["moved"] is True and pressed["mouse"] is True
+    assert pressed["off"] == {"inserted": 2, "shut": 0, "sends": 2}  # a disabled box ignores both
     assert pressed["closed"] == {"shut": 1, "sends": 2}
 
 

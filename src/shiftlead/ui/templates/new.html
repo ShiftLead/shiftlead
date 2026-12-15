@@ -55,7 +55,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
       <div class="field" id="rolefield"><label>Role</label>
         <select class="input" name="role" id="role">{#- an unattended record with no role is a hand-briefed one: *plain · unattended* (review of #952) -#}
         {%- set picked = prefill.role or ("plain" if prefill.unattended else "") %}
-        <option value="" data-interactive="1"{% if not picked %} selected{% endif %}>Interactive</option>{% for r in roles %}<option value="{{ r.name }}"{% if r.name == picked %} selected{% endif %} data-prompts='{{ (r.prompts or []) | tojson }}' data-lane="{{ r.lane|join(', ') }}" data-controllers="{{ r.controllers|join(',') }}" data-grants="{{ r.grants|join(',') }}" title="{{ r.source }}{% if r.grants %} · grants {{ r.grants|join(', ') }}{% endif %}">{{ r.name }} · unattended</option>{% endfor %}</select>
+        <option value="" data-interactive="1"{% if not picked %} selected{% endif %}>Interactive</option>{% for r in roles %}<option value="{{ r.name }}"{% if r.name == picked %} selected{% endif %} data-lane="{{ r.lane|join(', ') }}" data-controllers="{{ r.controllers|join(',') }}" data-grants="{{ r.grants|join(',') }}" title="{{ r.source }}{% if r.grants %} · grants {{ r.grants|join(', ') }}{% endif %}">{{ r.name }} · unattended</option>{% endfor %}</select>
         <input type="hidden" name="unattended" value="{{ 'on' if prefill.unattended else '' }}" data-under="{{ '1' if prefill.role and not prefill.unattended else '' }}">
         <span class="note" id="rolemode"></span>
         {#- design §4.5a New session **member line** fill + **keep as a team member** (§4.9 *A member started
@@ -158,10 +158,13 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
         <span class="note">when an <b>unattended</b> session stops: at it the agent asks it to wrap up and stops it once it settles, ten minutes at the outside. Empty: nothing stops it.</span>
       </div>
     </div>
-    {#- design §4.5a *New session* **prompt chips** (§4.8, TD-161, built by TD-170): the picked role's
-        `prompts:`, rebuilt with the Role pick; a press fills the Opening prompt — nothing runs yet -#}
-    <div class="row gap wrap promptchips" id="newchips" role="group" aria-label="saved prompts of the picked role"></div>
-    <div class="field"><label>Opening prompt (optional)</label><textarea class="input tall" name="prompt" placeholder="Paste the brief, or leave empty to start at the prompt.">{{ prefill.prompt }}</textarea></div>
+    {#- design §4.5a *New session* **Saved ▾** (§4.5 *Saved prompts*, TD-3247, built by TD-3248): beside the Opening
+        prompt, the person's saved prompts, read at each opening; a pick puts one in at the caret, its first placeholder
+        selected — nothing runs yet. Drawn where the render's count is above none; not for *shell (no agent)* -#}
+    <div class="field"><div class="row gap labelrow"><label>Opening prompt (optional)</label>
+      {%- if saved_count %}
+      <details class="more" id="newsaved"><summary class="btn sm" title="{{ help_title('saved-menu') }}">Saved ▾</summary><div class="menu" id="newsavedmenu" role="menu" aria-label="saved prompts"></div></details>
+      {%- endif %}</div><textarea class="input tall" name="prompt" placeholder="Paste the brief, or leave empty to start at the prompt.">{{ prefill.prompt }}</textarea></div>
     {# design §4.5a New session **Controllers** picker (§4.8, TD-036): which sessions may act on
        this one once it starts. The candidates are the sessions holding `control` — nothing
        else could act on it anyway — and none is selected by default: an empty list means nobody

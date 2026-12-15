@@ -616,12 +616,48 @@
     else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
     return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   };
-  // A prompt chip's press (§4.5a *Focus composer* **prompt chips**, TD-170): its own key, and the chip
-  // disabled until its send answers, so a repeat press types nothing (TD-806); Shift fills the box.
-  AO.wireChip = function (b, { compose, post, sent, closed, fail }) {
+  // A saved prompt into a box (§4.5 *Saved prompts*, *A press on a row*; TD-3248): the one insert the Saved tab
+  // (TD-3249), a pinned prompt's Shift+press or long press and New session's **Saved ▾** share. Nothing while the box
+  // is disabled. `unfold()` opens a folded composer first (on a phone, its sheet); the body goes in at the caret, over
+  // a selection, the draft around it kept, and the first placeholder in what went in — `<`, a first character that is
+  // not white space, any but `<`, `>` and a line end, then `>` — is selected with its brackets, else the caret goes
+  // to the end of what went in. The box's `input` event saves the draft as typing does.
+  AO.PLACEHOLDER = /<[^\s<>][^<>\n]*>/;
+  AO.insertSaved = function (box, body, unfold) {
+    if (!box || box.disabled) return false;
+    if (unfold) unfold();
+    if (box.focus) box.focus();
+    const v = box.value || "", a = box.selectionStart ?? v.length, b = box.selectionEnd ?? a;
+    box.value = v.slice(0, a) + body + v.slice(b);
+    const m = AO.PLACEHOLDER.exec(body);
+    if (m) { box.selectionStart = a + m.index; box.selectionEnd = a + m.index + m[0].length; }
+    else box.selectionStart = box.selectionEnd = a + body.length;
+    if (box.dispatchEvent) box.dispatchEvent(new Event("input"));
+    return true;
+  };
+  // A pinned prompt's press (§4.5a *Focus composer* **pinned prompts**, TD-3248): its own key, and the chip disabled
+  // until its send answers, so a repeat press types nothing (TD-806); Send keeps its own hold. Shift+press — or, on a
+  // touch screen, a press held `LONG_PRESS_MS` without moving, whose ending click sends nothing — puts the body in
+  // the composer through `insert` instead, and does nothing while the composer's box is disabled.
+  AO.LONG_PRESS_MS = 500;
+  AO.wireChip = function (b, { compose, post, sent, closed, fail, insert, later, cancel }) {
+    later = later || setTimeout; cancel = cancel || clearTimeout;
+    let timer = null, held = false, x0 = 0, y0 = 0;
+    const fill = () => { if (!compose.disabled && insert) insert(b.dataset.text || ""); };
+    const stop = () => { if (timer !== null) cancel(timer); timer = null; };
+    b.addEventListener("pointerdown", (e) => {
+      held = false; stop();
+      if (e.pointerType !== "touch") return;
+      x0 = e.clientX; y0 = e.clientY;
+      timer = later(() => { timer = null; held = true; fill(); }, AO.LONG_PRESS_MS);
+    });
+    b.addEventListener("pointermove", (e) => { if (timer !== null && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) stop(); });
+    for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, stop);
+    b.addEventListener("contextmenu", (e) => { if (held || timer !== null) e.preventDefault(); });
     b.addEventListener("click", async (e) => {
+      if (held) { held = false; return; }  // the click that ends a long press sends nothing
       const text = b.dataset.text || "";
-      if (e.shiftKey) { compose.value = text; compose.focus(); return; }
+      if (e.shiftKey) { fill(); return; }
       if (compose.disabled) { closed(); return; }
       if (b.disabled) return;
       b.disabled = true;
@@ -8063,7 +8099,7 @@
     // a shell has no role, lane or brief: picking it hides them, and the occupancy rule exempts it (§9)
     function applyShell() {
       const sh = isShell();
-      for (const f of ["#rolefield", "#lanefield", "#newchips"]) { const el = $(f); if (el) el.hidden = sh; }
+      for (const f of ["#rolefield", "#lanefield", "#newsaved"]) { const el = $(f); if (el) el.hidden = sh; }
       applyLogin();
       applyMode();
     }
@@ -8141,16 +8177,6 @@
       tickTeamManager();  // a picked team's manager stays ticked through the role's ticks (TD-296 #8)
       tickGrants((o.dataset.grants || "").split(",").filter(Boolean));
       $("[name=lane]").placeholder = o.dataset.lane || "free-pick or design-first · owner:<word>";
-      // §4.5a *New session* **prompt chips** (TD-170): the role's saved prompts, as text
-      const chips = $("#newchips");
-      if (chips) {
-        let ps = [];
-        try { ps = JSON.parse(o.dataset.prompts || "[]"); } catch (e) { ps = []; }
-        chips.innerHTML = ps.map((p, i) => `<button type="button" class="btn sm chip" data-i="${i}" title="${esc(p.text)}">${esc(p.label)}</button>`).join("");
-        $$(".chip", chips).forEach((b) => b.addEventListener("click", () => {
-          const t = $("[name=prompt]"); if (t) { t.value = ps[Number(b.dataset.i)].text; t.focus(); }
-        }));
-      }
     }
     async function loadRoles() {
       const v = dir.value.trim(); const my = ++rseq;
@@ -8163,7 +8189,6 @@
           const opt = document.createElement("option");
           opt.value = r.name; opt.dataset.lane = r.lane.join(", "); opt.dataset.controllers = r.controllers.join(",");
           opt.dataset.grants = (r.grants || []).join(",");
-          opt.dataset.prompts = JSON.stringify(r.prompts || []);
           opt.textContent = `${r.name} · unattended`;
           opt.title = `${r.source}` + (r.grants.length ? ` · grants ${r.grants.join(", ")}` : "");
           role.appendChild(opt);
@@ -8177,6 +8202,28 @@
       } catch (e) { /* the built-ins rendered with the page still stand */ }
     }
     role.addEventListener("change", applyRole);
+    // §4.5a *New session* **Saved ▾** (§4.5 *Saved prompts*, TD-3248): the folder read at each opening — *no saved
+    // prompts* should it have emptied — each row its title, one that does not read drawn with why and disabled; a
+    // pick puts the body in the Opening prompt as the composer takes one (`AO.insertSaved`), and nothing is sent
+    const saved = $("#newsaved"), savedMenu = $("#newsavedmenu");
+    let savedRows = [];
+    if (saved) saved.addEventListener("toggle", async () => {
+      if (!saved.open) return;
+      savedMenu.innerHTML = `<span class="note">reading…</span>`;
+      try {
+        const o = await (await fetch("/api/saved_prompts")).json();
+        savedRows = o.rows || [];
+      } catch (e) { savedRows = []; }
+      savedMenu.innerHTML = savedRows.length ? savedRows.map((r, i) => r.error
+        ? `<button type="button" role="menuitem" disabled>${esc(r.file)} — ${esc(r.error)}</button>`
+        : `<button type="button" role="menuitem" data-i="${i}" title="${esc(r.opening)}">${esc(r.title)}</button>`).join("")
+        : `<span class="note">no saved prompts</span>`;
+    });
+    if (savedMenu) savedMenu.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-i]"); if (!b) return;
+      const r = savedRows[Number(b.dataset.i)]; saved.open = false;
+      if (r) AO.insertSaved($("[name=prompt]"), r.body);
+    });
     // **Role** decides the mode (§4.5a New session **the form**, TD-284 slice 5): *Interactive* is the
     // person's own; a role runs unattended unless the person says *run it under me instead*; a role in
     // *another directory…* runs under you only, and a shell has neither. The posted `unattended` is
@@ -10423,16 +10470,45 @@
       fail: (e) => banner(`Send failed: ${e.message}`),
       redraw: () => { if (cbar) cbar.redraw(); },
     });
-    // design §4.5a *Focus composer* **prompt chips** (§4.8 *A role has saved prompts*, TD-170): a
-    // press is **Send** with the chip's text — the same `send`, its confirmation and its refusals —
-    // and Shift+press fills the composer for editing instead. The text is the definition's, carried
-    // on the chip, never a session's words. Each press carries its own key, and the chip is disabled
-    // until its send answers; the composer's box is not touched (TD-806).
-    $$("#promptchips .chip").forEach((b) => AO.wireChip(b, {
-      compose, post: (body) => act(id, "send", body), sent: () => { if (phone.narrow()) closeComposer(); else term.focus(); },
+    // design §4.5a *Focus composer* **pinned prompts** (§4.5 *Saved prompts*, TD-3248): a press is **Send** with
+    // the body the chip was drawn with — the same `send`, its confirmation and its refusals — and Shift+press, or a
+    // long press on a touch screen, puts it in the composer instead (`AO.insertSaved`). The text is the person's own
+    // file, carried on the chip. Each press carries its own key, and the chip is disabled until its send answers;
+    // the composer's box is not touched (TD-806). The bar's **+n ▾** items are chips too, the menu shut by a press.
+    const unfoldComposer = () => {
+      if (phone.narrow()) { if (!composerEl.classList.contains("nopen")) openSheetComposer(); }
+      else if (cbar && cbar.folded()) cbar.open();
+    };
+    const insertSaved = (body) => AO.insertSaved(compose, body, unfoldComposer);
+    $$(".pinchip").forEach((b) => AO.wireChip(b, {
+      compose, post: (body) => act(id, "send", body), insert: insertSaved,
+      sent: () => { if (phone.narrow()) closeComposer(); else term.focus(); },
       closed: () => banner($("#composehint").textContent || "nothing can be sent now"),
       fail: (err) => banner(`Send failed: ${err.message}`),
     }));
+    const pinMore = $("#pinmore");
+    if (pinMore) pinMore.addEventListener("click", (e) => { if (e.target.closest(".pinchip")) pinMore.open = false; });
+    // the bar draws what fits of its four (§4.5a **the bar**, TD-3248): a chip wrapped off its one row is in +n ▾,
+    // whose menu holds every pinned prompt, those drawn on the bar hidden
+    // A bar too narrow for its text and one whole chip draws none (`nofit`): they are on the open composer. Read on
+    // the bar's own resize, whose width its content never moves, and on each redraw that may show them
+    const pinRow = $("#pinrow"), pinBar = $("#pinbar");
+    let fitPins = () => {};
+    if (pinRow && pinMore && pinBar) {
+      fitPins = () => {
+        pinBar.classList.remove("nofit");
+        const chips = $$(".pinchip", pinRow);
+        if (!pinBar.offsetParent || !chips.length) return;
+        if (chips[0].offsetWidth > pinRow.clientWidth + 1) { pinBar.classList.add("nofit"); return; }
+        const top = chips[0].offsetTop;
+        const shown = new Set(chips.filter((c) => c.offsetTop === top).map((c) => c.dataset.i));
+        let n = 0;
+        $$(".menu .pinchip", pinMore).forEach((m) => { m.hidden = shown.has(m.dataset.i); if (!m.hidden) n++; });
+        pinMore.hidden = !n; $("summary", pinMore).textContent = `+${n} ▾`;
+      };
+      new ResizeObserver(() => fitPins()).observe($("#composerbar"));
+      fitPins();
+    }
     // design §4.5a *Focus composer* **Attach** / drop / paste (§4.4 *Attachment drop*, TD-002): each
     // file goes to the host agent through `/api/sessions/<id>/attach`, and the path it answers is
     // inserted at the composer's caret — Claude Code reads a path in a prompt — and nothing is sent
@@ -10474,9 +10550,11 @@
     function render(v) {
       document.title = AO.focusTitle(v);
       iconLook(v);
-      // the chips go with the composer on a session nothing can be sent to (§4.5a, TD-170)
-      const pc = $("#promptchips");
-      if (pc) pc.classList.toggle("hidden", ["exited", "closed", "limited", "unreachable"].includes(v.state));
+      // the pinned prompts go with the composer, and on a session nothing can be sent to (§4.5a, TD-3248): a Take
+      // over draws them; a pending permission or question disables them, set below with the box
+      const pinOff = !!v.unattended || ["exited", "closed", "limited", "unreachable"].includes(v.state);
+      for (const pc of [$("#promptchips"), $("#pinbar")]) if (pc) pc.classList.toggle("hidden", pinOff);
+      if (!pinOff) fitPins();
       const readyNow = !!((v.ready || []).length && (v.ready || []).every(([, ok]) => ok));
       const cls = v.state_class, scraped = v.scraped ? " scraped" : "";
       // the pill's hover (§4.5a **state pill hover**, TD-490): the card's one text, from the view
@@ -10542,6 +10620,13 @@
           : steering ? "steers the turn in flight — this session is working, and Claude Code queues what you type"
           : "starts a new turn");
       }
+      // a pending permission or question disables the pinned prompts (§4.5a **pinned prompts**, TD-3248); only the
+      // ones this disabled are enabled again, so a chip's own hold on its send stands
+      const pend = v.state === "needs-you" && !!p;
+      $$(".pinchip").forEach((b) => {
+        if (pend) { if (!b.disabled) { b.disabled = true; b.dataset.pendoff = "1"; } }
+        else if (b.dataset.pendoff) { b.disabled = false; delete b.dataset.pendoff; }
+      });
       const kept = AO.denyWhys($("#fstate"));
       $("#fstate").innerHTML = head;
       AO.restoreDenyWhys($("#fstate"), kept);

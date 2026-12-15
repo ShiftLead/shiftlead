@@ -54,7 +54,7 @@ from sessionorc.models import (
 from sessionorc.queue import TD_REF, card_entries, lift_ask_target, qid, repo_roots
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
-from shiftlead import cardtext, feedback, flow3, layers, repoconfig, teamrun, teams
+from shiftlead import cardtext, feedback, flow3, layers, repoconfig, saved_prompts, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead import profiles as profiles_mod
@@ -233,7 +233,6 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     repos_of,  # noqa: F401
     restart_note,  # noqa: F401
     role_icons,  # noqa: F401
-    role_prompts,  # noqa: F401
     role_review,
     routed_around,  # noqa: F401
     rpc,  # noqa: F401
@@ -3244,6 +3243,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # level, the directory or above it — read here, where the links are drawn (a record on this host)
         here = v.get("editor") and v.get("host") == host_name() and v.get("dir")
         v["git_root"] = await asyncio.to_thread(gitinfo.toplevel, Path(str(v["dir"]))) if here else ""
+        # §4.5 *Saved prompts* (TD-3248): only the pinned rows' bodies go into the page, on an agent record alone
+        pinned, saved_count = await asyncio.to_thread(saved_prompts.pinned) if v["agent"] else ([], 0)
         return templates.TemplateResponse(
             request,
             "focus.html",
@@ -3260,9 +3261,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "popped": window == "1",
                 # §4.5a **Reports** (TD-150): the base a claim in review's PR number links from
                 "pr_base": await asyncio.to_thread(reviewmod.repo_web, s.get("repo") or s.get("dir")),
-                # §4.5a *Focus composer* **prompt chips** (TD-170): the role's saved prompts, for a
-                # session whose composer is open — an interactive one — and none otherwise
-                "prompts": [] if s.get("unattended") else await asyncio.to_thread(role_prompts, s),
+                # §4.5a *Focus composer* **pinned prompts** (§4.5 *Saved prompts*, TD-3248): the person's pinned
+                # saved prompts, on every agent record whatever its mode, so a Take over draws them with the
+                # composer; the count is the Saved tab's (TD-3249). Read here, never per delta
+                "pinned": pinned,
+                "saved_count": saved_count,
                 # §4.5a *Focus: copy on select* (TD-174): the person's, from `settings.yml`
                 "copy_on_select": uiconf.copy_on_select(),
                 # §4.5a *Focus composer* **the bar** (TD-500): folded to one bar under the terminal, or open
@@ -3774,10 +3777,13 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # design §4.5a New session **Role** pick: the built-ins, plus what the prefilled directory's
         # repo redefines; `/api/roles` refreshes the list as the directory is typed (TD-040 step a).
         roles = await roles_view(dir, host)
+        # §4.5a New session **Saved ▾** (TD-3248): the folder's count, drawn where above none; its menu reads again
+        saved_count = len((await asyncio.to_thread(saved_prompts.read))["rows"])
         return templates.TemplateResponse(
             request,
             "new.html",
             {
+                "saved_count": saved_count,
                 "host": host_name(),
                 "active": "Sessions",
                 "usage": await chip_usage(call, sessions_now),
@@ -3945,6 +3951,31 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
     @app.get("/api/roles")
     async def api_roles(dir: str = "", host: str = ""):
         return await roles_view(dir, host)
+
+    def _saved_prompts() -> dict[str, Any]:
+        got = saved_prompts.read()
+        for r in got["rows"]:
+            r["file_link"] = editor_file_link(str(Path(got["folder"]) / r["file"]))
+        got["folder_link"] = editor_link(got["folder"])
+        return got
+
+    @app.get("/api/saved_prompts")
+    async def api_saved_prompts():
+        """The person's saved prompts (design §4.5 *Saved prompts*, TD-3248): `{folder, rows, more, error,
+        folder_link}`, each row with its `file_link` for ✎ — null where the editor has no file form. Read at each
+        ask, never per delta; a missing folder is made with the first two."""
+        return await asyncio.to_thread(_saved_prompts)
+
+    @app.post("/api/saved_prompts/new")
+    async def api_saved_prompts_new():
+        """**+ New** (§4.5 *The page edits no prompt*, TD-3248): the UI writes `untitled.md` (`untitled-2.md`, …)
+        itself — the page is the person's, so no host-agent RPC — and answers `{file, file_link}`, or `{error}` in
+        the system's words, which the page toasts. It seeds nothing."""
+        try:
+            made = await asyncio.to_thread(saved_prompts.new_file)
+        except OSError as e:
+            return {"error": e.strerror or str(e)}
+        return {"file": made.name, "file_link": editor_file_link(str(made))}
 
     @app.post("/new")
     async def new_submit(

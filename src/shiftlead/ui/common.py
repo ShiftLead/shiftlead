@@ -1649,24 +1649,6 @@ def _look_for(repo: str, role: str, org_roles: Any) -> tuple[str, str, str]:
         return "", repoconfig.default_label(role), str((repoconfig.PRESETS.get(role) or {}).get("message") or "")
 
 
-def role_prompts(s: Mapping[str, Any]) -> list[dict[str, str]]:
-    """A record's role's `prompts:` (design §4.8 *A role has saved prompts*, TD-170), layered as the
-    icon is — the repo's own `roles:` over the org's over the built-in, the list replaced whole per
-    layer. A record with no role, a repo that cannot be read, a role nothing defines: no chips."""
-    role, repo = str(s.get("role") or ""), str(s.get("repo") or "")
-    if not role:
-        return []
-    try:
-        try:
-            org_roles = org_here()[0].roles
-        except (ValueError, OSError):
-            org_roles = None
-        cfg = repoconfig.load(repo) if repo else repoconfig.RepoConfig()
-        return repoconfig.resolve_role(cfg, role, org_roles).prompts
-    except (KeyError, ValueError, OSError):
-        return []
-
-
 async def role_icons(sessions: Collection[dict[str, Any]]) -> dict[tuple[str, str], tuple[str, str, str]]:
     """The (icon, label, message) per (repo, role) the fleet carries, off the loop and cached for `ICON_TTL`
     seconds — a role redefined by hand shows on the next load, or within that, exactly as a team

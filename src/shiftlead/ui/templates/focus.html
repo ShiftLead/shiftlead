@@ -20,6 +20,11 @@
 {% block whonote %}{% endblock %}
 {% block reloadloop %}{% endblock %}
 {% block body %}
+{#- one pinned prompt (§4.5a *Focus composer* **pinned prompts**, TD-3248): labelled with its title cut at 24 with
+    *…*, its hover the whole title and the body's first 300 characters; `data-text` is what a press sends -#}
+{%- macro pin_chip(p, cls="btn sm chip", idx=none, hide=false) -%}
+<button type="button"{% if hide %} hidden{% endif %}{% if idx is not none %} data-i="{{ idx }}"{% endif %} class="{{ cls }} pinchip" data-text="{{ p.body }}" data-file="{{ p.file }}" title="{{ p.title }}&#10;{{ p.opening }}">{{ p.title if p.title|length <= 24 else p.title[:23] ~ "…" }}</button>
+{%- endmacro %}
 <div class="page focus" data-id="{{ s.id }}">
   <div class="main">
     {#- design §4.5a **the strip** (§4.5 *Phone layout*, TD-1299): on a phone, one 44 px row in place of the top bar,
@@ -244,6 +249,9 @@
       {%- endfor %}
       <button type="button" tabindex="-1" class="skd" data-page="main" aria-label="back to the keys">‹</button>
     </div>
+    {#- the pinned prompts: hidden where the composer is not drawn, and on a record nothing can be sent to (§4.5a,
+        TD-3248); `render()` keeps them so -#}
+    {%- set pin_off = s.unattended or s.state in ('exited', 'closed', 'scheduled', 'limited', 'unreachable') %}
     <div class="card composer{% if folded %} overlay folded{% endif %}{% if s.unattended or s.state in ('exited', 'closed') %} hidden{% endif %}" id="composer">
       {#- on a phone the composer is a sheet over the terminal (§4.5a *the input bar · ⌨*, TD-1299): its name and ✕,
           which closes it with its draft kept; not drawn on the desktop page -#}
@@ -261,14 +269,13 @@
         <span class="note" id="composehint"></span>
         {%- if folded %}<span class="note dim cfoldhint">Esc folds it back · Ctrl+Enter sends</span>{% endif %}
         <span class="grow"></span>
-        {#- design §4.5a *Focus composer* **prompt chips** (§4.8, TD-161, built by TD-170): the role's
-            `prompts:` in the file's order, beside Send; a press is Send with the chip's text, and
-            its `title` is that text — the definition's words, never a session's -#}
-        {%- if prompts and s.agent %}
-        <span class="row gap wrap promptchips" id="promptchips" role="group" aria-label="saved prompts">
-          {%- for p in prompts %}
-          <button type="button" class="btn sm chip" data-text="{{ p.text }}" title="{{ p.text }}">{{ p.label }}</button>
-          {%- endfor %}
+        {#- design §4.5a *Focus composer* **pinned prompts** (§4.5 *Saved prompts*, TD-3247, built by TD-3248): the
+            person's saved prompts that say `pinned: true`, in the files' names' order, beside Send; a press is Send
+            with the body the chip was drawn with, its `title` the whole title and the body's opening — the person's
+            own file, never a session's words. They wrap here -#}
+        {%- if pinned and s.agent %}
+        <span class="row gap wrap promptchips{% if pin_off %} hidden{% endif %}" id="promptchips" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
+          {%- for p in pinned %}{{ pin_chip(p) }}{% endfor %}
         </span>
         {%- endif %}
         <button class="btn primary" id="send">→ Send</button>
@@ -282,6 +289,18 @@
     <div class="card composerbar row gap{% if s.unattended or s.state in ('exited', 'closed') %} hidden{% endif %}" id="composerbar">
       {%- set invite = '✎ ' ~ ('Compose a prompt…' if s.agent else 'Type a command…') ~ ' (c · or paste / drop a file)' %}
       <button type="button" class="cbtext grow" id="cbtext" data-invite="{{ invite }}" title="open the composer (c)">{{ invite }}</button>
+      {#- the pinned prompts on the folded bar (§4.5a *Focus composer* **the bar**, TD-3248): at most four, then
+          **+n ▾**, a menu of the rest, each item a press as a chip is; none on the narrow input bar. The menu holds
+          every pinned prompt, those the bar draws hidden: where the bar has room for fewer than four, `app.js` moves
+          the ones it cannot show into the menu and counts them in **+n** -#}
+      {%- if pinned and s.agent %}
+      <span class="pinbar{% if pin_off %} hidden{% endif %}" id="pinbar" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
+        <span class="pinrow" id="pinrow">{% for p in pinned[:4] %}{{ pin_chip(p, "btn sm chip", loop.index0) }}{% endfor %}</span>
+        <details class="more" id="pinmore"{% if pinned|length <= 4 %} hidden{% endif %}><summary class="btn sm" title="the other pinned prompts">+{{ pinned|length - 4 }} ▾</summary>
+          <div class="menu">{% for p in pinned %}{{ pin_chip(p, "", loop.index0, loop.index0 < 4) }}{% endfor %}</div>
+        </details>
+      </span>
+      {%- endif %}
       <button type="button" class="btn sm" id="cbattach" title="attach files: the composer opens with their paths in it"><svg class="ic" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 5.5L6 10a1.6 1.6 0 002.3 2.3l5-5a3 3 0 00-4.3-4.3L3.7 8.3a4.2 4.2 0 006 6l3.5-3.5"></path></svg>Attach</button>
       <button type="button" class="btn sm hidden" id="cbcancel" title="cancel this upload: nothing of it is kept" aria-label="cancel the upload">✕</button>
       <button type="button" class="btn primary" id="cbsend">→ Send</button>
