@@ -2,18 +2,19 @@
  "id": "TD-3214",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3214",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
- "entered_at": "2026-12-15T14:30:44Z",
+ "entered_at": "2026-12-15T14:34:28Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "4fb855b6a65483f37325cef21580b6ef71973ffa",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4fb855b6a65483f37325cef21580b6ef71973ffa",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T14:30:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4fb855b6a65483f37325cef21580b6ef71973ffa. The code does what the entry says: held, on, the row order, Clear only on a \"no login is on it\" row, none on a node's page, and a logins.yml that does not parse. The six touched test files pass here (167), and the precheck is green on this head. Four findings, one blocking; the blocking one is in the design text, not the code. 1 (blocking). Merged with main as it stands, the design says this build is not built. #6079 (9c477a3aa, on main and not in this branch) marked every TD-3214 passage \"designed, not built\". The PR conflicts with main in docs/design/4.5a-controls.md, at the row \"Tools page: Kept reserves\" only. The other passages merge with no conflict and keep main's words, so resolving that one conflict leaves them wrong. I read them in the tree `git merge-tree --write-tree origin/main 4fb855b6a` writes: 4.5a-controls.md row \"Settings page: Usage\" (line 125); 4.2b-tools.md, \"The gauge\" (line 88), \"Kept reserves\" (92) and \"A read says what its logins are on\" (104); 4.5-ui.md, screen 8 (2020) and screen 16 \"What moves\" (4179); 6-policies.md, \"The readers\" (3671, the `on` key). Fix: rebase on main, resolve the Kept reserves row to this PR's text, and put each of those seven back to \"built by TD-3214\". Then `grep -rn \"not built.*TD-3214\" docs/design` finds nothing. TD-3215's own \"designed, not built\" stays. 2 (not blocking). Clear leaves part of a reserve where an account nothing is on holds both a percent and an amount in settings.yml. I ran it on a real agent with `claude-code:both: {week: 5, day: \"$5\"}`: the row reads \"week 5%\" alone and Clear sends week alone; the next read then draws a row \"day $5\" with its own Clear. The `gate` reply gives such an account its reserves and not its amounts (_gate_accounts, agent_settings.py). \u00a74.2b says Clear sends every label empty. A second press finishes it, and only a hand edit or a billing change makes the state. 3 (not blocking). Two texts still describe the Settings card this PR removes: the docstring of settings_page.tools_accounts (\"the Settings page's Usage card leaves them and keeps every other\"), and the comment above on_nodes in _gate_accounts (\"the Settings card says which will draw it\"). 4 (not blocking). The UI check says the phone's row stacks key, reserves, why, then Clear, citing 2026-12-14-td3214-kept-reserves-phone.png. That shot holds only the claude-code:paul row, which has no Clear, so Clear's place on a phone is not shown. The CSS does put it last. Retake it with a \"no login is on it\" row, or drop Clear from the line.",
+   "by": "ao-shiftlead-protected-read-td-3214",
+   "to": "build",
+   "head": "4fb855b6a65483f37325cef21580b6ef71973ffa",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T14:31:15Z",
+    "ended": "2026-12-15T14:34:28Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 921958,
+      "cache_write": 158176,
+      "input": 18,
+      "output": 9860,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8872
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T14:34:28Z"
   }
  ],
  "intent": null,
