@@ -1,6 +1,7 @@
 // The Built-in seats page (design §4.9d *The built-in seats and their page*, §4.5a, TD-2066). Every press is one call,
-// the person's own act, with the version the page was drawn at; the host agent refuses a stale one.
-(function () {
+// the person's own act, with the version the page was drawn at; the host agent refuses a stale one. A save is drawn in
+// place (`AO.drawAgain`, design §4.5 *Responsiveness*, rule 3, TD-3196), which runs this again on the region it draws.
+AO.onDraw(function builtinsPage() {
   const AWAY = "The host agent did not answer, so nothing was changed.";
   // each press timed by the page as `control` (§4.5 *Responsiveness*, TD-3191): its answer is drawn right after `post`
   // returns, so the frame after it is the answer's
@@ -44,10 +45,15 @@
   const name = box.dataset.set, version = box.dataset.version;
   const order = JSON.parse(box.dataset.order), models = JSON.parse(box.dataset.models);
   const said = document.getElementById("bsaid");
-  const finish = (r) => { if (r.ok) location.reload(); else shout(said, r.why); };
-  const send = async (change) => {
+  // `wrote`: the fields this press sent, drawn as the read says; every other field keeps what is typed (design §4.5
+  // *Responsiveness*, rule 3): a move, a remove or a label writes none
+  const finish = async (r, wrote = null) => {
+    if (!r.ok) return shout(said, r.why);
+    if (!(await AO.drawAgain(box, wrote))) shout(said, "Saved, but the page could not be read again to show it: reload to see it.");
+  };
+  const send = async (change, wrote = null) => {
     said.hidden = true;
-    finish(await post(`/api/builtins/${encodeURIComponent(name)}/set`, { ...change, version }, "builtins_set"));
+    finish(await post(`/api/builtins/${encodeURIComponent(name)}/set`, { ...change, version }, "builtins_set"), wrote);
   };
 
   const label = document.getElementById("blabel");
@@ -55,21 +61,22 @@
     const now = prompt("The set's label (empty clears it)", label.dataset.label);
     if (now !== null && now !== label.dataset.label) send({ label: now });
   });
-  const add = (key) => { if (key) send({ logins: [...order, key] }); };
+  const add = (key, wrote = null) => { if (key) send({ logins: [...order, key] }, wrote); };
   // **Add a login** sends the typed node's login where one is typed, else the pick (§4.5 screen 16)
   document.getElementById("badd").addEventListener("click", () => {
-    add(document.getElementById("baddtyped").value.trim() || document.getElementById("baddpick").value);
+    const typed = document.getElementById("baddtyped"), pick = document.getElementById("baddpick");
+    add(typed.value.trim() || pick.value, [typed, pick]);
   });
 
   box.addEventListener("change", async (ev) => {
     const el = ev.target;
-    if (el.dataset.seat) send({ models: { ...models, [el.dataset.seat]: el.value } });
+    if (el.dataset.seat) send({ models: { ...models, [el.dataset.seat]: el.value } }, el);
     else if (el.dataset.repo) {
       said.hidden = true;
-      finish(await post("/api/builtins/repo", { repo: el.dataset.repo, set: el.value, version }, "builtins_repo"));
+      finish(await post("/api/builtins/repo", { repo: el.dataset.repo, set: el.value, version }, "builtins_repo"), el);
     }
   });
-  AO.cures(box, { say: (words) => shout(said, words), add });
+  AO.cures(box, { say: (words) => shout(said, words), add: (key) => add(key) });
   box.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     const row = b && b.closest("[data-login]");
@@ -100,4 +107,4 @@
     del.dataset.armed = "";
     del.textContent = `Delete ${name}`;
   });
-})();
+});

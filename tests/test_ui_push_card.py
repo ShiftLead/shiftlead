@@ -407,9 +407,13 @@ const sleep = (ms) => new Promise((r) => realTimeout(r, ms));
   let fail = false;
   const post = async (verb, body) => { log.push("post " + verb + " " + JSON.stringify(body));
     if (fail) throw new Error("the home did not answer"); return {}; };
-  store["ao.pushsaid"] = "the key is made";
+  // a landed press draws the card again in place (§4.5 *Responsiveness*, rule 3, TD-3196): its words said there
+  const newSaid = node(), newForm = node({ querySelector: (s) => (s === ".setpushsaid" ? newSaid : null) });
+  window.AO.drawAgain = async (from, done) => {
+    log.push(from === form && done === form ? "redraw" : "redraw elsewhere");
+    return node({ querySelector: (s) => (s === "form#setpush" ? newForm : null) }); };
   window.AO.pushCard(form, post, () => false, noop);
-  const said0 = parts[".setpushsaid"].textContent, kept0 = store["ao.pushsaid"] || null;
+  const said0 = parts[".setpushsaid"].textContent;
   const me = parts[".setpushme"];
   await until(() => me.checked);
   const drawn = { checked: me.checked, disabled: me.disabled, test_hidden: parts[".setpushtest"].hidden };
@@ -417,23 +421,22 @@ const sleep = (ms) => new Promise((r) => realTimeout(r, ms));
   await until(() => parts[".setpushsaid"].textContent === "the home did not answer" && me.checked);
   const failed = { log: log.slice(), said: parts[".setpushsaid"].textContent };
   log.length = 0; fail = false; me.checked = false; me.fire("change");
-  await until(() => log.includes("reload"));
-  const kept = store["ao.pushsaid"] || null;
-  console.log(JSON.stringify({ said0, kept0, drawn, failed, off: log.slice(), kept, mine }));
+  await until(() => newSaid.textContent);
+  console.log(JSON.stringify({ said0, drawn, failed, off: log.slice(), landed: newSaid.textContent, store, mine }));
 })();
 """
 
 
 @pytest.mark.unit
-def test_the_card_turns_off_at_the_home_first_and_says_its_result_after_the_reload():
-    """`AO.pushCard` under a stub DOM: a line kept for the reload is said once on the page drawn next; this
-    browser's listed subscription reads the switch on, with **Send a test**; off posts `push_unsubscribe` before
-    the browser drops its subscription, so a failed post leaves both standing and says why; a landed press keeps
-    its words for the reload (§4.5a **Push**: **Make key** *prints its result in words*)."""
+def test_the_card_turns_off_at_the_home_first_and_says_its_result_on_the_card_drawn_again():
+    """`AO.pushCard` under a stub DOM: this browser's listed subscription reads the switch on, with **Send a test**;
+    off posts `push_unsubscribe` before the browser drops its subscription, so a failed post leaves both standing and
+    says why; a landed press draws the card again in place, its words said there, and loads no page (§4.5a **Push**:
+    **Make key** *prints its result in words*; §4.5 *Responsiveness*, rule 3)."""
     got = _run(_node(), CARD, str(UI / "static" / "app.js"))
-    assert got["said0"] == "the key is made" and got["kept0"] is None
+    assert got["said0"] == "" and got["store"] == {}
     assert got["drawn"] == {"checked": True, "disabled": False, "test_hidden": False}
     assert got["failed"]["log"] == [f'post push_unsubscribe {{"id":"{got["mine"]}"}}']  # the browser kept its own
     assert got["failed"]["said"] == "the home did not answer"
-    assert got["off"] == [f'post push_unsubscribe {{"id":"{got["mine"]}"}}', "browser unsubscribe", "reload"]
-    assert got["kept"] == "off"
+    assert got["off"] == [f'post push_unsubscribe {{"id":"{got["mine"]}"}}', "browser unsubscribe", "redraw"]
+    assert got["landed"] == "off"

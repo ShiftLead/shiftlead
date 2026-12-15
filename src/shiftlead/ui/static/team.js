@@ -1,6 +1,7 @@
 // A switched team's page (design §4.9d *The page*, §4.5a *Team page*, TD-2060). Every press is one `team_set`, the
-// person's own act, with the version the page was drawn at; the host agent refuses a stale one, and the page reloads.
-(function () {
+// person's own act, with the version the page was drawn at; the host agent refuses a stale one. A save is drawn in place
+// (`AO.drawAgain`, design §4.5 *Responsiveness*, rule 3, TD-3196), which runs this again on the region it draws.
+AO.onDraw(function teamPage() {
   // each press timed by the page as `control` (§4.5 *Responsiveness*, TD-3191): its answer is drawn right after `post`
   // returns, so the frame after it is the answer's
   // untimed where app.js's clock is not loaded (a test that runs this file alone)
@@ -17,7 +18,12 @@
     try { why = (await r.json()).detail || why; } catch (e) { /* the status line stands */ }
     return { ok: false, why };
   });
-  const shout = (el, words) => { el.textContent = words; el.hidden = false; };
+  // said on the page as it stands: an answer that lands after another save drew the page again in place is said in the
+  // region drawn, never in the detached one this run bound to (`AO.liveOf`; app.js may be absent in a test of this file)
+  const shout = (el, words) => {
+    const at = (typeof AO !== "undefined" && AO.liveOf && AO.liveOf(el)) || el;
+    at.textContent = words; at.hidden = false;
+  };
   const AWAY = "The host agent did not answer, so nothing was changed.";
 
   // **+ New team** (§4.9d *New team*, TD-2063)
@@ -52,8 +58,13 @@
       form.elements.name.focus();
     });
     document.getElementById("teamnewcancel").addEventListener("click", () => { form.hidden = true; });
+    // on `input` too: a page drawn again in place (`AO.drawAgain`) puts back the repo and the name as typed with an
+    // `input`, never a `change`; the repo comes before the host, so a host picked is put back among its own
+    form.elements.repo.addEventListener("input", redraw);
     form.elements.repo.addEventListener("change", redraw);
     form.elements.name.addEventListener("input", drawLine);
+    // drawn now, so a form left open across a save in place has its hosts, its warnings and its *Team =* line
+    redraw();
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       said.hidden = true;
@@ -94,7 +105,9 @@
   if (!box) return;
   const said = document.getElementById("teamsaid");
   const order = JSON.parse(box.dataset.order);
-  const send = (change) => timed("team_set", async (clock) => {
+  // `wrote`: the fields this press sent, drawn as the read says; every other field keeps what is typed (design §4.5
+  // *Responsiveness*, rule 3): a move, a remove, a label or a number writes none
+  const send = (change, wrote = null) => timed("team_set", async (clock) => {
     said.hidden = true;
     try {
       const r = await clock.fetch(`/api/teams/${encodeURIComponent(box.dataset.team)}/set`, {
@@ -102,14 +115,17 @@
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...change, version: box.dataset.version }),
       });
-      if (r.ok) return location.reload();
+      if (r.ok) {
+        if (await AO.drawAgain(box, wrote)) return;
+        shout(said, "Saved, but the page could not be read again to show it: reload to see it.");
+        return;
+      }
       let why = r.statusText;
       try { why = (await r.json()).detail || why; } catch (e) { /* the status line stands */ }
-      said.textContent = why;
+      shout(said, why);
     } catch (e) {
-      said.textContent = "The host agent did not answer, so nothing was changed.";
+      shout(said, "The host agent did not answer, so nothing was changed.");
     }
-    said.hidden = false;
   });
   // the flow pick and the switch preview (§4.9d *The flow pick and a switch*, §4.5a *Team page: the switch preview*,
   // TD-2062): a pick writes nothing; it reads what the switch would do, and **Switch now** is the switch itself
@@ -123,7 +139,8 @@
       if (text !== undefined) e.textContent = text;
       return e;
     };
-    const keep = () => { pick.value = pick.dataset.flow; pane.hidden = true; pane.replaceChildren(); };
+    let asked = pick.value;  // the flow whose preview is drawn, or the flow run: one pick is read once
+    const keep = () => { pick.value = asked = pick.dataset.flow; pane.hidden = true; pane.replaceChildren(); };
     const draw = (flow, r) => {
       const from = pick.dataset.flow;
       const head = el("div", "note");
@@ -159,7 +176,11 @@
         said.hidden = true;
         try {
           const done = await post(`/api/teams/${team}/switch`, { flow, version: box.dataset.version }, "team_switch");
-          if (done.ok) return location.reload();
+          if (done.ok) {
+            if (await AO.drawAgain(box, pick)) return;  // it wrote the flow pick alone
+            shout(said, "Switched, but the page could not be read again to show it: reload to see it.");
+            return;
+          }
           shout(said, done.why);
         } catch (e) { shout(said, AWAY); }
         go.disabled = no.disabled = pick.disabled = false;
@@ -170,9 +191,13 @@
       pane.replaceChildren(...parts);
       pane.hidden = false;
     };
-    pick.addEventListener("change", async () => {
+    // on `input` as well as `change`: a page drawn again in place (`AO.drawAgain`) puts a pick back as made with an
+    // `input` alone, and its preview is read again for the region drawn
+    const preview = async () => {
       const flow = pick.value;
+      if (flow === asked) return;
       if (flow === pick.dataset.flow) return keep();
+      asked = flow;
       pane.replaceChildren(el("div", "note", `Reading what a switch to ${flow} would do…`));
       pane.hidden = false;
       let r;
@@ -186,7 +211,9 @@
         }
       } catch (e) { r = { ok: false, why: "The host agent did not answer, so there is no preview." }; }
       if (pick.value === flow) draw(flow, r);  // a later pick's read wins
-    });
+    };
+    pick.addEventListener("input", preview);
+    pick.addEventListener("change", preview);
   }
 
   const label = document.getElementById("teamlabel");
@@ -199,7 +226,7 @@
     // a node team's typed login where one is typed, else the pick (§4.5 screen 16)
     const typed = document.getElementById("teamaddtyped"), pick = document.getElementById("teamaddpick");
     const key = (typed ? typed.value.trim() : "") || (pick ? pick.value : "");
-    if (key) send({ logins: [...order, key] });
+    if (key) send({ logins: [...order, key] }, [typed, pick].filter(Boolean));
   });
   AO.cures(box, { say: (words) => shout(said, words), add: (key) => send({ logins: [...order, key] }) });
   box.addEventListener("click", (ev) => {
@@ -226,4 +253,4 @@
       send({ clear: "most" });
     }
   });
-})();
+});

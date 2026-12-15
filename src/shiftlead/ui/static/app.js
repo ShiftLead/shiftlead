@@ -1029,7 +1029,12 @@
       if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft += on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2;
       mark();
     };
-    window.addEventListener?.("resize", () => { if (rail.clientWidth === wide) mark(); else show(); });
+    // a rail drawn again in place (`AO.drawAgain`) is faded anew: the one it replaced lets go of the window
+    const resized = () => {
+      if (rail.isConnected === false) return window.removeEventListener?.("resize", resized);
+      if (rail.clientWidth === wide) mark(); else show();
+    };
+    window.addEventListener?.("resize", resized);
     show();
   };
 
@@ -6846,6 +6851,170 @@
     });
   };
 
+  // **No save loads the page again** (design §4.5 *Responsiveness*, rule 3, TD-3196): a save on the Settings, team,
+  // Tools and built-in seats' pages draws its result in place. `AO.drawAgain(from, done, since)` reads the page's own URL
+  // again, swaps its `.page[id]` region for the one the read draws and runs each init `AO.onDraw` registered on it, so
+  // its presses are bound to the new region. `done` is what the save wrote (an element, or a list of them): it is drawn
+  // as the read says. Everything else the person holds is kept: the scroll, the focus (and a field's selection), every
+  // field as typed, a form or a fold left open, and a form whose rows were added or taken away, which is kept whole. A
+  // field typed in after `since` (the save's start; the call's, if none) is kept even inside `done`. The swap fires none
+  // of the old region's handlers (a focused field's `change` would save a half-typed value), and a value kept in the
+  // focused field and not yet committed still fires `change` when the person leaves it. The newest read wins: one a
+  // later save's read overtakes answers with that read, which draws both saves' fields as written. It answers the new
+  // region, or null where the read failed, and draws nothing then: the caller says what was saved where the page
+  // cannot show it.
+  AO.drawInits = [];
+  AO.teamRefused = new Map();  // a team's row values its last save had refused, by team (the settings' submit)
+  AO.teamSaid = new Map();  // the home's words for that refusal, said again on the card each time it is drawn
+  const DRAW_FIELDS = "input, select, textarea, form, details";
+  const drawShapes = new WeakMap();  // each form's fields as drawn: rows added or taken away since make it the person's
+  const drawShape = (f) => [...drawKeys(f, "input, select, textarea").values()].join("|");
+  const drawMarkShapes = () => $$(".page[id] form").forEach((f) => { if (!drawShapes.has(f)) drawShapes.set(f, drawShape(f)); });
+  AO.onDraw = (fn) => { if (!AO.drawInits.includes(fn)) AO.drawInits.push(fn); fn(); drawMarkShapes(); };
+  // when the person last typed in or changed each field: a field typed in while a save's read is out is theirs
+  const drawEdited = new WeakMap();
+  ["input", "change"].forEach((t) => document.addEventListener(t, (e) => { if (e.isTrusted) drawEdited.set(e.target, performance.now()); }, true));
+  const DRAW_KEYS = ["login", "account", "node", "team", "section", "key", "host", "tool", "repo", "seat", "set"];
+  // a field's place, the same on the page as drawn and as read again: its id, else its name under its keyed ancestors
+  const drawKey = (el, root) => {
+    if (el.id) return `#${el.id}`;
+    const at = [`${el.tagName}:${el.name || ""}:${el.type === "radio" || el.type === "checkbox" ? el.value : ""}`];
+    for (let n = el.parentElement; n && n !== root; n = n.parentElement) {
+      if (n.id) { at.push(`#${n.id}`); break; }
+      const k = DRAW_KEYS.filter((a) => n.dataset && n.dataset[a] !== undefined).map((a) => `${a}=${n.dataset[a]}`).join(",");
+      if (k) at.push(`[${k}]`);
+    }
+    return at.reverse().join(" ");
+  };
+  // every field's key in `root`, made unique by its place among those sharing it (a weights row has no key of its own,
+  // a repo row's switches share theirs), so the nth such field on the page drawn is the nth on the page read
+  const drawKeys = (root, sel) => {
+    const seen = new Map(), keys = new Map();
+    $$(sel, root).forEach((el) => { const k = drawKey(el, root), n = seen.get(k) || 0; seen.set(k, n + 1); keys.set(el, `${k}~${n}`); });
+    return keys;
+  };
+  const drawByKey = (root) => new Map([...drawKeys(root, DRAW_FIELDS)].map(([el, k]) => [k, el]));
+  // the option a select shows as drawn: the last marked `selected`, else, with none marked, the first (a list box, none)
+  const drawPick = (x) => {
+    const marked = [...x.options].map((o, i) => (o.defaultSelected ? i : -1)).filter((i) => i >= 0);
+    return marked.length ? marked.at(-1) : x.size > 1 || !x.options.length ? -1 : 0;
+  };
+  // a field changed from how it is drawn: a select against what it shows as drawn, so one drawn with no option marked
+  // `selected` (a login's billing or pin while unset) is changed only once another option is picked
+  const drawChanged = (x) => (x.type === "checkbox" || x.type === "radio" ? x.checked !== x.defaultChecked
+    : x.tagName === "SELECT" ? (x.multiple ? [...x.options].some((o) => o.selected !== o.defaultSelected) : x.selectedIndex !== drawPick(x))
+      : !["hidden", "button", "submit", "file"].includes(x.type) && x.value !== x.defaultValue);
+  const drawTexty = (x) => x.tagName === "TEXTAREA" || (x.tagName === "INPUT" && !["checkbox", "radio", "hidden", "button", "submit", "file"].includes(x.type));
+  // an element of a region another save's swap took away, found again on the page as it stands (by its id, else its
+  // place under the region): a press's answer that lands after that swap is said there, never in the detached copy.
+  // Null where the page no longer draws it
+  AO.liveOf = (el) => {
+    if (!el || el.isConnected) return el || null;
+    if (el.id) return document.getElementById(el.id);
+    const pg = el.closest && el.closest(".page[id]"), now = pg && document.getElementById(pg.id);
+    if (!now || now === pg) return null;
+    const k = drawKeys(pg, el.tagName).get(el);
+    for (const [x, v] of drawKeys(now, el.tagName)) if (v === k) return x;
+    return null;
+  };
+  let redraws = 0, drawNewest = null;
+  // what every save whose read is still out wrote, each with its start: a read overtaken by a later one leaves its
+  // save's fields to the later swap, which draws them as written, never as the person's typing
+  let drawPending = [];
+  AO.drawAgain = (from, done, since) => {
+    const at = since === undefined ? performance.now() : since;
+    const was = (from && from.closest && from.closest(".page[id]")) || $(".page[id]");
+    if (!was) return Promise.resolve(null);
+    const id = was.id, mine = ++redraws;
+    // a save that answers after another's swap wrote what is now drawn in that swap's region
+    (done ? (Array.isArray(done) ? done : [done]) : []).map((d) => AO.liveOf(d)).filter((d) => d && d.contains).forEach((d) => drawPending.push({ d, at }));
+    drawPending.push({ d: null, at });
+    const run = (async () => {
+      let fresh = null;
+      try {
+        const r = await fetch(location.pathname + location.search, { headers: { Accept: "text/html" } });
+        if (r.ok) fresh = new DOMParser().parseFromString(await r.text(), "text/html").getElementById(id);
+      } catch (e) { /* the caller says it */ }
+      // overtaken: the later read answers for this save too, drawn or failed
+      if (mine !== redraws) return drawNewest;
+      const pending = drawPending; drawPending = [];
+      return drawSwap(id, fresh, pending);
+    })();
+    drawNewest = run;
+    return run;
+  };
+  const drawSwap = (id, fresh, pending) => {
+    const old = document.getElementById(id);
+    if (!fresh || !old) return null;
+    const wrote = pending.filter((p) => p.d);
+    const first = Math.min(...pending.map((p) => p.at));
+    const inDone = (el) => wrote.some((p) => p.d.contains(el));
+    const outside = (el) => !inDone(el) && !wrote.some((p) => el.contains(p.d));
+    // typed in since its own save went out (a field no save wrote: since the first of them)
+    const typedAfter = (x) => {
+      const mine = wrote.filter((p) => p.d.contains(x)).map((p) => p.at);
+      return (drawEdited.get(x) || -1) >= (mine.length ? Math.max(...mine) : first);
+    };
+    const oldKeys = drawKeys(old, DRAW_FIELDS);
+    // a form outside the save whose rows were added or taken away is the person's: kept whole, its presses as bound
+    const keep = $$("form", old).filter((f) => outside(f) && drawShapes.has(f) && drawShapes.get(f) !== drawShape(f));
+    const kept = (el) => keep.some((f) => f.contains(el));
+    const fresher = drawByKey(fresh);
+    const active = old.contains(document.activeElement) ? document.activeElement : null;
+    const focus = active ? { el: active, key: oldKeys.get(active), from: active.selectionStart, to: active.selectionEnd } : null;
+    // what the person holds, read off the page as it stands now, not when the read went out
+    const typed = $$("input, select, textarea", old).filter((x) => !kept(x) && ((!inDone(x) && drawChanged(x)) || typedAfter(x)))
+      .map((x) => ({ el: x, key: oldKeys.get(x), tag: x.tagName, checked: x.checked, value: x.value, picked: x.tagName === "SELECT" ? [...x.options].filter((o) => o.selected).map((o) => o.value) : null }));
+    const open = $$("form, details", old).filter((x) => outside(x) && !kept(x)).map((x) => ({ key: oldKeys.get(x), shown: x.tagName === "DETAILS" ? x.open : !x.hidden }));
+    const y = window.scrollY;
+    const neu = document.importNode(fresh, true);
+    // the old region goes without a word: leaving its focused field, or taking it out, would fire its `change`, and a
+    // team row's or a keep-back's handler would save what is half typed
+    const hush = (e) => { if (e.target instanceof Node && (old.contains(e.target) || !e.target.isConnected)) e.stopImmediatePropagation(); };
+    const HUSH = ["change", "input", "blur", "focusout"];
+    HUSH.forEach((t) => window.addEventListener(t, hush, true));
+    try { if (active) active.blur(); old.replaceWith(neu); } finally { HUSH.forEach((t) => window.removeEventListener(t, hush, true)); }
+    AO.drawInits.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+    // after the inits, so the kept form keeps the presses it was bound with and none twice
+    const live0 = drawByKey(neu);
+    keep.forEach((f) => { const n = live0.get(oldKeys.get(f)); if (n) n.replaceWith(f); });
+    $$("form", neu).forEach((f) => { if (!drawShapes.has(f)) drawShapes.set(f, drawShape(f)); });
+    const live = drawByKey(neu);
+    open.forEach((o) => { const x = live.get(o.key); if (!x || !fresher.has(o.key)) return; if (x.tagName === "DETAILS") x.open = o.shown; else if (o.shown) x.hidden = false; });
+    const moved = new Map();  // each field drawn with what the person typed, and the field it was typed in
+    typed.forEach((t) => {
+      const x = live.get(t.key); if (!x || x.tagName !== t.tag) return;
+      if (x.type === "checkbox" || x.type === "radio") x.checked = t.checked;
+      else if (t.picked) [...x.options].forEach((o) => { o.selected = t.picked.includes(o.value); });
+      else x.value = t.value;
+      moved.set(t.el, x);
+      x.dispatchEvent(new Event("input", { bubbles: true }));  // never `change`: a team's row saves on its change
+    });
+    if (focus) {
+      const x = live.get(focus.key);
+      if (x) {
+        x.focus({ preventScroll: true });
+        try { if (focus.from !== null && focus.from !== undefined) x.setSelectionRange(focus.from, focus.to); } catch (e) { /* not a text field */ }
+        // a value kept here and never committed: its `change` was hushed with the old field, so leaving fires it
+        if (drawTexty(x) && (moved.get(focus.el) === x || x === focus.el)) {
+          let fired = false;
+          const saw = () => { fired = true; };
+          x.addEventListener("change", saw);
+          x.addEventListener("blur", () => setTimeout(() => {
+            x.removeEventListener("change", saw);
+            if (!fired && x.isConnected && x.value !== x.defaultValue) x.dispatchEvent(new Event("change", { bubbles: true }));
+          }), { once: true });
+        }
+      }
+    }
+    // what the page keeps outside its fields, put back on the region drawn: each *i* panel as this browser left it
+    // (the server draws it closed), and the fade of a rail of chips
+    if (AO.applyHelpMarks) AO.applyHelpMarks(neu);
+    $$(".setrail, .setchips", neu).forEach((r) => AO.railFade(r));
+    window.scrollTo(0, y);
+    return neu;
+  };
+
   // The Tools page (design §4.2b *The page*, §4.5 screen 14, TD-1973): **Check again** reads this host's tools again
   // and draws the page afresh; **Install** opens the tool's install shell (TD-1972) and goes to its Focus, where the
   // install line waits typed for the person's Enter. A refusal is the host agent's words, in place.
@@ -6855,6 +7024,8 @@
   // a page's own `post` is timed as a press named by its path (`/api/tools/check` → `tools_check`), its answer the
   // frame after the caller draws what it returned (§4.5 *Responsiveness*, TD-3191)
   AO.pressOfPath = (path) => String(path).replace(/^\/api\//, "").replace(/[^a-z0-9]+/gi, "_");
+  // what a save says where the page could not be read again to show it (§4.5 *Responsiveness*, rule 3)
+  const AGAIN = "Saved, but the page could not be read again to show it: reload to see it.";
   AO.cures = function (box, { say, add }) {
     // untimed where the page's clock is not loaded (a test that runs this part alone)
     const timed = AO.timePress ? (path, run) => AO.timePress(AO.pressOfPath(path), run) : (path, run) => run({ fetch: (u, i) => fetch(u, i) });
@@ -6877,7 +7048,8 @@
         }
         if (what === "pin") await post("/api/tools/login/settings", { login, version: b.dataset.cureVersion || null, changes: { pin: "" }, ...at });
         else await post("/api/tools/check", at);
-        location.reload();
+        // a cure writes no field the page draws: every field there keeps what is typed (§4.5 *Responsiveness*, rule 3)
+        if (!(await AO.drawAgain(box, null))) { say(AGAIN); b.disabled = false; }
       } catch (e) { say(e.message); b.disabled = false; }
     });
   };
@@ -6886,8 +7058,11 @@
     // a press in a node's part sends its `host` and is answered there (§4.2b *A node's logins*, TD-2768)
     const part = (el) => (el && el.closest("[data-node]")) || null;
     const at = (el) => (part(el) ? { host: part(el).dataset.node } : {});
+    // said on the page as it stands: a refusal that lands after another save's swap is never written into the old one
     const say = (text, el) => {
-      const said = (part(el) && $(".toolssaid", part(el))) || $("#toolssaid", page);
+      const now = document.getElementById("toolspage") || page, p = part(AO.liveOf(el) || el);
+      const box = p && $$("[data-node]", now).find((n) => n.dataset.node === p.dataset.node);
+      const said = (box && $(".toolssaid", box)) || $("#toolssaid", now);
       said.textContent = text; said.hidden = false; said.classList.add("warn");
     };
     const post = (path, body) => AO.timePress(AO.pressOfPath(path), async (clock) => {
@@ -6908,7 +7083,8 @@
       const send = async () => {
         const v = maxAge.value.trim(); if (v === (maxAge.dataset.was || "")) return;
         maxAge.dataset.was = v;
-        try { await post("/api/settings/max_age", { max_age: v }); location.reload(); }
+        const since = performance.now();
+        try { await post("/api/settings/max_age", { max_age: v }); if (!(await AO.drawAgain(maxAge, maxAge, since))) { maxSaid.textContent = AGAIN; maxSaid.hidden = false; } }
         catch (e) { refused = true; maxSaid.textContent = e.message; maxSaid.classList.add("refused"); maxSaid.hidden = false; }
       };
       maxAge.addEventListener("focus", words);
@@ -6918,8 +7094,10 @@
     }
     $$("#toolscheck, .toolsnodecheck", page).forEach((check) => check.addEventListener("click", async () => {
       check.disabled = true; check.textContent = "Checking…";
-      try { await post("/api/tools/check", at(check)); location.reload(); }
-      catch (e) { say(e.message, check); check.disabled = false; check.textContent = "Check again"; }
+      // a check writes no field: a node's part keeps every form typed in it, as the home's does
+      try { await post("/api/tools/check", at(check)); if (await AO.drawAgain(check, null)) return; say(AGAIN, check); }
+      catch (e) { say(e.message, check); }
+      check.disabled = false; check.textContent = "Check again";
     }));
     $$(".toolinstall", page).forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
@@ -6967,7 +7145,9 @@
       try {
         const got = await post(path, { ...body, ...at(b) });
         if (what === "shell" && got && got.id) location.href = "/focus/" + encodeURIComponent(got.id);
-        else location.reload();
+        // a label, a note, an account or a forget is asked in a prompt, no field of the row: its Settings form keeps
+        // what is typed in it
+        else if (!(await AO.drawAgain(b, null))) { say(AGAIN, b); b.disabled = false; }
       } catch (e) { say(e.message, b); b.disabled = false; }
     };
     $$(".toollogin [data-tool-act], .toolacct [data-tool-act]", page).forEach((b) => b.addEventListener("click", () => {
@@ -6983,20 +7163,26 @@
           if (got.billing_error) alert(got.billing_error);  // the login was added and its shell opened: say, then go
           location.href = "/focus/" + encodeURIComponent(got.shell.id);
         }
-        else { if (got && got.shell_error) alert(got.shell_error); location.reload(); }
+        else {
+          if (got && got.shell_error) alert(got.shell_error);
+          if (!(await AO.drawAgain(b, b.closest("form")))) { say(AGAIN, b); b.disabled = false; }
+        }
       } catch (e) { say(e.message, b); b.disabled = false; }
     };
     // an account's keep-back field (§4.2b *The gauge*, TD-1975): `ao gate`'s forms written to the home's settings.yml
     // through the Settings card's own write, on Enter or on leaving the field; Remove clears a reserve on a window
     // the reading no longer reports
-    const keep = async (box, label, value, b) => {
+    const keep = async (box, label, value, b, typed) => {
       if (b) b.disabled = true;
-      try { await post("/api/settings/usage", { account: box.dataset.account, reserves: { [label]: value } }); location.reload(); }
-      catch (e) { say(e.message, box); if (b) b.disabled = false; }
+      const since = performance.now();
+      try {
+        await post("/api/settings/usage", { account: box.dataset.account, reserves: { [label]: value } });
+        if (!(await AO.drawAgain(box, b || typed, since))) { say(AGAIN, box); if (b) b.disabled = false; }
+      } catch (e) { say(e.message, box); if (b) b.disabled = false; }
     };
     $$(".toolgauges", page).forEach((box) => {
       $$("input.toolkeep", box).forEach((x) => {
-        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keep(box, x.name, x.value.trim(), null); } };
+        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keep(box, x.name, x.value.trim(), null, x); } };
         x.addEventListener("change", go);
         x.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
       });
@@ -11334,6 +11520,9 @@
       const row = chip && chip.parentElement;
       if (row && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2);
     };
+    // once a page: a page drawn again in place (`AO.drawAgain`) marks its own sections, not the ones it replaced
+    if (AO.sectionMark) { window.removeEventListener("scroll", AO.sectionMark); window.removeEventListener?.("resize", AO.sectionMark); }
+    AO.sectionMark = mark;
     window.addEventListener("scroll", mark, { passive: true });
     window.addEventListener?.("resize", mark);
     mark();
@@ -11365,10 +11554,15 @@
       return r.json();
     });
     // the refusal, or the *applies on the next tick*, in place on the card (§4.5a: refusals are the RPC's words in place)
+    // said on the card as the page stands: one another save's swap drew again is said in the region drawn
     const say = (form, text, bad) => {
-      const el = $(".setsaid", form); if (!el) return AO.toast(text, !bad);
+      const el = $(".setsaid", AO.liveOf(form) || form); if (!el) return AO.toast(text, !bad);
       el.textContent = text; el.classList.toggle("warn", !!bad);
     };
+    // a team row the home refused, and not edited since, keeps its words on its card however often the card is drawn
+    // again (another row's save drawn in place among them: §4.5 *Responsiveness*, rule 3)
+    const refusedSay = (f) => { const m = f && AO.teamSaid.get(f.dataset.team); if (m) say(f, m, true); return !!m; };
+    $$("form[data-autosave]", page).forEach(refusedSay);
     // **Brief me** (§4.5a Director card, §4.9b *Brief me*, TD-1938): starts the person's own session and opens its Focus
     $$(".setdirbrief", page).forEach((btn) => btn.addEventListener("click", () => AO.timePress("director_brief", async (clock) => {
       btn.disabled = true;
@@ -11495,6 +11689,12 @@
     // what was saved the drawn values. A form's `reset()` is exactly *what was drawn*: the defaults.
     const state = (f) => JSON.stringify([...f.elements].filter((el) => el.name).map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value)));
     const settle = (f) => {
+      // **open in**'s template fields and **file link**'s wait, disabled with the switch off (§4.5a *Settings page:
+      // You*, TD-536): drawn from the fields as they stand, so a value a page drawn again in place keeps (it fires
+      // `input`, never `change`) shows them too
+      if (f.elements.open_in && $("#settemplate")) $("#settemplate").classList.toggle("hidden", f.elements.open_in.value !== "template");
+      if (f.elements.open_in && $("#setfilelink")) $("#setfilelink").classList.toggle("hidden", f.elements.open_in.value === "none");
+      if (f.elements.folder_first && f.elements.wait) f.elements.wait.disabled = !f.elements.folder_first.checked;
       const dirty = state(f) !== f.dataset.drawn, save = $(".setsave", f), cancel = $(".setcancel", f);
       // a card holding a change gets the amber edge and *n changes not saved* (§4.5 screen 16 *Settings*)
       f.classList.toggle("setunsaved", dirty);
@@ -11523,8 +11723,11 @@
       const dirMerge = f.elements.director_merge, dirPaths = $(".setdirpaths", f); if (dirMerge && dirPaths) dirPaths.hidden = !dirMerge.checked || !(dirWork && dirWork.checked);
       const dirReview = f.elements.director_review, dirDigest = $(".setdirdigest", f); if (dirReview && dirDigest) dirDigest.hidden = dirReview.value !== "digest";
     };
-    const drawn = (f) => {
+    // `only`, where given, the fields a save wrote: the rest keep their drawn values, so a page drawn again in place
+    // keeps what is typed in them (a team row the home refused, `AO.drawAgain`)
+    const drawn = (f, only) => {
       for (const el of f.elements) {
+        if (only && !only.includes(el)) continue;
         if (el.type === "checkbox" || el.type === "radio") el.defaultChecked = el.checked;
         else if (el.tagName === "SELECT") for (const o of el.options) o.defaultSelected = o.selected;
         else if ("defaultValue" in el) el.defaultValue = el.value;
@@ -11560,24 +11763,28 @@
           [f.elements.balance_prs, f.elements.balance_oldest, f.elements.balance_review].forEach((x) => { x.disabled = !on; });
         });
         $$(".setdayswords", f).forEach((w) => { const d = (f.elements.board_days.value || "").trim() || "7"; w.textContent = d === "7" ? "due this week" : `due within ${d} days`; });
-        if (f.elements.open_in && $("#settemplate")) $("#settemplate").classList.toggle("hidden", f.elements.open_in.value !== "template");
-        if (f.elements.open_in && $("#setfilelink")) $("#setfilelink").classList.toggle("hidden", f.elements.open_in.value === "none");
-        if (f.elements.folder_first) f.elements.wait.disabled = !f.elements.folder_first.checked;
         if (f.id === "setweights") wrows.innerHTML = wrows.dataset.drawn;
         settle(f);
       });
     });
     page.addEventListener("submit", async (e) => {
-      const f = e.target.closest("form.setcard"); if (!f || !forms[f.dataset.section]) return;
+      let f = e.target.closest("form.setcard"); if (!f || !forms[f.dataset.section]) return;
       e.preventDefault();
+      const since = performance.now();
       const [section, body] = forms[f.dataset.section](f);
+      // a team row's value the home refused is left out of the next save until it is edited, so it does not ride
+      // along on another row's and have that refused too (§4.5 *Responsiveness*, rule 3)
+      const auto = section === "teams" && f.hasAttribute("data-autosave"), held = auto ? AO.teamRefused.get(f.dataset.team) || {} : {};
+      Object.keys(held).forEach((k) => { if (k in body && JSON.stringify(body[k]) === held[k]) delete body[k]; else if (!(k in body)) delete held[k]; });
+      const trigger = auto ? f.dataset.trigger || (f.contains(document.activeElement) && document.activeElement.name) || "" : "";
+      if (auto) delete f.dataset.trigger;
       try {
         const got = await post(section, body);
-        // the weights the home now reads, drawn again: a row put back at its default, the defaults marked
-        // — unless another card holds edits not yet saved, which a reload would throw away
-        if (section === "spend" && !$$("form.setcard", page).some((o) => o !== f && o.dataset.drawn !== state(o))) { location.reload(); return; }
-        drawn(f);
-        say(f, page.dataset.setAt ? `saved at ${page.dataset.setAt} · applies on the next tick` : "saved · applies on the next tick");
+        f = AO.liveOf(f) || f;  // another save's swap drew the card again while this one was out
+        Object.keys(body).forEach((k) => { delete held[k]; });
+        drawn(f, section === "teams" ? wrote(f, body) : null);
+        const text = page.dataset.setAt ? `saved at ${page.dataset.setAt} · applies on the next tick` : "saved · applies on the next tick";
+        say(f, text);
         // **flow** writes and nothing more (§4.5a, TD-356): the toast says whether Apply is needed
         const ap = (got && got.pick) || null;
         if (ap) AO.flowSet(body.team, ap);
@@ -11590,19 +11797,41 @@
           if (f.elements.on_work && body.on_work) f.elements.on_work.dataset.was = body.on_work;
           if ("balance" in body) $(".setbalance", f).dataset.was = JSON.stringify(body.balance);
           if ("schedule" in body) $(".setschedule", f).dataset.was = JSON.stringify(body.schedule);
-          setTimeout(() => { if ("until" in body || !f.contains(document.activeElement) || document.activeElement.type === "checkbox") location.reload(); }, 600);
-        } else if (section === "teams") setTimeout(() => location.reload(), ap ? 4000 : 600);
+        }
+        // what the home now reads, drawn in place (§4.5 *Responsiveness*, rule 3, TD-3196): the weights with a row put
+        // back at its default and the defaults marked; a team's card with its stop time in this host's clock and its
+        // flow's state. Another card's edits, the scroll and the focus are kept, and the toasts stand
+        // what it wrote is the weights card whole, or a team card's rows the body names; every other field keeps
+        // what was typed in it, and so does one typed in since the save went out
+        if (section === "spend") redrawn(f, text, f, since);
+        else if (section === "teams") redrawn(f, text, wrote(f, body), since);
       } catch (err) {
-        // a refused row must not ride along on the next save: redraw what is saved, with the refusal in place
-        if (f.hasAttribute("data-autosave")) { try { sessionStorage.setItem("ao.teamsaid", err.message); location.reload(); return; } catch (e) {} }
+        // said at the card, which keeps what was typed (§4.5 *Responsiveness*, rule 3)
+        if (auto) {
+          const mine = Object.keys(body).filter((k) => k !== "team" && k === rowKey(trigger));
+          (mine.length ? mine : Object.keys(body).filter((k) => k !== "team")).forEach((k) => { held[k] = JSON.stringify(body[k]); });
+        }
+        if (auto) AO.teamSaid.set(f.dataset.team, err.message);
         say(f, err.message, true);
+      } finally {
+        if (auto) {
+          if (Object.keys(held).length) AO.teamRefused.set(f.dataset.team, held);
+          else { AO.teamRefused.delete(f.dataset.team); AO.teamSaid.delete(f.dataset.team); }
+        }
       }
     });
+    // a team card's field and the key of the body it is sent as (the `teams` form above)
+    const rowKey = (name) => (/^balance_/.test(name) ? "balance" : /^schedule_/.test(name) ? "schedule" : name === "stops" ? "until" : name);
+    const wrote = (f, body) => [...f.elements].filter((el) => el.name && rowKey(el.name) in body && rowKey(el.name) !== "team");
+    // the card drawn again from the page's own read, its words said there; where the read failed, said on the card
+    const redrawn = async (f, text, done, since) => {
+      const at = await AO.drawAgain(f, done, since);
+      const nf = at && f.id ? $(`#${CSS.escape(f.id)}`, at) : null;
+      if (nf) { if (!refusedSay(nf)) say(nf, text); } else if (!at) say(f, `${text} · reload to see it drawn`);
+    };
     // the team page saves each row as it is changed (§4.5a *Team page: When it runs*, TD-2059)
-    $$("form[data-autosave]", page).forEach((f) => {
-      try { const m = sessionStorage.getItem("ao.teamsaid"); if (m) { sessionStorage.removeItem("ao.teamsaid"); say(f, m, true); } } catch (e) {}
-    });
     $$("form[data-autosave]", page).forEach((f) => f.addEventListener("change", (e) => {
+      f.dataset.trigger = e.target.name || "";
       if (e.target.name === "stops") {
         f.elements.until.hidden = e.target.value !== "at";
         if (e.target.value === "at") { if (e.target.dataset.was !== "at") f.elements.until.focus(); return; }
@@ -11612,7 +11841,8 @@
     page.addEventListener("click", async (e) => {
       const clear = e.target.closest("[data-clear='until']"); if (!clear) return;
       const f = clear.closest("form.setcard");
-      try { await post("teams", { team: f.dataset.team, until: null }); location.reload(); } catch (err) { say(f, err.message, true); }
+      const since = performance.now();
+      try { await post("teams", { team: f.dataset.team, until: null }); redrawn(f, "stop time cleared", wrote(f, { until: null }), since); } catch (err) { say(f, err.message, true); }
     });
     // the Repos table's switches (§4.5 screen 16 *Repos is one table*): each saves on its own press, the cell's words
     // under its switch saying what the press changed
@@ -11620,6 +11850,7 @@
       const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, auto: box.checked });
+        box.defaultChecked = box.checked;  // saved: a page drawn again in place, or Cancel, keeps it as pressed
         box.parentElement.querySelector(".setword").textContent = box.checked ? "on" : "off: by hand";
         AO.toast(`${card.dataset.repo}: promote ${box.checked ? "auto" : "by hand"} · applies on the next tick`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
@@ -11629,6 +11860,7 @@
       const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, pull: box.checked });
+        box.defaultChecked = box.checked;  // saved: a page drawn again in place, or Cancel, keeps it as pressed
         box.parentElement.querySelector(".setword").textContent = box.checked ? "on · read on the next pass" : "off: the checkout is left to you";
         AO.toast(`${card.dataset.repo}: pull ${box.checked ? "on" : "off"} · applies on the next pass`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
@@ -11638,6 +11870,7 @@
       const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, sync: box.checked });
+        box.defaultChecked = box.checked;  // saved: a page drawn again in place, or Cancel, keeps it as pressed
         const read = box.parentElement.querySelector(".setsyncread");  // drawn on every row, hidden when empty
         if (read) { read.textContent = box.checked ? "" : "off"; read.hidden = box.checked; }
         AO.toast(`${card.dataset.repo}: sync ${box.checked ? "on" : "off"} · applies on the next pass`, true);
@@ -11672,14 +11905,6 @@
     // **Push** (§4.5a **You**: **Push**, §4.10 *Told on the home-screen app too*; TD-1305)
     const pf = $("form#setpush", page);
     if (pf) AO.pushCard(pf, post, () => $$("form.setcard", page).some((o) => o.dataset.drawn !== state(o)), settle);
-    const openin = $("#setopenin");
-    if (openin) openin.addEventListener("change", () => {
-      $("#settemplate").classList.toggle("hidden", openin.value !== "template");
-      const fl = $("#setfilelink"); if (fl) fl.classList.toggle("hidden", openin.value === "none");
-    });
-    // **file link**'s wait is disabled with the switch off (§4.5a *Settings page: You, file link*, TD-536)
-    const first = $("#setyou") && $("#setyou").elements.folder_first;
-    if (first) first.addEventListener("change", () => { $("#setyou").elements.wait.disabled = !first.checked; });
     // *this browser* (§4.5a): what it holds, each set by its own control; Reset clears every `ao.*` key
     $$("#setbrowser [data-key]", page).forEach((dd) => {
       const v = store.get(dd.dataset.key, null);
@@ -11688,7 +11913,7 @@
     $("#setreset")?.addEventListener("click", () => {
       if (!confirm("Reset this browser? Every ao.* key this browser keeps — the theme, the folds, the filters, the pop-out windows — is cleared, and the page reloads. Nothing anywhere else changes.")) return;
       try { Object.keys(localStorage).filter((k) => k.startsWith("ao.")).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
-      location.reload();
+      location.reload();  // not a save: this browser's own keys, the theme among them, cleared and the page drawn under none
     });
   };
   // **Push**'s browser half (§4.10 *On and off, per device*, *Where it works*; TD-1305). Every case the switch
@@ -11732,13 +11957,14 @@
       if (b.href) { const a = document.createElement("a"); a.href = b.href; a.textContent = b.href; why.append(a); }
     };
     const current = async () => { const reg = await navigator.serviceWorker.getRegistration("/"); return reg ? reg.pushManager.getSubscription() : null; };
-    // a press that lands: the page drawn again, unless another card holds edits a reload would throw away
-    // the result in words outlives the reload: kept for the page drawn next, and said there (§4.5a **Make key**)
-    const landed = (text) => {
-      if (!anyDirty()) { try { sessionStorage.setItem("ao.pushsaid", text); } catch (e) { /* said only until the reload */ } location.reload(); return; }
+    // a press that lands: the card drawn again in place, its devices as the home now lists them, and its result in
+    // words said there (§4.5a **Make key**; §4.5 *Responsiveness*, rule 3); where the page could not be read, said here
+    const landed = async (text) => {
+      const at = await AO.drawAgain(f, f);
+      const nf = at && $("form#setpush", at), now = nf && $(".setpushsaid", nf);
+      if (now) { now.textContent = text; now.classList.remove("warn"); return; }
       say(`${text} · reload to see the devices`); draw();
     };
-    try { const was = sessionStorage.getItem("ao.pushsaid"); if (was) { sessionStorage.removeItem("ao.pushsaid"); say(was); } } catch (e) { /* no storage: nothing kept */ }
     const draw = async () => {
       const b = AO.push.browserBlock(window, f.dataset.https);
       if (b) { me.disabled = true; me.checked = false; tell(b); test.hidden = true; return; }

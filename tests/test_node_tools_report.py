@@ -464,7 +464,7 @@ def _page(monkeypatch, nodes: dict, path="/tools", home_read=None, replies=None)
 def _part(text, name):
     start = text.index(f'data-node="{name}"')
     end = text.find("data-node=", start + 10)
-    return text[start : end if end > 0 else text.index("AO.tools()")]
+    return text[start : end if end > 0 else text.index("AO.onDraw(AO.tools)")]
 
 
 UP, DOWN = {"up": True, "since": "2026-12-04T00:00:00Z", "why": "linked"}, {
