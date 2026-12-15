@@ -2,17 +2,17 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3253",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-15T00:31:37Z",
+ "entered_at": "2026-12-15T00:35:06Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9ba3cc70a483589d061380eb8b9141c1f47394c7",
+   "head": "00e7aad0ade76602f824620a55755fa26bd5b7ad",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T00:31:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 00e7aad0ade76602f824620a55755fa26bd5b7ad. The second read's seven findings are answered. It merges cleanly with main. Checked against main and TD-3217's head (#6061, 7fc19900); no code was run. 4 findings, 1 blocking. BLOCKING 1. The Inbox rows' own buttons are not waited for, so a press is drawn back. The new press wait and hold cover /api/sessions/, /api/teams/ and /new. State rows and home rows post to /api/person/<action>: attention_snooze (Snooze on every state row, the restart row's Dismiss, the promote row's snooze), identity_ack, identity_log, suspend, clear_work, clear_mark, killed_dismiss, work_start and others. TD-3217 (#6061), which TD-3262 is built on, removes PRESS_PATHS, so these now wait only when the answer carries moved counts. Many move none. rpc_attention_snooze saves only the attention store and pushes nothing. rpc_identity_ack on the host's own list saves only the identity store. rpc_inbox_dismiss of a trail row (t- id) saves only the attention store, not the person inbox, so rev stays. With the rows kept, app.js calls refreshInboxPage right after the answer and gets the snoozed or dismissed row back. Nothing asks a build for the first two, so it stays until some other input or the minute's build. Today every load derives it fresh. The design says the person inbox's answers carry counts (and names the path /api/sessions/person/), and its route-listing test would pass /api/person/{action} as 'answered with counts' while these actions return none. Say how these presses are waited for and held out (for example pressed() and a hold, or a count the home moves for the attention, identity and trail writes). Test per action, not per route, and add a state-row Snooze and a trail Dismiss to TD-3262's Done when. NOT BLOCKING 2. The hold is by path, and some writes there take no row away. POST /api/sessions/{sid}/paths is a read (a path-link hover on Focus), and attach, mode and controllers are others. Built as TD-3262 steps 7 and 8 say, each asks a build and hides that session's state rows, a pending permission among them, from every Inbox read and count until the build lands. The rows' Inbox part is then unchanged, so inbox_rev does not move and only the 20 s poll or the minute puts the row and the number back. Name the actions that hold (allow, deny, kill, close, restart, resume and the rest that answer a row), not the prefix. 3. 'A build that fails with AgentUnavailable marks the reading down' does not match the code. A build's RPCs go through Readings.call, which is agent_call, and that turns AgentUnavailable into HTTPException(503). Built as written, the except never matches, the 503 falls under 'any other exception', and a test that injects AgentUnavailable still passes. A lost subscription still marks it down. Name the 503 (or have the build raise AgentUnavailable) and test through the real call. 4. TD-3263's Why says 'the whoami, three small RPCs'. \u00a74.5 item 3 and item 2 say four (list, usage, gate, host), and also the rail.",
+   "by": "ao-shiftlead-first-read-td-3253",
+   "to": "design",
+   "head": "00e7aad0ade76602f824620a55755fa26bd5b7ad",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T00:32:02Z",
+    "ended": "2026-12-15T00:35:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2824321,
+      "cache_write": 165715,
+      "input": 44,
+      "output": 15598,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3838
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 78,
+      "output": 43210,
+      "cache_read": 5250120,
+      "cache_write": 378637,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9968
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-15T00:35:06Z"
   }
  ],
  "intent": null,
