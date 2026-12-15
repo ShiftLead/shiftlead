@@ -1282,24 +1282,80 @@ def profile_cards(profiles: Mapping[str, profiles_mod.Profile], default: str) ->
     return out
 
 
-def org_cards(defs: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """**Org** (§4.5 screen 8): each team the org defines, read-only — its repo, its manager,
-    its techlead seat, its members by role and count, the host it lands on."""
-    out = []
-    for name, d in defs.items():
-        members: dict[str, int] = {}
-        for m in d.members:
-            members[m.role] = members.get(m.role, 0) + (m.count or 1)
+def _set_text(key: str, v: Any) -> list[tuple[str, str]]:
+    """A role overlay's value as rows of *key, text* (§4.5 screen 8 *Org*): a mapping by its dotted keys
+    (`context.bound 300k`), a token bound as a reading says it, a prompt by its label, a list joined."""
+    if isinstance(v, Mapping):
+        return [row for k, x in v.items() for row in _set_text(f"{key}.{k}", x)]
+    if key == "context.bound" and isinstance(v, int):
+        return [(key, tokens_short(v))]
+    if isinstance(v, list | tuple):
+        return [(key, ", ".join(str(x.get("label") or x) if isinstance(x, Mapping) else str(x) for x in v) or "none")]
+    return [(key, "none" if v is None or v == "" else str(v))]
+
+
+def org_cards(org: Any, *, cut_over: bool = False) -> list[dict[str, Any]]:
+    """**Org** (§4.5 screen 8, screen 16 *What moves*; TD-3215): every top-level key `org.load` reads, read-only,
+    so no value of `org.yml` is drawn nowhere — a card per project, headed by its `title:` with its name beside it
+    where it has one, a row per repo with its checkouts as *host: path*; one for the `roles:` overlay, a row per role
+    with what it sets (*nothing set* for `{}`); one for `place:`, a row per team with its host; the director's, a row
+    per key it sets (*on the defaults* for `director: {}`); and, before the cut-over, a card per team as before. A key
+    the file does not set draws no row, and a card for a key it does not hold is not drawn."""
+    out: list[dict[str, Any]] = []
+    for name, p in (getattr(org, "projects", None) or {}).items():
         rows = [
-            _row("repo", d.repo),
-            _row("manager", f"{d.manager.name} · {d.manager.role}"),
-            _row("techlead", d.techlead.name if d.techlead else None, is_default=d.techlead is None),
-            _row("members", " · ".join(f"{k} ×{n}" for k, n in members.items()) or "none"),
-            _row("host", d.host or "where the start runs", is_default=not d.host),
+            _row(repo, "; ".join(f"{h}: {path}" for h, path in by_host.items()) or "no checkout named")
+            for repo, by_host in p.repos.items()
         ]
-        if d.seats:
-            rows.append(_row("seats", [f"{s.name} ({s.trigger})" for s in d.seats]))
-        out.append({"name": name, "source": str(d.source or ""), "rows": rows})
+        out.append(
+            {
+                "name": p.title or name,
+                "tag": f"project {name}" if p.title else "project",
+                "rows": rows,
+                "empty": "",
+                "mono": not p.title,
+            }
+        )
+    roles = getattr(org, "roles", None) or {}
+    if roles:
+        rows = []
+        for role, block in roles.items():
+            got = [f"{k} {t}" for key, v in block.items() for k, t in _set_text(key, v)]
+            rows.append(_row(role, " · ".join(got) or "nothing set"))
+        out.append({"name": "roles", "tag": "the org's overlay on every role", "rows": rows, "empty": "", "mono": True})
+    if place := getattr(org, "place", None) or {}:
+        rows = [_row(team, host) for team, host in place.items()]
+        out.append({"name": "place", "tag": "where a repo's team lands", "rows": rows, "empty": "", "mono": True})
+    if (d := getattr(org, "director", None)) is not None:
+        rows = []
+        if d.model:
+            rows.append(_row("model", d.model))
+        if d.logins:
+            rows.append(_row("logins", " → ".join(d.logins)))
+        if d.profile:
+            rows.append(_row("profile", d.profile))
+        if d.brief:
+            rows.append(_row("brief", d.brief))
+        out.append(
+            {"name": "director", "tag": "the org's seat", "rows": rows, "empty": "on the defaults", "mono": True}
+        )
+    if not cut_over:
+        for name, d in (getattr(org, "teams", None) or {}).items():
+            members: dict[str, int] = {}
+            for m in d.members:
+                members[m.role] = members.get(m.role, 0) + (m.count or 1)
+            rows = [
+                _row("repo", d.repo),
+                _row("manager", f"{d.manager.name} · {d.manager.role}"),
+                _row("techlead", d.techlead.name if d.techlead else None, is_default=d.techlead is None),
+                _row("members", " · ".join(f"{k} ×{n}" for k, n in members.items()) or "none"),
+                _row("host", d.host or "where the start runs", is_default=not d.host),
+            ]
+            if d.seats:
+                rows.append(_row("seats", [f"{s.name} ({s.trigger})" for s in d.seats]))
+            out.append(
+                {"name": name, "tag": "team", "source": str(d.source or ""), "rows": rows, "empty": "", "mono": True}
+            )
     return out
 
 
