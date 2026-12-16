@@ -2,22 +2,29 @@
  "id": "TD-2958",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2958",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2958",
  "pr": 6108,
- "entered_at": "2026-12-16T03:33:33Z",
+ "entered_at": "2026-12-16T03:35:09Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "13e4a1570b4c8525ae11575be159549f2f4e1037",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T03:33:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 13e4a1570. The three passages of design 4.4a name the five SAME_SESSION fields and match apply_node, apply_home and _take_records; the new test fails without the change. Two non-blocking findings: (1) docs/design/4.4a-home-and-nodes.md:183-184 lists `created` among the identity fields 'set on the session's own host after it exists', but created is set when the record is made; apply_node does take it from the report, only the 'after it exists' reason does not fit it. (2) docs/ledger/archive/TD-2958.md dates Resolved and its Log line 2026-12-16 (UTC); the commits are 2026-12-15 20:25 local, and this repo dates locally.",
+   "by": "ao-shiftlead-review-td-2958",
+   "to": "protected-read",
+   "head": "13e4a1570b4c8525ae11575be159549f2f4e1037",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2958",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T03:34:37Z",
+    "ended": "2026-12-16T03:35:09Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T03:35:09Z"
   }
  ],
  "intent": null,
