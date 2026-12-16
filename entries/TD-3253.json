@@ -2,19 +2,20 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3253",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T22:30:19Z",
+ "entered_at": "2026-12-16T22:33:18Z",
  "counts": {
   "design:work-pushed": 9,
   "first-read:ship": 3,
   "second-read:changes-wanted": 2,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "second-read:ship": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "628c148a274a229e0ca621699e3e4c57e0a86c23",
+   "head": "e4cbeb2cf4bcf4bfd1c8d498504311894e8f4aa9",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1081,6 +1082,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T22:30:19Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e4cbeb2c, against the code on main. Ready. No code was run. 3 new findings, none blocking. The first read's four at this head are unfixed; I checked each against the code and text and they stand, so the builder of TD-3262 should take all seven. 1. The Inbox page and the message page open no `/events` stream today. `connectEvents` is called only by the Sessions page, a card's page, the Queue, the Repo page and Focus; `AO.inbox` and `AO.inboxEntry` never call it, and both live on the 20 s tick. \u00a74.5 *Live state* says the Inbox takes the light stream, and *The Inbox's own time* rests on it: the Inbox re-reads on `inbox_rev`, and the message page reloads \"on the next `rows` event whose `inbox` moved\". TD-3262 steps 6 and 9 do not say that either stream has to be opened, and no Done-when has an open Inbox page re-read on the event, so a build could leave it on its 20 s poll and pass. Say in TD-3262 that both pages open the light stream, and test that an open Inbox re-reads on a moved `inbox`. 2. `CLOCK_KEYS` as defined takes a row's `text` and `find` out of the comparison. They are fields rendered from the build's `now`: an idle row's text is \"idle 40m with TD-070 open\" (`idle_open_mark`), a red PR's \"red 3h \u00b7 <failing checks>\" (`red_pr_rows`), and `find` repeats the text. The test that two builds a minute apart move neither revision forces them out. If they are left out by field name for every row, a question whose text changes while its session stays needs-you moves neither `rev` nor `inbox_rev` (a question row's `call` is empty), so the pages show the old question until their 20 s tick. Leave the clock words out per row kind, or compare the text without its age, and test a question whose text alone changes. 3. The message page's second reload can miss its event. A page takes the first `rows` message on its stream (`join`) as its baseline, as the Queue and the card do. If the build lands after the server drew `data-rows-after=\"0\"` but before the stream joins, that first message already carries the new `inbox`, nothing moves after it, and Pause stays offered. Have the page carry the `inbox_rev` it was drawn from and compare the first message with that.",
+   "by": "ao-shiftlead-second-read-td-3253",
+   "to": "fact-check",
+   "head": "e4cbeb2cf4bcf4bfd1c8d498504311894e8f4aa9",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T22:30:51Z",
+    "ended": "2026-12-16T22:33:18Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1497706,
+      "cache_write": 190538,
+      "input": 24,
+      "output": 10389,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.7048
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 46,
+      "output": 19895,
+      "cache_read": 2877458,
+      "cache_write": 374170,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.198
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T22:33:18Z"
   }
  ],
  "intent": null,
