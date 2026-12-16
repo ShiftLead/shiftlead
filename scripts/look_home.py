@@ -94,10 +94,11 @@ BOARD = "\n".join(
         # an end of rounds: two answers and a form, drawn **Go**, **One more round** and **Hold…** (TD-1699)
         _LINE.format(kind="decide", head="A fixture end of rounds.", rest="Go, or buy one more round? ", due="{today}")
         + " Answers: Go | One more round | Hold: <note>.",
-        # a stage's stop: each answer with what it leads to, drawn beside its button and in its title (TD-3269)
-        _LINE.format(kind="decide", head="A fixture stage stop.", rest="Carry on, or back to Build? ", due="{today}")
+        # a stage's stop, its real two answers: each with what it leads to, drawn beside its button and in its title,
+        # the form's ahead of its fill-it-in words (TD-3269)
+        _LINE.format(kind="decide", head="A fixture stage stop.", rest="Carry on, or something else? ", due="{today}")
         + " Answers: Carry on (default) — a session makes the move that was stopped, and its limit on repeats starts"
-        " over | Back to Build — a session takes it back to this stage.",
+        " over | Something else: <what> — a session takes your words back to the stage that asked.",
         # a decided line: a work order `board:<key>` in the repo reading's lanes (§4.4 *Board write-back*, TD-384)
         _LINE.format(kind="decide", head="A fixture decided line.", rest="Keep it or drop it? ", due="{today}")
         + " Answers: keep | drop. Decided: keep ({today}).",
@@ -107,7 +108,8 @@ BOARD = "\n".join(
         # a question naming no entry, so the Inbox's own board row draws it: each answer's consequence beside it and
         # in its title (TD-3269)
         "- [ ] decide {today} (n/a) — **A fixture choice with what each leads to.** Which way? Context: none."
-        " Due: {today}. Answers: Merge it (default) — a session merges it today | Hold it — it waits a week.",
+        " Due: {today}. Answers: Back to Build — a session takes it back to this stage | Something else: <what> — a"
+        " session takes your words back to the stage that asked.",
         "",
     ]
 )
