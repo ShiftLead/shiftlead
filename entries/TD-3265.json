@@ -2,22 +2,29 @@
  "id": "TD-3265",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3265",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3265",
  "pr": 6104,
- "entered_at": "2026-12-16T02:12:59Z",
+ "entered_at": "2026-12-16T02:15:02Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f7ef53b9d1c0fe5d236cfb6b830c715b748c978e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T02:12:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at f7ef53b9. Design, CSS, test and fixture agree; the four screenshots match the UI check. Two findings, neither blocking: 1. The fixed 420 px threshold does not cover a longer stage chip. I measured app.css at this head in headless Chromium with a 14-character chip (PROTECTED READ, a stage of design-wise), a 14-character holder, a 7-character reference and a '#6083 merged' PR column: the facet draws one line at 421 px content with the title 4.5 px wide, and 9.6 px at 426 px. That is the entry's fault again, in windows a little over 1350 px, which page_widths does not sample (390, 820, 844, 1440 and the narrow ends). The Done when's own rows (designer chip) keep 49 px there. A follow-up would raise the threshold or derive it from the track widths. 2. docs/ledger/archive/TD-3265.md says Resolved 2026-12-16 (and its Log line), but the commit and the local clock are 2026-12-15, as the history file and screenshot names say: the helper appears to have dated it in UTC.",
+   "by": "ao-shiftlead-review-td-3265",
+   "to": "protected-read",
+   "head": "f7ef53b9d1c0fe5d236cfb6b830c715b748c978e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3265",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T02:13:51Z",
+    "ended": "2026-12-16T02:15:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 407069,
+      "cache_write": 83959,
+      "input": 12,
+      "output": 4853,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4658
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T02:15:02Z"
   }
  ],
  "intent": null,
