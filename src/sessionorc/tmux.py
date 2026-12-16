@@ -63,6 +63,12 @@ class DuplicateSession(TmuxError):
     pass
 
 
+# What a tmux client prints when it finds no server, or loses the one it reached mid-command: under load a server
+# that ends between `_ensure_server` and a `-N` create is worded *server exited unexpectedly* or *lost server* as
+# often as *no server running* (TD-3072). Each means the same: no server answers, and the create made nothing.
+SERVER_GONE = ("no server running", "error connecting", "server exited unexpectedly", "lost server")
+
+
 class ServerRefused(TmuxError):
     """No server is started outside the installed home's tmux unit, and none outside it is used (design §4.1,
     TD-2514): the message says which, and what starts the unit."""
@@ -218,7 +224,7 @@ class Tmux:
             err = cp.stderr.strip() or cp.stdout.strip()
             if "duplicate session" in err:
                 raise DuplicateSession(err)
-            if no_start and ("no server running" in err or "error connecting" in err):
+            if no_start and any(w in err for w in SERVER_GONE):
                 raise ServerRefused(f"tmux new-session {name}: {err}")  # nothing made: no server, and none started
             self._kill_made(cp.stdout)
             raise TmuxError(f"tmux new-session {name}: {err}")
