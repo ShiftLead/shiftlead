@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "review",
- "holder": "ao-shiftlead-review-td-3199",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
  "entered_at": "2026-12-16T04:22:31Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "build",
+  "count": "review:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "04e521da6fe151aa7db1b18caa16677f38f934ac",
+   "head": "38a599f755a45203cdd7c5044749611d1e06ad1a",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,79 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T04:22:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #6100 at 38a599f75. One finding, blocking. 1. [blocking] AO.opEndsLines never matches a ledger row, so a failed line on a ledger row does not end at its target's next operation. It matches `data-msg === target` or `data-msg.endsWith(\":\" + target)` (src/shiftlead/ui/static/app.js, AO.opEndsLines). That fits a board row (data-msg `board:<root>:board:<hex>`, target `board:<hex>`), but a ledger row's data-msg is `ledger:<name>:TD-190` (row_id, src/shiftlead/ui/inbox.py:3955) and its operation's target is `ledger:<name>#TD-190` (queue.qid; agent_inbox `_applying_mark`, ui/ops.py `ledger_target`), so neither comparison is ever true. Checked in Chromium with the head's own app.js and app.css, firing AO.opHeard({state: \"running\", target}) on each row. Board row: this tab's own failed-operation line and the home's held line both clear. Ledger row with target `ledger:shiftlead#TD-190`: \"Not decided: moved. Nothing was sent.\" stays drawn, and so does the held line \"\u2026 Pressed by you, on another page.\" So on ledger_decide and ledger_lift_reply, two of the four operation kinds, the two browsers still end apart: the defect this PR says it fixes. It also makes the design text the PR writes false for ledger rows (\u00a74.5 rule 2 \"that press's op event ending it on every page that draws it\"; \u00a74.5a *gone \u2014 refresh* \"until the item's next operation on any page\"). The tests do not see it, because tests/test_slow_home_browsers.py presses a board row and tests/test_gone_keeps_own_refusal_browser.py uses only `repo:board:<k>` rows with `board:<k>` targets. What must change: match a ledger target to its row (map `ledger:<name>#<id>` to `ledger:<name>:<id>`, or give the row its target as an attribute, as ops.py board_target/ledger_target already compute it; `also` targets too), and add a ledger row with a real qid target to the browser test, for both this tab's own line and the held one, failing without the fix. Nothing else found: the third review's point (a refusal inside the wait naming its operation) is closed by _press_call and X-AO-Op.",
+   "by": "ao-shiftlead-review-td-3199",
+   "to": "person",
+   "head": "38a599f755a45203cdd7c5044749611d1e06ad1a",
+   "blocked": {
+    "to": "build",
+    "count": "review:changes-wanted"
+   },
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T04:22:39Z",
+    "ended": "2026-12-16T04:24:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1322434,
+      "cache_write": 123677,
+      "input": 24,
+      "output": 7976,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.839
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 82,
+      "output": 29098,
+      "cache_read": 4274601,
+      "cache_write": 343943,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5218
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T04:24:40Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Review ended as changes wanted, what next?",
+  "context": "Review of #6100 at 38a599f75. One finding, blocking. 1. [blocking] AO.opEndsLines never matches a ledger row, so a failed line on a ledger row does not end at its target's next operation. It matches `data-msg === target` or `data-msg.endsWith(\":\" + target)` (src/shiftlead/ui/static/app.js, AO.opEndsLines). That fits a board row (data-msg `board:<root>:board:<hex>`, target `board:<hex>`), but a ledger row's data-msg is `ledger:<name>:TD-190` (row_id, src/shiftlead/ui/inbox.py:3955) and its operation's target is `ledger:<name>#TD-190` (queue.qid; agent_inbox `_applying_mark`, ui/ops.py `ledger_target`), so neither comparison is ever true. Checked in Chromium with the head's own app.js and app.css, firing AO.opHeard({state: \"running\", target}) on each row. Board row: this tab's own failed-operation line and the home's held line both clear. Ledger row with target `ledger:shiftlead#TD-190`: \"Not decided: moved. Nothing was sent.\" stays drawn, and so does the held line \"\u2026 Pressed by you, on another page.\" So on ledger_decide and ledger_lift_reply, two of the four operation kinds, the two browsers still end apart: the defect this PR says it fixes. It also makes the design text the PR writes false for ledger rows (\u00a74.5 rule 2 \"that press's op event ending it on every page that draws it\"; \u00a74.5a *gone \u2014 refresh* \"until the item's next operation on any page\"). The tests do not see it, because tests/test_slow_home_browsers.py presses a board row and tests/test_gone_keeps_own_refusal_browser.py uses only `repo:board:<k>` rows with `board:<k>` targets. What must change: match a ledger target to its row (map `ledger:<name>#<id>` to `ledger:<name>:<id>`, or give the row its target as an attribute, as ops.py board_target/ledger_target already compute it; `also` targets too), and add a ledger row with a real qid target to the browser test, for both this tab's own line and the held one, failing without the fix. Nothing else found: the third review's point (a refusal inside the wait naming its operation) is closed by _press_call and X-AO-Op.",
+  "answers": {
+   "Carry on \u2014 a session makes the move that was stopped, and its limit on repeats starts over": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-16T04:24:40Z",
+  "nonce": "cd5a290e60b1",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3199": {
