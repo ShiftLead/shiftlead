@@ -711,17 +711,36 @@ def covered(e: Mapping[str, Any], entries: Mapping[str, Mapping[str, Any]] | Non
     parts = [q for p in e.get("parts") or () for r in _refs(str(p)) if (q := own(r))]
     out = list(dict.fromkeys([*ctx, *parts]))
     if entries:
+        kids = held_members(entries)
         for ref in dict.fromkeys(ctx):
-            kids = [
-                q
-                for q, x in entries.items()
-                if isinstance(x, Mapping)
-                and (x.get("part_of") or x.get("part_of_raw"))
-                and parent_qid({**x, "repo": x.get("repo") or q.partition("#")[0]}) == ref
-                and ledger_mod.decided_by(dict(x), PERSON)
-            ]
-            out.extend(q for q in sorted(kids, key=_td_num) if q not in out)
+            out.extend(q for q in kids.get(ref, ()) if q not in out)
     return out
+
+
+# the last `entries` mapping `held_members` indexed, its size then and its index (TD-3347): one build hands every line
+# the same mapping, so each line reads the index rather than every entry; the mapping is held, so its id is not reused
+_HELD_MEMBERS: tuple[Mapping[str, Any], int, dict[str, tuple[str, ...]]] | None = None
+
+
+def held_members(entries: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[str, ...]]:
+    """`entries`' open members that carry `decision (<the person>)`, by the `<repo>#TD-n` of the entry each is directly
+    `Part of`, by number within each (TD-3347): what `covered` adds for a `Context:` ref. Indexed once a mapping — the
+    last one asked for is kept, while it is the same object of the same size — rather than every entry read again for
+    each line's each ref."""
+    global _HELD_MEMBERS
+    kept = _HELD_MEMBERS
+    if kept is not None and kept[0] is entries and kept[1] == len(entries):
+        return kept[2]
+    by: dict[str, list[str]] = {}
+    for q, x in entries.items():
+        if not isinstance(x, Mapping) or not (x.get("part_of") or x.get("part_of_raw")):
+            continue
+        ref = parent_qid({**x, "repo": x.get("repo") or q.partition("#")[0]})
+        if ref and ledger_mod.decided_by(dict(x), PERSON):
+            by.setdefault(ref, []).append(q)
+    index = {ref: tuple(sorted(qs, key=_td_num)) for ref, qs in by.items()}
+    _HELD_MEMBERS = (entries, len(entries), index)
+    return index
 
 
 def session_asks(e: Mapping[str, Any]) -> bool:
