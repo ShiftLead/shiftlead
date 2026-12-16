@@ -2,16 +2,17 @@
  "id": "TD-3217",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3217",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3217",
  "pr": 6061,
- "entered_at": "2026-12-16T20:22:19Z",
+ "entered_at": "2026-12-16T20:26:00Z",
  "counts": {
-  "build:work-pushed": 5
+  "build:work-pushed": 5,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "7fc19900166a1646c08c0849ec265e3ff383da3d",
+   "head": "3e3de7c09fa3feabd8f85069ab705b857c4e5df1",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:22:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3e3de7c. Ready: 1 finding, not blocking. The last round's three findings are dealt with: one request shares one deadline for its waits on the kept rows (middleware box, tested with the build held on /queue, /queue?part=1, /inbox and /api/person/inbox), the branch merges cleanly with main at ebf21b7 and \u00a74.5 keeps that the Inbox hears no rows event yet, and ao card's road and the counts derive before a first build. The nine touched test files pass in a clone at this head (212). The Repo page's lists and the per-repo ledger rows are filed as TD-3244 and TD-3245, as the design says. 1. Not blocking. Readings.kept() (src/shiftlead/ui/app.py:1915) sets the request's deadline at its first read, waited or not: box.setdefault runs before get() knows whether the rows are ready. \u00a74.4 and the code comment say its first wait sets the bound. A request whose first read is served at once and which spends over 2 s before a later read that is behind (an op event ended meanwhile) gets wait 0 and draws the older rows without waiting. Set the deadline only when a read has to wait, or say first read in \u00a74.4.",
+   "by": "ao-shiftlead-review-td-3217",
+   "to": "protected-read",
+   "head": "3e3de7c09fa3feabd8f85069ab705b857c4e5df1",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3217",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:23:06Z",
+    "ended": "2026-12-16T20:26:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 774496,
+      "cache_write": 97787,
+      "input": 20,
+      "output": 5191,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.598
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 156,
+      "output": 70011,
+      "cache_read": 10744386,
+      "cache_write": 645121,
+      "turns": 77,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.4298
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:26:00Z"
   }
  ],
  "intent": null,
