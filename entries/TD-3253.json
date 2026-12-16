@@ -2,23 +2,23 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3253",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T18:56:08Z",
+ "entered_at": "2026-12-16T19:38:22Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Carry on",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "9b6753a4af57f0e68172ebff6c7febc3cb478477",
@@ -619,6 +619,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-16T18:56:08Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3253",
+   "to": "first-read",
+   "head": "1ee649f9d39f6d09bf496a70933a9fc9aabe3d0f",
+   "run": {
+    "session": "ao-shiftlead-design-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.349 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T18:57:03Z",
+    "ended": "2026-12-16T19:38:22Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 4516079,
+      "cache_write": 105682,
+      "input": 96,
+      "output": 18389,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1168
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 486,
+      "output": 136524,
+      "cache_read": 25906853,
+      "cache_write": 827310,
+      "turns": 236,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.5323
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T19:38:22Z"
   }
  ],
  "intent": null,
