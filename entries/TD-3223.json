@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3223",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
  "entered_at": "2026-12-16T00:27:53Z",
@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -830,6 +835,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:27:53Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6063 at cb81e42a7: ship. 6 findings, none blocking; 1-4 are the second read's, each checked again and still open at this head, 5-6 are new. Checked and true in the code at that head: _row writes an archived row's anchor empty and onCard reads no data-qid; _tree draws an archived parent in place under an open part; inbox_entry_page writes back_url as /queue?<picks>#<message id>; AO.openEntry builds inboxorder from the drawn rows the picks pass; findHash reads part=1&win=month&find=<id>; the head's restore and the Queue's own history writes pass a null state; apply() drops data-qpend only once no window is loading; qRankFrom names neighbours from the latest data-upnext. cadence/precheck is green. 1. The find exception is stated too narrowly (screen 12 'When Up next is sent whole', and Page loads: 'only an address typed or shared with find='). setPicks writes a typed find into the address, so a reload, a Back without the cache, or a message page's Back under a find also sends Up next whole, about 3.2 MB. 2. docs/history/TD-3223.md has only '## \u00a74.5' though the PR changes \u00a74.5a's table; scripts/history.py matches headings exactly, so \u00a74.5a's record will not show this change. Add the heading. 3. Page loads says the rest comes 'on an anchor the stubs name (a stub names its card, its open members and every archived row the card draws)'. Screen 12, the \u00a74.5a row and TD-3246 say an archived row reads nothing first and a mail item does. The build follows screen 12 and corrects the sentence. 4. A drawn card the reading holds only as a stub has its archived rows patched to done, but nothing rules its header when its top entry is archived (qDiff's doneHeads reads r.headDone). The build should say the stub's archived ids include the top entry, or its header keeps live controls until Refresh. 5. New: a load whose chip or switch passes no Up next card draws no Up next card at all, and queue_part.html draws #qcards only under {% if q.up_next %}, else 'nothing is waiting to be picked'. Built as TD-3246 reads, that page has no #qcards and so no data-past, and by the shape rule it is read as whole: All would read no rest and Up next would stay empty. Neither the design nor TD-3246 names the case. The build should draw #qcards with data-past whenever there is a stub, and test /queue?filter=needs-you with no Up next card needing the person. 6. New: a holds or releases link to a stubbed card the picks hide (every pick-hidden Up next card on a load with a chip) is ruled both ways. Screen 12 sends a target 'hidden by a pick' to the Repo page, while TD-3246 sends any target the stubs name to the rest read and keeps the Repo road only for a target 'neither drawn nor stubbed', after which the card is qoff and there is nothing to scroll to. The build should send it to the Repo page with no read, as for a drawn hidden card.",
+   "by": "ao-shiftlead-fact-check-td-3223",
+   "to": "merge",
+   "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:28:27Z",
+    "ended": "2026-12-16T00:30:16Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 673200,
+      "cache_write": 141995,
+      "input": 16,
+      "output": 3339,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.736
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:30:16Z"
   }
  ],
  "intent": null,
@@ -878,6 +924,10 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
