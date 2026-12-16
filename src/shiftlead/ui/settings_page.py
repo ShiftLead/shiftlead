@@ -177,8 +177,8 @@ def usage_cards(
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """**Usage** (§4.5 screen 8, §4.5a *Settings page: Usage*; §6 *A reserve is the account's*, TD-1610): a
-    card per account — the home's `profiles.yml`'s (none on a switched home, whose caller passes no profiles and
-    `switched_accounts`), and each the `gate` reply's `accounts` names (a node's once it has reported) — its badge
+    card per account — the home's `profiles.yml`'s (drawn only before the switch: a switched home draws no Usage
+    section, TD-3214), and each the `gate` reply's `accounts` names (a node's once it has reported) — its badge
     listing the profiles on it, a row per window label its reading reports, each with the account's reserve as
     the field takes it, the line it makes today, and what the page's preview
     needs to draw a new line before the press lands (`resets`). An account with no reading yet draws the
@@ -1610,10 +1610,11 @@ def gauge_view(g: Mapping[str, Any] | None, billing: Any = None) -> dict[str, An
 
 def tools_accounts(read: Mapping[str, Any] | None, nodes: Iterable[Any] = ()) -> set[str] | None:
     """The accounts the Tools page draws on a switched home (design §4.2b *The gauge*, TD-1975): their gauges and
-    reserves are its own, so the Settings page's Usage card leaves them and keeps every other — one no signed-in login
-    draws, or one seen only on a node with no report held. `nodes` are the home's reads of its nodes (§4.2b *A node's
-    logins*, TD-2767), each drawing the accounts of its report. None before the switch, or where the agent served no
-    read, where the card keeps every account."""
+    reserves are its own, and every other the home's `settings.yml` holds a reserve for is a row of its *Kept reserves*
+    (`kept_reserves`) — one no signed-in login draws, or one seen only on a node with no report held. `nodes` are the
+    home's reads of its nodes (§4.2b *A node's logins*, TD-2767), each drawing the accounts of its report.
+    None before the switch, or where the agent served no read, where the Settings page's Usage card draws every
+    account."""
     if not isinstance(read, Mapping) or not read.get("switched"):
         return None
     reads = [read, *(n for n in nodes if isinstance(n, Mapping))]
@@ -1621,37 +1622,119 @@ def tools_accounts(read: Mapping[str, Any] | None, nodes: Iterable[Any] = ()) ->
     return {str(a.get("key")) for c in cards for a in c.get("accounts") or [] if a.get("key")}
 
 
-def switched_accounts(
-    accounts: Mapping[str, Any] | None, read: Mapping[str, Any] | None, drawn: Iterable[str]
-) -> dict[str, Any]:
-    """The `gate` reply's accounts a switched home's Usage cards are drawn from (design §4.5 screen 16 *What moves*,
-    TD-3163): those the Tools page does not draw (`drawn`, `tools_accounts`). The placeholder `default`, which the
-    reply lists where no login holds the name, is left out while nothing is known of it but that name: no reserve, no
-    reading, no node and no record running under it unnamed (`""`). `read` is the home's `tools` read."""
+def _kept_text(v: Any) -> str:
+    """A kept reserve's value as `ao gate` prints it: *5%*, *10/day*, *$5*."""
+    if _is_num(v):
+        return f"{v:g}%"
+    return reserve_text(v)
+
+
+def _login_why(read: Any, lk: str, where: str) -> str:
+    """Why a login on an account draws no gauge, from the read of its host (§4.2b *Kept reserves*): *is not signed
+    in*, *names its account*, *'s tool is not found <where>* (no card of the read has it), else *is on it*."""
+    cards = read.get("tools") or [] if isinstance(read, Mapping) else []
+    for card in cards:
+        for lg in card.get("logins") or []:
+            if f"{card.get('adapter')}:{lg.get('name')}" == lk:
+                st = lg.get("state")
+                return {"not_signed_in": "is not signed in", "name_account": "names its account"}.get(st, "is on it")
+    return f"'s tool is not found {where}"
+
+
+def kept_reserves(
+    accounts: Mapping[str, Any] | None,
+    drawn: Iterable[str] | None,
+    home: Mapping[str, Any] | None,
+    nodes: Iterable[tuple[str, Any]] = (),
+) -> list[dict[str, Any]]:
+    """The Tools page's *Kept reserves* (design §4.2b *Kept reserves*, §4.5a *Tools page: Kept reserves*, TD-3214): on a
+    switched home, a row per account of the `gate` reply whose reserve or amount it carries and that no part of the page
+    draws a gauge for (`drawn`, `tools_accounts`) — its key, each window's reserve as `ao gate` prints it, and why it
+    has no gauge, read from the entry's `on` alone (the host agent's, never a name matched here), in §4.2b's order.
+    `home` is the home's `tools` read and `nodes` its reads of its nodes, `(name, read)`, for each login's state and
+    each node's `tools.unreported`. `can_clear` only on a *no login is on it* row. None of it before the switch."""
+    if drawn is None or not isinstance(home, Mapping) or not home.get("switched"):
+        return []
     drawn = set(drawn)
-    cards = (read or {}).get("tools") or []
-    names = {str(lg.get("name")) for c in cards for lg in c.get("logins") or []}
-    bare = None if profiles_mod.DEFAULT in names else _usage_key(profiles_mod.Profile(name=profiles_mod.DEFAULT))
+    reads = {str(n): r for n, r in nodes if isinstance(r, Mapping)}
+    rows: list[dict[str, Any]] = []
+    for key, a in sorted((accounts or {}).items()):
+        if key in drawn or not isinstance(a, Mapping):
+            continue
+        written = {
+            str(k): v
+            for part in ("reserves", "amounts")
+            for k, v in (a.get(part) or {}).items()
+            if v not in (None, "", {})
+        }
+        if not written:
+            continue
+        row: dict[str, Any] = {
+            "key": key,
+            "label": a.get("label") or "",
+            "windows": [f"{k} {_kept_text(v)}" for k, v in written.items()],
+            "labels": list(written),
+            "can_clear": False,
+            "aside": "",
+        }
+        on = a.get("on") if isinstance(a.get("on"), Mapping) else None
+        held = [n for n in (on or {}).get("nodes") or [] if isinstance(n, Mapping) and n.get("node")]
+        named = next((n for n in held if n.get("logins")), None)
+        unsaid = [str(n) for n in (on or {}).get("unsaid") or []]
+        if on is None:  # a host agent before TD-3214 says nothing of what is on it
+            row |= {"why": "the host agent does not say which logins are on it", "then": "change it with ao gate"}
+        elif logins_on := [str(x) for x in on.get("logins") or []]:
+            lk = logins_on[0]
+            row |= {
+                "why": f"{lk}{_gap(_login_why(home, lk, 'here'))}",
+                "then": f"it applies again once {lk} is back; change it then beside its gauge, or with ao gate",
+            }
+        elif named is not None:
+            node, lk = str(named["node"]), str(named["logins"][0])
+            why = _login_why(reads.get(node), lk, "there")
+            why = f"{lk}'s tool is not found on {node}" if why.startswith("'") else f"{lk} on {node} {why}"
+            row |= {
+                "why": why,
+                "then": f"it applies again once {lk} is back; change it then beside its gauge, or with ao gate",
+            }
+        elif held:
+            node = str(held[0]["node"])
+            r = reads.get(node) or {}
+            if r.get("too_large"):
+                row |= {"why": f"used on {node}, whose read is too large to report", "then": "change it with ao gate"}
+            elif r.get("reported") is False and r.get("switched") is False:
+                row |= {"why": f"used on {node}, which is not switched", "then": "change it with ao gate"}
+            elif r.get("reported") is False or node not in reads:
+                row |= {
+                    "why": f"used on {node}, which has not reported",
+                    "then": "change it beside its gauge there once it reports, or with ao gate",
+                }
+            else:
+                row |= {"why": f"used on {node}", "then": "change it with ao gate"}
+        elif unsaid:
+            node = unsaid[0]
+            r = reads.get(node) or {}
+            why = (
+                f"{node}'s report does not say which accounts its logins are on"
+                if not tools_mod.unreported(r) and node in reads
+                else f"no login here is on it; {node} has not reported"
+            )
+            row |= {"why": why, "then": "clear it once it reports, or with ao gate"}
+        else:
+            row |= {"why": "no login is on it", "then": "", "can_clear": True}
+            for n in sorted(reads, key=str.casefold):
+                r = reads[n]
+                if r.get("too_large"):
+                    row["aside"] = f"{n}'s read is too large to report"
+                elif r.get("reported") is False and r.get("switched") is False:
+                    row["aside"] = f"{n} is not switched, so its logins are not read here"
+                else:
+                    continue
+                break
+        rows.append(row)
+    return rows
 
-    def placeholder(key: str, a: Any) -> bool:
-        return (
-            key == bare
-            and isinstance(a, Mapping)
-            and a.get("profiles") == [profiles_mod.DEFAULT]
-            and not any(a.get(k) for k in ("reserves", "amounts", "fetched", "nodes"))
-        )
 
-    return {k: a for k, a in (accounts or {}).items() if k not in drawn and not placeholder(k, a)}
-
-
-def drawn_under(entry: Any, nodes: Iterable[Any]) -> str:
-    """The node whose part of the Tools page will draw an account the Usage card still holds (§4.2b *A node's logins*):
-    the first by name that has used it and whose report the home holds none of. `?` where the home knows no node that
-    used it and no profile of its own on it, while a node's report is missing: a home just started, which keeps in
-    memory alone what its nodes' sessions ran under. "" where no node will."""
-    silent = {str(n.get("host")) for n in nodes if isinstance(n, Mapping) and tools_mod.unreported(n)}
-    if not isinstance(entry, Mapping) or not silent:
-        return ""
-    if not entry.get("nodes") and not entry.get("profiles"):
-        return "?"
-    return next((n for n in entry.get("nodes") or () if n in silent), "")
+def _gap(why: str) -> str:
+    """*paul is on it*, but *paul's tool is not found here*."""
+    return why if why.startswith("'") else f" {why}"

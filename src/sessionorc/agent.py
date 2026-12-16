@@ -1108,6 +1108,10 @@ class HostAgent(
         # (node, profile) → the account key that node keys the profile by (§4.4 *A node's sessions
         # report to their node*, TD-233 slice 2): its credentials decide, not a profile of that name here
         self._usage_remote_keys: dict[tuple[str, str], str] = {}
+        # (node, account key) for every usage call of a node's session that named a key (§6 *The readers*, TD-3214):
+        # kept for the run, never pruned when the sessions under it end, as the map above is, so the `gate` reply's
+        # `on.nodes` still names a node that used the account
+        self._usage_used: set[tuple[str, str]] = set()
         # (node, account key) → (the link, what it was last sent): the home's reading goes to a node
         # when it moves, and again on a new link
         self._usage_told: dict[tuple[str, str], tuple[Any, str]] = {}

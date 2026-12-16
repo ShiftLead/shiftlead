@@ -7188,6 +7188,17 @@
       });
       $$(".toolkeepgone", box).forEach((b) => b.addEventListener("click", () => keep(box, b.dataset.label, "", b)));
     });
+    // *Kept reserves*' Clear (§4.2b, TD-3214): the same write keep back sends, every label of the account emptied
+    $$(".toolkeptrow .toolkeptclear", page).forEach((b) => b.addEventListener("click", async () => {
+      const row = b.closest(".toolkeptrow"), reserves = {};
+      (row.dataset.labels || "").split(",").filter(Boolean).forEach((l) => { reserves[l] = ""; });
+      b.disabled = true;
+      // a press that writes no typed field: the page is drawn again in place, the row gone once the read says so
+      try {
+        await post("/api/settings/usage", { account: row.dataset.account, reserves });
+        if (!(await AO.drawAgain(b, null))) { say(AGAIN, row); b.disabled = false; }
+      } catch (e) { say(e.message, row); b.disabled = false; }
+    }));
     // Settings: the keys changed since the page drew them, one write each (§4.2b *Controls and verbs*)
     $$("form.toolsettings", page).forEach((f) => {
       $("[data-cancel]", f).addEventListener("click", () => { f.reset(); f.hidden = true; });

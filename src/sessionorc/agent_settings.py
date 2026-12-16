@@ -338,8 +338,9 @@ class SettingsMixin:
         node's logins*), whose billing it takes where no profile names it. One with no reading carries
         `windows: []`, so its card can take a first reserve; an orphan key no profile names carries `profiles: []`,
         so it is seen. An account whose profiles disagree on billing (§4.2a) is `billing: "mixed"`, each profile's in
-        `billings`, with both its percents and its amounts. A profile with unattended sessions live makes the
-        account's rows the gate's (`_gate_windows`), projected past `max_age` as the gate reads them."""
+        `billings`, with both its percents and its amounts, as is an orphan key holding both. A profile with
+        unattended sessions live makes the account's rows the gate's (`_gate_windows`), projected past `max_age` as
+        the gate reads them."""
         doc, amounts = settings_mod.reserves(whole), settings_mod.amounts(whole)
         keys = {str(k) for k in raw if settings_mod.account_key(k)}
         # each profile's account resolved once for the reading: `_account_on` asks it of every profile for every key
@@ -351,6 +352,7 @@ class SettingsMixin:
         told = self._node_accounts()
         keys |= {k for k in told if settings_mod.account_key(k)}
         records = [*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values())]
+        on_each = self._gate_on()
         # the unnamed default profile a record runs under (§6 *The profiles on an account*): `_account_on`
         # counts it as the listed name it stands for, but a reading and a chip are keyed `""`, so the
         # reply lists it on the account it resolves to, where its reading and its chip's line are found
@@ -397,8 +399,13 @@ class SettingsMixin:
                     **({"source": reading.get("source") or "asked"} if reading.get("fetched") else {}),
                 }
                 entry["windows"] = rows if billing == "subscription" else [*entry["windows"], *rows]
-            # the nodes an account was met on (§4.2b *A node's logins*): the Settings card says which will draw it. The
-            # spend ledger is on disk, so a home just started still names a metered account's
+            if not bills and billing == "subscription" and amounts.get(key):
+                # an orphan key holding both a percent and an amount carries both, so the Tools page's *Kept
+                # reserves* draws and clears every label it holds (§4.2b *Kept reserves*)
+                written = raw.get(key) if isinstance(raw.get(key), dict) else {}
+                entry["amounts"] = {label: written[label] for label in amounts[key] if label in written}
+            # the nodes an account was met on (§4.2b *A node's logins*): on a host not switched the Settings card says
+            # which will draw it. The spend ledger is on disk, so a home just started still names a metered account's
             on_nodes = {h for (h, _), k in self._usage_remote_keys.items() if k == key}
             on_nodes |= {h for h, accts in self._spend_named.items() if key in accts}
             on_nodes |= {str(h) for h in (self._spend.get(key) or {}).get("hosts") or ()}
@@ -406,8 +413,59 @@ class SettingsMixin:
             on_nodes.discard(self.host)
             if on_nodes:
                 entry["nodes"] = sorted(on_nodes)
+            if on_each is not None:
+                entry["on"] = on_each(key)
             out[key] = entry
         return out
+
+    def _gate_on(self) -> Callable[[str], dict[str, Any]] | None:
+        """What is on each account, as the `gate` entry's `on` says it on a switched host (§6 *The readers*, §4.2b
+        *Kept reserves*, TD-3214): for a key, `{logins, nodes, unsaid}` — the home's `logins.yml` logins whose account
+        is the key (its own `held`, never the entry's `profiles`, whose names are unique only per host); each node of
+        `hosts.yml` still on it, `{node, logins}`, by its held report's `held`, or, with no report held, by a use of the
+        key kept for the run (`_usage_used`, `_spend_named`, the spend ledger's `hosts`) with `logins` empty; and the
+        nodes that can say and have not — not reported (`tools.unreported`'s *has not reported its logins*), or a held
+        report with no `held`. None before the switch, where the entry carries no `on`. A node gone from `hosts.yml` is
+        in none, whatever the ledger keeps of it. A `logins.yml` that does not parse leaves `on` out too: the reply
+        still answers, and a row with no `on` withholds **Clear**."""
+        try:
+            data = logins.load()
+        except logins.LoginError:
+            return None
+        if data is None:
+            return None
+        mine = {str(lk): logins.account_of(str(lk), e) for lk, e in (data.get("logins") or {}).items()}
+        names = sorted((n for n in hosts.nodes() if n != self.host), key=str.casefold)
+        said: dict[str, dict[str, str]] = {}  # a node whose held report says what its logins are on
+        silent: set[str] = set()  # a node whose report the home does not hold
+        unsaid: list[str] = []
+        for n in names:
+            kept = self._node_tools.get(n) or {}
+            if "read" in kept and not kept.get("too_large"):
+                held = kept["read"].get("held")
+                if isinstance(held, dict):
+                    said[n] = held
+                else:
+                    unsaid.append(n)  # its host agent predates `held`
+                continue
+            silent.add(n)
+            if not kept.get("too_large") and (self.links.get(n) or {}).get("switched") is not False:
+                unsaid.append(n)  # it can report and has not: a home just started, a node re-linking
+
+        def on(key: str) -> dict[str, Any]:
+            used = {h for h, k in self._usage_used if k == key}
+            used |= {h for h, accts in self._spend_named.items() if key in accts}
+            used |= {str(h) for h in (self._spend.get(key) or {}).get("hosts") or ()}
+            nodes: list[dict[str, Any]] = []
+            for n in names:
+                if n in said:
+                    if held := sorted(lk for lk, k in said[n].items() if k == key):
+                        nodes.append({"node": n, "logins": held})
+                elif n in silent and n in used:
+                    nodes.append({"node": n, "logins": []})
+            return {"logins": sorted(lk for lk, k in mine.items() if k == key), "nodes": nodes, "unsaid": list(unsaid)}
+
+        return on
 
     def _gate_profiles(self) -> dict[str, bool]:
         """The profiles the `gate` reply lists, each to whether its adapter's `profiles()` bills it

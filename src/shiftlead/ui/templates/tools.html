@@ -181,6 +181,23 @@
   <div class="note toolssaid" id="toolssaid" hidden></div>
   {% if t %}
   {{ tool_sections(t) }}
+  {%- if kept %}
+  {#- *Kept reserves* (§4.2b, §4.5a *Tools page: Kept reserves*; TD-3208, built by TD-3214): at the foot of the home's
+      host's part, a row per account with a reserve and no gauge on the page, why read from the `gate` entry's `on`;
+      **Clear** only where no login and no node is on it -#}
+  <section class="toolsec toolskept" id="toolskept">
+    <div class="toolhead"><span class="h2 toolname">Kept reserves</span><span class="note">a reserve on an account no part of this page draws a gauge for</span></div>
+    {%- for k in kept %}
+    <div class="toolkeptrow" data-account="{{ k.key }}" data-labels="{{ k.labels | join(',') }}">
+      <div class="tlname"><span class="mono">{{ k.key }}</span>{% if k.label %}<div class="note">{{ k.label }}</div>{% endif %}</div>
+      <div class="tlwhere mono">{{ k.windows | join(" · ") }}</div>
+      <div class="tlstate note"><span class="toolkeptwhy">{{ k.why }}</span>{% if k.then %}; <span class="toolkeptthen">{{ k.then }}</span>{% endif %}
+        {%- if k.aside %}<div class="toolkeptaside">{{ k.aside }}</div>{% endif %}</div>
+      <div class="tlacts">{% if k.can_clear %}<button class="btn sm toolkeptclear" type="button" title="{{ help_title('tools-kept-clear') }}{% if k.aside %} {{ k.aside }}, so this removes it for every host that shares the key.{% endif %}"{% if agent_down %} disabled{% endif %}>Clear</button>{% endif %}</div>
+    </div>
+    {%- endfor %}
+  </section>
+  {%- endif %}
   {% for n in nodes %}
   {#- a node's part (§4.2b *The page's section for a node*, §4.5a *Tools page: a node's part*; TD-2767, its controls TD-2768) -#}
   <section class="toolsnode" id="node-{{ n.node }}" data-node="{{ n.node }}" aria-label="Tools on {{ n.node }}">

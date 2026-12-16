@@ -6070,10 +6070,23 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # *trust a reading for* in the head (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*)
             max_age = str((read.get("usage") or {}).get("max_age") or "") if read else None
         nodes: list[dict[str, Any]] = []
+        kept: list[dict[str, Any]] = []
         if got is not None:
+            of_nodes = await node_tools(call)
+            if got.get("switched") and not await asyncio.to_thread(hosts.is_node):
+                # *Kept reserves* (§4.2b, TD-3214), on the home's page alone: a node holds no other node's report, and
+                # its `settings.yml` is the home's replica, so a **Clear** there would reach the home's reserve. The
+                # `gate` reply's accounts with a reserve and no gauge on the page, each read from its `on`; the reads
+                # are taken before the parts are drawn from them
+                try:
+                    gate = (await call("gate")).get("accounts") or {}
+                except HTTPException:
+                    gate = {}
+                drawn = setmod.tools_accounts(got, [r for _, r in of_nodes])
+                kept = setmod.kept_reserves(gate, drawn, got, of_nodes)
             tools_part(got, str(Path.home()), weights)
             got["read_ago"] = _age(got.get("read_at"), datetime.now(UTC)) or "0s"
-            nodes = [node_part(name, r, weights) for name, r in await node_tools(call)]
+            nodes = [node_part(name, r, weights) for name, r in of_nodes]
             gauges_once([got, *(n["t"] for n in nodes if "t" in n)])
         return templates.TemplateResponse(
             request,
@@ -6081,6 +6094,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             {
                 "t": got,
                 "nodes": nodes,
+                "kept": kept,
                 "max_age": max_age,
                 "why": why,
                 "agent_down": agent_down,
@@ -6554,14 +6568,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             for k, r in (("usage", first[1]), ("gate", first[5]), ("host", first[2]))
         }
         own = None if isinstance(first[6], HTTPException) else first[6]
-        # each node's report, whose accounts are the Tools page's too while it is held (§4.2b *A node's logins*)
-        of_nodes = [r for _, r in await node_tools(call)] if setmod.tools_accounts(own) is not None else []
-        home_keys = setmod.tools_accounts(own, of_nodes)
-        # a switched home's Usage cards are the `gate` reply's accounts alone, less the Tools page's (§4.2b *The
-        # gauge*): `profiles.yml`, or the placeholder standing for a missing one, names no account there (TD-3163)
+        # a switched home draws no Usage section: every reserve is the Tools page's, beside its gauge or under *Kept
+        # reserves* (§4.5 screen 16 *What moves*, TD-3208, built by TD-3214)
+        usage_moved = setmod.tools_accounts(own) is not None
         accounts, on_file = got.get("usage_accounts"), profiles
-        if home_keys is not None:
-            accounts, on_file = setmod.switched_accounts(accounts, own, home_keys), {}
         org, local = local_files["org"], local_files["local"]
         notes: list[str] = [why] if why else []
         notes += profile_notes + local_files["notes"]
@@ -6572,11 +6582,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             request,
             "settings.html",
             {
-                "usage_cards": [
-                    c | {"under": setmod.drawn_under((accounts or {}).get(c["account"]), of_nodes)}
-                    for c in setmod.usage_cards(on_file, accounts, usage)
-                ],
-                "usage_moved": home_keys is not None,
+                "usage_cards": [] if usage_moved else setmod.usage_cards(on_file, accounts, usage),
+                "usage_moved": usage_moved,
                 # past the cut-over the Teams section is not drawn (§4.5 screen 16 *What moves*, TD-2903)
                 "cut_over": bool(got.get("cut_over")),
                 "max_age": str((got.get("usage") or {}).get("max_age") or ""),

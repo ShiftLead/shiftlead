@@ -522,7 +522,9 @@ def test_the_page_draws_a_part_per_node_after_the_homes_with_its_controls_but_th
     assert "toolsec" not in old and "Tools on <" not in old
 
 
-def test_the_settings_usage_card_leaves_an_account_only_while_a_report_holds_it():
+def test_the_tools_page_draws_a_nodes_account_only_while_a_report_holds_it():
+    """`tools_accounts`: an account a held report draws has its gauge on the page, so it is no *Kept reserves* row
+    (TD-3214); one whose node has not reported has none."""
     from shiftlead.ui import settings_page as setmod
 
     own, held = tree_read(), _answer("alpha", UP)
@@ -531,27 +533,16 @@ def test_the_settings_usage_card_leaves_an_account_only_while_a_report_holds_it(
     assert "claude-code:far" in setmod.tools_accounts(own, [held])
     assert "claude-code:far" not in setmod.tools_accounts(own, [silent])
     assert setmod.tools_accounts({"switched": False}, [held]) is None
-    entry = {"nodes": ["alpha", "beta"]}
-    assert setmod.drawn_under(entry, [silent]) == "alpha" and setmod.drawn_under(entry, [held]) == ""
-    assert setmod.drawn_under(None, [silent]) == ""
-    # a home just started knows no node that used it: said without a name, and only while a report is missing
-    assert setmod.drawn_under({"profiles": []}, [silent, held]) == "?"
-    assert setmod.drawn_under({"profiles": []}, [held]) == setmod.drawn_under({"profiles": ["w"]}, [silent]) == ""
 
 
-def test_the_settings_page_keeps_a_node_only_accounts_card_until_its_node_reports(monkeypatch):
+def test_the_settings_page_draws_no_usage_on_a_switched_home_whatever_a_node_holds(monkeypatch):
+    """TD-3214: a node-only account's reserve is a *Kept reserves* row on the Tools page, never a Settings card."""
     far = {"profiles": ["w"], "billing": "subscription", "reserves": {"week": 5}, "nodes": ["alpha"]}
     replies = {"usage_accounts": {"claude-code:far": far}}
     silent = {"host": "alpha", "reported": False, "link": UP}
     text = _page(monkeypatch, {"alpha": silent}, "/settings", replies=replies)
-    assert 'data-account="claude-code:far"' in text
-    assert 'drawn under <span class="mono">alpha</span> on the Tools page when it reports' in text
-    unknown = {"usage_accounts": {"claude-code:far": {**far, "profiles": [], "nodes": []}}}
-    text = _page(monkeypatch, {"alpha": silent}, "/settings", replies=unknown)
-    assert "drawn on the Tools page when a node signed in to it reports" in text
-    held = _answer("alpha", UP)
-    held["tools"][0]["accounts"][0]["key"] = "claude-code:far"
-    assert 'data-account="claude-code:far"' not in _page(monkeypatch, {"alpha": held}, "/settings", replies=replies)
+    assert 'data-account="claude-code:far"' not in text and 'id="sec-usage"' not in text
+    assert "when it reports" not in text
 
 
 def test_ao_tools_host_prints_a_nodes_read(monkeypatch, capsys):
