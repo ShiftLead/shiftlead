@@ -2,22 +2,29 @@
  "id": "TD-3319",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3319",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3319",
  "pr": 6240,
- "entered_at": "2026-12-16T19:18:20Z",
+ "entered_at": "2026-12-16T19:19:17Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a4d95178bfcb635598d4553a435fa47aa0ac5eaf",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T19:18:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read a4d95178. The redraw step waits on #cardlists .qhead losing its __probe mark, pressing pageshow again on each 250 ms poll, which matches app.js: reread() drops a press while busy, patch() never replaces the .qhead node, and drawWhole replaces it and reopens the menu. The first read is awaited by expect_response on its part=1 fetch; a press landing before busy clears is retried. Done-when met, test-only change, precheck green on this head. I ran no tests.",
+   "by": "ao-shiftlead-review-td-3319",
+   "to": "protected-read",
+   "head": "a4d95178bfcb635598d4553a435fa47aa0ac5eaf",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3319",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.349 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T19:18:28Z",
+    "ended": "2026-12-16T19:19:17Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T19:19:17Z"
   }
  ],
  "intent": null,
