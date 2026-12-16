@@ -1,10 +1,10 @@
 """§4.5 *Page loads*: *Each fixed text once a page* (TD-3294, built by TD-3298), in a browser on the seeded home of
-`test_ui_page_bytes`: a control carrying `data-tip` shows its help sentence as its `title` once hovered or focused, on a
-load and on a control a re-read drew; Settings' **Send a test** keeps *save first* while its card holds changes and
-takes its sentence back once clean; the Flows page's **+ New flow** and the Focus's ending banner's **Resume** carry
-theirs; on a card's page a header part whose control was hovered, and a mail row hovered (its paths asked and linked,
-TD-3312), are left in place by an unchanged re-read; and the team page's head, its **Start** hovered, is left in place
-by its own unchanged re-read."""
+`test_ui_page_bytes`: a control carrying `data-tip` shows its help sentence as its `title` once hovered or focused,
+on a load and on a control a re-read drew; Settings' **Send a test** keeps *save first* while its card holds changes
+and takes its sentence back once clean; the Flows page's **+ New flow** and the Focus's ending banner's **Resume**
+carry theirs; on a card's page a header part whose control was hovered, and a mail row hovered (its paths asked and
+linked, TD-3312), and a mail row's *context* fold opened (filled, TD-3341), are left in place by an unchanged
+re-read; and the team page's head, its **Start** hovered, is left in place by its own unchanged re-read."""
 
 from __future__ import annotations
 
@@ -295,3 +295,82 @@ def test_a_hovered_mail_row_on_a_card_page_is_left_in_place_by_an_unchanged_rere
     assert got["asked"] == {"asked": "1", "links": 1}, got
     assert got["selected"] > 0 and got["after"] == {"kept": True, "connected": True, "links": 1}, got
     assert got["selected_after"] == got["selected"], got
+
+
+# ---- a card's page: a mail row's lazy *context* fold opened (filled), then left, is left in place by an unchanged
+# re-read (TD-3341): `AO.asDrawn` reads a filled lazy fold as the server drew it, closed and its summary alone ----
+
+
+@pytest.fixture
+def served_folds(tmp_path, monkeypatch):
+    """The seeded home's UI, each of its mail texts two sentences, the second of which a card draws under a lazy
+    *context* fold that its first open fills."""
+    app = _app(tmp_path, monkeypatch)
+    from shiftlead.ui import app as ui
+
+    seeded = ui.LocalClient
+
+    class Fake(seeded):
+        async def call(self, method, **kw):
+            got = await super().call(method, **kw)
+            if method == "inbox":
+                two = [
+                    {**e, "text": f"Should {e['about']} wait for the reader? The reader is away until the morning."}
+                    for e in got["entries"]
+                ]
+                return {**got, "entries": two}
+            return got
+
+    monkeypatch.setattr(ui, "LocalClient", Fake)
+    yield from _serve(app)
+
+
+FOLD = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page()
+    folds = []
+    pg.on("request", lambda r: folds.append(r.url) if "/api/fold" in r.url else None)
+    pg.goto(url + "/card/samscrape%23TD-1010", wait_until="networkidle")  # the load's own re-read is done
+    fold = pg.locator(".qcard .mailrow details.fold[data-lazy]").first
+    out["folds"] = pg.locator(".qcard .mailrow details.fold[data-lazy]").count()
+    with pg.expect_response(lambda r: "/api/fold" in r.url, timeout=20000):
+        fold.locator("summary").click()
+    pg.wait_for_function("(d) => !!d.querySelector('.body')", arg=fold.element_handle(), timeout=10000)
+    fh = fold.element_handle()
+    out["filled"] = fh.evaluate('''(d) => ({ open: d.open, filled: d.dataset.filled,
+      body: d.querySelector('.body').textContent.trim() })''')
+    fh.evaluate("(d) => { d.__kept = 1; d.closest('.mailrow').__kept = 1; }")
+    pg.hover("#cardback")  # the pointer off the row lets the page patch it
+    pg.wait_for_timeout(100)
+    fh.evaluate('''(d) => { const g = document.createRange(); g.selectNodeContents(d.querySelector('.body'));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(g); }''')
+    out["selected"] = pg.evaluate("getSelection().toString().length")
+    asked = len(folds)
+    with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=20000):
+        pg.evaluate("AO.refreshInboxPage()")
+    pg.wait_for_timeout(300)
+    out["after"] = fh.evaluate('''(d) => ({ kept: d.__kept === 1, connected: d.isConnected, open: d.open,
+      row: d.closest('.mailrow').__kept === 1 })''')
+    out["selected_after"] = pg.evaluate("getSelection().toString().length")
+    out["asked_again"] = len(folds) - asked
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def test_an_opened_context_fold_on_a_card_page_is_left_in_place_by_an_unchanged_reread(served_folds, browser_python):
+    p = subprocess.run([browser_python, "-c", FOLD, served_folds], capture_output=True, text=True, timeout=180)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["folds"] > 0, got
+    assert got["filled"]["open"] and got["filled"]["filled"] == "1", got
+    assert "away until the morning" in got["filled"]["body"], got
+    assert got["selected"] > 0, got
+    assert got["after"] == {"kept": True, "connected": True, "open": True, "row": True}, got
+    assert got["selected_after"] == got["selected"], got
+    assert got["asked_again"] == 0, got

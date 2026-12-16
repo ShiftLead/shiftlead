@@ -1214,6 +1214,14 @@
     // a mail row's first hover (`AO.askItem`, TD-3312): its mark, and each path run it linked back to the text it was
     [c, ...c.querySelectorAll("[data-paths-asked]")].filter((x) => x.matches("[data-paths-asked]")).forEach((x) => x.removeAttribute("data-paths-asked"));
     c.querySelectorAll("a.editor.tpath").forEach((a) => a.replaceWith(a.ownerDocument.createTextNode(a.textContent)));
+    // a lazy fold the person opened (`AO.fillFold`, TD-3341): the server draws it closed, its summary alone, so its
+    // fill's record, the body the fill put after its summary and its `open` are left out (`AO.reopenFolds` keeps
+    // the person's open folds open on a copy a real change swaps in)
+    [c, ...c.querySelectorAll("details.fold[data-lazy]")].filter((d) => d.matches("details.fold[data-lazy]")).forEach((d) => {
+      d.removeAttribute("data-filled");
+      d.removeAttribute("open");
+      [...d.childNodes].forEach((x) => { if (x.nodeName !== "SUMMARY") x.remove(); });
+    });
     [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
       s.removeAttribute("data-filled");
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
