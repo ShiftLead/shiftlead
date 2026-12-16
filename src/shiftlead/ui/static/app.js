@@ -3244,6 +3244,12 @@
     if (location.pathname !== "/inbox") AO.refreshInboxCount();
     setInterval(() => { if (AO.refreshInboxPage) AO.refreshInboxPage(); else if (!streamsUp) AO.refreshInboxCount(); }, 20000);
   }
+  // a page drawn before the UI's first build of its rows says they are still loading (§4.4 *The rows a page draws*,
+  // TD-3217): read again every two seconds while it says so, whatever stream the page has
+  setInterval(() => {
+    if (document.hidden || !$("[data-rows-loading]")) return;
+    if (AO.refreshInboxPage) AO.refreshInboxPage(); else location.reload();
+  }, 2000);
 
   $("#theme") && $("#theme").addEventListener("click", () => {
     const cur = document.documentElement.dataset.theme;
@@ -5288,7 +5294,7 @@
     if (!got || got.agent_down || !got.html) return;
     // the board reader's note (TD-069 step 3): a board that could not be read is said, not blank
     const bn = $("#boardnote");
-    if (bn) { bn.textContent = got.board_note || ""; bn.classList.toggle("hidden", !got.board_note); }
+    if (bn) { bn.textContent = got.board_note || ""; bn.classList.toggle("hidden", !got.board_note); bn.toggleAttribute("data-rows-loading", !!got.rows_loading); }
     IN_SECS.forEach((k) => {
       const el = $("#rows-" + k);
       // A row that is merely ringed (TD-124) — the focus on the row, not on a control inside it —
@@ -5607,8 +5613,10 @@
       sec.classList.toggle("railout", rail.sec.length > 0 && !rail.sec.includes(k));
       const h = c.heads[k];
       $("#n-" + k).textContent = c.filtered ? num(h, true) : h.all ? `${h.all}` : "";
-      // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing
-      const empty = $(".note.empty", sec); if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered);
+      // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing; and
+      // before the first build of the rows no section is empty, only still loading (§4.4 *The rows a page draws*)
+      const empty = $(".note.empty", sec);
+      if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered) || !!$("[data-rows-loading]");
     });
     const sz = $("#snoozedbox"); if (sz) sz.classList.toggle("railout", rail.sec.length > 0);
     // the find's own count, and the folds it opens (§4.5 screen 6 *Find*): a match inside FYI or
@@ -6902,7 +6910,7 @@
     // the page as served is the first reading, but where it drew no card: its first client read opens the address
     if (drawnCard() || $(".qdline", lists)) { opened = true; readingHtml = lists.innerHTML; reading = parse(readingHtml); }
     reread();
-    setInterval(() => reread(), 30000);
+    setInterval(() => { if (!streamsUp) reread(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     let soon = null;
     // the kept rows moved (§4.4 *The rows a page draws*, TD-3192): read again once, after the build, never on an
     // event alone — a `queue` event is a build first, and its `rows` follows
@@ -8511,7 +8519,7 @@
     apply();
     wire();
     showHash();
-    setInterval(reread, 30000);
+    setInterval(() => { if (!streamsUp) reread(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // an Inbox item drawn on a card opens its message page as the Inbox's does: Back returns here, and j / k
     // step through the items this page draws (§4.5 screen 6 *Where a row is drawn*)
     box.addEventListener("click", (e) => {
@@ -8686,9 +8694,13 @@
     // page — the full stream carries every repo's — and a burst waits at most five seconds (`first`)
     let soon = null, first = 0;
     const root = box.dataset.root || "";
-    const mine = (ev) => (ev.event === "repos" ? String(ev.root || "") === root
-      : ev.event === "doing" || ev.event === "queue" ? true
-      : (ev.event === "session" || ev.event === "gone") && !!$(`#card-${CSS.escape(String(ev.id || ""))}`));
+    // the repo's reading and the Queue's are drawn from the UI's kept rows: read again on their `rows`, after the
+    // build, never on the `repos` or `queue` event before it (§4.4 *The rows a page draws*, TD-3217)
+    let rowsRev = null;
+    const mine = (ev) => {
+      if (ev.event === "rows") { const moved = rowsRev !== null && ev.rev !== rowsRev; rowsRev = ev.rev; return moved; }
+      return ev.event === "doing" || ((ev.event === "session" || ev.event === "gone") && !!$(`#card-${CSS.escape(String(ev.id || ""))}`));
+    };
     connectEvents((ev) => {
       const ours = mine(ev);  // before the delta: a card that leaves is still on the page
       groupsEvent(ev, repo);

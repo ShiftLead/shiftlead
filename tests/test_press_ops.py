@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from test_board import GATED, _gated, _registered, repo  # noqa: F401 — `repo` is the fixture
 
-from sessionorc import agent_inbox, agent_ops, board
+from sessionorc import agent_inbox, agent_ops, board, client
 from sessionorc import queue as queue_mod
 from sessionorc.client import AgentError, LocalClient
 from shiftlead.ui import ops as opsmod
@@ -83,7 +83,12 @@ async def test_a_pages_press_answers_running_and_ends_by_its_event(agent, repo, 
     key = (await _decide_item(agent, repo))["key"]
     gate = Gate(monkeypatch)
     async with LocalClient() as me:
+        box: dict[str, Any] = {}
+        client.counts_box.set(box)
+        n0 = agent._repos.n[str(repo)]
         got = await me.call("board_edit", **_press(repo, key, op="op-page-1", wait=0.15, was="sig-1"))
+        # the mark moved the repo's count, so the answer names the counts a re-read waits for (TD-3217)
+        assert box["counts"]["n"][str(repo)] == agent._repos.n[str(repo)] > n0
         assert got == {"op": "op-page-1", "state": "running", "started": agent.started_at}
         await gate.reached()
         ops = await me.call("ops", ids=["op-page-1"])
@@ -112,6 +117,51 @@ async def test_a_pages_press_answers_running_and_ends_by_its_event(agent, repo, 
         assert agent._applying == {}, "the mark ended with the write, before the operation"
         assert (await me.call("ops", ids=["op-page-1"]))["ops"][0]["state"] == "done", "kept, for a page that asks"
     assert [o["state"] for o in heard if o["id"] == "op-page-1"][0] == "running"
+
+
+@pytest.mark.keeps_rows
+async def test_a_build_while_a_press_runs_draws_its_row_applying(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """The rows' build keeps a repo's board rows while its count holds (TD-3217): setting a press's mark moves the
+    count, so a build on the same `Readings` while the write is held draws the row under way — as a fresh one does —
+    and its `queue` reading stays whole at the new count, the running marks laid over it as it is served; the
+    mark's clear moves it again, and the build after draws the row untouched."""
+    from shiftlead.ui import app as ui
+    from shiftlead.ui import rows as rows_mod
+
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    await agent._queue_pass(datetime.now(UTC))
+    key = (await _decide_item(agent, repo))["key"]
+    root = str(repo)
+
+    def row(built: dict) -> dict:
+        return next(r for r in built["board"][0] if r.get("key") == key)
+
+    rd = ui.Readings()
+    before = await rd.rows_build()
+    assert row(before)["applying"] is None and before["whole"]
+    n0 = agent._repos.n[root]
+    gate = Gate(monkeypatch)
+    async with LocalClient() as me:
+        box: dict[str, Any] = {}
+        client.counts_box.set(box)
+        assert (await me.call("board_edit", **_press(repo, key, op="op-page-2", wait=0.15)))["state"] == "running"
+        await gate.reached()
+        said = box["counts"]  # the running answer's: the mark moved the count
+        assert said["n"][root] == agent._repos.n[root] > n0
+        during = await rd.rows_build()
+        assert row(during)["applying"]["act"] == "decide", "the kept rows drew the pressed row as untouched"
+        assert row(await ui.Readings().rows_build())["applying"]["act"] == "decide"
+        assert during["whole"] and rows_mod.readcount.at_or_past(during["counts"], said)
+        n1 = agent._repos.n[root]
+        gate.open()
+        for _ in range(3000):
+            if not agent._applying:
+                break
+            await asyncio.sleep(0.01)
+        assert agent._repos.n[root] > n1
+        after = await rd.rows_build()
+        assert all(r.get("key") != key or r.get("applying") is None for r in after["board"][0])
 
 
 async def test_ao_naming_no_wait_is_answered_at_the_end(agent, repo, tmp_path, monkeypatch):  # noqa: F811

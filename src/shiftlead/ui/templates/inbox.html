@@ -65,7 +65,7 @@
     <div class="row gap wrap sechead"><span class="h2">Needs you</span><span class="meta" id="n-needs">{{ headn('needs') }}</span>{{ imark('needs', 'Needs you') }}</div>
     <p class="note secinfo" id="info-needs" hidden>{{ info['needs'] }}</p>
     {#- the board reader could not be read (TD-069 step 3): said, never shown as a clear board -#}
-    <div class="note warn{% if not board_note %} hidden{% endif %}" id="boardnote">{{ board_note }}</div>
+    <div class="note warn{% if not board_note %} hidden{% endif %}" id="boardnote"{% if board_note == rows_loading_note %} data-rows-loading{% endif %}>{{ board_note }}</div>
     <div class="inboxrows" id="rows-needs">{% with rows = sections.needs, section = 'needs' %}{% include "inbox_rows.html" %}{% endwith %}</div>
     <div class="note empty" hidden>Nothing is waiting on you.</div>
   </section>

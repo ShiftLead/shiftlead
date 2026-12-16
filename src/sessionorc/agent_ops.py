@@ -209,7 +209,7 @@ class OpsMixin:
             "error": "",
             "sent": False,
             "was": press.was,
-            "n": None,  # the repo reading's count: TD-3217's
+            "n": None,  # the repo reading's count: TD-3255's
             "rev": None,
             "at": now,
             "ended": None,
