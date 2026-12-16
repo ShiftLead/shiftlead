@@ -1282,12 +1282,24 @@ def test_the_rollup_folds_to_red_pending_green_or_none():
     assert reports.fold_checks([_run("a"), _status("b", "SUCCESS")]) == ("green", [])
     assert reports.fold_checks([_run("a"), _run("b", "IN_PROGRESS", "")]) == ("pending", [])
     assert reports.fold_checks([_status("b", "PENDING")]) == ("pending", [])
-    for bad in ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"):
+    for bad in ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"):
         assert reports.fold_checks([_run("a"), _run("t", conclusion=bad)]) == ("red", ["t"])
+    # a check run GitHub concluded stale is red on its own too (TD-3085)
+    assert reports.fold_checks([_run("t", conclusion="STALE")]) == ("red", ["t"])
     assert reports.fold_checks([_status("ci/x", "ERROR")]) == ("red", ["ci/x"])
     # one failed check is red however many still run
     assert reports.fold_checks([_run("t", conclusion="FAILURE"), _run("u", "QUEUED", "")]) == ("red", ["t"])
     assert reports.fold_checks([_run("s", conclusion="SKIPPED"), _run("n", conclusion="NEUTRAL")]) == ("green", [])
+
+
+def test_the_conclusions_folded_red_are_the_ones_that_fail_mains_head():
+    """Design §4.4 *Repo facts* names the same conclusions red on an open PR as §6 *Promote* fails main's
+    head on (TD-3085), so a run reads alike on a PR and on main."""
+    from sessionorc import promote
+
+    assert {c.lower() for c in reports.RED_CONCLUSIONS} == promote.FAILED
+    named = {"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
+    assert named == reports.RED_CONCLUSIONS
 
 
 def test_the_open_read_asks_for_checks_and_merge_state_and_the_all_read_does_not(tmp_path, monkeypatch):
