@@ -2,22 +2,29 @@
  "id": "TD-3116",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3116",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3116-stage-pass-stops-with-home",
  "pr": 6179,
- "entered_at": "2026-12-16T12:08:41Z",
+ "entered_at": "2026-12-16T12:20:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f931fdcabdde885709cd6f1d75579c45ffdb2b98",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:08:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at f931fdca. It does what TD-3116 asks: HomeStopping passes the pass's except Exception guards, _stage_thread logs one line, and both Done-when tests exist. The 143 tests in the two changed test files pass at head. One finding, not blocking: the new sentence in docs/design/4.9c-flows.md:1134 says a session a create brought up before the stop, which no record names, is found stranded on the first pass after the restart and ended on the second. That holds for a stage session only. stranded() (src/shiftlead/stage_fetch.py) lists a live unnamed session only when its one lane ref is a TD id and its name is <stage-key>-td-<n>, so a job session (board:<id> or pr:<n>) or an audit session (audit:<team>/<audit>) left live and unnamed by the stop is not ended this way, though the same sentence says the stop covers the jobs and audits. The code gap predates this PR; the sentence should say \"a stage's session\".",
+   "by": "ao-shiftlead-review-td-3116",
+   "to": "protected-read",
+   "head": "f931fdcabdde885709cd6f1d75579c45ffdb2b98",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3116",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:18:49Z",
+    "ended": "2026-12-16T12:20:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1266206,
+      "cache_write": 107935,
+      "input": 28,
+      "output": 9147,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7765
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:20:49Z"
   }
  ],
  "intent": null,
