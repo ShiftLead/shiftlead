@@ -2,22 +2,29 @@
  "id": "TD-3318",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3318",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3318",
  "pr": 6233,
- "entered_at": "2026-12-16T18:28:51Z",
+ "entered_at": "2026-12-16T18:52:56Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e3c969e75457f00cfec4a266ecdc2e602c6744c3",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T18:28:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read e3c969e75. Done-when grep finds nothing at this head; the diff only drops dates and built-when wording, entry ids kept; the removed dates checked stand in the entries' history files or the frozen design-history.md; docs/history/TD-3318.md covers each section touched; no behaviour change. One non-blocking wording nit: docs/design/4.9a-winding-down.md, 'Waiting is read, never declared', now reads 'the page's and the CLI's TD-274's client half' (two possessives left once 'the same day \u2014' was dropped); 'the page's and the CLI's half TD-274' or similar would read cleanly.",
+   "by": "ao-shiftlead-review-td-3318",
+   "to": "protected-read",
+   "head": "e3c969e75457f00cfec4a266ecdc2e602c6744c3",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3318",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.349 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T18:52:04Z",
+    "ended": "2026-12-16T18:52:56Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 443102,
+      "cache_write": 59732,
+      "input": 14,
+      "output": 2947,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.357
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T18:52:56Z"
   }
  ],
  "intent": null,
