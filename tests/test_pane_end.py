@@ -633,6 +633,24 @@ async def test_flipped_to_interactive_then_killed_inside_one_tick_is_never_ended
     assert verdicts(h) == {d: False} and not ended(h, d)
 
 
+async def test_a_flip_to_interactive_leaves_another_sessions_verdict_alone(h, clock):
+    """A flip writes false for the directories of its own name only (§4.1, TD-3004): both killed before any tick
+    rewrites a verdict, the other unattended session's leftovers still end."""
+    r = rec("ao-x", unattended=True)
+    d = start(h, "ao-x", 100, 300, record=r)
+    other = start(h, "ao-y", 200, 400, record=rec("ao-y", unattended=True))
+    await tick(h, clock)
+    assert verdicts(h) == {d: True, other: True}
+    r.unattended = False
+    h._pane_mode_interactive("ao-x")
+    assert verdicts(h) == {d: False, other: True}
+    kill(h, "ao-x", 100)
+    kill(h, "ao-y", 200)
+    await past_grace(h, clock)
+    assert not ended(h, d)
+    assert ended(h, other)
+
+
 async def test_flipped_to_unattended_then_killed_is_ended(h, clock):
     r = rec("ao-x", unattended=False)
     d = start(h, "ao-x", 100, 300, record=r)
