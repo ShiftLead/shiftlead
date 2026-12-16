@@ -2,22 +2,29 @@
  "id": "TD-3091",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3091",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3091",
  "pr": 6178,
- "entered_at": "2026-12-16T11:43:24Z",
+ "entered_at": "2026-12-16T11:44:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "39bbd0e1f46052b10da4003050048b9f5f0ab7dd",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T11:43:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 39bbd0e1. Meets Done when: the grep over 4.5a-controls.md and docs/briefs/ finds only not-built wording, and the history line is present. One non-blocking finding: docs/design/4.5a-controls.md:36 (and docs/history/TD-3091.md) says a flip to unattended hands the session to the stall reading, but the stall reading does not depend on mode: _observe calls _stall_check for every live hook-fed, non-tools record (agent_tick.py:9001-9002; design 4.2 Liveness cross-check), so an interactive session is already read for stalled?. The entry's Fix asked for this wording; dropping 'and the stall reading' would make the row exact.",
+   "by": "ao-shiftlead-review-td-3091",
+   "to": "protected-read",
+   "head": "39bbd0e1f46052b10da4003050048b9f5f0ab7dd",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3091",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T11:43:43Z",
+    "ended": "2026-12-16T11:44:24Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T11:44:24Z"
   }
  ],
  "intent": null,
