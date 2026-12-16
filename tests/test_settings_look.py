@@ -217,6 +217,8 @@ def test_hit_areas_are_forty_pixels_on_a_touch_screen():
         ".setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }",
         ".setarea .page .toollists a:not(.btn):not(.teamtab) { display: inline-block; padding-block: 0;"
         " line-height: 40px; }",
+        # a cure's links on the team page: neither 38 px high nor over the stop's − under them (TD-3221)
+        ".setarea .page .cure a:not(.btn) { display: inline-block; padding-block: 0; line-height: 40px; }",
     ):
         assert rule in block, rule
 
