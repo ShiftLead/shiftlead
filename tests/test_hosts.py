@@ -29,7 +29,7 @@ def test_local_host_from_file(tmp_path, monkeypatch):
     h = hosts.local_host()
     assert (
         h.runs_keep_days == 0 and h.local is False and h.volatile is False
-    )  # 0 keeps all; only a real boolean is true
+    )  # 0 turns off the age rule alone; only a real boolean is true
     for bad in ("local: [not a mapping\n", "local: [a, b]\n", "local: true\n", "- just\n- a list\n", ""):
         (tmp_path / "hosts.yml").write_text(bad)
         h = hosts.local_host()  # malformed YAML, a non-mapping, or an empty file: fallback, never a crash
