@@ -184,7 +184,7 @@ def test_the_holds_press_handlers_text_sends_a_hidden_cards_link_to_the_repo_pag
     at = js.index('const hl = e.target.closest("a.holdsref[data-repo-href]");')
     near = js[at : at + 400]
     assert 'if (hl && (hl.getAttribute("href") || "").startsWith("#")) {' in near
-    assert 'const at = onCard(AO.hashId(hl.getAttribute("href")));' in near
+    assert 'const hid = AO.hashId(hl.getAttribute("href")), at = onCard(hid);' in near
     assert (
         'if (!at || at.closest(".qoff")) { e.preventDefault(); location.href = hl.dataset.repoHref; return; }' in near
     )

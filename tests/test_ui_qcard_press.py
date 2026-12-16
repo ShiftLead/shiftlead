@@ -239,7 +239,8 @@ def test_the_click_handler_and_the_queue_are_wired():
     # the Queue's re-read reapplies the keep before the items' own keep takes a left row out
     q = JS[JS.index("AO.queue = function") :]
     assert q.index("AO.qcardReapply(lists);") < q.index("AO.restoreRowErrs(lists, errs);")
-    assert "AO.qRecount = () => { if (filters) AO.qDrawSummary(" in q
+    assert "AO.qRecount = () => { if (filters) summary(AO.qFiltered(picks)); };" in q
+    assert "const summary = (filtered) => AO.qDrawSummary(" in q  # Up next's stubs counted too (TD-3246)
     # the click handler's `finally` never lets a card's keep go
     fin = JS[JS.index("    } finally {\n      // a rule 4 press that was answered") :][:900]
     assert "qcard" not in fin
