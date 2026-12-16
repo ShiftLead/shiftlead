@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6120",
+ "holder": null,
  "branch": "lift/TD-3274/live",
  "pr": 6120,
- "entered_at": "2026-12-16T05:13:17Z",
+ "entered_at": "2026-12-16T05:14:53Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "51c43a9bdf1eedb0c90933e3d18564e3aa59212c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "51c43a9bdf1eedb0c90933e3d18564e3aa59212c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "51c43a9bdf1eedb0c90933e3d18564e3aa59212c",
    "at": "2026-12-16T05:13:17Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 51c43a9b. The diff is TD-3274 alone: the event (live) gate dropped and its Log line added. Re-ran event_checks.py: passed, evidence shiftlead@7e40e7e5, which is where origin's promote/live tag points, is on main, contains #6097 (af5e1d1dd) and holds the Event section. cadence/precheck is green on the head.",
+   "by": "ao-shiftlead-protected-read-job-pr-6120",
+   "to": "merge",
+   "head": "51c43a9bdf1eedb0c90933e3d18564e3aa59212c",
+   "at": "2026-12-16T05:14:53Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "51c43a9bdf1eedb0c90933e3d18564e3aa59212c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
