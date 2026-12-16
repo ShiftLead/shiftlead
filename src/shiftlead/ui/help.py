@@ -10,6 +10,8 @@ session's (TD-071 item 8).
 
 from __future__ import annotations
 
+import functools
+import json
 from dataclasses import dataclass
 
 
@@ -1334,3 +1336,31 @@ def first_sentence(key: str) -> str:
         (i + 1 for i, c in enumerate(text) if c in ".!?" and (i + 1 == len(text) or text[i + 1] == " ")), len(text)
     )
     return text[:end]
+
+
+HELPS_JS = "helps.js"
+
+
+@functools.cache
+def helps_js() -> bytes:
+    """`helps.js` (§4.5 *Page loads*: *Each fixed text once a page*, TD-3298): every key's first sentence,
+    written from the table once per process and served under `/static/` with a `?v=` hash of its text, as
+    the static files are. It adds `AO.help(key)` to the `window.AO` that `app.js` makes, and one listener
+    on the document that sets a `data-tip` element's `title` the first time it is hovered or focused,
+    only where it has no `title` attribute — so a title the script has set wins."""
+    table = json.dumps({h.key: first_sentence(h.key) for h in HELP}, ensure_ascii=False, separators=(",", ":"))
+    return (
+        "/* shiftlead: each help sentence once, by key (design §4.5 Page loads: Each fixed text once a page). "
+        "Written from ui/help.py; do not edit. */\n"
+        "(function () {\n"
+        f"  const H = {table};\n"
+        "  const AO = (window.AO = window.AO || {});\n"
+        '  AO.help = (key) => H[key] || "";\n'
+        "  const tip = (ev) => {\n"
+        '    const el = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;\n'
+        '    if (el && !el.hasAttribute("title")) el.setAttribute("title", AO.help(el.dataset.tip));\n'
+        "  };\n"
+        '  document.addEventListener("pointerover", tip, true);\n'
+        '  document.addEventListener("focusin", tip, true);\n'
+        "})();\n"
+    ).encode()

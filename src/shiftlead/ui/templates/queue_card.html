@@ -28,12 +28,12 @@
     {%- set mine = (c.places or []) | selectattr('repo', 'equalto', repo) | list if repo else [] %}
     {#- a Waiting card's wait column where the number would be (§4.5a *Queue page, Waiting: the wait column*,
         TD-918): what it waits for at the number's size, the repo's chip, and the place it would take #}
-    {% if c.group == 'waiting' and c.wait %}<span class="qplace qwait" title="{{ help_title('wait-column') }}"><span class="qn">{{ c.wait.column }}</span>{% for w in c.would_be or [] if not repo or w.repo == repo %}{% if c.chips and not repo %}<span class="qprepo">{{ w.repo }}</span>{% endif %}<span class="qwouldbe">would be {{ w.n }} in {{ w.repo }}</span>{% endfor %}</span>
-    {%- elif mine %}<span class="qplace" title="{{ help_title('up-next-number') }}">{{ mine[0].n }}</span>
-    {%- elif c.chips and c.places and not repo %}<span class="qplace multi" title="{{ help_title('up-next-number') }}">{% for p in c.places %}<span class="qpn"><span class="qn">{{ p.n }}</span><span class="qprepo" title="its place among {{ p.repo }}'s Up next cards">{{ p.repo }}</span></span>{% endfor %}</span>
+    {% if c.group == 'waiting' and c.wait %}<span class="qplace qwait"{{ help_attr('wait-column') }}><span class="qn">{{ c.wait.column }}</span>{% for w in c.would_be or [] if not repo or w.repo == repo %}{% if c.chips and not repo %}<span class="qprepo">{{ w.repo }}</span>{% endif %}<span class="qwouldbe">would be {{ w.n }} in {{ w.repo }}</span>{% endfor %}</span>
+    {%- elif mine %}<span class="qplace"{{ help_attr('up-next-number') }}>{{ mine[0].n }}</span>
+    {%- elif c.chips and c.places and not repo %}<span class="qplace multi"{{ help_attr('up-next-number') }}>{% for p in c.places %}<span class="qpn"><span class="qn">{{ p.n }}</span><span class="qprepo" title="its place among {{ p.repo }}'s Up next cards">{{ p.repo }}</span></span>{% endfor %}</span>
     {%- else %}<span class="qplace">{{ c.place if c.place else '' }}</span>{% endif %}
     <div class="qmain">
-    {%- set rp, hash, tid = (t.show or '').rpartition('#') %}<span class="qid mono strong">{{ rp }}{% if hash %}<wbr><span class="qtid">#{{ tid }}</span>{% else %}{{ tid }}{% endif %}</span><span class="qheldw" aria-hidden="true" title="{{ help_title('card-held') }}">held</span>{% if c.group != 'loose' %}{{ pbadge(t.priority) }}{% endif %}
+    {%- set rp, hash, tid = (t.show or '').rpartition('#') %}<span class="qid mono strong">{{ rp }}{% if hash %}<wbr><span class="qtid">#{{ tid }}</span>{% else %}{{ tid }}{% endif %}</span><span class="qheldw" aria-hidden="true"{{ help_attr('card-held') }}>held</span>{% if c.group != 'loose' %}{{ pbadge(t.priority) }}{% endif %}
     <span class="qtitle">{{ md(t.title, inline=True) }}{{ synopsis(t.synopsis, ' ') }}</span>
     <span class="qright">
       {#- the move arrows, Start session, then the ⋯ (TD-914), a gap, then the facts #}
@@ -47,7 +47,7 @@
       {%- set ss = c.session or {} %}{% set sp = (ss.start or '').split('#') %}
       {%- if c.items_n == 1 %}
       {%- elif ss.own %}<button class="btn sm ghost qstart" type="button" data-act="ledger_start" data-verb="opening…" data-id="person" data-repo="{{ sp[0] }}" data-ref="{{ sp[1] }}" data-card="{{ c.id }}" title="your session on this card: go to its Focus — nothing is started">Open session</button>
-      {%- elif ss.start %}<button class="btn sm ghost qstart" type="button" data-act="ledger_start" data-id="person" data-repo="{{ sp[0] }}" data-ref="{{ sp[1] }}" data-card="{{ c.id }}" title="{% if c.items_n %}{{ help_title('card-start-all') }}{% else %}{{ help_title('card-start') }}{% endif %}">Start session</button>{% endif %}
+      {%- elif ss.start %}<button class="btn sm ghost qstart" type="button" data-act="ledger_start" data-id="person" data-repo="{{ sp[0] }}" data-ref="{{ sp[1] }}" data-card="{{ c.id }}"{% if c.items_n %}{{ help_attr('card-start-all') }}{% else %}{{ help_attr('card-start') }}{% endif %}>Start session</button>{% endif %}
       {# the top entry's state where the card's own words do not already say it: *ready* is the status's,
          a need the amber badge's, *held by X* the holder's pill, a Waiting card's leaf its wait phrase #}
       {{ extras(t.ext, repo) }}{{ meter(t.meter) }}{#- *with you in <name>* on a top entry that needs nothing of the person stands in the pill's place, a link; a
@@ -58,11 +58,11 @@
       {#- the header's ⋯ acts on the top entry, the same macro as a row's (§4.5 screen 12 *Three verbs: ⋯*, TD-914);
           then **Its own page**, a link, so a *done* header keeps it (TD-1808) #}
       {%- if not t.ext %}{{ menu(t) }}{% endif %}
-      <a class="qownpage" href="{{ card_path(c.id) }}" data-cardhref title="{{ help_title('card-open-card') }}">Its own page</a>
+      <a class="qownpage" href="{{ card_path(c.id) }}" data-cardhref{{ help_attr('card-open-card') }}>Its own page</a>
       <span class="qgap"></span>
       {%- if c.group == 'in_progress' %}<span class="qcount qdone">{{ c.done }}/{{ c.of }} done</span>
       {%- elif c.of and c.of > 1 %}<span class="qcount meta">{{ c.of }} entries</span>{% endif %}
-      {%- if n.read %}<span class="qreadn meta" title="{{ help_title('read-n') }}" data-n="{{ n.read }}">{{ count_words('read', n.read) }}</span>{% endif %}
+      {%- if n.read %}<span class="qreadn meta"{{ help_attr('read-n') }} data-n="{{ n.read }}">{{ count_words('read', n.read) }}</span>{% endif %}
       {#- the status ends the line: the pill wherever the card has a Decide or Do item, *steer* or *stalled* beside
           it when that is the status; on Up next the ledger's word without one; on a Waiting card its wait phrase,
           the pill or the word beside it; on an In progress card *d/m done* stands where the word would #}
@@ -71,7 +71,7 @@
       {#- the card's *stalled* opens the record it stands for, its `stalled_holder` (TD-1724); plain with none #}
       {%- if word == 'stalled' and c.stalled_holder %}<a class="qstatus s-{{ word }}" href="/focus/{{ c.stalled_holder.id }}" title="open {{ c.stalled_holder.name }}">{{ word }}</a>
       {%- elif word %}<span class="qstatus s-{{ word }}">{{ word }}</span>{% endif %}
-      {%- if c.group == 'waiting' and c.wait %}<span class="qstatus s-waits" title="{{ help_title('wait-column') }}">{{ c.wait.phrase }}</span>
+      {%- if c.group == 'waiting' and c.wait %}<span class="qstatus s-waits"{{ help_attr('wait-column') }}>{{ c.wait.phrase }}</span>
       {%- elif c.group != 'in_progress' and c.status and c.status not in ('needs you', 'steer', 'stalled') %}<span class="qstatus s-{{ c.status | replace(' ', '-') }}">{{ c.status }}</span>{% endif %}
       {% if c.new %}<span class="meta">not on the Queue yet</span>{% endif %}
     </span>

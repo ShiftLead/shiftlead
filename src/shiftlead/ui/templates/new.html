@@ -163,7 +163,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
         selected — nothing runs yet. Drawn where the render's count is above none; not for *shell (no agent)* -#}
     <div class="field"><div class="row gap labelrow"><label>Opening prompt (optional)</label>
       {%- if saved_count %}
-      <details class="more" id="newsaved"><summary class="btn sm" title="{{ help_title('saved-menu') }}">Saved ▾</summary><div class="menu" id="newsavedmenu" role="menu" aria-label="saved prompts"></div></details>
+      <details class="more" id="newsaved"><summary class="btn sm"{{ help_attr('saved-menu') }}>Saved ▾</summary><div class="menu" id="newsavedmenu" role="menu" aria-label="saved prompts"></div></details>
       {%- endif %}</div><textarea class="input tall" name="prompt" placeholder="Paste the brief, or leave empty to start at the prompt.">{{ prefill.prompt }}</textarea></div>
     {# design §4.5a New session **Controllers** picker (§4.8, TD-036): which sessions may act on
        this one once it starts. The candidates are the sessions holding `control` — nothing

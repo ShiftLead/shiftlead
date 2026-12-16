@@ -26,8 +26,8 @@
    holders, then writes the decided line. `root` is the checkout the press names the repo by (a Queue row's repo is its name). #}
 {% macro controls(r, root='', in_menu=False) %}{% if r and not r.archived and r.id %}{% set b = 'role="menuitem"' | safe if in_menu else 'class="btn sm ghost"' | safe %}
   {%- set repo = root or r.repo %}{% set board = (r.repo or 'the repo') ~ "'s board" %}
-  {%- set done %}{% if r.needs != 'owner' and not r.builds_open %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}" title="{{ help_title('row-done') }}">Done…</button>{% endif %}{% endset %}
-  {%- set design %}{% if r.page in ('pickable', 'live-check') or (r.page == 'blocked' and r.blocked_open) %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="design" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}" title="{{ help_title('row-back-to-design') }}">Back to design…</button>{% endif %}{% endset %}
+  {%- set done %}{% if r.needs != 'owner' and not r.builds_open %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-done') }}>Done…</button>{% endif %}{% endset %}
+  {%- set design %}{% if r.page in ('pickable', 'live-check') or (r.page == 'blocked' and r.blocked_open) %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="design" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-back-to-design') }}>Back to design…</button>{% endif %}{% endset %}
   {#- inline the Inbox's order; in the ⋯ the design's (§4.5 screen 12 *Three verbs: ⋯*) #}
   {%- if in_menu %}{{ design }}{{ done }}{% else %}<span class="qctl">{{ done }}{{ design }}</span>{% endif %}
 {%- endif %}{% endmacro %}
@@ -36,7 +36,7 @@
    controls behind one mark, always drawn, bare at every width: the names it holds are in its `title` and its label,
    never drawn beside it on hover (§4.5 *A hover changes colour, never layout*, TD-926). A control of its own: `Enter` opens it, the arrows move, `Esc` closes and
    puts focus back on the mark (`AO.qDots`). Its menu is the page's `details.more`, placed by the same script. #}
-{% macro dots(names) %}<details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="the team's controls: {{ names | join(', ') }}">⋯</summary><div class="menu" role="menu" title="{{ help_title('card-dots') }}">{{ caller() }}</div></details>{% endmacro %}
+{% macro dots(names) %}<details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="the team's controls: {{ names | join(', ') }}">⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>{{ caller() }}</div></details>{% endmacro %}
 
 {# a Queue row's ⋯, and the card header's on its top entry (§4.5 screen 12 *Three verbs: ⋯*): **Lift the hold** where
    the row's `lift_here` is set (§4.4 *Where Lift the hold is drawn*, TD-1831), the row's controls

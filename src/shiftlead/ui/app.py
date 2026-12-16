@@ -2386,6 +2386,16 @@ class Readings:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="shiftlead")
+
+    @app.get(f"/static/{helpmod.HELPS_JS}", include_in_schema=False)
+    async def helps_js(request: Request) -> Response:
+        """`helps.js` (§4.5 *Page loads*: *Each fixed text once a page*, TD-3298): written from `help.py`'s table,
+        not a file, and served as a static file is — kept a year where its URL carries the `?v=` hash, gzipped by
+        `_Gzip`. Routed before the mount, which would answer it 404."""
+        hashed = bool(request.query_params.get("v"))
+        cache = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return Response(helpmod.helps_js(), media_type="text/javascript", headers={"Cache-Control": cache})
+
     app.mount("/static", _Static(directory=str(HERE / "static")), name="static")
 
     @app.get("/sw.js", include_in_schema=False)

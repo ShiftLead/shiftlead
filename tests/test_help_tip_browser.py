@@ -1,0 +1,176 @@
+"""§4.5 *Page loads*: *Each fixed text once a page* (TD-3294, built by TD-3298), in a browser on the seeded home of
+`test_ui_page_bytes`: a control carrying `data-tip` shows its help sentence as its `title` once hovered or focused, on a
+load and on a control a re-read drew; Settings' **Send a test** keeps *save first* while its card holds changes and
+takes its sentence back once clean; the Flows page's **+ New flow** and the Focus's ending banner's **Resume** carry
+theirs; and on a card's page a header part whose control was hovered is left in place by an unchanged re-read."""
+
+from __future__ import annotations
+
+import json
+import socket
+import subprocess
+import threading
+import time
+
+import pytest
+import uvicorn
+from test_ui_page_bytes import _app
+
+pytestmark = pytest.mark.integration
+
+EXITED = {
+    "id": "ended-1",
+    "name": "ended-1",
+    "state": "exited",
+    "kind": "agent",
+    "agent": True,
+    "adapter": "claude-code",
+    "adapter_id": "0b7c-resume-me",
+    "unattended": False,
+    "ending_text": "exited by itself",
+    "created": "2026-12-15T09:00:00Z",
+    "tail": [],
+    "capabilities": [],
+    "controllers": [],
+}
+
+
+@pytest.fixture
+def served(tmp_path, monkeypatch):
+    """The seeded home's UI on a free port, its fake host agent answering `get` with an ended Claude Code record."""
+    app = _app(tmp_path, monkeypatch)
+    from shiftlead.ui import app as ui
+
+    seeded = ui.LocalClient
+
+    class Fake(seeded):
+        async def call(self, method, **kw):
+            if method == "get":
+                return {**EXITED, "dir": str(tmp_path / "samscrape"), "repo": str(tmp_path / "samscrape")}
+            if method == "flows":  # no flow yet: the page draws its list, + New flow on it
+                return {"flows": [], "models": [], "briefs": {}, "max_moves": 25}
+            return await super().call(method, **kw)
+
+    monkeypatch.setattr(ui, "LocalClient", Fake)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    t.join(10)
+
+
+READ = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+TIP = "(el) => ({ key: el.dataset.tip, title: el.getAttribute('title'), help: AO.help(el.dataset.tip) })"
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(f"{pg.url}: {e}"))
+    pg.on("console", lambda m: errs.append(f"{pg.url}: {m.text}") if m.type == "error" else None)
+
+    # the Queue: no title in the HTML; a hover sets one, a focus sets another's; and on a card the re-read drew
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qmore")
+    out["sent_titles"] = pg.evaluate("document.querySelectorAll('[data-tip][title]').length")
+    hov = pg.locator("#qcards [data-tip]:visible").first
+    out["before"] = hov.evaluate(TIP)
+    hov.hover()
+    out["hovered"] = hov.evaluate(TIP)
+    # keyboard focus: Tab until a control carrying a key has it, one no hover reached
+    hov.evaluate("(el) => { el.dataset.hovered = '1'; }")
+    for _ in range(200):
+        pg.keyboard.press("Tab")
+        if pg.evaluate("!!(document.activeElement.dataset.tip && !document.activeElement.dataset.hovered)"):
+            break
+    out["focused"] = pg.evaluate("(" + TIP + ")(document.activeElement)")
+    pg.click("#qmore")
+    pg.wait_for_function("() => !document.querySelector('#qcards').hasAttribute('data-past')", timeout=20000)
+    late = pg.locator("#qcards .qcard[data-card]").nth(34).locator("[data-tip]:visible").first
+    late.scroll_into_view_if_needed()
+    out["reread_before"] = late.evaluate(TIP)
+    late.hover()
+    out["reread"] = late.evaluate(TIP)
+
+    # Settings' Send a test: its card made dirty before any hover keeps *save first* through a hover and a focus,
+    # and shows its sentence once the card is clean again
+    pg.goto(url + "/settings", wait_until="load")
+    test = pg.locator(".settgtest")
+    link = test.locator("xpath=ancestor::form").locator("[name=tg_link]")
+    was = link.input_value()
+    link.fill(was + "x")
+    for ev in ("pointerover", "focusin"):
+        test.dispatch_event(ev)
+    out["dirty"] = test.evaluate(TIP)
+    link.fill(was)
+    test.dispatch_event("pointerover")
+    out["clean"] = test.evaluate(TIP)
+
+    # the Flows page's + New flow, drawn by flows.js
+    pg.goto(url + "/flows", wait_until="load")
+    pg.wait_for_selector('[data-fl="new"]', state="attached")  # one in the phone's pick, hidden here
+    out["flows_new"] = pg.evaluate("[document.querySelector('[data-fl=\"new\"]').title, AO.help('flows-new')]")
+
+    # the Focus's ending banner: Resume and Forget, their sentences by key
+    pg.goto(url + "/focus/ended-1", wait_until="load")
+    try:
+        pg.wait_for_selector('#fexited [data-act="resume"]', state="attached", timeout=10000)
+    except Exception:
+        c = pg.content(); sys.exit("\n".join(errs[-8:]) + "\n" + c[c.find("fexited") - 300:][:1500])
+    out["resume"] = pg.evaluate("[document.querySelector('#fexited [data-act=\"resume\"]').title, AO.help('resume')]")
+    out["forget"] = pg.evaluate("[document.querySelector('#fexited [data-act=\"remove\"]').title, AO.help('forget')]")
+
+    # a card's page: a control hovered (its title set), the pointer moved off, a text selection in its part;
+    # an unchanged re-read leaves the part in place, the same element, the selection kept
+    pg.goto(url + "/card/samscrape%23TD-1010", wait_until="networkidle")  # the load's own re-read is done
+    # the header's right part, which the re-read compares as it does a unit (a mail row is marked on its first hover,
+    # `data-paths-asked`, which a re-read swaps on its own)
+    unit = pg.locator(".qhead .qright:has([data-tip]:visible)").first
+    ctl = unit.locator("[data-tip]:visible").first
+    ctl.hover()
+    out["card_tip"] = ctl.evaluate(TIP)
+    uh = unit.element_handle()  # this element, tagged while the pointer holds it; leaving it lets the page patch
+    uh.evaluate("(u) => { u.__kept = 1; }")
+    pg.hover("#cardback")
+    pg.wait_for_timeout(100)
+    uh.evaluate('''(u) => { const r = document.createRange(); r.selectNodeContents(u);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); }''')
+    out["selected"] = pg.evaluate("getSelection().toString().length")
+    with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=20000):
+        pg.evaluate("AO.refreshInboxPage()")
+    pg.wait_for_timeout(300)
+    out["card_after"] = uh.evaluate("(u) => ({ kept: u.__kept === 1, connected: u.isConnected })")
+    out["selected_after"] = pg.evaluate("getSelection().toString().length")
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def test_a_tip_becomes_its_title_and_a_title_the_script_set_wins(served, browser_python):
+    p = subprocess.run([browser_python, "-c", READ, served], capture_output=True, text=True, timeout=240)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["sent_titles"] == 0
+    for k in ("before", "reread_before"):
+        assert got[k]["title"] is None and got[k]["help"], (k, got[k])
+    for k in ("hovered", "focused", "reread", "card_tip"):
+        assert got[k]["title"] == got[k]["help"] and got[k]["help"], (k, got[k])
+    assert got["dirty"]["title"] == "save first: a test sends the saved values", got["dirty"]
+    assert got["clean"]["title"] == got["clean"]["help"] and got["clean"]["key"] == "telegram-test", got["clean"]
+    for k in ("flows_new", "resume"):
+        assert got[k][0] == got[k][1] and got[k][1], (k, got[k])
+    assert got["forget"][0].startswith(got["forget"][1]) and got["forget"][1], got["forget"]
+    assert got["selected"] > 0 and got["card_after"] == {"kept": True, "connected": True}, got
+    assert got["selected_after"] == got["selected"], got
