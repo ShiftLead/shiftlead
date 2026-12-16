@@ -2,19 +2,19 @@
  "id": "TD-3214",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3214",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
- "entered_at": "2026-12-16T00:27:01Z",
+ "entered_at": "2026-12-16T00:29:23Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "4fb855b6a65483f37325cef21580b6ef71973ffa",
+   "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -355,6 +355,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:27:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 95555b2f71f3349f1e1c06b50ece71b5afc45185. The code does what the entry says, and the four findings of my stage's read at 4fb855b6a are fixed. held, on, the order of the rows' reasons, Clear only on a \"no login is on it\" row, none on a node's page, an orphan key with a percent and an amount cleared whole, and no Usage section on a switched Settings page all match the design. The four shots match the UI check. Five touched test files pass here (111: test_kept_reserves, test_node_tools_report, test_settings_page_look, test_usage_report, test_ui_settings); the precheck is green on this head. One finding, blocking. 1 (blocking). The rebase undoes a merged correction on main that has nothing to do with TD-3214. In docs/design/4.5a-controls.md line 18 (the Inbox row's pending mark), commit a24062557 put back the sentence #6079 (9c477a3aa) had corrected. #6079 is already in this branch's base, so git reports no conflict and the merge would carry the revert to main. The head reads \"... or a reload \u2014 nothing at the home holds it (TD-3193, built 2026-12-14: a failure after a press was answered *running* is held by the home, ...)\", which contradicts itself and puts a dated note in the design. main reads \"... or a reload \u2014 a refusal answered at once, before any work, is the page's alone and nothing at the home holds it; a failure after a press was answered *running* is held by the home, for every page and through a load (TD-3193, \u00a74.4 *A press is an operation*)\". The review stage raised it as not blocking; I would not ship with it, because a ship merges the revert and nothing after it puts main's text back. Fix: take main's line 18 whole, and change nothing else. Then `git diff origin/main...HEAD -- docs/design/4.5a-controls.md` shows no change at line 18. Line 141 now says \"built by TD-3215\" where main still says \"designed, not built\"; that is true since #6089 merged, so it can stay.",
+   "by": "ao-shiftlead-protected-read-td-3214",
+   "to": "build",
+   "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:27:27Z",
+    "ended": "2026-12-16T00:29:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 565614,
+      "cache_write": 115537,
+      "input": 14,
+      "output": 5350,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7198
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 11748,
+      "cache_read": 1278921,
+      "cache_write": 162129,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1499
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:29:23Z"
   }
  ],
  "intent": null,
