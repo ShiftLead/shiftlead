@@ -2,22 +2,29 @@
  "id": "TD-3242",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3242",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3242",
  "pr": 6248,
- "entered_at": "2026-12-16T21:08:28Z",
+ "entered_at": "2026-12-16T21:11:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8174e58f4dd277e8a2cd98c47e4726220158fc99",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T21:08:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 8174e58f. All four Done-when items are built, the design and \u00a74.5a change in the same PR, and both UI-check screenshots match their lines. Two findings, neither blocking. (1) A failed line on a mail row outlives the row's next press when that press opens no operation: only _op_open on the same root and target drops a failed operation, and Snooze is not in PRESS_RPCS. Run in a clone: fail a Put on the board on an FYI note after it answered running, call inbox_snooze on the note, and the rows build still draws 'Not put on the board: the board moved on origin. Nothing was sent.' \u00a74.5 says the line stands until the row's next press. (2) An orphaned question's answer always ends with n null, because _answer_orphan opens its mark with root '' \u2014 including when it writes and re-reads the board of a repo the home reads. \u00a74.4's new 'null for one on no repo the home reads' and _op_count's docstring '(\u2026 on no checkout)' say it is null only where there is no such repo, and no test covers that case.",
+   "by": "ao-shiftlead-review-td-3242",
+   "to": "protected-read",
+   "head": "8174e58f4dd277e8a2cd98c47e4726220158fc99",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3242",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T21:09:02Z",
+    "ended": "2026-12-16T21:11:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1466568,
+      "cache_write": 156593,
+      "input": 28,
+      "output": 9317,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0129
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T21:11:22Z"
   }
  ],
  "intent": null,
