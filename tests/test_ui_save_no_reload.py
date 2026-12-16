@@ -811,7 +811,7 @@ BRIEFS_PAGE = """<!doctype html><html><head><meta charset="utf-8"></head><body>
 </div><script src="/static/app.js"></script><script>window.loaded = (window.loaded || 0) + 1;
 AO.onDraw(AO.briefs);</script></body></html>"""
 BRIEF_FORM = """<form class="briefform" data-version="{version}"><input name="name" value="{name}">
-<select name="kind"><option>build</option><option>review</option></select>
+<select name="kind"><option{selected}>build</option><option>review</option></select>
 <textarea name="text">{text}</textarea>{delete}<button type="submit">Save</button></form>"""
 
 BRIEFS_DRIVE = r"""
@@ -819,15 +819,19 @@ import json, sys
 from playwright.sync_api import sync_playwright
 app, page, form = sys.argv[1], sys.argv[2], sys.argv[3]
 # each brief's text and version; a save names the version it was typed against, as briefs.save checks it
-briefs = {"house-b": ["b text", 1], "house-c": ["c text", 1]}
+briefs = {"house-b": ["b text", 1], "house-c": ["c text", 1], "house-d": ["d text", 1], "house-e": ["e text", 1]}
 posts = []
+# a read of the page held while `hold` is set, to be answered later: a brief typed in while the read is out
+hold, held = [False], []
 def draw():
     own = "".join(
         f'<details class="bitem" id="brief-{n}" data-brief="{n}"><summary>{n}</summary>'
         + form.replace("{version}", f"v{v}").replace("{name}", n).replace("{text}", t)
           .replace("{delete}", '<button type="button" data-brief-delete>Delete</button>')
+          .replace("{selected}", " selected")
         + "</details>" for n, (t, v) in sorted(briefs.items()))
     blank = form.replace("{version}", "").replace("{name}", "").replace("{text}", "").replace("{delete}", "")
+    blank = blank.replace("{selected}", "")
     return page.replace("{form}", blank).replace("{own}", own)
 out = {}
 with sync_playwright() as p:
@@ -847,6 +851,9 @@ with sync_playwright() as p:
             if body.get("delete"): briefs.pop(body["name"])
             else: briefs[body["name"]] = [body["text"], now[1] + 1 if now else 1]
             return r.fulfill(body="{}", content_type="application/json")
+        if hold[0]:
+            hold[0] = False
+            return held.append(r)
         r.fulfill(body=draw(), content_type="text/html")
     pg.route("**/*", route)
     errors = []
@@ -856,10 +863,14 @@ with sync_playwright() as p:
     version = lambda n: pg.get_attribute(f"#brief-{n} form", "data-version")
     is_open = lambda n: pg.evaluate(f"document.getElementById('brief-{n}').open")
     blank = lambda: {"shown": not pg.is_hidden("#briefblank"), "name": pg.input_value("#briefblank [name=name]")}
-    pg.evaluate("['house-b', 'house-c'].forEach((n) => { document.getElementById('brief-' + n).open = true; })")
+    pg.evaluate("document.querySelectorAll('details[data-brief]').forEach((d) => { d.open = true; })")
     pg.fill("#brief-house-c [name=text]", "c typed on v1")
     # house-c changed elsewhere (another tab, or its file) while typed in here: the page's next read serves v2
     briefs["house-c"] = ["c changed elsewhere", 2]
+    # house-d changed elsewhere and not typed in here: it takes the read's text and version
+    briefs["house-d"] = ["d changed elsewhere", 2]
+    # house-e changed elsewhere, and typed in here only once the read is out: it keeps its typing and v1 too
+    briefs["house-e"] = ["e changed elsewhere", 2]
     # + New brief opened and typed in, not saved
     pg.click("#briefnew")
     pg.fill("#briefblank [name=name]", "aaa")
@@ -867,10 +878,16 @@ with sync_playwright() as p:
     # house-b saved: drawn as written and still open; house-c keeps its typing and the version it was typed against;
     # + New brief's form stays open with its draft
     pg.fill("#brief-house-b [name=text]", "b saved")
+    hold[0] = True
     pg.click("#brief-house-b [type=submit]")
+    while not held:
+        pg.wait_for_timeout(20)
+    pg.fill("#brief-house-e [name=text]", "e typed while the read was out")
+    held[0].fulfill(body=draw(), content_type="text/html")
     pg.wait_for_function("document.querySelector('#brief-house-b textarea').defaultValue === 'b saved'")
     out["saved"] = {"b": text("house-b"), "b_open": is_open("house-b"), "b_version": version("house-b"),
-        "c": text("house-c"), "c_open": is_open("house-c"), "c_version": version("house-c"), "blank": blank()}
+        "c": text("house-c"), "c_open": is_open("house-c"), "c_version": version("house-c"), "blank": blank(),
+        "d": text("house-d"), "d_version": version("house-d"), "e": text("house-e"), "e_version": version("house-e")}
     # the new brief saved, drawn above house-b and house-c: its own form empty and shut again
     pg.click("#briefblank [type=submit]")
     pg.wait_for_selector("#brief-aaa")
@@ -886,6 +903,10 @@ with sync_playwright() as p:
     pg.click("#brief-house-c [type=submit]")
     pg.wait_for_selector("#briefssaid", state="visible")
     out["refused"] = {"said": pg.inner_text("#briefssaid"), "c": text("house-c")}
+    # house-e's Save names v1 too and is refused
+    with pg.expect_response("**/api/briefs/save") as e_saved:
+        pg.click("#brief-house-e [type=submit]")
+    out["e_refused"] = {"status": e_saved.value.status, "e": text("house-e")}
     out["loaded"] = pg.evaluate("window.loaded")
     out["briefs"] = briefs
     out["posts"] = posts
@@ -919,15 +940,26 @@ def test_a_brief_saved_or_deleted_is_drawn_in_place(tmp_path, browser_python):
         "c_open": True,
         "c_version": "v1",  # the version its typing was made against, not the read's v2
         **typed,
+        "d": "d changed elsewhere",  # not typed in: drawn as the read says
+        "d_version": "v2",
+        "e": "e typed while the read was out",  # typed in only once the read went out: kept, at v1 all the same
+        "e_version": "v1",
     }
     shut = {"shown": False, "name": ""}  # its own save: empty and shut again
     assert got["added"] == {"b": "b saved", "c": "c typed on v1", "c_open": True, "c_version": "v1", "blank": shut}
     assert got["deleted"] == {"b": "b saved", "c": "c typed on v1", "c_open": True, "c_version": "v1"}
     assert got["refused"] == {"said": "changed since you opened it", "c": "c typed on v1"}
-    assert got["briefs"] == {"house-b": ["b saved", 2], "house-c": ["c changed elsewhere", 2]}
+    assert got["e_refused"] == {"status": 409, "e": "e typed while the read was out"}
+    assert got["briefs"] == {
+        "house-b": ["b saved", 2],
+        "house-c": ["c changed elsewhere", 2],
+        "house-d": ["d changed elsewhere", 2],
+        "house-e": ["e changed elsewhere", 2],
+    }
     assert got["posts"] == [
         ["house-b", "v1", False],
         ["aaa", None, False],
         ["aaa", "v1", True],
         ["house-c", "v1", False],
+        ["house-e", "v1", False],
     ]

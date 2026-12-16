@@ -6848,8 +6848,9 @@
     const drawn = async (f, since) => {
       const s = AO.liveOf(said); if (s) s.hidden = true;
       const fold = f.closest("details[data-brief]"), name = fold && fold.open ? fold.dataset.brief : null;
-      // each other brief typed in, and the version it was typed against
-      const typedOn = new Map($$("details[data-brief] form.briefform", page).filter((g) => g !== f && changed(g))
+      // every other brief's version before the read, so one typed in before the read or while it is out keeps the
+      // version it was typed against
+      const typedOn = new Map($$("details[data-brief] form.briefform", page).filter((g) => g !== f)
         .map((g) => [g.closest("details[data-brief]").dataset.brief, g.dataset.version]));
       const was = $("#briefblank", page), blankOpen = !!was && !was.hidden && !was.contains(f);
       if (!(await AO.drawAgain(f, $$("input, select, textarea", f), since))) { say(AGAIN); return; }
