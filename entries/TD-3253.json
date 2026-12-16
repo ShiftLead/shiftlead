@@ -2,19 +2,19 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3253",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T20:37:18Z",
+ "entered_at": "2026-12-16T20:39:38Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1,
+  "second-read:changes-wanted": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "e408e4e14ccbe0cca9610952ef12144f0a207605",
+   "head": "628c148a274a229e0ca621699e3e4c57e0a86c23",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -824,6 +824,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:37:18Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 628c148a, against origin/main 9b82f980 (TD-3217 merged; merges cleanly). No code was run. The fixes for the earlier reads hold in the text. 2 findings, 1 blocking; both are small text changes. BLOCKING 1. HOLDS takes away a row that a Reply leaves standing. \u00a74.5 \"What a press took away is held out\" and TD-3262 step 8 hold \"each entry or trail row it names\" for `reply`, whatever the entry is. But Reply is offered on rows its press does not close: an FYI `note` or a closed question (inbox_row.html `reply_btn`: every mail row not from person or system), an *answered for you* row (Overrule sends `reply`), and an answered question whose asker exited. `inbox_sections` draws each of these in the same section after the reply. \u00a74.5a's row *pending mark; the row leaves on the press* does not list Reply or an answer among the presses that take a row away, and app.js PRESS_LEAVES has neither `reply` nor `answer`. Built as written, replying to a note makes it vanish from the Inbox, its poll and the rail's numbers until a build begun after the press (up to about 8 s by the design's figure). On the note's message page it does more: `AO.inboxEntry`'s re-read asks whether the entry is still in its section, the hold says no, and the page goes to the list (`location.href = back`) instead of reloading to show the reply in the thread, as it does today. The Done-when's \"test per HOLDS action\" requires the hold, and the text contradicts its own rule that \"only a press that takes its row away holds one\". This is the same fault as Re-run and Suspend in the read at e408e4e1. Cure: hold a `reply` (an answer is one too) only where it closes an open `ask` or `steer`, or takes a `blocked` outcome out of Needs you; every other reply holds nothing and is drawn by the pressing page's re-read. Say it in \u00a74.5 and TD-3262 step 8, and add to the Done-when: with the build held, a Reply on a note and an Overrule leave their rows drawn, and a Reply on a note's message page stays on that page. NOT BLOCKING 2. The first read's finding at this head is right and is in no file of the pull request, so the builder would not see it: carry it with the fix. TD-3262 step 4 stops the counts' recount deriving the sections, and today that recount is what sets `needs_cache[\"rows\"]` (app.py:2542, `_counts_derived`), which `heads()` draws an open Sessions page's *asked you* lines from on each delta (app.py:2806). Say that the recount sets it from the kept sections' `needs`, less the held rows, and test a new ask reaching those lines with rows.KEEP on.",
+   "by": "ao-shiftlead-second-read-td-3253",
+   "to": "design",
+   "head": "628c148a274a229e0ca621699e3e4c57e0a86c23",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:37:53Z",
+    "ended": "2026-12-16T20:39:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 772191,
+      "cache_write": 172311,
+      "input": 16,
+      "output": 6229,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.9509
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 10301,
+      "cache_read": 1251443,
+      "cache_write": 165576,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1396
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:39:38Z"
   }
  ],
  "intent": null,
