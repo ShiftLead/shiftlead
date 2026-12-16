@@ -166,6 +166,27 @@ async def test_a_change_reaches_every_holder_with_no_restart(suite_dir, agent):
             await session.call("set_settings", scale={"suites": {agent.host: 1}})
 
 
+@pytest.mark.integration
+async def test_a_node_writes_its_own_default_whatever_the_setting_names_for_its_host(suite_dir, agent):
+    """TD-2996, §6 *Suites at once*: the home's setting is for its own host; a node runs its own default, even with a
+    `settings.yml` that names a number for that very host."""
+    await park_ticks(agent)
+    own = agent._suites_default["n"]
+    doc = settings_mod.load()
+    doc.setdefault("scale", {})["suites"] = {agent.host: own + 3}
+    settings_mod.save(doc)
+    agent.mode = "node"
+    try:
+        agent._suites_keep()
+        assert suites.read_limit(suite_dir) == own, "a node writes the host's own default, not the home's setting"
+        reading = agent._suites_reading()
+        assert reading["home"] is False and reading["n"] == own and reading["set"] is None
+    finally:
+        agent.mode = "home"
+    agent._suites_keep()
+    assert suites.read_limit(suite_dir) == own + 3, "the same file on the home is its setting"
+
+
 @pytest.mark.unit
 def test_only_the_live_home_or_a_named_directory_writes_the_limit(tmp_path, monkeypatch):
     """A scratch home shares the machine's real slot directory with the live home: it writes no number there."""
