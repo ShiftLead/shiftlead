@@ -29,7 +29,7 @@
   what it keeps). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
     `settle`, `unattended_keep` (TD-3025), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
-    `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
+    `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `reserve`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
     `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
@@ -51,7 +51,7 @@
   - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
     account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
     joined, kept or dropped.
-  - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, and `director`'s fields but `level` and
+  - **The person's hand**: `permissions`, `scale.live`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
     TD-1938), which no call writes; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
