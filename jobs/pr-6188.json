@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6188",
+ "holder": null,
  "branch": "lift/TD-3310/live",
  "pr": 6188,
- "entered_at": "2026-12-16T12:41:05Z",
+ "entered_at": "2026-12-16T12:41:59Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "28726826360c931d54d22b64530f21f08f709778",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "28726826360c931d54d22b64530f21f08f709778",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "28726826360c931d54d22b64530f21f08f709778",
    "at": "2026-12-16T12:41:05Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 28726826360c. The event (live) check, re-run against promote/live as it stands (tag at 3833195e0, no shadowing branch), passes: the entry's own Event (live) text is in its file there. Build #6155 (e0064c812) is an ancestor of that commit, and the installed live copy's queue_row.html carries qmenutpl. The diff only drops the Blocked by line and adds the matching Log line; origin/main still carries the gate and the branch merges cleanly.",
+   "by": "ao-shiftlead-protected-read-job-pr-6188",
+   "to": "merge",
+   "head": "28726826360c931d54d22b64530f21f08f709778",
+   "at": "2026-12-16T12:41:59Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "28726826360c931d54d22b64530f21f08f709778",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
