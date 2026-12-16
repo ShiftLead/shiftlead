@@ -2,16 +2,17 @@
  "id": "TD-3199",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3199",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
- "entered_at": "2026-12-16T20:31:11Z",
+ "entered_at": "2026-12-16T20:33:53Z",
  "counts": {
-  "build:work-pushed": 5
+  "build:work-pushed": 5,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "38a599f755a45203cdd7c5044749611d1e06ad1a",
+   "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:31:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3c7413e0a. The last review's blocker is fixed: a ledger row carries data-target in ops.ledger_target's form, which is the target agent_inbox opens its operations on, and AO.opEndsLines matches it; the gone-row browser test carries two ledger rows with the real target (this tab's own line and the held one). Ran at this head: the slow-home, two-browser, gone-row, press-ops, precheck-rules, queue-answer, board and ledger-lift test files, 157 passed, browser tests included. The four screenshots match the lines that cite them. 1. [non-blocking] The branch conflicts with main in tests/test_press_ops.py, on one import line: main added client to the sessionorc import where this branch dropped agent_inbox. The resolution keeps client, which main's new tests use (their Gate is now SlowHome), and the merged tree needs its own precheck.",
+   "by": "ao-shiftlead-review-td-3199",
+   "to": "protected-read",
+   "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:31:19Z",
+    "ended": "2026-12-16T20:33:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 473854,
+      "cache_write": 76616,
+      "input": 14,
+      "output": 2990,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4311
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 110,
+      "output": 38386,
+      "cache_read": 5896268,
+      "cache_write": 469432,
+      "turns": 55,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4411
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:33:53Z"
   }
  ],
  "intent": null,
