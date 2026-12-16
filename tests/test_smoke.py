@@ -280,6 +280,16 @@ def test_a_page_over_its_budget_is_told_with_its_longest_step_and_fails_nothing(
     assert code == 0 and lines[-1] == f"smoke passed; {sm.SKIPPED}"  # every page under: nothing told
 
 
+def test_a_page_over_budget_whose_longest_step_is_its_loops_lag_names_it():
+    """`lag` is read as any step (§6 *The smoke*; §4.5 *The Inbox's own time*, TD-3261): beside the steps, never the
+    total, and named when it is the longest."""
+    got = {"page": "Inbox", "route": "/inbox", "first": 1.4, "bytes": 1000}
+    got["timing"] = "rpc_list;dur=40.0, sections;dur=120.0, render;dur=80.0, lag;dur=610.0, total;dur=1400.0"
+    assert sm.over_budget(got).endswith("— longest step lag 610 ms")
+    got["timing"] = "sections;dur=700.0, lag;dur=30.0, total;dur=1400.0"
+    assert sm.over_budget(got).endswith("— longest step sections 700 ms")
+
+
 def test_the_budget_judges_the_second_load_not_the_cold_one(tmp_path, stub, first_byte, capsys):
     """Each page is loaded twice and the second judged (§6 *This repo's smoke*, TD-886): a slow cold load tells
     nothing."""
