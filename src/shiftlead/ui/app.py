@@ -2624,7 +2624,7 @@ def create_app() -> FastAPI:
                         _pack(counts),
                         max_age=rows_mod.COOKIE_AGE,
                         path="/",
-                        httponly=True,
+                        httponly=False,  # the page writes it too, from an operation's end (`AO.rowsAt`, TD-3255)
                         samesite="strict",
                     )
 

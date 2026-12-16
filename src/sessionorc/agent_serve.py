@@ -639,7 +639,14 @@ class ServeMixin:
         now = self._counts()
         if now == said:
             return
-        if mail.is_person(req.get("caller")) and now.get("rev") != said.get("rev") and self._queue_counts is not None:
+        queue = self._queue_counts
+        # a page's press that ended in its wait may have derived it already (`_op_settle`, TD-3255)
+        if (
+            mail.is_person(req.get("caller"))
+            and now.get("rev") != said.get("rev")
+            and queue is not None
+            and queue.get("rev") != now.get("rev")
+        ):
             await self._queue_pass(datetime.now(UTC))
             now = self._counts()
         resp["counts"] = now

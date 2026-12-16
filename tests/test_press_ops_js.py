@@ -13,6 +13,9 @@ from pathlib import Path
 
 import pytest
 
+from shiftlead.ui import rows
+from shiftlead.ui.app import _unpack
+
 APP = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js"
 
 PROBE = r"""
@@ -37,6 +40,7 @@ global.setTimeout = (f) => { timers.push(f); return timers.length; };
 global.clearTimeout = noop; global.setInterval = noop;
 const rows = {};
 const document = {
+  cookie: "",
   documentElement: el(), body: el(), addEventListener: noop, createElement: () => el(),
   querySelector: (sel) => { const m = /data-msg="([^"]*)"/.exec(sel); return m ? rows[m[1]] || null : null; },
   querySelectorAll: () => [],
@@ -93,8 +97,10 @@ async function run() {
   // done by its event: the call's result
   const p2 = settle(AO.act("person", "ledger", { id: "TD-1" }, { was: "", msg: "m2" }));
   await tick(); await tick();
-  AO.opHeard({ id: posted[posted.length - 1].body.op, state: "done", result: { decided: "x" } });
+  const counts2 = { n: { "/r/é": 7 }, rev: 3, rank: null };
+  AO.opHeard({ id: posted[posted.length - 1].body.op, state: "done", result: { decided: "x" }, counts: counts2 });
   out.done = await p2;
+  out.cookie = document.cookie;  // the end's counts, written as the re-read's `rows_at` (TD-3255)
   // the poll beneath the stream: the home restarted, the operation unknown — the restart's words
   const p3 = settle(AO.act("person", "board", {}, { was: "", msg: "m3" }));
   await tick(); await tick();
@@ -160,6 +166,11 @@ def test_the_page_waits_on_its_operation_and_draws_the_homes_line(tmp_path):
     assert got["failed"]["status"] == 409 and got["failed"]["op"] == got["failed"]["id"]
     assert got["failed"]["id"] not in got["kept_after"]
     assert got["done"] == {"ok": True, "v": {"decided": "x"}}
+    # the done end's counts are the page's `rows_at` cookie, packed as the UI packs a press's (TD-3255)
+    value, *attrs = got["cookie"].split("; ")
+    name, packed = value.split("=", 1)
+    assert name == rows.COOKIE and f"max-age={rows.COOKIE_AGE}" in attrs and "path=/" in attrs
+    assert rows.said(_unpack(packed)) == {"n": {"/r/é": 7}, "rev": 3, "rank": None}
     # the poll finds the home restarted with the operation gone: the restart's words, a verdict unknown
     restart = "the home restarted while this was under way — look before you press again"
     assert got["restarted"] == {"ok": False, "msg": restart, "status": 503}

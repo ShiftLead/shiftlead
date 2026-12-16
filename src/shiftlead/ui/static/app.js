@@ -273,9 +273,21 @@
       if (!AO.opMine(el.dataset.opby) && el.dataset.opother) el.textContent = el.dataset.opother;
     });
   };
+  // the counts an operation's end carries (§4.4 *It is never behind a press*, TD-3255), written as the page's
+  // `rows_at` — the cookie a press's answer sets (`rows.COOKIE`, its ten seconds `rows.COOKIE_AGE`), packed as `_pack`
+  // packs it — so the re-read on the end, and a load after it, wait for rows at or past what the write moved
+  AO.rowsAt = function (counts) {
+    if (!counts || typeof counts !== "object" || typeof document === "undefined") return;
+    try {
+      const raw = new TextEncoder().encode(JSON.stringify(counts));
+      const b64 = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      document.cookie = `rows_at=${b64}; max-age=10; path=/; samesite=strict`;
+    } catch (e) { /* no cookie: the re-read draws what it finds, and the `rows` push puts it right */ }
+  };
   // the operation's end as its call's return would have been: done, its result; failed, a refusal in its words, sent
   // or not as the home says; unknown to the home, ended (its re-read says what landed), unless the home restarted
-  const opEnded = (op) => {
+  const opEnded = AO.opEnded = (op) => {
+    AO.rowsAt(op.counts);
     if (op.state === "done") return { ok: true, value: op.result || {} };
     const err = new Error(op.error || "it failed"); err.status = op.sent ? 503 : 409; err.op = op.id;
     return { ok: false, value: err };
