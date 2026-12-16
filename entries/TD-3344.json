@@ -2,17 +2,17 @@
  "id": "TD-3344",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3344",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3344",
  "pr": 6244,
- "entered_at": "2026-12-16T20:50:44Z",
+ "entered_at": "2026-12-16T20:53:23Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "fd2f2f21e7f6e39af05025f2d573ea5b12cb2051",
+   "head": "35ee8bf52a090f7a464f7acc67cfd903bdfd44b2",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:50:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted, read at 35ee8bf. Three findings, two blocking. 1. BLOCKING. Any host agent start on the default home would repoint every live session's `ao` and `agent-cadence`. \u00a74.1 *The sessions' bin* (docs/design/4.1-session-substrate.md:244-251) and TD-3345 Fix 1 have the host agent rewrite `<home>/bin` to the scripts beside its own `sys.executable`, at its start, before it serves, with no gate. A session that runs `pdm run shiftlead-agent serve` in a worktree without a scratch `SHIFTLEAD_HOME` (AGENTS.md's \"Run the thing\" command) would relink `~/.shiftlead/bin/ao` to that worktree's `.venv/bin/ao`. `<home>/bin` is first on every live session's PATH, so every session's `ao` would then run branch code. This outlasts the dev agent, since nothing rewrites the links until the live agent's next start, and the links dangle once the worktree is reaped. Today such a run changes nothing that persists here, because the units' PATH names the live venv. That is the TD-062 class this design exists to close. \u00a76 already gates its own reading against this case (installed.json must name the agent's prefix); the bin write has no such gate. Say who may write `<home>/bin` when the home has an install record naming another prefix (and what an install with no record yet does), and add the test to TD-3345's Done when. 2. BLOCKING. The design carries dated lines. \u00a74.1 (4.1-session-substrate.md:240-242, \"on 2026-12-16 a build session's ... answered 500 until the live copy was installed again\") and \u00a76 (6-policies.md:2685-2687, \"on 2026-12-16 a session's `pdm sync` made the live venv ...\"). This repo's rule is that the design is present tense with never a dated line, and the dated fact goes to docs/history/TD-3344.md under the same section. State the hazard without the date or the incident narrative; the history already has the incident for \u00a74.1 and needs it for \u00a76. 3. Not blocking. \"The one Python it ran by name\" (4.1-session-substrate.md:265-266) is not true, so the 3.10 case the paragraph guards against is left open elsewhere. The pinned agent-cadence's own scripts call `python3` by name or by `#!/usr/bin/env python3`: the host agent runs `hydrate_worktree.sh` as the default worktree setup (which runs a `python3` heredoc to write settings.local.json), and every session's `agent-cadence hook session-start` runs `cadence_hooks.sh`, whose `python3 cadence_config.py` and shebang children need tomllib (3.11+). Both get the venv's 3.12+ today and the system's python3 after this. No effect on kmaster (system 3.13); on a home whose system python3 is 3.10 the start hooks and worktree setup degrade. Either say this is accepted or give these a python3, and correct the sentence.",
+   "by": "ao-shiftlead-first-read-td-3344",
+   "to": "design",
+   "head": "35ee8bf52a090f7a464f7acc67cfd903bdfd44b2",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3344",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:50:55Z",
+    "ended": "2026-12-16T20:53:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 618417,
+      "cache_write": 109067,
+      "input": 16,
+      "output": 6505,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.625
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 16,
+      "output": 12264,
+      "cache_read": 669925,
+      "cache_write": 113406,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7103
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:53:23Z"
   }
  ],
  "intent": null,
