@@ -3,15 +3,22 @@
 page reads the rest once, by `part=1&open=up_next`, on its *+n more up next* line and on what needs it: a message
 page's **‹ Back** to an item on a card past the thirty, a move past the last drawn card, a Back load of an entry
 that had read it. A message page's `j` / `k` walk the whole list as filtered, a remembered pick costs one bounded
-read, and a failed read keeps the page stubbed, its counts whole. Run in a browser, served on a port of its own."""
+read, and a failed read keeps the page stubbed, its counts whole. Run in a browser, served on a port of its own;
+what needs two team chips (TD-3276) runs on a home of its own, the seeded home and a second repo."""
 
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
+import threading
+import time
+from pathlib import Path
 
 import pytest
+import uvicorn
 from test_ui_doing_pick_browser import served  # noqa: F401 — the seeded home's UI on a port of its own
+from test_ui_page_bytes import _app, _home
 
 pytestmark = pytest.mark.integration
 
@@ -293,3 +300,153 @@ def test_a_back_load_with_qrest_and_a_stored_place_lands_on_the_place_whole(road
     pl = roads["place"]
     assert roads["left_to"] != "/queue", roads["left_to"]
     assert pl["whole"] >= 1 and pl["cards"] == 224 and abs(pl["now"] - pl["top"]) < 4, pl
+
+
+# TD-3276 (review of #6101): what reads Up next's rest where its picks span two team chips. A home of these tests'
+# own: the seeded home and a second repo, `contractmatch` (a chip of its own, no team serving it), whose four open
+# entries all rank past Up next's first thirty and are in no other group, so on a load with no pick its every card is
+# a stub. (`test_ui_page_bytes`' seed stays as its size test measures it.)
+SECOND = "contractmatch"
+
+
+def _two_repos(root: str) -> tuple[dict, list, dict]:
+    repos, fleet, doing = _home(root)
+    (reading,) = repos.values()
+    other = str(Path(root).parent / SECOND)
+    entries = [
+        {"id": f"TD-{n}", "title": f"an open entry of the second repo, number {n}", "for_page": "pickable",
+         "priority": "low", "owner": "grinder"}
+        for n in range(5000, 5004)
+    ]  # fmt: skip
+    repos[other] = {
+        **reading,
+        "name": SECOND,
+        "root": other,
+        "remote": f"git@github.com:eye/{SECOND}.git",
+        "ledger": {**reading["ledger"], "entries": entries, "by_priority": {"low": 4}, "by_kind": {"pickable": 4}},
+        "boards": {"today": reading["boards"]["today"], "boards": []},
+    }
+    return repos, fleet, doing
+
+
+@pytest.fixture
+def served_two(tmp_path, monkeypatch):
+    """The two-repo home's UI on a free port of its own, for the length of the test."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = _app(tmp_path, monkeypatch, home=_two_repos)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    t.join(10)
+
+
+CHIPS = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url, chip = sys.argv[1], sys.argv[2]
+WHOLE = "() => { const q = document.querySelector('#qcards'); return !!q && !q.hasAttribute('data-past'); }"
+CARDS = "() => document.querySelectorAll('#qcards .qcard[data-card]').length"
+SEEN = '''() => { const n = document.querySelector("#qnone"), m = document.querySelector("#qmore");
+  return { none: n ? !n.hidden : null, line: m && !m.classList.contains("qoff") ? m.textContent : "",
+    stubbed: document.querySelector("#qcards").hasAttribute("data-past"), search: location.search,
+    shown: document.querySelectorAll(".qgroup .qcard:not(.qoff)").length }; }'''
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
+    ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    pg = ctx.new_page()
+    reads = []
+    part = lambda r: "/queue?" in r.url and "part=1" in r.url
+    pg.on("request", lambda r: reads.append(r.url.split("?", 1)[1]) if part(r) else None)
+    whole = lambda: sum("open=up_next" in u for u in reads)
+
+    # a load with the second repo's chip, its target a Waiting card of the first repo, which the chip hides: the drop
+    # reads the rest once, then drops the picks and rings the card
+    pg.goto(url + "/queue", wait_until="load")
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+    pg.goto(url + "/queue", wait_until="load")
+    out["chips"] = pg.evaluate(
+        "[...document.querySelectorAll('#qfilters a.qf[data-k=\"team\"]')].map((a) => a.dataset.v)")
+    target = pg.evaluate(
+        "[...document.querySelectorAll('.qgroup[data-group=\"waiting\"] .qcard[data-card]')]"
+        ".find((c) => !(c.dataset.repos || '').split(' ').includes('" + chip + "')).dataset.card")
+    pg.goto("about:blank")
+    reads.clear()
+    pg.goto(url + "/queue?team=" + chip + "#" + target, wait_until="load")
+    try:  # a drop that never reads the rest leaves the page stubbed: what it holds is read below, for the assertion
+        pg.wait_for_function(WHOLE, timeout=10000)
+        pg.wait_for_selector(f'.qcard[data-card="{target}"] .qring, .qcard.qring[data-card="{target}"]', timeout=10000)
+    except Exception:
+        pass
+    pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
+    on = f'.qcard[data-card="{target}"]'
+    out["dropped"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "search": pg.evaluate("location.search"),
+                      "shown": pg.eval_on_selector(on, "(c) => !c.closest('.qoff')"),
+                      "ring": pg.eval_on_selector(on, "(c) => c.matches('.qring') || !!c.querySelector('.qring')")}
+
+    # on a stubbed page with no pick, the second repo's chip pressed: none of its cards is drawn, but its stubs pass
+    # the chip, so the note no open card fits stays hidden while the rest is out and after it has failed
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qmore")
+    out["before"] = pg.evaluate(SEEN)
+    held = []
+    pg.route("**/queue?*open=up_next*", lambda r: held.append(r))
+    pg.click(f'#qfilters a.qf[data-k="team"][data-v="{chip}"]')
+    for _ in range(200):
+        if held:
+            break
+        pg.wait_for_timeout(50)
+    pg.wait_for_timeout(300)
+    out["out"] = {**pg.evaluate(SEEN), "held": len(held)}
+    for r in held:
+        r.abort()
+    pg.wait_for_function("() => document.querySelector('#qmore').textContent.startsWith('could not read')",
+                         timeout=20000)
+    out["failed"] = pg.evaluate(SEEN)
+    b.close()
+print(json.dumps(out))
+"""
+
+
+_CHIPS: dict = {}
+
+
+@pytest.fixture
+def chips(served_two, browser_python):
+    """The script's one run, shared by the two tests below."""
+    if "out" not in _CHIPS:
+        p = subprocess.run(
+            [browser_python, "-c", CHIPS, served_two, SECOND], capture_output=True, text=True, timeout=300
+        )
+        _CHIPS["out"] = (p.returncode, p.stdout, p.stderr)
+    code, stdout, stderr = _CHIPS["out"]
+    assert code == 0, stderr
+    return json.loads(stdout)
+
+
+def test_a_chip_hiding_a_loads_drawn_target_reads_the_rest_then_drops_and_rings(chips):
+    assert SECOND in chips["chips"], chips["chips"]
+    d = chips["dropped"]
+    assert d == {"whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
+
+
+def test_stubs_the_chip_passes_keep_the_no_card_note_hidden_while_the_rest_is_out_and_after_it_fails(chips):
+    before = chips["before"]
+    assert before["stubbed"] and before["line"] == "+198 more up next" and before["none"] is False, before
+    held = chips["out"]
+    assert held["held"] >= 1 and held["search"] == f"?team={SECOND}", held
+    assert held["stubbed"] and held["shown"] == 0 and held["none"] is False, held  # no card drawn, four stubs pass
+    assert held["line"] == "reading…", held
+    failed = chips["failed"]
+    assert failed["stubbed"] and failed["shown"] == 0 and failed["none"] is False, failed
+    assert failed["line"] == "could not read — press again", failed

@@ -107,10 +107,11 @@ def _home(root: str) -> tuple[dict, list, dict]:
     return {root: reading}, fleet, doing
 
 
-def _app(tmp_path, monkeypatch):
-    """The UI's app on the seeded home, its host agent a fake that answers from `_home`."""
+def _app(tmp_path, monkeypatch, home=None):
+    """The UI's app on the seeded home, its host agent a fake that answers from `_home` (or `home`, a browser test's
+    own seed built on it)."""
     root = str(tmp_path / "samscrape")
-    repos, fleet, doing = _home(root)
+    repos, fleet, doing = (home or _home)(root)
     # the Queue's reading of those 300 entries (TD-3246), and the person's mail about some of them: an ask and an
     # fyi about every tenth entry, so Up next's cards past the thirty carry Decide and Read items
     queue = queue_mod.reading(repos, [], NOW)
