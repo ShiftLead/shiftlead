@@ -371,3 +371,28 @@ def test_the_disposable_list_is_the_designs(repo):
     }  # fmt: skip
     assert (gitinfo.REAP_WITHIN, gitinfo.REAP_STEP) == (60.0, 20.0)
     assert os.access(pinned_script("check_cadence.py"), os.R_OK)  # the gate the test above loads
+
+
+def test_the_reap_and_the_setup_name_one_hydrate_script(tmp_path, monkeypatch):
+    """TD-2967, §4.1 *The worktree* and §5 `worktree_setup:`: the hydrate script is `hydrate_command`'s — a
+    pinned repo's pinned tree's with no copy in the checkout, else the checkout's own executable copy, else none;
+    and both design sections say so by that name."""
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    monkeypatch.setattr(gitinfo.cadence, "pinned", lambda root: False)
+    assert gitinfo.hydrate_command(repo) is None
+    script = repo / gitinfo.HYDRATE
+    script.write_text("#!/bin/sh\n")
+    script.chmod(0o755)
+    assert gitinfo.hydrate_command(repo) == ([str(script)], None)
+    script.unlink()
+    monkeypatch.setattr(gitinfo.cadence, "pinned", lambda root: True)
+    argv, _env = gitinfo.hydrate_command(repo)
+    assert argv[-2:] == ["run", "hydrate_worktree.sh"]
+    design = Path(__file__).resolve().parents[1] / "docs" / "design"
+    reap = (design / "4.1-session-substrate.md").read_text()
+    seams = (design / "5-configuration.md").read_text()
+    assert "The hydrate script is the one `gitinfo.hydrate_command` gives" in reap
+    assert "main checkout's copy, as the reaper runs it" not in reap
+    assert "(`gitinfo.hydrate_command`, the same\n    script the worktree reap runs" in seams
+    assert "\nworktree_setup: scripts/hydrate_worktree.sh" not in seams
