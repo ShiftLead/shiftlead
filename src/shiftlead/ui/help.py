@@ -1354,7 +1354,7 @@ def helps_js() -> bytes:
         "Written from ui/help.py; do not edit. */\n"
         "(function () {\n"
         f"  const H = {table};\n"
-        "  const AO = (window.AO = window.AO || {});\n"
+        "  const AO = window.AO || (window.AO = {});\n"  # never assigned again where app.js made it
         '  AO.help = (key) => H[key] || "";\n'
         "  const tip = (ev) => {\n"
         '    const el = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;\n'

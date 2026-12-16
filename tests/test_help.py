@@ -190,7 +190,7 @@ def test_helps_js_carries_each_first_sentence_and_the_listener():
     table = json.loads(js.split("const H = ", 1)[1].split(";\n", 1)[0])
     assert table == {k: first_sentence(k) for k in BY_KEY}
     # added to the `window.AO` that `app.js` made, never a new one; one listener for each road, where no title is
-    assert "window.AO = window.AO || {}" in js and "AO.help = " in js
+    assert "const AO = window.AO || (window.AO = {})" in js and "AO.help = " in js
     assert '"pointerover", tip' in js and '"focusin", tip' in js and '!el.hasAttribute("title")' in js
     # nothing in `app.js`'s own run calls it: `helps.js` loads after `app.js`, before the page's scripts
     base = (UI / "templates" / "base.html").read_text(encoding="utf-8")

@@ -1168,7 +1168,7 @@ def test_ready_to_close_on_focus_says_close_session_as_the_header_does(tmp_path,
         s={**s, "grants_all": [], "ready": []}, host="h", active="Sessions"
     )
     btn = html.split('id="closebtn"')[1].split("</button>")[0]
-    assert btn.endswith(">Close session") and 'title="Kills the session' in btn
+    assert btn.endswith(">Close session") and 'data-tip="close"' in btn
 
 
 def test_row_three_says_where_once_and_the_group_hides_what_it_already_says(tmp_path, monkeypatch):
@@ -1239,7 +1239,7 @@ def test_the_foot_is_quiet_and_only_allow_is_filled(tmp_path, monkeypatch):
     assert f'data-confirm="Close w?" disabled title="{why}' in working
     assert f'<span class="offwhy">{why}' in working  # a touch screen shows no title (§4.5 *Widths*)
     clean = {"branch": "w", "dirty": 0, "unpushed": 0}
-    closes = 'title="Kills the session; the record reads closed.">Close</button>'  # TD-167, TD-979
+    closes = 'data-tip="close">Close</button>'  # TD-167, TD-979; the sentence by key, TD-3298
     assert f'data-confirm="Close w?" {closes}' in foot(_card(git=clean))
 
 
@@ -1682,7 +1682,7 @@ def test_a_defined_team_ends_its_grid_in_the_plus_card_and_no_team_has_none(monk
     # its hover is the help entry's first sentence, and the help entry says no definition changes
     from shiftlead.ui.help import BY_KEY, first_sentence
 
-    assert f'title="{first_sentence("plus")}"'.replace("'", "&#39;") in sections["live"]
+    assert 'data-tip="plus"' in sections["live"] and first_sentence("plus")
     assert "Nothing is written to org.yml" in BY_KEY["plus"].text
 
 

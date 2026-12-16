@@ -77,9 +77,9 @@ def test_the_header_draws_start_session_and_its_dots_then_its_own_page(tmp_path,
     head = _card(html, "s#TD-30", None)
     head = head[: head.index('class="qgap"')]
     assert head.index(">Start session</button>") < head.index('class="more qdots"') < head.index("Its own page")
-    own = re.search(r'<a class="qownpage" href="([^"]+)" data-cardhref title="([^"]+)">Its own page</a>', head)
+    own = re.search(r'<a class="qownpage" href="([^"]+)" data-cardhref data-tip="([\w-]+)">Its own page</a>', head)
     assert own and own.group(1) == "/card/s%23TD-30"
-    assert own.group(2).startswith("Opens this card alone on a page of its own")
+    assert own.group(2) == "card-open-card"  # its help sentence, by key (TD-3298)
     # every Queue card draws it, once, in its header
     assert html.count(">Its own page</a>") == html.count('<div class="qhead"')
 

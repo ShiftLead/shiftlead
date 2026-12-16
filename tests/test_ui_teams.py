@@ -427,9 +427,9 @@ def test_a_live_teams_card_carries_stop_and_stop_now_and_its_fold(world, client)
     html = client.get("/").text
     head = html[html.index('<section class="tgroup" data-team="ao-grind"') :]
     head = head[: head.index('<div class="grid">')]
-    assert 'data-team-act="stop" data-team="ao-grind" title' in head
+    assert 'data-team-act="stop" data-team="ao-grind" data-tip' in head
     assert ">Wind down</button>" in head and ">Stop</button>" not in head  # the label says how it differs from Stop now
-    assert 'data-team-act="stopnow" data-team="ao-grind" title' in head
+    assert 'data-team-act="stopnow" data-team="ao-grind" data-tip' in head
     assert 'data-team-act="start"' not in head
     assert 'data-fold="ao-grind" data-n="1" data-live="1" data-ended="0" aria-expanded="true"' in head
     assert "▾ 1 live<" in head

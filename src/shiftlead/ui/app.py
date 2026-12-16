@@ -212,6 +212,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     folded,  # noqa: F401
     form_person,
     go_now,  # noqa: F401
+    help_attr,  # noqa: F401
     host_down_rows,
     host_name,  # noqa: F401
     identity_note,  # noqa: F401
