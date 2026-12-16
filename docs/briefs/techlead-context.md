@@ -96,10 +96,18 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
   without `control` or membership, held by the director seat or a repo's prompts seat (its own repo's
   records alone).
   *Create adds the creator*, and a child's grants are a subset of its creator's.
-- **Nothing keys on a role, a team or a project** (§9 invariant 9). They are badges. The one
-  exception is the mail gate: its sideways edge admits a session that shares the `team` badge, and
-  its cross-team edge one that shares the `project` badge (§4.10, TD-582). It gates mail only. If an
-  answer would make code branch on a role's name, it is the wrong answer.
+- **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
+  badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a
+  team's settings (§5 `teams.<team>`: the stop time, the reserve, `on_work`), and the `role` badge which of
+  the person's `permissions:` rules answers an unattended member's prompt (§5, §4.9b *The director seat*).
+  Besides those, the host agent reads `role` in four places, each listed under the invariant's *What
+  `role` is read for* and none a grant: an `ask` carrying a PR to a `fact-checker` is refused, a leftover
+  `anchor` record is retired, the held-PR readings count a `techlead` as a reader, and a shell with a role
+  is not the person's own. The one named exception is the mail gate: its sideways edge admits a session
+  that shares the `team` badge, and its cross-team edge one that shares the `project` badge (§4.10,
+  TD-582); it gates mail only. A display prints a role as a label and decides nothing by it. If an answer
+  would make code branch on a role's name anywhere else, it is the wrong answer: a new read of `role`
+  that acts is a change to the invariant's list first.
 - **Roles** (§4.8): the built-in ones are listed in the glossary's *role* entry (`docs/glossary.md`; `ao roles`
   prints them), and a repo or the org may define more. `manager` was
   `lead` until 2026-09-20 and `orchestrator` before that; both old words are unknown roles now;
