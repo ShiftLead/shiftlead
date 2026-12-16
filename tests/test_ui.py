@@ -2120,7 +2120,8 @@ def test_pinned_prompts_stand_on_focus_and_saved_is_on_new_session(tmp_path, mon
     bare = uiapp.templates.get_template("focus.html").render(
         s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions"
     )
-    assert 'id="promptchips"' not in bare  # nothing pinned: no chips
+    # nothing pinned: no chips, their places drawn empty for the Saved tab's read to fill (TD-3249)
+    assert "pinchip" not in bare and 'nopins" id="promptchips"' in bare and 'nopins" id="pinbar"' not in bare
     new = (uiapp.HERE / "templates" / "new.html").read_text()
     assert 'id="newsaved"' in new and "{%- if saved_count %}" in new
     assert "prompts" not in new.split('id="role"')[1][:900]

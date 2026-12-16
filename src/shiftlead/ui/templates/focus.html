@@ -273,8 +273,8 @@
             person's saved prompts that say `pinned: true`, in the files' names' order, beside Send; a press is Send
             with the body the chip was drawn with, its `title` the whole title and the body's opening — the person's
             own file, never a session's words. They wrap here -#}
-        {%- if pinned and s.agent %}
-        <span class="row gap wrap promptchips{% if pin_off %} hidden{% endif %}" id="promptchips" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
+        {%- if s.agent %}
+        <span class="row gap wrap promptchips{% if pin_off %} hidden{% endif %}{% if not pinned %} nopins{% endif %}" id="promptchips" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
           {%- for p in pinned %}{{ pin_chip(p) }}{% endfor %}
         </span>
         {%- endif %}
@@ -293,8 +293,8 @@
           **+n ▾**, a menu of the rest, each item a press as a chip is; none on the narrow input bar. The menu holds
           every pinned prompt, those the bar draws hidden: where the bar has room for fewer than four, `app.js` moves
           the ones it cannot show into the menu and counts them in **+n** -#}
-      {%- if pinned and s.agent %}
-      <span class="pinbar{% if pin_off %} hidden{% endif %}" id="pinbar" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
+      {%- if s.agent %}
+      <span class="pinbar{% if pin_off %} hidden{% endif %}{% if not pinned %} nopins{% endif %}" id="pinbar" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
         <span class="pinrow" id="pinrow">{% for p in pinned[:4] %}{{ pin_chip(p, "btn sm chip", loop.index0) }}{% endfor %}</span>
         <details class="more" id="pinmore"{% if pinned|length <= 4 %} hidden{% endif %}><summary class="btn sm" title="the other pinned prompts">+{{ pinned|length - 4 }} ▾</summary>
           <div class="menu">{% for p in pinned %}{{ pin_chip(p, "", loop.index0, loop.index0 < 4) }}{% endfor %}</div>
@@ -350,13 +350,26 @@
       <summary class="row gap"><span class="h2">Working</span><span class="meta" id="workingage">{% if s.doing and s.doing.age %}says · {{ s.doing.age }} ago{% endif %}</span></summary>
       <div class="doing" id="workingtext" title="what this session says it is doing (design §4.8): its own words">{{ (s.doing or {}).text }}</div>
     </details>{% endif %}
-    {# **Prompts** (§4.5 *The Prompts card*, §4.5a, TD-975, built by TD-977): the conversation's prompts from
-       the record's `prompts`, newest first, each a press that scrolls the terminal back to it (§4.6 *A jump to
-       a prompt*); folded at first, drawn only while the record holds one, and kept from the delta by
-       `renderPrompts`. Grey, with no rail glyph: it asks nothing of the person. #}
-    {% if s.agent %}<details class="card pad side prompts{% if not s.prompts %} hidden{% endif %}" data-side="prompts" id="promptscard">
-      <summary class="row gap"><span class="h2" title="{{ help_title('prompts') }}">Prompts</span><span class="meta" id="promptscount"></span></summary>
-      <div class="promptlist" id="promptlist"></div>
+    {# **Prompts** (§4.5 *The Prompts card*, §4.5a, TD-975, built by TD-977; two tabs, TD-3247, built by TD-3249): **Sent**,
+       the conversation's prompts from the record's `prompts`, newest first, each a press that scrolls the terminal back
+       to it (§4.6 *A jump to a prompt*), drawn while the record holds one; and **Saved**, the person's saved prompts
+       (§4.5 *Saved prompts*), each a press that puts it in the composer, drawn wherever the composer is (not on an
+       unattended, scheduled or ended record) and read from `/api/saved_prompts` at each opening of the tab, never per
+       delta. The card is drawn while either tab is, a lone tab drawn as the heading alone; folded at first, the tab
+       last chosen this browser's. Kept from the delta by `renderPrompts`. Grey, with no rail glyph. #}
+    {%- set saved_on = not s.unattended and s.state not in ('exited', 'closed', 'scheduled') %}
+    {%- set no_tab = not s.prompts and not saved_on %}
+    {% if s.agent %}<details class="card pad side prompts{% if no_tab %} hidden{% endif %}" data-side="prompts" id="promptscard">
+      <summary class="row gap"><span class="h2" title="{{ help_title('prompts') }}">Prompts</span><span class="ptabs" id="ptabs" role="tablist" aria-label="Prompts"><button type="button" class="ptab" role="tab" data-tab="sent" id="ptabsent"{% if not s.prompts %} hidden{% endif %}>Sent <span class="ptn" id="ptsentn">{{ (s.prompts or [])|length }}</span></button><button type="button" class="ptab" role="tab" data-tab="saved" id="ptabsaved"{% if not saved_on %} hidden{% endif %}>Saved <span class="ptn" id="ptsavedn">{{ saved_count }}</span></button></span><span class="meta" id="promptscount"></span></summary>
+      <div class="ppane" id="ppsent" role="tabpanel">
+        <input type="search" class="pfilter" id="pfsent" placeholder="filter" aria-label="filter the sent prompts" autocomplete="off" spellcheck="false" hidden>
+        <div class="promptlist" id="promptlist"></div>
+      </div>
+      <div class="ppane" id="ppsaved" role="tabpanel" hidden>
+        <input type="search" class="pfilter" id="pfsaved" placeholder="filter" aria-label="filter your saved prompts" autocomplete="off" spellcheck="false" hidden>
+        <div class="promptlist savedlist" id="savedlist"><span class="note">reading…</span></div>
+        <div class="row gap wrap savedfoot" id="savedfoot"></div>
+      </div>
     </details>{% endif %}
     {# a reaped record has no tree to read: no Git card (§4.1 *Kept, and said*, TD-979) #}
     {% if not s.reaped %}<details class="card pad side" data-side="git" id="gitcard" open>
