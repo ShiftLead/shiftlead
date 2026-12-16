@@ -10,10 +10,23 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Back to Build": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "92ddd8f0947c",
+  "ask": "Build ended as other, what next?",
+  "context": "No run answers yet: every busy run (33 and 26 merges) was cut short of 4h by auto promote, and every 4h+ run was quiet. As the Fix says, PR #6195 (precheck green) only moves the gate to until 2026-12-18 and logs the reading; the entry stays open, so it is not archived and work-pushed is refused. Merge #6195; the entry comes back after its gate.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-16T13:21:59Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,18 +68,7 @@
    "at": "2026-12-16T13:21:59Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as other, what next?",
-  "context": "No run answers yet: every busy run (33 and 26 merges) was cut short of 4h by auto promote, and every 4h+ run was quiet. As the Fix says, PR #6195 (precheck green) only moves the gate to until 2026-12-18 and logs the reading; the entry stays open, so it is not archived and work-pushed is refused. Merge #6195; the entry comes back after its gate.",
-  "answers": {
-   "Back to Build \u2014 a session takes it back to this stage": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-16T13:21:59Z",
-  "nonce": "92ddd8f0947c",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3153": {}
