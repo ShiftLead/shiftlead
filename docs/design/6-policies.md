@@ -29,8 +29,8 @@ is agent code and needs no grant; a session doing the same work does.
   `sessionorc` must not know what a brief is. A session sitting on a permission or a question at
   its stop time is stopped without being asked: typing at it would answer the dialog rather than
   reach the composer (which is why `send` refuses too), and nobody is coming to answer it. This is
-  the general form the rest of this section's schedules reduce to: the run window sets a stop time
-  rather than being a second mechanism. Setting one on an interactive session is refused rather
+  the general form the rest of this section's schedules reduce to: the run window (*not built*, below)
+  would set a stop time rather than be a second mechanism. Setting one on an interactive session is refused rather
   than stored: policies leave those alone (§4.2). The card and the Focus header show it, and the
   New session form takes one (§4.5a). Window overrides with an expiry and calendar-shaped schedules
   were dropped on the person's scope answer of 2026-09-25; the start rules by the clock are *Start
