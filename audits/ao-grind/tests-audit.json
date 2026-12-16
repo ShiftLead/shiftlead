@@ -18,7 +18,17 @@
   "unlisted": 17,
   "unresolved": 0
  },
- "ended": null,
+ "ended": {
+  "at": "2026-12-16T04:25:48Z",
+  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-3281, TD-3282, TD-3283, TD-3284, TD-3285, TD-3286, TD-3287, TD-3288, TD-3289, TD-3290, TD-3291, TD-3292, TD-3293"
+ },
+ "filing": 6116,
+ "filing_head": "cb0d0f6246cf5b06fed286c8abba5ff3a2c90383",
+ "filing_merge": {
+  "since": "2026-12-16T04:25:48Z"
+ },
  "handed": [
   {
    "pr": 5780,
@@ -27,15 +37,19 @@
   {
    "pr": 5859,
    "read_from": "35805d1af66ea83d29b98386a069ab23e5308862"
+  },
+  {
+   "pr": 6116,
+   "read_from": "094d3ac1018d82129391e2e67a9c526b20ee995d"
   }
  ],
- "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
+ "holder": null,
  "measure": "done",
  "measure_by": "2026-12-16T03:14:59Z",
  "offers": 1,
  "person_line": "7dcf20fe",
  "person_reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)",
- "read_from": "094d3ac1018d82129391e2e67a9c526b20ee995d",
+ "read_from": "0c28cd5a4d8d6f8545a5ab9c7792fd934aee260c",
  "repeats": 0,
  "slot_at": "2026-12-16T03:51:27Z",
  "started_at": "2026-12-16T03:48:46Z"
