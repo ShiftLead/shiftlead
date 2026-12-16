@@ -1,36 +1,6 @@
 {
- "base": "bc78703645c4019bef30b54e9b39ae9c998aff2a",
- "coverage": {
-  "below": [],
-  "figures": {
-   "changed": 93.44,
-   "whole": 91.59
-  },
-  "ignored": 13651,
-  "result": "/home/kmaster/.shiftlead/audits/ao-grind/tests-audit/coverage.json",
-  "tools": {
-   "python": {
-    "changed": 93.44,
-    "whole": 91.59
-   }
-  },
-  "uncovered_lines": 4,
-  "unlisted": 3,
-  "unresolved": 0
- },
- "ended": {
-  "at": "2026-12-16T16:41:33Z",
-  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-3338, TD-3339, TD-3340"
- },
- "filing": 6223,
- "filing_gate": {
-  "at": "2026-12-16T17:42:30Z",
-  "outcome": "unread",
-  "reason": "no reading for an hour: the merge gate gave no reading"
- },
- "filing_head": "9e26e3776a657c95f8866605441a6fe69865bab8",
+ "base": "e444d9304c864fae210c529d7d1c1aa6107bc24c",
+ "ended": null,
  "handed": [
   {
    "pr": 5780,
@@ -58,13 +28,12 @@
   }
  ],
  "holder": null,
- "measure": "done",
- "measure_by": "2026-12-16T16:01:23Z",
- "offers": 1,
+ "measure": "queued",
+ "measure_by": "2026-12-16T21:33:23Z",
+ "offers": 0,
  "person_line": "7dcf20fe",
  "person_reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)",
  "read_from": "bc78703645c4019bef30b54e9b39ae9c998aff2a",
  "repeats": 0,
- "slot_at": "2026-12-16T16:09:44Z",
- "started_at": "2026-12-16T16:01:27Z"
+ "started_at": "2026-12-16T21:41:36Z"
 }
