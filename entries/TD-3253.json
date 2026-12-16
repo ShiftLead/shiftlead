@@ -2,19 +2,19 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3253",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T20:33:46Z",
+ "entered_at": "2026-12-16T20:37:18Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1,
   "first-read:changes-wanted": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "1ee649f9d39f6d09bf496a70933a9fc9aabe3d0f",
+   "head": "628c148a274a229e0ca621699e3e4c57e0a86c23",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "e408e4e14ccbe0cca9610952ef12144f0a207605",
@@ -771,6 +771,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:33:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 628c148a, against main with TD-3217 merged (merges cleanly; no code run). Ready. The fixes for the earlier reads hold: the card part moves rev, the message page's reload carries its press, and an answered permission's place goes to the record's next open prompt. 1 finding, not blocking: TD-3262 step 4 (and \u00a74.4 The Inbox's counts) takes the section derivation out of the counts recount without saying who then sets needs_cache['rows']. Today _counts_derived sets it (src/shiftlead/ui/app.py:2542), and it is what heads() draws an open Sessions page's *asked you* lines from on each delta (app.py:2806); built as written, a new ask would not reach those lines until a full Inbox read or a Sessions load. The builder should set it from the kept sections' needs on each recount and test it with rows.KEEP on, as no Done-when covers it.",
+   "by": "ao-shiftlead-first-read-td-3253",
+   "to": "second-read",
+   "head": "628c148a274a229e0ca621699e3e4c57e0a86c23",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:34:24Z",
+    "ended": "2026-12-16T20:37:18Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2209306,
+      "cache_write": 161322,
+      "input": 36,
+      "output": 18963,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2768
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 214,
+      "output": 103406,
+      "cache_read": 13314799,
+      "cache_write": 987659,
+      "turns": 105,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.6481
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:37:18Z"
   }
  ],
  "intent": null,
