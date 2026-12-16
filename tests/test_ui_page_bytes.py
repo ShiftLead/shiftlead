@@ -3,13 +3,18 @@ entries, 100 board items, 30 sessions and a doing log of 3,000 calls — the Ses
 under 150 KB gzipped and 1 MB decoded. The Doing log was the most of both on the live home (4,809 rows on Sessions,
 3,691 drawn twice on the Repo page, 2026-12-14): a team card sends its newest fifty and links the rest to the Repo
 page, whose Doing sends its newest fifty and their doers' chips, every count whole, and the rest on *+n more* or a
-pick, by the page's `part=1` read with `open=doing`."""
+pick, by the page's `part=1` read with `open=doing`.
+
+TD-3300 (design TD-3294): the Queue's groups beside Up next at the live Queue's counts of 2026-12-15 — In progress,
+Waiting, the kept cards and the day's completed lines (`_groups`), the cards shaped as the live ones were — hold
+`/queue` and its switch under both sizes, and under 1 MB decoded with Waiting at twice the live count."""
 
 from __future__ import annotations
 
 import gzip
 import json
 import re
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from html import unescape
 
@@ -107,14 +112,147 @@ def _home(root: str) -> tuple[dict, list, dict]:
     return {root: reading}, fleet, doing
 
 
-def _app(tmp_path, monkeypatch, home=None):
+# The live Queue's other groups on 2026-12-15 (TD-3300, design TD-3294): 43 Waiting cards, 9 In progress, 24 kept
+# cards on Recently completed each with a board Do item, and 52 completed lines in the day window. The seed holds at
+# least as many of each, the cards as heavy as the live ones.
+IN_PROGRESS, WAITING, KEPT, COMPLETED_DAY, COMPLETED_WEEK = 10, 45, 25, 55, 27
+# what the design counts on Waiting growing to (§4.5 *Page loads*: *Only what is shown*)
+WAITING_ROOM = 90
+TITLE = "a title as long as the live ones run (a hundred characters), saying what the entry changes"
+
+
+def _row(tid: str, n: int, **kw) -> dict:
+    """A row of a seeded group's card, its title of live length."""
+    return {"qid": f"samscrape#{tid}", "repo": "samscrape", "id": tid, "title": f"{TITLE}, number {n}",
+            "priority": ("High", "Medium", "Low")[n % 3], "state": "ready", "needs": None, "pr": None, "holder": None,
+            "key": "", "lined": False, "archived": False, "parent": None, "depth": 0, "after": [], **kw}  # fmt: skip
+
+
+def _done(tid: str, n: int, hours: float, parent: str) -> dict:
+    """A finished part, folded under its parent's **✓ n done**, closed before the month's window so it adds no
+    completed line of its own."""
+    closed = (NOW - timedelta(hours=hours)).isoformat()
+    resolved = f"2026-11-01 (grind-{n % 10}, #{5000 + n}) — built: {TITLE}, as the resolved lines run on the live home."
+    return _row(tid, n, state=f"done #{5000 + n}", pr=5000 + n, archived=True, depth=1, parent=parent,
+                closed=closed, resolved=resolved)  # fmt: skip
+
+
+def _synopsis(root: str, tid: str) -> dict:
+    return {"editor_path": f"{root}/docs/synopses/{tid}.md", "branch": "main", "path": f"docs/synopses/{tid}.md",
+            "root": root}  # fmt: skip
+
+
+def _group_card(base: int, n: int, group: str, root: str) -> dict:
+    """A seeded In progress or Waiting card, shaped as the live ones were on 2026-12-15: most a bare top entry, every
+    fourth with two open parts and three finished ones under a **✓ 3 done** fold, and the group's second card a big
+    one (In progress's of eighteen open parts and fourteen finished, Waiting's of twelve and eight, as live), every
+    other open part a design with its synopsis link; a synopsis link on every fifth top entry. Every third card
+    carries an ask about its top entry (`_group_mail`)."""
+    top = f"TD-{base + 100 * n}"
+    q = f"samscrape#{top}"
+    big = (18, 14) if group == "in_progress" else (12, 8)
+    opened, finished = big if n == 1 else (2, 3) if n % 4 == 1 else (0, 0)
+    parts = [
+        _row(f"TD-{base + 100 * n + k}", n + k, depth=1, parent=q, after=[q] if k == 1 else [],
+             state="waiting" if k > 1 else "ready", **({"synopsis": _synopsis(root, top)} if n == 1 and k % 2 else {}))
+        for k in range(1, opened + 1)
+    ]  # fmt: skip
+    parts += [_done(f"TD-{base + 100 * n + opened + k}", n + k, 24 * 45, q) for k in range(1, finished + 1)]
+    head = _row(top, n, **({"synopsis": _synopsis(root, top)} if n % 5 == 0 else {}))
+    members = [head["qid"], *(r["qid"] for r in parts if not r["archived"])]
+    card = {"id": q, "key": f"1{n:04d}", "lined": True, "top": head, "rows": parts, "done": finished,
+            "of": len(parts) + 1, "status": "ready", "group": group, "place": None, "places": [], "order": members,
+            "repos": ["samscrape"], "passed_over": [], "start": q, "wait": None, "would_be": []}  # fmt: skip
+    if group == "in_progress":
+        head.update(state=f"held by grind-{n}", holder={"id": f"grind-{n}", "name": f"grind-{n}", "state": "working"})
+        head["pr"] = 6000 + n
+    else:
+        when = (NOW.date() + timedelta(days=1 + n % 20)).strftime("%b %d")
+        card.update(status="waiting", wait={"column": when, "phrase": f"waits until {when}", "id": top},
+                    would_be=[{"repo": "samscrape", "n": 1 + n}])  # fmt: skip
+        head["state"] = "waiting"
+    return card
+
+
+def _group_mail(waiting: int) -> list[dict]:
+    """An ask about every third seeded In progress and Waiting card's top entry, each a Decide item on its card."""
+    tops = [20000 + 100 * n for n in range(IN_PROGRESS)] + [30000 + 100 * n for n in range(waiting)]
+    return [
+        {
+            "id": f"m-group{t}",
+            "from": "grind-1",
+            "from_name": "grind-1",
+            "to": "person",
+            "kind": "ask",
+            "about": f"TD-{t}",
+            "subject": f"a question about TD-{t}",
+            "text": f"Should TD-{t} go the long way round? A question as long as the live ones run.",
+            "at": _iso(NOW - timedelta(minutes=t % 60)),
+            "answers": ["Yes — I go on", "No — I stop"],
+        }
+        for i, t in enumerate(tops)
+        if i % 3 == 0
+    ]
+
+
+def _completed(base: int, n: int, hours: float, entries: int) -> dict:
+    """A completed card of `entries` entries, closed `hours` ago, each with its `Resolved:` text."""
+    at = (NOW - timedelta(hours=hours)).isoformat()
+    ids = [f"samscrape#TD-{base + 100 * n + k}" for k in range(entries)]
+    ents = [{"qid": q, "id": q.partition("#")[2], "title": f"{TITLE}, number {n}",
+             "priority": "medium", "closed": at, "pr": 7000 + n, "sha": f"{n:040x}",
+             "resolved": f"2026-12-15 (grind-{n % 10}, #{7000 + n}) — built: {TITLE}; the live check is its own entry."}
+            for q in ids]  # fmt: skip
+    return {"id": ids[0], "ids": ids, "titles": {}, "closed": at[:10], "pr": 7000 + n, "at": at, "entries": ents}
+
+
+def _groups(queue: dict, root: str, waiting: int) -> dict:
+    """The reading with the live Queue's other groups beside its Up next: In progress, Waiting, the kept cards and
+    the day's completed lines (`IN_PROGRESS`, `waiting`, `KEPT`, `COMPLETED_DAY`)."""
+    cards = [_group_card(20000, n, "in_progress", root) for n in range(IN_PROGRESS)]
+    cards += [_group_card(30000, n, "waiting", root) for n in range(waiting)]
+    # the seeded ledger's own Waiting cards (its entries blocked by one it does not hold) wait no more: Waiting is
+    # `waiting` cards of the live ones' shapes, and Up next the ledger's 300
+    up_next = [{**c, "group": "up_next", "wait": None} if c["group"] == "waiting" else c for c in queue["cards"]]
+    completed = [_completed(50000, n, 1 + n % 20, 20 if n == 0 else 1) for n in range(KEPT)]  # one big, as live
+    completed += [_completed(60000, n, 1 + n * 20 / COMPLETED_DAY, 1 + n % 3) for n in range(COMPLETED_DAY)]
+    # and the week's lines past the day, as many as the live page sent (27, of 79 lines)
+    completed += [_completed(70000, n, 30 + n * 5, 1 + n % 3) for n in range(COMPLETED_WEEK)]
+    return {**queue, "cards": cards + up_next, "completed": completed + list(queue.get("completed") or [])}
+
+
+def _kept_items() -> list[dict]:
+    """A board Do item about each kept card's top entry, which keeps it on Recently completed as a card."""
+    return [
+        {
+            "at": 100 + n,
+            "text": f"act 2026-12-15 — **Read the live copy for TD-{50000 + 100 * n}.** Something a person must do "
+            f"after the promote. Context: TD-{50000 + 100 * n}. Due: {(NOW.date() - timedelta(days=1)).isoformat()}.",
+            "context": f"TD-{50000 + 100 * n}",
+            "kind": "act",
+            "due": (NOW.date() - timedelta(days=1)).isoformat(),
+            "refs": [f"TD-{50000 + 100 * n}"],
+            "key": f"board:{100 + n:08x}",
+            "overdue_days": 1,
+            "due_tag": "overdue 1d",
+        }
+        for n in range(KEPT)
+    ]
+
+
+def _app(tmp_path, monkeypatch, home=None, waiting: int | None = None):
     """The UI's app on the seeded home, its host agent a fake that answers from `_home` (or `home`, a browser test's
-    own seed built on it)."""
+    own seed built on it); with `waiting`, the Queue's other groups at the live counts too, Waiting at `waiting`
+    cards (`_groups`)."""
     root = str(tmp_path / "samscrape")
     repos, fleet, doing = (home or _home)(root)
+    if waiting is not None:
+        repos[root]["boards"]["boards"][0]["items"] += _kept_items()
     # the Queue's reading of those 300 entries (TD-3246), and the person's mail about some of them: an ask and an
     # fyi about every tenth entry, so Up next's cards past the thirty carry Decide and Read items
     queue = queue_mod.reading(repos, [], NOW)
+    if waiting is not None:
+        queue = _groups(queue, root, waiting)
     mail = [
         {
             "id": f"m-{kind}{n:04d}",
@@ -130,7 +268,7 @@ def _app(tmp_path, monkeypatch, home=None):
         }
         for n in range(1000, 1300, 10)
         for kind in ("ask", "note")
-    ]
+    ] + (_group_mail(waiting) if waiting is not None else [])
 
     class Fake:
         def __init__(self, *a, **k):
@@ -186,6 +324,46 @@ def test_each_page_on_the_seeded_home_is_within_both_sizes(tmp_path, monkeypatch
     assert res.status_code == 200
     wire, decoded = _sizes(res.text)
     assert wire < WIRE and decoded < DECODED, f"{path}: {wire} B gzipped, {decoded} B decoded"
+
+
+# ---- the Queue's other groups at the live counts (§4.5 *Page loads*: *Only what is shown*, *Each fixed text once a
+# page*; TD-3300, design TD-3294) ----
+
+
+def _groups_of(html: str) -> Counter:
+    return Counter(re.findall(r'<div class="qcard [^"]*\bg-([a-z_]+)\b', html))
+
+
+def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch):
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING)).get("/queue").text
+    groups = _groups_of(html)
+    assert groups == {"in_progress": IN_PROGRESS, "waiting": WAITING, "kept": KEPT, "up_next": UP_NEXT_SHOWN}
+    assert len(_past(html)) > UP_NEXT_SHOWN  # Up next past its thirty, stubbed
+    # the day's lines are what the group sends (the week's on the window's pick), every one of them
+    days = re.findall(r'<div class="qdline[^"]*"[^>]*data-w="([^"]*)"', html)
+    assert len(days) == COMPLETED_DAY and all("day" in w.split() for w in days)
+    cards = re.split(r'(?=<div class="qcard )', html)[1:]
+    kept = [c for c in cards if " g-kept" in c[:200]]
+    assert all('data-kind="board" data-rkind="board" data-section="needs"' in c for c in kept)  # each its Do item
+    for group in ("in_progress", "waiting"):
+        drawn = [c for c in cards if f" g-{group}" in c[:200]]
+        # as heavy as the live ones: a big card, folds, synopsis links and Decide items about some
+        assert max(c.count('<div class="qrow') for c in drawn) >= 20, group
+        assert sum("qfoldsum" in c for c in drawn) >= 2 and sum("st synopsis" in c for c in drawn) >= 2, group
+        assert sum('data-msg="m-group' in c for c in drawn) >= len(drawn) // 3, group
+
+
+@pytest.mark.parametrize("path", ["/queue", "/queue?filter=needs-you"])
+@pytest.mark.parametrize("waiting", [WAITING, WAITING_ROOM])
+def test_the_queue_at_the_live_counts_is_within_both_sizes(tmp_path, monkeypatch, path, waiting):
+    """At the live counts both bounds hold; with Waiting at twice them, the decoded bound still does: the room the
+    design counts on (§4.5 *Page loads*: *Only what is shown*)."""
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=waiting)).get(path).text
+    assert _groups_of(html)["waiting"] == waiting
+    wire, decoded = _sizes(html)
+    assert decoded < DECODED, f"{path}, {waiting} Waiting: {decoded} B decoded"
+    if waiting == WAITING:
+        assert wire < WIRE, f"{path}: {wire} B gzipped"
 
 
 def test_a_team_card_sends_its_newest_fifty_and_links_the_rest_to_the_repo_page(tmp_path, monkeypatch):
