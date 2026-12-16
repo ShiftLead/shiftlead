@@ -2682,9 +2682,10 @@ is agent code and needs no grant; a session doing the same work does.
   written from the clone as last fetched. GitHub and GitLab both answer `file-contains` at a tag (the
   forge reader resolves a ref by name).
   **The live copy is read as installed** (TD-3344). `check` reads which commit is live, not whether the venv
-  still holds what was installed: on 2026-12-16 a session's `pdm sync` made the live venv an editable install of
-  its worktree, the running units kept the modules they had imported, and the pages failed one by one as each
-  loaded a template it had not loaded yet. So the host agent reads **its own install** — the venv its
+  still holds what was installed: a `pdm sync` or `pip install -e` aimed at the live venv makes it an editable
+  install of a worktree, the running units keep the modules they have imported, and the pages fail one by one as
+  each loads a template it has not loaded yet, with nothing saying why. So the host agent reads **its own
+  install** — the venv its
   interpreter is in — at its start and on the reports' cadence with the promote readings, and keeps it on `host`
   as **`install`**: `{state, why, url}`.
   - **What it is read against: the install record.** `ao service install` writes `<home>/installed.json`,
@@ -2693,7 +2694,8 @@ is agent code and needs no grant; a session doing the same work does.
     it restarts the units; an `ao service install` from an install with no build record (an editable one, a
     wheel built outside a checkout) leaves the file as it stands and never removes it. The host agent reads
     `install` only where that file names its own `sys.prefix`, resolved the same way. The gate is the record in
-    the home, not the agent's own build record, because an editable install has none: a host agent the units
+    the home, not the agent's own build record, because an editable install has none (the same record says
+    which agent may write the sessions' bin, §4.1 *Who writes it*): a host agent the units
     restart over a live venv a session made editable (a reboot, `Restart=on-failure`, a restart because the
     pages answer 500) runs the worktree's code with `build.info()` empty, and it is the agent that must say so.
     A dev run (`pdm run shiftlead-agent serve`, its prefix the checkout's `.venv`) and a scratch home's agent
