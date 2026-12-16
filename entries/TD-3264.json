@@ -2,22 +2,29 @@
  "id": "TD-3264",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3264",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3264",
  "pr": 6098,
- "entered_at": "2026-12-16T00:44:54Z",
+ "entered_at": "2026-12-16T00:46:48Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "51801630b9275e107bcba064e20c8ac66237ac76",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:44:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6098 at 51801630. The bar figure and its CSS are gone at every width, the hover and the page's words keep each figure, and the design (\u00a74.5 screen 13, Widths' table), the history and the tests match. All three committed shots show whole bars and no cut figure; the UI check has its page_widths line. TD-3265 is still open, so leaving the Builds list in place is right. One non-blocking finding: the archived entry says Resolved 2026-12-16, which is the UTC date; kmaster's local date at the commit was 2026-12-15, the date the history line and the other archived entries use.",
+   "by": "ao-shiftlead-review-td-3264",
+   "to": "protected-read",
+   "head": "51801630b9275e107bcba064e20c8ac66237ac76",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3264",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:45:56Z",
+    "ended": "2026-12-16T00:46:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 437735,
+      "cache_write": 64911,
+      "input": 14,
+      "output": 2474,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.372
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:46:48Z"
   }
  ],
  "intent": null,
