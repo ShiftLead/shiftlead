@@ -2954,3 +2954,18 @@ def test_team_show_says_how_many_of_a_stopped_teams_sessions_are_still_finishing
     cli._team_show_prose({"team": "grind", "head": {**head, "finishing": 2}})
     cli._team_show_prose({"team": "grind", "head": head})
     assert capsys.readouterr().out.splitlines() == ["grind: stopped by you · 2 finishing", "grind: stopped by you"]
+
+
+def test_ao_builtins_show_json_leaves_out_the_tools_reads_it_carries_for_the_page(monkeypatch, capsys):
+    """TD-3228 (§4.9d *The built-in seats and their page*): `--json` is the `builtins_show` read less the home's `tools`
+    read and each node's report (`node_tools`, TD-2769), which only the page draws from."""
+    asked = []
+
+    def fake(method, **params):
+        asked.append((method, params))
+        return {"set": "default", "seats": [], "tools": {"tools": []}, "node_tools": {"laptop": {"tools": []}}}
+
+    monkeypatch.setattr(cli, "call_sync", fake)
+    assert cli.main(["--json", "builtins", "show"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"set": "default", "seats": []}
+    assert asked == [("builtins_show", {"set": "default"})]

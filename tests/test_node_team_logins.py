@@ -187,6 +187,20 @@ def test_a_hold_ends_by_a_report_strictly_after_its_last_refusal_with_a_login_of
     assert [o for o, _m, _at in holds.on("box")] == [team] and not holds.on("laptop"), "another node's stays"
 
 
+@pytest.mark.unit
+def test_a_hold_stands_where_the_reports_time_cannot_be_read_and_none_held_clears_nothing():
+    """TD-3228: a report with no readable `passed_at` ends no hold, and a node with no hold has none to end."""
+    holds, owner = teamstore.NODE_HOLDS, teamstore.team_owner("cm")
+    read = {"tools": [{"adapter": "t", "accounts": [{"key": "a", "models": {"families": ["opus"]}}],
+                       "logins": [{"name": "grind", "account": "a", "state": "signed_in"}]}]}  # fmt: skip
+    holds.refuse(owner, "laptop", "opus", "words", now=NOW)
+    for passed in (None, "not a time", ""):
+        assert teamstore.drop_cured_holds(_doc(), "laptop", read, passed) == []
+        assert [o for o, _m, _at in holds.on("laptop")] == [owner], passed
+    assert teamstore.drop_cured_holds(_doc(), "box", read, (NOW + timedelta(hours=1)).isoformat()) == []
+    assert [o for o, _m, _at in holds.on("laptop")] == [owner], "a report of another node clears nothing"
+
+
 def _report(families=("opus",), state="signed_in", not_ready=(), **login):
     return {"host": "laptop", "read_at": "2026-12-12T00:00:00+00:00", "switched": True, "not_ready": list(not_ready),
             "tools": [{"adapter": "t", "label": "T", "installed": True, "supported": True, "found": [], "accounts": [
@@ -256,6 +270,17 @@ async def test_a_report_after_a_refusal_ends_the_hold_and_an_earlier_cure_does_n
     holds.refuse(owner, "laptop", "opus", "once more", now=datetime.now(UTC) - timedelta(minutes=1))
     linked.take(unchanged=True, read_at="x")
     assert holds.held(owner, "laptop", "opus") is None, "an unchanged pass is later than the refusal too"
+
+
+async def test_a_team_on_a_host_that_is_no_node_of_the_home_reads_no_logins(linked):  # noqa: F811
+    """TD-3228: a team's host the home does not know reads as no report held, its logins empty, rather than refusing."""
+    doc = _doc(host="nowhere")
+    (paths.home() / "settings.yml").write_text(json.dumps(doc))
+    got = await linked._host_logins("nowhere", doc)
+    assert (got.host, got.rows, got.read, got.held) == ("nowhere", {}, None, False)
+    assert got.why == "nowhere has not reported its logins"
+    shown = await linked.rpc_team_show(team="cm", entries=False)
+    assert shown["note"] == "not checked: nowhere has not reported its logins" and shown["cannot_run"] is None
 
 
 async def test_a_built_in_seats_fill_on_a_node_starts_nothing_the_report_reads_as_cannot_run(linked):  # noqa: F811

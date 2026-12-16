@@ -1380,3 +1380,26 @@ def test_teams_opens_the_first_tab_and_an_undefined_team_is_no_page(client, subp
     assert client.get("/teams/no-such-team").status_code == 404
     got = client.get("/teams", follow_redirects=False)
     assert got.status_code == 303 and got.headers["location"].startswith("/teams/")
+
+
+@pytest.mark.unit
+def test_the_built_in_pages_add_a_login_offers_a_nodes_logins_after_the_homes():
+    """TD-3228 (§4.9d *The page*, TD-2769): **Add a login** lists the home's logins, then each one only a node the set
+    is read on reports, named by that node, a login offered once wherever it is first held."""
+
+    def card(*names):
+        return {"tools": [{"adapter": "t", "accounts": [], "logins": [{"name": n, "label": n.title()} for n in names]}]}
+
+    show = {
+        "set": "default",
+        "tools": card("home", "shared"),
+        "node_tools": {"laptop": card("shared", "spare"), "box": card("spare", "boxed")},
+    }
+    page = setmod.builtins_page(show)
+    assert [(o["key"], o["shown"]) for o in page["can_add"]] == [
+        ("t:home", "Home (t)"),
+        ("t:shared", "Shared (t)"),
+        ("t:spare", "Spare (t, laptop)"),
+        ("t:boxed", "Boxed (t, box)"),
+    ]
+    assert "node_tools" not in page and "tools" not in page
