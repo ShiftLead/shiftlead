@@ -5,19 +5,26 @@
  "object": "6195",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6195",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3153",
  "pr": 6195,
- "entered_at": "2026-12-16T14:48:53Z",
+ "entered_at": "2026-12-16T14:50:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
    "at": "2026-12-16T14:48:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at c0341aed7. Ledger only: the gate parses as decision (paul), until 2026-12-18, the entry stays open, and Done when is correctly reported as unmet. I recomputed the runs from the journal's heap: lines and main's commit times: no run of 4h+ was busy, both busy runs stopped short of 4h, and the quoted hourly averages match. One non-blocking wording slip: the Log and body say each 4h+ run took merges in one hour only, but the 10.5h run (12-15 08:03) took them from 17:09 to 18:22, 73 minutes over two of its hours. That does not change the conclusion.",
+   "by": "ao-shiftlead-review-job-pr-6195",
+   "to": "protected-read",
+   "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
+   "at": "2026-12-16T14:50:15Z"
   }
  ],
  "closed_at": null
