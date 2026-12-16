@@ -74,6 +74,10 @@ def test_a_file_is_its_frontmatter_and_its_body(tmp_path):
         ("---\ntitle: 3\n---\nbody\n", "its header does not read"),
         ('---\ntitle: "a\\nb"\n---\nbody\n', "its header does not read"),  # not one line
         ("---\npinned: 1\n---\nbody\n", "its header does not read"),
+        ("---\ncreated: 2026-02-30\n---\nbody\n", "its header does not read"),  # ValueError, in an ignored key
+        ("---\nn: !!int abc\n---\nbody\n", "its header does not read"),  # ValueError from a tag
+        ("---\nx: " + "[" * 3000 + "\n---\nbody\n", "its header does not read"),  # RecursionError
+        ('---\ntitle: "a \\ud800 b"\n---\nbody\n', "its header does not read"),  # a lone surrogate
         ("---\ntitle: x\n---\n\n  \n", "empty"),
         (saved_prompts.NEW_FILE, "empty"),  # what + New writes, until it is filled
         (b"\xff\xfe body", "not text"),

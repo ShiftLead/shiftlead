@@ -118,7 +118,7 @@ def read_file(path: Path) -> dict[str, Any]:
             return _bad(name, HEADER)
         try:
             got = yaml.safe_load("\n".join(lines[1:end]))
-        except yaml.YAMLError:
+        except Exception:  # noqa: BLE001 — not only YAMLError: a bad date, a bad tag or deep nesting raises others
             return _bad(name, HEADER)
         if got is not None and not isinstance(got, dict):
             return _bad(name, HEADER)
@@ -127,6 +127,11 @@ def read_file(path: Path) -> dict[str, Any]:
     t = meta.get("title")
     if t is not None and (not isinstance(t, str) or "\n" in t.strip() or "\r" in t):
         return _bad(name, HEADER)
+    if isinstance(t, str):
+        try:
+            t.encode("utf-8")  # an escape can give a lone surrogate, which no page or JSON can carry
+        except UnicodeEncodeError:
+            return _bad(name, HEADER)
     pinned = meta.get("pinned", False)
     if not isinstance(pinned, bool):
         return _bad(name, HEADER)
