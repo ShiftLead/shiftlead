@@ -635,14 +635,26 @@ def visibility(root: Path | str) -> str:
     return got.upper()
 
 
-# a code span (left as it is: an `@name` inside one notifies nobody), else an `@name` or `@org/team` outside one
-MENTION = re.compile(r"(`+)(?:.*?)\1|(?<![\w`])@([A-Za-z0-9][\w-]*(?:/[\w.-]+)?)", re.S)
+# A code span (left as it is: an `@name` inside one notifies nobody) is a run of backticks closed by the next run of
+# the same length (CommonMark), kept whole; else an `@name` or `@org/team` outside one. A run with no such partner
+# is plain text: it is escaped, so it can never pair with a span put round a name after it and leave that name
+# bare (TD-3078); a backtick escaped already is kept as it is.
+MENTION = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)|\\`|(`+)|(?<!\w)@([A-Za-z0-9][\w-]*(?:/[\w.-]+)?)", re.S)
+
+
+def _unmention_one(m: re.Match[str]) -> str:
+    if m.group(3):
+        return f"`@{m.group(3)}`"
+    if m.group(2):
+        return "\\`" * len(m.group(2))
+    return m.group(0)
 
 
 def unmention(text: str) -> str:
     """`text` with each `@name` (and `@org/team`) outside a code span put in one, so a PR body copying it notifies
-    nobody; a span already there is left as it is."""
-    return MENTION.sub(lambda m: m.group(0) if m.group(1) else f"`@{m.group(2)}`", str(text))
+    nobody; a span already there is left as it is, and a backtick run with no closing partner is escaped, which
+    renders it as the same plain text."""
+    return MENTION.sub(_unmention_one, str(text))
 
 
 def _held_by_notices(there: Path | str, mark: re.Pattern[str], ctx: str, today_utc: date) -> int | None:

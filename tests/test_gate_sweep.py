@@ -521,6 +521,14 @@ def test_unmention_puts_each_at_name_in_a_code_span_and_leaves_the_rest():
         gatesweep.unmention("try `run @paul` then @bob, or ``a `@x` b``")
         == "try `run @paul` then `@bob`, or ``a `@x` b``"
     )
+    # a backtick with no closing partner is plain text, so the name after it is wrapped (TD-3078)
+    # and is escaped, so it cannot pair with the span put round a later name and leave that name bare
+    assert gatesweep.unmention("a `@c, no closing") == "a \\``@c`, no closing"
+    assert gatesweep.unmention("`x @d and ``@e y") == "\\`x `@d` and \\`\\``@e` y"
+    # a single backtick is closed by the next single one, past a longer run: that is one span, left whole
+    assert gatesweep.unmention("`x @d and ``@e` y") == "`x @d and ``@e` y"
+    # a backtick escaped already is plain text too, and a run closed only by one of another length stays open
+    assert gatesweep.unmention("\\`@f ``g` @h") == "\\``@f` \\`\\`g\\` `@h`"
 
 
 def test_a_board_more_visible_than_this_repo_is_not_written(other):
