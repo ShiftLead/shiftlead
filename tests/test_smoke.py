@@ -109,7 +109,8 @@ def _unit(tmp_path: Path, port: int, bind: str = "127.0.0.1") -> Path:
 
 
 AO = """#!{python}
-import json, pathlib, sys, time
+import json, os, pathlib, sys, time
+time.sleep(float(os.environ.get("SMOKE_AO_DELAY") or 0))  # a loaded host's slow start, on demand (TD-2985)
 d = pathlib.Path({tmp!r})
 with open(d / "ao.log", "a") as f:
     f.write(" ".join(sys.argv[1:]) + "\\n")
@@ -130,6 +131,12 @@ if m.startswith("build:"):
     sys.exit(print(json.dumps({{"build": {{"built_from": {{"commit": m[6:]}}}}}})) or 0)
 print('{{"ok": true}}')
 """
+
+
+# The bound for a stub `ao` call a test means to answer: far above an interpreter's start on a loaded host (0.04 to
+# 0.17 s at a load of 22) and a third of a second more (`SMOKE_AO_DELAY=0.3` passes the suite), and far below a
+# `hang` (TD-2985).
+ANSWER = 1.5
 
 
 def _ao(tmp_path: Path, fail: str | None = None, prose: str | None = None, plan: dict | None = None) -> str:
@@ -826,13 +833,15 @@ def test_a_build_read_that_does_not_answer_unanswered_before_too_cannot_judge_an
 
 def test_an_ao_read_slow_once_passes_and_slow_twice_is_judged_as_a_page_is(tmp_path, stub, capsys):
     port, _, _ = stub
-    code, lines = _run(tmp_path, port, capsys, ao=_ao(tmp_path, plan={"repo": ["hang"]}), ao_bound=0.3)
+    code, lines = _run(tmp_path, port, capsys, ao=_ao(tmp_path, plan={"repo": ["hang"]}), ao_bound=ANSWER)
     assert code == 0 and any(t.startswith("ao repo --json slow once: answered in") for t in lines[-1].split("; "))
     _before(tmp_path, ao={"ao repo --json": None})
     ao = _ao(tmp_path, plan={"repo": ["hang", "hang"]})
-    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.3, frm=FROM)
+    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=ANSWER, frm=FROM)
     assert code == 0
-    assert f"ao repo --json slow, as before the install (no answer within 0.3 s) — {LOAD}" in lines[-1].split("; ")
+    assert f"ao repo --json slow, as before the install (no answer within {ANSWER:g} s) — {LOAD}" in lines[-1].split(
+        "; "
+    )
 
 
 def test_ao_exiting_3_twice_with_both_units_active_fails_and_with_the_agent_stopped_by_hand_cannot_judge(
@@ -1006,14 +1015,11 @@ def test_a_browser_half_cut_short_by_the_deadline_keeps_its_script_error_and_lea
 ):
     port, _, _ = stub
     bad = [{"page": "Sessions", "route": "/", "error": "script error: TypeError: x", "dom": [], "slow": False}]
-    code, lines = _run(
-        tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "a", bad, 30), deadline=3.0, bound=0.5, ao_bound=0.3
-    )
+    kw = {"deadline": 3.0 + 2 * ANSWER, "bound": 0.5, "ao_bound": ANSWER}  # room for four reads that start slowly
+    code, lines = _run(tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "a", bad, 30), **kw)
     assert code == 1 and lines[-1] == "smoke failed: Sessions /: script error: TypeError: x"
     ok = [{"page": "Sessions", "route": "/", "error": None, "dom": [100, 90], "slow": False}]
-    code, lines = _run(
-        tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "b", ok, 30), deadline=3.0, bound=0.5, ao_bound=0.3
-    )
+    code, lines = _run(tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "b", ok, 30), **kw)
     assert code == sm.NO_VERDICT
     assert lines[-1] == (
         "smoke could not judge: not reached by the deadline: the browser half's Inbox, the browser half's Queue, "
@@ -1150,7 +1156,8 @@ def test_before_writes_the_reading_and_a_refused_port_leaves_its_pages_out(tmp_p
     ao = _ao(tmp_path, plan={"repo": ["hang"], "promote": ["fail"]})
     nv = tmp_path / "no-venv"
     assert (
-        sm.before(unit=_unit(tmp_path, port), venv=nv, ao=ao, frm=FROM, sha=SHA, out=out, bound=0.5, ao_bound=0.3) == 0
+        sm.before(unit=_unit(tmp_path, port), venv=nv, ao=ao, frm=FROM, sha=SHA, out=out, bound=0.5, ao_bound=ANSWER)
+        == 0
     )
     r = json.loads(out.read_text())
     assert r["from"] == FROM and set(r) == {"from", "at", "loads", "ao"}
