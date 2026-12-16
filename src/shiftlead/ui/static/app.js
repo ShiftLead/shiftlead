@@ -11958,9 +11958,11 @@
     };
     const current = async () => { const reg = await navigator.serviceWorker.getRegistration("/"); return reg ? reg.pushManager.getSubscription() : null; };
     // a press that lands: the card drawn again in place, its devices as the home now lists them, and its result in
-    // words said there (§4.5a **Make key**; §4.5 *Responsiveness*, rule 3); where the page could not be read, said here
+    // words said there (§4.5a **Make key**; §4.5 *Responsiveness*, rule 3); where the page could not be read, said here.
+    // The press writes no field the card draws (the device list and the key are the read's), so every field of the
+    // card stays as typed: a secrets or a Telegram pick not yet saved is kept
     const landed = async (text) => {
-      const at = await AO.drawAgain(f, f);
+      const at = await AO.drawAgain(f, null);
       const nf = at && $("form#setpush", at), now = nf && $(".setpushsaid", nf);
       if (now) { now.textContent = text; now.classList.remove("warn"); return; }
       say(`${text} · reload to see the devices`); draw();

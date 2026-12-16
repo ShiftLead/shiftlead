@@ -410,7 +410,7 @@ const sleep = (ms) => new Promise((r) => realTimeout(r, ms));
   // a landed press draws the card again in place (§4.5 *Responsiveness*, rule 3, TD-3196): its words said there
   const newSaid = node(), newForm = node({ querySelector: (s) => (s === ".setpushsaid" ? newSaid : null) });
   window.AO.drawAgain = async (from, done) => {
-    log.push(from === form && done === form ? "redraw" : "redraw elsewhere");
+    log.push(from === form && done === null ? "redraw" : "redraw elsewhere");
     return node({ querySelector: (s) => (s === "form#setpush" ? newForm : null) }); };
   window.AO.pushCard(form, post, () => false, noop);
   const said0 = parts[".setpushsaid"].textContent;

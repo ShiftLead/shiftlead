@@ -607,13 +607,44 @@ SET_PRESS_PAGE = """<!doctype html><html><head><meta charset="utf-8"></head><bod
 <div id="bsaid" hidden></div><button id="bdelete" type="button">Delete s</button><div id="bdeletesaid" hidden></div>
 </div><script src="/static/app.js"></script><script src="/static/builtins.js"></script></body></html>"""
 
+# the Settings page's Push card: its switch writes the device subscription, none of the card's fields
+PUSH_PRESS_PAGE = """<!doctype html><html><head><meta charset="utf-8"></head><body>
+<div class="page" id="setpage" data-n="{n}">
+<form class="setcard" data-section="push" id="setpush" data-key="BPAq" data-block="" data-https="">
+<input type="checkbox" class="setpushme" disabled><span class="setpushwhy">checking this browser…</span>
+<div class="setpushdevs">{devs}</div>
+<input type="checkbox" name="push_on" checked>
+<select name="push_tg"><option value="both" selected>both</option><option value="fallback">fallback</option></select>
+<span class="setpushtgline"></span><input name="push_secrets" value="">
+<span class="setpushsaid"></span><button class="setpushtest" type="button" hidden>Send a test</button>
+</form></div><script src="/static/app.js"></script>
+<script>AO.onDraw(function () { const f = document.getElementById("setpush");
+  const post = (v, b) => fetch("/api/settings/" + v, { method: "POST", body: JSON.stringify(b) }).then((r) => r.json());
+  AO.pushCard(f, post, () => false, () => {}); });</script></body></html>"""
+PUSH_DEV = """<div class="setpushdev" data-id="{id}" data-label="Linux · Chrome" data-since="Dec 15">
+<span class="setpushthis" hidden>this device</span><button class="setpushrm" type="button">Remove</button></div>"""
+# this browser's push, stubbed: Chromium has no push service under test
+PUSH_STUB = """(() => {
+  let sub = null;
+  const make = () => ({ endpoint: "https://push.test/mine", options: { applicationServerKey: null },
+    toJSON: () => ({ endpoint: "https://push.test/mine", keys: { p256dh: "p", auth: "a" } }),
+    unsubscribe: async () => { sub = null; return true; } });
+  const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = make()) } };
+  Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
+    getRegistration: async () => reg, register: async () => reg, ready: Promise.resolve(reg) } });
+  window.Notification = { permission: "default", requestPermission: async () => "granted" };
+})();"""
+
 PRESS_DRIVE = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 static, tools, team, bset = sys.argv[1], json.loads(sys.argv[2]), json.loads(sys.argv[3]), json.loads(sys.argv[4])
-state = {"n": 1, "flow": "build", "model": "sonnet"}
+push, dev, stub = json.loads(sys.argv[5]), json.loads(sys.argv[6]), json.loads(sys.argv[7])
+state = {"n": 1, "flow": "build", "model": "sonnet", "dev": None, "mine": "", "posts": []}
 def page(url):
     n = str(state["n"])
+    if "/settings" in url:
+        return push.replace("{n}", n).replace("{devs}", dev.replace("{id}", state["dev"]) if state["dev"] else "")
     if "/tools" in url:
         return tools.replace("{n}", n)
     if "/teams/" in url:
@@ -638,6 +669,11 @@ with sync_playwright() as p:
         if r.request.method == "POST":
             state["n"] += 1
             body = json.loads(r.request.post_data or "{}")
+            if "/api/settings/" in url:
+                verb = url.rsplit("/", 1)[1]
+                state["posts"].append(verb)
+                state["dev"] = state["mine"] if verb == "push_subscribe" else None
+                return r.fulfill(body=json.dumps({"id": state["mine"]}), content_type="application/json")
             if url.endswith("/switch"):
                 state["flow"] = body["flow"]
                 return r.fulfill(body=json.dumps({"ok": True}), content_type="application/json")
@@ -701,6 +737,28 @@ with sync_playwright() as p:
     out["set"] = pg.evaluate('''() => ({ typed: document.getElementById("baddtyped").value,
       model: document.querySelector("[data-seat=review]").value,
       models: document.getElementById("bset").dataset.models })''')
+
+    # the Push card's switch, on and then off, beside a secrets and a Telegram pick typed and not saved (https: a
+    # secure context, as push wants)
+    state["n"] = 1
+    pg.add_init_script(stub)
+    pg.goto("https://home.test/settings")
+    state["mine"] = pg.evaluate("AO.push.deviceId('https://push.test/mine')")
+    pg.wait_for_function("!document.querySelector('.setpushme').disabled", timeout=5000)
+    pg.fill("[name=push_secrets]", "proj/typed")
+    pg.select_option("[name=push_tg]", "fallback")
+    card = '''() => { const f = document.getElementById("setpush"); return { secrets: f.elements.push_secrets.value,
+      tg: f.elements.push_tg.value, said: f.querySelector(".setpushsaid").textContent,
+      devices: f.querySelectorAll(".setpushdev").length, me: f.querySelector(".setpushme").checked }; }'''
+    pg.check(".setpushme")
+    drawn(2)
+    pg.wait_for_function("document.querySelector('.setpushsaid').textContent === 'on'", timeout=5000)
+    out["push_on"] = pg.evaluate(card)
+    pg.uncheck(".setpushme")
+    drawn(3)
+    pg.wait_for_function("document.querySelector('.setpushsaid').textContent === 'off'", timeout=5000)
+    out["push_off"] = pg.evaluate(card)
+    out["push_posts"] = state["posts"]
     out["errors"] = errors
     b.close()
 print(json.dumps(out))
@@ -711,7 +769,7 @@ print(json.dumps(out))
 def test_a_press_draws_only_the_fields_it_wrote(tmp_path, browser_python):
     script = tmp_path / "drive.py"
     script.write_text(PRESS_DRIVE, encoding="utf-8")
-    pages = [json.dumps(x) for x in (PRESS_PAGE, TEAM_PRESS_PAGE, SET_PRESS_PAGE)]
+    pages = [json.dumps(x) for x in (PRESS_PAGE, TEAM_PRESS_PAGE, SET_PRESS_PAGE, PUSH_PRESS_PAGE, PUSH_DEV, PUSH_STUB)]
     run = subprocess.run(
         [browser_python, str(script), str(STATIC), *pages], capture_output=True, text=True, timeout=120
     )
@@ -729,3 +787,8 @@ def test_a_press_draws_only_the_fields_it_wrote(tmp_path, browser_python):
     assert got["added"] == ""  # Add a login wrote the typed login: drawn as read
     # a seat's model writes that select: drawn as read; the typed login kept
     assert got["set"] == {"typed": "claude:typed", "model": "opus", "models": '{"review": "opus"}'}
+    # the Push card's switch writes the device subscription alone: the devices drawn as read, the card's typed
+    # secrets and Telegram pick kept, on and off
+    assert got["push_posts"] == ["push_subscribe", "push_unsubscribe"]
+    assert got["push_on"] == {"secrets": "proj/typed", "tg": "fallback", "said": "on", "devices": 1, "me": True}
+    assert got["push_off"] == {"secrets": "proj/typed", "tg": "fallback", "said": "off", "devices": 0, "me": False}
