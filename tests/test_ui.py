@@ -2097,39 +2097,33 @@ def test_the_definition_names_its_roles_in_order_with_their_holders():
     )
 
 
-def test_a_roles_saved_prompts_are_chips_on_focus_and_new_session(tmp_path, monkeypatch):
-    """design §4.5a *Focus composer* and *New session* **prompt chips** (§4.8, TD-161, built by
-    TD-170): the role's `prompts:` in the file's order, each a chip whose `title` and `data-text` are
-    its text — the definition's words, escaped; none for a record whose role has none; `/api/roles`
-    and New session's options carry them for the Role pick."""
+def test_pinned_prompts_stand_on_focus_and_saved_is_on_new_session(tmp_path, monkeypatch):
+    """design §4.5a *Focus composer* **pinned prompts** and *New session* **Saved ▾** (§4.5 *Saved prompts*,
+    TD-3248, in place of TD-170's role chips): the Focus render draws the person's pinned prompts it is handed, each
+    chip's `data-text` the body, escaped; New session draws **Saved ▾** beside the Opening prompt where its count is
+    above none, and a role's options carry no prompts."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     from shiftlead.ui import app as uiapp
 
-    (tmp_path / ".shiftlead.yml").write_text(
-        "roles:\n  plain:\n    prompts:\n      - {label: review PR, text: 'Review PR <9> now.'}\n"
-        "      - {label: sweep, text: /stranded-work}\n"
-    )
     rec = {"id": "ao-p", "name": "mine", "kind": "agent", "adapter": "claude-code", "dir": str(tmp_path),
            "repo": str(tmp_path), "state": "idle", "role": "plain", "unattended": False, "pane": True, "tail": [],
            "since": "2026-09-19T16:00:00Z", "created": "2026-09-19T15:00:00Z", "confidence": "hook"}  # fmt: skip
-    prompts = uiapp.role_prompts(rec)
-    assert [p["label"] for p in prompts] == ["review PR", "sweep"]
-    assert uiapp.role_prompts({**rec, "role": "grinder"}) == [] and uiapp.role_prompts({**rec, "role": ""}) == []
+    pinned = [{"file": "10-a.md", "title": "review PR", "body": "Review PR <9> now.", "opening": "Review PR <9> now."},
+              {"file": "20-b.md", "title": "sweep", "body": "/stranded-work", "opening": "/stranded-work"}]  # fmt: skip
     v = uiapp.view(rec)
     html = uiapp.templates.get_template("focus.html").render(
-        s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions", prompts=prompts
+        s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions", pinned=pinned
     )
     chips = html[html.index('id="promptchips"') : html.index('id="send"')]
-    assert chips.index(">review PR<") < chips.index(">sweep<")  # the file's order
-    assert 'data-text="Review PR &lt;9&gt; now." title="Review PR &lt;9&gt; now."' in chips
+    assert chips.index(">review PR<") < chips.index(">sweep<")  # the files' order
+    assert 'data-text="Review PR &lt;9&gt; now."' in chips
     bare = uiapp.templates.get_template("focus.html").render(
         s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions"
     )
-    assert 'id="promptchips"' not in bare  # a role without prompts, or an unattended record: no chips
-    roles = {r.name: r for r in uiapp.repoconfig.roles(uiapp.repoconfig.load(tmp_path))}
-    assert roles["plain"].to_dict()["prompts"][1]["text"] == "/stranded-work"
-    new = (uiapp.HERE / "templates" / "new.html").read_text()  # the Role pick's options carry the list
-    assert 'id="newchips"' in new and "data-prompts='{{ (r.prompts or []) | tojson }}'" in new
+    assert 'id="promptchips"' not in bare  # nothing pinned: no chips
+    new = (uiapp.HERE / "templates" / "new.html").read_text()
+    assert 'id="newsaved"' in new and "{%- if saved_count %}" in new
+    assert "prompts" not in new.split('id="role"')[1][:900]
 
 
 def test_the_page_reads_person_through_the_agents_settings_read(client, tmp_path):

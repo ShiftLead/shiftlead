@@ -177,6 +177,30 @@ def gone_keys(root: Path, first_shape_off: bool = False) -> list[str]:
     return out
 
 
+PROMPTS_GONE = "`prompts:` is read by nothing: saved prompts are files in ~/.shiftlead/prompts/"
+
+
+def role_prompts(org: orgmod.Org, roots: Collection[Path], dirs: Collection[Mapping[str, Any]]) -> list[str]:
+    """A warning per role block that still sets `prompts:` (design §4.8 *A role carries no prompts*, TD-3248): the
+    org's `roles:`, each checkout's `.shiftlead.yml` roles in `roots` (a file that does not load is its own readers'),
+    and each role directory in `dirs` (`repoconfig.visible`'s rows) — never an error."""
+    org_file = str(org.path) if org.path else "org.yml"
+    out = [f"{org_file}: role {name}: {PROMPTS_GONE}" for name, b in org.roles.items() if b.get("prompts")]
+    for root in roots:
+        try:
+            cfg = repoconfig.load(root)
+        except (ValueError, OSError):
+            continue
+        where = cfg.path or paths.repo_file(root)
+        out.extend(f"{where}: role {name}: {PROMPTS_GONE}" for name, b in cfg.roles.items() if b.get("prompts"))
+    out.extend(
+        f"{Path(str(r['source'])) / repoconfig.ROLE_FILE}: role {r['name']}: {PROMPTS_GONE}"
+        for r in dirs
+        if r.get("prompts")
+    )
+    return out
+
+
 def flow_settings(path: Path, named: str, notes: Collection[str]) -> list[str]:
     """Each problem of what the checkout at `path` sets of the built-in flows' audits (`.shiftlead.yml`'s `flows:`, the
     file as it stands), whether a team runs the flow or not (§4.9c *A repo sets a built-in flow's audits without copying
@@ -431,9 +455,12 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
                 f"{org.path.name if org.path else 'org.yml'}: roles.{name} — unknown role: no preset and no role "
                 "directory, the org's or a registered checkout's, defines it (an overlay is not a definition, §4.9c)"
             )
-    for r in repoconfig.visible(seen):  # a role directory that is not whole, or takes a preset's name
+    dirs = repoconfig.visible(seen)
+    for r in dirs:  # a role directory that is not whole, or takes a preset's name
         if not r["usable"] and not r.get("shadowed"):
             lack(f"role {r['name']} ({r['source']}) is not usable — {'; '.join(r['problems'])}")
+    checkouts = [Path(p).expanduser() for p in seen]
+    warnings.extend(role_prompts(org, [p for p in checkouts if p.is_dir()], dirs))
     # after the cut-over a repo's definitions are the teams settings.yml holds for it (§4.4 *A stale team*,
     # TD-2604), as the agent's `settings` read gives `switched_teams`; a file that does not read compares nothing
     held = settings.get("teams") if isinstance(settings, dict) else None

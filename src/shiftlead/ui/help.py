@@ -235,6 +235,16 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "pinned-prompts",
+        "pinned prompts",
+        "Focus composer",
+        (
+            "Your saved prompts marked `pinned: true`, beside Send and on the folded bar: a press sends one as it is "
+            "written. Shift+press, or a long press on a phone, puts it in the composer instead, to fill in. They are "
+            "files in ~/.shiftlead/prompts/, edited in your editor, never on this page."
+        ),
+    ),
+    Help(
         "pane-link",
         "a URL is a link",
         "Focus pane",
@@ -367,6 +377,15 @@ HELP: tuple[Help, ...] = (
             "order: to the left for the next, to the right for the one before. Swipe to walk the sessions that "
             "need you without opening the switcher. A swipe that starts at the screen's edge is the browser's "
             "back and forward, not this."
+        ),
+    ),
+    Help(
+        "saved-menu",
+        "Saved ▾",
+        "New session",
+        (
+            "Your saved prompts, to start the Opening prompt from: a pick puts one in, its first <placeholder> "
+            "selected. Nothing runs until Start. They are files in ~/.shiftlead/prompts/, edited in your editor."
         ),
     ),
     Help(
@@ -1205,6 +1224,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "new-here",
             "side-panel",
             "prompts",
+            "pinned-prompts",
             "pane-link",
             "pane-hyperlink",
             "pane-path",
@@ -1219,6 +1239,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "strip-swipe",
         ),
     ),
+    ("new", "New session", ("saved-menu",)),
     (
         "inbox",
         "Inbox",

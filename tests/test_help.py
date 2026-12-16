@@ -11,6 +11,7 @@ import re
 
 import pytest
 from design_doc import section
+from markupsafe import escape
 
 ROOT = pathlib.Path(__file__).parents[1]
 UI = ROOT / "src" / "shiftlead" / "ui"
@@ -94,7 +95,7 @@ def test_the_help_page_carries_every_paragraph_once(subprocess_agent):
         page = c.get("/help")
     assert page.status_code == 200
     for h in HELP:
-        assert page.text.count(h.text.replace("'", "&#39;").replace('"', "&#34;")) == 1, h.key
+        assert page.text.count(str(escape(h.text))) == 1, h.key  # escaped as all help text is: `<placeholder>`
         assert f'id="{h.key}"' in page.text
     assert 'id="org"' in page.text and 'id="focus"' in page.text
     body = page.text.split('class="page helppage"')[1]
