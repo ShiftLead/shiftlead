@@ -182,7 +182,7 @@ def test_the_holds_press_handlers_text_sends_a_hidden_cards_link_to_the_repo_pag
     condition and its body are pinned whole, so an inverted test or a dropped `preventDefault` fails here."""
     js = (Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     at = js.index('const hl = e.target.closest("a.holdsref[data-repo-href]");')
-    near = js[at : at + 400]
+    near = js[at : at + 1000]  # the stubbed target's road (TD-3246) stands between
     assert 'if (hl && (hl.getAttribute("href") || "").startsWith("#")) {' in near
     assert 'const hid = AO.hashId(hl.getAttribute("href")), at = onCard(hid);' in near
     assert (
