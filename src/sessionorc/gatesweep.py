@@ -638,8 +638,9 @@ def visibility(root: Path | str) -> str:
 # A code span (left as it is: an `@name` inside one notifies nobody) is a run of backticks closed by the next run of
 # the same length (CommonMark), kept whole; else an `@name` or `@org/team` outside one. A run with no such partner
 # is plain text: it is escaped, so it can never pair with a span put round a name after it and leave that name
-# bare (TD-3078); a backtick escaped already is kept as it is.
-MENTION = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)|\\`|(`+)|(?<!\w)@([A-Za-z0-9][\w-]*(?:/[\w.-]+)?)", re.S)
+# bare (TD-3078); a backtick escaped already is kept as it is, and so is an escaped backslash, so the backtick after
+# one is read as the real one it is.
+MENTION = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)|\\[\\`]|(`+)|(?<!\w)@([A-Za-z0-9][\w-]*(?:/[\w.-]+)?)", re.S)
 
 
 def _unmention_one(m: re.Match[str]) -> str:

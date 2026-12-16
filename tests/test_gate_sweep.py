@@ -529,6 +529,9 @@ def test_unmention_puts_each_at_name_in_a_code_span_and_leaves_the_rest():
     assert gatesweep.unmention("`x @d and ``@e` y") == "`x @d and ``@e` y"
     # a backtick escaped already is plain text too, and a run closed only by one of another length stays open
     assert gatesweep.unmention("\\`@f ``g` @h") == "\\``@f` \\`\\`g\\` `@h`"
+    # an escaped backslash does not escape the backtick after it, which opens a span kept whole (review of #6177)
+    assert gatesweep.unmention("run it on \\\\`host as @octocat` here") == "run it on \\\\`host as @octocat` here"
+    assert gatesweep.unmention("\\\\\\`@i") == "\\\\\\``@i`"
 
 
 def test_a_board_more_visible_than_this_repo_is_not_written(other):
