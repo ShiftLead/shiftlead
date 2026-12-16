@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2961",
+ "holder": null,
  "branch": "build-td-2961",
  "pr": 6114,
  "entered_at": "2026-12-16T05:56:19Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "b6296e7a0f910bdb11fe84d19824a8e75f1d9a3c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b6296e7a0f910bdb11fe84d19824a8e75f1d9a3c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T05:56:19Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b6296e7a0f910bdb11fe84d19824a8e75f1d9a3c. The glossary, design 4.4 and the reader (ledgerboard's _chain/_ended, through ledger.Registry) agree on every gate, and on which archived blockers release, local and cross-repo. test_ledger_derived, test_ledger_layout and test_design_doc pass (148); the new cross-repo test fails against main's ledger.py. On the real ledgers of 9 local repos, no entry's blockers change. 1. Non-blocking, nothing to change here: design 4.4 says the pinned script's resolver gives no Status yet (agent-cadence#TD-312). That is true at the pin (1732b79), but TD-312 is already resolved upstream (agent-cadence PR #313), so the pull request that bumps the pin past it must drop that sentence.",
+   "by": "ao-shiftlead-protected-read-td-2961",
+   "to": "merge",
+   "head": "b6296e7a0f910bdb11fe84d19824a8e75f1d9a3c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2961",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T05:56:45Z",
+    "ended": "2026-12-16T05:58:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 672139,
+      "cache_write": 104849,
+      "input": 16,
+      "output": 6244,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5774
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T05:58:46Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2961": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b6296e7a0f910bdb11fe84d19824a8e75f1d9a3c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
