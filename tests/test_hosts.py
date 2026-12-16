@@ -56,6 +56,9 @@ def test_the_docstring_names_every_local_key_with_its_default(tmp_path, monkeypa
     [
         ("identity: off", "off"),  # YAML reads it as False (TD-3186)
         ("identity: 'off'", "off"),
+        ("identity: false", "off"),  # any word YAML reads as false is off (TD-3204)
+        ("identity: no", "off"),
+        ("identity: 'false'", "observe"),  # quoted, it is a word that is no mode
         ("identity: enforce", "enforce"),
         ("identity: observe", "observe"),
         ("identity:", "observe"),
