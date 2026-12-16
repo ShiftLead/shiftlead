@@ -678,3 +678,43 @@ def test_the_merge_trees_are_the_homes_own(tmp_path, monkeypatch):
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     assert paths.merges_dir() == tmp_path / "home" / "merges", "never the person's checkout (§4.9b)"
+
+
+async def test_a_record_with_no_repo_counts_by_its_directory(agent, tmp_path, monkeypatch):
+    """TD-3130: a session started in a main checkout, or with `-d` on a directory, has `repo: null`; the director's
+    merge reads it as the repo its `dir` is in, as the mail stamp does, so its PR waits on the person's merge, and a
+    live one of the same shape holding the PR as `pr:<n>` refuses the merge as *held by*."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    nested = root / "vendor" / "inner"  # a checkout registered inside it keeps its own records
+    (nested / "docs").mkdir(parents=True)
+    _delegate()
+    _Forge(monkeypatch, tmp_path)
+    monkeypatch.setattr(director_merge, "read_pr", lambda repo, n, timeout=30.0: _live())
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        a = await _author(agent, person, tmp_path)
+        agent.sessions[a].repo, agent.sessions[a].dir = None, str(root)  # the person's own, in the main checkout
+        agent._repos = {**_reading(root, [_row(5)]), str(nested): {"name": "inner", "root": str(nested)}}
+        await agent._ready_pass()
+        row = agent._repos[str(root)]["prs"]["open"][0]
+        assert row["ready"] and row["waits_merge"], "its interactive author is found by its directory"
+        assert "shiftlead#5" in agent.ready_in_paths()
+        # a live record of the same shape, in a subdirectory, holding the PR as a work order
+        (root / "sub").mkdir()
+        h = (await person.call("create", **SHELL, name="h", dir=str(root / "sub")))["id"]
+        assert agent.sessions[h].repo is None
+        agent.sessions[h].unattended = True
+        agent.sessions[h].progress.append(ProgressEntry(ref="pr:5", status="claimed", at=now_iso()))
+        agent.sessions[a].created, agent.sessions[h].created = "2026-12-10T09:00:00Z", "2026-12-10T09:00:01Z"
+        with pytest.raises(RpcError, match="held by h"):
+            await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        # in the nested checkout instead: another repo's record, holding nothing of shiftlead's
+        agent.sessions[h].dir = str(nested)
+        assert h not in {s.id for s in agent._merge_records(root)}
+        assert h in {s.id for s in agent._merge_records(nested)}
+        # the author's directory outside the checkout: no author, so the PR waits on nobody's merge
+        agent.sessions[a].dir = str(tmp_path / "author")
+        await agent._ready_pass()
+        assert not agent._repos[str(root)]["prs"]["open"][0]["waits_merge"]
+        await person.call("kill", id=d)

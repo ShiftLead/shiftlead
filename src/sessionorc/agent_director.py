@@ -192,7 +192,8 @@ class DirectorMixin:
         if director_merge.wrote(me, n, got["branch"]):
             return director_merge.OWN_PR
         # the PR's own repo's records: a PR number repeats across repos (§4.4 *The director's ready fields*)
-        records = self._repo_records(str(r.get("root")))  # type: ignore[attr-defined]
+        # a record with no `repo` counts by its directory, as the mail stamp reads it (TD-3130)
+        records = self._merge_records(str(r.get("root")))  # type: ignore[attr-defined]
         authors = director_merge.authors(n, got["branch"], records)
         author = authors[0] if authors else None
         if author is not None and director_work.director_seat(author):
