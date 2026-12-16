@@ -250,7 +250,10 @@ controllers: [manager-ao-1]           # §4.8: who may act on a session started 
                                       # override it with its own `controllers:`); omitted = nobody
 # ledger:                             # unset: docs/ledger where that is a directory, else docs/technical_debt.md (§4.4 *Either layout*) — what a TD-NNN reference resolves to: a ledger in ledgerboard format (*The seams*)
 board: docs/user_attention.md         # the person's board (*The seams*); unset: docs/user_attention.md, else docs/user_attention/; missing: a warning, the Inbox the channel
-worktree_setup: scripts/hydrate_worktree.sh   # run in every new worktree (*The seams*)
+# worktree_setup: scripts/hydrate_worktree.sh   # run in every new worktree (*The seams*); unset, the default is
+                                      # `hydrate_command`'s: a pinned repo's pinned tree's, else the checkout's own
+                                      # executable copy. Set it only to a command the checkout holds: in a pinned
+                                      # repo with no copy, this line as written fails every create
 held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
 
 settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over settings.yml's settle:, key by key
@@ -404,7 +407,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   - **`worktree_setup:`** — a command run by the shell in each new worktree, its path `$1`, after it is created
     (`sessionorc.gitinfo.ensure_worktree`; a worktree reused is not set up again), default
     `scripts/hydrate_worktree.sh` when present and executable, given the worktree's path — in a pinned
-    repo the pinned tree's, run through the resolver (`cadence.command(repo, "run", "hydrate_worktree.sh",
+    repo the pinned tree's whether or not the checkout holds a copy (`gitinfo.hydrate_command`, the same
+    script the worktree reap runs, §4.1), run through the resolver (`cadence.command(repo, "run", "hydrate_worktree.sh",
     <path>)`, said *agent-cadence run hydrate_worktree.sh*), as the reaper's `--check` and `--dehydrate` are
     (TD-1044), and a pin the launcher refuses fails the create in its words; unset and
     absent, nothing runs and the Repo page says *no worktree setup* (TD-589). A setup that fails
