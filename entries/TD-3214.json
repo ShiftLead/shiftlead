@@ -2,19 +2,19 @@
  "id": "TD-3214",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3214",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
- "entered_at": "2026-12-16T00:29:23Z",
+ "entered_at": "2026-12-16T00:53:20Z",
  "counts": {
-  "build:work-pushed": 3,
+  "build:work-pushed": 4,
   "review:changes-wanted": 1,
   "review:ship": 2,
   "protected-read:changes-wanted": 2
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -408,6 +408,55 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:29:23Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Line 18 of docs/design/4.5a-controls.md (Inbox row) is now main's line exactly; nothing else changed (89678886a). git diff origin/main...HEAD no longer touches line 18. Precheck green on 89678886a (13984 passed).",
+   "by": "ao-shiftlead-build-td-3214",
+   "to": "review",
+   "head": "89678886a9b127de6ce4d094b20119d49f5166c3",
+   "run": {
+    "session": "ao-shiftlead-build-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:34:42Z",
+    "ended": "2026-12-16T00:53:20Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 415688,
+      "cache_write": 52914,
+      "input": 14,
+      "output": 1723,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.541
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 458,
+      "output": 98672,
+      "cache_read": 32037926,
+      "cache_write": 417156,
+      "turns": 222,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.7201
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:53:20Z"
   }
  ],
  "intent": null,
