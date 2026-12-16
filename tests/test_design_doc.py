@@ -421,12 +421,37 @@ _UNBUILT_2740 = [
 ]  # fmt: skip
 
 
+_MARK_2740 = r"\*designed,\s+not\s+built\*"
+
+
+def _raw_2740(num: str) -> str:
+    return next(p for p in DIR.glob("*.md") if p.name.split("-", 1)[0] == num).read_text(encoding="utf-8")
+
+
+def _marked_2740(raw: str, named: str) -> bool:
+    """Whether `named`'s own paragraph or list item marks it *designed, not built* within 200 characters after it
+    (TD-3009): the window stops at a blank line or the next list item, so a neighbour's mark never counts."""
+    blocks = [re.sub(r"\s+", " ", b) for b in re.split(r"\n\s*\n|\n(?=\s*(?:[-*]|\d+\.)\s)", raw)]
+    own = [b for b in blocks if named in b]
+    return len(own) == 1 and bool(re.search(_MARK_2740, own[0][own[0].find(named) + len(named) :][:200]))
+
+
 @pytest.mark.parametrize(("num", "named"), _UNBUILT_2740, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2740)])
 def test_td_2740_ready_to_close_passages_say_they_are_not_built(num, named):
     text = _td1920_texts()[num]
     assert text.count(named) == 1, f"§{num} names {named!r} {text.count(named)} times, not once"
-    after = text[text.find(named) + len(named) :][:200]
-    assert re.search(r"\*designed, not built\*", after), f"§{num} states {named!r} as built: mark it"
+    assert _marked_2740(_raw_2740(num), named), f"§{num} states {named!r} as built: mark it"
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2740, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2740)])
+def test_td_3009_each_ready_to_close_case_fails_with_its_own_mark_removed(num, named):
+    # TD-3009: a neighbour's mark once fell inside the ledger row's window; each row's case reads only its own mark.
+    raw = _raw_2740(num)
+    at = re.search(r"\s+".join(map(re.escape, named.split())), raw)
+    assert at, f"§{num} no longer names {named!r}"
+    mark = re.compile(_MARK_2740).search(raw, at.end())
+    assert mark, f"§{num} has no mark after {named!r}"
+    assert not _marked_2740(raw[: mark.start()] + raw[mark.end() :], named), f"§{num}: {named!r} passes unmarked"
 
 
 def test_td_2740_the_skill_names_the_checklist_not_ready_when():
