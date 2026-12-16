@@ -907,9 +907,9 @@ def test_start_with_a_team_badges_the_session_and_fills_the_teams_reader(world, 
 
 
 def test_under_a_flow_the_form_gives_a_persons_session_the_flows_reader(world, client):
-    """§4.9c items 2 and 3 (TD-309 slice 3a): a team running `build-review` holds a person's session
-    on the repos' `held:`, not the union of its roles' own `review:`, and the line under the picker
-    says so."""
+    """The first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309 slice 3a): a team running `build-review`
+    holds a person's session on the repos' `held:`, not the union of its roles' own `review:`, and the line under the
+    picker says so."""
     tmp_path, fleet = world
     doc = org_doc(tmp_path)
     doc["teams"]["ao-grind"].update(techlead={"name": "tl-ao"}, flows=["build-review"])
@@ -944,8 +944,8 @@ def test_start_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_br
 
 
 def test_start_with_a_team_that_lists_flows_composes_under_its_current_flow(world, client):
-    """TD-309 slice 2a (design §4.9c item 5): the form's Team pick hands the role's brief the team's
-    current flow — `{flow}` its line, `{stage}` its stage brief as a file slot."""
+    """TD-309 slice 2a (the first shape's item 5, design §4.9c *What this replaces*): the form's Team pick hands the
+    role's brief the team's current flow — `{flow}` its line, `{stage}` its stage brief as a file slot."""
     tmp_path, fleet = world
     doc = org_doc(tmp_path)
     doc["teams"]["ao-grind"]["techlead"] = {"name": "tl-ao"}

@@ -80,9 +80,9 @@ def entry_branch_exists(root: str, name: str) -> bool:
 
 def entry_role(org: orgmod.Org, team: str, type_: str, files: teams.Files | None = None) -> str:
     """The role **Open a session** starts for `type_`: the team's `entries:` word for it, else, for a
-    feature, its current flow's design stage (§4.9c item 4), else the techlead; `plain` where no team
-    services the repo (§4.9 *Where there is no seat*). `files` reads a machine node's checkout across
-    the link (`host_files`, TD-1064), so a feature there opens its flow's design role as here."""
+    feature, its current flow's design stage (the first shape's item 4, §4.9c *What this replaces*), else the techlead;
+    `plain` where no team services the repo (§4.9 *Where there is no seat*). `files` reads a machine node's checkout
+    across the link (`host_files`, TD-1064), so a feature there opens its flow's design role as here."""
     t = org.teams.get(team) if team else None
     if t is None:
         return "plain"
