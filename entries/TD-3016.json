@@ -2,22 +2,29 @@
  "id": "TD-3016",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3016",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3016",
  "pr": 6151,
- "entered_at": "2026-12-16T08:42:29Z",
+ "entered_at": "2026-12-16T08:44:02Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2121c503869eac149d6a4987897581d02016a4c0",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T08:42:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2121c503. One finding, blocking; the rest checks out against spend_part.html, shape_part.html, the /spend route and base.html, and tests/test_ui_hostdot_down.py passes (5). 1. [blocking] The new design text says the Spend page has no poll, and it has one. docs/design/4.5-ui.md screen 13 *The host agent down* (\"The page opens no event stream and has no poll, so an open page changes nothing when the agent goes down\") and docs/design/4.2-state-feed.md:415-416 (\"it has no stream and no poll, so an open one's dot stays as it was drawn\"); the PR body repeats it. At this head, base.html draws #personneeds on the Spend page as on every unpopped page, and static/app.js:3178-3184 then calls AO.refreshInboxCount at load and every 20 s while no stream is up (`else if (!streamsUp) AO.refreshInboxCount()`), which on Spend is always: it GETs /api/person/inbox?counts=1 and redraws the tab numbers and the build chip. The conclusion about the dot is right for another reason: only drawDown (app.js:3683, a stream's) and the Inbox page's refreshInbox (app.js:5221) toggle #hostdot, and refreshInboxCount does not. What must change: in both sections give the true reason, e.g. *it has no stream, and its one poll, the top bar's counts, does not turn the dot, so an open page's dot stays as it was drawn*, and do not say an open page changes nothing without limiting it to the body and the dot. Correct the PR body's line with it.",
+   "by": "ao-shiftlead-review-td-3016",
+   "to": "build",
+   "head": "2121c503869eac149d6a4987897581d02016a4c0",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3016",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T08:43:00Z",
+    "ended": "2026-12-16T08:44:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 616833,
+      "cache_write": 81811,
+      "input": 18,
+      "output": 2793,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4786
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T08:44:02Z"
   }
  ],
  "intent": null,
