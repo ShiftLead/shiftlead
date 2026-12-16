@@ -23,7 +23,7 @@ from shiftlead import org as orgmod
 from shiftlead import stage_fetch, team_show
 from shiftlead.stage_acts import Reading, choose, switch_case
 from shiftlead.stage_read import flow_on
-from shiftlead.stagerecord import StateRefused
+from shiftlead.stagerecord import StateError, StateRefused
 
 OLD = {
     "format": 3,
@@ -303,6 +303,14 @@ def test_the_push_writes_the_copy_once_and_answers_the_new_keys(on_store):
     with pytest.raises(ValueError, match="no login in its list offers fable"):
         team_show.switch_push(**{**args, "flow": "pricey"})
     assert team_show.switch_push(**{**args, "flow": "pricey", "check": False}) == ["build"]
+
+
+def test_the_push_for_a_repo_with_no_checkout_here_is_refused_by_name(on_store, tmp_path):
+    store, _roots = on_store
+    args = {"team": "t", "flow": "lean", "doc": _doc(), "rows": ROWS, "here": "home", "roots": [tmp_path / "other"]}
+    with pytest.raises(StateError, match="^shiftlead is not a registered checkout here$"):
+        team_show.switch_push(**args)
+    assert store.puts == [], "nothing is pushed for a repo with no checkout"
 
 
 # -- the settings write ---------------------------------------------------------------------------------------------
