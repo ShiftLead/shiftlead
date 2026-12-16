@@ -2,19 +2,19 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3253",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T21:10:57Z",
+ "entered_at": "2026-12-16T21:14:08Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:ship": 2,
   "second-read:changes-wanted": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "628c148a274a229e0ca621699e3e4c57e0a86c23",
+   "head": "7bf2ef5ffb09182e6096c111f7b53d56de56728e",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "628c148a274a229e0ca621699e3e4c57e0a86c23",
@@ -926,6 +926,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T21:10:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7bf2ef5ffb09182e6096c111f7b53d56de56728e, against the code on main (TD-3217 is merged); no code was run. 1 finding, 1 blocking. BLOCKING 1. The Reply hold, as rewritten in this head's last commit, leaves out the ordinary open steer. \u00a74.5 'The Inbox's own time', the HOLDS bullet for reply (4.5-ui.md:5194-5196), and TD-3262 Fix 8 hold the entry only where 'the kept Inbox part holds it under needs', and give 'an open ask or steer' as a case that does. But inbox_sections puts an open steer under 'steering', not 'needs' (src/shiftlead/ui/inbox.py:3393-3394; PERSON_ASK_KINDS is ('ask',) at :82). Only a paused or orphan-held steer is in needs. So, built as written: the person replies to or answers a steer under Steering, the reply closes it 'replied', no hold is set, and with a build running (up to about 8 s, past the 2 s wait) the re-read draws the steer back open with its answer buttons and Go with it, ready to be answered twice, while Go with it on the same row is held. That breaks the design's own 'a re-read never draws it back' and the synopsis's 'a question your reply closes'. The list of presses that hold nothing ('a Reply on a row it does not take out of Needs you, whose row stays in its section') would put it there too, although the row does leave its section. No Done-when catches it: the gated Reply tests cover only an open ask and a blocked outcome. Change: state the condition as what the reply closes (the kept part holds the entry under needs or steering as an open ask or steer, or under needs as a blocked outcome not yet replied), carry that into TD-3262 Fix 8 and the hold-nothing list, and add to Done-when a Reply and a picked answer on an open steer under Steering with the build held, drawing neither under Steering on the page, its poll or the message page's re-read.",
+   "by": "ao-shiftlead-first-read-td-3253",
+   "to": "design",
+   "head": "7bf2ef5ffb09182e6096c111f7b53d56de56728e",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T21:12:08Z",
+    "ended": "2026-12-16T21:14:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1513411,
+      "cache_write": 145397,
+      "input": 28,
+      "output": 9896,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9833
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 252,
+      "output": 122744,
+      "cache_read": 15711012,
+      "cache_write": 1152028,
+      "turns": 124,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.9783
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T21:14:08Z"
   }
  ],
  "intent": null,
