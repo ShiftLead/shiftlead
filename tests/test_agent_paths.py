@@ -878,7 +878,11 @@ async def test_a_tools_shell_is_adopted_with_no_log(agent, tmp_path):
 
 
 async def test_a_name_already_there_is_never_written_into(agent, tmp_path, monkeypatch):
+    """The file dated to 2001 is one the sweep's age rule removes, so no hand tick may start a sweep (TD-2957): the
+    sweep is made due before `_no_sweep`, so a test without it fails every run, not on a loaded machine alone."""
     await park_ticks(agent)
+    agent._pruned_at = datetime.min.replace(tzinfo=UTC)
+    await _no_sweep(agent)
     sid = "ao-taken-1"
     await _shell(agent, sid, tmp_path, "made")
     t0 = datetime.now(UTC).replace(microsecond=0)
