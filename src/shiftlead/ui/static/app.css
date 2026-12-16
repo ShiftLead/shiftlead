@@ -1669,7 +1669,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .spendpage .hatch { background: repeating-linear-gradient(45deg, var(--line), var(--line) 2px, transparent 2px, transparent 4px) !important; border: 1px solid var(--border); }
 .spendpage .spbars { display: flex; gap: 6px; align-items: stretch; height: 210px; margin-top: 10px; }
 .spendpage .spbar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-decoration: none; color: var(--muted); }
-.spendpage .spbar .sptotal { font-size: var(--t-cap); text-align: center; white-space: nowrap; overflow: hidden; font-family: var(--mono, monospace); }
 .spendpage .spbar .spcol { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 .spendpage .spbar .spstack { flex: none; display: flex; flex-direction: column; justify-content: flex-end; border: 2px solid transparent; border-radius: 2px; box-sizing: border-box; min-height: 3px; }
 .spendpage .spbar .spstack i { display: block; min-height: 1px; }
@@ -1700,7 +1699,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .spendpage .shroles .splegend { margin-top: 10px; }
 .spendpage .spkey.shfree { border: 1px solid var(--border); }
 @media (max-width: 720px) {
-  .spendpage .spbar .sptotal { display: none; }
   .spendpage .spbars { gap: 1px; }
   /* a date under every fifth bar and the picked one, over its neighbours' room, since a bar is narrower than a date */
   .spendpage .spbar .splabel { display: flex; justify-content: center; overflow: visible; visibility: hidden; }

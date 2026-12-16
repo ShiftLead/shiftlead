@@ -330,6 +330,30 @@ def write_folded_note(home: Path) -> None:
     (home / "person_inbox.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
 
 
+def write_wide_spend(home: Path) -> None:
+    """`--wide-spend` (§4.5 screen 13, TD-3264): the seat ledger holds 31 days of one grinder of `ao-grind`, each day
+    weighed at about $317 with 11.7M tokens unweighed, so a day's figure is as wide as the live ones
+    (*≈$317 + 11.7M tok unweighed*) and the Spend chart's 30 bars are drawn with them."""
+    import json
+    from datetime import date, timedelta
+
+    today = date.today()
+    row = lambda i: {  # noqa: E731
+        "name": "grinder-ao-1", "role": "grinder", "team": "ao-grind", "repo": LONG_REPO, "metered": False,
+        "models": {
+            "claude-opus": {"input": 1000, "output": 2_000_000, "cache_read": 1_000_000_000, "cache_write": 3_000_000,
+                            "turns": 400, "figure": 317.0 - i, "past_200k": 0, "past_300k": 0, "unweighed": 0,
+                            "subagent": 0},
+            "unpriced-model": {"input": 11_000_000, "output": 700_000, "cache_read": 0, "cache_write": 0, "turns": 20,
+                               "figure": 0.0, "past_200k": 0, "past_300k": 0, "unweighed": 20, "subagent": 0},
+        },
+        "refs": {"between": {"figure": 317.0 - i, "turns": 420}},
+    }  # fmt: skip
+    days = {(today - timedelta(days=i)).isoformat(): {"look-grinder": row(i)} for i in range(31)}
+    began = (today - timedelta(days=30)).isoformat()
+    (home / "seat_spend.json").write_text(json.dumps({"began": began, "days": days, "refs": {}, "hosts": {}}))
+
+
 async def _agent(sock: str) -> None:
     from sessionorc import adapters
     from sessionorc.agent import HostAgent, serve_until_signal
@@ -459,6 +483,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="the person inbox holds a `system` note folded three times, beside one told once (TD-2640)",
     )
+    ap.add_argument(
+        "--wide-spend",
+        action="store_true",
+        help="the seat ledger holds 31 days of figures as wide as *≈$317 + 11.7M tok unweighed* (TD-3264)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -496,6 +525,8 @@ def main(argv: list[str] | None = None) -> int:
             write_room_wait(home)
         if args.folded_note:
             write_folded_note(home)
+        if args.wide_spend:
+            write_wide_spend(home)
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):

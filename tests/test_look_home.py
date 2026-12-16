@@ -128,6 +128,21 @@ def test_v2_writes_the_fixture_ledger_as_a_directory_the_reader_reads(tmp_path):
     assert {e["id"] for e in got["entries"]} == {"TD-001", "TD-002", "TD-003", "TD-004"}
 
 
+def test_wide_spend_writes_thirty_days_of_figures_as_wide_as_the_live_ones(tmp_path):
+    """TD-3264: `--wide-spend` gives the Spend chart its 30 day bars, each day's figure as wide as the live copy's
+    (*≈$317 + 11.7M tok unweighed*), read through the seat ledger's own reader."""
+    import json
+
+    from sessionorc import seats
+    from shiftlead.ui.spend import figure
+
+    _load().write_wide_spend(tmp_path)
+    led = json.loads((tmp_path / "seat_spend.json").read_text())
+    assert len(led["days"]) == 31
+    got = seats.reading(led, "day", datetime.now().astimezone())
+    assert figure(got["whole"]) == "≈$317 + 11.7M tok unweighed"
+
+
 def test_a_repo_and_a_session_have_names_that_outgrow_a_narrow_window(tmp_path):
     """TD-3170: the pages have rows worth measuring (§4.5 *Widths*); the long repo is served as its twin is, with one
     entry and an empty board, and the last fixture session is started in it."""

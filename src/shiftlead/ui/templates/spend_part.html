@@ -35,7 +35,7 @@
   <div class="spbars">
     {% for b in v.chart.bars %}
     {% if b.before %}<span class="spbar before{% if b.tick %} tick{% endif %}" title="{{ b.name }}: before the ledger began"><span class="spcol"><span class="spstack"></span></span><span class="splabel">{{ b.label }}</span></span>
-    {% else %}<a class="spbar{% if b.picked %} picked{% endif %}{% if b.tick %} tick{% endif %}" href="{{ b.href }}" data-spend title="{{ b.title }}"{% if b.picked %} aria-current="true"{% endif %}><span class="spcol"><span class="sptotal">{{ b.total }}</span><span class="spstack" style="height: {{ b.h }}%">{% for s in b.segs %}<i class="{% if s.colour == 'hatch' %}hatch{% endif %}" style="height: {{ s.h }}%;{% if s.colour != 'hatch' %} background: {{ s.colour }};{% endif %}"></i>{% endfor %}</span></span><span class="splabel">{{ b.label }}</span></a>{% endif %}
+    {% else %}<a class="spbar{% if b.picked %} picked{% endif %}{% if b.tick %} tick{% endif %}" href="{{ b.href }}" data-spend title="{{ b.title }}"{% if b.picked %} aria-current="true"{% endif %}><span class="spcol"><span class="spstack" style="height: {{ b.h }}%">{% for s in b.segs %}<i class="{% if s.colour == 'hatch' %}hatch{% endif %}" style="height: {{ s.h }}%;{% if s.colour != 'hatch' %} background: {{ s.colour }};{% endif %}"></i>{% endfor %}</span></span><span class="splabel">{{ b.label }}</span></a>{% endif %}
     {% endfor %}
   </div>
   {% endif %}
