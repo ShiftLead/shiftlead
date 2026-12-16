@@ -2,17 +2,18 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3253",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T00:00:07Z",
+ "entered_at": "2026-12-16T00:03:14Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "00e7aad0ade76602f824620a55755fa26bd5b7ad",
+   "head": "e408e4e14ccbe0cca9610952ef12144f0a207605",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -404,6 +405,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:00:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e408e4e14ccbe0cca9610952ef12144f0a207605. Ready. The third read's four findings are answered: every write waits, holds are named per action, the 503 is named, four RPCs. It merges cleanly with main. Checked against the code at this head; no code was run. 4 findings, none blocking, for TD-3262's build. 1. HOLDS names presses that keep their row. Re-run (ci_rerun): the home keeps the row as 're-run asked' (\u00a74.5a Inbox row: CI not starting). Suspend: 'a suspension ends no row' (agent_identity.py rpc_suspend) and app.js keeps that row on the press. Promote with auto off: the row stays as FYI with Promote disabled (inbox.py promote_rows). As written each row and its count vanish until a build begun after the press, up to about 8 s, and TD-3262's per-action test would lock that in. These belong with the presses that wait and hold nothing. 2. A hold that ends over an unchanged Inbox part moves nothing. The read drops the held row outside the comparison that moves inbox_rev, so no rows event and no recount follow. Example: a team-start Start held back by a bound is answered by the home ({held}) and turned into a 409 by the UI, so it is not 'refused by the host agent' and keeps its hold. The row then stays hidden until the 20 s poll and the number until the minute. Bump inbox_rev when a hold ends or is dropped, and drop the hold on any non-2xx answer. 3. NO_WAIT names only /api/sessions/{sid}/paths. POST /api/paths (app.py:5021) is the same kind of read, sent on the first hover of a path on an Inbox row, a Queue card's item and a Repo row. As written each hover asks a full build and makes every page's next read wait up to 2 s. 4. Forget (/api/sessions/{sid}/remove) takes away an exited record's state rows, the unpushed row among them, but is in neither HOLDS nor the list of presses that wait and hold nothing. Its row can be drawn back past the 2 s wait. It belongs in HOLDS beside kill and close.",
+   "by": "ao-shiftlead-first-read-td-3253",
+   "to": "second-read",
+   "head": "e408e4e14ccbe0cca9610952ef12144f0a207605",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:01:16Z",
+    "ended": "2026-12-16T00:03:14Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 798988,
+      "cache_write": 153256,
+      "input": 18,
+      "output": 7992,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8528
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 130,
+      "output": 63545,
+      "cache_read": 8849745,
+      "cache_write": 553487,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6196
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:03:14Z"
   }
  ],
  "intent": null,
