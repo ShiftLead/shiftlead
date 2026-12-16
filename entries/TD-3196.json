@@ -2,17 +2,18 @@
  "id": "TD-3196",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3196",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3196",
  "pr": 6052,
- "entered_at": "2026-12-16T00:34:16Z",
+ "entered_at": "2026-12-16T00:36:02Z",
  "counts": {
   "build:work-pushed": 6,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "22845836add5bdd285bef88c98c29b09510e4685",
+   "head": "d11589fd98d828686e6646f826ef291e3a67b3cf",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -621,6 +622,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:34:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d11589fd. The fifth review finding is fixed: the Push card landed passes no field, so a typed secrets value and a Telegram pick are kept. Two findings, neither blocking, both reproduced in Chromium with this head app.js on a stub page. (1) The Telegram line beside a kept pick is stale after any redraw: tgsay is bound to change only and the swap fires input. Picking \"only when push fails\" with Telegram off reads \"Telegram is off: nothing is sent when push fails\"; after AO.drawAgain the pick is kept and the line reads \"both: each row on every channel that is on\". Cure: bind tgsay to input too, or run it at init, and assert the line in the Push case of the test. (2) On the team card a refused schedule loses its editable picks on the next redraw: schedule_on on, refused \"window is needed\", both picks enabled; after AO.drawAgain (as any other row save does) the switch and the words are kept but schedule_profile and schedule_window are disabled, because the server draws them disabled and only the switch change handler enables them. Off and on again recovers. Cure: derive the disabled state from the switch in settle, as folder_first and wait are; balance_on and its fields have the same shape.",
+   "by": "ao-shiftlead-review-td-3196",
+   "to": "protected-read",
+   "head": "d11589fd98d828686e6646f826ef291e3a67b3cf",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3196",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:34:36Z",
+    "ended": "2026-12-16T00:36:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 592513,
+      "cache_write": 106845,
+      "input": 16,
+      "output": 3919,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5851
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 208,
+      "output": 98241,
+      "cache_read": 13508962,
+      "cache_write": 806881,
+      "turns": 104,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.9121
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:36:02Z"
   }
  ],
  "intent": null,
