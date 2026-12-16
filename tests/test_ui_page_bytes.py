@@ -48,7 +48,7 @@ def _home(root: str) -> tuple[dict, list, dict]:
     entries = [
         {
             "id": f"TD-{n}",
-            "title": _text(n, "ledger"),
+            "title": f"an open entry, {_text(n, 'ledger', 85)}",  # test_ui_menu_fill_browser reads its first words
             "for_page": ("pickable", "design", "for-you", "other")[n % 4],
             "priority": ("high", "medium", "low")[n % 3],
             "owner": "grinder",
