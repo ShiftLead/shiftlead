@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-3130",
  "branch": "build-td-3130",
  "pr": 6183,
  "entered_at": "2026-12-16T12:54:15Z",
@@ -13,7 +13,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -217,7 +217,19 @@
     }
    }
   },
-  "ao-shiftlead-review-td-3130": {},
+  "ao-shiftlead-review-td-3130": {
+   "claude-sonnet-5-5": {
+    "input": 22,
+    "output": 5546,
+    "cache_read": 864872,
+    "cache_write": 87138,
+    "turns": 11,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 0.577
+    }
+   }
+  },
   "ao-shiftlead-protected-read-td-3130": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
