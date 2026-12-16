@@ -230,6 +230,7 @@
     const r = await fetch(id === "person" ? `/api/person/${action}` : `/api/sessions/${id}/${action}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}),
     });
+    AO.pressKeep(r.headers && r.headers.get ? r.headers.get("X-Rows-Press") : null);  // done, refused or failed: the serial this page's re-read sends
     if (!r.ok) {
       let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
       const err = new Error(t); err.status = r.status;  // a 503 is a verdict unknown (TD-806)
@@ -247,6 +248,22 @@
     return res;
   }
   AO.act = act;
+  // §4.5 *A press asks a build; only its own page's re-read waits* (TD-3262): the last press serial this tab was
+  // answered with (`X-Rows-Press`) and when, kept `AO.PRESS_AGE` (the server's `COOKIE_AGE`) in the tab's session
+  // storage, so the message page's reload after its own press carries it too. `AO.pressNow()` is it, or 0 past its age.
+  AO.PRESS_AGE = 10000;
+  AO.pressKeep = (raw) => {
+    const n = parseInt(raw || "", 10);
+    if (!(n > 0)) return;
+    try { sessionStorage.setItem("ao.press", JSON.stringify({ n, at: Date.now() })); } catch (e) { /* no storage */ }
+  };
+  AO.pressNow = (now) => {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem("ao.press") || "null"); } catch (e) { p = null; }
+    return p && p.n > 0 && (now === undefined ? Date.now() : now) - p.at < AO.PRESS_AGE ? p.n : 0;
+  };
+  // …a re-read's query with it: `press=<n>` where a press of this page's is within its age
+  AO.withPress = (q) => { const n = AO.pressNow(); if (n) q.set("press", String(n)); return q; };
 
   // §4.4 *A press is an operation* (TD-3193): the operations this page waits on, by id. Kept in the tab's session
   // storage with the home's start time and the row's entry id, so a load asks after them (`AO.opsResume`); ended by
@@ -3285,6 +3302,7 @@
       const q = [
         full ? "" : "counts=1", !full && countsRev !== null ? `since=${countsRev}` : "",
         document.visibilityState === "visible" ? "watching=1" : "",
+        full && AO.pressNow() ? `press=${AO.pressNow()}` : "",  // the pressing page's re-read alone waits (TD-3262)
       ].filter(Boolean);
       const r = await fetch("/api/person/inbox" + (q.length ? `?${q.join("&")}` : ""));
       if (!r.ok) return null;
@@ -3592,6 +3610,17 @@
     window.addEventListener("online", revive);
   }
   AO.connectEvents = connectEvents;  // node's probes (tests) drive it with a fake socket
+  // A `rows` event's test (§4.5 *Two revisions*, TD-3262): whether the revision `key` names (`rev` or `inbox`) moved
+  // since the last event this page heard — never on the first, which says what the page drew from
+  AO.rowsMoved = (key) => {
+    let held = null;
+    return (ev) => {
+      if (!ev || ev.event !== "rows" || typeof ev[key] !== "number") return false;
+      const moved = held !== null && ev[key] !== held;
+      held = ev[key];
+      return moved;
+    };
+  };
   // ---- usage chip: one span per account, its **worst** window, the rest on hover (TD-001, TD-073, TD-122) ----
   // The windows and their labels are the adapter's — this file names no window of any one tool, so a
   // tool with one daily window or three windows prints what it has. The server regroups each pushed
@@ -4804,6 +4833,9 @@
     if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
     if (landing) landOn(landing);
     refreshInbox();
+    // the kept rows' Inbox part moved (§4.5 *Two revisions*, TD-3262): read again on `inbox`, never on `rev` alone
+    const onRows = AO.rowsMoved("inbox");
+    connectEvents((ev) => { if (onRows(ev)) refreshInbox(); }, "light=1");
   };
 
   // design §4.5 *no silent failure path* / TD-029: **the terminal's two client rules, kept pure**,
@@ -5807,14 +5839,34 @@
     const sec = $(".msgentry .mailrow") && $(".msgentry .mailrow").dataset.section;
     let answered = false;
     document.addEventListener("click", (e) => { if (e.target.closest(".msgentry [data-act]")) answered = true; }, true);
+    // the reload carries this page's press serial (TD-3262): it waits for a build begun after the press, so a press
+    // that leaves the entry standing, changed — Pause, Resume, Send to reviewer — is drawn as it left it
+    const reload = () => {
+      const u = new URL(location.href), n = AO.pressNow();
+      if (n) u.searchParams.set("press", String(n)); else u.searchParams.delete("press");
+      location.replace(u.toString());
+    };
     AO.refreshInboxPage = async () => {
       const got = await AO.refreshInboxCount(true);
       if (!answered || document.querySelector("dialog[open]")) return;
       answered = false;
       const still = got && got.sections && (got.sections[sec] || []).includes(page.dataset.msg);
-      if (got && !got.agent_down && !still) location.href = page.dataset.back; else location.reload();
+      if (got && !got.agent_down && !still) location.href = page.dataset.back; else reload();
     };
+    // drawn before the press's build (`data-rows-after="0"`): reloaded once more, with the same serial, on each
+    // `rows` event whose `inbox` moved, until a draw is past the press or the serial's age ends — never while its
+    // reply box holds text, which a reload would drop; with no press of its own under way it re-reads on no event
+    if (page.dataset.rowsAfter === "0" && AO.pressNow()) {
+      const onRows = AO.rowsMoved("inbox");
+      connectEvents((ev) => {
+        if (!onRows(ev) || !AO.pressNow()) return;
+        if (AO.entryTyping()) return;
+        reload();
+      }, "light=1");
+    }
   };
+  // whether the message page's reply box holds text (a reload would drop it)
+  AO.entryTyping = () => $$(".msgpage textarea, .msgpage input[type=text]").some((t) => (t.value || "").trim());
 
   // design §4.5a *team card: Members…* and the *Members dialog* (§4.9, TD-163, built by TD-172). The
   // listing is the definition as `org.yml` writes it, with the sessions holding each entry; Add and
@@ -6991,7 +7043,7 @@
     async function reread(whole) {
       if (busy) return; busy = true;
       try {
-        const q = new URLSearchParams(location.search); q.set("part", "1");
+        const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1");
         // the units drawn, so the reading says which another card draws now (*gone — now on <card>*)
         unitsOf(drawnCard()).slice(0, 400).forEach((u) => q.append("u", AO.qUnitKey(u)));  // the server reads 400
         const res = await fetch(`${location.pathname}?${q}`);
@@ -8441,7 +8493,7 @@
       // the lines of the window held, or of the picked one where it is wider (TD-882)
       const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();
       try {
-        const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", win);
+        const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1"); q.set("win", win);
         // a page that draws Up next whole, or has asked for its rest, reads it whole (TD-3246)
         if (askedRest || !stubbed()) q.set("open", "up_next");
         const res = await fetch(`/queue?${q}`);
@@ -8727,7 +8779,7 @@
     let inflight = "";
     async function reread() {
       const win = wider(loaded(), store.get("win", "day")), asked = want;
-      const q = new URLSearchParams({ part: "1", win });
+      const q = AO.withPress(new URLSearchParams({ part: "1", win }));
       const ask = [...opened, ...(asked ? [asked] : [])];
       if (ask.length) q.set("open", ask.join(","));
       // a read already out for the same rows answers this one too; one for other rows is read after it

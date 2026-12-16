@@ -52,6 +52,7 @@ from sessionorc.client import call_sync
 from sessionorc.models import (
     PERSON,
     normalize_ref,
+    open_prompts,
 )
 from sessionorc.work import DEAD, manager_of, wound_down
 from shiftlead import review as review_mod
@@ -439,6 +440,19 @@ def state_rows(
             "routed_why": v.get("routed_why") or "",
         }
 
+    def prompt_row(v: dict[str, Any]) -> dict[str, Any] | None:
+        """The permission or question row of `v`'s `pending`, None where it is neither."""
+        p = v.get("pending") if isinstance(v.get("pending"), dict) else {}
+        v = {**v, "deadline": str(p.get("deadline") or "")}  # the view's, of its own `pending` (`cards.view`)
+        kind, text = state_kind(v), str(p.get("text") or "")
+        if kind == "permission":
+            # the tool's name is what the adapter's text opens with, *Bash: git push* (§4.2)
+            tool = text.split(":", 1)[0] if ":" in text else ""
+            return base(v, kind, text, subject=kind_subject("permission", tool or v.get("name") or v["id"]))
+        if kind == "question":
+            return base(v, kind, f"{p.get('kind')}: {text}" if p.get("kind") else text)
+        return None
+
     names = {str(v.get("id")): str(v.get("name") or v.get("id")) for v in views}
     for v in sorted(views, key=lambda v: (str(v.get("since") or ""), str(v.get("id") or ""))):
         pend = v.get("pending")
@@ -446,11 +460,12 @@ def state_rows(
         text = str(pend.get("text") or "")
         kind = state_kind(v)
         if kind == "permission":
-            # the tool's name is what the adapter's text opens with, *Bash: git push* (§4.2)
-            tool = text.split(":", 1)[0] if ":" in text else ""
-            rows.append(base(v, kind, text, subject=kind_subject("permission", tool or v.get("name") or v["id"])))
+            # each lower open prompt in turn in `pending`'s place, newest first (§4.5 *The Inbox's own time*,
+            # TD-3262): what a read draws in this row's place once an Allow or Deny holds it, before the build
+            after = [r for p in open_prompts(v)[1:] if (r := prompt_row({**v, "pending": p}))]
+            rows.append({**prompt_row(v), "after": after})  # type: ignore[dict-item]
         elif kind == "question":
-            rows.append(base(v, kind, f"{pend.get('kind')}: {text}" if pend.get("kind") else text))
+            rows.append(prompt_row(v))  # type: ignore[arg-type]
         elif kind == "needs":
             rows.append(base(v, kind, "it is waiting on a person, and nothing came with it saying what for"))
         elif kind == "stalled":
@@ -3444,10 +3459,8 @@ def inbox_sections(
     out["answered"].sort(key=lambda e: str(e.get("at") or ""), reverse=True)
     out["fyi"].sort(key=lambda e: str(e.get("at") or ""), reverse=True)
     out["snoozed"].sort(key=lambda e: str(e.get("snoozed_until") or ""))
-    # the Org rollup's *m overdue* beside *in the Inbox* (§4.5 screen 1, §4.5a *Sessions: rollup*, TD-178):
-    # the Needs you board items past their `Due:` date — a civil date, so read in this host's calendar
+    # the Org rollup's *m overdue* (§4.5 screen 1, TD-178): a `Due:` is a civil date, read in this host's calendar
     today = at.astimezone().date().isoformat()
-    overdue = sum(1 for e in out["needs"] if e.get("row") == "board" and e.get("due") and str(e["due"]) < today)
     # a question's bare `TD-n` is its asker's repo's (§4.5 screen 6 *A bare ref elsewhere*, TD-1509)
     askers = asker_repos(entries, fleet, roots) if cards else {}
     for k, rows in out.items():
@@ -3479,19 +3492,83 @@ def inbox_sections(
         stuck_cut(rows)
     # an undecided line covering only members asked early counts in no **Needs you (n)**, top bar or rail (§4.4 *A
     # question whose entry only waits is asked early*, TD-2172): its early mark is the reading's (`item_home`)
-    counted = [e for e in out["needs"] if not (e.get("early") and e.get("row") == "board")]
-    queue_n = sum(1 for e in counted if e["home"] == "queue")
-    overdue = sum(1 for e in counted if e.get("row") == "board" and e.get("due") and str(e["due"]) < today)
     return {
         **out,
-        "count": len(counted),
-        "fyi_n": len(out["fyi"]),
-        "overdue_n": overdue,
-        "queue_n": queue_n,
+        **section_counts(out, today),
         # FYI's heading line, *· n moved to the archive this week* (§4.5a *Inbox: FYI, the archive line*, TD-2639)
         "archived_week": max(0, int(archived_week or 0)),
         "director_open": director_open,
     }
+
+
+def section_counts(out: Mapping[str, Any], today: str) -> dict[str, int]:
+    """The sections' numbers (`inbox_sections`): `count`, *Needs you*'s counted rows — an undecided line covering
+    only members asked early counts in no **Needs you (n)**, top bar or rail (§4.4 *A question whose entry only
+    waits is asked early*, TD-2172) — `queue_n` those the Queue draws, `overdue_n` its board rows past their `Due:`
+    (`today` a civil date in this host's calendar), and `fyi_n`. Counted again by a read that holds rows out
+    (`drop_held`, TD-3262)."""
+    counted = [e for e in out["needs"] if not (e.get("early") and e.get("row") == "board")]
+    return {
+        "count": len(counted),
+        "fyi_n": len(out["fyi"]),
+        "overdue_n": sum(1 for e in counted if e.get("row") == "board" and e.get("due") and str(e["due"]) < today),
+        "queue_n": sum(1 for e in counted if e.get("home") == "queue"),
+    }
+
+
+# A row a press took away (§4.5 *The Inbox's own time*, *What a press took away is held out*; TD-3262): a hold names
+# it as one of these, each matched against a row of the Inbox part as the read draws it —
+#   ("rec", sid)          every state row of the record (kill, close, Forget, restart, resume, a profile's switch)
+#   ("row", sid, kind)    the row of that record or home key and kind, as the attention store keys its snooze
+#   ("perm", sid, call)   that record's permission row for the call answered
+#   ("id", id)            the row whose id it is: a mail or trail entry, a handed one, a home row by its key
+MAIL_LIKE = ("board", "ledger", "trail")
+
+
+def held_row(e: Mapping[str, Any], keys: Collection[tuple[str, ...]]) -> bool:
+    """Whether a hold of `keys` takes the row `e` away. A permission row is held only for the call it answers."""
+    row, sid, rid = str(e.get("row") or ""), str(e.get("sid") or ""), str(e.get("id") or "")
+    state = bool(row) and row not in MAIL_LIKE
+    for k in keys:
+        if k[0] == "rec" and state and sid == k[1] and row != "killed":
+            return True
+        if k[0] == "row" and row and sid == k[1] and row == k[2] and row != "permission":
+            return True
+        if k[0] == "perm" and row == "permission" and sid == k[1] and str(e.get("call") or "") == k[2]:
+            return True
+        if k[0] == "id" and rid == k[1]:
+            return True
+    return False
+
+
+def in_place(e: Mapping[str, Any], keys: Collection[tuple[str, ...]]) -> dict[str, Any] | None:
+    """What a read draws for a held permission row: the first of its `after` whose call no hold names — a question
+    row's always — in its place, its section and card the held row's; None where none is left."""
+    for a in e.get("after") or ():
+        if a.get("row") == "question" or not held_row(a, keys):
+            # the row's own words and controls from the lower prompt, its place (home, card, section) the held row's
+            return {**e, **a, "after": [x for x in e.get("after") or () if x is not a]}
+    return None
+
+
+def drop_held(rows: Iterable[Any], keys: Collection[tuple[str, ...]]) -> list[Any]:
+    """`rows` less each a hold takes away, a held permission row with a lower prompt drawn in its place."""
+    out: list[Any] = []
+    for e in rows:
+        if not isinstance(e, Mapping) or not held_row(e, keys):
+            out.append(e)
+        elif e.get("row") == "permission" and (r := in_place(e, keys)) is not None:
+            out.append(r)
+    return out
+
+
+def sections_held(sections: Mapping[str, Any], keys: Collection[tuple[str, ...]], now: datetime) -> dict[str, Any]:
+    """The kept sections as a read draws them while presses hold rows out (§4.5 *The Inbox's own time*, TD-3262):
+    each held row dropped from every section, the rail's and the counts' numbers counted after it. No hold: as kept."""
+    if not keys:
+        return dict(sections)
+    out = {k: drop_held(v, keys) if k in INBOX_SECTIONS or k == "snoozed" else v for k, v in sections.items()}
+    return {**out, **section_counts(out, now.astimezone().date().isoformat())}
 
 
 # -- the rail (design §4.5 screen 6 *The rail* and *Find*, §4.5a **Inbox page: the rail**; TD-129,
