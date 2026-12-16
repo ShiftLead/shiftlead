@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6253",
+ "holder": null,
  "branch": "record/2026-12-16",
  "pr": 6253,
- "entered_at": "2026-12-16T22:04:47Z",
+ "entered_at": "2026-12-16T22:05:50Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "ef9aba643801d7524650f8e5ac882dcaee180c88",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ef9aba643801d7524650f8e5ac882dcaee180c88",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "ef9aba643801d7524650f8e5ac882dcaee180c88",
    "at": "2026-12-16T22:04:47Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ef9aba643: the diff touches docs/reviews/TD-2400.md alone; Go by: paul and Decided: 2026-12-16 match the body's line and TD-2400's newest decision gate line on origin/main (gate lifted, answer Go, 2026-12-16); no other design's record is owed a Go.",
+   "by": "ao-shiftlead-protected-read-job-pr-6253",
+   "to": "merge",
+   "head": "ef9aba643801d7524650f8e5ac882dcaee180c88",
+   "at": "2026-12-16T22:05:50Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "ef9aba643801d7524650f8e5ac882dcaee180c88",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
