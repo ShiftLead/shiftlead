@@ -1383,11 +1383,12 @@ def intent_frame_keys() -> list[str]:
 
 def test_the_design_leaves_out_of_the_intent_exactly_what_intent_fields_leaves_out():
     """TD-2960: *The home's intent, pushed* names each home-owned field the push never sends, and those are
-    `HOME_OWNED - INTENT_FIELDS`, no more and no fewer."""
+    every field of `HOME_OWNED - INTENT_FIELDS` is named there."""
     import re
 
-    from sessionorc.agent_common import HOME_OWNED, INTENT_FIELDS
     import design_doc
+
+    from sessionorc.agent_common import HOME_OWNED, INTENT_FIELDS
 
     text = design_doc.section("4.4a")
     start = text.index("**The home's intent, pushed.**")
