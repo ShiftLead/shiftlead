@@ -1315,6 +1315,42 @@ def test_the_manager_brief_leaves_the_crash_restart_to_the_tick():
     assert "restart it once with `ao new`" not in text
 
 
+def test_the_manager_brief_leaves_a_standing_directors_prompts_to_it():
+    """TD-3008, design §4.9b *The director seat*: where the org's director seat stands, an unattended member's
+    permission is the director's and the manager allows and denies nothing on it (TD-2741); a director stands where
+    the home can fill it, as `_is_director` in the tick reads it, and one that does not leaves the prompt to the
+    manager's triage. Without these sentences the brief tells a manager to answer what a director is judging."""
+    root = pathlib.Path(__file__).parents[1]
+    text = (root / "src/shiftlead/briefs/manager.md").read_text()
+    assert "**Where the org has a director seat that stands** (§4.9b *The director seat*)" in text
+    assert "an unattended member's permission is the director's, not yours" in text
+    assert "leave it, allow and deny nothing on it, since the home fills the director for it" in text
+    stands = (
+        "A director stands only where the home can fill it: its record (the session `director` in `ao status --json`)"
+        " is unattended and supervised, and carries no `superseded_by`, `suspended`, `sit_out` or `restart_ceiling`,"
+        " nor a paused profile where you can tell."
+    )
+    assert stands in text
+    assert "A director record that fails any of these is no director" in text
+    assert "you triage the member's permission as above" in text
+    # the brief's list is the tick's: each field it names is one `_is_director` reads; the fill ceiling and a
+    # paused profile are what `unfillable` records (TD-1443)
+    tick = (root / "src/sessionorc/agent_tick.py").read_text()
+    body = tick[tick.index("    def _is_director(") : tick.index("    def _prompt_causes(")]
+    for read in (
+        "r.supervised",
+        "r.unattended",
+        "not r.superseded_by",
+        "not r.suspended",
+        "r.sit_out",
+        "r.id not in self.unfillable",
+    ):
+        assert read in body, read
+    assert "fill ceiling, a paused" in body and "profile" in body
+    # and the manager's cause yields to it for an unattended member's prompt alone (§6 rule 3)
+    assert "met = self._permission_pending(r) and not (director and r.unattended)" in tick
+
+
 def test_msg_takes_its_options_anywhere_among_the_addressees_and_the_text(monkeypatch, capsys):
     """TD-1001 (design §4.7 *Mail*): `ao msg x --kind note "t"` once failed as *unrecognized
     arguments*, the error scrolling off above the echoed text, so the send read as sent. An option
