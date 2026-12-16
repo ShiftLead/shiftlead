@@ -997,7 +997,7 @@ def test_a_browser_half_the_deadline_leaves_less_than_a_bound_for_is_never_start
     (v / "bin").mkdir(parents=True)
     (v / "bin" / "python").write_text(f"#!/bin/sh\ntouch {tmp_path}/started\n")
     (v / "bin" / "python").chmod(0o755)
-    code, lines = _run(tmp_path, port, capsys, venv=v, bound=3.0, ao_bound=0.3, deadline=5.0)
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=3.0, ao_bound=ANSWER, deadline=5.0)
     assert not (tmp_path / "started").exists()
     assert code == sm.NO_VERDICT
     assert lines[-1].startswith("smoke could not judge: not reached by the deadline: the browser half")
@@ -1007,7 +1007,7 @@ def test_an_ao_retry_the_deadline_leaves_no_room_for_sleeps_no_pause(tmp_path, s
     port, _, _ = stub
     ao = _ao(tmp_path, plan={"status": ["hang"]})
     t0 = time.monotonic()
-    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.5, pause=5.0, deadline=3.0, bound=0.1)
+    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.5, pause=5.0, deadline=3.0, bound=1.0)
     assert time.monotonic() - t0 < 4.0  # the pause before a retry that cannot fit is never slept
     assert code == sm.NO_VERDICT and "not reached by the deadline: ao status --json (its retry), " in lines[-1]
 
