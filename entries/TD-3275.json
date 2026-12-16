@@ -3,24 +3,79 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3275",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3275",
+ "pr": 6130,
  "entered_at": "2026-12-16T05:32:49Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Live Queue at 7e40e7e: /queue?filter=needs-you sends 1,068,705 B decoded, over the 1 MB bound (bare /queue 1,024,942 B; gzipped and long tasks hold). The groups drawn whole are the weight. TD-3294 is filed and TD-3275 is Blocked by it; PR #6130, precheck green, cadence-review SHIP.",
+   "by": "ao-shiftlead-build-td-3275",
+   "to": "merge",
+   "head": "109e72086704f5654432f2ea19c8737947e6c1b7",
+   "run": {
+    "session": "ao-shiftlead-build-td-3275",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T05:32:47Z",
+    "ended": "2026-12-16T05:55:52Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 3653362,
+      "cache_write": 88227,
+      "input": 90,
+      "output": 16800,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7729
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 186397,
+      "cache_write": 51120,
+      "input": 10,
+      "output": 3040,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2722
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T05:55:52Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3275": {}
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
+ "check_waits": 6130,
+ "merging": {
+  "head": "109e72086704f5654432f2ea19c8737947e6c1b7",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
