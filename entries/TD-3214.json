@@ -2,19 +2,19 @@
  "id": "TD-3214",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3214",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
- "entered_at": "2026-12-16T00:25:07Z",
+ "entered_at": "2026-12-16T00:27:01Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4fb855b6a65483f37325cef21580b6ef71973ffa",
+   "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
    "stage": "review",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:25:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 95555b2f7. held, on, the Kept reserves rows with Clear only where nothing is on the account, and no Usage section on a switched Settings page all match TD-3214 and the design; the four screenshots match the UI check. I read the code and tests and did not run the suite. 1 (not blocking). docs/design/4.5a-controls.md, row 'Inbox row | pending mark': the PR's diff against its merge base reverts #6079's correction of this sentence, unrelated to TD-3214 and apparently from the rebase. main reads '... or a reload \u2014 a refusal answered at once, before any work, is the page's alone and nothing at the home holds it; a failure after a press was answered running is held by the home, for every page and through a load (TD-3193, \u00a74.4 ...)'; the head puts back '... or a reload \u2014 nothing at the home holds it (TD-3193, built 2026-12-14: a failure after a press was answered running is held by the home, ... a refusal answered at once stays the page's, \u00a74.4 ...)', which says nothing at the home holds it and then that the home holds it. Take main's text for that sentence.",
+   "by": "ao-shiftlead-review-td-3214",
+   "to": "protected-read",
+   "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:25:26Z",
+    "ended": "2026-12-16T00:27:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 656002,
+      "cache_write": 106565,
+      "input": 16,
+      "output": 3445,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5919
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 62,
+      "output": 21065,
+      "cache_read": 3196976,
+      "cache_write": 226680,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7569
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:27:01Z"
   }
  ],
  "intent": null,
