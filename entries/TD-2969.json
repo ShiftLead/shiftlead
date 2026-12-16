@@ -2,22 +2,29 @@
  "id": "TD-2969",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2969",
+ "stage": "build",
+ "holder": null,
  "branch": "td-2969-suites-writer",
  "pr": 6129,
- "entered_at": "2026-12-16T05:34:23Z",
+ "entered_at": "2026-12-16T05:35:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "61aa75f0c7a66b65879a4206879a4c79a9da1945",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T05:34:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 61aa75f0c. The \u00a75 change is right: _scale_change in agent_settings.py writes scale.suites and refuses scale.live, \u00a74.5 screen 8 already says Hosts is read-only but for suites at once, and no other design passage says suites is hand-written only, so the Done when is met. One thing must change (blocking): docs/history/TD-2969.md says 'TD-2647, which asked for \u00a75, \u00a74.5a and \u00a76 to be checked once TD-2591 landed, is closed with this'. This PR does not close TD-2647: at the head docs/ledger/TD-2647.md is Status Open, Blocked by decision (paul), with only a Log line added, and the PR body says it is deliberately not archived because its decide is Paul's. The history would record a closure that did not happen. Fix: reword to say TD-2647 stays open on Paul's decide (keeping that \u00a74.5a's row and \u00a76 match the code), then re-head for review.",
+   "by": "ao-shiftlead-review-td-2969",
+   "to": "build",
+   "head": "61aa75f0c7a66b65879a4206879a4c79a9da1945",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2969",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T05:35:14Z",
+    "ended": "2026-12-16T05:35:39Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T05:35:39Z"
   }
  ],
  "intent": null,
