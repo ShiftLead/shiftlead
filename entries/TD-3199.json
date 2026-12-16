@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3199",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
  "entered_at": "2026-12-16T20:33:53Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +529,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:33:53Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3c7413e0a. Ready. The Done when holds: every kind in PRESS_RPCS has a slow-home case, a call that awaits its work fails, and the two-browser test runs both ways (A answered running, and A refused inside its wait). A refusal whose operation opened names it (error_data op, X-AO-Op) and one from memory names none; AO.opEndsLines ends a board row's and a ledger row's line at the target's next operation; the gone-row CSS hides only another page's held line. The builder brief's new rule (the protected file) agrees with design 4.4 and 4.5 rule 2. The four screenshots match their lines, and the widths line is there. Merged with origin/main in a clone, with the conflict below resolved: ten test files (slow home, two browsers, gone row, press ops, precheck rules, queue answers, rows, board, ledger lift) gave 202 passed, none skipped, and ruff check is clean. I did not run the whole suite on the merged tree. 1. [non-blocking] The branch conflicts with main in tests/test_press_ops.py, on one import line. The resolution is 'from sessionorc import agent_ops, board, client'; the merged head needs its own precheck.",
+   "by": "ao-shiftlead-protected-read-td-3199",
+   "to": "merge",
+   "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:34:18Z",
+    "ended": "2026-12-16T20:37:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 334923,
+      "cache_write": 102057,
+      "input": 10,
+      "output": 4231,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3365
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:37:11Z"
   }
  ],
  "intent": null,
@@ -559,6 +605,10 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
