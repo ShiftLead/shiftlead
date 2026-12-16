@@ -11315,14 +11315,17 @@
     if (sfoot) sfoot.addEventListener("click", async (e) => {
       const b = e.target.closest("#savednew"); if (!b || b.disabled) return;
       b.disabled = true;
-      let o;
-      try { o = await (await fetch("/api/saved_prompts/new", { method: "POST" })).json(); } catch (err) { o = { error: err.message }; }
-      b.disabled = false;
-      if (o.error) { AO.toast(`+ New failed: ${o.error}`, false); return; }
-      const fl = o.file_link;
-      if (fl && fl.url && AO.mayFollow()) AO.openEditor(fl.url, fl.label);
-      else AO.madeToast(o.file, fl);
-      readSaved();
+      // timed as a press (§4.5 *Responsiveness*, TD-3191); a write the route answers with an error is refused
+      await AO.timePress("saved_new", async (clock) => {
+        let o;
+        try { o = await (await clock.fetch("/api/saved_prompts/new", { method: "POST" })).json(); } catch (err) { o = { error: err.message }; }
+        b.disabled = false;
+        if (o.error) { clock.refused = true; AO.toast(`+ New failed: ${o.error}`, false); return; }
+        const fl = o.file_link;
+        if (fl && fl.url && AO.mayFollow()) AO.openEditor(fl.url, fl.label);
+        else AO.madeToast(o.file, fl);
+        readSaved();
+      }).catch(() => { b.disabled = false; });
     });
     function render(v) {
       document.title = AO.focusTitle(v);
