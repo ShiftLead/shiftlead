@@ -8112,7 +8112,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             serves = static_url("app.js").partition("?v=")[2]
             what = "events: %s opened /events %d times in 60s from %r (page %r, this UI serves %s)"
             log.warning(what, addr, n, at, page, serves)
-        # `?light=1` is the Focus and Inbox pages' stream: no card markup and no groups, another
+        # `?light=1` is the Focus, Inbox, Queue and card pages' stream (TD-3329): no card markup and no groups, another
         # record's delta only when it can move something (`SHAPE_KEYS`), and `focus`'s own in full —
         # one Focus tab was otherwise as costly to the UI as a Sessions page (TD-572). Every stream is fed
         # by the one subscriber (`fan`), which computes each delta once (TD-617).

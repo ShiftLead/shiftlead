@@ -3402,8 +3402,8 @@
     try { return new URL(document.currentScript.src, location.href).searchParams.get("v") || ""; } catch (e) { return ""; }
   })();
   let errorToasted = false;  // an `error` event is toasted once per page load
-  // `query` asks for a light stream (TD-572): `light=1` on the Focus and Inbox pages, which draw no
-  // cards and no team groups, and hear of another record only when it moves (its state, team or
+  // `query` asks for a light stream (TD-572): `light=1` on the Focus and Inbox pages, the Queue and a
+  // card's page (TD-3329), which draw no cards and no team groups, and hear of another record only when it moves (its state, team or
   // controllers); `focus=<id>` keeps that one record's deltas whole.
   function connectEvents(onEvent, query) {
     let delay = 500, reconnected = false, leaving = false;
@@ -6870,7 +6870,7 @@
       if (ev.event !== "rows") return;
       if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
       rowsRev = ev.rev;
-    });
+    }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     let rev = null;
     document.addEventListener("ao:counts", (e) => {
       const r = e.detail && e.detail.rev;
@@ -8444,7 +8444,7 @@
       if (ev.event !== "rows") return;
       if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
       rowsRev = ev.rev;
-    });
+    }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     // …and on the mail a card carries (§4.5 screen 12, TD-771): the Inbox's counts moved, so a question
     // was asked or answered — read again, as the Inbox does
     let rev = null;
