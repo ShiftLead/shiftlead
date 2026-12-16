@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6264",
+ "holder": null,
  "branch": "lift/TD-3218/live-td3245",
  "pr": 6264,
- "entered_at": "2026-12-16T23:56:09Z",
+ "entered_at": "2026-12-16T23:57:53Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "33ec40a3c6c27759f135c655e4f6434f040815be",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "33ec40a3c6c27759f135c655e4f6434f040815be",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "33ec40a3c6c27759f135c655e4f6434f040815be",
    "at": "2026-12-16T23:56:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 33ec40a3c. Re-ran the pinned event check from a worktree at origin/main: live-td3245 passed, evidence shiftlead@1596b47d (origin's promote/live, which is #6251's merge and holds TD-3245 archived as Resolved). The diff only removes that gate and adds the matching Log line; live-td3347 reads not yet and rightly stays.",
+   "by": "ao-shiftlead-protected-read-job-pr-6264",
+   "to": "merge",
+   "head": "33ec40a3c6c27759f135c655e4f6434f040815be",
+   "at": "2026-12-16T23:57:53Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "33ec40a3c6c27759f135c655e4f6434f040815be",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
