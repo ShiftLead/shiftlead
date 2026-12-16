@@ -18,6 +18,7 @@ from conftest import park_ticks, private_socket_name
 from test_identity import P
 
 from sessionorc import agent_panes, identity, paths
+from sessionorc.agent import HostAgent
 from sessionorc.agent_panes import PaneEndMixin, pane_ends
 from sessionorc.client import LocalClient
 from sessionorc.tmux import PaneInfo, Tmux
@@ -497,6 +498,35 @@ async def test_the_sweep_takes_an_ended_directory_and_its_verdict(h, clock):
         f.unlink()
     await tick(h, clock)
     assert not (h.base / d).exists() and d not in verdicts(h)
+
+
+async def test_the_ticks_sweep_keeps_a_listed_panes_empty_directory_of_either_form(h, clock):
+    """TD-3006: the sweep removes an empty `pane-*` directory whose pane is gone, of either form, and keeps an
+    empty one whose pane is listed: a new-form one by its (name, pid), an old-form one by its name alone."""
+    for d in ("pane-ao-live.100", "pane-ao-live", "pane-ao-gone.200", "pane-ao-gone"):
+        (h.base / d).mkdir()
+    h.tmux.panes.append(pane("ao-live", 100))
+    h._pane_verdicts_set({"pane-ao-live.100": True, "pane-ao-gone.200": True})
+    await tick(h, clock)
+    assert sorted(p.name for p in h.base.iterdir()) == ["pane-ao-live", "pane-ao-live.100"]
+    assert "pane-ao-gone.200" not in verdicts(h) and "pane-ao-live.100" in verdicts(h)
+
+
+def test_a_creates_sweep_takes_the_verdict_of_each_directory_it_removes(h):
+    """TD-3006: the create's own sweep removes an empty directory of a gone pane, and its entry leaves the
+    verdicts' file with it, while one the sweep keeps keeps its own."""
+    (h.base / "pane-ao-old.77").mkdir()  # empty, its pane gone: swept
+    (h.base / "pane-ao-busy.78").mkdir()  # its pane gone but a process still in it: kept
+    (h.base / "pane-ao-busy.78" / "cgroup.procs").write_text("300\n")
+    h._pane_verdicts_set({"pane-ao-old.77": True, "pane-ao-busy.78": True})
+    h.tmux.panes.append(pane("ao-new", 200))
+    h.tmux.list_panes = lambda: list(h.tmux.panes)
+    HostAgent._pane_cgroup_write(h, "ao-new", True)
+    assert not (h.base / "pane-ao-old.77").exists()
+    want = {"pane-ao-busy.78": True, "pane-ao-new.200": True}
+    assert verdicts(h) == want
+    on_disk = json.loads(paths.pane_cgroups_file().read_text())
+    assert on_disk == {k: {"ends": v} for k, v in want.items()}
 
 
 # -- whose leftovers end -----------------------------------------------------------------------------------------
