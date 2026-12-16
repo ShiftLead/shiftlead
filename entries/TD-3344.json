@@ -2,22 +2,29 @@
  "id": "TD-3344",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3344",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3344",
  "pr": 6244,
- "entered_at": "2026-12-16T20:14:15Z",
+ "entered_at": "2026-12-16T20:16:19Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "fd2f2f21e7f6e39af05025f2d573ea5b12cb2051",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:14:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read PR #6244 at fd2f2f21. The PATH half holds against the code. Two places in the reporting half would not do what the entry asks if built as written. 1. BLOCKING. \u00a76 \"The live copy is read as installed\" goes silent in the worst case. `install` is read only where `build.info()` held a commit when the agent started. `build.info()` is {} for an editable install (src/sessionorc/build.py, `info`). So once the units restart over a live venv that a session made editable (reboot, Restart=on-failure, or someone restarting them because the pages 500), the new agent runs the worktree's code, takes itself for a dev run and carries no `install`: no note, nothing in `ao promote status` or `ao doctor`'s agent line, and `pdm_live` is off too. That is the case the entry's Why names (\"a restart before that would have run build-td-3318's branch code\"), and Done when's \"an editable install in the live venv is reported where the promote state is read\" fails for it. The gate needs something that survives the restart, e.g. that `sys.prefix` is the installed units' venv, or the last built record kept in the home. TD-3346 needs a test that starts from the editable state; its \"no build record at its start carries no `install`\" test would hold the bug in place. 2. BLOCKING. \u00a74.7 *repos* and TD-3346 step 5 match a `.pdm-python` whose interpreter \"resolves under the agent's own `sys.prefix`\". A venv's interpreter is a symlink out of the venv. On kmaster `~/.local/share/shiftlead-venv/bin/python3.13` -> `python` -> `/usr/bin/python3`, and `readlink -f` gives `/usr/bin/python3.13`. Built as worded, the lack never fires for the incident's own file, and a test with a plain file as the fake interpreter would pass. Say the path as written is compared, resolving only its directory, and have the test use a symlinked interpreter. 3. Not blocking. \u00a76's restore line describes the promote tree as \"at the commit a run last put live\". It is at the commit the last run *started*: `promote.start` calls `drop_tree` and `make_tree(root, repo, sha)` before `run`, and nothing moves it back when the run fails. After a promote whose install failed, or a failed rollback, the printed line installs a commit that was never live. Either check the tree's HEAD against the build record's commit, or say the tree can hold that commit. 4. Not blocking. \u00a74.1 *The units* lists what the host agent runs by name as `agent-cadence` and git's hook shims. It also runs `python3` by name for unpinned repos (conventions.py:56, cadence.py:316, 340, 405), which today resolves to the venv's 3.12+ and after this is the system's `python3` (3.10 on some distributions). Name it, and either run those under `sys.executable` or say the system Python is meant.",
+   "by": "ao-shiftlead-first-read-td-3344",
+   "to": "design",
+   "head": "fd2f2f21e7f6e39af05025f2d573ea5b12cb2051",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3344",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:14:37Z",
+    "ended": "2026-12-16T20:16:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 220495,
+      "cache_write": 71934,
+      "input": 8,
+      "output": 3514,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.367
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:16:19Z"
   }
  ],
  "intent": null,
