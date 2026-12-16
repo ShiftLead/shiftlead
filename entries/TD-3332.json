@@ -2,22 +2,29 @@
  "id": "TD-3332",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3332",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3332",
  "pr": 6230,
- "entered_at": "2026-12-16T18:42:42Z",
+ "entered_at": "2026-12-16T18:57:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "fdde2668f79f8294f6cdc429870f3843d54fe3e8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T18:42:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at fdde2668. All 41 tests in tests/test_ui_page_bytes.py pass at the head; the seed holds 26 kept cards and 98 day lines, both Queue paths are held under 150 KB gzipped and 850 KB decoded, and the twice-counts test (86/52/196) asserts its counts and 1 MB. The stated sizes reproduce under a short basetemp (589/550 KB, 739/700 KB; a longer temp path adds about 2%). The three design marks and TD-3315's note are in. One non-blocking finding: the entry's Fix asks for the seeded figures in the Resolved line, but the Resolved line in docs/ledger/archive/TD-3332.md names only the test file; the figures are in the Log line below it.",
+   "by": "ao-shiftlead-review-td-3332",
+   "to": "protected-read",
+   "head": "fdde2668f79f8294f6cdc429870f3843d54fe3e8",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3332",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.349 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T18:54:43Z",
+    "ended": "2026-12-16T18:57:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 304546,
+      "cache_write": 62473,
+      "input": 10,
+      "output": 2897,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3398
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T18:57:24Z"
   }
  ],
  "intent": null,
