@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3091",
+ "holder": null,
  "branch": "build-td-3091",
  "pr": 6178,
  "entered_at": "2026-12-16T11:44:24Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "39bbd0e1f46052b10da4003050048b9f5f0ab7dd",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "39bbd0e1f46052b10da4003050048b9f5f0ab7dd",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T11:44:24Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 39bbd0e1 (held path: docs/briefs/director.md). Done when is met: the grep over 4.5a-controls.md and docs/briefs/ finds only not-built wording, and it agrees with design 6 Run window, 7 and the glossary. The director brief's step 1 keeps its effect (working or idle: nothing), since no code read a run window. History line and archive are in place; merges cleanly with origin/main. One non-blocking finding, the same as the Review stage's: docs/design/4.5a-controls.md:36 and docs/history/TD-3091.md say a flip to unattended hands the session to the stall reading, but agent_tick.py:9001 runs _stall_check whatever the mode, so an interactive session is read for stalled? too. The wording is what the entry's Fix asked for and matches the glossary's unattended / interactive line and 6's list of policies, so all three would be corrected together, not here.",
+   "by": "ao-shiftlead-protected-read-td-3091",
+   "to": "merge",
+   "head": "39bbd0e1f46052b10da4003050048b9f5f0ab7dd",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3091",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T11:44:46Z",
+    "ended": "2026-12-16T11:45:29Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T11:45:29Z"
   }
  ],
  "intent": null,
@@ -101,5 +135,10 @@
   "ao-shiftlead-protected-read-td-3091": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "39bbd0e1f46052b10da4003050048b9f5f0ab7dd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
