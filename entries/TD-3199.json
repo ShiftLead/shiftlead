@@ -2,19 +2,19 @@
  "id": "TD-3199",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3199",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
- "entered_at": "2026-12-16T22:00:53Z",
+ "entered_at": "2026-12-16T22:04:06Z",
  "counts": {
   "build:work-pushed": 7,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1,
   "review:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2125a8e46b3a652b9909634399f436c9dea5c6e4",
+   "head": "aef24d7c75950ca2102ac2f12d76e00d97fd3c55",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "protected-read": {
    "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
@@ -732,6 +732,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T22:00:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at aef24d7c7. The last review's three points are closed: msg and inbox_go_with_it each have a slow-home case held at board.add, a mail row names mail:<id> in data-target (a blocked outcome's row adds its Lift's ledger target), and the TD-3242 designed-not-built text is gone. Merged with origin/main ad8c15342 in a clone without conflicts, the ten new and touched test files gave 172 passed, none skipped, browser tests included. cadence/precheck is green at this head. The four screenshots match the lines that cite them. No findings.",
+   "by": "ao-shiftlead-review-td-3199",
+   "to": "protected-read",
+   "head": "aef24d7c75950ca2102ac2f12d76e00d97fd3c55",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T22:01:17Z",
+    "ended": "2026-12-16T22:04:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 978747,
+      "cache_write": 103159,
+      "input": 22,
+      "output": 5122,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6596
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 164,
+      "output": 58551,
+      "cache_read": 8740856,
+      "cache_write": 701523,
+      "turns": 82,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1401
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T22:04:06Z"
   }
  ],
  "intent": null,
