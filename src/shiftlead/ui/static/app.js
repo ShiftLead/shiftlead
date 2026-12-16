@@ -6827,26 +6827,41 @@
   };
 
   // The Briefs page (design §4.5a *Briefs page*, TD-2055): + New brief, and each own brief's Save and Delete through
-  // `brief_save`; a refusal is the host agent's words, in place.
+  // `brief_save`; a refusal is the host agent's words, in place. A save draws its result in place (§4.5
+  // *Responsiveness*, rule 3, TD-3222): what it wrote is the brief's own fields, drawn as the read says (a new brief in
+  // the list, a deleted one gone, + New brief's form empty and shut again); every other brief keeps what is typed in it,
+  // and a brief left open stays open, the one saved too. Each brief's fold has an id of its name (`brief-<name>`), so
+  // its fields are found again by name, not by place, when a brief is added or taken away above them.
   AO.briefs = function () {
     const page = $("#briefspage"); if (!page) return;
     const said = $("#briefssaid", page);
+    const say = (t) => { const s = AO.liveOf(said); if (s) { s.textContent = t; s.hidden = false; } };
     const save = (body) => AO.timePress("brief_save", async (clock) => {
       const r = await clock.fetch("/api/briefs/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} said.textContent = t; said.hidden = false; return false; }
+      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} say(t); return false; }
       return true;
     });
+    const drawn = async (f, since) => {
+      const s = AO.liveOf(said); if (s) s.hidden = true;
+      const fold = f.closest("details[data-brief]"), name = fold && fold.open ? fold.dataset.brief : null;
+      if (!(await AO.drawAgain(f, $$("input, select, textarea", f), since))) { say(AGAIN); return; }
+      // the fold holds what the save wrote, so it is drawn as read: the brief saved stays open as it was
+      const now = name && document.getElementById(`brief-${name}`);
+      if (now) now.open = true;
+    };
     const add = $("#briefnew", page), blank = $("#briefblank", page);
     if (add && blank) add.addEventListener("click", () => { blank.hidden = false; $("[name=name]", blank).focus(); });
     $$("form.briefform", page).forEach((f) => {
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();
+        const since = performance.now();
         const body = { name: f.elements.name.value.trim(), kind: f.elements.kind.value, text: f.elements.text.value, version: f.dataset.version || null };
-        if (await save(body)) location.reload();
+        if (await save(body)) await drawn(f, since);
       });
       const del = $("[data-brief-delete]", f);
       if (del) del.addEventListener("click", async () => {
-        if (await save({ name: f.elements.name.value, version: f.dataset.version, delete: true })) location.reload();
+        const since = performance.now();
+        if (await save({ name: f.elements.name.value, version: f.dataset.version, delete: true })) await drawn(f, since);
       });
     });
   };

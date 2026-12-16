@@ -17,7 +17,7 @@ from shiftlead.ui import app as ui
 STATIC = Path(ui.__file__).parent / "static"
 TEMPLATES = Path(ui.__file__).parent / "templates"
 # the save handlers of those pages' scripts in app.js: each function's body, to its closing line at its own indent
-SAVES = ("AO.drawAgain", "AO.cures", "AO.tools", "AO.settings", "AO.pushCard")
+SAVES = ("AO.drawAgain", "AO.cures", "AO.tools", "AO.settings", "AO.pushCard", "AO.briefs")
 NOT_A_SAVE = "// not a save:"
 
 
@@ -52,7 +52,13 @@ def test_no_save_handler_loads_the_page_again():
 @pytest.mark.unit
 def test_each_page_registers_the_inits_a_redraw_runs_again():
     """A region drawn again is bound again: each page's init is registered through `AO.onDraw`, which runs it too."""
-    for page, init in (("settings.html", "AO.settings"), ("team.html", "AO.settings"), ("tools.html", "AO.tools")):
+    pages = (
+        ("settings.html", "AO.settings"),
+        ("team.html", "AO.settings"),
+        ("tools.html", "AO.tools"),
+        ("briefs.html", "AO.briefs"),
+    )
+    for page, init in pages:
         assert f"<script>AO.onDraw({init});</script>" in (TEMPLATES / page).read_text(encoding="utf-8"), page
     for name in ("team.js", "builtins.js"):
         assert re.search(r"^AO\.onDraw\(function \w+\(\) \{", (STATIC / name).read_text(encoding="utf-8"), flags=re.M)
@@ -792,3 +798,101 @@ def test_a_press_draws_only_the_fields_it_wrote(tmp_path, browser_python):
     assert got["push_posts"] == ["push_subscribe", "push_unsubscribe"]
     assert got["push_on"] == {"secrets": "proj/typed", "tg": "fallback", "said": "on", "devices": 1, "me": True}
     assert got["push_off"] == {"secrets": "proj/typed", "tg": "fallback", "said": "off", "devices": 0, "me": False}
+
+
+# The Briefs page (TD-3222): a brief's Save and Delete draw in place. A brief added or taken away above another moves
+# that brief's fields, so each brief's fold carries an id of its name and its typing is found again by name, not place;
+# the brief saved stays open as it was left.
+BRIEFS_PAGE = """<!doctype html><html><head><meta charset="utf-8"></head><body>
+<div class="page" id="briefspage"><div id="briefssaid" hidden></div>
+<button id="briefnew" type="button">+ New brief</button>
+<div id="briefblank" hidden>{form}</div>
+{own}
+</div><script src="/static/app.js"></script><script>window.loaded = (window.loaded || 0) + 1;
+AO.onDraw(AO.briefs);</script></body></html>"""
+BRIEF_FORM = """<form class="briefform" data-version="{version}"><input name="name" value="{name}">
+<select name="kind"><option>build</option><option>review</option></select>
+<textarea name="text">{text}</textarea>{delete}<button type="submit">Save</button></form>"""
+
+BRIEFS_DRIVE = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+app, page, form = sys.argv[1], sys.argv[2], sys.argv[3]
+briefs = {"house-b": "b text", "house-c": "c text"}
+def draw():
+    own = "".join(
+        f'<details class="bitem" id="brief-{n}" data-brief="{n}"><summary>{n}</summary>'
+        + form.replace("{version}", "v").replace("{name}", n).replace("{text}", t)
+          .replace("{delete}", '<button type="button" data-brief-delete>Delete</button>')
+        + "</details>" for n, t in sorted(briefs.items()))
+    blank = form.replace("{version}", "").replace("{name}", "").replace("{text}", "").replace("{delete}", "")
+    return page.replace("{form}", blank).replace("{own}", own)
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page()
+    def route(r):
+        url = r.request.url
+        if url.endswith("/static/app.js"):
+            return r.fulfill(body=open(app, encoding="utf-8").read(), content_type="text/javascript")
+        if url.endswith("/api/briefs/save"):
+            body = json.loads(r.request.post_data)
+            if body.get("delete"): briefs.pop(body["name"])
+            else: briefs[body["name"]] = body["text"]
+            return r.fulfill(body="{}", content_type="application/json")
+        r.fulfill(body=draw(), content_type="text/html")
+    pg.route("**/*", route)
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto("http://home.test/briefs")
+    text = lambda n: pg.input_value(f"#brief-{n} [name=text]")
+    is_open = lambda n: pg.evaluate(f"document.getElementById('brief-{n}').open")
+    pg.evaluate("['house-b', 'house-c'].forEach((n) => { document.getElementById('brief-' + n).open = true; })")
+    pg.fill("#brief-house-c [name=text]", "c typed, not saved")
+    # a new brief, drawn above house-b and house-c
+    pg.click("#briefnew")
+    pg.fill("#briefblank [name=name]", "aaa")
+    pg.fill("#briefblank [name=text]", "a text")
+    pg.click("#briefblank [type=submit]")
+    pg.wait_for_selector("#brief-aaa")
+    out["added"] = {"c": text("house-c"), "b": text("house-b"), "c_open": is_open("house-c"),
+        "blank": pg.is_hidden("#briefblank"), "blank_name": pg.input_value("#briefblank [name=name]")}
+    # house-b saved: drawn as written and still open; house-c keeps its typing
+    pg.fill("#brief-house-b [name=text]", "b saved")
+    pg.click("#brief-house-b [type=submit]")
+    pg.wait_for_function("document.querySelector('#brief-house-b textarea').defaultValue === 'b saved'")
+    out["saved"] = {"b": text("house-b"), "b_open": is_open("house-b"), "c": text("house-c")}
+    # aaa deleted, above both
+    pg.click("#brief-aaa summary")
+    pg.click("#brief-aaa [data-brief-delete]")
+    pg.wait_for_selector("#brief-aaa", state="detached")
+    out["deleted"] = {"b": text("house-b"), "c": text("house-c"), "c_open": is_open("house-c")}
+    out["loaded"] = pg.evaluate("window.loaded")
+    out["briefs"] = briefs
+    out["errors"] = errors
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@pytest.mark.integration
+def test_a_brief_saved_or_deleted_is_drawn_in_place(tmp_path, browser_python):
+    assert 'id="brief-{{ b.name }}"' in (TEMPLATES / "briefs.html").read_text(encoding="utf-8")
+    script = tmp_path / "drive.py"
+    script.write_text(BRIEFS_DRIVE, encoding="utf-8")
+    run = subprocess.run(
+        [browser_python, str(script), str(STATIC / "app.js"), BRIEFS_PAGE, BRIEF_FORM],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert run.returncode == 0, run.stderr[-3000:]
+    got = json.loads(run.stdout.strip().splitlines()[-1])
+    assert got["errors"] == []
+    assert got["loaded"] == 1  # never loaded again
+    added = got["added"]
+    assert added["c"] == "c typed, not saved" and added["b"] == "b text" and added["c_open"] is True
+    assert added["blank"] is True and added["blank_name"] == ""  # + New brief's form empty and shut again
+    assert got["saved"] == {"b": "b saved", "b_open": True, "c": "c typed, not saved"}
+    assert got["deleted"] == {"b": "b saved", "c": "c typed, not saved", "c_open": True}
+    assert got["briefs"] == {"house-b": "b saved", "house-c": "c text"}
