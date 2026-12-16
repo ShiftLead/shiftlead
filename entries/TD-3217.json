@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3217",
+ "holder": null,
  "branch": "build-td-3217",
  "pr": 6061,
  "entered_at": "2026-12-16T20:26:00Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "3e3de7c09fa3feabd8f85069ab705b857c4e5df1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3e3de7c09fa3feabd8f85069ab705b857c4e5df1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +529,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T20:26:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3e3de7c09fa3feabd8f85069ab705b857c4e5df1. Ready: 2 findings, neither blocking. The counts, the wait on them, the kept mail, the loading page and the smoke's line do what \u00a74.4 says; cadence/precheck is green at this head, the nine touched test files pass in a clone of it (212), and the two screenshots match their lines. The Repo page's lists, the per-repo ledger rows and an operation's counts are filed as TD-3244, TD-3245 and TD-3255. 1. Not blocking, new. A repo's kept board rows ignore the person's editor setting. board_rows writes each row's Open board link from person.open_in and file_link (editor_file_link, src/shiftlead/ui/inbox.py:2818), but the `beside` key in Readings.board_all (src/shiftlead/ui/app.py, around line 2117) holds neither. After a change on the Settings page the keeper does build, but every repo whose `n` has not moved keeps its old link, until its reading next changes (at the latest when the board reading's `today` does) or the UI restarts. Reproduced with board_reading: with the same n and beside, switching VS Code to a Zed template leaves the kept row's vscode:// link, where a fresh derivation gives zed://. Before this PR every build derived every row. Fix: put the open_in and file_link values in `beside`, with a test that changes the setting between two builds; \u00a74.4's list of what the rows read beside the reading should name them. 2. Not blocking, still open from the review before. Readings.kept() sets the request's deadline at its first read (box.setdefault), whether or not that read waits, while \u00a74.4 and the code comment say its first wait sets the bound. A request whose first read is served at once, and which then spends over 2 s before a read that is behind, waits 0 and draws the older rows. Set the deadline only when a read has to wait, or say first read in \u00a74.4.",
+   "by": "ao-shiftlead-protected-read-td-3217",
+   "to": "merge",
+   "head": "3e3de7c09fa3feabd8f85069ab705b857c4e5df1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3217",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T20:26:09Z",
+    "ended": "2026-12-16T20:29:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 513334,
+      "cache_write": 146740,
+      "input": 12,
+      "output": 7037,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4151
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T20:29:38Z"
   }
  ],
  "intent": null,
@@ -559,6 +605,10 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "3e3de7c09fa3feabd8f85069ab705b857c4e5df1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
