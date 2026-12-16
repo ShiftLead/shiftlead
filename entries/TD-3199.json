@@ -2,22 +2,29 @@
  "id": "TD-3199",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3199",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
- "entered_at": "2026-12-16T02:03:17Z",
+ "entered_at": "2026-12-16T02:04:53Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b3fce7dbe50c50725ed3fb4fbcb36e2b1200540e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T02:03:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b3fce7dbe50c50725ed3fb4fbcb36e2b1200540e. The slow home, the four operation-kind cases, the docs and the three screenshots (they match their UI-check lines) read right. One change is needed. 1. BLOCKING: the new CSS hides the person's own refusal line. src/shiftlead/ui/static/app.css:1765, `.qgone .qpress.qp-err, .qgone .rowerr { visibility: hidden; }`, has no condition on who holds the line, so it also hides a 409 refusal that the page holds (AO.pressErrs, no operation, no data-op). \u00a74.5 screen 12 says of that case: \"A refused press (a 409, ...) draws its refusal on its item, as today, and ends any hold on its card, so the values that waited (its *gone* among them) are drawn with it\", and *Refused* says the line lasts until the item's next press or a reload. So in the commonest refusal (Go on a line that was answered or closed elsewhere), the re-read marks the row gone and \"Not decided: the line moved on origin. Nothing was sent.\" disappears: the person is left with \"gone \u2014 refresh\" and no word that their press failed or that nothing was sent. Checked in Chromium with the head's app.js (drawPressErr, then qGone): the line is visible before and after gone on origin/main's app.css, and at this head visible before and hidden after. The \u00a74.5a change here speaks only of \"a press's line the home holds\". What must change: hide only a line that is stale (at least only the home's line whose operation the home no longer holds, or one ended by another press), keep the presser's own refusal drawn on a gone row, and add a test that fails if that refusal is hidden. Note that drawPressErr's .qp-err node carries no data-op even for a home-held line, so a bare [data-op] selector will not tell them apart. 2. Non-blocking: \u00a74.5 *How it is known* now says \"A test names each of these and fails where the precheck would not run it\" (and tests/test_responsiveness_in_precheck.py's docstring says the same), but the two-browser test skips through the `browser_python` fixture (tests/conftest.py:1020-1026) where there is no smoke venv or Chromium will not start, and the guard reads only decorators and `pytestmark`. On such a machine the precheck is green with the test not run. Either say so in the text or have the guard cover it.",
+   "by": "ao-shiftlead-review-td-3199",
+   "to": "build",
+   "head": "b3fce7dbe50c50725ed3fb4fbcb36e2b1200540e",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T02:03:35Z",
+    "ended": "2026-12-16T02:04:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 518521,
+      "cache_write": 97842,
+      "input": 14,
+      "output": 3013,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5252
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T02:04:53Z"
   }
  ],
  "intent": null,
