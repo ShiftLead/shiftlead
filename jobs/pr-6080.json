@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6080",
+ "holder": null,
  "branch": "td3258-docs-audit-responsive-status",
  "pr": 6080,
- "entered_at": "2026-12-16T00:07:28Z",
+ "entered_at": "2026-12-16T00:08:42Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
    "at": "2026-12-16T00:07:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at f47d223e1b7579c0fd2d5e346834abec8c1c1239: one file, docs/ledger/TD-3258.md. On main the record's Status (docs/decisions/2026-12-12-responsive-ui.md:3-4) still says 'not built'; the seven builds named are archived Resolved 2026-12-14; TD-3190 is Open with parts still open, so the Fix's wording holds; the path is outside the docs audit's fixes: paths; the id is free on main. No held path is touched.",
+   "by": "ao-shiftlead-protected-read-job-pr-6080",
+   "to": "merge",
+   "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
+   "at": "2026-12-16T00:08:42Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
