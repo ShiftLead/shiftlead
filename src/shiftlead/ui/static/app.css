@@ -2223,6 +2223,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }  /* positioned: over the words beside it, which would take its press */
   .setarea .page .toollists a:not(.btn):not(.teamtab) { display: inline-block; padding-block: 0; line-height: 40px; }  /* links that wrap: lines 40 px apart, so none covers the next */
   .setarea .page .cure a:not(.btn) { display: inline-block; padding-block: 0; line-height: 40px; }  /* a cure's links (*add a login*, *Tools*) the same: a line that holds one is as tall as its press, so it covers neither the line above nor the stop's − under it (TD-3221) */
+  .setarea .page .cure .btn.link { display: inline-block; height: auto; min-height: 0; padding-block: 0; line-height: 40px; vertical-align: baseline; }  /* and its presses (*Sign in*, *Clear pin*, *Check again*, *Add*), which a desk draws as words in the line (above): on a touch window at any width a press as tall as those links (TD-3271) */
   .setarea .page a.teampill:not(.btn):not(.teamtab) { padding-block: 1px; }  /* drawn as it is, its press an `::after` in the room between the rows */
   .setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }
   .setarea .page .teampills { gap: 22px 4px; margin-block: 14px 12px; }
