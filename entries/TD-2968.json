@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2968",
+ "holder": null,
  "branch": "td-2968-primer-role-badge",
  "pr": 6127,
  "entered_at": "2026-12-16T05:27:39Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "1a6885084f23082e4ca449cd84f58f9386131828",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1a6885084f23082e4ca449cd84f58f9386131828",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T05:27:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1a688508. The primer's \u00a73 bullet names the same cases as design \u00a79 invariant 9: the team badge selecting a team's own settings, the role badge selecting the person's permissions: rules, the four non-granting reads of role (each matched in sessionorc: agent_mail.py, agent_tick.py, held.py, mail.py), and the mail gate's team and project edges. It leaves on_work out of its examples, as tests/test_primer.py requires; 'among them' keeps the list open. The Done when is met, the precheck is green on this head, and it merges into main cleanly. One non-blocking finding, the same as the earlier review's: the archived entry's Status, Resolved and Log lines say 2026-12-16 while the commits are 2026-12-15 local.",
+   "by": "ao-shiftlead-protected-read-td-2968",
+   "to": "merge",
+   "head": "1a6885084f23082e4ca449cd84f58f9386131828",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2968",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T05:29:34Z",
+    "ended": "2026-12-16T05:30:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 147852,
+      "cache_write": 62656,
+      "input": 6,
+      "output": 1544,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3673
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T05:30:06Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2968": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "1a6885084f23082e4ca449cd84f58f9386131828",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
