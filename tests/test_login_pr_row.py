@@ -102,6 +102,13 @@ def test_an_unserved_repos_row_has_no_hand_over():
     assert row["hand"] is None
 
 
+@pytest.mark.unit
+def test_a_repo_entry_that_is_no_mapping_is_passed_over_and_the_others_rows_drawn():
+    """TD-3238: one bad entry in the reading never takes the Inbox build down; it sorts before and after the good one."""
+    repos = {"/r/a-broken": "not a mapping", ROOT: reading(ROOT, pr()), "/r/z-broken": ["nor", "this"]}
+    assert [r["sid"] for r in login_pr_rows(repos, [], "kmaster", now())] == ["login_pr:samscrape:901"]
+
+
 # -- the pages -----------------------------------------------------------------------------------------------
 
 
