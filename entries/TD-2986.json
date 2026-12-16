@@ -2,22 +2,29 @@
  "id": "TD-2986",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2986",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2986",
  "pr": 6137,
- "entered_at": "2026-12-16T06:45:24Z",
+ "entered_at": "2026-12-16T06:47:47Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "846a4b2438aa113c07e9008fdc185a83bcd2391b",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T06:45:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 846a4b243. All three tests do their job: with each fits check disabled alone, only its own test fails. 1. (blocking) tests/test_smoke.py, test_a_browser_half_the_deadline_leaves_less_than_a_bound_for_is_never_started passes ao_bound=0.3, but its four ao reads are meant to answer. That is the flake TD-2985 (#6134) just removed: run at the head with SMOKE_AO_DELAY=0.3, which the file's own ANSWER comment says the suite passes, it fails (exit 1, not 75) because a read times out. It would fail a precheck on a loaded host. Use ao_bound=ANSWER; I ran that with SMOKE_AO_DELAY=0.3 and it passes. 2. (non-blocking) tests/test_smoke.py, test_an_ao_retry_the_deadline_leaves_no_room_for_sleeps_no_pause sets bound=0.1 for ten page loads that are meant to answer. A load over 100 ms is slow, its retry (pause 5 s) does not fit the 3 s deadline, and the run ends at 'Sessions (its retry)', so the assertion fails for an unrelated reason. bound=1.0 still fits the deadline.",
+   "by": "ao-shiftlead-review-td-2986",
+   "to": "build",
+   "head": "846a4b2438aa113c07e9008fdc185a83bcd2391b",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2986",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T06:45:46Z",
+    "ended": "2026-12-16T06:47:47Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 518686,
+      "cache_write": 70810,
+      "input": 16,
+      "output": 4297,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.43
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T06:47:47Z"
   }
  ],
  "intent": null,
