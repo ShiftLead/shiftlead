@@ -626,7 +626,10 @@ async def test_the_digest_is_written_once_a_day_and_dismiss_all_closes_it_with_i
         d = await _director(agent, person, tmp_path)
         rec = agent.sessions[d]
         _delegate(review="digest", at="00:00")
-        now = datetime.now(UTC)
+        # TD-3301: local noon today, so `now + 5 minutes` stays on `now`'s day whatever the wall clock reads (a run
+        # started at 23:58 wrote a second digest at 00:03); the seat's `last_digest` is the wall clock's, today's or
+        # just past midnight, after today's 00:00 either way.
+        now = datetime.now().astimezone().replace(hour=12, minute=0, second=0, microsecond=0).astimezone(UTC)
         await agent._director_digest(now)
         assert not [e for e in agent.person_inbox if e.shows == "digest"], "no act: no digest"
         a1 = agent._act_record(rec, "shiftlead#5", "a typo", "notes")
