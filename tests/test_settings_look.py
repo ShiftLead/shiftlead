@@ -219,6 +219,10 @@ def test_hit_areas_are_forty_pixels_on_a_touch_screen():
         " line-height: 40px; }",
         # a cure's links on the team page: neither 38 px high nor over the stop's − under them (TD-3221)
         ".setarea .page .cure a:not(.btn) { display: inline-block; padding-block: 0; line-height: 40px; }",
+        # and its presses (Sign in, Clear pin), which the desk's rule draws as words in the line: on a touch window at
+        # 721 px and over too, a line as tall, the selector one class more than the desk's so it wins (TD-3271)
+        ".setarea .page .cure .btn.link { display: inline-block; height: auto; min-height: 0; padding-block: 0;"
+        " line-height: 40px; vertical-align: baseline; }",
     ):
         assert rule in block, rule
 
