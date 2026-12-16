@@ -1,5 +1,5 @@
 {
- "base": "3d9fce8ac8f80a14d112f7df9f4acdae21adf020",
+ "base": "bc78703645c4019bef30b54e9b39ae9c998aff2a",
  "ended": null,
  "handed": [
   {
@@ -24,13 +24,12 @@
   }
  ],
  "holder": null,
- "measure": "running",
- "measure_by": "2026-12-16T13:41:15Z",
+ "measure": "queued",
+ "measure_by": "2026-12-16T16:01:23Z",
  "offers": 0,
  "person_line": "7dcf20fe",
  "person_reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)",
  "read_from": "148c5bdfb6754085ca12ff7f219f0d31db40a00a",
  "repeats": 0,
- "slot_at": "2026-12-16T16:00:23Z",
- "started_at": "2026-12-16T15:41:37Z"
+ "started_at": "2026-12-16T16:01:27Z"
 }
