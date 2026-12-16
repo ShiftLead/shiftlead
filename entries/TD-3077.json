@@ -10,10 +10,29 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Archive the entry": {
+   "archive": true
+  },
+  "Build it anyway": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "3fa25b24d1b2",
+  "ask": "Build ended as not needed, what next?",
+  "context": "Duplicate of TD-3075, which PR #5778 fixed on 2026-12-10: the failure was #5648's precheck on 2026-12-09 (d5cf6b7e1), whose test_board.py lacks the park_ticks call #5778 added. The home is per-test (tmp_path), so no other test can register or remove repos in it; the only writer of agent._repos was the fixture's tick repos pass, which park_ticks now drains before the plant. No later ledger entry reports the test failing; it passes 5/5 on main.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-16T11:20:46Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,21 +74,7 @@
    "at": "2026-12-16T11:20:46Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as not needed, what next?",
-  "context": "Duplicate of TD-3075, which PR #5778 fixed on 2026-12-10: the failure was #5648's precheck on 2026-12-09 (d5cf6b7e1), whose test_board.py lacks the park_ticks call #5778 added. The home is per-test (tmp_path), so no other test can register or remove repos in it; the only writer of agent._repos was the fixture's tick repos pass, which park_ticks now drains before the plant. No later ledger entry reports the test failing; it passes 5/5 on main.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Build it anyway \u2014 a session builds it in this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-16T11:20:46Z",
-  "nonce": "3fa25b24d1b2",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3077": {}
