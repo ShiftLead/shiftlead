@@ -2,22 +2,29 @@
  "id": "TD-3268",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3268",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3268",
  "pr": 6224,
- "entered_at": "2026-12-16T17:21:47Z",
+ "entered_at": "2026-12-16T17:23:55Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d489e6c66d82ce957f46fd5e788f3b15ed438f40",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T17:21:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at d489e6c66. The CSS does what the entry asks on reading, and the 360 shot bears out the phone claims (level note under its pick, paths wrapped, Open file under the path). 1. Blocking: the screenshots do not show one of the UI check's claims. The UI check says 'The level's note sits beside its pick at 721 and 1101 px ... read in the shots below', but docs/mockups/reviews/2026-12-16-td3268-director-721.png and -1101.png are both cropped to start at or just above the 'review' row. Neither contains the level row, so the entry's main desk/tablet defect (that note was 0 px wide) has no visual evidence. To fix: re-shoot both, framed from the Director heading so the level row, its pick and its note are in the image (the layer rows too, as now). 2. Non-blocking: src/shiftlead/ui/static/app.css:1350-1356. The new rules were inserted between '.setpage .setrow[hidden] { display: none; }' and its trailing comment, so '/* .setrow sets display, which beats [hidden]: ... (TD-1934) */' now trails the '.setdirlayer > .btn' rule, which it does not describe, and the [hidden] rule has lost it. Put the comment back on the [hidden] line.",
+   "by": "ao-shiftlead-review-td-3268",
+   "to": "build",
+   "head": "d489e6c66d82ce957f46fd5e788f3b15ed438f40",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3268",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T17:23:21Z",
+    "ended": "2026-12-16T17:23:55Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T17:23:55Z"
   }
  ],
  "intent": null,
