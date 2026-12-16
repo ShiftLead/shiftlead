@@ -70,6 +70,9 @@ def test_a_running_press_reads_its_verb_with_the_pressers_name():
     assert queue_mod.applying_words({"act": "lift"}) == "applying lift", "a mark from before TD-3242: no actor"
     attrs = str(common.op_by(person))
     assert attrs == ' data-opby="op-s" data-opother="deciding — by you, on another page"'
+    # a Queue item's press line: the whole line for the other page, with a capital and a stop
+    line = str(common.op_by(person, common.Markup(": you answered &ldquo;Go&rdquo; — landing on r's board")))
+    assert 'data-opother="Deciding — by you, on another page: you answered “Go” — landing on r&#39;s board."' in line
     assert str(common.op_by(session)) == "" and str(common.op_by({"act": "decide"})) == "" and common.op_by(None) == ""
 
 

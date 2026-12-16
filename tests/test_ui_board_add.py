@@ -152,6 +152,7 @@ def test_the_script_opens_the_form_and_draws_a_refusal_in_it():
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     fn = js[js.index("AO.boardAdd = function") : js.index('document.addEventListener("click", async (ev)')]
     assert '$("#boardadd")' in fn and 'action: "add"' in fn
-    assert 'act("person", "board", body, { was: "", msg: b.dataset.msg || "" })' in fn
+    # an operation (TD-3193): the row's signature as the rows carry it, and the press's clock (TD-3242)
+    assert 'act("person", "board", body, { was: (r0 && r0.dataset.sig) || "", msg: b.dataset.msg || "", clock })' in fn
     assert "err.textContent = `not put on the board: ${e.message}`" in fn
     assert 'if (action === "board_add")' in js and "await AO.boardAdd(b, pressed, " in js

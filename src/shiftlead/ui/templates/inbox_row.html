@@ -1916,8 +1916,11 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- endmacro %}
 
 {% macro press_line(e, app, ans) -%}
+{#- a running press's rest of the line, after its words: the whole line again for a page that did not press it
+    (`op_by`'s words, TD-3242), which `AO.drawOpBy` draws in its place -#}
+{%- set rest %}{% if app %}: {% if app.answer %}{{ 'you' if (app.actor or 'person') == 'person' else app.actor }} {{ 'answered' if app.act == 'decide' else 'wrote' }} &ldquo;{{ app.answer }}&rdquo; — {% endif %}landing on {{ e.name }}'s board{% endif %}{% endset %}
 {%- set s -%}
-{%- if app %}<span{{ op_by(app) }}>{{ e.applying_words or 'answered — applying' }}</span>: {% if app.answer %}{{ 'you' if (app.actor or 'person') == 'person' else app.actor }} {{ 'answered' if app.act == 'decide' else 'wrote' }} &ldquo;{{ app.answer }}&rdquo; — {% endif %}landing on {{ e.name }}'s board
+{%- if app %}{{ e.applying_words or 'answered — applying' }}{{ rest }}
 {%- elif ans.kind == 'handed' and not ans.until %}handed to {{ ans.name }}{% if ans.age %}, {{ ans.age }} ago{% endif %} — {% if ans.outcome %}{{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% else %}its outcome ends this hold{% endif %}
 {%- elif ans.kind == 'board' %}{{ ans.words }}, {{ ans.age ~ ' ago' if ans.age else 'today' }} — {% if ans.until %}it waits until {{ short_date(ans.until) or ans.until }}, then you are asked again{% elif ans.board.to %}carried to {{ ans.board.to | map('replace', e.name ~ '#', '') | join(' and ') }}{% else %}{{ ans.name }} acts on it{% endif %}
 {%- elif ans.outcome and ans.outcome.state == 'blocked' %}{{ ans.words }}. {{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% if ans.outcome.replied %}; you replied{% if ans.outcome.replied_age %} {{ ans.outcome.replied_age }} ago{% endif %}{% endif %}
@@ -1925,7 +1928,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- endif %}
 {%- endset %}
 {%- set s = s | trim %}
-<div class="qpress qp-idle" role="status">{{ cap_first(s) }}{% if not s.endswith(('.', '?', '!')) %}.{% endif %}</div>
+<div class="qpress qp-idle" role="status"{{ op_by(app, rest | trim) if app else '' }}>{{ cap_first(s) }}{% if not s.endswith(('.', '?', '!')) %}.{% endif %}</div>
 {%- endmacro %}
 
 {#- *Could not be done* (`--needs`, TD-1843): a `blocked` outcome — *You answered "<answer>". <seat> could not do it:

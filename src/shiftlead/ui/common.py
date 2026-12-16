@@ -140,14 +140,19 @@ def suggested_answers(e: Any) -> list[str]:
 templates.env.globals["suggested_answers"] = suggested_answers
 
 
-def op_by(mark: Any) -> Markup:
+def op_by(mark: Any, rest: Any = "") -> Markup:
     """The attributes a running press's words carry where the person pressed it (§4.4 *A press is an operation*,
     TD-3242): its operation's id and the words a page that did not press it draws, *deciding — by you, on another
-    page*; the page that pressed it keeps the words as drawn (`AO.drawOpBy`). A session's press is named in its words
-    already (`queue.applying_words`), and a mark with no operation carries nothing."""
+    page*; the page that pressed it keeps the words as drawn (`AO.drawOpBy`). `rest`: what follows the words where
+    they lead a whole line (a Queue item's press line), the line then given whole, with a capital and a stop. A
+    session's press is named in its words already (`queue.applying_words`), and a mark with no operation carries
+    nothing."""
     if not isinstance(mark, Mapping) or not mark.get("op") or str(mark.get("actor") or "person") != "person":
         return Markup("")
     other = queue_mod.applying_by(mark, "you, on another page")
+    if rest:
+        line = str(Markup(other + str(rest)).unescape())
+        other = line[:1].upper() + line[1:] + ("" if line.endswith((".", "?", "!")) else ".")
     return Markup(' data-opby="{}" data-opother="{}"').format(str(mark["op"]), other)
 
 
