@@ -6142,6 +6142,18 @@
     const q = sel && root && root.querySelector(sel);
     try { return JSON.parse((q && q.dataset[attr]) || "[]"); } catch (e) { return []; }
   };
+  // Recently completed's line stubs on a copy (§4.5 screen 12 *Recently completed*, TD-3331): `.qdone`'s `data-dpast`,
+  // one per line of the window past its newest thirty — `{key, ids, n, repos, w}`, newest first — or null where the
+  // copy draws the window whole. A line stub is no card: no model, comparison or order holds it
+  AO.qLinePast = (root) => {
+    const q = root && root.querySelector("#qcompleted .qdone");
+    if (!q || q.dataset.dpast === undefined) return null;
+    let p = [];
+    try { p = JSON.parse(q.dataset.dpast || "[]"); } catch (e) { p = []; }
+    return Array.isArray(p) ? p.filter((x) => x && x.key) : [];
+  };
+  // a stubbed copy: any group cut, Up next, Waiting or the completed lines (*A page is cut or whole as one*)
+  AO.qStubbed = (root) => AO.qPast(root) !== null || AO.qLinePast(root) !== null;
   // `stubOff(stub)`: whether the picks hide a stub (TD-3246), which only the Queue's own closure can judge
   AO.qModel = function (root, stubOff) {
     const cards = new Map();
@@ -7604,7 +7616,7 @@
     // `#qwaiting`'s `data-wpast`); every count counts them, and the rest — every group's — is read once, by
     // `part=1&open=up_next`, on either line or on what needs it
     const upq = () => $("#qcards", lists);
-    const stubbed = () => AO.qPast(lists) !== null;
+    const stubbed = () => AO.qStubbed(lists);
     const pastOf = () => AO.qPast(lists) || [];
     // the stubs written back, each group's on its own element (`group` marks which)
     const setPast = (arr) => AO.Q_STUBS.forEach(([g, sel, attr]) => {
@@ -7627,12 +7639,21 @@
     // whether a stub names an id: as its card, as one of its open members, or (`msgs`) as one of its mail items
     const stubNames = (id, msgs) => !!id && pastOf().some((st) => [st.id, ...(st.ids || []), ...(msgs ? st.msgs || [] : [])]
       .some((x) => x === id || AO.qIdsHave(x, id)));
+    // Recently completed's line stubs (TD-3331): a line stub passes by its repo, never under the switch (no line does),
+    // and a find leaves it, as it leaves a card stub; `inWin` whether it is in a window
+    const linesPast = () => AO.qLinePast(lists) || [];
+    const lineStubOff = (st) => !AO.qPass({ kind: "line", repos: st.repos || [], find: "" }, { ...picks, find: "" }, teams);
+    const inWin = (st, w) => (st.w || []).includes(w);
+    const lineStubNames = (id) => !!id && linesPast().some((st) => (st.ids || []).some((x) => x === id || AO.qIdsHave(x, id)));
     let askedRest = false, restRead = null, restFailed = false, restoreRead = null;
-    // each group's *+n more* line: *+n more up next*, *+n more waiting* (TD-3330)
+    // each group's *+n more* line: *+n more up next*, *+n more waiting* (TD-3330), *+n more completed* — the line
+    // stubs the picks pass in the window shown (TD-3331)
     function moreLine() {
-      [["#qmore", "up_next", "up next"], ["#qwmore", "waiting", "waiting"]].forEach(([sel, g, word]) => {
+      [["#qmore", "up_next", "up next"], ["#qwmore", "waiting", "waiting"], ["#qdmore", "completed", "completed"]].forEach(([sel, g, word]) => {
         const b = $(sel, lists); if (!b) return;
-        const n = pastOf().filter((st) => st.group === g && !stubOff(st)).length;
+        const win = winOnce || store.get("qwin", "day");
+        const n = g === "completed" ? linesPast().filter((st) => inWin(st, win) && !lineStubOff(st)).length
+          : pastOf().filter((st) => st.group === g && !stubOff(st)).length;
         b.textContent = restRead ? "reading…" : restFailed ? "could not read — press again" : `+${n} more ${word}`;
         b.classList.toggle("qoff", !stubbed() || !n);
       });
@@ -7652,8 +7673,10 @@
         if (g.dataset.group === "completed") {
           $$(".qghead .qwinword", g).forEach((w) => {
             const s = $(".qshare", w); if (!s) return;
+            // the line stubs the picks pass count as its lines (TD-3331)
             share(s, $$(".qdline:not(.qoff)", g).filter((ln) => (ln.dataset.w || "").split(" ").includes(w.dataset.wv))
-              .reduce((n, ln) => n + Number(ln.dataset.n || 1), 0));
+              .reduce((n, ln) => n + Number(ln.dataset.n || 1), 0)
+              + linesPast().filter((st) => inWin(st, w.dataset.wv) && !lineStubOff(st)).reduce((n, st) => n + Number(st.n || 1), 0));
           });
         } else {
           // a group's stubs the picks pass count as its cards (TD-3246, TD-3330)
@@ -7711,6 +7734,8 @@
       $$(".qwinword", box).forEach((el) => (el.hidden = el.dataset.wv !== win));
       let shown = 0;
       $$(".qdline", box).forEach((el) => { el.hidden = !(el.dataset.w || "").split(" ").includes(win); if (!el.hidden) shown++; });
+      shown += linesPast().filter((st) => inWin(st, win)).length;  // a window's line stubs are its lines (TD-3331)
+      moreLine();  // the window's own line stubs (TD-3331)
       const none = $(".qdnone", box); if (none) none.hidden = shown > 0;
       applyGroups();  // after the window hides its lines, so a find opens only a group it found something in
       // a window wider than the lines sent is read once, by the lists' read (TD-882); `base.html`'s head held
@@ -7823,6 +7848,11 @@
       }
       const ln = lineFor(lists, id);
       if (ln) { showLine(ln); return; }
+      // an entry a line stub names: the rest first, then the completed line's road (TD-3331)
+      if (stubbed() && lineStubNames(id)) {
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        return;
+      }
       findHash(id);
     }
     box.addEventListener("click", (e) => {
@@ -7841,7 +7871,8 @@
         if (!at || at.closest(".qoff")) { e.preventDefault(); location.href = hl.dataset.repoHref; return; }
       }
       // *+n more up next*, *+n more waiting*: the page's rest, every group's (TD-3246, TD-3330)
-      if (e.target.closest("#qmore, #qwmore")) { restFailed = false; readRest(); return; }
+      // …and *+n more completed* (TD-3331)
+      if (e.target.closest("#qmore, #qwmore, #qdmore")) { restFailed = false; readRest(); return; }
       const f = e.target.closest("#qfilters a.qf[data-k]");
       if (f && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
         e.preventDefault();
@@ -8279,7 +8310,7 @@
         if (sent < lastMove) return;  // it left before the last rank move: a stale order never replaces the moved one
         // a reading's shape is its own (TD-3246): a stubbed one on a page drawing Up next whole is dropped, and a whole
         // one on a stubbed page is the rest
-        const shaped = AO.qPast(fresh) !== null;
+        const shaped = AO.qStubbed(fresh);
         if (shaped && !stubbed()) return;
         if (!shaped && stubbed()) { if (win !== loaded()) drawWindow(fresh); drawFindMiss(fresh); restIn(fresh, html); return; }
         reading = fresh; readingHtml = html; readAt = Date.now();
@@ -8356,6 +8387,7 @@
     // waits is released
     function restIn(fresh, html) {
       reading = fresh; readingHtml = html; readAt = Date.now();
+      if (AO.qLinePast(lists) !== null) drawWindow(fresh);  // the window's lines whole, in place of the stubs (TD-3331)
       const stubs = pastOf();
       offIn(reading);
       const rm = AO.qModel(reading), m = AO.qMatch(AO.qModel(lists, stubOff), rm), nodes = new Map();
@@ -8401,7 +8433,7 @@
           const res = await fetch(`/queue?${q}`);
           const html = res.ok ? await res.text() : null;
           const fresh = html === null ? null : parse(html);
-          if (fresh && $("#qcounts", fresh) && AO.qPast(fresh) === null) { ok = true; restRead = null; if (stubbed()) restIn(fresh, html); }
+          if (fresh && $("#qcounts", fresh) && !AO.qStubbed(fresh)) { ok = true; restRead = null; if (stubbed()) restIn(fresh, html); }
         } catch (err) { ok = false; }
         restRead = null;
         restFailed = !ok && stubbed();

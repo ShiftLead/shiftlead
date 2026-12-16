@@ -265,6 +265,20 @@ def long_ledger(n: int, ledger: str = LEDGER, waiting: int = 0) -> str:
     return head + sep + rows + rest + secs
 
 
+def long_completed(n: int, today: str) -> dict[str, str]:
+    """`--long-completed N` (§4.5 screen 12 *Recently completed*: *Only the window's newest thirty lines are sent*,
+    TD-3331): `N` archived entries, `TD-800` on, each resolved today, as files of a split ledger's `archive/`, so the
+    Queue's day window runs past its newest thirty lines and draws its stubs and the *+n more completed* line."""
+    title = "A fixture entry closed today, number {}, its title as long as the live ones run"
+    return {
+        f"archive/TD-{i}.md": f"## TD-{i}: {title.format(i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n"
+        "**Type:** debt\n**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved\n"
+        f"**Resolved:** {today} (look, #{9000 + i}) — built: one of many closed today.\n**Location:** nowhere\n\n"
+        "**Why:** one of many, so the day window is longer than its newest lines.\n\n**Done when:** never.\n"
+        for i in range(800, 800 + n)
+    }
+
+
 def refuse_live(home: Path) -> str | None:
     """Why `home` may not be a scratch home, or None. The live home and anything under it are refused."""
     h, live = home.expanduser().resolve(), LIVE_HOME.resolve()
@@ -305,11 +319,13 @@ def write_fixtures(
     claims: bool = False,
     long_queue: int = 0,
     long_waiting: int = 0,
+    long_done: int = 0,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
     `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
-    entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`)."""
+    entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`).
+    `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -329,7 +345,7 @@ def write_fixtures(
     if long_queue or long_waiting:
         ledger = long_ledger(long_queue, ledger, long_waiting)
     if v2:
-        for rel, text in lb.split(ledger, "").items():
+        for rel, text in {**lb.split(ledger, ""), **long_completed(long_done, today)}.items():
             (repo / "docs" / "ledger" / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / "docs" / "ledger" / rel).write_text(text, encoding="utf-8")
     else:
@@ -602,6 +618,14 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="N more open entries waiting on an event, so Waiting runs past its first ten cards (TD-3330)",
     )
+    ap.add_argument(
+        "--long-completed",
+        type=int,
+        default=0,
+        metavar="N",
+        help="with --v2: N archived entries resolved today, so Recently completed's day window runs past its newest "
+        "thirty lines (TD-3331)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -641,6 +665,7 @@ def main(argv: list[str] | None = None) -> int:
             claims=args.team_claims,
             long_queue=args.long_queue,
             long_waiting=args.long_waiting,
+            long_done=args.long_completed,
         )
         if args.team_claims:
             write_claim_prs(home, repo)
