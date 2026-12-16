@@ -532,6 +532,10 @@ def test_unmention_puts_each_at_name_in_a_code_span_and_leaves_the_rest():
     # an escaped backslash does not escape the backtick after it, which opens a span kept whole (review of #6177)
     assert gatesweep.unmention("run it on \\\\`host as @octocat` here") == "run it on \\\\`host as @octocat` here"
     assert gatesweep.unmention("\\\\\\`@i") == "\\\\\\``@i`"
+    # a wrap straight after a span's closer, or before its opener, is kept apart from it, so the two runs cannot
+    # merge and leave the wrap's last backtick to pair with a later span and unmask @b (review of #6177)
+    assert gatesweep.unmention("see ``x``@a then `y` and @b") == "see ``x``<!-- -->`@a` then `y` and `@b`"
+    assert gatesweep.unmention("see @a``x`` then `y` and @b") == "see `@a`<!-- -->``x`` then `y` and `@b`"
 
 
 def test_a_board_more_visible_than_this_repo_is_not_written(other):
