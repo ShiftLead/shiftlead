@@ -882,8 +882,10 @@
   // §4.2 *Unseen* (TD-1228): the look is a Focus the person can see — never the page's load, never a
   // background tab. The returned function takes each record the page renders, and `send` (the `seen`
   // action) goes when the record is unseen and `doc` is visible, and on every switch back to it while the
-  // last record rendered is unseen.
-  AO.unseenLook = function (doc, send) {
+  // last record rendered is unseen. A page under automation (`nav.webdriver`: headless Chromium under Playwright,
+  // a live check's read, the smoke) is never the person: it sends nothing (TD-3314)
+  AO.unseenLook = function (doc, send, nav = typeof navigator === "undefined" ? null : navigator) {
+    if (nav && nav.webdriver) return () => {};
     let last = null;
     const look = () => { if (last && last.unseen && doc.visibilityState === "visible") send(); };
     doc.addEventListener("visibilitychange", look);
