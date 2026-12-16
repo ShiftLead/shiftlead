@@ -67,6 +67,10 @@ def test_a_list_with_no_account_offering_the_model_says_add_a_login():
     assert pinned["add"] == "model", "its account does not offer it, so clearing the pin is no cure"
 
 
+def test_no_cure_prints_nothing_after_the_reason():
+    assert cure.words(None) == "" and cure.words({}) == "" and cure.words(None, "cm", ["t:grind"]) == ""
+
+
 def test_a_login_not_signed_in_or_not_named_is_its_own_cure():
     unsigned = _cure({"t:grind": _row([], "not_signed_in", None)})
     assert _kinds(unsigned) == [("t:grind", "sign_in", None)] and unsigned["add"] is None
