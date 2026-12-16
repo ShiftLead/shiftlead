@@ -2,17 +2,18 @@
  "id": "TD-3246",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3246",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3246",
  "pr": 6101,
- "entered_at": "2026-12-16T03:17:54Z",
+ "entered_at": "2026-12-16T03:22:23Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "34edf2aa4383789890a546934341ec9bed7e17c1",
+   "head": "f470fce8210ded97447570f02eaec766dfca42c6",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T03:17:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6101 at f470fce8. Ready: the bound, stubs, counts and roads to the rest match the entry and design, the earlier blocking popstate finding is fixed, the before/after shots match their claims, and the two rest test files plus test_ui_page_bytes pass at the head (39 tests). Two findings, neither blocking. 1. Off-by-one in the move check: `beyond` (app.js, AO.queue's qcards options) takes `last` over the other drawn cards, so a move INTO the thirtieth place counts as past it. Run against the head's AO.rankMove with 40 cards, 30 drawn: the 29th card's \u2193 and a drag of card 5 to just after the 30th both read the whole of Up next (and drop the move if that read fails). Design 'What reads the rest first' allows the read only where the new place is past the thirtieth, and says a drag never reaches past. 2. After the rest has landed with a stand-in in the middle (a stub whose card completed), any \u2912 \u2191 \u2193 or drag moves the stand-in to the foot: `placeCards` re-places only `.qcard[data-up]`, contiguously, and `standIn()` sets no `data-up`, so it no longer sits at its stub's place as the design says (from code reading; no test covers a move after a stand-in).",
+   "by": "ao-shiftlead-review-td-3246",
+   "to": "protected-read",
+   "head": "f470fce8210ded97447570f02eaec766dfca42c6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3246",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T03:18:16Z",
+    "ended": "2026-12-16T03:22:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1555689,
+      "cache_write": 162860,
+      "input": 26,
+      "output": 15506,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1176
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 36,
+      "output": 14125,
+      "cache_read": 2238071,
+      "cache_write": 148129,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1815
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T03:22:23Z"
   }
  ],
  "intent": null,
