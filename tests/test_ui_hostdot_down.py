@@ -34,6 +34,43 @@ def test_a_server_drawn_page_draws_the_dot_down_with_its_banner(tmp_path, monkey
             assert _dot(page) == '<span id="hostdot" class="down">', path
 
 
+SPEND_NOTES = {
+    "/spend": "The host agent is not answering, so the seat ledger cannot be read.",
+    "/spend?view=shape": "The host agent is not answering, so the team's shape cannot be read.",
+}
+
+
+def test_the_spend_page_draws_its_own_note_and_no_banner(tmp_path, monkeypatch):
+    """design §4.5 screen 13 *The host agent down* (TD-3016): Spend and Shape, with no host agent, draw their own
+    note in the body, no down banner, and the dot down beside it; a pick's re-read (`part=1`) draws the note."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "nohome"))
+    from shiftlead.ui.app import create_app
+
+    with TestClient(create_app()) as c:
+        for path, note in SPEND_NOTES.items():
+            page = c.get(path).text
+            assert note in page, path
+            assert 'id="agentdown"' not in page, path
+            assert _dot(page) == '<span id="hostdot" class="down">', path
+            sep = "&" if "?" in path else "?"
+            part = c.get(f"{path}{sep}part=1").text
+            assert note in part and 'id="hostdot"' not in part, path
+
+
+def test_the_design_quotes_the_spend_pages_notes():
+    """§4.5 screen 13, §4.2 and §4.5a say what the Spend page draws while the host agent is down (TD-3016)."""
+    from pathlib import Path
+
+    design = Path(__file__).resolve().parents[1] / "docs" / "design"
+    ui = " ".join((design / "4.5-ui.md").read_text().split())  # the prose wraps
+    for note in SPEND_NOTES.values():
+        assert f"*{note}*" in ui
+    assert "other server-drawn pages but Spend" in ui
+    feed = " ".join((design / "4.2-state-feed.md").read_text().split())
+    assert "The Spend page, both its views, is drawn by the server too but draws no down banner" in feed
+    assert "the Spend page's own note in its body" in (design / "4.5a-controls.md").read_text()
+
+
 def test_a_server_drawn_page_with_the_agent_up_draws_the_dot_plain(subprocess_agent):
     from shiftlead.ui.app import create_app
 
