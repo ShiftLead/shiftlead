@@ -71,7 +71,8 @@ def _show() -> str:
 def test_the_hash_rings_what_it_opens_then_falls_back_in_order():
     show = _show()
     # an open card or row first, ringed (the ring new with TD-1762), the picks hiding it dropped
-    assert "const el = onCard(id);" in show and 'hidden(el, ""); reveal(el, true);' in show
+    assert "const el = onCard(id);" in show
+    assert 'if (!hidden(el, "", () => { const x = onCard(id); if (x) reveal(x, true); })) reveal(el, true);' in show
     # then the completed line, then the one read
     assert show.index("onCard(id)") < show.index("lineFor(lists, id)") < show.index("findHash(id)")
     # a loose id is matched whole and, finding none, ends on the plain /queue: no archive ask
@@ -85,7 +86,8 @@ def test_the_completed_line_widens_the_window_for_one_apply_and_opens():
     line = js[js.index("    function showLine(ln) {") :]
     line = line[: line.index("\n    }\n")]
     assert 'winOnce = wide ? "month" : "";' in line and 'finally { winOnce = ""; }' in line
-    assert 'hidden(ln, "")' in line and "openLine(ln)" in line and "reveal(ln, true)" in line
+    # on a stubbed Up next the drop reads the rest first and lands the line after it (`later`, TD-3246)
+    assert 'hidden(ln, "", later)' in line and "openLine(l)" in line and "reveal(l, true)" in line
     # apply() reads the held window before the remembered one, and never writes it
     assert 'const win = winOnce || store.get("qwin", "day");' in js
     # an archived row's ✓ n done fold opens on the way to it

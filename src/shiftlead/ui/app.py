@@ -526,6 +526,7 @@ from .queue import (
     asked_once,
     attach,
     beside_td,
+    bound_up_next,
     card_index,
     card_page_find,
     card_page_goto,
@@ -5831,6 +5832,13 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         view = send_window(
             apply_picks(queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.fleet), picks, rd.teams),
             queue_window(request.query_params),
+        )
+        # Up next's first thirty and a stub for each of the rest, every count whole (§4.5 screen 12 *Up next*: *Only
+        # what is shown*, TD-3246): whole on `open=up_next`, on a load with a find, and on a load of 35 cards or fewer
+        part = bool(request.query_params.get("part"))
+        opened = str(request.query_params.get("open") or "").split(",")
+        view = bound_up_next(
+            view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
         )
         ctx = {
             "q": view,
