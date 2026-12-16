@@ -376,6 +376,39 @@ async def test_a_node_answers_no_other_hosts_tools(agent):
         agent.mode = "home"
 
 
+async def test_the_home_holds_a_tools_report_its_node_sends_over_the_link(agent, monkeypatch):
+    """The link's dispatch: a `tools_report` frame from a node that said hello is taken as its report (§4.2b *The
+    report*), on a socket pair to the home's `_serve_link` rather than the slow walk over ssh."""
+    import socket
+
+    from sessionorc import hosts
+
+    await park_ticks(agent)
+    monkeypatch.setattr(hosts, "nodes", lambda: {"laptop": {}})
+    a, b = socket.socketpair(socket.AF_UNIX)
+    r, w = await asyncio.open_unix_connection(sock=a, limit=link.FRAME_LIMIT)
+    serve = asyncio.create_task(agent._serve_link({"host": "laptop"}, r, w))
+    r2, w2 = await asyncio.open_unix_connection(sock=b, limit=link.FRAME_LIMIT)
+
+    async def nothing(method, params):
+        raise link.LinkError(f"unknown link method {method!r}")
+
+    node = link.Mux(r2, w2, nothing)
+    run = asyncio.ensure_future(node.run())
+    try:
+        await node.request("hello", timeout=10, protocol=link.PROTOCOL, host="laptop", switched=True)
+        assert "laptop" not in agent._node_tools
+        await node.notify("tools_report", read=_read())
+        assert await wait_for(lambda: "laptop" in agent._node_tools, timeout=10, step=0.01)
+        got = await agent.rpc_tools(host="laptop")
+        assert got["passed_at"] and got["tools"][0]["logins"][0]["name"] == "grind"
+    finally:
+        node.close()
+        await asyncio.gather(run, serve, return_exceptions=True)
+        agent._node_tools_drop("laptop")
+        agent.links.pop("laptop", None)
+
+
 # -- the two of them, over a real link --------------------------------------------------------------
 
 
@@ -441,7 +474,7 @@ async def test_a_linked_nodes_logins_reach_the_home(home, tmp_path, monkeypatch)
 # -- the page, the card and the verb --------------------------------------------------------------
 
 
-def _page(monkeypatch, nodes: dict, path="/tools", home_read=None, replies=None):
+def _page(monkeypatch, nodes: dict, path="/tools", home_read=None, replies=None, at_node=False):
     from fastapi.testclient import TestClient
 
     from sessionorc import hosts
@@ -449,12 +482,15 @@ def _page(monkeypatch, nodes: dict, path="/tools", home_read=None, replies=None)
 
     async def call(method, **params):
         if method == "tools":
-            return nodes[params["host"]] if params.get("host") else (home_read or tree_read())
+            got = nodes[params["host"]] if params.get("host") else (home_read or tree_read())
+            if isinstance(got, Exception):
+                raise got
+            return got
         return dict(replies or {}) if method == "settings" else {}
 
     monkeypatch.setattr(app_mod, "agent_call", call)
     monkeypatch.setattr(hosts, "nodes", lambda: dict.fromkeys(nodes, {}))
-    monkeypatch.setattr(hosts, "is_node", lambda: False)
+    monkeypatch.setattr(hosts, "is_node", lambda: at_node)
     with TestClient(app_mod.create_app()) as c:
         r = c.get(path)
     assert r.status_code == 200
@@ -520,6 +556,49 @@ def test_the_page_draws_a_part_per_node_after_the_homes_with_its_controls_but_th
     old = _part(text, "old")
     assert "old has not reported its logins: its link is down, or its host agent predates the report" in old
     assert "toolsec" not in old and "Tools on <" not in old
+
+
+def test_a_node_whose_read_is_refused_says_so_in_its_place_and_the_rest_draw(monkeypatch):
+    """`node_tools` hands a refused `tools {host}` back in the node's place, and `node_part` draws it as its logins
+    not read, the refusal's own words after (§4.2b *A node's logins*); the page and every other part still draw."""
+    from fastapi import HTTPException
+
+    text = _page(monkeypatch, {"alpha": _answer("alpha", UP), "lost": HTTPException(502, "the host agent is down")})
+    lost = _part(text, "lost")
+    assert "lost: its logins could not be read: the host agent is down" in lost
+    assert "toolsec" not in lost and "reported" in _part(text, "alpha")
+
+
+def test_a_nodes_own_tools_page_reads_no_other_nodes(monkeypatch):
+    """At a node `node_tools` reads none: its page is its own host's (§4.2b *A node's logins*)."""
+    text = _page(monkeypatch, {"alpha": _answer("alpha", UP)}, at_node=True)
+    assert 'id="toolscheck"' in text and 'data-node="alpha"' not in text
+
+
+def test_node_tools_reads_each_node_but_this_one_and_hands_back_a_refusal():
+    from fastapi import HTTPException
+
+    from sessionorc import hosts
+    from shiftlead.ui import app as app_mod
+
+    refused = HTTPException(502, "no")
+    asked = []
+
+    async def call(method, host):
+        asked.append(host)
+        if host == "b":
+            raise refused
+        return {"host": host}
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(hosts, "is_node", lambda: False)
+        mp.setattr(hosts, "nodes", lambda: dict.fromkeys(["c", app_mod.host_name(), "B2", "b"], {}))
+        got = asyncio.run(app_mod.node_tools(call))
+        assert got == [("b", refused), ("B2", {"host": "B2"}), ("c", {"host": "c"})]
+        assert sorted(asked) == ["B2", "b", "c"]
+        mp.setattr(hosts, "is_node", lambda: True)
+        asked.clear()
+        assert asyncio.run(app_mod.node_tools(call)) == [] and asked == []
 
 
 def test_the_tools_page_draws_a_nodes_account_only_while_a_report_holds_it():
