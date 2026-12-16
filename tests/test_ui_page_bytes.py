@@ -8,16 +8,21 @@ pick, by the page's `part=1` read with `open=doing`.
 TD-3300 (design TD-3294): the Queue's groups beside Up next at the live Queue's counts of 2026-12-15 — In progress,
 Waiting, the kept cards and the day's completed lines (`_groups`), the cards shaped as the live ones were — hold
 `/queue` and its switch under both sizes, and under 1 MB decoded with Waiting at twice the live count. Each card's
-title and resolved text is its own (`_text`), so the seed compresses as the live page did (about 13:1 against 12:1):
-at the live counts it sends some 60 KB gzipped of the 150 KB and 780 KB decoded of the 1 MB, so the decoded bound is
-the one held close and the gzipped one has room.
+title and resolved text is its own (`_text`), so the seed compresses as the live page did (about 13:1 against 12:1),
+and the decoded bound is the one held close while the gzipped one has room.
 
 TD-3330 (design TD-3324): Waiting is cut as Up next is — its first ten cards and a stub for each of the rest on
 `#qwaiting` (`data-wpast`, `data-waiting` its whole order), the page cut or whole as one (`bound_queue`).
 
 TD-3331 (design TD-3324): Recently completed's window is cut as well — its newest thirty lines and a stub for each of
 the rest on the group's list (`data-dpast`), the day window's thirty-five lines a term of the page's judgement, and the
-lines sent whole on a whole reading and on a find, as stubs alone under the switch."""
+lines sent whole on a whole reading and on a find, as stubs alone under the switch.
+
+TD-3332 (design TD-3324): the seed is at the live counts of 2026-12-16 (26 kept cards, 98 day lines; In progress and
+Waiting above the live 7 and 43), and the Queue has a bound of its own, 850 KB decoded, beside rule 4's 1 MB, so it
+has some 150 KB to grow between reads of it. There `/queue` sends 48 KB gzipped and 590 KB decoded, and its switch
+40 KB and 551 KB; with Waiting, the kept cards and the day's lines each at twice the live counts, 740 KB and 701 KB
+decoded, under the 1 MB."""
 
 from __future__ import annotations
 
@@ -51,6 +56,7 @@ pytestmark = pytest.mark.unit
 
 NOW = datetime.now(UTC)
 WIRE, DECODED = 150 * 1024, 1024 * 1024  # §4.5 *Page loads*' budget, and rule 4's decoded bound
+QUEUE_DECODED = 850 * 1024  # the Queue's own, at the live counts (*Page loads*: *Only what is shown*, TD-3332)
 TEAMS = ("grind", "design", "audit")
 
 
@@ -133,12 +139,13 @@ def _home(root: str) -> tuple[dict, list, dict]:
     return {root: reading}, fleet, doing
 
 
-# The live Queue's other groups on 2026-12-15 (TD-3300, design TD-3294): 43 Waiting cards, 9 In progress, 24 kept
-# cards on Recently completed each with a board Do item, and 52 completed lines in the day window. The seed holds at
-# least as many of each, the cards as heavy as the live ones.
-IN_PROGRESS, WAITING, KEPT, COMPLETED_DAY, COMPLETED_WEEK = 10, 45, 25, 55, 27
-# what the design counts on Waiting growing to (§4.5 *Page loads*: *Only what is shown*)
-WAITING_ROOM = 90
+# The live Queue's other groups on 2026-12-16 (TD-3332, design TD-3324; TD-3300 seeded 2026-12-15's): 7 In progress,
+# 43 Waiting cards, 26 kept cards on Recently completed each with a board Do item, and 98 completed lines in the day
+# window. The seed holds at least as many of each, the cards as heavy as the live ones.
+IN_PROGRESS, WAITING, KEPT, COMPLETED_DAY, COMPLETED_WEEK = 10, 45, 26, 98, 27
+# the room the design counts on: Waiting, the kept cards and the day's lines each at twice the live counts, still
+# under rule 4's 1 MB (§4.5 *Page loads*: *Only what is shown*)
+WAITING_ROOM, KEPT_ROOM, DAY_ROOM = 2 * 43, 2 * 26, 2 * 98
 # Words the seeded titles and resolved lines are drawn from, so no two cards repeat one text and the page compresses
 # as the live one does (about 12:1, 2026-12-15), not as one text said three hundred times would.
 WORDS = (
@@ -247,22 +254,22 @@ def _completed(base: int, n: int, hours: float, entries: int) -> dict:
     return {"id": ids[0], "ids": ids, "titles": {}, "closed": at[:10], "pr": 7000 + n, "at": at, "entries": ents}
 
 
-def _groups(queue: dict, root: str, waiting: int, day: int = COMPLETED_DAY) -> dict:
+def _groups(queue: dict, root: str, waiting: int, day: int = COMPLETED_DAY, kept: int = KEPT) -> dict:
     """The reading with the live Queue's other groups beside its Up next: In progress, Waiting, the kept cards and
-    the day's completed lines (`IN_PROGRESS`, `waiting`, `KEPT`, `day`, by default `COMPLETED_DAY`)."""
+    the day's completed lines (`IN_PROGRESS`, `waiting`, `kept`, `day`, by default `KEPT` and `COMPLETED_DAY`)."""
     cards = [_group_card(20000, n, "in_progress", root) for n in range(IN_PROGRESS)]
     cards += [_group_card(30000, n, "waiting", root) for n in range(waiting)]
     # the seeded ledger's own Waiting cards (its entries blocked by one it does not hold) wait no more: Waiting is
     # `waiting` cards of the live ones' shapes, and Up next the ledger's 300
     up_next = [{**c, "group": "up_next", "wait": None} if c["group"] == "waiting" else c for c in queue["cards"]]
-    completed = [_completed(50000, n, 1 + n % 20, 20 if n == 0 else 1) for n in range(KEPT)]  # one big, as live
+    completed = [_completed(50000, n, 1 + n % 20, 20 if n == 0 else 1) for n in range(kept)]  # one big, as live
     completed += [_completed(60000, n, 1 + n * 20 / max(day, 1), 1 + n % 3) for n in range(day)]
     # and the week's lines past the day, as many as the live page sent (27, of 79 lines)
     completed += [_completed(70000, n, 30 + n * 5, 1 + n % 3) for n in range(COMPLETED_WEEK)]
     return {**queue, "cards": cards + up_next, "completed": completed + list(queue.get("completed") or [])}
 
 
-def _kept_items() -> list[dict]:
+def _kept_items(kept: int = KEPT) -> list[dict]:
     """A board Do item about each kept card's top entry, which keeps it on Recently completed as a card."""
     return [
         {
@@ -277,26 +284,32 @@ def _kept_items() -> list[dict]:
             "overdue_days": 1,
             "due_tag": "overdue 1d",
         }
-        for n in range(KEPT)
+        for n in range(kept)
     ]
 
 
 def _app(
-    tmp_path, monkeypatch, home=None, waiting: int | None = None, up_next: int | None = None, day: int = COMPLETED_DAY
+    tmp_path,
+    monkeypatch,
+    home=None,
+    waiting: int | None = None,
+    up_next: int | None = None,
+    day: int = COMPLETED_DAY,
+    kept: int = KEPT,
 ):
     """The UI's app on the seeded home, its host agent a fake that answers from `_home` (or `home`, a browser test's
     own seed built on it); with `waiting`, the Queue's other groups at the live counts too, Waiting at `waiting`
-    cards and the day window at `day` completed lines (`_groups`); with `up_next`, the reading keeps that many of its
-    Up next cards, the first in key order."""
+    cards, the kept cards at `kept` and the day window at `day` completed lines (`_groups`); with `up_next`, the
+    reading keeps that many of its Up next cards, the first in key order."""
     root = str(tmp_path / "samscrape")
     repos, fleet, doing = (home or _home)(root)
     if waiting is not None:
-        repos[root]["boards"]["boards"][0]["items"] += _kept_items()
+        repos[root]["boards"]["boards"][0]["items"] += _kept_items(kept)
     # the Queue's reading of those 300 entries (TD-3246), and the person's mail about some of them: an ask and an
     # fyi about every tenth entry, so Up next's cards past the thirty carry Decide and Read items
     queue = queue_mod.reading(repos, [], NOW)
     if waiting is not None:
-        queue = _groups(queue, root, waiting, day)
+        queue = _groups(queue, root, waiting, day, kept)
     if up_next is not None:
         ups = [c for c in queue["cards"] if c["group"] == "up_next"][:up_next]
         queue = {**queue, "cards": [c for c in queue["cards"] if c["group"] != "up_next" or c in ups]}
@@ -404,16 +417,27 @@ def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("path", ["/queue", "/queue?filter=needs-you"])
-@pytest.mark.parametrize("waiting", [WAITING, WAITING_ROOM])
-def test_the_queue_at_the_live_counts_is_within_both_sizes(tmp_path, monkeypatch, path, waiting):
-    """At the live counts both bounds hold; with Waiting at twice them, the decoded bound still does: the room the
-    design counts on (§4.5 *Page loads*: *Only what is shown*). Waiting draws its first ten, its stubs the rest."""
-    html = TestClient(_app(tmp_path, monkeypatch, waiting=waiting)).get(path).text
-    assert _groups_of(html)["waiting"] + len(_wpast(html)) == waiting
+def test_the_queue_at_the_live_counts_is_within_its_850_kb(tmp_path, monkeypatch, path):
+    """At the live counts of 2026-12-16 the Queue is under 150 KB gzipped and its own 850 KB decoded, so it has some
+    150 KB to grow under rule 4's 1 MB between reads of it (§4.5 *Page loads*: *Only what is shown*, TD-3332)."""
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING)).get(path).text
+    assert _groups_of(html)["waiting"] + len(_wpast(html)) == WAITING
     wire, decoded = _sizes(html)
-    assert decoded < DECODED, f"{path}, {waiting} Waiting: {decoded} B decoded"
-    if waiting == WAITING:
-        assert wire < WIRE, f"{path}: {wire} B gzipped"
+    assert wire < WIRE and decoded < QUEUE_DECODED, f"{path}: {wire} B gzipped, {decoded} B decoded"
+
+
+@pytest.mark.parametrize("path", ["/queue", "/queue?filter=needs-you"])
+def test_the_queue_with_its_growing_groups_at_twice_the_live_counts_is_under_1_mb(tmp_path, monkeypatch, path):
+    """With Waiting, the kept cards and the day's lines each at twice the live counts, the decoded bound still holds:
+    the room the design counts on. Waiting and the lines are stubbed past their first n; the kept cards are whole."""
+    app = _app(tmp_path, monkeypatch, waiting=WAITING_ROOM, day=DAY_ROOM, kept=KEPT_ROOM)
+    html = TestClient(app).get(path).text
+    assert _groups_of(html)["waiting"] + len(_wpast(html)) == WAITING_ROOM
+    # under the switch the lines are stubs alone (TD-3331)
+    lines = DAY_ROOM if "filter" in path else DAY_ROOM - COMPLETED_SHOWN
+    assert _groups_of(html)["kept"] == KEPT_ROOM and len(_dpast(html)) == lines
+    wire, decoded = _sizes(html)
+    assert decoded < DECODED, f"{path}, at twice the live counts: {decoded} B decoded"
 
 
 def test_a_team_card_sends_its_newest_fifty_and_links_the_rest_to_the_repo_page(tmp_path, monkeypatch):
@@ -714,7 +738,7 @@ def test_fifteen_waiting_beside_thirty_five_up_next_are_sent_whole(tmp_path, mon
 # ---- Recently completed's window cut as Up next is (§4.5 screen 12 *Recently completed*: *Only the window's newest
 # thirty lines are sent*, *Which rule sends the lines*; TD-3331, design TD-3324) ----
 
-LIVE_DAY = 98  # the live Queue's day lines on 2026-12-16
+LIVE_DAY = COMPLETED_DAY  # the live Queue's day lines on 2026-12-16
 
 
 def _dpast(html: str) -> list | None:
