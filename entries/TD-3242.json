@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3242",
+ "holder": null,
  "branch": "build-td-3242",
  "pr": 6248,
  "entered_at": "2026-12-16T21:11:22Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "8174e58f4dd277e8a2cd98c47e4726220158fc99",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8174e58f4dd277e8a2cd98c47e4726220158fc99",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T21:11:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8174e58f. The four Done-when items are built, the design, \u00a74.5a and the history change in the same PR, both UI-check screenshots match their lines, and the widths line is there. In a clone the new tests and tests/test_press_ops.py pass (16). `msg` and `inbox_go_with_it` as PRESS_RPCS are safe for callers that name no wait: they are answered at the end and keep no failed operation. Three findings, none blocking; (1) and (2) are the Review stage's, confirmed here, (3) is new. (1) A failed line on a mail row outlives a next press that opens no operation. `_op_open` is the only thing that ends a failed operation, and `inbox_snooze` is not in PRESS_RPCS, so a snoozed FYI note keeps \"Not put on the board: \u2026\" for up to a day. \u00a74.5 says the line stands until the row's next press. Read in the code, not re-run. (2) An orphaned question's answer ends with `n` null even when it wrote the board of a repo the home reads: `_answer_orphan` opens its mark with root \"\" (src/sessionorc/agent_inbox.py:1201). Run in a clone: the answer ended done with n None while the home held a count for that repo. \u00a74.4 says such an operation carries `n` beside the person inbox's `rev`, \"since it writes both\", and the new text says null only for no repo the home reads. No page reads an operation's `n` yet, so nothing is drawn wrong today. (3) The Queue's state word drops the presser's name on a row asked early or waiting, then yours. `lay_held`'s mark() (src/sessionorc/queue.py:1601) keeps the row's `early` and `then_yours`, so the state macro takes its s-waiting branch (src/shiftlead/ui/templates/queue_row.html:16), which has no `op_by`. Rendered with the person's running mark, that branch gives a plain \"answered \u2014 applying\" with no data-opby, so a second browser does not read \"deciding \u2014 by you, on another page\" there. A session's press is still named, since its name is in the words. Cure: put `op_by(r.applying)` on that span, or drop the two marks in mark().",
+   "by": "ao-shiftlead-protected-read-td-3242",
+   "to": "merge",
+   "head": "8174e58f4dd277e8a2cd98c47e4726220158fc99",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3242",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T21:12:02Z",
+    "ended": "2026-12-16T21:14:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 782221,
+      "cache_write": 151141,
+      "input": 16,
+      "output": 8409,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.639
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T21:14:24Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3242": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8174e58f4dd277e8a2cd98c47e4726220158fc99",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
