@@ -232,12 +232,23 @@ with sync_playwright() as p:
     pg.eval_on_selector(far, "(c) => c.scrollIntoView({ block: 'center' })")
     card = pg.eval_on_selector(far, "(c) => c.dataset.card")
     top = pg.eval_on_selector(far, "(c) => c.getBoundingClientRect().top")
+    # the card's page as a still stand-in: the seeded home's fake host agent has no events stream, and the real page
+    # reloads itself under load, racing the Back below; only the Queue's return is read here
+    pg.route("**/card/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>a card's page</p>"))
     with pg.expect_navigation(wait_until="load"):
         pg.click(far + " a[data-cardhref]")
     out["left_to"] = pg.evaluate("location.pathname")
     reads.clear()
     pg.go_back(wait_until="load")
-    pg.wait_for_function(WHOLE, timeout=20000)
+    try:
+        pg.wait_for_function(WHOLE, timeout=30000)
+    except Exception:  # what the page holds, for the assertion to say
+        out["place_stuck"] = pg.evaluate(
+            "({ at: location.href, state: history.state, line: (document.querySelector('#qmore') || {}).textContent,"
+            " nav: (performance.getEntriesByType('navigation')[0] || {}).type })")
+        out["place_stuck"]["reads"] = list(reads)
+        print(json.dumps(out), file=sys.stderr)
+        raise
     pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
     pg.wait_for_timeout(500)
     now = f"document.querySelector('.qcard[data-card=\"{card}\"]').getBoundingClientRect().top"
@@ -247,11 +258,18 @@ print(json.dumps(out))
 """
 
 
+_ROADS: dict = {}
+
+
 @pytest.fixture
 def roads(served, browser_python):  # noqa: F811
-    p = subprocess.run([browser_python, "-c", ROADS, served], capture_output=True, text=True, timeout=300)
-    assert p.returncode == 0, p.stderr
-    return json.loads(p.stdout)
+    """The script's one run, shared by the tests below (a browser each would only add load)."""
+    if "out" not in _ROADS:
+        p = subprocess.run([browser_python, "-c", ROADS, served], capture_output=True, text=True, timeout=300)
+        _ROADS["out"] = (p.returncode, p.stdout, p.stderr)
+    code, stdout, stderr = _ROADS["out"]
+    assert code == 0, stderr
+    return json.loads(stdout)
 
 
 def test_a_hash_press_on_a_drawn_card_or_an_archive_id_reads_nothing_whole(roads):
