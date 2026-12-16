@@ -60,7 +60,7 @@
   {#- the mark alone, its items filled from the page's `menu_template` on the first open (`AO.fillMenu`; §4.5 *Page
       loads*: *Each fixed text once a page*, TD-3299): `data-menu` the items in order, with what they act on #}
   {%- set keys = [] %}{% for n in names %}{% set _ = keys.append({'Back to design…': 'design', 'Done…': 'done', 'Open': 'open'}[n]) %}{% endfor %}
-  <details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="the team's controls: {{ names | join(', ') }}" data-menu="{{ keys | join(',') }}" data-repo="{{ r.repo }}" data-ref="{{ r.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ r.id }} {{ r.title }}"{% endif %}>⋯</summary><div class="menu" role="menu" title="{{ help_title('card-dots') }}"></div></details>
+  <details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="the team's controls: {{ names | join(', ') }}" data-menu="{{ keys | join(',') }}" data-repo="{{ r.repo }}" data-ref="{{ r.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ r.id }} {{ r.title }}"{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}></div></details>
   {%- endif %}
 {%- endif %}{% endmacro %}
 
