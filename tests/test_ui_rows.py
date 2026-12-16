@@ -919,3 +919,90 @@ def test_the_ticker_builds_every_tick_with_nothing_pushed(monkeypatch):
         await keeper.stop()
 
     asyncio.run(run())
+
+
+def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_path, monkeypatch):
+    """A request reads the kept rows more than once (the Queue: its loading check, then a card's mail; the Inbox: its
+    board, then its ledger rows), and with the build held past the wait and one repo's count moved, it waits `WAIT`
+    in all, never `WAIT` a read: the request's first wait sets its one deadline (review of #6061, TD-3217)."""
+    home = _Home(tmp_path)
+    ui = _home_app(monkeypatch, tmp_path, home)
+    monkeypatch.setattr(rows, "WAIT", 0.5)
+    with TestClient(ui.create_app()) as c:
+        assert "TD-399" in c.get("/api/person/inbox").text  # the first build kept
+        home.gate = threading.Event()  # every build from here on held, past the wait
+        home.press(home.roots[0])  # the `queue` reading past the kept rows: each read below waits
+        try:
+            for route in ("/queue", "/queue?part=1", "/inbox", "/api/person/inbox"):
+                t0 = time.monotonic()
+                assert c.get(route).status_code == 200
+                took = time.monotonic() - t0
+                assert 0.4 <= took < 0.9, (route, took)  # about WAIT once, never twice it
+        finally:
+            home.gate.set()
+
+
+def test_ao_card_and_the_counts_before_the_first_build_derive_rather_than_read_no_rows(tmp_path, monkeypatch):
+    """`ao card`'s road through the UI and the top bar's counts have no *still loading* to say: before a first build
+    that has not come within the wait they derive, as a process with no keeper does, so the card's mail is there and
+    the counts count the board's rows, derived (review of #6061, TD-3217)."""
+    home = _Home(tmp_path)
+    derived: list[str] = []
+    ui = _home_app(monkeypatch, tmp_path, home, derived)
+    monkeypatch.setattr(rows, "WAIT", 0.2)
+    seen: list = []
+    view = ui.card_view
+
+    def card_view(queue, mail, id, *a, **k):
+        seen.append(mail)
+        return view(queue, mail, id, *a, **k)
+
+    monkeypatch.setattr(ui, "card_view", card_view)
+    client = home.client([rec("grinder-1", home.roots[0])])
+
+    class WithCard(client):
+        async def call(self, method, **kw):
+            got = await super().call(method, **kw)
+            if method == "queue":
+                got["cards"] = [{"id": "c1", "top": {"qid": "samscrape#TD-399"}, "rows": []}]
+            return got
+
+    monkeypatch.setattr(ui, "LocalClient", WithCard)
+    home.gate = threading.Event()  # the first build held past the wait
+    try:
+        with TestClient(ui.create_app()) as c:
+            assert c.get("/api/person/inbox").json()["rows_loading"]  # a page says still loading
+            c.get("/api/queue/card?id=samscrape%23TD-399")
+            assert seen and "TD-399" in json.dumps(seen[-1], default=str), seen
+
+            async def counts():
+                rd = ui.Readings(call=lambda method, **kw: _call(WithCard, method, **kw))
+                rd.rows = rows.RowsKeeper(_held(home), client=_never)
+                derived.clear()
+                held = await rd.counts_now(watching=False)
+                assert [d for d in derived if d.endswith("board")], derived  # derived, never the loading view's
+                return held, await _derived_counts(ui, WithCard)
+
+            held, alone = asyncio.run(counts())
+            assert held == alone  # what a process with no keeper counts
+    finally:
+        home.gate.set()
+
+
+async def _call(client, method, **kw):
+    async with client() as c:
+        return await c.call(method, **kw)
+
+
+def _held(home):
+    async def build():
+        while not home.gate.is_set():
+            await asyncio.sleep(0.02)
+        raise RuntimeError("held")
+
+    return build
+
+
+async def _derived_counts(ui, client):
+    rd = ui.Readings(call=lambda method, **kw: _call(client, method, **kw))
+    return await rd.counts_now(watching=False)

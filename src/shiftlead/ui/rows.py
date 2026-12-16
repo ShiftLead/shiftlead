@@ -23,7 +23,9 @@ reading's where the queue names it — and `whole`, whether its `queue` reading 
 read (or names no counts, as one held after a restart does).
 
 **What a request waits for.** A request before the first build waits for it, `WAIT` seconds at most, and is
-answered `None` past it: the page is drawn as still loading, never a list's empty state, and re-reads on `rows`. A
+answered `None` past it: the page is drawn as still loading, never a list's empty state, and re-reads on `rows`
+(`ao card`'s road and the counts, which have no such note, derive). `WAIT` bounds a request, not a read: one that
+reads the kept rows more than once passes each read what its first wait left (`get`'s `wait`). A
 request that names counts — a press's, which the home answered and this process handed the page (`COOKIE`), or a
 `queue` reading's the page read — waits, `WAIT` at most, for rows made from readings at or past them, so a re-read
 after a press, made here, by another process or by `ao`, never draws its row back (§4.5 *Responsiveness* rule 1).

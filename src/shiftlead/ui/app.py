@@ -1788,6 +1788,13 @@ _DERIVING: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_deriving"
 # the counts a request's reads of the kept rows wait for (TD-3217): the page's last press's, and a `queue` reading's
 # the request read (`wait_for_queue`)
 _ROWS_AT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("rows_at", default=None)
+# one request's bound on its waits for the kept rows (TD-3217): the http middleware gives each request a box of its
+# own, whose deadline its first wait sets, so a request that reads the kept rows more than once waits `rows.WAIT` in
+# all, never once a read; a reader with none (the keeper's recount) waits `rows.WAIT` a read
+_ROWS_DEADLINE: contextvars.ContextVar[dict[str, float] | None] = contextvars.ContextVar("rows_deadline", default=None)
+# set where a read before a first build derives rather than answer *still loading* (TD-3217): `ao card`'s road
+# through the UI and the top bar's counts, whose answers have no loading note to draw
+_ROWS_DERIVE: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_derive", default=False)
 # inside the rows' build, what it has derived once already, which a second read in the same build takes (TD-3217)
 _BUILT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("rows_built", default=None)
 
@@ -1904,9 +1911,13 @@ class Readings:
         the reason logged) it is None too: the request derives, and draws what that meets, never *still loading*."""
         if self.rows is None or _DERIVING.get():
             return None
-        got = await self.rows.get(at=_ROWS_AT.get())
+        wait = None  # a read of its own: `rows.WAIT`
+        if (box := _ROWS_DEADLINE.get()) is not None:  # the request's one bound, set by its first wait
+            wait = max(0.0, box.setdefault("at", time.monotonic() + rows_mod.WAIT) - time.monotonic())
+        got = await self.rows.get(at=_ROWS_AT.get(), wait=wait)
         if got is None:
-            return _rows_loading() if rows_mod.KEEP and not self.rows.failing else None
+            loading = rows_mod.KEEP and not self.rows.failing and not _ROWS_DERIVE.get()
+            return _rows_loading() if loading else None
         return got
 
     async def mine(self) -> dict[str, Any] | None:
@@ -2466,11 +2477,14 @@ class Readings:
         except HTTPException as e:
             raise CardRefused("down" if e.status_code == 503 else "no_queue", str(e.detail)) from e
         wait_for_queue(queue)  # the card's mail is read at or past its cards (TD-3217)
+        token = _ROWS_DERIVE.set(True)  # before a first build, derived: `ao card` has no loading note (TD-3217)
         try:
             fleet = await self.call("list")
             _, mail = await card_mail(self, fleet, card_index(queue), None, queue.get("cards") or (), raw=True)
         except HTTPException as e:
             raise CardRefused("down" if e.status_code == 503 else "refused", str(e.detail)) from e
+        finally:
+            _ROWS_DERIVE.reset(token)
         return card_view(queue, mail, id, datetime.now(UTC), fleet, words=words)
 
     async def counts_now(self, watching: bool) -> dict[str, Any]:
@@ -2491,6 +2505,13 @@ class Readings:
             _REPOS_MEMO.reset(token)
 
     async def _counts_now(self, watching: bool) -> dict[str, Any]:
+        token = _ROWS_DERIVE.set(True)  # before a first build, derived: a number is never claimed of no rows (TD-3217)
+        try:
+            return await self._counts_derived(watching)
+        finally:
+            _ROWS_DERIVE.reset(token)
+
+    async def _counts_derived(self, watching: bool) -> dict[str, Any]:
         try:
             fleet = await self.call("list")
             choices = board_choices()  # once for the recount (§4.5 *Page loads*, TD-879)
@@ -2574,6 +2595,7 @@ def create_app() -> FastAPI:
         is not a read (TD-3217)."""
         _REPOS_MEMO.set({})
         _ROWS_AT.set(rows_mod.said(_unpack(request.cookies.get(rows_mod.COOKIE))))
+        _ROWS_DEADLINE.set({})  # its reads of the kept rows wait `rows.WAIT` in all (TD-3217)
         box: dict[str, Any] = {}
         client_mod.counts_box.set(box)  # the endpoint's context is a copy of this one: the box is shared
         rd.rows.start()
