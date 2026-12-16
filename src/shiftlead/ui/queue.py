@@ -1022,14 +1022,17 @@ def blocked_unreplied(e: Mapping[str, Any]) -> bool:
 
 
 def outcome_lifts(rows: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, str]]:
-    """`{question id: {root, id}}` from every ledger row whose `answered.lift` is stamped (§4.4 *Where Lift the hold is
-    drawn*, TD-1879): the wants join a `blocked` outcome's mail row to its entry's Lift by `mid` (TD-1843)."""
+    """`{question id: {root, id, target}}` from every ledger row whose `answered.lift` is stamped (§4.4 *Where Lift the
+    hold is drawn*, TD-1879): the wants join a `blocked` outcome's mail row to its entry's Lift by `mid` (TD-1843).
+    `target` is the lift's operation's, `ledger:<repo>#TD-n`, which the mail row names too (TD-3199)."""
     out: dict[str, dict[str, str]] = {}
     for e in rows:
         a = e.get("answered") if e.get("row") == "ledger" else None
         lift = a.get("lift") if isinstance(a, Mapping) else None
         if isinstance(lift, Mapping) and lift.get("id") and lift.get("root") and a.get("mid"):
-            out[str(a["mid"])] = {"root": str(lift.get("root") or ""), "id": str(lift["id"])}
+            tid = str(lift["id"])
+            target = f"ledger:{qid(str(e.get('name') or ''), tid)}" if e.get("name") else ""
+            out[str(a["mid"])] = {"root": str(lift.get("root") or ""), "id": tid, "target": target}
     return out
 
 

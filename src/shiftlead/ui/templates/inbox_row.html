@@ -2157,7 +2157,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="st rowerr" role="alert" hidden></div>
 </div>
 {%- else %}
-<div class="mailrow" tabindex="0" data-page="/inbox/{{ e.id }}"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %}{% if e.orphaned and not e.closed_reason %} data-orphaned{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="{{ e.kind }}" data-rkind="{{ rail_kind(e) }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if e.director %} data-director{% endif %}{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow" tabindex="0" data-page="/inbox/{{ e.id }}"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %}{% if e.orphaned and not e.closed_reason %} data-orphaned{% endif %} data-msg="{{ e.id }}" data-target="mail:{{ e.id }}{% if e.lift_reply and e.lift_reply.target %} {{ e.lift_reply.target }}{% endif %}" data-at="{{ e.at or '' }}" data-kind="{{ e.kind }}" data-rkind="{{ rail_kind(e) }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if e.director %} data-director{% endif %}{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {#- the section decides the controls, not the kind alone: a closed `steer` is an FYI row and must
     not offer Pause or Go with it, which the agent would refuse anyway (§4.10). -#}
 {%- call read_line(e, section) %}

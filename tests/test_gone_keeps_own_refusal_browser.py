@@ -47,11 +47,14 @@ EMPTY = '<div class="st rowerr" role="alert" hidden></div>'
 # each row: its `data-msg`, its `data-target` (a ledger row's), and the target its operations carry
 MSG = {k: f"repo:board:{k}" for k in ("own", "ownop", "held", "mineload")}
 MSG.update({k: v["msg"] for k, v in lt.items()})
-ATTR = {k: f' data-target="{v["target"]}"' for k, v in lt.items()}
+ATTR = {k: f' data-target="{v["attr"]}"' for k, v in lt.items()}
 TARGET = {k: f"board:{k}" for k in ("own", "ownop", "held", "mineload")}
 TARGET.update({k: v["target"] for k, v in lt.items()})
 KEYS = tuple(MSG)
-EXTRA = {"own": EMPTY, "ownop": EMPTY, "held": HELD, "mineload": MINE, "lownop": EMPTY, "lheld": HELD}
+EXTRA = {"own": EMPTY, "ownop": EMPTY, "held": HELD, "mineload": MINE}
+EXTRA.update({k: HELD if v["kind"] == "held" else EMPTY for k, v in lt.items()})
+OWNOP = ["ownop", *(k for k, v in lt.items() if v["kind"] == "ownop")]
+HELDS = ["held", "mineload", *(k for k, v in lt.items() if v["kind"] == "held")]
 HTML = ("<!doctype html><html><head><style>" + css + "</style></head><body class='queuepage'>"
         "<div class='qcard' data-card='A'><div class='qrows'>"
         + "".join(ROW.format(m=MSG[k], t=ATTR.get(k, ""), extra=EXTRA[k]) for k in KEYS) + "</div></div></body></html>")
@@ -69,18 +72,18 @@ with sync_playwright() as p:
     # this tab pressed `op-own` (answered *running*, then failed) and, before a reload, `op-mine-load`
     pg.evaluate("() => sessionStorage.setItem('ao.opsMine', 'op-own,op-mine-load')")
     pg.add_script_tag(content=js)
-    pg.evaluate('''([w, msg]) => {
+    pg.evaluate('''([w, msg, ownop, helds]) => {
       const row = (k) => document.querySelector(`.mailrow[data-msg="${msg[k]}"]`);
       AO.drawPressErr(row("own"), AO.pressErr(w, false, ""));
-      ["ownop", "lownop"].forEach((k) => {
+      ownop.forEach((k) => {
         AO.pressErrs[msg[k]] = AO.pressErr(w, false, "", "op-own");
         AO.drawPressErr(row(k), AO.pressErrs[msg[k]]);
       });
-      ["held", "mineload", "lheld"].forEach((k) => {
+      helds.forEach((k) => {
         const r = row(k);
         if (!r.querySelector(".qpress.qp-err")) AO.drawHeldErr(r, r.querySelector(".rowerr[data-op]"));
       });
-    }''', [words, MSG])
+    }''', [words, MSG, OWNOP, HELDS])
     out["before"] = {k: pg.evaluate(SEEN, [k, MSG[k]]) for k in KEYS}
     pg.evaluate('''() => document.querySelectorAll(".mailrow").forEach((r) => AO.qGone(r, true, "gone — refresh"))''')
     out["gone"] = {k: pg.evaluate(SEEN, [k, MSG[k]]) for k in KEYS}
@@ -98,10 +101,17 @@ print(json.dumps(out))
 def test_a_gone_row_keeps_the_pages_own_refusal_and_the_rows_next_operation_ends_the_homes_line(browser_python):
     # two ledger rows as the Queue draws them: `data-msg` the row's id, `data-target` its operations' target
     lt = {}
-    for k, tid in (("lownop", "TD-190"), ("lheld", "TD-191")):
-        row = {"row": "ledger", "name": "shiftlead", "id": tid}
-        lt[k] = {"msg": f"ledger:shiftlead:{tid}", "target": ops.ledger_target(row)[1]}
+    for k, kind, tid in (("lownop", "ownop", "TD-190"), ("lheld", "held", "TD-191")):
+        target = ops.ledger_target({"row": "ledger", "name": "shiftlead", "id": tid})[1]
+        lt[k] = {"msg": f"ledger:shiftlead:{tid}", "target": target, "attr": target, "kind": kind}
     assert lt["lownop"]["target"] == "ledger:shiftlead#TD-190"
+    # mail rows (TD-3242's held line, `ops.lay_mail`): `data-msg` the bare entry id, the operation's target
+    # `mail:<id>`, as the person inbox's row template names it in `data-target` (held in `test_queue_answer_bar.py`);
+    # a blocked outcome's row adds its entry's, the target of the Lift the hold it draws (`ledger_lift_reply`)
+    for k, kind, mid in (("mheld", "held", "m-abc123"), ("mownop", "ownop", "m-own456")):
+        lt[k] = {"msg": mid, "target": f"mail:{mid}", "attr": f"mail:{mid}", "kind": kind}
+    lift = "ledger:shiftlead#TD-192"
+    lt["mlift"] = {"msg": "m-lift789", "target": lift, "attr": f"mail:m-lift789 {lift}", "kind": "ownop"}
     p = subprocess.run(
         [browser_python, "-c", DRIVE, str(UI), WORDS, json.dumps(lt)], capture_output=True, text=True, timeout=120
     )
@@ -115,8 +125,11 @@ def test_a_gone_row_keeps_the_pages_own_refusal_and_the_rows_next_operation_ends
     assert got["gone"]["own"] == own and got["gone"]["ownop"] == own, got["gone"]
     assert got["gone"]["mineload"].startswith(own) and got["gone"]["held"] == "", got["gone"]
     assert got["gone"]["lownop"] == own and got["gone"]["lheld"] == "", got["gone"]
+    assert got["gone"]["mownop"] == own and got["gone"]["mlift"] == own and got["gone"]["mheld"] == "", got["gone"]
     # the row's next operation, pressed elsewhere: every operation's line ends, the refusal with no operation stays
     # a ledger row's too, whose target is not its `data-msg` (`ledger:<repo>#TD-n` against `ledger:<repo>:TD-n`)
+    # a mail row's too, whose `data-msg` is the bare entry id, and a blocked outcome's, its Lift's target its entry's
     want = {"own": own, "ownop": "", "held": "", "mineload": "", "lownop": "", "lheld": ""}
+    want.update({"mheld": "", "mownop": "", "mlift": ""})
     assert got["next"] == want, got["next"]
-    assert got["next_lines"] == [1, 0, 0, 0, 0, 0], got
+    assert got["next_lines"] == [1] + [0] * (len(want) - 1), got

@@ -72,11 +72,30 @@ async def _ledger_lift_reply(agent, tmp_path, monkeypatch, forge, me) -> dict[st
     return {"repo": root, "id": "TD-190", "msg": q}
 
 
+async def _orphaned(agent, tmp_path, monkeypatch, forge, me, kind: str, **kw) -> str:
+    repo = test_board.make_repo(tmp_path, forge)
+    test_board._registry(tmp_path, repo)
+    return await test_board._orphan(me, repo, tmp_path, "Which fetcher first?", "TD-149", kind=kind, **kw)
+
+
+async def _msg(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    # an orphaned question's answer: the one `msg` that is an operation (TD-3242), written on its repo's board
+    q = await _orphaned(agent, tmp_path, monkeypatch, forge, me, "ask", answers=["this", "that"])
+    return {"text": "this", "kind": "reply", "reply_to": q, "answer": 0}
+
+
+async def _inbox_go_with_it(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    # an orphaned steer's Go with it: its default written on its repo's board (TD-3242)
+    return {"msg": await _orphaned(agent, tmp_path, monkeypatch, forge, me, "steer", default="the DIU one")}
+
+
 CASES: dict[str, Case] = {
     "board_edit": _board_edit,
     "board_reply": _board_reply,
     "ledger_decide": _ledger_decide,
     "ledger_lift_reply": _ledger_lift_reply,
+    "msg": _msg,
+    "inbox_go_with_it": _inbox_go_with_it,
 }
 
 

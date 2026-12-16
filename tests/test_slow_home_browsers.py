@@ -4,17 +4,19 @@ The UI served from the test's own host agent, its board writes held at the slow 
 and two browsers — two contexts, so two tabs' storage — on the Queue, where an item on a card is drawn (§4.5 screen 6
 *Where a row is drawn*). One row, pressed in turn by each:
 
-1. A presses **Go** and the write is held: A's row reads its verb, and B's offers no answer while A's runs. Run
+1. A presses **Go** and the write is held: A's row reads its verb, and B's offers no answer while A's runs, reading
+   *gone — refresh*: the press moved the item to its card's waiting group, and a Queue that holds still draws a moved
+   item so (§4.5a *Queue card: gone — refresh*). A third tab loaded meanwhile draws the row where it now is, with the
+   other's press and its name, *by you, on another page* (TD-3242), as B would after its **Refresh**. Run
    twice: once with A's call answered *running* before the gate opens (the failure is the operation's end), once
    with the gate opened inside A's wait (A's call itself is refused, naming the operation that opened).
 2. The write fails: both draw the same line, the one the home holds, B by the first's operation's end alone — it
    pressed nothing and loaded nothing — and both offer the answer again.
-3. B presses **Go** and the write is held: A's row offers no answer, and the line the home held is drawn nowhere, since
-   it ended at the row's next press.
+3. B presses **Go** and the write is held: A's row offers no answer, a third tab loaded meanwhile draws B's press *by
+   you, on another page*, and the line the home held is drawn nowhere, since it ended at the row's next press.
 4. The write lands: B's row reads decided, and A's offers no answer and draws no line — the two end the same.
 
-What is not built is not held here: the presser's name beside the verb on the other page (*deciding — by <name>*,
-TD-3242, whose build extends steps 1 and 3), and the Inbox's re-read on the rows' `rev` (§4.5 rule 1)."""
+What is not built is not held here: the Inbox's re-read on the rows' `rev` (§4.5 rule 1)."""
 
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ from sessionorc import board
 pytestmark = [pytest.mark.integration, pytest.mark.keeps_rows]
 
 FAILED = "Not decided: the line moved on origin."
+ELSEWHERE = "by you, on another page"  # another page's press, drawn with its name (TD-3242)
 STEP_WITHIN = 20.0  # a step's condition, polled in the page; the bound is only the failure's
 
 DRIVE = r"""
@@ -42,7 +45,7 @@ import json, sys
 from playwright.sync_api import sync_playwright
 url, key = sys.argv[1], sys.argv[2]
 ROW = f'.mailrow[data-msg$=":{key}"]'
-STATE = '''(sel) => {
+STATE = r'''(sel) => {
   const r = document.querySelector(sel), seen = (el) => !!el && el.checkVisibility({visibilityProperty: true});
   // the operations this page waits on, answered *running* (`ao.ops`): a step opens the gate only past the press's wait
   const waits = Object.keys(JSON.parse(sessionStorage.getItem("ao.ops") || "{}")).length;
@@ -59,8 +62,20 @@ WHEN = {  # each step's condition on (A, B)
   "held_b": "(a, b) => /landing on the board/.test(b.text) && b.waits && !b.go && !a.go && !a.line",
   "done": "(a, b) => /decided: Go/.test(b.text) && !/landing/.test(b.text) && !a.go && !a.line && !b.line",
 }
+HELD = ("held_a", "held_a_within", "held_b")
 def say(**kw):
     print(json.dumps(kw), flush=True)
+def third():
+    # a tab of its own (no operation of its own), loaded while the press is held: every row of the item it draws, a
+    # folded group's too (its text, not what is on the screen)
+    ctx = b.new_context(viewport={"width": 1300, "height": 900})
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector(ROW, state="attached")  # `AO.opsResume` drew the other's press (`AO.drawOpBy`) by `load`
+    text = pg.evaluate(f"() => [...document.querySelectorAll('{ROW}')].map((r) => r.textContent).join(' ')")
+    ctx.close()
+    return " ".join(text.split())
 with sync_playwright() as p:
     b = p.chromium.launch()
     pages, errors = {}, []
@@ -82,7 +97,7 @@ with sync_playwright() as p:
                 met = True
                 break
             pages["A"].wait_for_timeout(100)
-        say(step=name, met=met, A=a, B=bb, errors=errors)
+        say(step=name, met=met, A=a, B=bb, C=third() if name in HELD else "", errors=errors)
         sys.stdin.readline()
     timeout, within = float(sys.argv[3]), sys.argv[4] == "within"
     say(step="loaded"); sys.stdin.readline()
@@ -148,9 +163,11 @@ async def test_two_browsers_on_one_row_draw_each_others_press_and_end_the_same(
 
         assert (await next_step())["step"] == "loaded"
         await go_on()
-        # 1. A's press held: its verb on A, no answer on B
+        # 1. A's press held: its verb on A, gone on B, no answer, *by you, on another page* on a tab loaded meanwhile
         got = await next_step()
         assert got["step"].startswith("held_a") and got["met"], got
+        assert "gone — refresh" in got["B"]["text"], got["B"]["text"]
+        assert ELSEWHERE in got["C"] and ELSEWHERE not in got["A"]["text"], (got["A"]["text"], got["C"])
         await home.reached()
         home.open()
         await go_on()
@@ -162,9 +179,10 @@ async def test_two_browsers_on_one_row_draw_each_others_press_and_end_the_same(
         assert a["loads"] == b["loads"] == 1
         home.hold_again()  # the next write held, and going through
         await go_on()
-        # 3. B's press held: no answer on A, and the line the home held drawn nowhere
+        # 3. B's press held: no answer on A, *by you, on another page* on a tab loaded meanwhile, no line anywhere
         got = await next_step()
         assert got["step"] == "held_b" and got["met"], got
+        assert ELSEWHERE in got["C"] and ELSEWHERE not in got["B"]["text"], (got["B"]["text"], got["C"])
         await home.reached()
         home.open()
         await go_on()

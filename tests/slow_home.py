@@ -15,9 +15,9 @@ from typing import Any
 
 from sessionorc import agent_inbox
 
-# the writes an operation lands through: a board line's (Done, Snooze, Due, Decide, Reply, Put on the board), a ledger
-# entry's decide and its roads, a gated decide's pair, and a lift
-WRITES = ("write_back", "add_decided", "add_gate_decided", "lift_on_press")
+# the writes an operation lands through: a board line's (Done, Snooze, Due, Decide, Reply), a ledger entry's decide and
+# its roads, a gated decide's pair, a lift, and a new board item's (Put on the board, an orphaned question's answer)
+WRITES = ("write_back", "add_decided", "add_gate_decided", "lift_on_press", "add")
 HELD_MAX = 30.0  # a gate the test never opens fails the write, and so the test, rather than hanging the run
 
 

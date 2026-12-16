@@ -348,9 +348,10 @@
     const ts = [op.target, ...(op.also || [])].filter(Boolean);
     document.querySelectorAll(".mailrow[data-msg]").forEach((r) => {
       // a board row's `data-msg` ends with its target; a ledger row names its own in `data-target` (its `data-msg`,
-      // `ledger:<repo>:TD-n`, is not the operation's `ledger:<repo>#TD-n`)
-      const m = r.dataset.msg, own = r.dataset.target;
-      if (!ts.some((t) => t === own || m === t || m.endsWith(`:${t}`))) return;
+      // `ledger:<repo>:TD-n`, is not the operation's `ledger:<repo>#TD-n`), and a mail row its `mail:<entry id>`, with
+      // its entry's `ledger:<repo>#TD-n` where it draws a blocked outcome's Lift the hold — space-separated
+      const m = r.dataset.msg, own = (r.dataset.target || "").split(" ").filter(Boolean);
+      if (!ts.some((t) => own.includes(t) || m === t || m.endsWith(`:${t}`))) return;
       // the home's line: marked held, or this tab's own drawn from the rows after a load (`.rowerr[data-op]`)
       const mine = AO.pressErrs[m], held = r.querySelector(".qpress.qp-err[data-held], .rowerr[data-held]")
         || [...r.querySelectorAll(".rowerr[data-op]")].some((e) => e.dataset.op !== op.id);

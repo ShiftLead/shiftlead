@@ -342,3 +342,13 @@ def test_a_ledger_row_names_its_operations_target(tmp_path):
     assert target.startswith("ledger:r#TD-")
     head = re.search(r'<div class="mailrow ledgerrow"[^>]*>', html).group(0)
     assert f'data-msg="{row["row_id"]}"' in head and f'data-target="{target}"' in head
+
+
+@pytest.mark.parametrize("draw", [lambda e: card(e, "decide"), inbox])
+def test_a_mail_row_names_its_operations_target(draw):
+    """TD-3199: a mail row's `data-msg` is its bare entry id; the operation a press on it opens (Put on the board, an
+    orphaned question's answer, TD-3242) targets `mail:<id>` (`ops.lay_mail`), which the row names as `data-target`,
+    on the Queue and in the Inbox, so its failed line ends at the entry's next operation on any page."""
+    e = entry("m-9", "ask", text="Which?", answers=["a", "b"])
+    head = re.search(r'<div class="mailrow"[^>]*>', draw(e)).group(0)
+    assert 'data-msg="m-9"' in head and 'data-target="mail:m-9"' in head
