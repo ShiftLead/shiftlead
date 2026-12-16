@@ -2,21 +2,21 @@
  "id": "TD-3196",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3196",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3196",
  "pr": 6052,
- "entered_at": "2026-12-15T00:12:33Z",
+ "entered_at": "2026-12-16T00:00:11Z",
  "counts": {
-  "build:work-pushed": 4
+  "build:work-pushed": 5
  },
- "moves": 0,
- "offers": 2,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Carry on",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "2ad5abf8874bd2704e88fa5a9f98ef4b5c42cb2d",
@@ -469,6 +469,55 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-15T14:28:17Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3196",
+   "to": "review",
+   "head": "22845836add5bdd285bef88c98c29b09510e4685",
+   "run": {
+    "session": "ao-shiftlead-build-td-3196",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.347 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-15T14:29:51Z",
+    "ended": "2026-12-16T00:00:11Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 8742633,
+      "cache_write": 115600,
+      "input": 174,
+      "output": 31136,
+      "turns": 86,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2967
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 946,
+      "output": 255135,
+      "cache_read": 62648356,
+      "cache_write": 1042169,
+      "turns": 448,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 25.9735
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:00:11Z"
   }
  ],
  "intent": null,
