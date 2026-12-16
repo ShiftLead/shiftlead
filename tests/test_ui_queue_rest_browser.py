@@ -75,7 +75,8 @@ with sync_playwright() as p:
             f"() => {{ const r = document.querySelector('{ring}'); "
             "return !!r && r.getBoundingClientRect().height > 0; }")
 
-    # ↓ on the last drawn card reads the rest first, then moves
+    # ↓ on the last drawn card reads the rest first, then moves (the switch's pick, remembered above, forgotten)
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
     pg.click("#qcards > .qcard[data-card]:nth-child(30) .qmove[data-move='down']")
