@@ -2,18 +2,19 @@
  "id": "TD-3199",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3199",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
- "entered_at": "2026-12-16T21:21:17Z",
+ "entered_at": "2026-12-16T21:25:33Z",
  "counts": {
   "build:work-pushed": 6,
   "review:ship": 1,
-  "protected-read:refused": 1
+  "protected-read:refused": 1,
+  "review:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
+   "head": "2125a8e46b3a652b9909634399f436c9dea5c6e4",
    "stage": "review",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "protected-read": {
    "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
@@ -629,6 +630,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T21:21:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #6100 at 2125a8e46. At its own head the work holds: the 63 tests of the new and touched files pass here (the browser tests ran), precheck is green, the four screenshots match their UI-check lines, and the fourth review's ledger-row point is closed by data-target. But the PR now conflicts with main (#6248, TD-3242, merged b300c2d7e), and on that main it is wrong in two places. 1. [blocking] Merged onto origin/main b300c2d7e, the PR's own test is red: tests/test_slow_home.py::test_every_operation_kind_has_a_case fails, because #6248 added 'msg' and 'inbox_go_with_it' to agent_ops.PRESS_RPCS and neither has a slow-home case. Reproduced in a clone merged onto main (conflicts are only in docs/design/4.5-ui.md and docs/ledger/archive/TD-3242.md; code auto-merges): 1 failed, 66 passed. What must change: rebase, add a CASES entry for each new kind held at the slow home (SlowHome.WRITES may need the write each lands through), and name the kinds in \u00a74.5 *How it is known*, which lists four. 2. [blocking] On that same merge, AO.opEndsLines never matches a mail row, the same defect the fourth review found on ledger rows. #6248 gives mail rows the home's held line, whose operation target is mail:<entry id> (ops.lay_mail); a mail row's data-msg is the bare entry id and it carries no data-target, so none of t === own, m === t, m.endsWith(':' + t) is true. Reproduced in Chromium with the merged app.js: a row data-msg=m-abc123 with .rowerr[data-op=op-1] drawn by AO.drawHeldErr, then AO.opHeard({id: 'op-2', state: 'running', target: 'mail:m-abc123'}) leaves 'Not put on the board: it moved. Nothing was sent. Pressed by you, on another page.' drawn. The design text this PR writes (\u00a74.5 rule 2: that press's op event ends it on every page that draws it) is then false for mail rows and the two pages end apart. What must change: name the target on a mail row (data-target=mail:<id>, or match it), and add a mail row to tests/test_gone_keeps_own_refusal_browser.py that fails without it. Look at a Lift the hold pressed from a blocked outcome's mail row too: its operation's target is the ledger entry's, so this tab's own failed line there is not ended either. 3. [not blocking] The text about TD-3242 is stale on current main: \u00a74.5 *How it is known* would still say the other's press drawn with its verb and name is *Designed, not built* (TD-3242), the docstring of tests/test_slow_home_browsers.py says the same, and the Log note this PR adds lands on TD-3242's now-archived entry, asking a finished build to extend the test. In the rebase, drop the designed-not-built sentence and the note, and have steps 1 and 3 read B's 'by you, on another page' (the entry's Fix 3: each draws the other's press with its name), now that it is built.",
+   "by": "ao-shiftlead-review-td-3199",
+   "to": "build",
+   "head": "2125a8e46b3a652b9909634399f436c9dea5c6e4",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T21:22:15Z",
+    "ended": "2026-12-16T21:25:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1306289,
+      "cache_write": 137062,
+      "input": 24,
+      "output": 11158,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9211
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 132,
+      "output": 43619,
+      "cache_read": 6771089,
+      "cache_write": 556378,
+      "turns": 66,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0162
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T21:25:33Z"
   }
  ],
  "intent": null,
