@@ -413,6 +413,12 @@ def write_folded_note(home: Path) -> None:
     (home / "person_inbox.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
 
 
+def write_director(home: Path) -> None:
+    """`--director` (§4.5a *Settings page*, TD-3268): the home's `org.yml` defines the director seat, as `director: {}`,
+    so the Settings page draws its Director section, its rail entry and its section chip."""
+    (home / "org.yml").write_text("director: {}\n", encoding="utf-8")
+
+
 def write_wide_spend(home: Path) -> None:
     """`--wide-spend` (§4.5 screen 13, TD-3264): the seat ledger holds 31 days of one grinder of `ao-grind`, each day
     weighed at about $317 with 11.7M tokens unweighed, so a day's figure is as wide as the live ones
@@ -578,6 +584,12 @@ def main(argv: list[str] | None = None) -> int:
         "a merged PR (TD-3265)",
     )
     ap.add_argument(
+        "--director",
+        action="store_true",
+        help="the home's org.yml defines the director seat (`director: {}`), so Settings draws its Director section "
+        "(TD-3268)",
+    )
+    ap.add_argument(
         "--long-queue",
         type=int,
         default=0,
@@ -625,6 +637,8 @@ def main(argv: list[str] | None = None) -> int:
             write_folded_note(home)
         if args.wide_spend:
             write_wide_spend(home)
+        if args.director:
+            write_director(home)
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):
