@@ -1194,6 +1194,9 @@
     // the `title` that `helps.js`' listener set on a control carrying `data-tip` (TD-3298): a control hovered once is
     // not taken for a changed one
     [c, ...c.querySelectorAll("[data-tip][title]")].filter((x) => x.matches("[data-tip][title]")).forEach((x) => x.removeAttribute("title"));
+    // a mail row's first hover (`AO.askItem`, TD-3312): its mark, and each path run it linked back to the text it was
+    [c, ...c.querySelectorAll("[data-paths-asked]")].filter((x) => x.matches("[data-paths-asked]")).forEach((x) => x.removeAttribute("data-paths-asked"));
+    c.querySelectorAll("a.editor.tpath").forEach((a) => a.replaceWith(a.ownerDocument.createTextNode(a.textContent)));
     [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
       s.removeAttribute("data-filled");
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
