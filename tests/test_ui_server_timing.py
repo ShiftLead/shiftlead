@@ -85,7 +85,7 @@ def test_a_page_route_asked_by_anything_but_a_get_is_no_load(tmp_path, monkeypat
 
 def test_a_route_that_is_no_page_carries_none(tmp_path, monkeypatch):
     c = _client(monkeypatch, tmp_path, [])
-    assert "server-timing" not in c.get("/api/person/inbox").headers
+    assert "server-timing" not in c.get("/api/timing").headers
     assert "server-timing" not in c.get("/static/app.css").headers
     assert timing.route_key("/repo/shiftlead") == "/repo/{name}" and timing.route_key("/repo/x/shot/1") is None
     assert timing.route_key("/transcript/ao-x") == "/transcript/{sid}" and timing.route_key("/focus/ao-x") is None
