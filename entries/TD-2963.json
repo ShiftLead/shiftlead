@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2963",
+ "holder": null,
  "branch": "build-td-2963",
  "pr": 6118,
  "entered_at": "2026-12-16T04:39:33Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "399b4f9f569e94aafea84250e5edfe4f40d2edbf",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "399b4f9f569e94aafea84250e5edfe4f40d2edbf",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T04:39:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 399b4f9f5. The Settings pick, the parse_board_show docstring, the BOARD_SHOW_NEXT comment and both gen.py strings say per repo, as board_horizon counts and as the Settings row of design 4.5a and design 5 say. Running gen.py on a copy gives the same Inbox, Settings and SettingsDark files; the horizon tests in test_ui_board.py pass; the screenshot shows \"the next 10 per repo\". The only held path touched is src/sessionorc/settings.py, where a comment and a docstring change and no code. Two non-blocking findings. (1) docs/design/4.5a-controls.md:46 (Inbox, Repo page: board rows) still quotes the line as \"showing the next 10 board items per team\", against 4.5 screen 6, the Settings row of the same table and the code, which says per repo. It predates this PR and is outside the Done when (shipped text and mockups), but it is the last live copy of the wrong word and wants a one-word follow-up. (2) The archived entry is dated 2026-12-16 (Status, Resolved, Log), while the commit is 2026-12-15 21:26 local; repo dates are local.",
+   "by": "ao-shiftlead-protected-read-td-2963",
+   "to": "merge",
+   "head": "399b4f9f569e94aafea84250e5edfe4f40d2edbf",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2963",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T04:40:01Z",
+    "ended": "2026-12-16T04:41:32Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 156878,
+      "cache_write": 69656,
+      "input": 6,
+      "output": 1603,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5125
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T04:41:32Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2963": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "399b4f9f569e94aafea84250e5edfe4f40d2edbf",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
