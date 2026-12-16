@@ -2,17 +2,17 @@
  "id": "TD-3344",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3344",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3344",
  "pr": 6244,
- "entered_at": "2026-12-16T21:50:17Z",
+ "entered_at": "2026-12-16T21:53:32Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "35ee8bf52a090f7a464f7acc67cfd903bdfd44b2",
+   "head": "38b1529d8bcda796abb99bfad78166c295a5d585",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T21:50:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 38b1529d8bcda796abb99bfad78166c295a5d585. 3 findings, 1 blocking. 1. [blocking] An agent on the default home with no install record strips `ao` and `agent-cadence` from every session and writes nothing in their place. \u00a74.1 \"The launch's PATH\" removes the agent's venv bin from every pane whenever the agent runs from a venv, but \"Who writes it\" writes no <home>/bin on the default home with no installed.json (\"its bin waits for the next ao service install\"). That is README \"Run it\"'s first road: `pdm install -G ui`, then `pdm run shiftlead-agent serve`, with no `ao service install` (the agent runs from .venv, default home, no record). Today those sessions find `ao` and `agent-cadence` in .venv/bin. Under this design they find neither unless the person installed one by hand, so `ao progress`, mail and the pinned session-start hook fail. The same happens when a new agent starts after the promote's pip and before (or without) a successful `ao service install`. The text says those panes have the scripts \"as they had them before\", which the code does not bear out, and TD-3345's test for this case (\"one on the default path with no record writes no <home>/bin\") would pass with sessions broken. TD-3344's Done when requires `ao` and `agent-cadence` to still run in a session the host agent starts. Change: say what such a pane gets (for example strip nothing while <home>/bin has no `ao` link, or let the agent write a missing bin where no record exists and nothing is there to repoint) and give TD-3345 a Done-when test that `ao` and `agent-cadence` resolve in that pane. 2. [non-blocking] \u00a76 \"What makes it not as built\" / TD-3346 item 1: every healthy promote passes through the \"not as built\" state. `pip install --upgrade` uninstalls shiftlead before it installs the new one, so for that window `shiftlead` has no directory in purelib. A reading that lands there sends the person the once-only note that the live copy is broken, with a restore line that would reinstall over a running promote. Exempt a promote in flight (and the pair by hand), or require two readings, and give TD-3346 the test. 3. [non-blocking] The design and the synopsis do not say which other names leave sessions and units with the venv's bin. The live bin also supplies unversioned `python`, `pytest` and `ruff`, among others. kmaster has no /usr/bin/python, so `python` stops resolving by name in sessions and in commands the host agent runs (a repo's promote, check or precheck line). \"What you will see\" names only python3, pip and ao; this is a choice the person would weigh.",
+   "by": "ao-shiftlead-first-read-td-3344",
+   "to": "design",
+   "head": "38b1529d8bcda796abb99bfad78166c295a5d585",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3344",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T21:51:04Z",
+    "ended": "2026-12-16T21:53:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 473221,
+      "cache_write": 87585,
+      "input": 14,
+      "output": 8772,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5327
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 44,
+      "output": 29655,
+      "cache_read": 2201012,
+      "cache_write": 254184,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7536
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T21:53:32Z"
   }
  ],
  "intent": null,
