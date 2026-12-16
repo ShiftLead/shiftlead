@@ -136,7 +136,7 @@ async def test_attach_in_pieces_links_the_whole_file_into_place(agent, tmp_path)
 @pytest.mark.integration
 async def test_the_sweep_takes_an_hour_idle_part_whatever_runs_keep_days(agent, tmp_path):
     """§4.6 *Run-log retention*, §4.4 *Attachment drop* (TD-478): a `.part` nothing has written to for
-    an hour goes on the hourly sweep even with `runs_keep_days: 0`, which keeps everything else; a
+    an hour goes on the hourly sweep even with `runs_keep_days: 0`, which turns off the age rule alone; a
     fresh `.part` and a finished attachment stay."""
     import os
     from datetime import UTC, datetime
