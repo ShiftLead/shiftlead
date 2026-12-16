@@ -2,18 +2,19 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3253",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T00:03:14Z",
+ "entered_at": "2026-12-16T00:05:51Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "e408e4e14ccbe0cca9610952ef12144f0a207605",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e408e4e14ccbe0cca9610952ef12144f0a207605",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -458,6 +464,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:03:14Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e408e4e14ccbe0cca9610952ef12144f0a207605. Changes wanted: 6 findings, 2 blocking. The direction holds (keep the Inbox's rows, name the time first, read it again). Checked against the code at this head and TD-3217's (#6061, 7fc19900); no code was run. The first read's four findings are right and are in no file of this pull request, so TD-3262's builder would build the text as it stands; they are carried below. BLOCKING 1. HOLDS takes away rows that their press leaves standing. \u00a74.5 and TD-3262 step 8 hold the row for Re-run (ci_rerun), Suspend and Promote. \u00a74.5a says Re-run's mark keeps the row standing, reading 're-run asked', while its runs are pending; rpc_suspend says 'a suspension ends no row', and app.js keeps that row and redraws it; promote_rows with auto off keeps a run in flight as an FYI row. Built as written, each row and its count vanish until a build begun after the press (up to about 8 s by the design's own figure), and the Done-when's test per HOLDS action requires it. Move ci_rerun and suspend to the presses that wait and hold nothing, and promote too, at least with auto off. BLOCKING 2. The wait after every write makes navigations miss the second this design is for. pressed() raises _ended_ops, and RowsKeeper.ready() is false for every read until a build begun after it, so after any write the next Inbox, Queue, card or Repo page waits up to 2 s. With builds at 1.4 to 4 s that is most navigations made within seconds of a press. TD-3217 waits only where an answer carries counts, or an operation ends. The writes include 'seen', which a visible Focus posts whenever its session is unseen (app.js, unseenLook), so opening a session and going back to the Inbox waits; also every send, mode and grant. 'seen' is in none of the design's lists. POST /api/paths, a read sent on the first hover of a path on an Inbox, Queue or Repo row, is missing from NO_WAIT. TD-3263 reads by GET with no press before it, so it cannot see this. The design itself says the wait is not what keeps an answered row away; the hold is. So let a press ask for a build (stir), and make only the pressing page's own re-read wait, or only presses whose row changes in place; put seen and /api/paths in NO_WAIT; and add a Done-when: with a build held, a navigation to each page after a press on a session is not held to the 2 s bound. NOT BLOCKING 3. Allow and Deny hold the record's whole 'permission' row, but a record's open prompts are a stack (models.open_prompts, TD-950) and the row draws the newest. Answering one hides the next, already waiting with a deadline, until the build lands. Key this hold by the call answered (the row carries 'call'). 4. Forget (/api/sessions/{sid}/remove) ends an exited record's state rows, the unpushed row among them, but is in neither HOLDS nor the list of other presses. It belongs beside kill and close. 5. A hold that ends over an unchanged Inbox part moves nothing: the held rows are dropped on the read, outside the comparison that moves inbox_rev, so there is no rows event and no recount. Example: work_start held back by a bound is answered {held} by the home and turned into a 409 by the UI, so it is not plainly 'refused by the host agent'. The row can stay hidden until the 20 s poll and the number until the minute. Drop the hold on any answer that is not a success, and move inbox_rev when a hold ends or is dropped with its row still there. 6. The message page (/inbox/{mid}) is not mentioned. It derives the person inbox, the state rows and the sections on each request (inbox_entry_page, person_view), which rule 1 forbids and TD-3262 cures only for the list, its poll and the counts. Have it read the kept rows too, or say that it still derives and why.",
+   "by": "ao-shiftlead-second-read-td-3253",
+   "to": "design",
+   "head": "e408e4e14ccbe0cca9610952ef12144f0a207605",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:03:55Z",
+    "ended": "2026-12-16T00:05:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1068763,
+      "cache_write": 163603,
+      "input": 20,
+      "output": 9783,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0286
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:05:51Z"
   }
  ],
  "intent": null,
