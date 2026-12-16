@@ -276,6 +276,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     GH_USER_WAIT,  # noqa: F401
     HAND_TITLE,  # noqa: F401
     INBOX_SECTIONS,  # noqa: F401
+    LEDGER_FRESH,  # noqa: F401
     LOOK_KINDS,  # noqa: F401
     NEEDS_YOU_ROWS,  # noqa: F401
     ORG_BILLING,  # noqa: F401
@@ -322,6 +323,10 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _holder_rank,  # noqa: F401
     _holder_where,  # noqa: F401
     _item_prefix,  # noqa: F401
+    _ledger_beside,  # noqa: F401
+    _ledger_cross,  # noqa: F401
+    _ledger_group,  # noqa: F401
+    _ledger_stamp,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
     _order_teams,  # noqa: F401
@@ -1909,6 +1914,9 @@ class Readings:
         # each repo's kept part of the Repo page's lists, by root, with the reading's `n` it was derived from
         # (`repo.lists_reading`, TD-3244): a build derives again only the repos whose reading moved
         self.lists_kept: dict[str, Any] = {}
+        # the ledger's rows that wait on the person as the build last derived them, each repo's by root, with what they
+        # were read from, and what reads every repo's ledger and boards (`ledger_for_you`'s `kept`, TD-3245)
+        self.ledger_kept: dict[str, Any] = {}
 
     async def kept(self) -> dict[str, Any] | None:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
@@ -1937,7 +1945,8 @@ class Readings:
         """The rows' one build (TD-3192, TD-3217), on the readings whole: the `repos` reading once, without the
         ledger's history alone, the records, the person inbox and the `queue` reading, then what is true for
         everyone — every repo's board rows, derived again only for the repos whose reading moved — and a person's
-        view of it by name: the ledger's rows that wait on them and the cards' mail. Each derivation runs off the
+        view of it by name: the ledger's rows that wait on them, each repo's derived again only where its reading or
+        what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
         loop. It answers the counts it was made from and whether its `queue` reading is under its repo readings
         (`rows.made_from`). Run by the keeper in a context of its own, never a request's."""
         _DERIVING.set(True)
@@ -1970,7 +1979,7 @@ class Readings:
         """A person's view of the rows (§4.4 *The rows a page draws*, TD-3217): a pass over what is true for
         everyone by the person's name — the ledger's rows that wait on them and each Queue card's mail (`card_mail`'s
         sections and *Later*), over the build's `queue` reading."""
-        ledger = await self.ledger_view(fleet, inbox["entries"], inbox.get("handed") or ())
+        ledger = await self.ledger_view(fleet, inbox["entries"], inbox.get("handed") or (), inbox.get("rev"))
         _BUILT.get()["ledger"] = ledger  # type: ignore[index]
         sections, later = await mail_reading(self, fleet, card_index(queue or {}), inbox=inbox)
         return {"ledger": ledger, "sections": sections, "later": later}
@@ -2443,12 +2452,15 @@ class Readings:
         return got
 
     @timing.timed("ledger")
-    async def ledger_view(self, fleet: list[dict[str, Any]], inbox: Any = (), handed: Any = ()) -> dict[str, Any]:
+    async def ledger_view(
+        self, fleet: list[dict[str, Any]], inbox: Any = (), handed: Any = (), rev: Any = None
+    ) -> dict[str, Any]:
         """The ledger's rows of *Later* (§4.5 screen 6, TD-368, TD-565) from the home's repo facts and the
         definitions' team per repo; empty when either cannot be read — nothing is then drawn. `inbox` is the
         person inbox's entries (`person_inbox`'s), which draw a held entry the person answered as *answered —
         waiting on <asker>* (TD-1316), and `handed` its `handed` list, which draws an entry a step was handed for
-        *handed to <seat>* (TD-1660). The Queue draws these rows on their cards (TD-771).
+        *handed to <seat>* (TD-1660), and `rev` the person inbox's, which tells the build's kept rows when they moved
+        (TD-3245). The Queue draws these rows on their cards (TD-771).
 
         Where the rows are kept (TD-3192) this is their read, and the arguments are the build's own; elsewhere it
         derives, off the loop."""
@@ -2463,7 +2475,11 @@ class Readings:
         with contextlib.suppress(Exception):
             # a switched team's too: the Queue's Teams picks filter by it (§4.9d, TD-2584)
             named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
-        lf = await asyncio.to_thread(ledger_for_you, repos, fleet, named, None, inbox, handed=handed)
+        # the build's derives again only the repos whose reading, or what they read beside it, moved (TD-3245)
+        kept = self.ledger_kept if built is not None else None
+        lf = await asyncio.to_thread(
+            ledger_for_you, repos, fleet, named, None, inbox, handed=handed, kept=kept, inbox_rev=rev
+        )
         opsmod.lay(opsmod.ledger_rows(lf), await self.failed_ops())  # as a board row's (TD-3193)
         return lf
 

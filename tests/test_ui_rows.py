@@ -365,6 +365,7 @@ class _Home:
         }
         self.queue_n: dict[str, int] | None = {root: 1 for root in self.roots}
         self.rev = 1
+        self.entries: list[dict] = []  # the person inbox's
         self.gate: threading.Event | None = None  # set: the next build waits on it, off the loop
 
     def press(self, root: str) -> dict:
@@ -385,7 +386,7 @@ class _Home:
                     counts = None if home.queue_n is None else {"n": dict(home.queue_n), "rev": home.rev, "rank": 1}
                     return {"cards": [], "completed": [], "other_work": [], "at": None, "counts": counts}
                 if method == "inbox":
-                    return {"entries": [], "rev": home.rev}
+                    return {"entries": [dict(e) for e in home.entries], "rev": home.rev}
                 return await super().call(method, **kw)
 
         return Client
@@ -1074,3 +1075,102 @@ def _held(home):
 async def _derived_counts(ui, client):
     rd = ui.Readings(call=lambda method, **kw: _call(client, method, **kw))
     return await rd.counts_now(watching=False)
+
+
+def _ledger_home(tmp_path, monkeypatch):
+    """Two repos whose ledgers each hold an entry that waits on the person, each reading named by its root, and the
+    ledger's derivation counted by repo (`inbox._ledger_group`) at a minute the test holds still."""
+    from datetime import UTC, datetime
+
+    from shiftlead.ui import inbox
+
+    home = _Home(tmp_path, roots=("samscrape", "contractmatch"))
+    for root in home.roots:
+        home.repos[root]["name"] = root.rpartition("/")[2]
+    ui = _home_app(monkeypatch, tmp_path, home)
+    clock = {"now": datetime(2026, 12, 16, 9, 30, 5, tzinfo=UTC)}
+    real_lf = ui.ledger_for_you
+
+    def at_clock(repos, fleet, named=None, now=None, *a, **k):
+        return real_lf(repos, fleet, named, now or clock["now"], *a, **k)
+
+    monkeypatch.setattr(ui, "ledger_for_you", at_clock)
+    seen: list[str] = []
+    real = inbox._ledger_group
+
+    def counted(root, r, c):
+        seen.append(str(root))
+        return real(root, r, c)
+
+    monkeypatch.setattr(inbox, "_ledger_group", counted)
+    return home, ui, clock, seen
+
+
+def test_a_build_derives_again_only_the_ledger_rows_of_the_repo_whose_reading_moved(tmp_path, monkeypatch):
+    """Each repo's ledger rows that wait on the person are kept by the build with the `n` they were read from and what
+    they read beside it: a build after one repo's reading moved derives that repo's alone, and the rows a page draws
+    are the rows a whole build derives (TD-3245)."""
+    home, ui, _clock, seen = _ledger_home(tmp_path, monkeypatch)
+
+    async def run():
+        rd = ui.Readings()
+        first = await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        assert [g["repo"] for g in first["people"][ui.PERSON]["ledger"]["groups"]] == ["samscrape", "contractmatch"]
+        seen.clear()
+        again = await rd.rows_build()
+        assert seen == [] and again["people"][ui.PERSON]["ledger"] == first["people"][ui.PERSON]["ledger"]
+        home.repos[home.roots[1]]["n"] += 1  # its reading replaced, its ledger and boards as they were
+        moved = await rd.rows_build()
+        assert seen == [home.roots[1]], seen
+        whole = await ui.Readings().rows_build()  # a build that keeps nothing derives every repo
+        assert moved["people"][ui.PERSON]["ledger"] == whole["people"][ui.PERSON]["ledger"]
+
+    asyncio.run(run())
+
+
+def test_what_every_repos_ledger_rows_read_beside_their_reading_derives_every_repo_again(tmp_path, monkeypatch):
+    """What a repo's ledger rows read beside its own reading moves them all (TD-3245): another repo's ledger (an entry
+    or a line of one can cover, hold or gate another's), the person inbox, the minute (an answer's age, a claim's
+    lease); a session's
+    state moving turn by turn derives none, nor the person inbox's questions stamped with it, until the inbox's
+    `rev` moves."""
+    home, ui, clock, seen = _ledger_home(tmp_path, monkeypatch)
+    fleet = [rec("grinder-1", home.roots[0])]
+    # a question the session asked: the UI's read stamps it with its asker's state and its age
+    home.entries = [{"id": "m-1", "from": "grinder-1", "kind": "ask", "text": "which?", "at": "2026-12-16T09:00:00Z"}]
+
+    async def call(method, **kw):
+        if method == "list":
+            return [dict(f) for f in fleet]
+        return await ui.agent_call(method, **kw)
+
+    async def run():
+        from datetime import timedelta
+
+        rd = ui.Readings(call=call)
+        await rd.rows_build()
+        seen.clear()
+        fleet[0]["state"] = "idle"
+        await rd.rows_build()
+        assert seen == [], "a session's state derived the ledger rows again"
+        home.rev += 1  # the person inbox written: its questions are what every repo's rows read
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        seen.clear()
+        r = home.repos[home.roots[0]]
+        r["ledger"]["entries"] = [*r["ledger"]["entries"], {"id": "TD-400", "title": "new", "for_page": "pickable"}]
+        r["n"] += 1
+        built = await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        assert "samscrape#TD-400" in built["people"][ui.PERSON]["ledger"]["entries"]
+        seen.clear()
+        clock["now"] += timedelta(minutes=1)
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        seen.clear()
+        fleet[0]["state"] = "exited"  # a session that ended: a claim of its holds nothing
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+
+    asyncio.run(run())
