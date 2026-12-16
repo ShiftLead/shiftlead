@@ -2473,8 +2473,8 @@ is agent code and needs no grant; a session doing the same work does.
   snoozable through the row's own Snooze ▾, as any counted row is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
-  **The newest green commit** (TD-2400; Paul, 2026-11-28; *designed, not built*: TD-2405, the page side TD-2406 —
-  today no file is kept, the reading carries no `green` and `promote` takes no `green`). Where the repo sets `precheck`, `auto` promotes
+  **The newest green commit** (TD-2400; Paul, 2026-11-28; the home's side and `ao promote --green` built by TD-2405;
+  *designed, not built*: the page side, TD-2406 — today no page draws the reading's `green` or presses it). Where the repo sets `precheck`, `auto` promotes
   main's head only once the home's own precheck on that head is green, and a run takes minutes: while merges
   land faster than that, each green verdict lands on a commit main has already moved past (on 2026-11-28 the
   precheck on main took 335–423 s a commit, the team merged every one to ten minutes, and `auto` did not
@@ -2501,7 +2501,7 @@ is agent code and needs no grant; a session doing the same work does.
     that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and
     so does a `precheck` of `absent` for a run whose `exit` is 0 or unknown (None: not this home's child),
     since its status may not yet show, and the next pass reads it again (one `gh` read a pass), until a new
-    run replaces `precheck.json` or an hour has passed since the run's `at`, when what the last read found is
+    run replaces `precheck.json` or an hour has passed since the run's `at` (an absent read kept meanwhile as `read`), when what the last read found is
     written as its `verdict` (`unread` where no read was made, which is read and not passed): a run's verdict a failed `gh` kept
     unread past that is lost (accepted: the newer run's commit, if it passes, is the newer green). The read is
     made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
@@ -3288,8 +3288,7 @@ is agent code and needs no grant; a session doing the same work does.
     run's verdict is read once on the commit it ran on, and only a person's press promotes a commit behind
     main's head (*The newest green commit*) — and never cuts `PROMOTE_MAX_WAIT` short: while merges land faster than a run takes, the head
     never carries a status, the row says *prechecking*, and the person's press is the way through — of main's
-    head, or of the newest commit a run passed (*The newest green commit*, TD-2400; that press is designed, not built:
-    TD-2405).
+    head, or of the newest commit a run passed (*The newest green commit*, TD-2400, TD-2405).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone

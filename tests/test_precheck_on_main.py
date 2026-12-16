@@ -262,7 +262,7 @@ def test_the_pass_starts_it_with_auto_off_and_the_auto_row_says_prechecking(chec
     monkeypatch.setattr(
         promote,
         "read_checks",
-        lambda root, s, keep=True: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
+        lambda root, s, keep=True, rule=False: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
     )
     readings, _, _, _, _ = promote.survey([str(root)], {}, True, {}, datetime.now(UTC))
     r = readings[root.name]
@@ -315,7 +315,7 @@ def test_a_pass_that_read_no_checks_keeps_prechecking_and_runs_no_precheck(check
     monkeypatch.setattr(
         promote,
         "read_checks",
-        lambda root, s, keep=True: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
+        lambda root, s, keep=True, rule=False: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
     )
     readings, _, _, _, _ = promote.survey([str(root)], {}, True, {}, datetime.now(UTC))
     assert readings[root.name]["prechecking"] == sha and _ran(fake) == [sha]
@@ -369,7 +369,7 @@ def test_an_untracked_file_stops_no_precheck_on_main(checkout, fake, monkeypatch
     monkeypatch.setattr(
         promote,
         "read_checks",
-        lambda root, s, keep=True: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
+        lambda root, s, keep=True, rule=False: ("unknown", f"no cadence/precheck on {s[:7]}", None, "absent"),
     )
     readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     assert readings[checkout.name]["prechecking"] == sha and _ran(fake) == [sha]

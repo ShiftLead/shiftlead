@@ -295,7 +295,9 @@ def _gh_json(root: str | Path, path: str) -> tuple[Any, str | None]:
         return None, "gh api printed something that is not JSON"
 
 
-def read_checks(root: str | Path, sha: str, keep: bool = True) -> tuple[str, str, dict[str, Any] | None, str | None]:
+def read_checks(
+    root: str | Path, sha: str, keep: bool = True, rule: bool = False
+) -> tuple[str, str, dict[str, Any] | None, str | None]:
     """The CI verdict on `sha`: the check runs of `commits/<sha>/check-runs` and the commit statuses of
     `commits/<sha>/status` (its `statuses`, never its combined `state`) folded — `green` when every run
     and status has concluded and none failed (a status's `failure` or `error` fails it, `pending` keeps
@@ -311,11 +313,14 @@ def read_checks(root: str | Path, sha: str, keep: bool = True) -> tuple[str, str
     (then no `checks_not_run`); `precheck` is what the status read found — `absent`, `success`, `failure`,
     `pending` or `unread` — and None where `precheck` is unset or `docs/cadence.toml` does not parse (the
     reading `unknown` with that why). `keep=False` (a rollback's commit) neither reads `precheck` nor reads
-    or replaces main's kept verdicts. Only a checkout whose `origin` is GitHub reads its jobs. Main's read
-    (`keep`) leaves in `_seen` the `cadence/precheck` status's state, id and `updated_at`, as the witness log
-    compares them between passes (§4.4 *The kinds*, TD-1386), or None where the head carries none."""
+    or replaces main's kept verdicts; `rule=True` with it (a commit of main that is not its head: the
+    newest green commit's read, §6 *The newest green commit*, TD-2405) reads the precheck rule as main's
+    head's read does and still leaves `_seen` and `_jobs` alone. Only a checkout whose `origin` is GitHub
+    reads its jobs. Main's read (`keep`) leaves in `_seen` the `cadence/precheck` status's state, id and
+    `updated_at`, as the witness log compares them between passes (§4.4 *The kinds*, TD-1386), or None where
+    the head carries none."""
     command, toml_why = None, None
-    if keep:
+    if keep or rule:
         from sessionorc import board  # the checkout's default branch, as the pull reads it
 
         command, toml_why = cadence.precheck_command(root, f"origin/{board.default_branch(Path(root))}")
@@ -520,6 +525,7 @@ def start(
     frm: str | None = None,
     why: str | None = None,
     main: str | None = None,
+    green: bool = False,
 ) -> dict[str, Any]:
     """Start `run` detached from the agent's process group (for this repo the run restarts the agent
     that started it), output to `<sha>.log`, in a detached worktree at `sha` for a promote and a
@@ -533,8 +539,10 @@ def start(
     intent (§6 *The smoke*); `why` is a failed smoke's,
     on the rollback it starts; `main` is main's head as the press read it, which a failed person's
     rollback blocks (§6 *Promote*, TD-1554). **Every start clears a failure standing** (TD-1554), once the
-    intent is written with the pid; the caller holds the agent's promote lock. Returns the intent. Raises
-    ValueError when the worktree cannot be made or a promote's tree has no usable `run`, OSError when
+    intent is written with the pid — but a `green` start (the newest green commit's press, §6 *The newest
+    green commit*, TD-2405), which writes `green: true` on the intent, clears only one whose `blocks` is
+    its own commit: it says nothing of main's head. The caller holds the agent's promote lock. Returns the
+    intent. Raises ValueError when the worktree cannot be made or a promote's tree has no usable `run`, OSError when
     `run` cannot be spawned — either way with no intent left and a failure standing as it was."""
     d = repo_dir(repo)
     d.mkdir(parents=True, exist_ok=True)
@@ -555,6 +563,8 @@ def start(
         intent["why"] = why
     if main:
         intent["main"] = main
+    if green:
+        intent["green"] = True
     _write(d / "inflight.json", intent)
     env = {**os.environ, "SHIFTLEAD_PROMOTE_SHA": sha, "SHIFTLEAD_PROMOTE_FROM": frm or ""}
     env["SHIFTLEAD_PROMOTE_ROOT"] = str(root)
@@ -570,7 +580,8 @@ def start(
     intent["pid"], intent["started"] = p.pid, proc_start(p.pid)
     _procs[p.pid] = p
     _write(d / "inflight.json", intent)
-    clear(repo, "failed")  # every start clears it (§6 *Promote*, TD-1554)
+    if not green or blocks_of(failed(repo)) in (None, sha):
+        clear(repo, "failed")  # every start clears it (§6 *Promote*, TD-1554); a green one only its own
     return intent
 
 
@@ -697,7 +708,9 @@ def fail(
     blocks only the commit it failed at, `blocks` (§6 *Promote*, TD-1554): a promote's own `sha`; the
     smoke's rollback's `from`, the commit the smoke failed on; a person's rollback's `main`, main's head as
     the press read it — or, on an intent written before it carried one, `main` (main's head as the failing
-    pass reads it), else the intent's `sha`. `exit` is the run's, or `code` (a smoke's) when given."""
+    pass reads it), else the intent's `sha`. `exit` is the run's, or `code` (a smoke's) when given. A green
+    run's failure (`green: true`, §6 *The newest green commit*, TD-2405) leaves a standing `failed.json`
+    whose `blocks` is another commit as it is, unwritten: it is told by its note and its log alone."""
     out = {"sha": intent.get("sha"), "at": datetime.now(UTC).isoformat(), "log": intent.get("log")}
     run_exit = _exits.pop(intent.get("pid"), None)  # None: not ours
     out |= {"exit": run_exit if code is None else code, "why": why, "by": intent.get("by")}
@@ -708,7 +721,9 @@ def fail(
     else:
         blocks = intent.get("sha")
     out["blocks"] = blocks or intent.get("sha")
-    _write(repo_dir(repo) / "failed.json", out)
+    standing = blocks_of(failed(repo)) if intent.get("green") else None
+    if not standing or standing == out["blocks"]:
+        _write(repo_dir(repo) / "failed.json", out)
     clear(repo, "inflight")
     return out
 
@@ -931,7 +946,8 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     `prechecking` (the sha) while main's run goes on its head — `suite_wait` True, and the checks `pending`,
     *main waits for a suite slot*, while main's run waits for one, on the head or an older commit (§6 *Suites at
     once*) —
-    and `precheck_failed` `{sha, log, tail}` while a failed status stands on main's head."""
+    and `precheck_failed` `{sha, log, tail}` while a failed status stands on main's head. A run that ended on a
+    commit that is no longer main's head has its verdict read once (`read_verdict`, TD-2405)."""
     r["prechecking"], r["precheck_failed"], r["suite_wait"] = None, None, False
     pre, sha = r.get("precheck"), r.get("main")
     if pre is None or not sha:
@@ -944,6 +960,8 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
         f["exit"] = _exits.pop(f.get("pid"), None)  # None: not this home's child, or not seen ending
         f["last"] = (tail(f.get("log"), 1) or [""])[0]
         _write(d / "precheck.json", f)
+    if f and f.get("sha") != sha and f.get("pid") is not None and not _going(f) and "verdict" not in f:
+        read_verdict(root, repo, f, now)  # before a new run replaces the file (§6 *The newest green commit*)
     if f and f.get("pid") is None and f.get("sha") != sha:
         clear(repo, "precheck")  # a run that never started, on a commit that is no longer main's head
         f = None
@@ -993,6 +1011,105 @@ def precheck_on_main(root: str | Path, repo: str, r: dict[str, Any], now: dateti
     r["suite_wait"] = slot_ended
     what = SUITE_WAIT_WORDS if slot_ended else f"prechecking {sha[:7]}"
     r["checks"], r["checks_why"], r["prechecking"] = "pending", what, sha
+
+
+# -- the newest green commit (design §6 *The newest green commit*, TD-2400, TD-2405) ------------------------
+GREEN_RETRY = 3600.0  # an unread or not-yet-shown verdict is read again each pass until this long after the run's `at`
+
+
+def read_green(repo: str) -> dict[str, Any] | None:
+    """`green.json` `{sha, at}`: the newest commit of main the home's own precheck passed, and when that was
+    first read."""
+    return _read(repo_dir(repo) / "green.json")
+
+
+def passed(checks: str | None, pre: str | None) -> bool:
+    """A commit passed as `green.json` asks: its `precheck` is `success` and the fold is not `failed` (`green`, or
+    `pending` while another check still runs beside it — the precheck is the check)."""
+    return pre == "success" and checks in ("green", "pending")
+
+
+def _is_ancestor(root: str | Path, a: str, b: str) -> bool | None:
+    """`a` an ancestor of `b` (`git merge-base --is-ancestor`); None when git cannot say."""
+    try:
+        cp = subprocess.run(
+            ["git", "-C", str(root), "merge-base", "--is-ancestor", a, b],
+            capture_output=True, text=True, timeout=GIT_TIMEOUT,
+        )  # fmt: skip
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return {0: True, 1: False}.get(cp.returncode)
+
+
+def keep_green(root: str | Path, repo: str, sha: str, now: datetime) -> None:
+    """Write `green.json` at `sha` unless the file names `sha` already (so `at` is the first green read) or a
+    commit `sha` is an ancestor of (a verdict read late never moves it back); a commit neither side of the file's
+    (main's history rewritten) replaces it."""
+    old = (read_green(repo) or {}).get("sha")
+    if old == sha or (old and _is_ancestor(root, sha, str(old))):
+        return
+    _write(repo_dir(repo) / "green.json", {"sha": sha, "at": now.isoformat()})
+
+
+def green_head(root: str | Path, repo: str, r: dict[str, Any], now: datetime) -> None:
+    """On a pass that read the checks: main's head read `green` where the repo sets `precheck` — `green.json` kept
+    at it, and `verdict` `green` written onto `precheck.json` where that run was on main's head, so it is not read
+    again once main moves."""
+    sha = r.get("main")
+    if r.get("precheck") is None or not sha or r.get("checks") != "green":
+        return
+    keep_green(root, repo, str(sha), now)
+    f = precheck_run(repo)
+    if f and f.get("sha") == sha and "verdict" not in f:
+        _write(repo_dir(repo) / "precheck.json", {**f, "verdict": "green"})
+
+
+def read_verdict(root: str | Path, repo: str, f: dict[str, Any], now: datetime) -> None:
+    """The verdict of `precheck.json`'s run, ended on a commit that is no longer main's head: its checks read by
+    the precheck rule (`rule=True`, `keep=False`), written onto the file as `verdict` — `absent` or `unread` for
+    the precheck's own state, else the fold — and `green.json` kept where it passed. Nothing is written where the
+    read was never made (`unread`), or found no precheck status after a run whose `exit` is 0 or unknown (its
+    status may not show yet): the next pass reads again, until an hour past the run's `at`, when the last read is
+    written (`unread` where none was made)."""
+    sha = str(f.get("sha") or "")
+    if not SHA_RE.match(sha):
+        return
+    checks, _, _, pre = read_checks(root, sha, keep=False, rule=True)
+    verdict = pre if pre in ("absent", "unread") else checks
+    retry = pre == "unread" or (pre == "absent" and f.get("exit") in (0, None))
+    age = _age(f.get("at"), now)
+    if retry and age is not None and age < GREEN_RETRY:  # an `at` that cannot be read: written now
+        if pre == "absent" and f.get("read") != "absent":
+            _write(repo_dir(repo) / "precheck.json", {**f, "read": "absent"})  # the last read made, for the hour
+        return
+    if pre == "unread":
+        verdict = f.get("read") or "unread"
+    _write(repo_dir(repo) / "precheck.json", {**f, "verdict": verdict})
+    if passed(checks, pre):
+        keep_green(root, repo, sha, now)
+
+
+def green_of(r: dict[str, Any], g: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The reading's `green` `{sha, subject, at, behind}` from `green.json` (`g`): where its commit is in `pending`
+    (ahead of live, on main) and is not main's head, main's head's checks do not read `green`, no promote or
+    rollback is in flight and no hold stands. `behind` is its place in `pending`, newest first, from 0. None
+    otherwise — live or main unread, no `pending`, or the commit not in it (`pending_more` cut the list first)."""
+    if not g or not g.get("sha") or not r.get("main") or not r.get("live") or r.get("live_why"):
+        return None
+    if g["sha"] == r["main"] or r.get("checks") == "green" or r.get("inflight") or r.get("held"):
+        return None
+    for i, c in enumerate(r.get("pending") or []):
+        if isinstance(c, dict) and c.get("sha") == g["sha"]:
+            return {"sha": g["sha"], "subject": c.get("subject"), "at": g.get("at"), "behind": i}
+    return None
+
+
+def kept_beside(intent: dict[str, Any] | None, f: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A failure that stands beside a run in flight: only beside a green run, and only one whose `blocks` is not
+    that run's commit (`start`'s `green`); else None, and the pass clears it."""
+    if intent and f and intent.get("green") and blocks_of(f) not in (None, intent.get("sha")):
+        return f
+    return None
 
 
 def witness_main(
@@ -1190,7 +1307,8 @@ def acts_words(a: Any) -> str:
 
 def note_text(repo: str, intent: dict[str, Any], behind: int | None = None) -> str:
     """The `system` note a concluded run files: *promoted `<repo>` `<sha7>` — n commits*, or for a
-    rollback *rolled back `<repo>` to `<sha7>` from `<sha7>` — main is n commits ahead* (§6), or for
+    rollback *rolled back `<repo>` to `<sha7>` from `<sha7>` — main is n commits ahead* (§6), for a green
+    press's *promoted `<repo>` `<sha7>` — n commits · main is m ahead* (m `behind`, where positive), or for
     the one a failed smoke started *rolled back `<repo>` to `<sha7>`: the smoke failed on `<sha7>` —
     <why>* (§6 *The smoke*)."""
     if intent.get("kind") == "rollback" and intent.get("by") == "smoke":
@@ -1210,7 +1328,9 @@ def note_text(repo: str, intent: dict[str, Any], behind: int | None = None) -> s
         )
     n = intent.get("ahead")
     count = f" — {n} commit{'' if n == 1 else 's'}" if isinstance(n, int) else ""
-    return f"promoted `{repo}` `{str(intent.get('sha') or '')[:7]}`{count}"
+    # a green press's commit is behind main's head (§6 *The newest green commit*, TD-2405)
+    more = f" · main is {behind} ahead" if intent.get("green") and isinstance(behind, int) and behind > 0 else ""
+    return f"promoted `{repo}` `{str(intent.get('sha') or '')[:7]}`{count}{more}"
 
 
 def _conclude(
@@ -1282,7 +1402,8 @@ def _passed(
         clear(repo, "held")
     clear(repo, "inflight")
     clear(repo, "smoke")
-    behind = ahead(r["root"], intent.get("sha"), r.get("main")) if intent.get("kind") == "rollback" else None
+    past = intent.get("kind") == "rollback" or intent.get("green")  # main's commits past it (TD-2405)
+    behind = ahead(r["root"], intent.get("sha"), r.get("main")) if past else None
     note = note_text(repo, intent, behind)
     if took is not None:
         return f"{note} · smoke passed in {round(took)} s" + (f"; {told}" if told else "")
@@ -1577,7 +1698,8 @@ def survey(
     *The live ref*); `moved` names each root whose push landed or whose adoption changed the lease, which the caller
     makes due for a gate sweep. `stale_told` names each repo whose standing wait was told this pass (§6 *A wait that
     stands is told*, TD-2314), whose row's snooze the caller drops; `press` is a press's survey, which writes
-    nothing to `stale.json` and tells nothing."""
+    nothing to `stale.json` and tells nothing. A pass that reads the checks keeps `green.json` (§6 *The newest green
+    commit*, TD-2405), and every pass derives the reading's `green` from it."""
     readings: dict[str, dict[str, Any]] = {}
     stale_told: list[str] = []
     notes: list[tuple[str, str]] = []
@@ -1601,8 +1723,8 @@ def survey(
         r: dict[str, Any] = {k: v for k, v in old.items() if k not in ("inflight", "failed", "unmet")}
         r["root"] = str(root)
         r["inflight"], r["failed"] = inflight(repo), failed(repo)
-        if r["inflight"] and r["failed"]:  # a home that died between a start's intent and its clear (TD-1554)
-            clear(repo, "failed")
+        if r["inflight"] and r["failed"] and kept_beside(r["inflight"], r["failed"]) is None:
+            clear(repo, "failed")  # a home that died between a start's intent and its clear (TD-1554)
             r["failed"] = None
         if main is not None:
             for k in ("fetch_why", "main_why", "moved"):
@@ -1638,7 +1760,7 @@ def survey(
                 notes.append((note, f"promote:{repo}"))
             elif fl:
                 notes.append((fail_note(repo, fl), f"promote:{repo}"))  # a failure's note, once, beside its `fail`
-            r["failed"] = fl or failed(repo)  # a smoke's rollback that started cleared it
+            r["failed"] = failed(repo)  # a smoke's rollback that started cleared it; a green run's kept one
             r["inflight"] = inflight(repo)
         r["held"] = held(repo)
         concluding = concluding and not r["inflight"]
@@ -1665,6 +1787,7 @@ def survey(
         if full or first:  # the checks were read this pass (TD-1038)
             precheck_on_main(root, repo, r, now)
             precheck_pr_bound(root, repo, now)
+            green_head(root, repo, r, now)
         r["auto"] = bool(auto.get(repo))
         behind = bool(r.get("main")) and r.get("live") != r["main"]
         # `auto` acts only on a live it has read (§6, Paul 2026-09-28): a `check` that is not
@@ -1692,6 +1815,7 @@ def survey(
         u = unmet(r)
         r["unmet"] = {"name": u[0], "text": u[1]} if u else None
         r["acts"] = acts(r, now)
+        r["green"] = green_of(r, read_green(repo))
         r["stale"] = None
         if not press:  # the readings' pass alone keeps `stale.json` and tells (§6 *A wait that stands is told*)
             try:
