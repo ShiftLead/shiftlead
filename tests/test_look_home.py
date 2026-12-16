@@ -143,6 +143,35 @@ def test_wide_spend_writes_thirty_days_of_figures_as_wide_as_the_live_ones(tmp_p
     assert figure(got["whole"]) == "≈$317 + 11.7M tok unweighed"
 
 
+@pytest.mark.parametrize("v2", [False, True])
+def test_team_claims_give_a_card_rows_as_wide_as_the_live_ones(tmp_path, v2):
+    """TD-3265: `--team-claims`' ledger holds each claim's entry with its title, in either layout, and its kept PR
+    reading marks the claims' PRs merged, so the team's *TDs in motion* rows carry a `designer` chip, holders named
+    `build-td-NNNN` and `design-td-NNNN` and a PR with its state (*#6083 merged*), as the live card's did."""
+    import json
+
+    pinned_script("nudge_user_attention.py")
+    from sessionorc import ledger
+    from shiftlead.ui import app as ui
+
+    lh = _load()
+    repo = lh.write_fixtures(tmp_path, v2=v2, claims=True)
+    lh.write_claim_prs(tmp_path, repo)
+    got = ledger.reading(repo, datetime.now(UTC), with_history=False)
+    titles = {e["id"]: e["title"] for e in got["entries"]}
+    assert {ref: titles.get(ref) for _, _, ref, _, _ in lh.CLAIMS} == {ref: t for _, _, ref, t, _ in lh.CLAIMS}
+    r = {**json.loads((tmp_path / "repos.json").read_text())[str(repo)], "ledger": got}
+    members = [
+        {"id": f"ao-repo-{h}", "name": h, "role": role, "team": lh.CLAIM_TEAM, "repo": str(repo), "unattended": True,
+         "progress": [{"ref": ref, "status": "claimed", "pr": pr}]}
+        for h, role, ref, _, pr in lh.CLAIMS
+    ]  # fmt: skip
+    rows = {x["ref"]: x for x in ui.motion_rows(members, r, {str(repo): r})}
+    assert rows["TD-3253"]["stage"] == "designer" and rows["TD-3253"]["pr"] is None
+    assert (rows["TD-3230"]["pr"], rows["TD-3230"]["pr_state"]) == (6083, "merged")
+    assert [m["name"] for m in rows["TD-3171"]["members"]] == ["build-td-3171"]
+
+
 def test_a_repo_and_a_session_have_names_that_outgrow_a_narrow_window(tmp_path):
     """TD-3170: the pages have rows worth measuring (§4.5 *Widths*); the long repo is served as its twin is, with one
     entry and an empty board, and the last fixture session is started in it."""
