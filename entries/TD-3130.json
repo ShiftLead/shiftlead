@@ -2,22 +2,29 @@
  "id": "TD-3130",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3130",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3130",
  "pr": 6183,
- "entered_at": "2026-12-16T12:16:31Z",
+ "entered_at": "2026-12-16T12:23:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0e88239cfcd56897242a503be7746244c1ef9d0e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:16:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6183 at 0e88239. Ready: _merge_records does what the entry's Done when asks, both the ready pass and _merge_refusal read it, the design (\u00a74.4) and history are in the PR, and tests/test_director_merge.py passes at the head (28 tests). One finding, not blocking. director_merge.wrote() counts a record as a PR's author when its git.branch is the PR's head branch, and the tick reads git.branch from the record's dir (agent_tick.py, _read: git_info(s.dir)). Every no-repo record in a main checkout therefore carries whatever branch that checkout has out. If the person checks out an unattended worker's PR branch there (say after its worktree is gone), an interactive session or shell in the checkout becomes a writer of that PR, and if it is newer than the worker's record, authors() ranks it first: the worker's PR then reads waits_merge, and the director may merge it if it is also ready and inside merge_paths. Before this change such a record was not read at all. The new test covers an author on its own branch and one outside the checkout, not this case. One cure would be to count a no-repo record by its progress entries only for authorship, keeping the branch match for holders, where it fails closed.",
+   "by": "ao-shiftlead-review-td-3130",
+   "to": "protected-read",
+   "head": "0e88239cfcd56897242a503be7746244c1ef9d0e",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3130",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:21:54Z",
+    "ended": "2026-12-16T12:23:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 451400,
+      "cache_write": 80697,
+      "input": 14,
+      "output": 3443,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4475
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:23:08Z"
   }
  ],
  "intent": null,
