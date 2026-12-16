@@ -7,12 +7,16 @@ pick, by the page's `part=1` read with `open=doing`.
 
 TD-3300 (design TD-3294): the Queue's groups beside Up next at the live Queue's counts of 2026-12-15 — In progress,
 Waiting, the kept cards and the day's completed lines (`_groups`), the cards shaped as the live ones were — hold
-`/queue` and its switch under both sizes, and under 1 MB decoded with Waiting at twice the live count."""
+`/queue` and its switch under both sizes, and under 1 MB decoded with Waiting at twice the live count. Each card's
+title and resolved text is its own (`_text`), so the seed compresses as the live page did (about 13:1 against 12:1):
+at the live counts it sends some 60 KB gzipped of the 150 KB and 780 KB decoded of the 1 MB, so the decoded bound is
+the one held close and the gzipped one has room."""
 
 from __future__ import annotations
 
 import gzip
 import json
+import random
 import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -44,7 +48,7 @@ def _home(root: str) -> tuple[dict, list, dict]:
     entries = [
         {
             "id": f"TD-{n}",
-            "title": f"an open entry of the seeded ledger, number {n}, with a title as long as the live ones run",
+            "title": _text(n, "ledger"),
             "for_page": ("pickable", "design", "for-you", "other")[n % 4],
             "priority": ("high", "medium", "low")[n % 3],
             "owner": "grinder",
@@ -118,12 +122,32 @@ def _home(root: str) -> tuple[dict, list, dict]:
 IN_PROGRESS, WAITING, KEPT, COMPLETED_DAY, COMPLETED_WEEK = 10, 45, 25, 55, 27
 # what the design counts on Waiting growing to (§4.5 *Page loads*: *Only what is shown*)
 WAITING_ROOM = 90
-TITLE = "a title as long as the live ones run (a hundred characters), saying what the entry changes"
+# Words the seeded titles and resolved lines are drawn from, so no two cards repeat one text and the page compresses
+# as the live one does (about 12:1, 2026-12-15), not as one text said three hundred times would.
+WORDS = (
+    "queue card page row seat stage build review merge promote precheck ledger board entry design history test "
+    "session team repo host agent mail inbox ask steer reply note person director lead worker grinder audit "
+    "the a of to in on for with by from its each every one two once when where while after before until "
+    "shows sends draws reads writes holds keeps drops moves opens closes folds counts checks names files "
+    "live scratch seeded bound size width theme phone tablet desk menu title help key filter switch window "
+    "waiting progress completed kept next done open closed held blocked parked ready stalled limited exited "
+    "fold link chip badge banner header footer column group part parent child order rank place stub read "
+    "press answer pick bound default outcome lapse wake doorbell turn prompt pane composer tmux socket port "
+    "gzip bytes decoded wire load paint task script listener template macro attribute element focus hover"
+)
+
+
+def _text(n: int, salt: str, chars: int = 100) -> str:
+    """A text of about `chars` characters, drawn from `WORDS` by its own `n` and `salt`, the same on every run."""
+    rng, out = random.Random(f"{salt}-{n}"), []
+    while sum(len(w) + 1 for w in out) < chars:
+        out.append(rng.choice(WORDS.split()))
+    return " ".join(out)
 
 
 def _row(tid: str, n: int, **kw) -> dict:
     """A row of a seeded group's card, its title of live length."""
-    return {"qid": f"samscrape#{tid}", "repo": "samscrape", "id": tid, "title": f"{TITLE}, number {n}",
+    return {"qid": f"samscrape#{tid}", "repo": "samscrape", "id": tid, "title": _text(n, tid),
             "priority": ("High", "Medium", "Low")[n % 3], "state": "ready", "needs": None, "pr": None, "holder": None,
             "key": "", "lined": False, "archived": False, "parent": None, "depth": 0, "after": [], **kw}  # fmt: skip
 
@@ -132,7 +156,7 @@ def _done(tid: str, n: int, hours: float, parent: str) -> dict:
     """A finished part, folded under its parent's **✓ n done**, closed before the month's window so it adds no
     completed line of its own."""
     closed = (NOW - timedelta(hours=hours)).isoformat()
-    resolved = f"2026-11-01 (grind-{n % 10}, #{5000 + n}) — built: {TITLE}, as the resolved lines run on the live home."
+    resolved = f"2026-11-01 (grind-{n % 10}, #{5000 + n}) — built: {_text(n, tid + ' resolved')}"
     return _row(tid, n, state=f"done #{5000 + n}", pr=5000 + n, archived=True, depth=1, parent=parent,
                 closed=closed, resolved=resolved)  # fmt: skip
 
@@ -199,9 +223,9 @@ def _completed(base: int, n: int, hours: float, entries: int) -> dict:
     """A completed card of `entries` entries, closed `hours` ago, each with its `Resolved:` text."""
     at = (NOW - timedelta(hours=hours)).isoformat()
     ids = [f"samscrape#TD-{base + 100 * n + k}" for k in range(entries)]
-    ents = [{"qid": q, "id": q.partition("#")[2], "title": f"{TITLE}, number {n}",
+    ents = [{"qid": q, "id": q.partition("#")[2], "title": _text(n, q),
              "priority": "medium", "closed": at, "pr": 7000 + n, "sha": f"{n:040x}",
-             "resolved": f"2026-12-15 (grind-{n % 10}, #{7000 + n}) — built: {TITLE}; the live check is its own entry."}
+             "resolved": f"2026-12-15 (grind-{n % 10}, #{7000 + n}) — built: {_text(n, q + ' resolved')}"}
             for q in ids]  # fmt: skip
     return {"id": ids[0], "ids": ids, "titles": {}, "closed": at[:10], "pr": 7000 + n, "at": at, "entries": ents}
 
