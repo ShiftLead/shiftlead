@@ -2130,7 +2130,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ rowerr(e) }}
 </div>
 {%- elif e.row == 'ledger' %}
-<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.row_id }}" data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.row_id }}"{% if e.op_target %} data-target="{{ e.op_target }}"{% endif %} data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {% call read_line(e, section) %}{{ ledger(e, section) }}{% endcall %}
 {{ rowerr(e) }}
 </div>

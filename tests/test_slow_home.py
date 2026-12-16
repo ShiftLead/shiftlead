@@ -1,0 +1,128 @@
+# ruff: noqa: F811 — `repo` fixtures are made by the cases, never named by an argument here
+"""Every press that is an operation, under the slow home (design §4.5 *Responsiveness*, *How it is known*; TD-3199).
+
+For each kind the host agent runs as an operation (`agent_ops.PRESS_RPCS`): with its write held at the slow home's
+gate (`tests/slow_home.py`), a page's call (one naming a wait) answers *running* before the gate opens — a call that
+awaits its work fails here, never hangs — and another page's reads (`queue`, `inbox`, `list`, `repos`, `ops`) answer
+meanwhile; then the gate opens and the operation ends *done* by its `op` event. A kind registered as an operation with
+no case here fails `test_every_operation_kind_has_a_case`."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+import test_board
+import test_ledger_lift_press
+from slow_home import SlowHome
+from test_ask_lift import _worker
+from test_ledger_lift_reply import _stopped
+
+from sessionorc import agent_ops, board
+from sessionorc.client import LocalClient
+
+pytestmark = pytest.mark.integration
+
+ANSWERED_WITHIN = 5.0  # a call answered *running* answers after the page's 150 ms; this bound is only the failure's
+READS = ("queue", "inbox", "list", "repos")  # what another page reads while the press runs
+
+
+# each case makes its home and answers the press's parameters, the call's own (`op`, `wait`) left to the test
+Case = Callable[[Any, Path, Any, Any, LocalClient], Awaitable[dict[str, Any]]]
+
+
+async def _board_home(agent, tmp_path: Path, monkeypatch, forge) -> tuple[Path, str]:
+    repo = test_board.make_repo(tmp_path, forge)
+    test_board._gated(repo)
+    await test_board._registered(agent, repo, tmp_path, monkeypatch)
+    key = next(
+        it["key"]
+        for b in agent._repos[str(repo)]["boards"]["boards"]
+        for it in b["items"]
+        if it.get("kind") == "decide"
+    )
+    return repo, key
+
+
+async def _board_edit(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    repo, key = await _board_home(agent, tmp_path, monkeypatch, forge)
+    return {"board": str(repo / board.BOARD), "text": test_board.GATED, "action": "decide", "answer": "Go",
+            "answers": ["Go", "Not yet"], "key": key}  # fmt: skip
+
+
+async def _board_reply(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    repo, key = await _board_home(agent, tmp_path, monkeypatch, forge)
+    return {"board": str(repo / board.BOARD), "text": test_board.GATED, "reply": "rebase it first", "key": key}
+
+
+async def _ledger_decide(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    repo, _ = await _board_home(agent, tmp_path, monkeypatch, forge)
+    return {"repo": str(repo), "id": "TD-190", "words": "blue"}
+
+
+async def _ledger_lift_reply(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    repo = test_ledger_lift_press.make_repo(tmp_path, forge)
+    root = await test_ledger_lift_press._home(agent, repo, monkeypatch, [test_ledger_lift_press._entry(190)])
+    w = await _worker(me, repo)
+    async with LocalClient(caller=w) as c:
+        q = await _stopped(me, c, w)
+    return {"repo": root, "id": "TD-190", "msg": q}
+
+
+CASES: dict[str, Case] = {
+    "board_edit": _board_edit,
+    "board_reply": _board_reply,
+    "ledger_decide": _ledger_decide,
+    "ledger_lift_reply": _ledger_lift_reply,
+}
+
+
+@pytest.mark.unit
+def test_every_operation_kind_has_a_case():
+    """A kind the home runs as an operation (`PRESS_RPCS`) and no case here holds is a press nothing keeps quick."""
+    assert set(CASES) == set(agent_ops.PRESS_RPCS), (
+        "each kind in agent_ops.PRESS_RPCS needs a case in CASES, held at the slow home (design §4.5 *How it is known*)"
+    )
+
+
+@pytest.mark.parametrize("kind", sorted(CASES))
+async def test_a_press_answers_before_its_write_and_the_home_reads_meanwhile(agent, tmp_path, monkeypatch, forge, kind):
+    heard: list[dict[str, Any]] = []
+    real = agent._broadcast
+
+    async def tap(ev: dict[str, Any]) -> None:
+        if ev.get("event") == "op":
+            heard.append(ev["op"])
+        await real(ev)
+
+    async with LocalClient() as me:
+        params = await CASES[kind](agent, tmp_path, monkeypatch, forge, me)
+        agent._broadcast = tap
+        home = SlowHome(monkeypatch)
+        oid = f"op-slow-{kind}"
+        call = asyncio.ensure_future(me.call(kind, **params, op=oid, wait=0.15))
+        try:
+            try:
+                got = await asyncio.wait_for(asyncio.shield(call), ANSWERED_WITHIN)
+            except TimeoutError:
+                pytest.fail(f"{kind}: the call awaited its work — a page's press must answer *running* (§4.4)")
+            assert got == {"op": oid, "state": "running", "started": agent.started_at}, got
+            await home.reached()
+            assert not home.release.is_set()
+            # another page reads while the write is held, each read answering, none waiting on the press
+            async with LocalClient() as other:
+                for read in READS:
+                    await asyncio.wait_for(other.call(read), ANSWERED_WITHIN)
+                (op,) = (await other.call("ops", ids=[oid]))["ops"]
+            assert op["state"] == "running" and op["kind"] == kind and op["actor"] == "person"
+        finally:
+            home.open()
+        for _ in range(3000):
+            if any(o["id"] == oid and o["state"] != "running" for o in heard):
+                break
+            await asyncio.sleep(0.01)
+        end = [o for o in heard if o["id"] == oid][-1]
+        assert end["state"] == "done", end

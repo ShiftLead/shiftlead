@@ -328,3 +328,17 @@ def test_the_inboxs_own_ledger_row_keeps_its_open_and_answered_dots(tmp_path, mo
     (ans,) = _rows(_repos(tmp_path, "r"), [_ask()])
     plain = _render(ans)
     assert "qabar" not in plain and ">Open</a>" in plain.split('class="more qdots"')[1]
+
+
+def test_a_ledger_row_names_its_operations_target(tmp_path):
+    """TD-3199: a ledger row's `data-msg` (`ledger:<repo>:TD-n`) is not its operation's target (`ledger:<repo>#TD-n`),
+    so the row carries that target as `data-target`, as `ops.ledger_target` names it, for `AO.opEndsLines` to end its
+    failed line at the item's next operation on any page."""
+    from shiftlead.ui import ops
+
+    (row,) = _rows(_repos(tmp_path, "r"), [_ask(answer_given="Yes")])
+    html = _render(row, mode="card", home="queue")
+    target = ops.ledger_target(row)[1]
+    assert target.startswith("ledger:r#TD-")
+    head = re.search(r'<div class="mailrow ledgerrow"[^>]*>', html).group(0)
+    assert f'data-msg="{row["row_id"]}"' in head and f'data-target="{target}"' in head

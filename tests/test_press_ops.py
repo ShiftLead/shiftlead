@@ -1,51 +1,24 @@
 """A press is an operation (design §4.4 *A press is an operation*, §4.5 *Responsiveness* rule 2; TD-3193).
 
-On a test's host agent, with the board's write (`board.write_back`) held at a gate the test opens — never a sleep —
+On the slow home (`tests/slow_home.py`, TD-3199), the board's write held at a gate the test opens — never a sleep —
 a page's press (a call naming a wait) is answered *running* and its work goes on; `ao`'s (no wait) is answered at the
 end; each move is an `op` event; a failed press of a page's leaves its line, which the UI's rows lay over the row."""
 
 from __future__ import annotations
 
 import asyncio
-import threading
 import time
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from slow_home import SlowHome as Gate
 from test_board import GATED, _gated, _registered, repo  # noqa: F401 — `repo` is the fixture
 
-from sessionorc import agent_inbox, agent_ops, board, client
+from sessionorc import agent_ops, board, client
 from sessionorc import queue as queue_mod
 from sessionorc.client import AgentError, LocalClient
 from shiftlead.ui import ops as opsmod
-
-
-class Gate:
-    """`board.write_back` held until `open()`: the slow home a test drives (TD-3199 takes it over)."""
-
-    def __init__(self, monkeypatch, fail: Exception | None = None) -> None:
-        self.started, self.release, self.fail = threading.Event(), threading.Event(), fail
-        real = agent_inbox.board_mod.write_back
-
-        def held(*a: Any, **kw: Any) -> Any:
-            self.started.set()
-            assert self.release.wait(30), "the test never opened the gate"
-            if self.fail is not None:
-                raise self.fail
-            return real(*a, **kw)
-
-        monkeypatch.setattr(agent_inbox.board_mod, "write_back", held)
-
-    async def reached(self) -> None:
-        for _ in range(3000):
-            if self.started.is_set():
-                return
-            await asyncio.sleep(0.01)
-        raise AssertionError("the write never reached the gate")
-
-    def open(self) -> None:
-        self.release.set()
 
 
 async def _decide_item(agent, repo) -> dict:  # noqa: F811
@@ -220,6 +193,37 @@ async def test_a_failed_pages_press_leaves_its_line_until_the_next_press(agent, 
         assert (await me.call("ops", failed=True))["ops"] == []
 
 
+async def test_a_pages_press_failed_within_its_wait_names_its_operation(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """A write that fails inside the page's wait is answered as the call's refusal, but its operation opened: the
+    refusal names it (`op` in its data, `X-AO-Op` on the page's route), so the page's line ends at the target's next
+    operation as the home's does (§4.4, TD-3199). A refusal from memory opened none and names none."""
+    from fastapi import HTTPException
+
+    from shiftlead.ui.app import agent_call
+
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    key = (await _decide_item(agent, repo))["key"]
+    gate = Gate(monkeypatch, fail=board.Refused("the line moved on origin"))
+    gate.open()  # the write fails as soon as it is reached: well inside a 5 s wait
+    async with LocalClient() as me:
+        with pytest.raises(AgentError, match="the line moved on origin") as got:
+            await me.call("board_edit", **_press(repo, key, op="op-within", wait=5))
+        assert got.value.data.get("op") == "op-within"
+        (op,) = (await me.call("ops", failed=True))["ops"]
+        assert op["id"] == "op-within" and op["sent"] is False
+        with pytest.raises(AgentError, match="word for word") as mem:
+            await me.call("board_edit", **_press(repo, key, answer="Maybe", op="op-mem", wait=5))
+        assert "op" not in mem.value.data
+    # the page's route: the same refusal, its operation in a header, a 400 as a refusal that wrote nothing
+    with pytest.raises(HTTPException) as http:
+        await agent_call("board_edit", **_press(repo, key, op="op-within-2", wait=5))
+    assert http.value.status_code == 400 and http.value.headers == {"X-AO-Op": "op-within-2"}
+    with pytest.raises(HTTPException) as http:
+        await agent_call("board_edit", **_press(repo, key, answer="Maybe", op="op-mem-2", wait=5))
+    assert not http.value.headers
+
+
 async def test_an_operation_with_no_call_around_it_ends_with_its_mark(agent, repo, tmp_path, monkeypatch):  # noqa: F811
     """A mark taken in-process (no press's call: an orphaned question's answer) is an operation of the home's own
     making: it opens and ends with its write, and a failure keeps no line."""
@@ -326,9 +330,7 @@ async def test_a_pages_not_clear_is_witnessed_only_once_its_operation_ends_done(
         gate.open()
         assert (await ended("op-nc-1"))["state"] == "failed"
         assert seen == [], "a failed act sends nothing"
-        gate.fail = None  # the same gate, held again, the write going through this time
-        gate.started.clear()
-        gate.release.clear()
+        gate.hold_again()  # the same gate, held again, the write going through this time
         got = await me.call("board_edit", **_press(repo, key, op="op-nc-2", wait=0.15, witness=wit))
         assert got["state"] == "running" and seen == []
         gate.open()
