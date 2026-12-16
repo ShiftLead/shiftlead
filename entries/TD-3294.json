@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3294",
+ "holder": null,
  "branch": "design-td-3294",
  "pr": 6138,
  "entered_at": "2026-12-16T07:40:39Z",
@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -409,6 +414,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T07:40:39Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at b7e8d85fa (docs only; cadence/precheck green) against the UI code. The claims bear out: the six joined-title sites are all of them, app.js makes window.AO afresh, help_mark.html's data-help is a group, the menu macros and the arrow and reopen roads are as described, and the card page compares units by outerHTML. Six findings, none blocking. 1. TD-3299: placeMenu (app.js:1109-1114) leaves style.top and style.left on .menu after it closes, so AO.asDrawn must drop those too, or the card page (app.js:6644, 6648) still swaps an unchanged unit. 2. TD-3298: the team page's head re-read compares innerHTML (app.js:12224), and team_press.html's Start and Wind down carry help titles, so a hover's title makes an unchanged head read as changed; use AO.asDrawn there too. 3. TD-3298: the listener should resolve closest('[data-tip]') from the event target, since #fwho, #softkeys, #fibar, the plus card and Spend's seg groups carry the title on a container. 4. The PR body says the no-pick load (1,028,968 bytes) is over 1 MB; the bound is 1,048,576, so only the load with the switch was over. 5. 4.5-ui.md's added sentence in Only what is shown keeps a dated measurement in the design ('43 cards on 2026-12-15'), which belongs in docs/history/TD-3294.md, where it already is; the PR body says the dated sizes left the text. 6. docs/history/TD-3294.md has only a '## \u00a74.5' heading, though the PR also changes \u00a74.5a (The help text; Queue card: \u22ef), so scripts/history.py 4.5a will not find these facts.",
+   "by": "ao-shiftlead-fact-check-td-3294",
+   "to": "merge",
+   "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3294",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T07:40:58Z",
+    "ended": "2026-12-16T07:42:01Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 678879,
+      "cache_write": 128976,
+      "input": 16,
+      "output": 3297,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6847
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T07:42:01Z"
   }
  ],
  "intent": null,
@@ -456,5 +502,10 @@
   "ao-shiftlead-fact-check-td-3294": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
