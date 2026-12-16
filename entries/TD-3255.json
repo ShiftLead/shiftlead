@@ -2,17 +2,18 @@
  "id": "TD-3255",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3255",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3255-op-end-counts",
  "pr": 6250,
- "entered_at": "2026-12-16T23:52:12Z",
+ "entered_at": "2026-12-16T23:54:42Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3eb73c64c7bf3a80a6bcbc2106b64991571d27ff",
+   "head": "ba82326d0f0b579de465852f9906f91f4b6bcd56",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T23:52:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read ba82326d0: the end carries the moved counts, the page merges them into rows_at, pressed is gone, design and history match. One non-blocking finding: a FAILED press's error line is not covered by the counts. The mark's clearing bumps the repo's n (agent_inbox._applying_mark finally) before _op_end marks the operation failed, so a rows build between the two is at the end's n with no op_err laid; an orphaned answer that fails (root '', nothing moved) ends with empty counts and waits on nothing. The pressing tab keeps its own pressErrs line, but a load that opsResume finds running or ended while away can re-read without the home's line until the next rows push. It puts itself right on the op event's urgent build; pressed used to cover it. No test covers a failed end's re-read drawing its line.",
+   "by": "ao-shiftlead-review-td-3255",
+   "to": "protected-read",
+   "head": "ba82326d0f0b579de465852f9906f91f4b6bcd56",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3255",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T23:53:00Z",
+    "ended": "2026-12-16T23:54:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 292954,
+      "cache_write": 72802,
+      "input": 10,
+      "output": 3899,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3888
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 20,
+      "output": 7575,
+      "cache_read": 795993,
+      "cache_write": 94645,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6136
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T23:54:42Z"
   }
  ],
  "intent": null,
