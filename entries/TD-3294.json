@@ -2,22 +2,29 @@
  "id": "TD-3294",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3294",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3294",
  "pr": 6138,
- "entered_at": "2026-12-16T06:48:05Z",
+ "entered_at": "2026-12-16T06:51:10Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3144b01251412893adfb8384df84fadc97f323a0",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T06:48:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ship, read at 3144b01. The design bounds the Queue as TD-3294 asks, and the three builds cover the Done when. Four findings, none blocking; 1-3 are for the builds to take. 1. `data-help` is already taken. help_mark.html:12 draws every help mark as `data-help=\"{{ group }}\"` (groups such as `focus`, `team`). The design and TD-3298 give `data-help=\"<key>\"` to help titles. As written, the document listener would look a group name up as a key on each mark, and TD-3298's test that every `data-help` in the templates is a key of the table fails on that template. TD-3298 should take another attribute name or rename the mark's. 2. Titles that compose a help sentence with live text have no rule. Examples: Message\u2026 (\"for <line>\" plus the sentence, card.html:145 and :167, focus.html:142), Forget all (the sentence plus \"; not <names>, which carry work that exists only on this machine\", group_head.html:94) and \u00bb put away (the sentence plus \" (s)\", focus.html:339). The design covers only a title that is the sentence, or one that is not a help sentence. TD-3298's Done when (\"no page's HTML carries a help paragraph's first sentence in a title\") cannot hold for these as worded, and converting them to a bare key would drop Forget all's warning. TD-3298 needs to say how these are drawn. 3. TD-3299's Fix fills a menu \"by the press and by Enter (AO.qDots)\", and its browser test covers only those two. AO.qDots does not handle Enter; it handles ArrowDown/ArrowUp on a closed mark, and only when items already exist (app.js:1156, `items.length`). Built as worded, the arrows would no longer open an unfilled \u22ef, against the design's \"the arrows behave as they did\", with the tests green. AO.reopenMenus (app.js:2958-2966) also opens a fresh copy after a whole redraw and refocuses an item by index before any fill. Both paths need the fill and a test. 4. \u00a74.5 *Each fixed text once a page* says the live Queue sent 1,024,942 bytes with no pick and 1,068,705 with the switch, \"over rule 4's 1 MB\". Only the switch load was over: 1 MB here is 1,048,576 (tests/test_ui_page_bytes.py DECODED), and TD-3294's Why says the bare load was 23 KB under. The PR body makes the same claim for 1,028,968. The sentence is also a dated, past-tense measurement in the design, which this repo puts in docs/history/TD-3294.md (where it already is).",
+   "by": "ao-shiftlead-first-read-td-3294",
+   "to": "second-read",
+   "head": "3144b01251412893adfb8384df84fadc97f323a0",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3294",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T06:48:48Z",
+    "ended": "2026-12-16T06:51:10Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1709201,
+      "cache_write": 137352,
+      "input": 32,
+      "output": 10181,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9931
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T06:51:10Z"
   }
  ],
  "intent": null,
