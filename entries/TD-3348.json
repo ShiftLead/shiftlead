@@ -2,22 +2,29 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-16T23:43:40Z",
+ "entered_at": "2026-12-16T23:45:22Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "9a810da2134ccc90e951299431a6c87eb38def19",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T23:43:40Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6261 at 9a810da2. The three causes check out against app.js at 1596b47 (empty `applied`, the bar's measure and root write, rows/counts reading twice plus the `busy` drop). One blocking finding, two smaller. 1. BLOCKING: TD-3364 Fix 1 specifies a compare that leaves a changed card stale. It says a key `applied` does not hold is compared with the PREVIOUS READING's copy and, if equal, recorded and left as drawn. But a previous reading is often never drawn on a node: patch() skips a held card (`holds(el)`), a non-`quiet` unit, header part or line, and a card whose group differs. Case: the pointer rests on card A (drawn from the served copy W); re-read N brings A as X and A waits; re-read N+1 brings X again, still held; the pointer leaves and A is patched from N+1, compared with N (X): equal, so X is recorded as applied and W stays on the screen until A changes again. Today's empty-map compare swaps it. The same applies after the unit-by-unit path's `applied.delete(\"card:\"...)`, whose point is \"a later whole patch is never skipped\". The design text is right (\"the copy its drawn node was last drawn from\"; the served copy only for a node not swapped since the load). Make the build entry say that (e.g. seed `applied` or a per-node record from the served page at boot, and from each drawWhole/restIn draw, and move it only on a swap), and add to its Done when a test where a held card changes, a second re-read with the same answer lands, and the release draws the change. 2. The bar's cause is overstated. `AO.qbarFloat` reads `offsetHeight` and sets `--qbarh` only when the bar floats (app.js:1042 `if (on) put()`, `on` = the bar has a part to count). The PR body says it was set \"on the root every time\", the synopsis says \"written onto the whole page every time\", and the history line and TD-3364's Why state it unconditionally. \u00a74.5 also names it as \"the trace's second task\", but this PR took no trace (its source is a code read, and TD-3364 still has to confirm with one), and an unchanged re-read, the Done-when case, does not float the bar. State the condition and do not attribute the traced task to it until the build's trace shows it. 3. Minor: the *What the browser adds is not a change* bullet (Page loads) now says in the present tense that the Queue's patch compares a node not patched since the load with the served page's copy, with no *designed, not built* mark; the code does not do that until TD-3364.",
+   "by": "ao-shiftlead-first-read-td-3348",
+   "to": "design",
+   "head": "9a810da2134ccc90e951299431a6c87eb38def19",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T23:43:54Z",
+    "ended": "2026-12-16T23:45:22Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 361298,
+      "cache_write": 69233,
+      "input": 12,
+      "output": 1207,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3613
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T23:45:22Z"
   }
  ],
  "intent": null,
