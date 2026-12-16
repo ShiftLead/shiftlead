@@ -393,6 +393,50 @@ async def test_add_uses_a_home_makes_an_empty_folder_one_and_opens_its_shell(age
         assert on_disk["claude-code:signed"] == {"folder": str(home)}
 
 
+@pytest.mark.integration
+async def test_a_key_only_default_home_s_found_row_is_one_add_takes(agent, tmp_path, monkeypatch):
+    """A default `~/.claude` signed in by an `ANTHROPIC_API_KEY` in its `settings.json` alone, its sign-in record
+    `~/.claude.json` outside the folder, draws a found row, and **Add** on it takes the folder (design §4.2b
+    `is_home`, TD-3000); with no record a launch has read, it draws none, and a repo's `.claude/` of settings alone is
+    still no home."""
+    from conftest import park_ticks
+
+    from sessionorc import adapters, paths, tools
+    from sessionorc.client import AgentError, LocalClient
+
+    await park_ticks(agent)
+    logins.save(_data(), "fixture", paths.home())
+    user = tmp_path / "user"
+    monkeypatch.setenv("HOME", str(user))
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR")  # the default home is `~/.claude`
+    ad = adapters.get("claude-code")
+    monkeypatch.setattr(ad, "find", lambda: "/bin/claude")
+    default = user / ".claude"
+    default.mkdir(parents=True)
+    (default / "settings.json").write_text('{"env": {"ANTHROPIC_API_KEY": "sk-test"}}')
+    (default / "projects").mkdir()  # not empty: a home or nothing
+
+    def found() -> list[str]:
+        [card] = [t for t in tools.read(b"s" * 32, home=paths.home())["tools"] if t["adapter"] == "claude-code"]
+        return [f["folder"] for f in card["found"]]
+
+    assert ad.credentials_ok(default) is True and found() == []  # no record a launch reads: no row Add refuses
+    (user / ".claude.json").write_text('{"numStartups": 1}')  # what a launch on `~/.claude` writes, no account
+    assert found() == [str(default)]
+    repo = tmp_path / "repo" / ".claude"
+    repo.mkdir(parents=True)
+    (repo / "settings.json").write_text('{"env": {"ANTHROPIC_API_KEY": "sk-test"}}')
+    assert ad.credentials_ok(repo) is True and ad.is_home(repo) is False  # settings alone are never a home
+    async with LocalClient() as c:
+        with pytest.raises(AgentError, match="neither a claude-code home nor an empty folder"):
+            await c.call("login_add", tool="claude-code", path=str(repo), name="repo")
+        got = await c.call("login_add", tool="claude-code", path=found()[0], name="key")
+        assert got["change"] == "claude-code:key added" and "shell" not in got  # a home: used, no shell
+    assert found() == []  # a login now: the row is gone
+    on_disk = yaml.safe_load(logins.path(paths.home()).read_text())["logins"]
+    assert on_disk["claude-code:key"] == {"folder": str(default)}
+
+
 async def test_forget_and_naming_an_account_read_what_runs_and_what_is_retired(agent, tmp_path):
     from conftest import park_ticks
 

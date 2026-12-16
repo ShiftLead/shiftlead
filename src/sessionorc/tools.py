@@ -123,8 +123,9 @@ def _card(name: str, ad: object, env: Mapping[str, str], salt: bytes, folders: l
         if home is not None and not any(adapters.same_home(home, f) for f in folders)
         else (False, None)
     )
-    if home is not None and signed:
-        # the tool's default home, signed in and not yet a login; an `own_home` adapter's may never be one (§4.2a)
+    if home is not None and signed and _ask(ad, "is_home", True, home) is not False:
+        # the tool's default home, signed in, a home **Add** takes (TD-3000) and not yet a login; an `own_home`
+        # adapter's may never be one (§4.2a)
         card["found"].append(
             {
                 "folder": str(home),
