@@ -389,3 +389,56 @@ def test_the_kill_guard_reads_a_childs_captured_shell_call():
     assert refused_command(child) is None
     ti = {**child["toolInput"], "command": "pkill -f grok"}
     assert refused_command({**child, "toolInput": ti, "tool_input": ti}) is not None
+
+
+# --- a failed turn's fields, logged outside a capture run (§4.3 *No `limited` yet*, TD-2965) ---
+
+STOP_FAILURE = CAPTURED.parent / "hooks-stop-failure.jsonl"
+
+
+def _stop_failure() -> dict:
+    lines = STOP_FAILURE.read_text(encoding="utf-8").splitlines()
+    return next(p for p in map(json.loads, filter(str.strip, lines)) if p["hook_event_name"] == "StopFailure")
+
+
+def test_a_captured_stop_failure_is_logged_with_its_error_turn_and_details(hooked, monkeypatch):
+    from sessionorc import paths
+    from sessionorc.adapters import CAPTURE_ENV
+
+    monkeypatch.delenv(CAPTURE_ENV, raising=False)
+    run, sent = hooked
+    payload = _stop_failure()
+    run(payload)
+    assert sent[-1]["state"] == "idle" and "error" not in sent[-1]  # the state is still `idle`, the fields unsent
+    text = paths.hook_errors_file().read_text()
+    assert "session=ao-x-k event=StopFailure\n" in text
+    assert f"error=invalid_request turn={payload['promptId']}\n" in text
+    assert "API error (status 400 Bad Request): stub upstream failure" in text
+
+
+def test_a_stop_failure_under_capture_is_captured_not_logged(hooked, monkeypatch, tmp_path):
+    from sessionorc import paths
+    from sessionorc.adapters import CAPTURE_ENV
+
+    where = tmp_path / "capture"
+    where.mkdir()
+    monkeypatch.setenv(CAPTURE_ENV, str(where))
+    run, _ = hooked
+    run(_stop_failure())
+    assert "errorDetails" in (where / "hooks.jsonl").read_text()
+    assert not paths.hook_errors_file().exists()
+
+
+def test_only_a_stop_failure_is_logged_and_its_details_are_cut(hooked, monkeypatch):
+    from sessionorc import paths
+    from sessionorc.adapters import CAPTURE_ENV
+    from shiftlead.adapters.grok.hook import DETAIL_CAP, failure_entry
+
+    monkeypatch.delenv(CAPTURE_ENV, raising=False)
+    run, _ = hooked
+    for p in _payloads():
+        if p["hook_event_name"] != "StopFailure":
+            run(p)
+    assert not paths.hook_errors_file().exists()
+    entry = failure_entry({"hook_event_name": "StopFailure", "error_details": "x" * (DETAIL_CAP + 50)})
+    assert entry == "error=?\n" + "x" * DETAIL_CAP
