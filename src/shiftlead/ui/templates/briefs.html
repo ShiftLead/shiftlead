@@ -32,7 +32,7 @@
 {% set rail_on = "Briefs" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage briefspage" id="briefspage">
   {% from "settings_head.html" import page_head %}{{ page_head("Briefs", "What a stage's session is told, by kind.") }}
-  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — your briefs cannot be read until it is back <span class="grow"></span><a class="btn sm ghost" href="/briefs">Retry</a></div>
+  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown"><span>⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — your briefs cannot be read until it is back</span> <span class="grow"></span><a class="btn sm ghost" href="/briefs">Retry</a></div>
   {% if why %}<div class="note warn">{{ why }}</div>{% endif %}
   <div class="note warn" id="briefssaid" role="alert" hidden></div>
 

@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,6 +33,31 @@ def test_a_server_drawn_page_draws_the_dot_down_with_its_banner(tmp_path, monkey
             page = c.get(path).text
             assert '<div class="warn" id="agentdown">' in page, path  # the banner, drawn
             assert _dot(page) == '<span id="hostdot" class="down">', path
+
+
+BANNER = re.compile(
+    r'<div class="warn[^"]*"[^>]*(?:id="(?:agentdown|nodebanner|restartnote)"|data-host=)[^>]*>(.*?)</div>'
+)
+
+
+def test_each_down_banners_sentence_is_one_child_of_its_box():
+    """TD-3334: a `.warn` lays its children side by side, so each page's host-agent-down banner, and the Org page's
+    host banners, hold their sentence in one element, leaving only the spacer and the button beside it; else the
+    host's name stands alone and the rest wraps in a column of its own."""
+    tpl = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui" / "templates"
+    banners = 0
+    for f in sorted(tpl.glob("*.html")):
+        for m in BANNER.finditer(f.read_text()):
+            body = m.group(1)
+            assert body.startswith("<span>⚠ <b>"), (f.name, body)
+            rest = body.split("</b>", 1)[1]
+            assert re.fullmatch(
+                r'.*?</span>( <span class="grow"></span><(a|button) [^>]*>Retry</(a|button)>)?', rest, re.S
+            ), (f.name, body)
+            banners += 1
+    assert banners == 11, banners  # eight pages' #agentdown, and the Org page's host rows, node banner and restart note
+    js = (tpl.parent / "static" / "app.js").read_text()
+    assert '`<div class="warn" data-host="${e(r.host)}"><span>⚠ <b>${e(r.host)}</b>${e(r.rest)}</span></div>`' in js
 
 
 SPEND_NOTES = {

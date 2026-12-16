@@ -141,7 +141,7 @@ def test_the_sessions_page_draws_the_rows_with_no_retry(home, monkeypatch, at_no
         page = c.get("/").text
     box = re.search(r'<div id="hostdown">(.*?)</div>\s*\n', page, re.S)
     assert box, "no #hostdown on the Sessions page"
-    rows = re.findall(r'<div class="warn" data-host="([^"]+)">⚠ <b>[^<]+</b>(.*?)</div>', box.group(1))
+    rows = re.findall(r'<div class="warn" data-host="([^"]+)"><span>⚠ <b>[^<]+</b>(.*?)</span></div>', box.group(1))
     assert [(h, r.replace("&#39;", "'")) for h, r in rows] == expected()
     assert "Retry" not in box.group(1) and "kmaster" not in box.group(1)
     # the cards carry what the page redraws the rows from; the ended record is not counted live
@@ -203,8 +203,10 @@ def test_the_pages_redraw_matches_the_servers_rows(home):
     assert out.returncode == 0, out.stderr
     got = json.loads(out.stdout)
     assert got["rows"] == common.host_down_rows(views, NOW)
-    assert '<div class="warn" data-host="vps">⚠ <b>vps</b> unreachable — not connected' in got["html"]
-    assert '<div class="warn" data-host="box">⚠ <b>box</b> unreachable since 11-29 20:05 — no frame' in got["html"]
+    assert '<div class="warn" data-host="vps"><span>⚠ <b>vps</b> unreachable — not connected' in got["html"]
+    assert (
+        '<div class="warn" data-host="box"><span>⚠ <b>box</b> unreachable since 11-29 20:05 — no frame' in got["html"]
+    )
     assert "Retry" not in got["html"]
 
 
@@ -272,8 +274,8 @@ def test_an_open_page_adds_and_drops_a_hosts_row_as_its_cards_change(tmp_path):
     hm = NOW.astimezone(LOCAL).strftime("%H:%M")
     assert got["laptop"]["hosts"] == ["laptop"]
     assert got["laptop"]["html"] == (
-        '<div class="warn" data-host="laptop">⚠ <b>laptop</b>'
-        f" unreachable since {hm} — no frame for 45 s · 1 session</div>"
+        '<div class="warn" data-host="laptop"><span>⚠ <b>laptop</b>'
+        f" unreachable since {hm} — no frame for 45 s · 1 session</span></div>"
     )
     assert got["laptop"]["hidden"] is False
     assert got["both"]["hosts"] == ["laptop", "vps"]
