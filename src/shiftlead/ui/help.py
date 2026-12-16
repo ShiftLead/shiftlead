@@ -229,9 +229,11 @@ HELP: tuple[Help, ...] = (
         "Prompts",
         "Focus side panel",
         (
-            "The prompts this conversation was sent, newest first, each with the first line of its reply. "
-            "Press one to scroll the terminal back to it, with the reply under it; typing returns to the live "
-            "screen. One no longer in the terminal's history opens in the Transcript instead."
+            "What this conversation was sent, and your saved prompts, in two tabs. Sent lists the prompts newest "
+            "first, each with the first line of its reply: press one to scroll the terminal back to it, and typing "
+            "returns to the live screen; one no longer in the terminal's history opens in the Transcript instead. "
+            "Saved lists your prompt files in ~/.shiftlead/prompts/: press one to put it in the composer, unsent, "
+            "or ✎ to edit it in your editor."
         ),
     ),
     Help(

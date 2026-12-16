@@ -1200,6 +1200,20 @@
   // file form alone, and `wait` the seconds between, one where unset. One toast for the pair; nothing
   // is remembered between presses.
   AO.FOLDER_WAIT = 1000;
+  // Whether a link followed now would still be followed (§4.5 *The page edits no prompt*, TD-3249): the press's
+  // activation lasts a few seconds, and a launch after it is one the browser will not make. Where the browser cannot
+  // say, it is followed.
+  AO.mayFollow = function () {
+    const u = globalThis.navigator && navigator.userActivation;
+    return !u || !!u.isActive;
+  };
+  // …the toast in its place: *untitled.md made* with **Open**, the same link, an editor link the click handler opens
+  AO.madeToast = function (file, fl) {
+    const t = AO.toast(`${file} made`, true, fl && fl.url ? fl.url : null);
+    const a = t && t.querySelector ? t.querySelector("a") : null;
+    if (a) { a.className = "editor"; a.textContent = " Open"; a.dataset.label = fl.label || ""; }
+    return t;
+  };
   AO.openFile = function (editor, fileUrl, open) {
     const o = open || AO.openEditor, label = (editor && editor.label) || "the editor";
     if (!(editor && editor.url) || editor.first === false) { o(fileUrl, label); return; }
@@ -9881,6 +9895,60 @@
     const age = AO.fmtShortAge(list[0].at);
     return age ? `${list.length} · last ${age} ago` : String(list.length);
   };
+  // The card's two tabs (§4.5 *The Prompts card*, *Two tabs*; TD-3247, built by TD-3249): the one shown — the one this
+  // browser chose last where it is drawn, else Sent where it is drawn, else Saved; null where neither is (no card).
+  AO.promptTab = function (chosen, sentOn, savedOn) {
+    if (chosen === "saved" && savedOn) return "saved";
+    if (chosen === "sent" && sentOn) return "sent";
+    return sentOn ? "sent" : savedOn ? "saved" : null;
+  };
+  // The filter (§4.5 *The Prompts card*, *The filter*): a field over a tab of more than eight rows; the rows whose
+  // text holds what is typed stay, case ignored, in their order. True per row kept. Pure, for a test.
+  AO.PROMPT_FILTER_PAST = 8;
+  AO.filterKeep = function (texts, q) {
+    const w = String(q || "").toLowerCase();
+    return texts.map((t) => !w || String(t || "").toLowerCase().includes(w));
+  };
+  // …what each row's text is: a Sent row's prompt; a Saved row's title and body, or a row that does not read its
+  // file name and why
+  AO.sentFilterTexts = (prompts) => (prompts || []).map((p) => String(p.text || ""));
+  AO.savedFilterTexts = (rows) => (rows || []).map((r) => (r.error ? `${r.file}\n${r.error}` : `${r.title}\n${r.body}`));
+  // A Saved row (§4.5 *Saved prompts*, *A row*): the title, *pinned* where it is, under it in grey the body's first
+  // line that is not blank, cut with *…* by the column; its hover the body's opening, or `why` while the composer's box
+  // is disabled (then a press does nothing); ✎ at its right where the editor has a file form. A row that does not
+  // read is its file name and why, no press, its ✎ kept. `picked` is the row last picked (its file). Past 200 files
+  // the foot of the list says how many more were not read. Pure, for a test.
+  AO.savedHtml = function (rows, more, picked, why) {
+    const edit = (r) => (r.file_link && r.file_link.url
+      ? `<a class="editor sedit" href="${esc(r.file_link.url)}" data-label="${esc(r.file_link.label || "")}"${r.file_link.folder ? ` data-folder="${esc(r.file_link.folder)}" data-wait="${esc(r.file_link.wait ?? "")}"` : ""} title="edit ${esc(r.file)} in ${esc(r.file_link.label || "your editor")}" aria-label="edit ${esc(r.file)}">✎</a>`
+      : "");
+    const list = (rows || []).map((r, i) => {
+      if (r.error) {
+        return `<div class="prow srow bad" data-i="${i}"><div class="prbtn sbad"><span class="prline"><span class="prtext mono">${esc(r.file)}</span></span>`
+          + `<span class="prreply">${esc(r.error)}</span></div>${edit(r)}</div>`;
+      }
+      const mark = picked && picked === r.file ? " picked" : "";
+      return `<div class="prow srow${mark}" data-i="${i}"><button class="prbtn" type="button" data-i="${i}" title="${esc(why || r.opening || "")}"${why ? ' aria-disabled="true"' : ""}>`
+        + `<span class="prline"><span class="prtext">${esc(r.title)}</span>${r.pinned ? `<span class="meta spinned">pinned</span>` : ""}</span>`
+        + `<span class="prreply">${esc(r.first || "")}</span></button>${edit(r)}</div>`;
+    }).join("");
+    const tail = more ? `<div class="meta smore">and ${more} more in the folder, not read</div>` : "";
+    return list ? list + tail : `<div class="note snone">no saved prompts</div>${tail}`;
+  };
+  // …the tab's foot (§4.5 *The page edits no prompt*): **+ New** and **Open folder** where the editor has a file form,
+  // else the folder's path. Pure, for a test.
+  AO.savedFoot = function (o) {
+    if (!o || !o.file_form) return o && o.folder ? `<span class="meta mono sfolder" title="your saved prompts' folder">${esc(o.folder)}</span>` : "";
+    const fl = o.folder_link && o.folder_link.url
+      ? `<a class="btn sm editor" href="${esc(o.folder_link.url)}" data-label="${esc(o.folder_link.label || "")}" id="savedfolder" title="open ${esc(o.folder)} in ${esc(o.folder_link.label || "your editor")}">Open folder</a>` : "";
+    return `<button type="button" class="btn sm" id="savednew" title="make untitled.md in ${esc(o.folder)} and open it in your editor">+ New</button>${fl}`;
+  };
+  // A pinned chip as the template's `pin_chip` draws it (TD-3248): drawn again from the Saved tab's read (TD-3249)
+  AO.pinChipHtml = function (p, cls, idx, hide) {
+    const t = String(p.title || ""), label = t.length <= 24 ? t : t.slice(0, 23) + "…";
+    return `<button type="button"${hide ? " hidden" : ""}${idx !== undefined && idx !== null ? ` data-i="${idx}"` : ""} class="${esc(cls)} pinchip"`
+      + ` data-text="${esc(p.body || "")}" data-file="${esc(p.file || "")}" title="${esc(t)}&#10;${esc(p.opening || "")}">${esc(label)}</button>`;
+  };
   // ---- the phone's one screen (design §4.5 *Phone layout*, §4.5a *the strip*, *the sheet*, *the switcher*; TD-1299) ----
   // The narrow query kept with its latch, the visual viewport the screen is pinned to, the strip, and the sheets
   // over the terminal — one open at a time, the dim under it. A crossing relays the page out in place: the CSS
@@ -11068,12 +11136,13 @@
       else if (cbar && cbar.folded()) cbar.open();
     };
     const insertSaved = (body) => AO.insertSaved(compose, body, unfoldComposer);
-    $$(".pinchip").forEach((b) => AO.wireChip(b, {
+    const wirePins = (root) => $$(".pinchip", root).forEach((b) => AO.wireChip(b, {
       compose, post: (body) => act(id, "send", body), insert: insertSaved,
       sent: () => { if (phone.narrow()) closeComposer(); else term.focus(); },
       closed: () => banner($("#composehint").textContent || "nothing can be sent now"),
       fail: (err) => banner(`Send failed: ${err.message}`),
     }));
+    wirePins(document);
     const pinMore = $("#pinmore");
     if (pinMore) pinMore.addEventListener("click", (e) => { if (e.target.closest(".pinchip")) pinMore.open = false; });
     // the bar draws what fits of its four (§4.5a **the bar**, TD-3248): a chip wrapped off its one row is in +n ▾,
@@ -11097,6 +11166,20 @@
       new ResizeObserver(() => fitPins()).observe($("#composerbar"));
       fitPins();
     }
+    // the pinned chips drawn again from the Saved tab's read (§4.5a *Focus composer* **pinned prompts**: *the Saved
+    // tab's opening draws them again from its read*; TD-3249), on the open composer and on the bar, then wired and fit
+    const drawPins = (rows) => {
+      const pins = (rows || []).filter((r) => r.pinned && !r.error);
+      const chipsEl = $("#promptchips");
+      if (chipsEl) { chipsEl.innerHTML = pins.map((p) => AO.pinChipHtml(p, "btn sm chip")).join(""); chipsEl.classList.toggle("nopins", !pins.length); wirePins(chipsEl); }
+      if (pinRow && pinMore && pinBar) {
+        pinRow.innerHTML = pins.slice(0, 4).map((p, i) => AO.pinChipHtml(p, "btn sm chip", i)).join("");
+        $(".menu", pinMore).innerHTML = pins.map((p, i) => AO.pinChipHtml(p, "", i, i < 4)).join("");
+        pinMore.hidden = pins.length <= 4; $("summary", pinMore).textContent = `+${Math.max(0, pins.length - 4)} ▾`;
+        pinBar.classList.toggle("nopins", !pins.length); wirePins(pinBar);
+      }
+      fitPins();
+    };
     // design §4.5a *Focus composer* **Attach** / drop / paste (§4.4 *Attachment drop*, TD-002): each
     // file goes to the host agent through `/api/sessions/<id>/attach`, and the path it answers is
     // inserted at the composer's caret — Claude Code reads a path in a prompt — and nothing is sent
@@ -11113,17 +11196,98 @@
     });
 
     function banner(text) { const b = $("#fbanner"); b.textContent = text; b.classList.remove("hidden"); setTimeout(() => b.classList.add("hidden"), 7000); }
-    // the **Prompts** card (§4.5 *The Prompts card*, TD-977): drawn from the delta while the record holds
-    // a prompt; a press scrolls this window's terminal back to it, and a miss offers the Transcript
-    let promptsV = [], promptsGone = false;
+    // the **Prompts** card (§4.5 *The Prompts card*, TD-977; two tabs, TD-3249): **Sent** drawn from the delta while the
+    // record holds a prompt, a press scrolling this window's terminal back to it, a miss offering the Transcript;
+    // **Saved** drawn wherever the composer is, read from `/api/saved_prompts` at each opening of the tab — Saved
+    // pressed, or the card unfolded with Saved chosen — never on a delta, the read drawing the pinned chips again too
+    let promptsV = [], promptsGone = false, sentOn = false, savedOn = false, tabShown = null, savedRead = null, savedPicked = "";
+    let savedSeen = false;  // the Saved list shown at the last look: a read is made as it comes into view
     const promptsMissed = new Set();
+    const pcard = $("#promptscard"), TAB_KEY = "focus.tab.prompts";
+    const savedWhy = () => (compose.disabled ? ($("#composehint").textContent || "nothing can be put in the composer now") : "");
+    // the filter over a tab of more than eight rows: rows hidden, never dropped, so a redraw applies it again
+    function applyFilter(field, list, texts) {
+      if (!field || !list) return;
+      const on = texts.length > AO.PROMPT_FILTER_PAST;
+      if (!on && field.value) field.value = "";
+      field.hidden = !on;
+      const keep = AO.filterKeep(texts, on ? field.value : "");
+      $$(".prow", list).forEach((r, i) => { r.hidden = !keep[i]; });
+    }
+    function drawSent() {
+      $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone || paneGone);
+      applyFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));
+    }
+    function drawSaved() {
+      const list = $("#savedlist"); if (!list) return;
+      if (!savedRead) { list.innerHTML = `<span class="note">reading…</span>`; return; }
+      list.innerHTML = AO.savedHtml(savedRead.rows, savedRead.more, savedPicked, savedWhy());
+      $("#savedfoot").innerHTML = AO.savedFoot(savedRead);
+      applyFilter($("#pfsaved"), list, AO.savedFilterTexts(savedRead.rows));
+    }
+    async function readSaved() {
+      try {
+        const r = await fetch("/api/saved_prompts");
+        if (!r.ok) throw new Error(`${r.status}`);
+        savedRead = await r.json();
+      } catch (e) {
+        savedRead = savedRead || { rows: [], more: 0, folder: "", file_form: false };
+        banner(`Saved prompts could not be read: ${e.message}`);
+      }
+      $("#ptsavedn").textContent = String((savedRead.rows || []).length);
+      drawSaved(); drawPins(savedRead.rows);
+    }
+    // which tab is shown, the heading's tabs (a lone tab drawn as the heading alone), and the read when Saved comes into view
+    function drawTabs() {
+      if (!pcard) return;
+      tabShown = AO.promptTab(store.get(TAB_KEY, "sent"), sentOn, savedOn);
+      pcard.classList.toggle("hidden", !tabShown);
+      const lone = sentOn !== savedOn;
+      for (const [t, on] of [["sent", sentOn], ["saved", savedOn]]) {
+        const b = $(`#ptab${t}`);
+        b.hidden = !on; b.classList.toggle("on", tabShown === t); b.classList.toggle("lone", lone);
+        b.setAttribute("aria-selected", tabShown === t ? "true" : "false"); b.tabIndex = lone ? -1 : 0;
+        $(`#pp${t}`).hidden = tabShown !== t;
+      }
+      $("#promptscount").textContent = sentOn ? AO.promptsSummary(promptsV) : "";  // the Sent tab's, empty with none
+      const seen = !!(pcard.open && tabShown === "saved");
+      if (seen && !savedSeen) readSaved();
+      savedSeen = seen;
+    }
     function renderPrompts(v) {
-      const pc = $("#promptscard"); if (!pc) return;
+      if (!pcard) return;
       promptsV = Array.isArray(v.prompts) ? v.prompts : [];
-      pc.classList.toggle("hidden", !promptsV.length);
-      $("#promptscount").textContent = AO.promptsSummary(promptsV);
+      sentOn = !!promptsV.length;
+      // the Saved tab goes with the composer (§4.5 *The Prompts card*): a Take over draws it with no reload
+      savedOn = !v.unattended && !["exited", "closed", "scheduled"].includes(v.state);
+      $("#ptsentn").textContent = String(promptsV.length);
       promptsGone = paneGone || AO.paneIsGone(v);
-      $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone);
+      drawSent();
+      if (savedRead) drawSaved();  // the disabled box's reason on the rows' hover; no read
+      drawTabs();
+    }
+    if (pcard) {
+      pcard.addEventListener("toggle", drawTabs);
+      $("#ptabs").addEventListener("click", (e) => {
+        const b = e.target.closest("button.ptab"); if (!b || b.classList.contains("lone")) return;
+        store.set(TAB_KEY, b.dataset.tab);
+        if (!pcard.open) pcard.open = true;  // its toggle draws the tabs
+        drawTabs();
+      });
+      // the filter: typing narrows, Enter presses the first row left that can be pressed, Esc empties it
+      for (const [field, list, texts, draw] of [["#pfsent", "#promptlist", () => AO.sentFilterTexts(promptsV), drawSent],
+        ["#pfsaved", "#savedlist", () => AO.savedFilterTexts(savedRead ? savedRead.rows : []), drawSaved]]) {
+        const f = $(field);
+        f.addEventListener("input", () => applyFilter(f, $(list), texts()));
+        f.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); f.value = ""; draw(); }
+          else if (e.key === "Enter") {
+            e.preventDefault();
+            const b = $$(".prow", $(list)).filter((r) => !r.hidden).map((r) => $("button.prbtn", r)).find((x) => x && !x.disabled && x.getAttribute("aria-disabled") !== "true");
+            if (b) b.click();
+          }
+        });
+      }
     }
     const plist = $("#promptlist");
     if (plist) plist.addEventListener("click", async (e) => {
@@ -11133,7 +11297,35 @@
       const landed = ops ? await jumper.press(ops) : false;
       if (landed === null) return;
       if (landed) promptsMissed.delete(String(p.at || "")); else promptsMissed.add(String(p.at || ""));
-      $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone || paneGone);
+      drawSent();
+    });
+    // a Saved row's press puts the body in the composer, unsent, its first placeholder selected (`AO.insertSaved`),
+    // and marks it the last picked until the page reloads; nothing while the composer's box is disabled
+    const slist = $("#savedlist");
+    if (slist) slist.addEventListener("click", (e) => {
+      const b = e.target.closest("button.prbtn"); if (!b || !savedRead) return;
+      const r = savedRead.rows[+b.dataset.i]; if (!r || r.error) return;
+      if (!AO.insertSaved(compose, r.body, unfoldComposer)) return;
+      savedPicked = r.file;
+      $$(".srow", slist).forEach((x) => x.classList.toggle("picked", x.dataset.i === b.dataset.i));
+    });
+    // **+ New** (§4.5 *The page edits no prompt*): the UI writes untitled.md, then its link is followed; where the press's
+    // activation has lapsed by the answer the browser would not follow it, so a toast holds **Open**, the same link
+    const sfoot = $("#savedfoot");
+    if (sfoot) sfoot.addEventListener("click", async (e) => {
+      const b = e.target.closest("#savednew"); if (!b || b.disabled) return;
+      b.disabled = true;
+      // timed as a press (§4.5 *Responsiveness*, TD-3191); a write the route answers with an error is refused
+      await AO.timePress("saved_new", async (clock) => {
+        let o;
+        try { o = await (await clock.fetch("/api/saved_prompts/new", { method: "POST" })).json(); } catch (err) { o = { error: err.message }; }
+        b.disabled = false;
+        if (o.error) { clock.refused = true; AO.toast(`+ New failed: ${o.error}`, false); return; }
+        const fl = o.file_link;
+        if (fl && fl.url && AO.mayFollow()) AO.openEditor(fl.url, fl.label);
+        else AO.madeToast(o.file, fl);
+        readSaved();
+      }).catch(() => { b.disabled = false; });
     });
     function render(v) {
       document.title = AO.focusTitle(v);

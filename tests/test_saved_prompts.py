@@ -245,6 +245,7 @@ def test_the_routes_read_the_folder_and_plus_new_writes(subprocess_agent, tmp_pa
         assert [r["file"] for r in got["rows"]] == ["10-close-out.md", "20-example.md"]  # the first two
         assert got["folder"] == str(f) and got["more"] == 0 and "folder_link" in got
         assert all("file_link" in r for r in got["rows"])
+        assert isinstance(got["file_form"], bool)  # the Saved tab's ✎, + New and Open folder, else the path (TD-3249)
         made = c.post("/api/saved_prompts/new").json()
         assert made["file"] == "untitled.md" and "file_link" in made
         assert 'id="newsaved"' in c.get("/new").text  # the count is above none

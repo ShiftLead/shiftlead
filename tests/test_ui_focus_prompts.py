@@ -192,5 +192,187 @@ def test_the_view_names_each_prompts_sender():
 def test_the_help_carries_prompts_under_focus():
     h = {x.key: x for x in helpmod.HELP}["prompts"]
     assert h.name == "Prompts" and h.where == "Focus side panel"
-    assert h.text.startswith("The prompts this conversation was sent, newest first")
+    assert h.text.startswith("What this conversation was sent, and your saved prompts, in two tabs.")
     assert "prompts" in dict((g[0], g[2]) for g in helpmod.SCREENS)["focus"]
+
+
+# -- the Saved tab and the filter (§4.5 *The Prompts card*, *Two tabs*, *The filter*; *Saved prompts*; TD-3249) -----
+
+SAVED_PROBE = r"""
+const fs = require("fs");
+const noop = () => {};
+const el = () => ({ dataset: {}, style: {}, addEventListener: noop, appendChild: noop,
+  classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
+  querySelector: () => null, querySelectorAll: () => [] });
+const document = { documentElement: el(), body: el(), querySelector: () => null, querySelectorAll: () => [],
+  addEventListener: noop, createElement: el };
+global.window = {}; global.document = document;
+global.localStorage = { getItem: () => null, setItem: noop };
+global.matchMedia = () => ({ matches: false });
+global.setInterval = noop; global.setTimeout = noop; global.clearTimeout = noop;
+global.location = { pathname: "/", protocol: "http:", host: "x", search: "" };
+global.fetch = () => Promise.reject(new Error("the probe makes no calls"));
+eval(fs.readFileSync(process.argv[2], "utf8"));
+const AO = window.AO;
+const link = { url: "vscode://file/h/prompts/x.md:1", label: "VS Code", folder: null, wait: 1 };
+const rows = [
+  { file: "10-a.md", title: "Close out", pinned: true, body: "Is there <anything>?", first: "Is there <anything>?",
+    opening: "Is there <anything>?", error: "", file_link: link },
+  { file: "20-b.md", title: "Review", pinned: false, body: "Review PR #<n>\nthen go", first: "Review PR #<n>",
+    opening: "Review PR #<n>\nthen go", error: "", file_link: null },
+  { file: "30-bad.md", title: "bad", pinned: false, body: "", first: "", opening: "",
+    error: "its header does not read", file_link: link },
+];
+const out = {};
+out.tabs = [
+  AO.promptTab("sent", true, true), AO.promptTab("saved", true, true), AO.promptTab("saved", true, false),
+  AO.promptTab("sent", false, true), AO.promptTab(null, true, true), AO.promptTab("saved", false, false),
+];
+out.html = AO.savedHtml(rows, 0, "20-b.md", "");
+out.off = AO.savedHtml(rows.slice(0, 1), 0, "", "a permission is pending: answer above");
+out.none = AO.savedHtml([], 0, "", "");
+out.more = AO.savedHtml(rows.slice(0, 1), 7, "", "");
+out.foot = AO.savedFoot({ folder: "/h/prompts", file_form: true,
+  folder_link: { url: "vscode://file/h/prompts?windowId=_blank", label: "VS Code" } });
+out.nofoot = AO.savedFoot({ folder: "/h/prompts", file_form: false, folder_link: null });
+const nine = Array.from({ length: 9 }, (_, i) => ({ text: i === 4 ? "Deploy THE thing" : `prompt ${i}` }));
+out.past = AO.PROMPT_FILTER_PAST;
+out.keepSent = AO.filterKeep(AO.sentFilterTexts(nine), "the THING");
+out.keepAll = AO.filterKeep(AO.sentFilterTexts(nine), "");
+out.savedTexts = AO.savedFilterTexts(rows);
+out.chip = AO.pinChipHtml({ file: "a.md", title: "A title longer than twenty-four", body: "say <x>",
+  opening: "say <x>" }, "btn sm chip", 2, false);
+const nav = (v) => Object.defineProperty(globalThis, "navigator", { value: v, configurable: true, writable: true });
+nav({ userActivation: { isActive: false } }); out.lapsed = AO.mayFollow();
+nav({ userActivation: { isActive: true } }); out.active = AO.mayFollow();
+nav({}); out.unknown = AO.mayFollow();
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.fixture(scope="module")
+def saved() -> dict:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the card's logic is JavaScript, and nothing else runs it")
+    probe = scratch_dir() / "saved_tab_probe.js"
+    probe.write_text(SAVED_PROBE)
+    out = subprocess.run([node, str(probe), str(UI / "static" / "app.js")], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_the_tab_shown_is_the_one_chosen_where_drawn_else_sent(saved):
+    assert saved["tabs"] == ["sent", "saved", "sent", "saved", "sent", None]
+
+
+def test_a_saved_row_its_pin_its_edit_and_its_mark(saved):
+    html = saved["html"]
+    first = html[: html.index('data-i="1"')]
+    assert ">Close out<" in first and ">pinned<" in first and ">Is there &lt;anything&gt;?<" in first
+    assert 'title="Is there &lt;anything&gt;?"' in first  # the hover: the body's opening
+    assert 'class="editor sedit" href="vscode://file/h/prompts/x.md:1"' in first
+    second = html[html.index('<div class="prow srow picked" data-i="1">') : html.index('data-i="2"')]
+    assert "sedit" not in second and ">pinned<" not in second  # the last picked; no file form: no ✎
+    assert html.count("srow picked") == 1
+
+
+def test_a_row_that_does_not_read_has_its_edit_and_no_press(saved):
+    bad = saved["html"][saved["html"].index('class="prow srow bad"') :]
+    assert ">30-bad.md<" in bad and ">its header does not read<" in bad
+    assert "<button" not in bad and "sedit" in bad
+
+
+def test_a_disabled_composer_gives_its_reason_on_the_rows_hover(saved):
+    assert 'title="a permission is pending: answer above" aria-disabled="true"' in saved["off"]
+
+
+def test_an_empty_tab_and_past_two_hundred(saved):
+    assert ">no saved prompts<" in saved["none"]
+    assert ">and 7 more in the folder, not read<" in saved["more"]
+
+
+def test_the_foot_new_and_open_folder_else_the_path(saved):
+    assert 'id="savednew"' in saved["foot"] and ">+ New<" in saved["foot"]
+    assert 'class="btn sm editor" href="vscode://file/h/prompts?windowId=_blank"' in saved["foot"]
+    assert ">Open folder<" in saved["foot"]
+    no = saved["nofoot"]
+    assert "savednew" not in no and "Open folder" not in no and ">/h/prompts<" in no
+
+
+def test_the_filter_past_eight_rows_case_ignored_in_order(saved):
+    assert saved["past"] == 8  # a field over nine rows, none over eight (`texts.length > PAST`)
+    assert saved["keepSent"] == [False] * 4 + [True] + [False] * 4 and all(saved["keepAll"])
+    assert saved["savedTexts"] == [
+        "Close out\nIs there <anything>?",
+        "Review\nReview PR #<n>\nthen go",
+        "30-bad.md\nits header does not read",
+    ]
+
+
+def test_the_chip_drawn_again_as_the_template_draws_it(saved):
+    assert saved["chip"] == (
+        '<button type="button" data-i="2" class="btn sm chip pinchip" data-text="say &lt;x&gt;" data-file="a.md"'
+        ' title="A title longer than twenty-four&#10;say &lt;x&gt;">A title longer than twe…</button>'
+    )
+
+
+def test_plus_new_follows_its_link_only_while_the_press_is_active(saved):
+    assert (saved["lapsed"], saved["active"], saved["unknown"]) == (False, True, True)
+
+
+def test_the_page_wires_the_tabs_the_read_and_the_filter():
+    js = (UI / "static" / "app.js").read_text()
+    focus = js[js.index("AO.focus = function") :]
+    # the read: on the tab's opening alone — never from a delta's render — and it draws the pinned chips again
+    assert focus.count('fetch("/api/saved_prompts")') == 1
+    draw_tabs = focus[focus.index("function drawTabs()") : focus.index("function renderPrompts(v)")]
+    assert "if (seen && !savedSeen) readSaved();" in draw_tabs
+    read = focus[focus.index("async function readSaved()") : focus.index("function drawTabs()")]
+    assert "drawPins(savedRead.rows)" in read
+    # a delta's redraw of the Sent rows applies the filter again
+    sent = focus[focus.index("function drawSent()") : focus.index("function drawSaved()")]
+    assert 'applyFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));' in sent
+    rp = focus[focus.index("function renderPrompts(v)") : focus.index("if (pcard) {")]
+    assert "drawSent();" in rp and "readSaved" not in rp
+    # the Saved tab goes with the composer: a Take over's delta draws it
+    assert 'savedOn = !v.unattended && !["exited", "closed", "scheduled"].includes(v.state);' in rp
+    # a press: the shared insert, the last picked marked; Enter presses the first row left, Esc empties
+    assert "AO.insertSaved(compose, r.body, unfoldComposer)" in focus and "savedPicked = r.file;" in focus
+    assert 'e.key === "Escape"' in focus and "find((x) => x && !x.disabled" in focus
+
+
+def _render(monkeypatch, tmp_path, rec: dict, saved_count: int = 2) -> str:
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    from shiftlead.ui import app as uiapp
+
+    base = {"id": "ao-p", "name": "mine", "kind": "agent", "adapter": "claude-code", "dir": str(tmp_path),
+            "repo": str(tmp_path), "state": "idle", "role": "plain", "unattended": False, "pane": True, "tail": [],
+            "since": "2026-12-15T16:00:00Z", "created": "2026-12-15T15:00:00Z", "confidence": "hook"}  # fmt: skip
+    v = uiapp.view({**base, **rec})
+    return uiapp.templates.get_template("focus.html").render(
+        s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions", pinned=[], saved_count=saved_count
+    )
+
+
+def _card(html: str) -> str:
+    return html[html.index('id="promptscard"') - 120 : html.index('data-side="git"')]
+
+
+def test_each_tab_drawn_as_the_record_has_it(monkeypatch, tmp_path):
+    # a record whose prompts are empty: the Saved tab alone, its count the render's
+    card = _card(_render(monkeypatch, tmp_path, {"prompts": []}))
+    assert 'prompts hidden"' not in card
+    assert 'data-tab="sent" id="ptabsent" hidden>' in card and 'data-tab="saved" id="ptabsaved">' in card
+    assert '<span class="ptn" id="ptsavedn">2</span>' in card
+    # unattended: the Sent tab alone (a Take over's delta draws Saved: `renderPrompts`)
+    said = [{"at": "2026-12-15T16:00:00Z", "text": "go", "from": "person"}]
+    card = _card(_render(monkeypatch, tmp_path, {"unattended": True, "prompts": said}))
+    assert 'data-tab="sent" id="ptabsent">' in card and 'data-tab="saved" id="ptabsaved" hidden>' in card
+    # neither: no card; an ended record draws no Saved tab
+    assert 'prompts hidden"' in _card(_render(monkeypatch, tmp_path, {"unattended": True, "prompts": []}))
+    assert 'id="ptabsaved" hidden>' in _card(_render(monkeypatch, tmp_path, {"state": "exited", "prompts": said}))
+    # the filter fields and the Saved pane are there to be shown; no file form is drawn by the page
+    card = _card(_render(monkeypatch, tmp_path, {"prompts": said}))
+    assert 'id="pfsent"' in card and 'id="pfsaved"' in card and 'id="savedlist"' in card
+    assert "<form" not in card and "<textarea" not in card

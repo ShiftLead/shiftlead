@@ -3959,13 +3959,16 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         for r in got["rows"]:
             r["file_link"] = editor_file_link(str(Path(got["folder"]) / r["file"]))
         got["folder_link"] = editor_link(got["folder"])
+        # whether the person's editor has a file form (§4.5 *The page edits no prompt*): the Saved tab draws ✎, + New
+        # and Open folder only where it has; else its foot reads the folder's path (TD-3249)
+        got["file_form"] = editor_file_link(str(Path(got["folder"]) / "untitled.md")) is not None
         return got
 
     @app.get("/api/saved_prompts")
     async def api_saved_prompts():
         """The person's saved prompts (design §4.5 *Saved prompts*, TD-3248): `{folder, rows, more, error,
-        folder_link}`, each row with its `file_link` for ✎ — null where the editor has no file form. Read at each
-        ask, never per delta; a missing folder is made with the first two."""
+        folder_link, file_form}`, each row with its `file_link` for ✎ — null where the editor has no file form. Read
+        at each ask, never per delta; a missing folder is made with the first two."""
         return await asyncio.to_thread(_saved_prompts)
 
     @app.post("/api/saved_prompts/new")
