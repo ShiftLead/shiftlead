@@ -383,12 +383,23 @@ async def test_a_container_node_dials_the_homes_socket_with_no_ssh_and_survives_
     assert seen["up"] is False and seen["why"].startswith("refused: link protocol 0 here is 1")
 
 
-async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent):
+async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent, monkeypatch):
     """TD-2792 (§4.4a *Who may connect*): the name, listing and protocol checks run inside `hello`, so they bind
     only because `_serve_link` refuses every other frame before it. A fresh link that skips `hello`, and a link
     whose `hello` was refused, both get *say hello first* for `snapshot` and `forward`: no record is taken, and
-    no forwarded call runs as the person at that node."""
+    no forwarded call runs as the person at that node. The refused hello's delayed close is held until both are
+    answered (TD-3024), so the order is a condition and not a fifth of a second of wall-clock time."""
     (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")
+    loop, held = asyncio.get_running_loop(), []
+    call_later = loop.call_later
+
+    def hold_link_close(delay, callback, *args, **kwargs):
+        if getattr(callback, "__func__", None) is link.Mux.close:  # `_serve_link`'s close after a refused hello
+            held.append((callback, args))
+            return None
+        return call_later(delay, callback, *args, **kwargs)
+
+    monkeypatch.setattr(loop, "call_later", hold_link_close)
     path, served = str(scratch_dir("nh") / "l.sock"), []  # short: AF_UNIX (TD-1100)
 
     async def serve(r, w):
@@ -415,6 +426,11 @@ async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent
                     with pytest.raises(link.LinkError, match="protocol 0|calls itself desk"):
                         await peer.request("hello", timeout=10, **refused_hello)
                 await refused_before_hello(peer)  # the refused hello's close comes after its reply, not before these
+                if refused_hello is not None:
+                    assert len(held) == 1, held  # the close was asked for, and held until now
+                    close, args = held.pop()
+                    close(*args)
+                    await asyncio.wait_for(run, timeout=10)  # released, it ends the link
             finally:
                 peer.close()
                 run.cancel()
