@@ -866,6 +866,36 @@ def test_a_tools_run_is_kept_while_it_runs_and_dropped_after(tmp_path):
     assert not list(tmp_path.glob("r.run*"))
 
 
+def test_a_run_record_that_cannot_be_written_leaves_the_tool_running_and_the_measure_going(tmp_path, caplog):
+    """TD-3231: the record is best effort; a write that fails is logged, and the tool runs to its end."""
+    (tmp_path / "r.run.tmp").mkdir()  # the record's half file cannot be written
+    out = tmp_path / "ran"
+    tool = cov.Tool("pytest", ("src/**",), f"echo done > {out}", "lcov", timeout=20)
+    stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert out.read_text() == "done\n" and not (tmp_path / "r.run.json").exists()
+    assert "the run of r was not kept" in caplog.text
+
+
+def test_a_failed_tools_unwritable_output_keeps_neither_half_nor_older_output(tmp_path, monkeypatch, caplog):
+    """TD-3231: the half file and an earlier run's output are removed, so no older output is read as this run's, and
+    the reason names no output."""
+    kept = tmp_path / "r.output"
+    kept.write_text("== stdout ==\nan earlier run\n")
+    real = Path.replace
+
+    def replace(self, target):
+        if self.name == "r.output.tmp":
+            raise OSError("disk full")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    tool = cov.Tool("pytest", ("src/**",), "echo boom >&2; exit 3", "cobertura")
+    with pytest.raises(cov.Unanswered) as e:
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert str(e.value) == "pytest's command failed (exit 3: boom)"
+    assert list(tmp_path.iterdir()) == [] and "the output of r was not kept" in caplog.text
+
+
 # the body's `Waived:` list, read where whole
 
 
