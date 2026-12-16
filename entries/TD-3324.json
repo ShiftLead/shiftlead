@@ -2,18 +2,19 @@
  "id": "TD-3324",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3324",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3324",
  "pr": 6206,
- "entered_at": "2026-12-16T15:01:00Z",
+ "entered_at": "2026-12-16T15:04:07Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "36626b5b31ef619504381f718e96cb749a445cf7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "36626b5b31ef619504381f718e96cb749a445cf7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T15:01:00Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #6206 at 36626b5. Ready: the page-wide cut, the order of the completed lines' rules, the stubs on #qwaiting and the light stream all fit the code they build on (the Queue's and the card page's connectEvents handlers read only `rows`; counts, usage and op are handled before them, and all of these reach light streams). The PR merges clean and its precheck is green. Four findings, none blocking; the first read's four still stand for the builders (the head has not moved) and are not counted again. 1. The 300 ms long-task bound is not shown to follow from the cut (Responsiveness rule 4; TD-3315, TD-3332). Rule 4 now counts the page's own re-read in a ten-second window and says it is bounded since \"it costs what the load costs\". But load and re-read add up, and the cut takes about 240 KB of 909 KB, roughly a quarter: if the tasks shrink in proportion, the 547 ms read becomes about 400 ms and the switch's 462 ms about 340 ms, before what the light stream saves. Those reads were at a load average near 20, so it may still pass, but no entry says what follows if it does not. TD-3332 tests bytes only. TD-3315 should say that a miss on the tasks files the next step, rather than leave the bound reading as met. 2. Three sentences do not agree with the new rules. (a) Page loads still says \"A load with thirty-five Up next cards or fewer ... send it whole\", with no mark that TD-3330 ends it; a load of 33 beside 43 Waiting is cut. (b) Screen 12 \"An archived row is no target that reads the rest\" sends #TD-n to the Recently completed line that lists it, \"on a stubbed page, with no read first\"; the new text reads the rest first where that line is a stub. (c) \"#qcards' data-past or data-wpast\" puts data-wpast on #qcards, where Waiting's text says it never goes. TD-3330 and TD-3331 should correct these as they drop the \"designed, not built\" marks. 3. A card that crosses between Up next and Waiting while stubbed in both copies is counted nowhere (TD-3330). \"A card stubbed in both copies counts in no part of the bar\" was safe while every stub was Up next's. Now a block lifted on a Waiting stub makes it an Up next stub: its group changed, which counts as moved for any other card, yet the bar stays \"up to date\" with no Refresh while both groups' counts are old. app.js qDiff returns early for a stub in both, and qModel gives every stub the group up_next. Compare the stubs' groups and count a change as moved. 4. How the line stubs are drawn when the rest lands is not said (TD-3331). \"The rest, once read, joins the drawn copy\" covers cards only: a stub's place, or a stand-in. app.js restIn fills #qcards alone and does nothing where #qcards is absent, and patchLines never adds a line. The builder needs the rule: replace the completed list from the reading, as a wider window's read does (drawWindow), keeping opened lines open, also where Up next is empty.",
+   "by": "ao-shiftlead-second-read-td-3324",
+   "to": "fact-check",
+   "head": "36626b5b31ef619504381f718e96cb749a445cf7",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3324",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T15:02:02Z",
+    "ended": "2026-12-16T15:04:07Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 438661,
+      "cache_write": 130552,
+      "input": 12,
+      "output": 9076,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1746
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T15:04:07Z"
   }
  ],
  "intent": null,
