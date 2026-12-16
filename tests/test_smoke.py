@@ -730,9 +730,7 @@ def test_a_slow_page_answered_on_its_retry_passes_and_is_told(tmp_path, stub, ca
     assert seen.count("/queue") == 3  # the slow load, its retry, the judged load
 
 
-def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spent(
-    tmp_path, stub, capsys, monkeypatch
-):
+def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spent(tmp_path, stub, capsys, monkeypatch):
     """design §6 *A slow load is not yet a broken one*: one retry a page across both halves (TD-2988). A route slow
     once over HTTP reaches the browser half's command as spent, and the child's own parse hands it to `browse`."""
     port, b, _ = stub
