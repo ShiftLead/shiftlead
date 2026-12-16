@@ -2,19 +2,19 @@
  "id": "TD-3214",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3214",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
- "entered_at": "2026-12-16T00:53:20Z",
+ "entered_at": "2026-12-16T00:55:04Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 1,
+  "review:changes-wanted": 2,
   "review:ship": 2,
   "protected-read:changes-wanted": 2
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
+   "head": "89678886a9b127de6ce4d094b20119d49f5166c3",
    "stage": "review",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "protected-read": {
    "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
@@ -457,6 +457,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:53:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 89678886a9b127de6ce4d094b20119d49f5166c3. The last read's finding is fixed: line 18 of docs/design/4.5a-controls.md is main's exactly, and nothing else changed since 95555b2f7. One finding, new because main moved under the branch. 1 (blocking). Merged with main, this PR breaks main's suite and main's design. #6052 (de1f6d9d4, TD-3196, on main and not in this branch) makes every save on the Tools page draw in place (\u00a74.5 *Responsiveness* rule 3: no save loads the page again) and adds tests/test_ui_save_no_reload.py, which scans AO.tools for location.reload. This PR's Kept reserves **Clear** handler is in AO.tools and ends its save with location.reload() (app.js:7010 at this head; 7196 in the merged tree). app.js merges with no conflict, so resolving the docs conflict alone would not show it. I ran it on a clone of the head merged with origin/main: test_no_save_handler_loads_the_page_again fails, left = ['AO.tools: try { await post(\"/api/settings/usage\", { account: row.dataset.account, reserves }); location.reload(); }']. Fix: rebase on main and draw Clear's result as keep() now does, AO.drawAgain (a press that writes no typed field), saying AGAIN and re-enabling the button where the read fails; update the Clear test under node to match. The same rebase meets one text conflict, in docs/design/4.5a-controls.md: keep main's *Inbox message page* row (it gained TD-3246's sentence in #6063) and this PR's *Settings page: Usage* row (built by TD-3214), with whatever main changed in it.",
+   "by": "ao-shiftlead-review-td-3214",
+   "to": "build",
+   "head": "89678886a9b127de6ce4d094b20119d49f5166c3",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:54:02Z",
+    "ended": "2026-12-16T00:55:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 803875,
+      "cache_write": 101810,
+      "input": 20,
+      "output": 3492,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.603
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 90,
+      "output": 29864,
+      "cache_read": 4667347,
+      "cache_write": 356183,
+      "turns": 45,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.657
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:55:04Z"
   }
  ],
  "intent": null,
