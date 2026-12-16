@@ -5,6 +5,7 @@ ready fields*, §6 rule 3 `watch` (the wake on a ready PR), §4.7 `ao pr show` a
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -718,3 +719,60 @@ async def test_a_record_with_no_repo_counts_by_its_directory(agent, tmp_path, mo
         await agent._ready_pass()
         assert not agent._repos[str(root)]["prs"]["open"][0]["waits_merge"]
         await person.call("kill", id=d)
+
+
+async def test_a_shell_beside_a_session_is_neither_author_nor_holder(agent, tmp_path, monkeypatch):
+    """TD-3130 protected read, finding 1: a shell opened by *Open shell here* in a worker's or an author's worktree has
+    no `repo` and carries that worktree's branch; the branch is the agent's (§4.3 *A record with no agent*), so the
+    shell is neither the PR's author nor its holder."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    tree = root / ".claude" / "worktrees" / "w"
+    tree.mkdir(parents=True)
+    _delegate()
+    forge = _Forge(monkeypatch, tmp_path)
+    monkeypatch.setattr(director_merge, "read_pr", lambda repo, n, timeout=30.0: _live())
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        w = await _author(agent, person, tmp_path, interactive=False, name="worker")
+        sh = (await person.call("create", **SHELL, name="sh", dir=str(tree)))["id"]
+        shell = agent.sessions[sh]
+        shell.adapter, shell.unattended, shell.git = "shell", False, {"branch": "docs-notes"}
+        assert shell.repo is None
+        agent.sessions[w].created, shell.created = "2026-12-10T09:00:00Z", "2026-12-10T09:00:01Z"
+        agent._repos = _reading(root, [_row(5)])
+        assert sh not in {s.id for s in agent._merge_records(root)}, "a record with no agent is left out"
+        # beside an unattended worker, ended or live: the worker's PR, which the director does not merge
+        for state in ("exited", "idle"):
+            agent.sessions[w].state = state
+            await agent._ready_pass()
+            assert not agent._repos[str(root)]["prs"]["open"][0]["waits_merge"], state
+            with pytest.raises(RpcError, match=re.escape(director_merge.NOT_WAITING)):
+                await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        # beside a live interactive author: the author's PR, merged, the shell named as no holder
+        agent.sessions[w].unattended = False
+        await agent._ready_pass()
+        assert agent._repos[str(root)]["prs"]["open"][0]["waits_merge"]
+        got = await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        assert got["merged"] and [m[0] for m in forge.merged] == [5]
+        await person.call("kill", id=d)
+
+
+@pytest.mark.unit
+def test_a_record_with_no_repo_on_the_branch_alone_is_the_prs_author_last():
+    """TD-3130 protected read, finding 2: a session in a main checkout carries whatever branch the checkout has out,
+    so checking out an ended worker's PR branch there does not make a newer interactive session the PR's author."""
+
+    def rec(name, at, repo, interactive, *progress):
+        return Session(id=name, name=name, kind="interactive", dir="/x", repo=repo, adapter="agentshell", created=at,
+                       unattended=not interactive, state="idle", git={"branch": "docs-notes"},
+                       progress=list(progress))  # fmt: skip
+
+    worker = rec("worker", "2026-12-10T09:00:00Z", "/x", False)
+    person = rec("person", "2026-12-10T10:00:00Z", None, True)
+    assert director_merge.authors(5, "docs-notes", [person, worker])[0] is worker
+    assert not director_merge.waits_merge(5, "docs-notes", [person, worker], None)
+    # alone, or naming the PR in its progress, it is the author as before
+    assert director_merge.authors(5, "docs-notes", [person])[0] is person
+    named = rec("person", "2026-12-10T10:00:00Z", None, True, ProgressEntry(ref="TD-7", pr=5))
+    assert director_merge.authors(5, "docs-notes", [worker, named])[0] is named

@@ -6018,12 +6018,14 @@ class TickMixin:
         `_repo_records`, and a record with no `repo` on the home's own host whose `dir` is in the checkout, matched
         as the mail stamp matches it (`queue.record_repo`, `witness.repo_named`) against the checkouts the home reads,
         so a checkout registered inside another keeps its own — a session started in a main checkout, or with `-d`
-        on a directory, has no `repo`."""
+        on a directory, has no `repo`. A record with no agent is neither author nor holder: a shell opened in a
+        worker's or an author's worktree shares its branch, and that branch is the agent's (§4.3 *A record with no
+        agent*)."""
         here = Path(root).resolve()
         roots = [*self._repos, str(root)]
-        out = self._repo_records(root)
+        out = [s for s in self._repo_records(root) if adapters.has_agent(s.adapter)]
         for s in self._graph().values():
-            if s.repo or s.superseded_by or (s.host and s.host != self.host):
+            if s.repo or s.superseded_by or (s.host and s.host != self.host) or not adapters.has_agent(s.adapter):
                 continue
             got = witness.repo_named(s.dir, roots)
             try:
