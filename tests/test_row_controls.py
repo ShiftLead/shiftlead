@@ -44,7 +44,8 @@ def test_a_cards_top_entry_draws_the_controls_in_its_head():
     top = {"id": "TD-7", "qid": "r#TD-7", "show": "TD-7", "title": "t", "repo": "r", "needs": None, "state": ""}
     tpl = ui.templates.env.from_string('{% import "queue_card.html" as c %}{{ c.card(card) }}')
     got = tpl.render(card={"id": "r#TD-7", "top": top | {"page": "pickable"}, "ids": ["r#TD-7"], "group": "up_next"})
-    assert got.count('data-road="done"') == 1 and 'data-road="design"' in got and "Hold…" not in got
+    # in its ⋯, sent as the mark alone and filled from the page's template on its first open (TD-3299)
+    assert got.count('data-menu="design,done,open"') == 1 and 'data-ref="TD-7"' in got and "Hold…" not in got
 
 
 def test_back_to_design_is_refused_where_no_lane_takes_design_first(tmp_path):

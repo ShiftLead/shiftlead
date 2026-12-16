@@ -13,6 +13,7 @@
     since the page was drawn, counted and not drawn; **Refresh** draws it #}
 <div class="qbar" id="qbar" role="status"><span class="qbarlive">● live</span> <span class="qbarw">· up to date</span><button type="button" class="btn sm qrefresh" id="qrefresh" title="{{ help_title('queue-bar') }}" hidden>Refresh</button></div>
 <div id="queuelists">{% include "queue_part.html" %}</div>
+{% from "queue_row.html" import menu_template %}{{ menu_template() }}
 </div>
 {% endblock %}
 {% block scripts %}<script>AO.queue();</script>{% endblock %}

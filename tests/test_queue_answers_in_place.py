@@ -67,7 +67,7 @@ def test_the_queue_draws_every_item_whole_with_every_control_and_no_preview(tmp_
     assert ">Lift the hold</button>" in html and 'data-words="done"' in html
     # the header's ⋯ on the top entry, and each row's
     head = card20[: card20.index('class="qgap"')]
-    assert 'class="more qdots"' in head and 'href="/repo/s#TD-20" role="menuitem"' in head
+    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head  # its mark alone (TD-3299)
     assert card20.count('class="more qdots"') >= 3  # the header's, the item's and the row's
 
 
