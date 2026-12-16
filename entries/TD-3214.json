@@ -2,19 +2,19 @@
  "id": "TD-3214",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3214",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
- "entered_at": "2026-12-16T01:16:15Z",
+ "entered_at": "2026-12-16T01:18:50Z",
  "counts": {
   "build:work-pushed": 5,
   "review:changes-wanted": 2,
-  "review:ship": 2,
+  "review:ship": 3,
   "protected-read:changes-wanted": 2
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "89678886a9b127de6ce4d094b20119d49f5166c3",
+   "head": "cc0a493916911a189c92dde587cbe80b9e6bf414",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "protected-read": {
    "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
@@ -559,6 +559,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T01:16:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at cc0a49391. Ready: Kept reserves, held and on, and the switched Settings page match the Done when and the design in this PR. Clear draws in place, is withheld for home logins, node logins and unsaid nodes, and is not drawn on a node's page. The four screenshots match the UI check. test_kept_reserves, test_ui_settings, test_usage_report, test_node_tools_report and test_settings_page_look: 111 passed in a clone at the head. Two findings, neither blocking: 1. settings_page._login_why: when a node's tools {host} read fails (node_tools hands back an HTTPException, which kept_reserves drops from reads) and on.nodes names a login of that node, the row says \"<login>'s tool is not found on <node>\", which nobody has read. Run with [('box', HTTPException(504))], it printed exactly that. Clear stays withheld, so only the words are wrong. It should read as not read, or 'is on it', where the node has no read. 2. The PR body says ao gate's output is unchanged, but the new amounts on an orphan key holding both a percent and an amount changes it for that key: _gate_account_line gives 'week 5 \u2192 no reading yet \u00b7 day $5 \u2192 no reading yet' where it printed 'week 5 \u2192 no reading yet'. The new output is the better one; the claim is what is off, and no test covers the CLI line.",
+   "by": "ao-shiftlead-review-td-3214",
+   "to": "protected-read",
+   "head": "cc0a493916911a189c92dde587cbe80b9e6bf414",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T01:16:38Z",
+    "ended": "2026-12-16T01:18:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1277062,
+      "cache_write": 130463,
+      "input": 24,
+      "output": 7679,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8541
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 114,
+      "output": 34688,
+      "cache_read": 5714579,
+      "cache_write": 460374,
+      "turns": 57,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3315
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T01:18:50Z"
   }
  ],
  "intent": null,
