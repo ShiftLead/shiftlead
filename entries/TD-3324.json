@@ -2,22 +2,29 @@
  "id": "TD-3324",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3324",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3324",
  "pr": 6206,
- "entered_at": "2026-12-16T14:38:32Z",
+ "entered_at": "2026-12-16T14:41:29Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "084186fddbc49a7c64707f2abebeda5c592626dd",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T14:38:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6206 at 084186fd: changes wanted. 6 findings, 2 blocking. The light-stream claim checks out: the Queue's and the card page's connectEvents handlers read only rows (plus counts, usage and op). Blocking: 1. A rest read with the switch on has two opposite answers (\u00a74.5 screen 12, Recently completed, against Waiting \"The rest is one read\"). Recently completed says \"a load or re-read with the switch sends every line of the window as a stub\". Waiting says open=up_next brings every cut group whole. The rest read carries location.search, so a team chip, \"+n more waiting\", a find keystroke or an anchor pressed while Needs you is on sends part=1&open=up_next&filter=needs-you, and both rules apply. If the switch rule wins, the answer carries data-dpast, is a stubbed reading by the new shape rule, and the page can never draw whole. A load with filter=needs-you&find=x has the same clash (find: lines whole; switch: lines stubbed). TD-3331's Fix repeats both rules with no order. Fix: state that open=up_next (and a find) beats the switch, in the design and in TD-3331, with a Done-when case. 2. A load can now be part whole, part stubbed, and Up next's rules assume it cannot. WAITING_WHOLE_AT (15), Up next's 35 and the lines' 35 are judged per group, but a page is \"stubbed\" if any group has stubs and then re-reads without open=up_next. Example: Up next 35 and Waiting 43 at load. Up next is drawn whole, but every re-read cuts it at 30 (\"this is the load's rule alone ... however few\"), so five drawn cards come back as stubs and stop being patched. That contradicts the kept sentence \"a page loaded with thirty-five cards draws a thirty-sixth as new, never as cards moved\". The same happens to Waiting cards 11-15 on a load of 11-15 Waiting cards beside a stubbed Up next. \"Keeps one shape of page, stubbed or whole\" is not true as written. Fix: say either that a page with any cut group cuts every group past its n (no per-group whole-at), or how a re-read treats a group the load sent whole; give TD-3330/TD-3331 a Done-when for the mixed load. Not blocking: 3. Waiting's stubs have no place to be drawn from. up_next_stub carries no key, Up next places its stubs by data-upnext, and no whole-order list is named for Waiting. So \"each at its place\" under a chip or the switch, restIn and the j/k walk cannot be derived. Also #qcards, named as data-wpast's home, is not rendered when Up next has no card and no stub (queue_part.html `{% if q.up_next or q.past %}`). 4. The new text says \"built by TD-3329 / TD-3330 / TD-3331\" for work that is not built, with no \"*designed, not built*, TD-n\" marker (Waiting, Recently completed, Page loads, Browser mechanics, the \u00a74.5a row). TD-3223's design PR (#6063) marked the same kind of text; the design says what is true now. 5. docs/design/4.2-state-feed.md:778 cites \u00a74.5 *The Focus and Inbox pages take a light stream*, the heading this PR renames. 6. The design cuts the lines at \"the window's newest thirty\" with no pick bound, while TD-3331's Fix cuts at \"the window's newest thirty lines the picks pass\". A load with team= draws different lines under each; the rule belongs in the design.",
+   "by": "ao-shiftlead-first-read-td-3324",
+   "to": "design",
+   "head": "084186fddbc49a7c64707f2abebeda5c592626dd",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3324",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T14:39:03Z",
+    "ended": "2026-12-16T14:41:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 760343,
+      "cache_write": 116502,
+      "input": 18,
+      "output": 9883,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7169
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T14:41:29Z"
   }
  ],
  "intent": null,
