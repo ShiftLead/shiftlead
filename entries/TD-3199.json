@@ -2,17 +2,17 @@
  "id": "TD-3199",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3199",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
- "entered_at": "2026-12-16T03:25:40Z",
+ "entered_at": "2026-12-16T03:27:55Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b3fce7dbe50c50725ed3fb4fbcb36e2b1200540e",
+   "head": "4e849b970ec1ae698fdbb56426dc5b43e7a15010",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T03:25:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4e849b970. 1 (blocking). The pressing page loses its own *Not decided \u2026 Nothing was sent.* when its row goes gone, in the common case this PR says it keeps. - A board or ledger press whose write takes over 150 ms is answered *running*, and its failure then comes back with `e.op` set (`opEnded`, app.js). \"The line moved on origin\" is judged inside the operation, after a fetch, so this is the usual path for Go on a line answered elsewhere. - `AO.drawPressErr` marks every error that has `op` as `data-held`, the pressing tab's own `AO.pressErrs` copy included. The new rule `.qgone .qpress.qp-err[data-held], .qgone .rowerr[data-held]` (app.css) then hides it as soon as the reading drops the row. The person is left with *gone \u2014 refresh* and no standing word that their press failed or that nothing was sent. This is the blocking point of the earlier review, still open for the operation path. - Checked in Chromium with the real app.js and app.css: `AO.pressErr(words, false, \"\", \"op-1\")`, `AO.drawPressErr`, then `AO.qGone(row, true)` reads \"\" at this head and \"Not decided: the line moved on origin. Nothing was sent.\" on origin/main. With no op, both keep the line. So this is a regression from main. - `tests/test_gone_keeps_own_refusal_browser.py` misses it: its own-refusal row is drawn with `AO.pressErr(w, false, \"\")`, no op, which is the path where the answer came within 150 ms. The own-refusal screenshot is that path too. Wanted: keep a failed line on a gone row when this tab made the press (e.g. leave `data-held` off where `AO.opMine(err.op)`, without breaking `AO.opEndsLines`, which should still end it at the target's next operation and `AO.rowErrs`), hide only a line the home holds from another page's press, and add the running-then-failed own press to that browser test. Bring \u00a74.5a *gone \u2014 refresh* and \u00a74.5 *How it is known*, which now draw the split as operation against answered-at-once, into line with it. Nothing else found: the slow home, the per-kind cases and their listing test, the two-browser test, the brief and the three screenshots read as claimed.",
+   "by": "ao-shiftlead-review-td-3199",
+   "to": "build",
+   "head": "4e849b970ec1ae698fdbb56426dc5b43e7a15010",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T03:26:26Z",
+    "ended": "2026-12-16T03:27:55Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 542218,
+      "cache_write": 103125,
+      "input": 14,
+      "output": 4606,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5671
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 8550,
+      "cache_read": 1124235,
+      "cache_write": 106436,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7361
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T03:27:55Z"
   }
  ],
  "intent": null,
