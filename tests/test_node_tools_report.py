@@ -8,12 +8,13 @@ import contextlib
 import json
 
 import pytest
-from conftest import park_ticks, wait_for
+from conftest import _agent_on, _short_home, park_ticks, wait_for
 from fixture_tools_tree import read as tree_read
 from test_link import home, node_agent, shut_the_lid  # noqa: F401 — `home` is a fixture
 from test_logins import _host, _Tool
 
 from sessionorc import agent_nodetools, link, logins, paths, tools
+from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import Session
 
@@ -181,6 +182,64 @@ async def test_a_write_and_a_join_are_each_followed_by_a_full_read(node, monkeyp
     assert await wait_for(lambda: len(wire.sent) == 2, timeout=5, step=0.01)
     pins = [f["read"]["tools"][0]["logins"][0]["pin"] for f in wire.sent]
     assert len(reads) == 3 and pins == ["p1", "p3"]
+
+
+async def test_a_full_read_after_a_write_is_skipped_where_one_is_kept_and_a_refused_one_waits(node, monkeypatch):
+    """A write's full read finds the read begun since it kept already and makes none, unless a join asks *again*; one
+    the tool reading refuses ends quietly and tells nothing, the next pass reading again (§4.2b *The report*)."""
+    reads = []
+
+    async def held(*, say=True):
+        reads.append(1)
+        if len(reads) == 2:
+            raise RpcError("the read failed")
+        return node._tools_kept
+
+    monkeypatch.setattr(node, "_tools_read_held", held)
+    await node._node_full_read()
+    assert reads == []  # one is kept already
+    await node._node_full_read(again=True)
+    assert reads == [1]
+    node._tools_kept = None  # the write dropped it
+    await node._node_full_read()  # refused: no raise, and nothing told
+    assert reads == [1, 1] and node._home_mux.sent == []
+
+
+async def test_a_kept_read_not_switched_tells_the_home_so_once(node):
+    node._node_told_switched = True
+    node._tools_kept = {**_read(), "switched": False}
+    await node._tools_tell()
+    await node._tools_tell()
+    assert node._home_mux.sent == [{"switched": False}]
+
+
+async def test_a_link_replaced_while_the_read_is_sent_records_nothing_as_told(node):
+    """The old link's write ended after a new link came: what the new home holds is unknown, so the read goes whole on
+    it, not `unchanged`."""
+    old, new = node._home_mux, Wire()
+    notify = old.notify
+
+    async def relinked(method, **params):
+        await notify(method, **params)
+        node._home_mux = new
+        node._node_relinked()
+
+    old.notify = relinked
+    await node._tools_tell()
+    assert old.kinds() == ["read"] and node._node_told is None
+    await node._tools_tell()
+    assert new.kinds() == ["read"]
+
+
+async def test_a_stopping_home_ends_each_nodes_report_wait(tmp_path, monkeypatch, _homes_root):
+    with _short_home(tmp_path, _homes_root) as root:
+        run = _agent_on(root, tmp_path, monkeypatch)
+        home_agent = await anext(run)
+        await park_ticks(home_agent)
+        home_agent._node_tools_timer("laptop", Wire())
+        timer = home_agent._node_tools_due["laptop"]
+        assert await anext(run, None) is None  # the serve task cancelled and awaited
+        assert timer.cancelled() and home_agent._node_tools_due == {}
 
 
 # -- the home's half ------------------------------------------------------------------------------
