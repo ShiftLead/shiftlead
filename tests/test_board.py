@@ -2640,6 +2640,35 @@ async def test_an_orphaned_build_looks_other_answer_is_one_decided_line_a_job_ta
         await me.call("kill", id=h)
 
 
+async def test_an_orphaned_build_looks_decided_line_keeps_each_answers_consequence_and_the_default(
+    agent, repo, tmp_path
+):
+    """TD-2991 (§4.10 *A build stage's look is read by a job*): the decided line's answers are the question's, each
+    with its consequence, and its default is the question's where it marks one — an `ask`'s `(default)` label, a
+    `steer`'s `--default` — since the job that carries the line out reads them. A question that marks none writes
+    none."""
+    _registry(tmp_path, repo)
+    works, wrong, later = (
+        "Works — nothing more is done",
+        "Not right: <what> — a session fixes the row",
+        "Later — a session waits a week",
+    )
+    cons = ["nothing more is done", "a session fixes the row", "a session waits a week"]
+    async with LocalClient() as me:
+        q, _ = await _look(me, repo, kind="ask", answers=[works, wrong, later.replace(" — ", " (default) — ", 1)])
+        got = await me.call("msg", text="Not right: the row overflows.", kind="reply", reply_to=q)
+        it = origin_item(repo, got["key"])
+        assert it.answers == ["Works", "Not right: <what>", "Later"]
+        assert it.consequences == cons
+        assert it.default == "Later" and it.decided[0] == "Not right: the row overflows."
+        s, _ = await _look(me, repo, kind="steer", default="Later", answers=[works, wrong, later])
+        it = origin_item(repo, (await me.call("msg", text="Not right: too dark.", kind="reply", reply_to=s))["key"])
+        assert it.consequences == cons and it.default == "Later"
+        n, _ = await _look(me, repo, kind="ask", answers=[works, wrong, later])
+        it = origin_item(repo, (await me.call("msg", text="Not right: x", kind="reply", reply_to=n))["key"])
+        assert it.consequences == cons and it.default is None
+
+
 async def test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_lines_road(agent, repo, tmp_path):
     """TD-2562: the build road is a build stage's one-entry lane's look alone — a design stage's look, a build
     session's look about another entry than its lane, and a build's question with no shots are stamped without
