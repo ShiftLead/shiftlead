@@ -101,6 +101,20 @@ async function run() {
   AO.opHeard({ id: posted[posted.length - 1].body.op, state: "done", result: { decided: "x" }, counts: counts2 });
   out.done = await p2;
   out.cookie = document.cookie;  // the end's counts, written as the re-read's `rows_at` (TD-3255)
+  // a second end that moved nothing (refused on origin) leaves the first's counts standing
+  const p2b = settle(AO.act("person", "ledger", { id: "TD-2" }, { was: "", msg: "m2b" }));
+  await tick(); await tick();
+  AO.opHeard({ id: posted[posted.length - 1].body.op, state: "failed", error: "moved", sent: false,
+    counts: { n: {}, rev: null, rank: null } });
+  await p2b;
+  out.cookie_empty = document.cookie;
+  // a third on another repo, with an older rev: merged, the later of each count
+  const p2c = settle(AO.act("person", "ledger", { id: "TD-3" }, { was: "", msg: "m2c" }));
+  await tick(); await tick();
+  AO.opHeard({ id: posted[posted.length - 1].body.op, state: "done", result: {},
+    counts: { n: { "/r/b": 4, "/r/é": 5 }, rev: 2, rank: 9 } });
+  await p2c;
+  out.cookie_merged = document.cookie;
   // the poll beneath the stream: the home restarted, the operation unknown — the restart's words
   const p3 = settle(AO.act("person", "board", {}, { was: "", msg: "m3" }));
   await tick(); await tick();
@@ -121,6 +135,15 @@ async function run() {
   AO.opHeard({ id: "op-run", state: "done", result: {} });
   await tick();
   out.rewait_after = Object.keys(JSON.parse(store["ao.ops"]));
+  // a load finds an operation it waited on ended while the tab was away: its counts merged in, one re-read
+  let rereads = 0;
+  AO.refreshInboxPage = () => { rereads += 1; };
+  store["ao.ops"] = JSON.stringify({ "op-away": { started: "S2", msg: "m8" } });
+  const away = { n: { "/r/b": 6 }, rev: null, rank: null };
+  opsAnswer = { started: "S2", ops: [{ id: "op-away", state: "done", result: {}, counts: away }] };
+  await AO.opsResume();
+  out.away = { cookie: document.cookie, rereads, kept: Object.keys(JSON.parse(store["ao.ops"])) };
+  AO.refreshInboxPage = undefined;
   // the held line: the page's copy of op-new stands over a row still carrying op-old's line...
   AO.pressErrs = {};
   AO.pressErrs.m6 = AO.pressErr("not decided: fresh", false, "", "op-new");
@@ -171,6 +194,19 @@ def test_the_page_waits_on_its_operation_and_draws_the_homes_line(tmp_path):
     name, packed = value.split("=", 1)
     assert name == rows.COOKIE and f"max-age={rows.COOKIE_AGE}" in attrs and "path=/" in attrs
     assert rows.said(_unpack(packed)) == {"n": {"/r/é": 7}, "rev": 3, "rank": None}
+    # an end that names nothing writes nothing: the first end's counts still stand (the reviewer's case on #6250)
+    assert got["cookie_empty"] == got["cookie"]
+
+    def held(cookie: str) -> dict:
+        return rows.said(_unpack(cookie.split("; ")[0].split("=", 1)[1]))
+
+    # a later end merges in, the later of each count, as `rows.later` takes two
+    want = {"n": {"/r/é": 7, "/r/b": 4}, "rev": 3, "rank": 9}
+    assert held(got["cookie_merged"]) == want
+    assert want == rows.later(held(got["cookie"]), {"n": {"/r/b": 4, "/r/é": 5}, "rev": 2, "rank": 9})
+    # a load that finds its operation ended while away writes its counts and re-reads once
+    assert got["away"] == {"cookie": got["away"]["cookie"], "rereads": 1, "kept": []}
+    assert held(got["away"]["cookie"]) == {"n": {"/r/é": 7, "/r/b": 6}, "rev": 3, "rank": 9}
     # the poll finds the home restarted with the operation gone: the restart's words, a verdict unknown
     restart = "the home restarted while this was under way — look before you press again"
     assert got["restarted"] == {"ok": False, "msg": restart, "status": 503}

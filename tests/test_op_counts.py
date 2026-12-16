@@ -70,7 +70,10 @@ async def test_a_reread_on_done_waits_for_rows_at_or_past_the_ends_counts(agent,
         builds.set()
         after = await asyncio.wait_for(reread, 10)
         assert readcount.at_or_past(keeper.counts, counts)
-        assert all(r.get("key") != key or r.get("applying") is None for r in after["board"][0])
+        before = [r for r in other["board"][0] if r.get("key") == key]
+        assert len(before) == 1 and before[0]["decided"] is None, "undecided before the write"
+        # decided, the board item is closed: the re-read draws it gone, never the undecided row from before
+        assert [r for r in after["board"][0] if r.get("key") == key] == []
     finally:
         await keeper.stop()
 
