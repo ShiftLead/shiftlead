@@ -668,8 +668,9 @@ details.side .doing { margin-top: 8px; font-size: var(--t-small); line-height: 1
 .prreply { color: var(--muted); }
 .prmiss { padding: 0 2px 4px; white-space: normal; }
 /* its two tabs in the heading (§4.5 *The Prompts card*, *Two tabs*; TD-3249): *Sent n* and *Saved n*, the one shown
-   underlined; a lone tab is the heading alone, no press */
-.ptabs { display: inline-flex; gap: 2px; min-width: 0; }
+   underlined; a lone tab is the heading alone, no press. The tabs never shrink: the count line after them gives
+   way, so the summary's gap always stands between *Saved n* and it (TD-3295) */
+.ptabs { display: inline-flex; gap: 2px; flex: none; }
 .ptab { background: none; border: none; border-bottom: 2px solid transparent; padding: 2px 6px; color: var(--muted); font: inherit; font-size: var(--t-small); cursor: pointer; white-space: nowrap; }
 .ptab:hover:not(.lone) { color: var(--fg); }
 .ptab.on:not(.lone) { color: var(--fg); border-bottom-color: var(--link); }

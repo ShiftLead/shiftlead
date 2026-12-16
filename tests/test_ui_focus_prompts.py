@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -376,3 +377,16 @@ def test_each_tab_drawn_as_the_record_has_it(monkeypatch, tmp_path):
     card = _card(_render(monkeypatch, tmp_path, {"prompts": said}))
     assert 'id="pfsent"' in card and 'id="pfsaved"' in card and 'id="savedlist"' in card
     assert "<form" not in card and "<textarea" not in card
+
+
+def test_the_tabs_never_shrink_into_the_count_line():
+    """TD-3295: the heading's tabs box does not shrink, so its last tab's count cannot run under the count line;
+    the summary's `.row.gap` gap stands between them and the count line gives way (ellipsis)."""
+    css = re.sub(r"/\*.*?\*/", "", (UI / "static" / "app.css").read_text(encoding="utf-8"), flags=re.S)
+    rules = {" ".join(sel.split()): body for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)}
+    tabs = rules[".ptabs"]
+    assert "flex: none" in tabs and "min-width: 0" not in tabs
+    count = rules[".prompts > summary #promptscount"]
+    assert "min-width: 0" in count and "text-overflow: ellipsis" in count
+    card = (UI / "templates" / "focus.html").read_text(encoding="utf-8")
+    assert '<summary class="row gap"><span class="h2" title="{{ help_title(\'prompts\') }}">Prompts</span>' in card
