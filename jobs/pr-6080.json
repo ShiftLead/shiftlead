@@ -5,19 +5,26 @@
  "object": "6080",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6080",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td3258-docs-audit-responsive-status",
  "pr": 6080,
- "entered_at": "2026-12-16T00:06:17Z",
+ "entered_at": "2026-12-16T00:07:28Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
    "at": "2026-12-16T00:06:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-job-pr-6080",
+   "to": "protected-read",
+   "head": "f47d223e1b7579c0fd2d5e346834abec8c1c1239",
+   "at": "2026-12-16T00:07:28Z"
   }
  ],
  "closed_at": null
