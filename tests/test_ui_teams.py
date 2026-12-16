@@ -1477,6 +1477,10 @@ def test_a_second_switched_team_undeclared_in_its_ledger_draws_start_disabled(wo
     assert 'data-team-act="start"' not in head and "disabled" in head and ">Start</button>" in head
     assert "so its Start is refused" in page
     assert "<code>Team = solo | duo</code>" in page, "the switched teams alone, as Start's refusal counts them"
+    note = page.split('id="teamundeclared">')[1].split("</div>")[0]
+    assert note.startswith("<span>Undeclared") and note.endswith("</code></span>"), (
+        "TD-3181: the note's sentence is one child of its flex box, so it reads in order rather than as columns"
+    )
     declared.append("duo")
     page = client.get("/teams/duo").text
     head = page.split('id="teamhead"')[1].split("</div>")[0]
