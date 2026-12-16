@@ -2,17 +2,18 @@
  "id": "TD-3130",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3130",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3130",
  "pr": 6183,
- "entered_at": "2026-12-16T12:23:08Z",
+ "entered_at": "2026-12-16T12:25:49Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "0e88239cfcd56897242a503be7746244c1ef9d0e",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0e88239cfcd56897242a503be7746244c1ef9d0e",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:23:08Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6183 at 0e88239. Changes wanted: 1 blocking finding, 1 not. 1 (blocking). A shell opened by \"Open shell here\" becomes the PR's author. Such a shell is a record with repo: null, unattended: false, and its dir is the worker's or author's worktree under the checkout (live example on this host: ao-td-3195-td-3195-shell). _merge_records (agent_tick.py) therefore now includes it, the tick gives it the worktree's branch, director_merge.wrote() matches it by that branch, and authors() ranks it first because it is newer than the session it was opened beside. I ran the head's own functions on three cases, before (_repo_records) and after (_merge_records): - Unattended worker, ended, with a shell beside it: waits_merge goes False to True, with no holder. The director may then merge an unattended worker's PR once it is ready and inside merge_paths, which \u00a74.9b does not delegate (an interactive session's PR, or a filing PR nobody holds). An exited shell record counts too, since wrote() reads no state. - Unattended worker, live, with a shell: waits_merge goes False to True; only \"held by worker\" stops the merge. - Interactive author, live, with a shell: the author was read correctly before; now the shell is the author and the real author is a holder, so the merge is refused as \"held by author\". That is a regression on the case the delegation is for. The design already settles whose the branch is: \u00a74.3 \"A record with no agent\" says a shell opened in a worker's worktree shares the worker's branch, and that branch's claim is the worker's. Cure: leave a record whose adapter says agent: False out of _merge_records, for authors and holders both, and say so in \u00a74.4's sentence. The cure the review stage suggested (progress entries only for authorship, branch match kept for holders) is not enough: the shell would then be named as the holder and still refuse the interactive author's PR. Add tests for a shell beside an ended unattended worker (waits_merge stays False) and beside a live interactive author (the merge is not refused). 2 (not blocking). The review stage's finding holds: an agent session with no repo in the main checkout carries whatever branch that checkout has out, so checking out an ended worker's PR branch there makes a newer interactive session that PR's author. Leaving shells out does not cure this one. Ranking a no-repo record that matches by branch alone below any record of the repo that wrote the PR would. The rest holds: both the ready pass and _merge_refusal read _merge_records, nested checkouts resolve to the innermost, the entry's Done when is tested, the design and history are in the PR, and tests/test_director_merge.py passes at the head (28). No test covers either case above.",
+   "by": "ao-shiftlead-protected-read-td-3130",
+   "to": "build",
+   "head": "0e88239cfcd56897242a503be7746244c1ef9d0e",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3130",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:24:16Z",
+    "ended": "2026-12-16T12:25:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 457107,
+      "cache_write": 99920,
+      "input": 12,
+      "output": 5474,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3865
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:25:49Z"
   }
  ],
  "intent": null,
