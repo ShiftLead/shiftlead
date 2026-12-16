@@ -192,6 +192,56 @@ about it has a gate to lift (TD-1831, TD-1833).
 """
 
 
+# `--team-claims` (§4.5 *Widths*, TD-3265): a team whose claims are as wide as the live ones — holders named
+# `build-td-NNNN` and `design-td-NNNN`, a `designer` chip and a PR with its state — each on an entry with a title
+CLAIMS = (  # (holder, role, entry, its title, its PR)
+    ("design-td-3253", "designer", "TD-3253", "The Inbox paints a little over a second after the bar", None),
+    ("build-td-3230", "grinder", "TD-3230", "A team's flow pick saves in place and says what it changed", 6083),
+    ("build-td-3171", "grinder", "TD-3171", "Every page read live at the narrow end of each shape", 6090),
+)
+CLAIM_TEAM = "ao-grind"
+
+
+def claims_ledger(ledger: str) -> str:
+    """The fixture ledger with an entry for each of `CLAIMS`, so each row of the team's facet has its title."""
+    last = "| TD-004 | A fixture entry held for the person | Low | Open |\n"
+    rows = "".join(f"| {ref} | {title} | Medium | Open |\n" for _, _, ref, title, _ in CLAIMS)
+    entry = (
+        "\n## {ref}: {title}\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-12-14\n**Owner:** grinder\n"
+        "**Kind:** build\n**Status:** Open\n**Location:** nowhere\n\n**Why:** a claim of the fixture team's.\n\n"
+        "**Done when:** never.\n"
+    )
+    assert ledger.count(last) == 1, "the fixture ledger's table still ends at TD-004"
+    entries = "".join(entry.format(ref=ref, title=title) for _, _, ref, title, _ in CLAIMS)
+    return ledger.replace(last, last + rows) + entries
+
+
+def write_claim_prs(home: Path, repo: Path) -> None:
+    """The fixture repo's kept PR reading, before the host agent starts: each of `CLAIMS`' PRs merged. The repo has no
+    origin, so the tick's PR read fails and keeps what it had (`prs` with its `error`), and a claim's PR reads
+    *merged*."""
+    import json
+
+    recent = [
+        {"number": pr, "title": title, "url": "", "state": "merged", "branch": holder, "head": "", "base": "main",
+         "author": "look", "draft": False, "created": None, "closed": None}
+        for holder, _, _, title, pr in CLAIMS if pr
+    ]  # fmt: skip
+    reading = {str(repo): {"name": repo.name, "root": str(repo), "prs": {"open": [], "recent": recent}}}
+    (home / "repos.json").write_text(json.dumps(reading), encoding="utf-8")
+
+
+def start_claims(call_sync, repo: Path) -> None:
+    """`CLAIMS`' holders: a shell session each, of the team `CLAIM_TEAM` in its role, holding its entry and PR and
+    saying what it is doing, so the team's card draws its three facets side by side as a live one does."""
+    for holder, role, ref, _, pr in CLAIMS:
+        sid = call_sync(
+            "create", name=holder, dir=str(repo), repo=str(repo), adapter="shell", team=CLAIM_TEAM, role=role
+        )["id"]
+        call_sync("progress", id=sid, ref=ref, status="claimed", pr=pr)
+        call_sync("doing", caller=sid, id=sid, text=f"{ref}: running the suite, then the precheck")  # the facet Doing
+
+
 def refuse_live(home: Path) -> str | None:
     """Why `home` may not be a scratch home, or None. The live home and anything under it are refused."""
     h, live = home.expanduser().resolve(), LIVE_HOME.resolve()
@@ -225,10 +275,11 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
     return env
 
 
-def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = None) -> Path:
+def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = None, claims: bool = False) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
-    `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`."""
+    `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
+    entries too."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -244,12 +295,13 @@ def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = Non
     stub = lb.board_stub("User attention", "user_attention")
     (repo / "docs" / "user_attention.md").write_text(stub, encoding="utf-8")
 
+    ledger = claims_ledger(LEDGER) if claims else LEDGER
     if v2:
-        for rel, text in lb.split(LEDGER, "").items():
+        for rel, text in lb.split(ledger, "").items():
             (repo / "docs" / "ledger" / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / "docs" / "ledger" / rel).write_text(text, encoding="utf-8")
     else:
-        (repo / "docs" / "technical_debt.md").write_text(LEDGER, encoding="utf-8")
+        (repo / "docs" / "technical_debt.md").write_text(ledger, encoding="utf-8")
     # the Inbox runs the board reader a registered repo carries. This checkout pins agent-cadence (TD-129) and
     # carries no copies, so the fixture repo is a synced one made from the pinned tree's files
 
@@ -498,6 +550,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="the seat ledger holds 31 days of figures as wide as *≈$317 + 11.7M tok unweighed* (TD-3264)",
     )
+    ap.add_argument(
+        "--team-claims",
+        action="store_true",
+        help="a team of three holding claims as wide as the live ones: `build-td-NNNN` holders, a `designer` chip, "
+        "a merged PR (TD-3265)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -530,7 +588,9 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, on_signal)
     try:
-        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot)
+        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot, claims=args.team_claims)
+        if args.team_claims:
+            write_claim_prs(home, repo)
         if args.room_wait:
             write_room_wait(home)
         if args.folded_note:
@@ -557,6 +617,8 @@ def main(argv: list[str] | None = None) -> int:
             if stopping:
                 return 0
             call_sync("create", name=name, dir=str(where), adapter="shell")
+        if args.team_claims and not stopping:
+            start_claims(call_sync, repo)
         ui = subprocess.Popen(
             [
                 sys.executable,

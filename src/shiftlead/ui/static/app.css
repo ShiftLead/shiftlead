@@ -980,6 +980,14 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
   .mrow .mtitle, .mrow .mpr { grid-column: 1 / -1; } .mrow .mtitle { grid-row: 2; } .mrow .mpr { grid-row: 3; }
   .mrow :is(.mtitle, .mpr):empty { display: none; }
 }
+/* …and so in a facet under 420 px wide, a desk's narrow end, where its three facets stand side by side and the fixed tracks
+   left a title 10 px at 1101 (§4.5 *Widths*, §4.5a *team card: TDs in motion*, TD-3265): the same rules as above */
+.fmotion { container: fmotion / inline-size; }
+@container fmotion (max-width: 419.98px) {
+  .mrow { grid-template-columns: var(--phase-w) 18px calc(var(--ref-n, 6) * var(--mch)) minmax(0, 1fr); }
+  .mrow .mtitle, .mrow .mpr { grid-column: 1 / -1; } .mrow .mtitle { grid-row: 2; } .mrow .mpr { grid-row: 3; }
+  .mrow :is(.mtitle, .mpr):empty { display: none; }
+}
 .phase { flex: none; font-size: var(--t-cap); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 3px; color: var(--seg-fg); }
 /* the stage chip's colour, a palette name of the flow's stage (§4.9c `color`, TD-704); grey where no stage holds the
    claim — *you*, a role's word */
