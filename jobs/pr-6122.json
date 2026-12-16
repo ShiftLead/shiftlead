@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6122",
+ "holder": null,
  "branch": "lift/TD-3280/live",
  "pr": 6122,
- "entered_at": "2026-12-16T05:30:11Z",
+ "entered_at": "2026-12-16T05:31:37Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "e822b968859fa9acede873eacbcfd4ec166500e8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e822b968859fa9acede873eacbcfd4ec166500e8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "e822b968859fa9acede873eacbcfd4ec166500e8",
    "at": "2026-12-16T05:30:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at e822b968859fa9acede873eacbcfd4ec166500e8. Re-ran the check against promote/live as it stands (7e40e7e5, no shadowing branch): file-contains passes, #6111's merge aa785d86 is an ancestor of it, and the home's promote tree is at that commit. The diff only drops the Blocked by line and logs the lift; the Event section stays, and it merges cleanly.",
+   "by": "ao-shiftlead-protected-read-job-pr-6122",
+   "to": "merge",
+   "head": "e822b968859fa9acede873eacbcfd4ec166500e8",
+   "at": "2026-12-16T05:31:37Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "e822b968859fa9acede873eacbcfd4ec166500e8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
