@@ -1,0 +1,21 @@
+{
+ "id": "pr-6252",
+ "kind": "lift",
+ "seat": "unheld-pull-requests",
+ "object": "6252",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-pr-6252",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-16T21:45:20.997569+00:00",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
