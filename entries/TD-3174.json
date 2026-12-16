@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3174",
+ "holder": null,
  "branch": "build-td-3174",
  "pr": 6200,
  "entered_at": "2026-12-16T13:51:57Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "505e14180aeef8ceb5faa5dab1b9cf4606a1b1af",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "505e14180aeef8ceb5faa5dab1b9cf4606a1b1af",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T13:51:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 505e14180aeef8ceb5faa5dab1b9cf4606a1b1af. Comments and docstrings only: every changed Python file's AST with docstrings blanked equals the merge base's. Each 'first shape's item 1-5' matches that item in \u00a74.9c at the parent of TD-1954's design merge (ace8cd6b8^), and both passages cited exist in today's \u00a74.9c. No first-shape item or rule is left cited as \u00a74.9c's own in src, tests or scripts; the flow checks' rule numbers stay. UI check has no page_widths line; not a finding, since no page changed.",
+   "by": "ao-shiftlead-protected-read-td-3174",
+   "to": "merge",
+   "head": "505e14180aeef8ceb5faa5dab1b9cf4606a1b1af",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3174",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T13:52:52Z",
+    "ended": "2026-12-16T13:54:33Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 504942,
+      "cache_write": 88472,
+      "input": 14,
+      "output": 4577,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1247
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T13:54:33Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3174": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "505e14180aeef8ceb5faa5dab1b9cf4606a1b1af",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
