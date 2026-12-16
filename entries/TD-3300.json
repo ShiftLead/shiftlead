@@ -2,17 +2,18 @@
  "id": "TD-3300",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3300",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3300",
  "pr": 6169,
- "entered_at": "2026-12-16T11:18:40Z",
+ "entered_at": "2026-12-16T11:20:34Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e90a5c9b20e4acc64325b195f69ef7fea73d3263",
+   "head": "1ced9470086e71d2e6e9d1c017db528066dc51ef",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T11:18:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 1ced947. tests/test_ui_page_bytes.py passes (22), and I measured 61 KB gzipped / 778 KB decoded at 45 Waiting and 71 KB / 966 KB at 90, inside both bounds; the live read is split to TD-3315. Three findings, none blocking: (1) docs/design/4.5-ui.md:4822 adds a dated clause to the design ('the bound held by TD-3300's seeded home, 2026-12-16'); this repo keeps the date in docs/history/TD-3300.md, which already has it. (2) docs/history/TD-3300.md says the test holds both pages under 150 KB gzipped and 1 MB decoded 'at that Waiting and at twice it', but at 90 Waiting the test asserts only the decoded size. (3) The Log line in docs/ledger/archive/TD-3300.md gives figures from the earlier seed (41 KB gzipped, 768 KB, 951 KB at 90); the head sends 61 KB, 778 KB and 966 KB.",
+   "by": "ao-shiftlead-review-td-3300",
+   "to": "protected-read",
+   "head": "1ced9470086e71d2e6e9d1c017db528066dc51ef",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3300",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T11:19:12Z",
+    "ended": "2026-12-16T11:20:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 216747,
+      "cache_write": 66653,
+      "input": 8,
+      "output": 2476,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3347
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 4388,
+      "cache_read": 699954,
+      "cache_write": 82361,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5134
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T11:20:34Z"
   }
  ],
  "intent": null,
