@@ -175,7 +175,7 @@ def test_the_card_sits_between_working_and_git_folded():
     assert html.index('data-side="working"') < html.index('data-side="prompts"') < html.index('data-side="git"')
     tag = card[card.index("<details") : card.index(">", card.index("<details"))]
     assert " open" not in tag and "{% if s.agent %}" in html[html.index('data-side="prompts"') - 120 :][:120]
-    assert "help_title('prompts')" in card[:600]
+    assert "help_attr('prompts')" in card[:600]
 
 
 def test_the_view_names_each_prompts_sender():
@@ -389,4 +389,4 @@ def test_the_tabs_never_shrink_into_the_count_line():
     count = rules[".prompts > summary #promptscount"]
     assert "min-width: 0" in count and "text-overflow: ellipsis" in count
     card = (UI / "templates" / "focus.html").read_text(encoding="utf-8")
-    assert '<summary class="row gap"><span class="h2" title="{{ help_title(\'prompts\') }}">Prompts</span>' in card
+    assert '<summary class="row gap"><span class="h2"{{ help_attr(\'prompts\') }}>Prompts</span>' in card

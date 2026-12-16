@@ -402,7 +402,7 @@ def test_a_concluded_team_is_drawn_like_a_stopped_one_with_start_alone(world, cl
     assert '<div class="meta notconcluded"' in head and "not concluded: grind-1 working</div>" in head
     # …on the *i* panel's Definition line, not the header's row (TD-418, built by TD-428)
     assert head.index('class="note secinfo helppanel"') < head.index('class="defline"') < head.index("notconcluded")
-    assert 'title="Says why this team cannot be started yet:' in head
+    assert 'data-tip="not-concluded"' in head
     lead = {"tail": [], "capabilities": ["control"]}  # the manager, as the records say it: never declares
     member = {"tail": [], "controllers": ["orc-ao"]}
     fleet.sessions[0] = {**badged("orc-ao", "ao-grind", state="needs-you"), **lead}
@@ -427,9 +427,9 @@ def test_a_live_teams_card_carries_stop_and_stop_now_and_its_fold(world, client)
     html = client.get("/").text
     head = html[html.index('<section class="tgroup" data-team="ao-grind"') :]
     head = head[: head.index('<div class="grid">')]
-    assert 'data-team-act="stop" data-team="ao-grind" title' in head
+    assert 'data-team-act="stop" data-team="ao-grind" data-tip' in head
     assert ">Wind down</button>" in head and ">Stop</button>" not in head  # the label says how it differs from Stop now
-    assert 'data-team-act="stopnow" data-team="ao-grind" title' in head
+    assert 'data-team-act="stopnow" data-team="ao-grind" data-tip' in head
     assert 'data-team-act="start"' not in head
     assert 'data-fold="ao-grind" data-n="1" data-live="1" data-ended="0" aria-expanded="true"' in head
     assert "▾ 1 live<" in head
@@ -501,7 +501,6 @@ def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, c
             "live": 0,
             "concluded": {"names": ["a", "b"], "restart": False},
         },  # fmt: skip
-        help_title=lambda k: k,
     )
     assert 'data-closes="a, b"' in head
     js = (Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()

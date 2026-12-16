@@ -1191,6 +1191,9 @@
   // so a card's page that compares a re-read with what is drawn never reads a menu opened and closed as a change
   AO.asDrawn = function (el) {
     const c = el.cloneNode(true);
+    // the `title` that `helps.js`' listener set on a control carrying `data-tip` (TD-3298): a control hovered once is
+    // not taken for a changed one
+    [c, ...c.querySelectorAll("[data-tip][title]")].filter((x) => x.matches("[data-tip][title]")).forEach((x) => x.removeAttribute("title"));
     [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
       s.removeAttribute("data-filled");
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
@@ -11598,15 +11601,12 @@
           + (v.restartable
             ? ` <button class="btn sm" data-act="restart" data-id="${id}"${v.restart_marked ? "" : ` data-confirm="Restart ${esc(v.name || id)}? It is closed if still there and started again from its launch record, in its team."`}>Restart</button>`
             : "");
-        // §4.5a *The help text* (TD-167): each button's title from the page's own fixed text (`#help-exited`), never
-        // composed here — Forget's with *forgotten by itself …* on a line of its own on a closed record (§4.5a, TD-964)
-        const hp = $("#help-exited");
-        if (hp) {
-          const titles = { resume: hp.dataset.titleResume, "resume-form": hp.dataset.titleResumeForm, restart: hp.dataset.titleRestart };
-          Object.entries(titles).forEach(([act, tt]) => $$(`[data-act="${act}"]`, ex).forEach((b) => { b.title = tt || ""; }));
-          $$('[data-help-key="new-here"]', ex).forEach((b) => { b.title = hp.dataset.titleNewHere || ""; });
-          $$('[data-act="remove"]', ex).forEach((b) => { b.title = (hp.dataset.titleForget || "") + (v.closed_keep ? `\n${v.closed_keep}` : ""); });
-        }
+        // §4.5a *The help text* (TD-167): each button's title its help sentence, by key from `helps.js` (§4.5 *Page
+        // loads*: *Each fixed text once a page*, TD-3298), never composed here — Forget's with *forgotten by itself …*
+        // on a line of its own on a closed record (§4.5a, TD-964)
+        ["resume", "resume-form", "restart"].forEach((key) => $$(`[data-act="${key}"]`, ex).forEach((b) => { b.title = AO.help(key); }));
+        $$('[data-help-key="new-here"]', ex).forEach((b) => { b.title = AO.help("new-here"); });
+        $$('[data-act="remove"]', ex).forEach((b) => { b.title = AO.help("forget") + (v.closed_keep ? `\n${v.closed_keep}` : ""); });
         // the i panel's paragraph on how long the record stays, the view's own words (§4.4 *What the card says*, TD-3026)
         const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;
         // a team's member: the i panel's Resume-vs-Restart paragraph (design §4.9a *One member back, today*)
@@ -12274,7 +12274,8 @@
           const r = await fetch(location.pathname);
           if (!r.ok || mine !== reads) return;
           const got = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#teamhead");
-          if (got && mine === reads && got.innerHTML !== teamHead.innerHTML) teamHead.innerHTML = got.innerHTML;
+          // compared as drawn (`AO.asDrawn`): a Start or Wind down hovered once carries the `title` helps.js set
+          if (got && mine === reads && got.outerHTML !== AO.asDrawn(teamHead)) teamHead.innerHTML = got.innerHTML;
         } catch (e) {}  // the next read, or a reload, says it
       };
       AO.teamHeadMoved = () => [0, 3000, 10000, 30000].forEach((ms) => setTimeout(reread, ms));
@@ -12443,7 +12444,7 @@
       if (save) save.disabled = !dirty && !$(".setstale", f);
       if (cancel) cancel.hidden = !dirty;
       // **Send a test** sends the saved values, so not while the card holds others (§4.5a **You**: **Telegram**)
-      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; AO.offWhy($(".settgoff", f), dirty ? test.title : ""); }
+      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : AO.help("telegram-test"); AO.offWhy($(".settgoff", f), dirty ? test.title : ""); }
       // **Make key** waits while the Push card holds changes not yet saved (§4.5a **You**: **Push**)
       const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; AO.offWhy($(".setpushoff", f), make.title); }
       // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
@@ -12621,7 +12622,6 @@
     }));
     // **Send a test** (§4.5a **You**: **Telegram**, §4.10): `notify_test` at the home, its result in words beside the button
     $$(".settgtest", page).forEach((b) => {
-      b.dataset.title = b.title;
       b.addEventListener("click", async () => {
         const out = $(".settgsaid", b.closest("form"));
         b.disabled = true; out.textContent = "sending…"; out.classList.remove("warn");

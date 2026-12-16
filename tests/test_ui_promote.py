@@ -118,7 +118,7 @@ def test_a_copy_installed_by_hand_is_an_fyi_row_offering_promote_to_tag_it():
         )  # fmt: skip
         assert r["checks_why"] is None and r["unmet"] is None
         html = templates.get_template("inbox_rows.html").render(rows=[r], section="fyi")
-        assert 'data-act="promote" data-id="person" data-repo="shiftlead" title=' in html
+        assert 'data-act="promote" data-id="person" data-repo="shiftlead" data-tip=' in html
     # its Snooze ▾ sets it aside, as the retry row's does (review of #3265)
     until = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     for kw in (
@@ -165,7 +165,7 @@ def test_a_held_row_is_counted_whatever_auto_says_and_reads_rolled_back():
     html = templates.get_template("inbox_rows.html").render(rows=[r], section="needs")
     assert 'data-act="clear_promote"' not in html and 'data-act="promote"' in html and "Dismiss" not in html
     for key in ("promote", "promote-snooze"):
-        assert f'title="{first_sentence(key)}"'.replace("'", "&#39;") in html, key
+        assert f'data-tip="{key}"' in html and first_sentence(key), key
 
 
 def test_the_smoke_reads_checking_live_and_a_smoke_hold_reads_rolled_back_by_the_smoke():
@@ -230,7 +230,7 @@ def test_under_auto_main_ahead_is_an_fyi_row_saying_when_the_home_will_act():
     assert r["unmet"] == tree
     html = templates.get_template("inbox_rows.html").render(rows=[r], section="fyi")
     assert 'id="promote-shiftlead"' in html and ">Promote now</button>" in html and ">Promote</button>" not in html
-    assert f'title="{first_sentence("promote-now")}"'.replace("'", "&#39;") in html
+    assert 'data-tip="promote-now"' in html and first_sentence("promote-now")
     assert 'data-row="promote" data-when="1w"' in html and 'data-act="clear_promote"' not in html
     assert "not now: the checkout has 1 uncommitted change" in html
     # by hand the press still reads Promote

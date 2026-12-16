@@ -463,8 +463,8 @@ def test_the_bar_and_the_held_mark_are_drawn():
     t = Path(APP_JS).parents[1] / "templates"
     page = (t / "queue.html").read_text()
     assert page.index('id="qbar" role="status"') < page.index('id="queuelists"')
-    assert "help_title('queue-bar')" in page
-    assert "help_title('card-held')" in (t / "queue_card.html").read_text()
+    assert "help_attr('queue-bar')" in page
+    assert "help_attr('card-held')" in (t / "queue_card.html").read_text()
 
 
 def test_a_kept_button_is_wired_once_and_a_hold_ends_when_its_cause_does():

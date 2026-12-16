@@ -231,8 +231,8 @@ def test_the_row_is_seeded_on_a_live_record_and_hidden_on_an_unattended_or_ended
     html = client.get(f"/focus/{sid}").text
     row = _row(html)
     assert "hidden" not in row
-    # its hover is the help text's first sentence
-    assert 'title="Keys under the terminal — esc, tab, ⇧tab, ctrl, the drag pad ◂▴▾▸, ↵ and 1–9 — that type' in row
+    # its hover is the help text's first sentence, by key (TD-3298)
+    assert 'data-tip="soft-key-row"' in row
     keys = re.findall(r'<button [^>]*data-key="([^"]+)"', html[html.index('id="softkeys"') :])
     assert keys[:4] == ["Esc", "Tab", "BackTab", "Enter"] and keys[4:13] == [*map(str, range(1, 10))]
     bar = html[html.index('id="softkeys"') :]

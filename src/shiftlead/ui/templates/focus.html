@@ -33,9 +33,9 @@
         narrow query alone (`html.phonefocus`); kept current from the pushed delta as the identity line is -#}
     <div class="fstrip" id="fstrip" role="toolbar" aria-label="this session">
       <a class="sib" href="/" aria-label="the Sessions page" title="the Sessions page">‹</a>
-      <button type="button" class="swho" id="fwho" aria-haspopup="dialog" title="{{ help_title('strip') }}"><span class="sdot s-{{ s.state_class }}" id="fwhodot"></span><span class="mono nm">{{ s.name }}</span><span class="st" id="fwhost">{{ s.state_label }}{% if s.age %} {{ s.age }}{% endif %}</span><span class="car" aria-hidden="true">▾</span></button>
+      <button type="button" class="swho" id="fwho" aria-haspopup="dialog"{{ help_attr('strip') }}><span class="sdot s-{{ s.state_class }}" id="fwhodot"></span><span class="mono nm">{{ s.name }}</span><span class="st" id="fwhost">{{ s.state_label }}{% if s.age %} {{ s.age }}{% endif %}</span><span class="car" aria-hidden="true">▾</span></button>
       <button type="button" class="needpill hidden" id="fneeds" title="the session that has waited on you longest">▲ <span id="fneedsn">0</span></button>
-      <button type="button" class="sib" id="fmore" aria-haspopup="dialog" aria-label="more: everything else on this page" title="{{ help_title('sheet') }}">⋯</button>
+      <button type="button" class="sib" id="fmore" aria-haspopup="dialog" aria-label="more: everything else on this page"{{ help_attr('sheet') }}>⋯</button>
     </div>
     {#- §4.8a *The UI must not run under a pane* (TD-2456): inside the column, so the phone's screen shows it too, below the strip
         an open composer leaves uncovered -#}
@@ -129,7 +129,7 @@
           without the checks; no mode toggle, no Message, no Wrap up — nothing reads it and prose would run -#}
       {%- set close_now = (not s.agent and s.pane is not sameas false and s.state != 'closed') or (s.agent and s.own and s.ready_ok) %}
       <button class="btn sm next{% if not close_now %} hidden{% endif %}" id="fclose" data-act="close" data-id="{{ s.id }}" data-confirm="{{ s.close_confirm }}"
-              title="{{ help_title('close') }}">Close session</button>
+             {{ help_attr('close') }}>Close session</button>
       {# design §4.5a Focus header **mode toggle** (TD-096, *Focus watches*): named for what it does —
          Take over an unattended session (read-only until then) is the next act here, and **Hand back**
          takes the same slot once a member is held, a bordered plain button (TD-964, TD-1408); *Switch to
@@ -139,11 +139,11 @@
       {% if s.agent %}<button class="btn sm{% if s.unattended %} {{ 'link' if s.own and s.ready_ok else 'next' }}{% endif %}{% if s.mode_place != 'slot' %} hidden{% endif %}{% if s.taken_over %} tko{% endif %}" id="fmodeact" data-act="mode" data-via="focus" data-id="{{ s.id }}"{% if s.mode_confirm %} data-confirm="{{ s.mode_confirm }}"{% endif %}
               data-unattended="{{ 1 if s.unattended else 0 }}"
               title="{{ s.mode_title }}">{{ s.mode_act }}</button>
-      <button class="btn sm link" id="fmessage" data-act="message" data-id="{{ s.id }}" data-name="{{ s.name }}" data-when-ask="{{ s.read_when.ask if s.read_when else '' }}" data-when-note="{{ s.read_when.note if s.read_when else '' }}" data-line="{{ s.message_line }}" title="{% if s.message_line %}for {{ s.message_line }}&#10;{% endif %}{{ help_title('message') }}">✉ Message</button>
+      <button class="btn sm link" id="fmessage" data-act="message" data-id="{{ s.id }}" data-name="{{ s.name }}" data-when-ask="{{ s.read_when.ask if s.read_when else '' }}" data-when-note="{{ s.read_when.note if s.read_when else '' }}" data-line="{{ s.message_line }}" title="{% if s.message_line %}for {{ s.message_line }}&#10;{% endif %}{{ help_whole('message') }}">✉ Message</button>
       {# design §4.5a Focus **Wrap up** (TD-156, *What Wrap up promises*): a person's Wrap up is only
          the prompt; the hover and the press's toast say that the close is theirs #}
       <button class="btn sm link" id="fwrapup" data-act="wrapup" data-id="{{ s.id }}"
-              title="{{ help_title('wrap-up') }}">Wrap up</button>{% endif %}
+             {{ help_attr('wrap-up') }}>Wrap up</button>{% endif %}
       <button class="btn sm link" id="fshell" data-act="shell-here" data-id="{{ s.id }}" data-dir="{{ s.dir }}" title="a shell session in this session's directory, in a new tab (Shift: a window)">⌘ Open shell here</button>
       {% endif %}
       {# design §4.5a Focus header **Transcript** (TD-166): the Transcript page in a new tab, on any
@@ -182,8 +182,8 @@
              act is here and not on the acts line; enabled only when Ready to close passes #}
           {#- …or, on the person's own session, past a shell's SHELL_WAIT with the shell its only failing row (TD-761) #}
           <button id="fclosemenu" data-act="close" data-id="{{ s.id }}" data-confirm="{{ s.shell_close or s.close_confirm }}"{% if not (close_now or (s.agent and (s.ready_ok or s.shell_close))) %} disabled{% endif %}
-                  title="{{ help_title('close') }}">Close</button>
-          <button class="danger" id="fkill" data-act="kill" data-id="{{ s.id }}" data-confirm="Kill {{ s.name }}? The worktree is kept." title="{{ help_title('kill') }}">✕ Kill</button>
+                 {{ help_attr('close') }}>Close</button>
+          <button class="danger" id="fkill" data-act="kill" data-id="{{ s.id }}" data-confirm="Kill {{ s.name }}? The worktree is kept."{{ help_attr('kill') }}>✕ Kill</button>
         </div>
       </details>
       {% endif %}
@@ -235,7 +235,7 @@
         (`AO.softKey`); `1–9` turns it to its digit page, `1`–`9` and `‹`, and on a phone `⌄` stands in `1–9`'s place
         while the keyboard is up for the terminal. Drawn by the media query in app.css; seeded hidden where the
         terminal takes no keys — an unattended record (read-only) or an ended one — and shown and hidden by `app.js` -#}
-    <div class="softkeys{% if s.unattended or s.state in ('exited', 'closed') %} hidden{% endif %}" id="softkeys" role="group" aria-label="terminal keys" title="{{ help_title('soft-key-row') }}">
+    <div class="softkeys{% if s.unattended or s.state in ('exited', 'closed') %} hidden{% endif %}" id="softkeys" role="group" aria-label="terminal keys"{{ help_attr('soft-key-row') }}>
       {%- for key, label, cls in [('Esc', 'esc', ''), ('Tab', 'tab', ''), ('BackTab', '⇧tab', ' wide')] %}
       <button type="button" tabindex="-1" class="skm{{ cls }}" data-key="{{ key }}">{{ label }}</button>
       {%- endfor %}
@@ -275,7 +275,7 @@
             with the body the chip was drawn with, its `title` the whole title and the body's opening — the person's
             own file, never a session's words. They wrap here -#}
         {%- if s.agent %}
-        <span class="row gap wrap promptchips{% if pin_off %} hidden{% endif %}{% if not pinned %} nopins{% endif %}" id="promptchips" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
+        <span class="row gap wrap promptchips{% if pin_off %} hidden{% endif %}{% if not pinned %} nopins{% endif %}" id="promptchips" role="group" aria-label="pinned prompts"{{ help_attr('pinned-prompts') }}>
           {%- for p in pinned %}{{ pin_chip(p) }}{% endfor %}
         </span>
         {%- endif %}
@@ -295,7 +295,7 @@
           every pinned prompt, those the bar draws hidden: where the bar has room for fewer than four, `app.js` moves
           the ones it cannot show into the menu and counts them in **+n** -#}
       {%- if s.agent %}
-      <span class="pinbar{% if pin_off %} hidden{% endif %}{% if not pinned %} nopins{% endif %}" id="pinbar" role="group" aria-label="pinned prompts" title="{{ help_title('pinned-prompts') }}">
+      <span class="pinbar{% if pin_off %} hidden{% endif %}{% if not pinned %} nopins{% endif %}" id="pinbar" role="group" aria-label="pinned prompts"{{ help_attr('pinned-prompts') }}>
         <span class="pinrow" id="pinrow">{% for p in pinned[:4] %}{{ pin_chip(p, "btn sm chip", loop.index0) }}{% endfor %}</span>
         <details class="more" id="pinmore"{% if pinned|length <= 4 %} hidden{% endif %}><summary class="btn sm" title="the other pinned prompts">+{{ pinned|length - 4 }} ▾</summary>
           <div class="menu">{% for p in pinned %}{{ pin_chip(p, "", loop.index0, loop.index0 < 4) }}{% endfor %}</div>
@@ -312,7 +312,7 @@
         read-only line with **Take over**, standing in the key bar's place — the key bar is not drawn on a
         read-only attach. Shown and hidden by the record's mode and its ending, as the key bar is -#}
     {%- set ended = s.state in ('exited', 'closed') %}
-    {% if s.agent %}<div class="fwatch{% if not s.unattended or ended %} hidden{% endif %}" id="fwatch" title="{{ help_title('watching-line') }}">
+    {% if s.agent %}<div class="fwatch{% if not s.unattended or ended %} hidden{% endif %}" id="fwatch"{{ help_attr('watching-line') }}>
       <span class="q">Watching. This session runs unattended.</span>
       <button type="button" class="btn" data-act="mode" data-via="focus" data-id="{{ s.id }}" data-unattended="1"{% if s.mode_confirm %} data-confirm="{{ s.mode_confirm }}"{% endif %} id="fwatchgo">Take over</button>
     </div>{% endif %}
@@ -321,7 +321,7 @@
         way the phone's keyboard comes up for it. On an unattended record the field is **Message** and there is
         no ⌨; on an ended record neither is drawn -#}
     {%- set invite = ('Message ' ~ s.name ~ '…') if s.unattended else ('✎ Compose a prompt…' if s.agent else 'Type a command…') %}
-    <div class="fibar{% if ended %} hidden{% endif %}" id="fibar" title="{{ help_title('input-bar') }}">
+    <div class="fibar{% if ended %} hidden{% endif %}" id="fibar"{{ help_attr('input-bar') }}>
       <button type="button" class="fask" id="fask" data-invite="{{ '✎ Compose a prompt…' if s.agent else 'Type a command…' }}" data-message="Message {{ s.name }}…"{% if s.unattended %} data-mode="message"{% endif %}>{{ invite }}</button>
       <button type="button" class="fkbd{% if s.unattended %} hidden{% endif %}" id="fkbd" aria-label="type into the terminal" title="type into the terminal: the keyboard comes up for it">⌨</button>
     </div>
@@ -336,7 +336,7 @@
        rail, the terminal taking the width. Read before the first paint, so a put-away panel never
        flashes open; this browser's, for every session and the popped-out window alike. #}
     <script>try { if (JSON.parse(localStorage.getItem("ao.focus.side")) === "away") document.getElementById("side").classList.add("rail"); } catch (e) {}</script>
-    <div class="sidetop row"><span class="grow"></span><button class="btn sm link" type="button" id="sideaway" title="{{ help_title('side-panel') }} (s)">» put away</button></div>
+    <div class="sidetop row"><span class="grow"></span><button class="btn sm link" type="button" id="sideaway" title="{{ help_whole('side-panel') }} (s)">» put away</button></div>
     {# the rail: «, then one glyph per card that has something to say, in the panel's order, drawn
        from the same pushed delta the cards are (`renderRail`) #}
     <div class="siderail" id="siderail">
@@ -361,7 +361,7 @@
     {%- set saved_on = not s.unattended and s.state not in ('exited', 'closed', 'scheduled') %}
     {%- set no_tab = not s.prompts and not saved_on %}
     {% if s.agent %}<details class="card pad side prompts{% if no_tab %} hidden{% endif %}" data-side="prompts" id="promptscard">
-      <summary class="row gap"><span class="h2" title="{{ help_title('prompts') }}">Prompts</span><span class="ptabs" id="ptabs" role="tablist" aria-label="Prompts"><button type="button" class="ptab" role="tab" data-tab="sent" id="ptabsent"{% if not s.prompts %} hidden{% endif %}>Sent <span class="ptn" id="ptsentn">{{ (s.prompts or [])|length }}</span></button><button type="button" class="ptab" role="tab" data-tab="saved" id="ptabsaved"{% if not saved_on %} hidden{% endif %}>Saved <span class="ptn" id="ptsavedn">{{ saved_count if saved_count is defined else 0 }}</span></button></span><span class="meta" id="promptscount"></span></summary>
+      <summary class="row gap"><span class="h2"{{ help_attr('prompts') }}>Prompts</span><span class="ptabs" id="ptabs" role="tablist" aria-label="Prompts"><button type="button" class="ptab" role="tab" data-tab="sent" id="ptabsent"{% if not s.prompts %} hidden{% endif %}>Sent <span class="ptn" id="ptsentn">{{ (s.prompts or [])|length }}</span></button><button type="button" class="ptab" role="tab" data-tab="saved" id="ptabsaved"{% if not saved_on %} hidden{% endif %}>Saved <span class="ptn" id="ptsavedn">{{ saved_count if saved_count is defined else 0 }}</span></button></span><span class="meta" id="promptscount"></span></summary>
       <div class="ppane" id="ppsent" role="tabpanel">
         <input type="search" class="pfilter" id="pfsent" placeholder="filter" aria-label="filter the sent prompts" autocomplete="off" spellcheck="false" hidden>
         <div class="promptlist" id="promptlist"></div>
@@ -439,7 +439,7 @@
        ✓, or the first failing check and +n for the rest, in amber — and not drawn on a `closed` record,
        which has nothing left to close (an `exited` one keeps it: Close still kills its pane) #}
     {% if s.agent and s.state != 'closed' %}<details class="card pad side" data-side="ready">
-      <summary class="row gap"><span class="h2">Ready to close</span><span class="meta mono small sumval" id="readysum"></span><span class="grow"></span><button class="btn sm{% if not s.own %} hidden{% endif %}" id="closebtn" data-act="close" data-id="{{ s.id }}" data-confirm="Close {{ s.name }}? It is killed and its worktree reaped unless that would lose something." title="{{ help_title('close') }}" disabled>Close session</button></summary>
+      <summary class="row gap"><span class="h2">Ready to close</span><span class="meta mono small sumval" id="readysum"></span><span class="grow"></span><button class="btn sm{% if not s.own %} hidden{% endif %}" id="closebtn" data-act="close" data-id="{{ s.id }}" data-confirm="Close {{ s.name }}? It is killed and its worktree reaped unless that would lose something."{{ help_attr('close') }} disabled>Close session</button></summary>
       <div class="checks" id="checks"></div>
       <div class="note">{% if s.own %}Closing is your act; the checklist only says when it is ready.{% else %}A team member is closed by its team's Wind down or Start once these pass; Close this one alone is under more ▾.{% endif %}</div>
     </details>{% endif %}
@@ -536,7 +536,7 @@
   </div>
   {#- design §4.5a **the switcher** (§4.5 *Phone layout*, TD-1299): every record in the Sessions page's order, grouped,
       the open one marked *here*; seeded here and kept from the light stream's `state` deltas -#}
-  <div class="nsheet" id="fswitch" role="dialog" aria-modal="true" aria-label="switch session" title="{{ help_title('switcher') }}" data-rows='{{ (switch_rows or []) | tojson }}'>
+  <div class="nsheet" id="fswitch" role="dialog" aria-modal="true" aria-label="switch session"{{ help_attr('switcher') }} data-rows='{{ (switch_rows or []) | tojson }}'>
     <div class="grab" aria-hidden="true"></div>
     <div id="fswitchlist"></div>
   </div>

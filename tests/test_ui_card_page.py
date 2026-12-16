@@ -32,7 +32,7 @@ def test_the_page_draws_one_card_with_its_controls_under_its_line_and_bar(tmp_pa
     assert re.findall(r'class="cw\d">([^<]+)<', where) == ["Up next", "1", "s"]  # group, place, repo
     assert "● live — values update in place; nothing here moves" in html
     assert 'id="boardadd"' in html  # Put on the board's dialog, a box the page holds for
-    assert "Counts what changed on this card since it was drawn" in html  # the bar's own help entry
+    assert 'data-tip="card-bar"' in html  # the bar's own help entry, by key (TD-3298)
     assert 'class="qmoves"' in html  # drawn by the Queue's renderer; the page's stylesheet hides the moves
 
 

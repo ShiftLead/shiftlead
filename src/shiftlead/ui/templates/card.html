@@ -139,12 +139,12 @@
          dialog of profiles, then the kill and the resume under the pick; Wait the limited row's snooze until the reset #}
       {% from "limited_acts.html" import limited_acts %}{{ limited_acts(s.id, s.name, s.switch_hold, s.wait_until, 'next') }}
     {% elif next_act == 'forget' %}
-      <button class="btn sm next" data-act="remove" data-verb="forgetting…" data-id="{{ s.id }}" title="{{ help_title('forget') }}">Forget</button>
+      <button class="btn sm next" data-act="remove" data-verb="forgetting…" data-id="{{ s.id }}"{{ help_attr('forget') }}>Forget</button>
     {% elif next_act == 'message' %}
       {# a seat on call (TD-097): asking it is how it comes — the same control as *more*'s #}
-      <button class="btn sm next" data-act="message" data-id="{{ s.id }}"{% if s.seat %} data-seat="1"{% endif %} data-name="{{ s.name }}" data-when-ask="{{ s.read_when.ask if s.read_when else '' }}" data-when-note="{{ s.read_when.note if s.read_when else '' }}" data-line="{{ s.message_line }}" title="{% if s.message_line %}for {{ s.message_line }}&#10;{% endif %}{{ help_title('message') }}">Message…</button>
+      <button class="btn sm next" data-act="message" data-id="{{ s.id }}"{% if s.seat %} data-seat="1"{% endif %} data-name="{{ s.name }}" data-when-ask="{{ s.read_when.ask if s.read_when else '' }}" data-when-note="{{ s.read_when.note if s.read_when else '' }}" data-line="{{ s.message_line }}" title="{% if s.message_line %}for {{ s.message_line }}&#10;{% endif %}{{ help_whole('message') }}">Message…</button>
     {% elif next_act == 'close' %}
-      <button class="btn sm next" data-act="close" data-id="{{ s.id }}"{% if not s.agent %} data-confirm="{{ s.close_confirm }}"{% endif %} title="{{ help_title('close') }}">Close session</button>
+      <button class="btn sm next" data-act="close" data-id="{{ s.id }}"{% if not s.agent %} data-confirm="{{ s.close_confirm }}"{% endif %}{{ help_attr('close') }}>Close session</button>
     {% endif %}
     {# `data-focus`: while this browser holds the session popped out, it reads *Focus window* and
        raises that window (§4.5a **Focus**, TD-046) — a plain click only; a modifier is the browser's #}
@@ -164,23 +164,23 @@
         {%- else %}
         {#- a record with no agent (§4.5a *A record with no agent*, TD-666): no Message…, Wrap up or mode
             toggle — nothing reads its inbox, prose typed into it would run, and a shell stays the person's -#}
-        {% if s.agent %}<button data-act="message" data-id="{{ s.id }}"{% if s.seat %} data-seat="1"{% endif %} data-name="{{ s.name }}" data-when-ask="{{ s.read_when.ask if s.read_when else '' }}" data-when-note="{{ s.read_when.note if s.read_when else '' }}" data-line="{{ s.message_line }}" title="{% if s.message_line %}for {{ s.message_line }}&#10;{% endif %}{{ help_title('message') }}">Message…</button>{% endif %}
+        {% if s.agent %}<button data-act="message" data-id="{{ s.id }}"{% if s.seat %} data-seat="1"{% endif %} data-name="{{ s.name }}" data-when-ask="{{ s.read_when.ask if s.read_when else '' }}" data-when-note="{{ s.read_when.note if s.read_when else '' }}" data-line="{{ s.message_line }}" title="{% if s.message_line %}for {{ s.message_line }}&#10;{% endif %}{{ help_whole('message') }}">Message…</button>{% endif %}
         {%- if nopane %}
         {#- §4.5 row 6 *The menu draws what applies to the state* (TD-266): the process or the pane is
             gone, so Message…, Restart where restartable, and Forget — the rest are left out, not dimmed -#}
-        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %} title="{{ help_title('restart') }}">Restart</button>{% endif %}
+        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %}{{ help_attr('restart') }}>Restart</button>{% endif %}
         {#- never Forget on a seat while the definition names it (§4.5 *A seat*, TD-097) -#}
-        {% if not s.seat %}<button data-act="remove" data-verb="forgetting…" data-id="{{ s.id }}" title="{{ help_title('forget') }}">Forget</button>{% endif %}
+        {% if not s.seat %}<button data-act="remove" data-verb="forgetting…" data-id="{{ s.id }}"{{ help_attr('forget') }}>Forget</button>{% endif %}
         {%- else %}
         {# design §4.5a **more ▾** (TD-095): the mode's toggle, moved here from the card's badge #}
         {% if s.agent and not s.taken_over %}<button data-act="mode" data-via="card" data-id="{{ s.id }}"{% if s.unattended %} class="on"{% endif %}{% if s.mode_confirm %} data-confirm="{{ s.mode_confirm }}"{% endif %}>Switch to {{ 'interactive' if s.unattended else 'unattended' }}</button>{% endif %}
         {#- design §4.5a **more ▾** → **Restart** (§6 rule 2, TD-250): the Inbox row's RPC; confirms with no restart mark -#}
-        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %} title="{{ help_title('restart') }}">Restart</button>{% endif %}
-        {% if s.agent %}<button data-act="wrapup" data-id="{{ s.id }}" title="{{ help_title('wrap-up') }}">Wrap up</button>{% endif %}
-        <button data-act="kill" data-id="{{ s.id }}" data-confirm="Kill {{ s.name }}? The worktree is kept." title="{{ help_title('kill') }}">Kill</button>
+        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %}{{ help_attr('restart') }}>Restart</button>{% endif %}
+        {% if s.agent %}<button data-act="wrapup" data-id="{{ s.id }}"{{ help_attr('wrap-up') }}>Wrap up</button>{% endif %}
+        <button data-act="kill" data-id="{{ s.id }}" data-confirm="Kill {{ s.name }}? The worktree is kept."{{ help_attr('kill') }}>Kill</button>
         {# enabled only when Ready to close passes (§4.5): dimmed here means disabled, and says why — or, on
            the person's own session, when its only failing row is a shell past SHELL_WAIT, confirming it (TD-761) #}
-        <button data-act="close" data-id="{{ s.id }}" data-confirm="{{ s.shell_close if s.shell_close else 'Close ' ~ s.name ~ '?' if s.agent else s.close_confirm }}"{% if not (s.ready_ok or s.shell_close) %} disabled title="not ready to close — {{ s.not_ready | join(', ') }}: Focus has the checklist; Kill keeps the worktree"{% else %} title="{{ help_title('close') }}"{% endif %}>Close</button>
+        <button data-act="close" data-id="{{ s.id }}" data-confirm="{{ s.shell_close if s.shell_close else 'Close ' ~ s.name ~ '?' if s.agent else s.close_confirm }}"{% if not (s.ready_ok or s.shell_close) %} disabled title="not ready to close — {{ s.not_ready | join(', ') }}: Focus has the checklist; Kill keeps the worktree"{% else %}{{ help_attr('close') }}{% endif %}>Close</button>
         {% if not (s.ready_ok or s.shell_close) %}<span class="offwhy">not ready to close — {{ s.not_ready | join(', ') }}</span>{% endif %}
         <button data-act="shell-here" data-id="{{ s.id }}" data-dir="{{ s.dir }}" title="a shell session in this session's directory, in a new tab (Shift: a window)">Open shell here</button>
         {# design §4.5a **Pop out** (TD-046): client-side, nothing is written to the record #}
