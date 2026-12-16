@@ -2,22 +2,29 @@
  "id": "TD-3245",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3245",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3245",
  "pr": 6251,
- "entered_at": "2026-12-16T22:22:50Z",
+ "entered_at": "2026-12-16T22:25:45Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7a55310d07f7b8ddb25c4920c6e9fa8bc57875cd",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T22:22:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7a55310d. The per-repo keep works for a repo whose n moves. There are 3 findings, 2 blocking. 1. BLOCKING: a hand-off or its Dismiss leaves stale kept rows. `_ledger_beside` (src/shiftlead/ui/inbox.py) replaces the digest of `handed` with the person inbox's `rev` whenever `rev` is an int. But `handed` is not in the person store: `handed_list` reads the holders' session inboxes (agent_mail.py:335-345). - **Have a session do it** (`_entry_send`) sends to the seat alone. `_msg` saves `person_store` only for a send to the person or an fyi, and `_mark` saves it only when a person copy exists. - `rpc_inbox_dismiss` of a handed row marks the seat's copy and saves no person store (its save is gated on `dismissed`, which holds person-inbox ids only). So `rev` does not move and the kept group is served. Run at this head with one `decision (paul)` entry, the same `n` and the same `inbox_rev`: - hand-off added: kept rows give `answered=None`, a whole derivation gives `handed`; - hand-off dismissed: kept rows still give `handed`, a whole derivation gives `None`. On main the next build draws both at once. Here the entry stays counted as the person's after they handed it on, or stays hidden under \"handed to\" after they dismissed it, until a build a minute later or some unrelated key moves. The design paragraph's claim that hand-offs are \"told by its rev\", the docstring's \"every write to it moves\" and the history line all say what the code does not bear out. Wanted: key `handed` by what its rows read (a digest of id, holder, entry, outcome, closed_reason, at, without the holder_state stamp), correct the design and history text, and add a test that adds and then dismisses a hand-off with `rev` unchanged. Neither new test varies `handed`. 2. BLOCKING: no UI check. The PR changes src/shiftlead/ui/inbox.py and app.py, and this repo's rule (and design 4.9b \"A UI change is verified by its builder\") requires a **UI check** heading for anything under src/shiftlead/ui/, with screenshots and the scripts/page_widths.py line. The body says \"No page changes: no UI check\", but this changes what the Queue's and the Inbox's ledger rows are derived from, and finding 1 is a visible page fault such a look can catch. 3. Not blocking: the entry is archived Resolved while the third clause of its Done when (a shorter `rows` line on look_home's fixture home) is, by the PR body's own words, \"not shown\" (39/36 ms against whole builds of 34-76 ms). Either show it, or change that clause through the helper with the reason, so the archive does not claim it.",
+   "by": "ao-shiftlead-review-td-3245",
+   "to": "build",
+   "head": "7a55310d07f7b8ddb25c4920c6e9fa8bc57875cd",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3245",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T22:23:41Z",
+    "ended": "2026-12-16T22:25:45Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1611487,
+      "cache_write": 136349,
+      "input": 30,
+      "output": 10957,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9773
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T22:25:45Z"
   }
  ],
  "intent": null,
