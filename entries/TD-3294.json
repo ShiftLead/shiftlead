@@ -2,19 +2,19 @@
  "id": "TD-3294",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3294",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3294",
  "pr": 6138,
- "entered_at": "2026-12-16T07:35:47Z",
+ "entered_at": "2026-12-16T07:38:05Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1,
   "first-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5e2dc5058f521267708eddfadaf30d359b2b3068",
+   "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "3144b01251412893adfb8384df84fadc97f323a0",
@@ -302,6 +302,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T07:35:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6138 at b7e8d85fa (docs only) against TD-3294's Done when, \u00a74.5/\u00a74.5a and the UI code it describes. Ready. Three findings, none blocking; each is for TD-3298 or TD-3299's builder. 1. AO.asDrawn's list is short by one thing (\u00a74.5 'What the browser adds is not a change'; TD-3299). placeMenu (app.js:1113) writes style.top and style.left on the .menu div and nothing clears them. So after a \u22ef has opened and closed, its unit or .qright still differs in outerHTML from the re-read even with the items and data-filled dropped, and the card page swaps it (app.js:6644, 6648), which the design says never happens. asDrawn should drop the .menu's placement style too. TD-3299's opened-and-closed test would catch it. 2. The card page is not the only place a drawn region is compared by markup with a re-read. The team page's head re-read compares got.innerHTML !== teamHead.innerHTML (app.js:12224), and #teamhead draws Start / Wind down from team_press.html with help titles. Once TD-3298 lands, a hovered or focused button carries a title the server's copy lacks, so an unchanged re-read after a press replaces the head and drops focus. This comparison wants AO.asDrawn as well; neither the design nor TD-3298 names it. 3. The listener is specified as setting the title of 'an element' when it is reached, without saying it resolves the nearest [data-tip] ancestor of the event target. pointerover and focusin target the deepest element, and several help-titled controls are containers or hold child elements (spend's seg groups of links, the Focus strip #fwho with inner spans, #fibar, #softkeys, plus_card). A listener that matches only the target would lose the tooltip these show today by inheritance. Say closest('[data-tip]'), and hover a child in TD-3298's browser test.",
+   "by": "ao-shiftlead-first-read-td-3294",
+   "to": "second-read",
+   "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3294",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T07:35:54Z",
+    "ended": "2026-12-16T07:38:05Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1271903,
+      "cache_write": 146035,
+      "input": 24,
+      "output": 9792,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9365
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 74,
+      "output": 35752,
+      "cache_read": 4472691,
+      "cache_write": 305897,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4758
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T07:38:05Z"
   }
  ],
  "intent": null,
