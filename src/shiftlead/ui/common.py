@@ -1343,8 +1343,8 @@ def team_reader(
         cfg = cfg or repoconfig.discover(directory or os.getcwd())
     except ValueError as e:
         return {"review": None, "line": f"⚠ {e}"}
-    # §4.9c items 2 and 3 (TD-309): under the team's current flow the flow says who reads, and
-    # `flow` tells the caller a role's own `review:` is set aside
+    # the first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309): under the team's current flow the flow says
+    # who reads, and `flow` tells the caller a role's own `review:` is set aside
     flowed, review = teams.flow_review(org, t, cfg, role)
     if flowed:
         if review is None:

@@ -2555,7 +2555,11 @@ def _team_wound(team: str, records: Collection[Mapping[str, Any]]) -> bool:
 
 
 def orphan_then(
-    e: Mapping[str, Any], records: Collection[Mapping[str, Any]], on_work: Callable[[str], str] | None = None
+    e: Mapping[str, Any],
+    records: Collection[Mapping[str, Any]],
+    on_work: Callable[[str], str] | None = None,
+    *,
+    cut_over: bool = False,
 ) -> str:
     """What an orphaned `steer`'s bound will do, in its row's time text (design §4.5a *Inbox row: orphaned
     question*; §4.10 *An orphaned `steer` lapses to its default*, TD-2861): *then its default stands*, and where the
@@ -2564,11 +2568,13 @@ def orphan_then(
     asked to start* under `ask`, *… and ao-grind is started* under `start`, *… and ao-grind waits for Start* under
     `off` or on a team stopped rather than wound down (§6 *A team that stopped*, TD-781). A team with a live record
     runs on and a question with no team names none, as a build stage's look names none: the default stands alone.
+    So does every question on a switched home (`cut_over`, the caller's `teamstore.first_shape_off()`): the three
+    team tails are the first shape's alone, rule 8 writing no work after the cut-over (§4.9e, TD-3173).
     Read from the fleet the page already holds; display only, the lapse being the home's."""
     said = "then its default stands"
     o = e.get("orphaned") if isinstance(e.get("orphaned"), Mapping) else {}
     team = str(o.get("team") or "")
-    if not team or (e.get("standing") or {}).get("build"):
+    if cut_over or not team or (e.get("standing") or {}).get("build"):
         return said
     mine = [dict(r) for r in records if isinstance(r, Mapping) and r.get("team") == team and not teamrun.persons(r)]
     if any(r.get("state") not in DEAD for r in mine):

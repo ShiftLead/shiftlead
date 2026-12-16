@@ -1000,24 +1000,32 @@ def switch_blocked(rec: Mapping[str, Any]) -> str:
 
 async def switch_choices(call: Any, rec: Mapping[str, Any]) -> dict[str, Any]:
     """The profiles **Switch profile…** offers a record (§4.5a *card: Switch profile…*, TD-2841): `{choices: [{key,
-    label, login}], why}`. After the switch-over, the logins of the record's own tool on the home's host — the New
+    label, login}], why}`. After the switch-over, the logins of the record's own tool on the record's host — the New
     session form's Login pick (`login_options`) narrowed to that tool; before it, the `profiles.yml` profiles naming the
-    record's adapter. The record's own is left out. A node's record lists none: the home reads only its own host's
-    logins, and Resume with changes… is that record's road. `why` says why the list is empty."""
+    record's adapter. The record's own is left out. A node's record lists its node's logins from the node's last report
+    (`tools {host}`, TD-2769, TD-3165), as the + New form does; a node that has not reported says so in
+    `tools.unreported`'s words. Before the switch-over a node's record lists none, `profiles.yml` being the home's.
+    `why` says why the list is empty."""
+    from sessionorc import tools as tools_mod
+
     adapter = str(rec.get("adapter") or "claude-code")
     host = str(rec.get("host") or "")
-    if host and host != host_name():
-        return {"choices": [], "why": f"{host}'s logins are not read here: switch it from Resume with changes…"}
+    node = host if host and host != host_name() else ""
     choices: list[dict[str, Any]] = []
     if await asyncio.to_thread(teamstore.first_shape_off):
         try:
-            read = await call("tools")
+            read = await (call("tools", host=node) if node else call("tools"))
         except HTTPException as e:
-            return {"choices": [], "why": f"the host agent did not serve its logins: {e.detail}"}
+            whose = f"{node}'s" if node else "its"
+            return {"choices": [], "why": f"the host agent did not serve {whose} logins: {e.detail}"}
+        if node and (unread := tools_mod.unreported(read)):
+            return {"choices": [], "why": unread}
         own = {str(rec.get("login") or ""), f"{adapter}:{rec.get('profile') or ''}"}
         for o in login_options(read, {}):
             if o["key"].rpartition(":")[0] == adapter and o["key"] not in own:
                 choices.append({"key": o["key"], "label": f"{o['key']} · {o['account']}", "login": True})
+    elif node:
+        return {"choices": [], "why": f"{node}'s profiles are not read here: switch it from Resume with changes…"}
     else:
         try:
             profs, _default = profiles_mod.load()
@@ -1026,7 +1034,7 @@ async def switch_choices(call: Any, rec: Mapping[str, Any]) -> dict[str, Any]:
         for name, prof in profs.items():
             if prof.adapter == adapter and name != str(rec.get("profile") or ""):
                 choices.append({"key": name, "label": name, "login": False})
-    why = "" if choices else f"no other profile of {adapter} on this host to move it to"
+    why = "" if choices else f"no other profile of {adapter} on {node or 'this host'} to move it to"
     return {"choices": choices, "why": why}
 
 
@@ -2198,6 +2206,7 @@ class Readings:
         here = host_name()
         handed_by = {str(h.get("id")): h for h in got.get("handed") or () if isinstance(h, dict) and h.get("id")}
         lift_repos: dict[str, Any] | None = None  # the repo readings a lifting ask's `go_builds` reads, once
+        cut_over: bool | None = None  # §4.9e: whether the first shape is off, read once for an orphaned steer's clock
         for e in got["entries"]:
             e["from_name"] = "person" if e["from"] == "person" else names.get(e["from"], e["from"])
             e["from_open"] = e["from"] if e["from"] in names else ""
@@ -2252,8 +2261,10 @@ class Readings:
                 e["from_name"] = str((e.get("orphaned") or {}).get("name") or e["from_name"])
                 e["from_open"] = ""
                 e["standing"] = standing
-                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861)
-                    e["then"] = inbox_mod.orphan_then(e, fleet)
+                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861; no team's after §4.9e, TD-3173)
+                    if cut_over is None:
+                        cut_over = await asyncio.to_thread(teamstore.first_shape_off)
+                    e["then"] = inbox_mod.orphan_then(e, fleet, cut_over=cut_over)
             e["age"] = _age(e.get("at"), at)  # the client keeps it ticking; this is what it opens on
             # §4.5 screen 6 *Layout* (TD-082): a duration is words from here, never a `…` the
             # client fills in — `left` for a `steer`'s bound, `until_words` for a snoozed entry,
