@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3078",
+ "holder": null,
  "branch": "build-td-3078",
  "pr": 6177,
  "entered_at": "2026-12-16T12:58:15Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "11397fdb0ecdf8a5de1aa34bdb70d172e7ea16a6",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "11397fdb0ecdf8a5de1aa34bdb70d172e7ea16a6",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:58:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 11397fd. Ready. It meets the Done when; design \u00a74.4 and the history are in the PR; cadence/precheck is green, the unmention test passes on a clone of the head, and the branch merges cleanly with main. I ran unmention() at main and at the head over every string of up to 7 tokens (backtick, double backtick, backslash, two names, letter, space, hyphen) through a small CommonMark code-span reader. Every name still live at the head falls in one of the two classes below. GitHub's own renderer agrees on the entry's case and on both empty-comment forms. Two findings, neither blocking, both already on main, and worth one entry together (src/sessionorc/gatesweep.py:645, MENTION): 1. A backslash straight before a name (the earlier review's finding, confirmed): \\@a becomes \\`@a`, the backslash escapes the wrap's opening backtick, and a later wrapped name is bared too. 2. A name straight after another name: @types/node@octocat becomes `@types/node`@octocat, and GitHub renders `@octocat`@octocat with the second as a live mention. In a few contrived strings of these two classes (an unpaired backtick run beside them) main hid the name by luck and the head does not; that is no reason to hold this PR.",
+   "by": "ao-shiftlead-protected-read-td-3078",
+   "to": "merge",
+   "head": "11397fdb0ecdf8a5de1aa34bdb70d172e7ea16a6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3078",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:58:31Z",
+    "ended": "2026-12-16T13:01:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 318037,
+      "cache_write": 70864,
+      "input": 10,
+      "output": 5377,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7657
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T13:01:38Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-3078": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "11397fdb0ecdf8a5de1aa34bdb70d172e7ea16a6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
