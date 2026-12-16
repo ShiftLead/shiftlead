@@ -7193,8 +7193,11 @@
       const row = b.closest(".toolkeptrow"), reserves = {};
       (row.dataset.labels || "").split(",").filter(Boolean).forEach((l) => { reserves[l] = ""; });
       b.disabled = true;
-      try { await post("/api/settings/usage", { account: row.dataset.account, reserves }); location.reload(); }
-      catch (e) { say(e.message, row); b.disabled = false; }
+      // a press that writes no typed field: the page is drawn again in place, the row gone once the read says so
+      try {
+        await post("/api/settings/usage", { account: row.dataset.account, reserves });
+        if (!(await AO.drawAgain(b, null))) { say(AGAIN, row); b.disabled = false; }
+      } catch (e) { say(e.message, row); b.disabled = false; }
     }));
     // Settings: the keys changed since the page drew them, one write each (§4.2b *Controls and verbs*)
     $$("form.toolsettings", page).forEach((f) => {

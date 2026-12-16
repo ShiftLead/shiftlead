@@ -333,22 +333,27 @@ const fs = require("fs");
 const noop = () => {};
 const tick = () => new Promise((r) => setImmediate(r));
 const posted = [];
-const row = { dataset: { account: "claude-code:grind", labels: "5h,week" } };
-const button = { disabled: false, addEventListener: (k, f) => { button.on = f; }, closest: () => row };
+const row = { dataset: { account: "claude-code:grind", labels: "5h,week" }, closest: () => null };
+const button = {
+  disabled: false, addEventListener: (k, f) => { button.on = f; },
+  closest: (sel) => (sel === ".toolkeptrow" ? row : null),
+};
+const said = { textContent: "", hidden: true, classList: { add: noop } };
 const page = {
-  querySelector: () => null,
+  querySelector: (sel) => (sel === "#toolssaid" ? said : null),
   querySelectorAll: (sel) => (sel === ".toolkeptrow .toolkeptclear" ? [button] : []),
 };
 const document = {
   documentElement: { dataset: {}, classList: { toggle: noop, add: noop, remove: noop } }, body: {},
-  addEventListener: noop, createElement: () => ({}), querySelectorAll: () => [],
+  addEventListener: noop, createElement: () => ({}), querySelectorAll: () => [], getElementById: () => page,
   querySelector: (sel) => (sel === "#toolspage" ? page : null),
 };
 global.window = {}; global.document = document;
 global.localStorage = { getItem: () => null, setItem: noop };
 global.matchMedia = () => ({ matches: false });
 global.setInterval = noop; global.setTimeout = noop; global.clearTimeout = noop;
-global.location = { pathname: "/tools", protocol: "http:", host: "x", search: "", reload: noop };
+let reloaded = 0;
+global.location = { pathname: "/tools", protocol: "http:", host: "x", search: "", reload: () => { reloaded += 1; } };
 global.Event = class { constructor(t) { this.type = t; } };
 global.CSS = { escape: (s) => s };
 global.performance = global.performance || { now: () => 0 };
@@ -358,16 +363,30 @@ global.fetch = async (url, init) => {
 };
 eval(fs.readFileSync(process.argv[2], "utf8"));
 async function run() {
+  const drawn = [];
+  window.AO.liveOf = () => null;
   window.AO.tools();
-  button.on(); for (let i = 0; i < 5; i++) await tick();
-  console.log(JSON.stringify(posted.filter(([u]) => u === "/api/settings/usage")));
+  const press = async (read) => {
+    window.AO.drawAgain = async (from, done) => { drawn.push([from === button, done]); return read; };
+    button.disabled = false; said.textContent = "";
+    button.on(); for (let i = 0; i < 5; i++) await tick();
+    return { disabled: button.disabled, said: said.textContent };
+  };
+  const shown = await press({});
+  const failed = await press(null);
+  console.log(JSON.stringify({
+    posted: posted.filter(([u]) => u === "/api/settings/usage"), drawn, reloaded, shown, failed,
+  }));
 }
 run().catch((e) => { console.error(e); process.exit(1); });
 """
 
 
 @pytest.mark.unit
-def test_clear_sends_every_label_of_the_account_empty(tmp_path):
+def test_clear_sends_every_label_of_the_account_empty_and_draws_the_page_in_place(tmp_path):
+    """Clear writes every label of the account empty, then draws the page again in place (§4.5 *Responsiveness*
+    rule 3: no save loads the page again), a press that writes no typed field; where that read fails it says so and
+    gives the button back."""
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: Clear is JavaScript, and nothing else runs it")
@@ -375,6 +394,9 @@ def test_clear_sends_every_label_of_the_account_empty(tmp_path):
     script.write_text(PROBE)
     out = subprocess.run([node, str(script), str(APP)], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
-    assert json.loads(out.stdout) == [
-        ["/api/settings/usage", {"account": "claude-code:grind", "reserves": {"5h": "", "week": ""}}]
-    ]
+    got = json.loads(out.stdout)
+    sent = ["/api/settings/usage", {"account": "claude-code:grind", "reserves": {"5h": "", "week": ""}}]
+    assert got["posted"] == [sent, sent]
+    assert got["drawn"] == [[True, None], [True, None]] and got["reloaded"] == 0
+    assert got["shown"] == {"disabled": True, "said": ""}
+    assert got["failed"]["disabled"] is False and got["failed"]["said"].startswith("Saved, but the page could not")
