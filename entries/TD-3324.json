@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3324",
+ "holder": null,
  "branch": "design-td-3324",
  "pr": 6206,
  "entered_at": "2026-12-16T15:04:07Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "36626b5b31ef619504381f718e96cb749a445cf7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "36626b5b31ef619504381f718e96cb749a445cf7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T15:04:07Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6206 at 36626b5. Ready: the checkable claims hold against the code (the Queue's and the card page's handlers read only rows beside counts, usage and op; bound_up_next, up_next_stub and UP_NEXT_WHOLE_AT are as cited; #qcards is absent where Up next is empty and #qwaiting is always drawn; a completed line's find text does repeat its id and title). Two new findings, neither blocking, both for the builders; the two earlier reads' findings are not counted again. 1. 'No drawn card coming back a stub' is false as written. \u00a74.5 screen 12 'A page is cut or whole as one' says every re-read of a stubbed page has that property, and the synopsis says a refresh never turns a card you can see back into a stand-in. But a card that arrives or is re-ranked above the 30th Up next card, or the 10th Waiting card, pushes the last drawn one past the cut in the next reading. qDiff handles that case on purpose (app.js:6261, asStub, counted as moved; tests/test_ui_queue_rest.py:128), and Refresh draws it as a stub. It holds only while the cards above are unchanged. TD-3330 should word it so and keep the asStub road for a Waiting stub, not read the sentence as leave to drop it. 2. A drawn completed line that a re-read holds as a stub has no rule (TD-3331). Lines are newest first, so every new close pushes the 30th drawn line into data-dpast. patchLines (app.js:8042) returns for a drawn line the reading does not carry, so that line stops taking value patches: its 'not yet live' mark stays through the promote that makes it live, until a Refresh that takes the line away. Cards have the asStub road; TD-3331's Fix and Done-when give lines none.",
+   "by": "ao-shiftlead-fact-check-td-3324",
+   "to": "merge",
+   "head": "36626b5b31ef619504381f718e96cb749a445cf7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3324",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T15:05:05Z",
+    "ended": "2026-12-16T15:06:43Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 474149,
+      "cache_write": 94468,
+      "input": 14,
+      "output": 3567,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5084
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T15:06:43Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3324": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "36626b5b31ef619504381f718e96cb749a445cf7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
