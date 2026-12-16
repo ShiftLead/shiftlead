@@ -193,7 +193,7 @@ def test_with_none_of_the_persons_own_the_band_points_at_the_standard_ones(home,
 
 def test_a_brief_with_no_kind_is_drawn_open_with_its_warning(home, monkeypatch):
     text = page_of(monkeypatch, [{"name": "old", "kind": None, "text": "t", "version": "v"}])
-    assert '<details class="bitem" data-brief="old" open>' in text
+    assert '<details class="bitem" id="brief-old" data-brief="old" open>' in text
     assert '<span class="bkind bnokind">no kind</span>' in text
 
 

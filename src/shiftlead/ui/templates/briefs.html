@@ -49,11 +49,11 @@
     <div class="bcard bnew" id="briefblank" hidden>{{ brief_form({}, kinds, dir) }}</div>
     {% if own %}<div class="blist">{{ list_head() }}
     {%- for b in own %}
-      <details class="bitem" data-brief="{{ b.name }}"{% if b.kind not in kinds %} open{% endif %}>{{ brief_row(b, kinds) }}<div class="bcard">{{ brief_form(b, kinds, dir) }}</div></details>
+      <details class="bitem" id="brief-{{ b.name }}" data-brief="{{ b.name }}"{% if b.kind not in kinds %} open{% endif %}>{{ brief_row(b, kinds) }}<div class="bcard">{{ brief_form(b, kinds, dir) }}</div></details>
     {%- endfor %}</div>
     {% elif not agent_down and not why %}<div class="bempty"><p><b>You have written no brief yet.</b></p>
       <p class="note">Write one when a stage should be told something the standard brief does not say: house rules for a build, what a review must check. Open a standard brief above to see what one looks like.</p></div>{% endif %}
   </section>
 </div></div>
 {% endblock %}
-{% block scripts %}<script>AO.briefs();</script>{% endblock %}
+{% block scripts %}<script>AO.onDraw(AO.briefs);</script>{% endblock %}

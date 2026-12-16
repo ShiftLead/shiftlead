@@ -6827,26 +6827,59 @@
   };
 
   // The Briefs page (design §4.5a *Briefs page*, TD-2055): + New brief, and each own brief's Save and Delete through
-  // `brief_save`; a refusal is the host agent's words, in place.
+  // `brief_save`; a refusal is the host agent's words, in place. A save draws its result in place (§4.5
+  // *Responsiveness*, rule 3, TD-3222): what it wrote is the brief's own fields, drawn as the read says (a new brief in
+  // the list, a deleted one gone, + New brief's form empty and shut again); every other brief keeps what is typed in it
+  // and the version it was typed against, a brief left open stays open, the one saved too, and + New brief's form left
+  // open stays open unless the save was its own. Each brief's fold has an id of its name (`brief-<name>`), so
+  // its fields are found again by name, not by place, when a brief is added or taken away above them.
   AO.briefs = function () {
     const page = $("#briefspage"); if (!page) return;
     const said = $("#briefssaid", page);
+    const say = (t) => { const s = AO.liveOf(said); if (s) { s.textContent = t; s.hidden = false; } };
     const save = (body) => AO.timePress("brief_save", async (clock) => {
       const r = await clock.fetch("/api/briefs/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} said.textContent = t; said.hidden = false; return false; }
+      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} say(t); return false; }
       return true;
     });
+    // a brief changed from how it is drawn: its typing is what the redraw keeps
+    const changed = (g) => $$("input, textarea", g).some((x) => x.value !== x.defaultValue)
+      || $$("select", g).some((x) => [...x.options].some((o) => o.selected !== o.defaultSelected));
+    const drawn = async (f, since) => {
+      const s = AO.liveOf(said); if (s) s.hidden = true;
+      const fold = f.closest("details[data-brief]"), name = fold && fold.open ? fold.dataset.brief : null;
+      // every other brief's version before the read, so one typed in before the read or while it is out keeps the
+      // version it was typed against
+      const typedOn = new Map($$("details[data-brief] form.briefform", page).filter((g) => g !== f)
+        .map((g) => [g.closest("details[data-brief]").dataset.brief, g.dataset.version]));
+      const was = $("#briefblank", page), blankOpen = !!was && !was.hidden && !was.contains(f);
+      if (!(await AO.drawAgain(f, $$("input, select, textarea", f), since))) { say(AGAIN); return; }
+      // the fold holds what the save wrote, so it is drawn as read: the brief saved stays open as it was
+      const now = name && document.getElementById(`brief-${name}`);
+      if (now) now.open = true;
+      // a brief whose typing is kept keeps the version it was typed against: the read's newer one would let its Save
+      // or Delete overwrite what another writer saved since, which the host agent refuses at the older one
+      typedOn.forEach((v, n) => {
+        const g = $("form.briefform", document.getElementById(`brief-${n}`) || document.createElement("div"));
+        if (g && changed(g)) { if (v === undefined) delete g.dataset.version; else g.dataset.version = v; }
+      });
+      // + New brief's form left open stays open, its draft in it, unless this save was its own
+      const blank = $("#briefblank");
+      if (blankOpen && blank) blank.hidden = false;
+    };
     const add = $("#briefnew", page), blank = $("#briefblank", page);
     if (add && blank) add.addEventListener("click", () => { blank.hidden = false; $("[name=name]", blank).focus(); });
     $$("form.briefform", page).forEach((f) => {
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();
+        const since = performance.now();
         const body = { name: f.elements.name.value.trim(), kind: f.elements.kind.value, text: f.elements.text.value, version: f.dataset.version || null };
-        if (await save(body)) location.reload();
+        if (await save(body)) await drawn(f, since);
       });
       const del = $("[data-brief-delete]", f);
       if (del) del.addEventListener("click", async () => {
-        if (await save({ name: f.elements.name.value, version: f.dataset.version, delete: true })) location.reload();
+        const since = performance.now();
+        if (await save({ name: f.elements.name.value, version: f.dataset.version, delete: true })) await drawn(f, since);
       });
     });
   };
