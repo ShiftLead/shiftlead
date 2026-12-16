@@ -2,17 +2,18 @@
  "id": "TD-2961",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2961",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2961",
  "pr": 6114,
- "entered_at": "2026-12-16T05:53:24Z",
+ "entered_at": "2026-12-16T05:56:19Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "262fb71dda9a8feb0ed4bc1c1c6ef42ba484e276",
+   "head": "b6296e7a0f910bdb11fe84d19824a8e75f1d9a3c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T05:53:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-td-2961",
+   "to": "protected-read",
+   "head": "b6296e7a0f910bdb11fe84d19824a8e75f1d9a3c",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2961",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T05:53:41Z",
+    "ended": "2026-12-16T05:56:19Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 479101,
+      "cache_write": 73365,
+      "input": 14,
+      "output": 2499,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4143
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 5331,
+      "cache_read": 815803,
+      "cache_write": 78780,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5316
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T05:56:19Z"
   }
  ],
  "intent": null,
