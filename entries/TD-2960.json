@@ -2,22 +2,29 @@
  "id": "TD-2960",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2960",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2960",
  "pr": 6113,
- "entered_at": "2026-12-16T04:17:23Z",
+ "entered_at": "2026-12-16T04:18:19Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "96e2a6997fde4a4628dabe9138f77f7afafd619c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T04:17:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 96e2a699. The 4.4a frame matches _intent_item key for key, the left-out list matches INTENT_FIELDS, and owed/asks_waiting are described as the node uses them; the intent tests pass (3). Three non-blocking findings: (1) tests/test_link.py test_the_design_leaves_out_of_the_intent_exactly_... checks only left_out <= every backticked name in the paragraph, so a sent field wrongly listed as left out would pass despite 'exactly', and its docstring is garbled ('and those are every field of ... is named there'). (2) 4.4a gives unread's node-side use as the mail line on a read served alone, but a node also answers a hook event asking for mail from that hint (agent_hook.py:65, _unread_of; the Gemini hook reads it). (3) The archived TD-2960 dates its Resolved and Log lines 2026-12-16; the head was committed 2026-12-15 20:56 local, and this repo's dates are local.",
+   "by": "ao-shiftlead-review-td-2960",
+   "to": "protected-read",
+   "head": "96e2a6997fde4a4628dabe9138f77f7afafd619c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2960",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T04:17:30Z",
+    "ended": "2026-12-16T04:18:19Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T04:18:19Z"
   }
  ],
  "intent": null,
