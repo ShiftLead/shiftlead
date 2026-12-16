@@ -2198,6 +2198,7 @@ class Readings:
         here = host_name()
         handed_by = {str(h.get("id")): h for h in got.get("handed") or () if isinstance(h, dict) and h.get("id")}
         lift_repos: dict[str, Any] | None = None  # the repo readings a lifting ask's `go_builds` reads, once
+        cut_over: bool | None = None  # §4.9e: whether the first shape is off, read once for an orphaned steer's clock
         for e in got["entries"]:
             e["from_name"] = "person" if e["from"] == "person" else names.get(e["from"], e["from"])
             e["from_open"] = e["from"] if e["from"] in names else ""
@@ -2252,8 +2253,10 @@ class Readings:
                 e["from_name"] = str((e.get("orphaned") or {}).get("name") or e["from_name"])
                 e["from_open"] = ""
                 e["standing"] = standing
-                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861)
-                    e["then"] = inbox_mod.orphan_then(e, fleet)
+                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861; no team's after §4.9e, TD-3173)
+                    if cut_over is None:
+                        cut_over = await asyncio.to_thread(teamstore.first_shape_off)
+                    e["then"] = inbox_mod.orphan_then(e, fleet, cut_over=cut_over)
             e["age"] = _age(e.get("at"), at)  # the client keeps it ticking; this is what it opens on
             # §4.5 screen 6 *Layout* (TD-082): a duration is words from here, never a `…` the
             # client fills in — `left` for a `steer`'s bound, `until_words` for a snoozed entry,
