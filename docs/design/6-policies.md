@@ -2917,8 +2917,8 @@ is agent code and needs no grant; a session doing the same work does.
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
-    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, built 2026-12-05 by TD-2919; the browser
-      half judged like against like by TD-3096, designed 2026-12-09, built by TD-3099). A load past
+    - **A slow load is not yet a broken one** (TD-2513, TD-2919; the browser half judged
+      like against like by TD-3096, TD-3099). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
       does not fire within it — is retried, then judged against the old build:
       - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
@@ -3077,7 +3077,7 @@ is agent code and needs no grant; a session doing the same work does.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, the log says *browser half skipped: run scripts/smoke.py --setup*, and the reading before the
       install has no browser half either.
-  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04, the page's memory numbers 2026-12-08 by TD-2892; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
+  **Suites at once** (TD-2511; TD-2590, TD-2591, TD-2892). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none, and a session runs those
