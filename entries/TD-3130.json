@@ -2,18 +2,18 @@
  "id": "TD-3130",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3130",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3130",
  "pr": 6183,
- "entered_at": "2026-12-16T12:54:15Z",
+ "entered_at": "2026-12-16T12:55:21Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0e88239cfcd56897242a503be7746244c1ef9d0e",
+   "head": "004435aeac8ec50582addd782a350b21fff981dd",
    "stage": "review",
    "outcome": "ship"
   },
@@ -199,6 +199,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:54:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6183 at 004435a. Ready. Both findings of the protected read at 0e88239 are cured: a record with no agent is out of _merge_records, as author and as holder, and a no-repo record matching by branch alone ranks behind a record of the repo that wrote the PR. The Done when is tested, the design (\u00a74.4) and history are in the PR, no page changed, and tests/test_director_merge.py passes at the head (30). 1 finding, not blocking. director_merge.authors sets of_repo from every record wrote() matches, and wrote() matches a record that only took the PR as a work order (pr:<n>). So a repo-set record that merely took pr:5 outranks the real author when that author has no repo and matches by branch alone, which undoes TD-3132 ordering for exactly the records this entry adds. Run at the head: interactive author, repo null, on the PR branch, plus an ended unattended taker (repo set, another branch, pr:5 claimed) gives authors [taker, author] and waits_merge False; the same author with repo set gives [author, taker] and True. It fails closed here, as on main (the PR waits on nobody), and no test covers it. \u00a74.4 says \"after every record of the repo that wrote it\", and the same sentence says a work-order taker did not write it. Cure: count of_repo only over records that are own (branch or entry), not pr:<n> alone.",
+   "by": "ao-shiftlead-review-td-3130",
+   "to": "protected-read",
+   "head": "004435aeac8ec50582addd782a350b21fff981dd",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3130",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:54:22Z",
+    "ended": "2026-12-16T12:55:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 308293,
+      "cache_write": 66938,
+      "input": 10,
+      "output": 3669,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3662
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 5546,
+      "cache_read": 864872,
+      "cache_write": 87138,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.577
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:55:21Z"
   }
  ],
  "intent": null,
