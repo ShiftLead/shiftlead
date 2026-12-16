@@ -133,6 +133,12 @@ looked({ unseen: false }); vdoc.fns.forEach((f) => f());
 out.look_seen = sent.length;
 looked({ unseen: true });
 out.look_visible_delta = sent.length;
+// a page under automation is never the look (TD-3314): visible, unseen, switched back to, it sends nothing
+const wdoc = { visibilityState: "visible", fns: [], addEventListener(k, f) { this.fns.push(f); } };
+const wsent = [];
+const wlooked = AO.unseenLook(wdoc, () => wsent.push(1), { webdriver: true });
+wlooked({ unseen: true }); wdoc.fns.forEach((f) => f());
+out.look_webdriver = wsent.length;
 out.title_needs = AO.focusTitle({ name: "w", state: "needs-you", state_label: "needs you" });
 out.features_default = AO.popFeatures(null);
 out.features_saved = AO.popFeatures({ w: 900, h: 700, x: 10, y: 20 });
@@ -179,6 +185,7 @@ def test_the_pop_out_rules_run_as_themselves():
     assert (got["look_hidden"], got["look_shown"]) == (0, 1)  # loaded hidden: cleared only once shown
     assert (got["look_hidden_turn"], got["look_back"]) == (1, 2)  # a turn ended while hidden: on the switch back
     assert (got["look_seen"], got["look_visible_delta"]) == (2, 3)  # seen sends nothing; a visible delta sends
+    assert got["look_webdriver"] == 0  # a page under automation never looks (TD-3314)
     assert got["features_default"] == "popup,width=1184,height=860"
     assert got["features_saved"] == "popup,width=900,height=700,left=10,top=20"
     assert got["features_junk"] == "popup,width=1184,height=860"

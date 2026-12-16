@@ -117,7 +117,7 @@ def test_spend_says_why_an_arrow_is_off():
         v = {"views": [], "windows": [], "chips": [], "back": back, "forward": forward, "period": "Sat", "team": ""}
         text = (TEMPLATES / "spend_part.html").read_text("utf-8").split('<div class="sppicks">')[1]
         text = text.split("{% if v.team %}")[0]
-        return ui.templates.env.from_string(text).render(v=v, picks={}, why="", help_title=lambda k: "")
+        return ui.templates.env.from_string(text).render(v=v, picks={}, why="")
 
     assert "offwhy" not in drawn("/b", "/f")
     assert '<span class="offwhy">› this is the current period</span>' in drawn("/b", "")

@@ -2251,6 +2251,19 @@ def _item_prefix(it: Mapping[str, Any]) -> str:
     return " ".join(x for x in (str(it.get("kind") or ""), str(it.get("added") or ""), who) if x)
 
 
+def board_consequences(it: Mapping[str, Any]) -> list[str]:
+    """A board item's `consequences` in step with its offered answers (§4.10 *The answers' split*, TD-3269): the
+    reader's own list, which it splits each `Answers:` line into on its first ` — `, kept beside each answer the row
+    keeps (a blank one dropped, as `answers` drops it), '' where the reader gives none. Nothing stored changes, and a
+    press still sends the label."""
+    got = it.get("consequences") if isinstance(it.get("consequences"), list) else []
+    return [
+        str(got[i] or "").strip() if i < len(got) else ""
+        for i, a in enumerate(it.get("answers") or ())
+        if str(a).strip()
+    ]
+
+
 def board_card(body: str, it: Mapping[str, Any], repo: str) -> dict[str, str]:
     """A board item as a Queue card draws it whole (§4.5 screen 12 *An item's shape*, *A board item says where
     its task is*; TD-1066, built by TD-1245): `sentence`, its bold head (`head_split`; a line with none, the
@@ -2572,7 +2585,11 @@ def _team_wound(team: str, records: Collection[Mapping[str, Any]]) -> bool:
 
 
 def orphan_then(
-    e: Mapping[str, Any], records: Collection[Mapping[str, Any]], on_work: Callable[[str], str] | None = None
+    e: Mapping[str, Any],
+    records: Collection[Mapping[str, Any]],
+    on_work: Callable[[str], str] | None = None,
+    *,
+    cut_over: bool = False,
 ) -> str:
     """What an orphaned `steer`'s bound will do, in its row's time text (design §4.5a *Inbox row: orphaned
     question*; §4.10 *An orphaned `steer` lapses to its default*, TD-2861): *then its default stands*, and where the
@@ -2581,11 +2598,13 @@ def orphan_then(
     asked to start* under `ask`, *… and ao-grind is started* under `start`, *… and ao-grind waits for Start* under
     `off` or on a team stopped rather than wound down (§6 *A team that stopped*, TD-781). A team with a live record
     runs on and a question with no team names none, as a build stage's look names none: the default stands alone.
+    So does every question on a switched home (`cut_over`, the caller's `teamstore.first_shape_off()`): the three
+    team tails are the first shape's alone, rule 8 writing no work after the cut-over (§4.9e, TD-3173).
     Read from the fleet the page already holds; display only, the lapse being the home's."""
     said = "then its default stands"
     o = e.get("orphaned") if isinstance(e.get("orphaned"), Mapping) else {}
     team = str(o.get("team") or "")
-    if not team or (e.get("standing") or {}).get("build"):
+    if cut_over or not team or (e.get("standing") or {}).get("build"):
         return said
     mine = [dict(r) for r in records if isinstance(r, Mapping) and r.get("team") == team and not teamrun.persons(r)]
     if any(r.get("state") not in DEAD for r in mine):
@@ -2827,6 +2846,9 @@ def board_rows(
                     "card": board_card(board_body(text, it), it, repo_name),
                     "detail": detail,  # §4.5a *Inbox board row: detail block* (TD-312)
                     "answers": (offered := [str(a) for a in it.get("answers") or () if str(a).strip()]),
+                    # beside each answer what it leads to, the reader's split (§4.10 *The answers' split*, TD-3269):
+                    # parallel to `answers`, '' for none; drawn beside its button and in its title
+                    "consequences": board_consequences(it),
                     # beside each answer its form's head, '' for a complete one, which the page draws **<head>…**
                     # by (§4.5a **<head>…**, TD-1698); a form marked the default is no default: filled, never pressed
                     "heads": mail_mod.form_heads(offered),

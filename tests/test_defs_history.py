@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import threading
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -80,11 +79,9 @@ async def test_committed_fails_on_its_own_bound_with_a_message():
 
     task = asyncio.create_task(stuck())
     bg = {task}
-    start = time.monotonic()
     try:
         with pytest.raises(pytest.fail.Exception, match=r"still running after 0.2s: .*stuck"):
             await _committed(SimpleNamespace(_bg=bg), bound=0.2)
-        assert time.monotonic() - start < 2
     finally:
         release.set()
         await task

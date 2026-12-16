@@ -325,7 +325,11 @@ def test_a_wider_window_is_read_once_and_a_narrower_answers_from_what_is_held(tm
     assert 'const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();' in qjs
     # a read that fell short of its window is the poll's to repeat
     assert "if (read && AO.qWinFetch(loaded(), win) === win) short = win;" in qjs
-    assert "if (loading()) reread(); else delete document.documentElement.dataset.qpend;" in qjs
+    # …kept while the restore's read or Up next's rest is out (TD-3246)
+    assert (
+        "if (loading()) reread(); else if (!restRead && !restoreRead) delete document.documentElement.dataset.qpend;"
+        in qjs
+    )
     assert "if (read && loading() && loading() !== win) setTimeout(reread, 0);" in qjs
     part = client(monkeypatch, tmp_path, fake(queue())).get("/queue?part=1&win=month").text
     assert 'data-loaded="month"' in part and part.count('class="qdline') == 4

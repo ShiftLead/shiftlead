@@ -95,7 +95,8 @@ def static_url(name: str) -> str:
     no `Cache-Control`, so a browser keeps a copy it guesses is fresh for hours, and after a promote
     it drew new markup with the old stylesheet (2026-09-26). The hash moves when the file does; the
     UI restarts on every promote, so it is read once per process."""
-    digest = hashlib.sha256((HERE / "static" / name).read_bytes()).hexdigest()[:12]
+    body = helpmod.helps_js() if name == helpmod.HELPS_JS else (HERE / "static" / name).read_bytes()
+    digest = hashlib.sha256(body).hexdigest()[:12]
     return f"/static/{name}?v={digest}"
 
 
@@ -475,8 +476,24 @@ TOPBAR_TITLES = {
 }
 templates.env.globals["topbar_titles"] = TOPBAR_TITLES
 # design §4.5a *The help text* (TD-167): a control's `title` is its paragraph's first sentence, and a
-# mark's panel the group's paragraphs — every one of them from `help.py`, the one table
-templates.env.globals["help_title"] = helpmod.first_sentence
+# mark's panel the group's paragraphs — every one of them from `help.py`, the one table. The sentence is
+# sent once a page, by its key (§4.5 *Page loads*: *Each fixed text once a page*, TD-3298): the control
+# carries `data-tip="<key>"`, and `helps.js`' listener sets its `title` on the first hover or focus.
+
+
+def help_attr(key: str, words: Any = None) -> Markup:
+    """A control's help title, by key: ` data-tip="<key>"`, or ` title="<words>"` where this render has
+    other words in the sentence's place (*goes to <team>'s techlead seat* for **Have a session do it**)."""
+    if words:
+        return Markup(' title="{}"').format(words)
+    helpmod.BY_KEY[key]  # a key the table does not hold fails the render, as `help_title` did
+    return Markup(' data-tip="{}"').format(key)
+
+
+templates.env.globals["help_attr"] = help_attr
+# a help sentence joined to live words is sent whole (**Message…**, **Forget all**, a kept key's **Clear**,
+# **» put away**): the only `title`s that carry one, each named by `tests/test_help.py`
+templates.env.globals["help_whole"] = helpmod.first_sentence
 templates.env.globals["help_text"] = lambda k: helpmod.BY_KEY[k].text  # a panel's whole paragraph
 templates.env.globals["help_group"] = lambda g: [helpmod.BY_KEY[k] for k in helpmod.GROUPS[g]]
 templates.env.globals["help_names"] = lambda g: ", ".join(helpmod.BY_KEY[k].name for k in helpmod.GROUPS[g])
@@ -1326,8 +1343,8 @@ def team_reader(
         cfg = cfg or repoconfig.discover(directory or os.getcwd())
     except ValueError as e:
         return {"review": None, "line": f"⚠ {e}"}
-    # §4.9c items 2 and 3 (TD-309): under the team's current flow the flow says who reads, and
-    # `flow` tells the caller a role's own `review:` is set aside
+    # the first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309): under the team's current flow the flow says
+    # who reads, and `flow` tells the caller a role's own `review:` is set aside
     flowed, review = teams.flow_review(org, t, cfg, role)
     if flowed:
         if review is None:
@@ -1647,24 +1664,6 @@ def _look_for(repo: str, role: str, org_roles: Any) -> tuple[str, str, str]:
         return r.icon or "", r.display, r.message or ""
     except (KeyError, ValueError, OSError):
         return "", repoconfig.default_label(role), str((repoconfig.PRESETS.get(role) or {}).get("message") or "")
-
-
-def role_prompts(s: Mapping[str, Any]) -> list[dict[str, str]]:
-    """A record's role's `prompts:` (design §4.8 *A role has saved prompts*, TD-170), layered as the
-    icon is — the repo's own `roles:` over the org's over the built-in, the list replaced whole per
-    layer. A record with no role, a repo that cannot be read, a role nothing defines: no chips."""
-    role, repo = str(s.get("role") or ""), str(s.get("repo") or "")
-    if not role:
-        return []
-    try:
-        try:
-            org_roles = org_here()[0].roles
-        except (ValueError, OSError):
-            org_roles = None
-        cfg = repoconfig.load(repo) if repo else repoconfig.RepoConfig()
-        return repoconfig.resolve_role(cfg, role, org_roles).prompts
-    except (KeyError, ValueError, OSError):
-        return []
 
 
 async def role_icons(sessions: Collection[dict[str, Any]]) -> dict[tuple[str, str], tuple[str, str, str]]:

@@ -1,6 +1,7 @@
 """An attachment's life (design §4.4 *An attachment's life*, §4.6 *Run-log retention*, TD-469): a
 session's `attachments/<session>/` goes by the run-log sweep's bound once no record of the session is
-live, its folder removed once empty; a live session's is kept whole; `runs_keep_days: 0` keeps all."""
+live, its folder removed once empty; a live session's is kept whole; `runs_keep_days: 0` turns off the
+age rule alone, `runs_keep_mb` still bounding."""
 
 from __future__ import annotations
 
@@ -79,7 +80,9 @@ async def test_a_session_created_after_the_sweeps_reading_keeps_its_old_attachme
 
 
 @pytest.mark.integration
-async def test_runs_keep_days_0_deletes_no_attachment(agent, tmp_path):
+async def test_runs_keep_days_0_deletes_no_attachment_by_age(agent, tmp_path):
+    """A zero keep time turns off the age rule alone: this file is far under `runs_keep_mb`, which
+    `tests/test_disk_sweep.py` holds still bounds an ended session's attachments (TD-2754)."""
     await park_ticks(agent)  # TD-1087: as above
     (paths.home() / "hosts.yml").write_text("local:\n  runs_keep_days: 0\n")
     f = _files(tmp_path, {"ao-gone-4/old.png": 400})

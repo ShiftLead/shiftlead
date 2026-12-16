@@ -788,7 +788,8 @@ def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> str:
                 print(f"under {held.get('name') or mid} · on call: whoever fills the seat may act on it")
     flowed, reader = teams.flow_review(org, team, cfg, role)
     if flowed:
-        # §4.9c items 2 and 3: under the team's flow its reader, whatever the role's own `review:`
+        # the first shape's items 2 and 3 (§4.9c *What this replaces*): under the team's flow its reader, whatever the
+        # role's own `review:`
         defaults["review"] = reader
         if reader is None:
             return f"no reader: team {name}'s flow {teams.current_flow(team)} holds nothing for this role"
@@ -1136,8 +1137,6 @@ def cmd_roles(args: argparse.Namespace) -> int:
             print(f"{r.name:<{w}}  [{r.source}]  " + "  ".join(bits))
             if r.message:  # when to message it (design §4.8, TD-171): its own line, since it is a sentence
                 print(f"{'':<{w}}  message: {r.message}")
-            if r.prompts:  # its saved prompts (design §4.8, TD-170): the labels, the text is the file's
-                print(f"{'':<{w}}  prompts: {', '.join(p['label'] for p in r.prompts)}")
 
     return emit(args, result, prose)
 

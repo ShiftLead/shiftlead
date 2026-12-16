@@ -1296,3 +1296,34 @@ def test_many_ends_waiting_on_one_repos_lock_leave_the_default_pool_free(monkeyp
         return created
 
     assert asyncio.run(run()) == "created"
+
+
+def test_an_audits_filing_pull_request_is_read_on_the_forge_with_whose_it_is(tmp_path: Path) -> None:
+    """`--filing <n>` reads the pull request on the forge and builds its checked facts from that reading (TD-3038): the
+    entries it adds against its base, its head, and whose it is (`not_ours`, TD-3234) — another login's is refused by
+    the end, the org's own goes on to the entries it adds."""
+    (tmp_path / "docs" / "ledger").mkdir(parents=True)
+    head = "f" * 40
+    reads: list[tuple[str, str]] = []
+
+    class Forge:
+        outside: str | None = None
+
+        def pull_request(self, _branch: str | None, number: int | None) -> PullRequest:
+            files = ("docs/ledger/TD-1.md", "docs/ledger/TD-2.md")
+            return PullRequest(7, head, "f", "OPEN", False, True, files, outside=self.outside)
+
+        def text_at(self, path: str, ref: str) -> str | None:
+            reads.append((path, ref))
+            return "x" if path == "docs/ledger/TD-2.md" and ref == "main" else None
+
+    forge = Forge()
+    forge.outside = "author m is not the home's"
+    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)
+    assert (why, at) == ("#7 is not the org's own: author m is not the home's", head)
+    forge.outside = reports.LOGIN_UNREAD
+    assert stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)[0] == f"{reports.LOGIN_UNREAD}: try again"
+    forge.outside = None
+    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1", "TD-2"], 7, {}, 5)
+    assert why == "TD-2: #7 does not add its file" and at == head, "TD-2 is at the base: only TD-1 is added"
+    assert ("docs/ledger/TD-2.md", "main") in reads

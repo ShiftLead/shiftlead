@@ -67,6 +67,10 @@ def test_a_list_with_no_account_offering_the_model_says_add_a_login():
     assert pinned["add"] == "model", "its account does not offer it, so clearing the pin is no cure"
 
 
+def test_no_cure_prints_nothing_after_the_reason():
+    assert cure.words(None) == "" and cure.words({}) == "" and cure.words(None, "cm", ["t:grind"]) == ""
+
+
 def test_a_login_not_signed_in_or_not_named_is_its_own_cure():
     unsigned = _cure({"t:grind": _row([], "not_signed_in", None)})
     assert _kinds(unsigned) == [("t:grind", "sign_in", None)] and unsigned["add"] is None
@@ -323,14 +327,15 @@ const fs = require("fs");
 const src = fs.readFileSync(process.argv[1], "utf8");
 const from = src.indexOf("  AO.cures = function"), to = src.indexOf("  AO.tools = function");
 const sent = [], said = [], added = [];
-let press, fails = false, reloads = 0;
-const location = { href: "", reload: () => { reloads += 1; } };
+let press, fails = false, redraws = 0;
+const location = { href: "", reload: () => { throw new Error("a cure loads no page (TD-3196)"); } };
 const fetch = async (path, o) => {
   sent.push([path, JSON.parse(o.body)]);
   return fails ? { ok: false, statusText: "Bad", json: async () => ({ detail: "changed since this page read it" }) }
     : { ok: true, json: async () => ({ id: "ao-x" }) };
 };
-const AO = {};
+// a write is drawn in place (§4.5 *Responsiveness*, rule 3, TD-3196)
+const AO = { drawAgain: async () => { redraws += 1; return {}; } };
 new Function("AO", "fetch", "location", src.slice(from, to))(AO, fetch, location);
 AO.cures({ addEventListener: (_k, f) => { press = f; } }, { say: (w) => said.push(w), add: (k) => added.push(k) });
 const button = (dataset) => ({ dataset, disabled: false });
@@ -339,13 +344,13 @@ const on = (b) => press({ target: { closest: () => b } });
   await on(button({ cure: "pin", cureLogin: "t:grind", cureHost: "laptop", cureVersion: "v1" }));
   await on(button({ cure: "pin", cureLogin: "t:home", cureVersion: "v2" }));
   await on(button({ cure: "check", cureLogin: "n:a", cureHost: "laptop" }));
-  const afterWrites = reloads;
+  const afterWrites = redraws;
   await on(button({ cure: "shell", cureLogin: "t:home" }));
   await on(button({ cure: "add", cureLogin: "t:spare" }));
   fails = true;
   const stale = button({ cure: "pin", cureLogin: "t:grind", cureVersion: "old" });
   await on(stale);
-  console.log(JSON.stringify({ sent, said, added, reloads, afterWrites, href: location.href, again: !stale.disabled }));
+  console.log(JSON.stringify({ sent, said, added, redraws, afterWrites, href: location.href, again: !stale.disabled }));
 })();
 """
 
@@ -363,7 +368,7 @@ def test_each_press_sends_its_own_act_and_a_refusal_is_said_in_place():
         ["/api/tools/login/shell", {"login": "t:home"}],
         [settings, {"login": "t:grind", "version": "old", **pin}],
     ]
-    assert got["afterWrites"] == got["reloads"] == 3 and got["href"] == "/focus/ao-x"
+    assert got["afterWrites"] == got["redraws"] == 3 and got["href"] == "/focus/ao-x"
     assert got["added"] == ["t:spare"] and got["said"] == ["changed since this page read it"] and got["again"] is True
 
 

@@ -5,7 +5,7 @@
    and the file are the host agent's (`flow_check`), and Save and Delete go through `flow_save`. #}
 {% block body %}
 {% set rail_on = "Flows" %}<div class="setarea">{% include "settings_rail.html" %}
-<div class="page inboxpage flowspage" id="flowspage" data-help-new="{{ help_title('flows-new') }}" data-help-copy="{{ help_title('flows-copy') }}" data-help-delete="{{ help_title('flows-delete') }}" data-help-save="{{ help_title('flows-save') }}">
+<div class="page inboxpage flowspage" id="flowspage">
   {% from "settings_head.html" import page_head %}{{ page_head("Flows", "The paths an entry takes from filed to merged, stage by stage.") }}
   <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — the flows cannot be read until it is back <span class="grow"></span><a class="btn sm ghost" href="/flows">Retry</a></div>
   {% if why %}<div class="note warn">{{ why }}</div>{% endif %}

@@ -67,7 +67,7 @@ def test_the_queue_draws_every_item_whole_with_every_control_and_no_preview(tmp_
     assert ">Lift the hold</button>" in html and 'data-words="done"' in html
     # the header's ⋯ on the top entry, and each row's
     head = card20[: card20.index('class="qgap"')]
-    assert 'class="more qdots"' in head and 'href="/repo/s#TD-20" role="menuitem"' in head
+    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head  # its mark alone (TD-3299)
     assert card20.count('class="more qdots"') >= 3  # the header's, the item's and the row's
 
 
@@ -77,9 +77,9 @@ def test_the_header_draws_start_session_and_its_dots_then_its_own_page(tmp_path,
     head = _card(html, "s#TD-30", None)
     head = head[: head.index('class="qgap"')]
     assert head.index(">Start session</button>") < head.index('class="more qdots"') < head.index("Its own page")
-    own = re.search(r'<a class="qownpage" href="([^"]+)" data-cardhref title="([^"]+)">Its own page</a>', head)
+    own = re.search(r'<a class="qownpage" href="([^"]+)" data-cardhref data-tip="([\w-]+)">Its own page</a>', head)
     assert own and own.group(1) == "/card/s%23TD-30"
-    assert own.group(2).startswith("Opens this card alone on a page of its own")
+    assert own.group(2) == "card-open-card"  # its help sentence, by key (TD-3298)
     # every Queue card draws it, once, in its header
     assert html.count(">Its own page</a>") == html.count('<div class="qhead"')
 

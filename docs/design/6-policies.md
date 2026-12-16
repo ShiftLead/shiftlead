@@ -29,8 +29,8 @@ is agent code and needs no grant; a session doing the same work does.
   `sessionorc` must not know what a brief is. A session sitting on a permission or a question at
   its stop time is stopped without being asked: typing at it would answer the dialog rather than
   reach the composer (which is why `send` refuses too), and nobody is coming to answer it. This is
-  the general form the rest of this section's schedules reduce to: the run window sets a stop time
-  rather than being a second mechanism. Setting one on an interactive session is refused rather
+  the general form the rest of this section's schedules reduce to: the run window (*not built*, below)
+  would set a stop time rather than be a second mechanism. Setting one on an interactive session is refused rather
   than stored: policies leave those alone (§4.2). The card and the Focus header show it, and the
   New session form takes one (§4.5a). Window overrides with an expiry and calendar-shaped schedules
   were dropped on the person's scope answer of 2026-09-25; the start rules by the clock are *Start
@@ -2917,8 +2917,8 @@ is agent code and needs no grant; a session doing the same work does.
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
-    - **A slow load is not yet a broken one** (TD-2513, designed 2026-12-04, built 2026-12-05 by TD-2919; the browser
-      half judged like against like by TD-3096, designed 2026-12-09, built by TD-3099). A load past
+    - **A slow load is not yet a broken one** (TD-2513, TD-2919; the browser half judged
+      like against like by TD-3096, TD-3099). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
       does not fire within it — is retried, then judged against the old build:
       - It is tried once more after `RETRY_PAUSE` (15 seconds): one retry a page, across its two loads
@@ -3077,7 +3077,7 @@ is agent code and needs no grant; a session doing the same work does.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, the log says *browser half skipped: run scripts/smoke.py --setup*, and the reading before the
       install has no browser half either.
-  **Suites at once** (TD-2511, designed 2026-12-01; built 2026-12-03 and 2026-12-04, the page's memory numbers 2026-12-08 by TD-2892; the setting and its page by TD-2591). A host runs at most **N** full test suites at a time.
+  **Suites at once** (TD-2511; TD-2590, TD-2591, TD-2892). A host runs at most **N** full test suites at a time.
   A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
   repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none, and a session runs those
@@ -3160,7 +3160,7 @@ is agent code and needs no grant; a session doing the same work does.
     inherits it; agent-cadence's precheck does the same for the command it runs (its own entry). Raising needs no
     privilege; a write that fails (another system, no `/proc`) is ignored. Nothing lowers a session's. A worker the
     killer takes fails its run, which is run again; a session it takes loses its conversation.
-  - **A session runs one test run at a time** (TD-2871, designed 2026-12-04, built 2026-12-05 by TD-2931). The slots count a run by its workers, so
+  - **A session runs one test run at a time** (TD-2871). The slots count a run by its workers, so
     runs of one to three workers each count as none however many go at once: on 2026-12-04 an audit's mutation run
     started ten single-worker `pytest -x` runs together, more than two suites' work, and with their worker trees and
     homes on the `tmpfs` the sessions' unit went from 1.7 GB to 5.6 GB of shmem and the OOM killer ended 25 of its
@@ -3668,9 +3668,10 @@ teams:
     profile is over its line) and the usage-only check ask; the spend readers of amounts (the metered
     reading's `pct` and the spend mark); and the `gate` RPC, whose reply is **`{accounts: {<key>:
     {profiles, billing, reserves | amounts, windows, nodes, on}}}`** (`nodes`, where nodes have reported under the key, their
-    names; `on`, on a switched host, `{logins, nodes, unsaid}`: the home's `logins.yml` logins whose account is the key;
+    names; `on`, built by TD-3214: on a switched host, `{logins, nodes, unsaid}`: the home's `logins.yml` logins whose account is the key;
     each node of `hosts.yml` still on it as `{node, logins}`, by its held report's `held` (the logins named) or, with
-    no report held, by a use of the key; and the nodes that could say and have not — which the Tools page's *Kept
+    no report held, by a use of the key; and the nodes that could say and have not; left out of every entry where the home's `logins.yml` does not parse,
+    the reply answering still — which the Tools page's *Kept
     reserves* reads, §4.2b, TD-3208. A use is the spend ledger's `hosts` for the key, `_spend_named`, or a node's
     usage call naming the key, which the host agent keeps for its run as `(host, key)` pairs beside
     `_usage_remote_keys`, never forgetting one when the sessions under it end, as that map does), an account for
@@ -3678,7 +3679,8 @@ teams:
     each account the adapters' profiles name and each a node has reported under, by a session's usage or spend
     call or in the report of its logins the home holds (§4.2b *A node's logins*) — one with no reading
     yet carries `windows: []`, so its card can take a first reserve, and an orphan key no profile names
-    is listed with `profiles: []`, so it can be cleared. The unnamed default profile, `""`, which a record
+    is listed with `profiles: []`, so it can be cleared, carrying both `reserves` and `amounts` where it holds a
+    percent and an amount (a hand edit, or a billing since changed), so **Clear** clears every label (TD-3214). The unnamed default profile, `""`, which a record
     here runs under when it names none, is listed on the account it resolves to, since a reading and a
     chip are keyed by it. No reply carries a per-profile copy of the gate. A label is checked against the account's
     reading's labels where there is one, and accepted unchecked where there is none.

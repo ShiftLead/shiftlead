@@ -55,7 +55,7 @@ from sessionorc.models import (
 from sessionorc.queue import TD_REF, card_entries, lift_ask_target, qid, repo_roots
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
-from shiftlead import cardtext, feedback, flow3, layers, repoconfig, teamrun, teams
+from shiftlead import cardtext, feedback, flow3, layers, repoconfig, saved_prompts, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead import profiles as profiles_mod
@@ -214,6 +214,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     folded,  # noqa: F401
     form_person,
     go_now,  # noqa: F401
+    help_attr,  # noqa: F401
     host_down_rows,
     host_name,  # noqa: F401
     identity_note,  # noqa: F401
@@ -235,7 +236,6 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     repos_of,  # noqa: F401
     restart_note,  # noqa: F401
     role_icons,  # noqa: F401
-    role_prompts,  # noqa: F401
     role_review,
     routed_around,  # noqa: F401
     rpc,  # noqa: F401
@@ -350,6 +350,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     board_body,  # noqa: F401
     board_card,  # noqa: F401
     board_choices,  # noqa: F401
+    board_consequences,  # noqa: F401
     board_detail,  # noqa: F401
     board_due_now,  # noqa: F401
     board_hand_of,  # noqa: F401
@@ -528,6 +529,7 @@ from .queue import (
     asked_once,
     attach,
     beside_td,
+    bound_queue,
     card_index,
     card_page_find,
     card_page_goto,
@@ -1001,24 +1003,32 @@ def switch_blocked(rec: Mapping[str, Any]) -> str:
 
 async def switch_choices(call: Any, rec: Mapping[str, Any]) -> dict[str, Any]:
     """The profiles **Switch profile…** offers a record (§4.5a *card: Switch profile…*, TD-2841): `{choices: [{key,
-    label, login}], why}`. After the switch-over, the logins of the record's own tool on the home's host — the New
+    label, login}], why}`. After the switch-over, the logins of the record's own tool on the record's host — the New
     session form's Login pick (`login_options`) narrowed to that tool; before it, the `profiles.yml` profiles naming the
-    record's adapter. The record's own is left out. A node's record lists none: the home reads only its own host's
-    logins, and Resume with changes… is that record's road. `why` says why the list is empty."""
+    record's adapter. The record's own is left out. A node's record lists its node's logins from the node's last report
+    (`tools {host}`, TD-2769, TD-3165), as the + New form does; a node that has not reported says so in
+    `tools.unreported`'s words. Before the switch-over a node's record lists none, `profiles.yml` being the home's.
+    `why` says why the list is empty."""
+    from sessionorc import tools as tools_mod
+
     adapter = str(rec.get("adapter") or "claude-code")
     host = str(rec.get("host") or "")
-    if host and host != host_name():
-        return {"choices": [], "why": f"{host}'s logins are not read here: switch it from Resume with changes…"}
+    node = host if host and host != host_name() else ""
     choices: list[dict[str, Any]] = []
     if await asyncio.to_thread(teamstore.first_shape_off):
         try:
-            read = await call("tools")
+            read = await (call("tools", host=node) if node else call("tools"))
         except HTTPException as e:
-            return {"choices": [], "why": f"the host agent did not serve its logins: {e.detail}"}
+            whose = f"{node}'s" if node else "its"
+            return {"choices": [], "why": f"the host agent did not serve {whose} logins: {e.detail}"}
+        if node and (unread := tools_mod.unreported(read)):
+            return {"choices": [], "why": unread}
         own = {str(rec.get("login") or ""), f"{adapter}:{rec.get('profile') or ''}"}
         for o in login_options(read, {}):
             if o["key"].rpartition(":")[0] == adapter and o["key"] not in own:
                 choices.append({"key": o["key"], "label": f"{o['key']} · {o['account']}", "login": True})
+    elif node:
+        return {"choices": [], "why": f"{node}'s profiles are not read here: switch it from Resume with changes…"}
     else:
         try:
             profs, _default = profiles_mod.load()
@@ -1027,7 +1037,7 @@ async def switch_choices(call: Any, rec: Mapping[str, Any]) -> dict[str, Any]:
         for name, prof in profs.items():
             if prof.adapter == adapter and name != str(rec.get("profile") or ""):
                 choices.append({"key": name, "label": name, "login": False})
-    why = "" if choices else f"no other profile of {adapter} on this host to move it to"
+    why = "" if choices else f"no other profile of {adapter} on {node or 'this host'} to move it to"
     return {"choices": choices, "why": why}
 
 
@@ -1922,10 +1932,10 @@ class Readings:
         with contextlib.suppress(Exception):  # an older home, a node's link down: no card holds a row
             queue = await self.call("queue", omit=["completed.entries", "completed.titles"])
         inbox = await self.person_inbox(fleet)
-        repos = await self.repos()
         board = await self.board_all()
         if board[1].startswith("board items are not shown"):  # the reading could not be had: no build
             raise RuntimeError(board[1])
+        repos = await self.repos()  # the reading the board was derived from, read once (`_REPOS_MEMO`)
         everyone = {"board": board}
         people = {PERSON: await self.person_rows(fleet, inbox, queue)}  # one person today (§4.5c *Teams of people*)
         counts, whole = rows_mod.made_from(
@@ -2319,6 +2329,7 @@ class Readings:
         here = host_name()
         handed_by = {str(h.get("id")): h for h in got.get("handed") or () if isinstance(h, dict) and h.get("id")}
         lift_repos: dict[str, Any] | None = None  # the repo readings a lifting ask's `go_builds` reads, once
+        cut_over: bool | None = None  # §4.9e: whether the first shape is off, read once for an orphaned steer's clock
         for e in got["entries"]:
             e["from_name"] = "person" if e["from"] == "person" else names.get(e["from"], e["from"])
             e["from_open"] = e["from"] if e["from"] in names else ""
@@ -2373,8 +2384,10 @@ class Readings:
                 e["from_name"] = str((e.get("orphaned") or {}).get("name") or e["from_name"])
                 e["from_open"] = ""
                 e["standing"] = standing
-                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861)
-                    e["then"] = inbox_mod.orphan_then(e, fleet)
+                if e.get("kind") == "steer":  # what its bound will do (§4.5a, TD-2861; no team's after §4.9e, TD-3173)
+                    if cut_over is None:
+                        cut_over = await asyncio.to_thread(teamstore.first_shape_off)
+                    e["then"] = inbox_mod.orphan_then(e, fleet, cut_over=cut_over)
             e["age"] = _age(e.get("at"), at)  # the client keeps it ticking; this is what it opens on
             # §4.5 screen 6 *Layout* (TD-082): a duration is words from here, never a `…` the
             # client fills in — `left` for a `steer`'s bound, `until_words` for a snoozed entry,
@@ -2511,6 +2524,16 @@ class Readings:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="shiftlead")
+
+    @app.get(f"/static/{helpmod.HELPS_JS}", include_in_schema=False)
+    async def helps_js(request: Request) -> Response:
+        """`helps.js` (§4.5 *Page loads*: *Each fixed text once a page*, TD-3298): written from `help.py`'s table,
+        not a file, and served as a static file is — kept a year where its URL carries the `?v=` hash, gzipped by
+        `_Gzip`. Routed before the mount, which would answer it 404."""
+        hashed = bool(request.query_params.get("v"))
+        cache = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return Response(helpmod.helps_js(), media_type="text/javascript", headers={"Cache-Control": cache})
+
     app.mount("/static", _Static(directory=str(HERE / "static")), name="static")
 
     @app.get("/sw.js", include_in_schema=False)
@@ -3393,6 +3416,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # level, the directory or above it — read here, where the links are drawn (a record on this host)
         here = v.get("editor") and v.get("host") == host_name() and v.get("dir")
         v["git_root"] = await asyncio.to_thread(gitinfo.toplevel, Path(str(v["dir"]))) if here else ""
+        # §4.5 *Saved prompts* (TD-3248): only the pinned rows' bodies go into the page, on an agent record alone
+        pinned, saved_count = await asyncio.to_thread(saved_prompts.pinned) if v["agent"] else ([], 0)
         return templates.TemplateResponse(
             request,
             "focus.html",
@@ -3409,9 +3434,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "popped": window == "1",
                 # §4.5a **Reports** (TD-150): the base a claim in review's PR number links from
                 "pr_base": await asyncio.to_thread(reviewmod.repo_web, s.get("repo") or s.get("dir")),
-                # §4.5a *Focus composer* **prompt chips** (TD-170): the role's saved prompts, for a
-                # session whose composer is open — an interactive one — and none otherwise
-                "prompts": [] if s.get("unattended") else await asyncio.to_thread(role_prompts, s),
+                # §4.5a *Focus composer* **pinned prompts** (§4.5 *Saved prompts*, TD-3248): the person's pinned
+                # saved prompts, on every agent record whatever its mode, so a Take over draws them with the
+                # composer; the count is the Saved tab's (TD-3249). Read here, never per delta
+                "pinned": pinned,
+                "saved_count": saved_count,
                 # §4.5a *Focus: copy on select* (TD-174): the person's, from `settings.yml`
                 "copy_on_select": uiconf.copy_on_select(),
                 # §4.5a *Focus composer* **the bar** (TD-500): folded to one bar under the terminal, or open
@@ -3923,10 +3950,13 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # design §4.5a New session **Role** pick: the built-ins, plus what the prefilled directory's
         # repo redefines; `/api/roles` refreshes the list as the directory is typed (TD-040 step a).
         roles = await roles_view(dir, host)
+        # §4.5a New session **Saved ▾** (TD-3248): the folder's count, drawn where above none; its menu reads again
+        saved_count = len((await asyncio.to_thread(saved_prompts.read))["rows"])
         return templates.TemplateResponse(
             request,
             "new.html",
             {
+                "saved_count": saved_count,
                 "host": host_name(),
                 "active": "Sessions",
                 "usage": await chip_usage(call, sessions_now),
@@ -4094,6 +4124,34 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
     @app.get("/api/roles")
     async def api_roles(dir: str = "", host: str = ""):
         return await roles_view(dir, host)
+
+    def _saved_prompts() -> dict[str, Any]:
+        got = saved_prompts.read()
+        for r in got["rows"]:
+            r["file_link"] = editor_file_link(str(Path(got["folder"]) / r["file"]))
+        got["folder_link"] = editor_link(got["folder"])
+        # whether the person's editor has a file form (§4.5 *The page edits no prompt*): the Saved tab draws ✎, + New
+        # and Open folder only where it has; else its foot reads the folder's path (TD-3249)
+        got["file_form"] = editor_file_link(str(Path(got["folder"]) / "untitled.md")) is not None
+        return got
+
+    @app.get("/api/saved_prompts")
+    async def api_saved_prompts():
+        """The person's saved prompts (design §4.5 *Saved prompts*, TD-3248): `{folder, rows, more, error,
+        folder_link, file_form}`, each row with its `file_link` for ✎ — null where the editor has no file form. Read
+        at each ask, never per delta; a missing folder is made with the first two."""
+        return await asyncio.to_thread(_saved_prompts)
+
+    @app.post("/api/saved_prompts/new")
+    async def api_saved_prompts_new():
+        """**+ New** (§4.5 *The page edits no prompt*, TD-3248): the UI writes `untitled.md` (`untitled-2.md`, …)
+        itself — the page is the person's, so no host-agent RPC — and answers `{file, file_link}`, or `{error}` in
+        the system's words, which the page toasts. It seeds nothing."""
+        try:
+            made = await asyncio.to_thread(saved_prompts.new_file)
+        except OSError as e:
+            return {"error": e.strerror or str(e)}
+        return {"file": made.name, "file_link": editor_file_link(str(made))}
 
     @app.post("/new")
     async def new_submit(
@@ -5925,7 +5983,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if got is not None:
             # what is attached to a card (§4.5 screen 12, TD-771, TD-828)
             repos_omit(REPOS_OMIT_INBOX)
-            with contextlib.suppress(HTTPException):
+            with contextlib.suppress(HTTPException), timing.step("mail"):  # a page's step (TD-3250)
                 fleet = await call("list")
                 one = templates.get_template("queue_mail.html")
                 origin = page_origin(request)
@@ -6003,6 +6061,15 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             apply_picks(queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.fleet), picks, rd.teams),
             queue_window(request.query_params),
         )
+        # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for each of
+        # the rest, every count whole (§4.5 screen 12 *Up next*, *Waiting* and *Recently completed*: *Only what is
+        # shown*, TD-3246, TD-3330, TD-3331): the page cut or whole as one — whole on `open=up_next`, on a load with a
+        # find, and on a load of 35 Up next cards or fewer beside 15 Waiting or fewer and 35 day lines or fewer
+        part = bool(request.query_params.get("part"))
+        opened = str(request.query_params.get("open") or "").split(",")
+        view = bound_queue(
+            view, picks, rd.teams, whole="up_next" in opened or (not part and bool(picks["find"])), load=not part
+        )
         ctx = {
             "q": view,
             "picks": picks,
@@ -6030,22 +6097,23 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         carries where the page opens at load (`data-goto`: the card drawing `item=` or `row=`, else the Queue's find
         for the id)."""
         rd = await queue_read(request)
-        view = queue_view(rd.got, datetime.now(UTC), rd.mail, (rd.info or {}).get("promotes"), rd.fleet)
-        found = card_page_find(view, cid) if rd.got is not None else None
-        qp = request.query_params
-        goto = ""
-        if rd.got is not None and found is None:
-            to = card_page_goto(view, card_index(rd.got), qp.get("row") or "", qp.get("item") or "")
-            keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
-            goto = f"/card/{quote(to, safe='')}?{keep}" if to and to != cid else f"/queue#{quote(cid, safe='')}"
-        c = (found or {}).get("card")
-        # the units the page drew that another card draws now (`u=`, the re-read's own keys): *gone — now on <card>*
-        units = qp.getlist("u")[:400]
-        now = (
-            card_page_now(view, card_index(rd.got), str((c or {}).get("id") or cid), units)
-            if units and rd.got is not None
-            else {}
-        )
+        with timing.step("views"):  # the Queue's view, the card found in it and where it went (TD-3250)
+            view = queue_view(rd.got, datetime.now(UTC), rd.mail, (rd.info or {}).get("promotes"), rd.fleet)
+            found = card_page_find(view, cid) if rd.got is not None else None
+            qp = request.query_params
+            goto = ""
+            if rd.got is not None and found is None:
+                to = card_page_goto(view, card_index(rd.got), qp.get("row") or "", qp.get("item") or "")
+                keep = urlencode([(k, qp[k]) for k in ("row", "item") if qp.get(k)])
+                goto = f"/card/{quote(to, safe='')}?{keep}" if to and to != cid else f"/queue#{quote(cid, safe='')}"
+            c = (found or {}).get("card")
+            # the units the page drew that another card draws now (`u=`, the re-read's own keys): *gone — now on <card>*
+            units = qp.getlist("u")[:400]
+            now = (
+                card_page_now(view, card_index(rd.got), str((c or {}).get("id") or cid), units)
+                if units and rd.got is not None
+                else {}
+            )
         # the page's top entry among the reading's completed ids, which the bar reads *done* by once the view holds
         # no card with the page's id (§4.5 screen 12 *The card's page*)
         top = "" if cid.startswith("loose:") else (_refs_of(cid) or [cid])[0]
@@ -6242,10 +6310,23 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # *trust a reading for* in the head (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*)
             max_age = str((read.get("usage") or {}).get("max_age") or "") if read else None
         nodes: list[dict[str, Any]] = []
+        kept: list[dict[str, Any]] = []
         if got is not None:
+            of_nodes = await node_tools(call)
+            if got.get("switched") and not await asyncio.to_thread(hosts.is_node):
+                # *Kept reserves* (§4.2b, TD-3214), on the home's page alone: a node holds no other node's report, and
+                # its `settings.yml` is the home's replica, so a **Clear** there would reach the home's reserve. The
+                # `gate` reply's accounts with a reserve and no gauge on the page, each read from its `on`; the reads
+                # are taken before the parts are drawn from them
+                try:
+                    gate = (await call("gate")).get("accounts") or {}
+                except HTTPException:
+                    gate = {}
+                drawn = setmod.tools_accounts(got, [r for _, r in of_nodes])
+                kept = setmod.kept_reserves(gate, drawn, got, of_nodes)
             tools_part(got, str(Path.home()), weights)
             got["read_ago"] = _age(got.get("read_at"), datetime.now(UTC)) or "0s"
-            nodes = [node_part(name, r, weights) for name, r in await node_tools(call)]
+            nodes = [node_part(name, r, weights) for name, r in of_nodes]
             gauges_once([got, *(n["t"] for n in nodes if "t" in n)])
         return templates.TemplateResponse(
             request,
@@ -6253,6 +6334,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             {
                 "t": got,
                 "nodes": nodes,
+                "kept": kept,
                 "max_age": max_age,
                 "why": why,
                 "agent_down": agent_down,
@@ -6726,14 +6808,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             for k, r in (("usage", first[1]), ("gate", first[5]), ("host", first[2]))
         }
         own = None if isinstance(first[6], HTTPException) else first[6]
-        # each node's report, whose accounts are the Tools page's too while it is held (§4.2b *A node's logins*)
-        of_nodes = [r for _, r in await node_tools(call)] if setmod.tools_accounts(own) is not None else []
-        home_keys = setmod.tools_accounts(own, of_nodes)
-        # a switched home's Usage cards are the `gate` reply's accounts alone, less the Tools page's (§4.2b *The
-        # gauge*): `profiles.yml`, or the placeholder standing for a missing one, names no account there (TD-3163)
+        # a switched home draws no Usage section: every reserve is the Tools page's, beside its gauge or under *Kept
+        # reserves* (§4.5 screen 16 *What moves*, TD-3208, built by TD-3214)
+        usage_moved = setmod.tools_accounts(own) is not None
         accounts, on_file = got.get("usage_accounts"), profiles
-        if home_keys is not None:
-            accounts, on_file = setmod.switched_accounts(accounts, own, home_keys), {}
         org, local = local_files["org"], local_files["local"]
         notes: list[str] = [why] if why else []
         notes += profile_notes + local_files["notes"]
@@ -6744,11 +6822,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             request,
             "settings.html",
             {
-                "usage_cards": [
-                    c | {"under": setmod.drawn_under((accounts or {}).get(c["account"]), of_nodes)}
-                    for c in setmod.usage_cards(on_file, accounts, usage)
-                ],
-                "usage_moved": home_keys is not None,
+                "usage_cards": [] if usage_moved else setmod.usage_cards(on_file, accounts, usage),
+                "usage_moved": usage_moved,
                 # past the cut-over the Teams section is not drawn (§4.5 screen 16 *What moves*, TD-2903)
                 "cut_over": bool(got.get("cut_over")),
                 "max_age": str((got.get("usage") or {}).get("max_age") or ""),
@@ -6806,7 +6881,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # **suites at once** (§4.5a *Settings page*, §6 *Suites at once*, TD-2591): the home's host card alone
                 "suites": setmod.suites_card(got.get("suites")),
                 "profile_cards": setmod.profile_cards(profiles, default),
-                "org_cards": setmod.org_cards(org.teams),
+                "org_cards": setmod.org_cards(org, cut_over=bool(got.get("cut_over"))),
                 "files": {
                     "settings": str(got.get("file") or ""),
                     "profiles": str(profiles_mod.profiles_file()),
@@ -8216,7 +8291,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             serves = static_url("app.js").partition("?v=")[2]
             what = "events: %s opened /events %d times in 60s from %r (page %r, this UI serves %s)"
             log.warning(what, addr, n, at, page, serves)
-        # `?light=1` is the Focus and Inbox pages' stream: no card markup and no groups, another
+        # `?light=1` is the Focus, Inbox, Queue and card pages' stream (TD-3329): no card markup and no groups, another
         # record's delta only when it can move something (`SHAPE_KEYS`), and `focus`'s own in full —
         # one Focus tab was otherwise as costly to the UI as a Sessions page (TD-572). Every stream is fed
         # by the one subscriber (`fan`), which computes each delta once (TD-617).

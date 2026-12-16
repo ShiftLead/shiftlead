@@ -83,6 +83,29 @@ def test_a_found_row_is_drawn_only_for_a_signed_in_default_home(monkeypatch, tmp
     }
 
 
+def test_a_found_row_is_drawn_only_where_add_takes_the_folder(monkeypatch, tmp_path):
+    """A signed-in default home that is not the tool's home (`is_home` False) draws no found row: **Add** would refuse
+    it (design §4.2b *The page*, TD-3000)."""
+
+    class Homed(_Stub):
+        implements = _Stub.implements | {"is_home"}
+
+        def __init__(self, *a, home_ok, **kw):
+            super().__init__(*a, **kw)
+            self._home_ok = home_ok
+
+        def is_home(self, path):
+            return self._home_ok
+
+    _registry(
+        monkeypatch,
+        Homed("homed", found="/bin/h", home=tmp_path / "h", creds=True, home_ok=True),
+        Homed("bare", found="/bin/b", home=tmp_path / "b", creds=True, home_ok=False),
+    )
+    got = {t["adapter"]: t["found"] for t in tools.read(b"s" * 32, env={}, home=tmp_path)["tools"]}
+    assert got == {"homed": [{"folder": str(tmp_path / "h"), "own_home": False, "billing": None}], "bare": []}
+
+
 def test_an_own_home_tools_found_row_says_so(monkeypatch, tmp_path):
     own = tmp_path / ".grok"
     _registry(monkeypatch, _Stub("own", found="/bin/o", home=own, creds=True, own_home=own))

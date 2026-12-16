@@ -11,8 +11,8 @@
 </div>
 {% if why %}<p class="note">{{ why }}</p>{% endif %}
 <div class="sppicks">
-  <span class="seg" role="group" aria-label="view" title="{{ help_title('spend-view') }}">{% for w, label, href in v.views %}<a href="{{ href }}" data-spend aria-pressed="{{ 'true' if picks.view == w else 'false' }}">{{ label }}</a>{% endfor %}</span>
-  <span class="seg" role="group" aria-label="window" title="{{ help_title('spend-picks') }}">{% for w, label, href in v.windows %}<a href="{{ href }}" data-spend aria-pressed="{{ 'true' if picks.window == w else 'false' }}">{{ label }}</a>{% endfor %}</span>
+  <span class="seg" role="group" aria-label="view"{{ help_attr('spend-view') }}>{% for w, label, href in v.views %}<a href="{{ href }}" data-spend aria-pressed="{{ 'true' if picks.view == w else 'false' }}">{{ label }}</a>{% endfor %}</span>
+  <span class="seg" role="group" aria-label="window"{{ help_attr('spend-picks') }}>{% for w, label, href in v.windows %}<a href="{{ href }}" data-spend aria-pressed="{{ 'true' if picks.window == w else 'false' }}">{{ label }}</a>{% endfor %}</span>
   <span class="spchips" role="group" aria-label="team">{% for t, label, href in v.chips %}<a class="qf" href="{{ href }}" data-spend aria-pressed="{{ 'true' if picks.team == t else 'false' }}">{{ label }}</a>{% endfor %}</span>
   <span class="spnav">
     {% if v.back %}<a href="{{ v.back }}" data-spend aria-label="the period before" title="the period before">‹</a>{% else %}<span class="off" aria-disabled="true" title="the ledger holds nothing before this period">‹</span>{% endif %}
@@ -35,7 +35,7 @@
   <div class="spbars">
     {% for b in v.chart.bars %}
     {% if b.before %}<span class="spbar before{% if b.tick %} tick{% endif %}" title="{{ b.name }}: before the ledger began"><span class="spcol"><span class="spstack"></span></span><span class="splabel">{{ b.label }}</span></span>
-    {% else %}<a class="spbar{% if b.picked %} picked{% endif %}{% if b.tick %} tick{% endif %}" href="{{ b.href }}" data-spend title="{{ b.title }}"{% if b.picked %} aria-current="true"{% endif %}><span class="spcol"><span class="sptotal">{{ b.total }}</span><span class="spstack" style="height: {{ b.h }}%">{% for s in b.segs %}<i class="{% if s.colour == 'hatch' %}hatch{% endif %}" style="height: {{ s.h }}%;{% if s.colour != 'hatch' %} background: {{ s.colour }};{% endif %}"></i>{% endfor %}</span></span><span class="splabel">{{ b.label }}</span></a>{% endif %}
+    {% else %}<a class="spbar{% if b.picked %} picked{% endif %}{% if b.tick %} tick{% endif %}" href="{{ b.href }}" data-spend title="{{ b.title }}"{% if b.picked %} aria-current="true"{% endif %}><span class="spcol"><span class="spstack" style="height: {{ b.h }}%">{% for s in b.segs %}<i class="{% if s.colour == 'hatch' %}hatch{% endif %}" style="height: {{ s.h }}%;{% if s.colour != 'hatch' %} background: {{ s.colour }};{% endif %}"></i>{% endfor %}</span></span><span class="splabel">{{ b.label }}</span></a>{% endif %}
     {% endfor %}
   </div>
   {% endif %}

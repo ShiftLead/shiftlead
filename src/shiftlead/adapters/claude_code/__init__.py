@@ -510,6 +510,12 @@ FAMILIES = ("fable", "opus", "sonnet", "haiku")
 PLAN_FAMILIES: dict[str, tuple[str, ...]] = {"Ultra": FAMILIES}
 
 
+def _record(home: Path) -> Path:
+    """The sign-in record a launch on `home` reads (§4.2b `identity`, `is_home`): `~/.claude.json` for `~/.claude`,
+    the folder's own `.claude.json` otherwise."""
+    return Path("~/.claude.json").expanduser() if same_home(home, "~/.claude") else home / ".claude.json"
+
+
 def model_family(model: object) -> str | None:
     """A model's family by its name — `claude-opus-5-5`, `opus`, `opus[1m]` → `opus`; None for a name it does not
     cover."""
@@ -1106,10 +1112,11 @@ class ClaudeCodeAdapter:
         return [self.binary]
 
     def is_home(self, path: Path) -> bool:
-        """Whether `path` is a home of this tool, by what the tool writes there (§4.2b): its sign-in record or its
-        credentials — never a repo's `.claude/` of settings alone."""
+        """Whether `path` is a home of this tool, by what the tool writes there (§4.2b): its sign-in record — the
+        `.claude.json` a launch on it reads, `~/.claude.json` for `~/.claude` (TD-3000) — or its credentials; never a
+        repo's `.claude/` of settings alone."""
         p = Path(path).expanduser()
-        return any((p / mark).exists() for mark in HOME_MARKS)
+        return _record(p).exists() or any((p / mark).exists() for mark in HOME_MARKS)
 
     def new_home(self, name: str) -> Path:
         """A new login's suggested folder (§4.2b *How a login is found and made*): `~/.claude-<name>`, beside the
@@ -1125,10 +1132,8 @@ class ClaudeCodeAdapter:
         `~/.claude.json` for `~/.claude`, the folder's own otherwise. `match` is the salted `accountUuid`, which never
         leaves here; `display` is `displayName`, never an email; `plan` `planDisplayName`; `billing` read from
         `billingType`. None with no account recorded (signed out, or an API key alone)."""
-        h = Path(home).expanduser()
-        record = Path("~/.claude.json").expanduser() if same_home(h, "~/.claude") else h / ".claude.json"
         try:
-            account = json.loads(record.read_text(encoding="utf-8")).get("oauthAccount")
+            account = json.loads(_record(Path(home).expanduser()).read_text(encoding="utf-8")).get("oauthAccount")
         except (OSError, ValueError, AttributeError):
             return None
         key = account.get("accountUuid") if isinstance(account, dict) else None

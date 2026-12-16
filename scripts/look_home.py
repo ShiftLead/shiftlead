@@ -94,12 +94,22 @@ BOARD = "\n".join(
         # an end of rounds: two answers and a form, drawn **Go**, **One more round** and **Hold…** (TD-1699)
         _LINE.format(kind="decide", head="A fixture end of rounds.", rest="Go, or buy one more round? ", due="{today}")
         + " Answers: Go | One more round | Hold: <note>.",
+        # a stage's stop, its real two answers: each with what it leads to, drawn beside its button and in its title,
+        # the form's ahead of its fill-it-in words (TD-3269)
+        _LINE.format(kind="decide", head="A fixture stage stop.", rest="Carry on, or something else? ", due="{today}")
+        + " Answers: Carry on (default) — a session makes the move that was stopped, and its limit on repeats starts"
+        " over | Something else: <what> — a session takes your words back to the stage that asked.",
         # a decided line: a work order `board:<key>` in the repo reading's lanes (§4.4 *Board write-back*, TD-384)
         _LINE.format(kind="decide", head="A fixture decided line.", rest="Keep it or drop it? ", due="{today}")
         + " Answers: keep | drop. Decided: keep ({today}).",
         # a step only the person can do, naming no entry: the Inbox's to-do list (§4.5 screen 6, TD-1825)
         "- [ ] act {today} (n/a) — Sign in the fixture home, so TD-002 can run — only you can do this."
         " Context: none. Due: {today}.",
+        # a question naming no entry, so the Inbox's own board row draws it: each answer's consequence beside it and
+        # in its title (TD-3269)
+        "- [ ] decide {today} (n/a) — **A fixture choice with what each leads to.** Which way? Context: none."
+        " Due: {today}. Answers: Back to Build — a session takes it back to this stage | Something else: <what> — a"
+        " session takes your words back to the stage that asked.",
         "",
     ]
 )
@@ -182,6 +192,93 @@ about it has a gate to lift (TD-1831, TD-1833).
 """
 
 
+# `--team-claims` (§4.5 *Widths*, TD-3265): a team whose claims are as wide as the live ones — holders named
+# `build-td-NNNN` and `design-td-NNNN`, a `designer` chip and a PR with its state — each on an entry with a title
+CLAIMS = (  # (holder, role, entry, its title, its PR)
+    ("design-td-3253", "designer", "TD-3253", "The Inbox paints a little over a second after the bar", None),
+    ("build-td-3230", "grinder", "TD-3230", "A team's flow pick saves in place and says what it changed", 6083),
+    ("build-td-3171", "grinder", "TD-3171", "Every page read live at the narrow end of each shape", 6090),
+)
+CLAIM_TEAM = "ao-grind"
+
+
+def claims_ledger(ledger: str) -> str:
+    """The fixture ledger with an entry for each of `CLAIMS`, so each row of the team's facet has its title."""
+    last = "| TD-004 | A fixture entry held for the person | Low | Open |\n"
+    rows = "".join(f"| {ref} | {title} | Medium | Open |\n" for _, _, ref, title, _ in CLAIMS)
+    entry = (
+        "\n## {ref}: {title}\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-12-14\n**Owner:** grinder\n"
+        "**Kind:** build\n**Status:** Open\n**Location:** nowhere\n\n**Why:** a claim of the fixture team's.\n\n"
+        "**Done when:** never.\n"
+    )
+    assert ledger.count(last) == 1, "the fixture ledger's table still ends at TD-004"
+    entries = "".join(entry.format(ref=ref, title=title) for _, _, ref, title, _ in CLAIMS)
+    return ledger.replace(last, last + rows) + entries
+
+
+def write_claim_prs(home: Path, repo: Path) -> None:
+    """The fixture repo's kept PR reading, before the host agent starts: each of `CLAIMS`' PRs merged. The repo has no
+    origin, so the tick's PR read fails and keeps what it had (`prs` with its `error`), and a claim's PR reads
+    *merged*."""
+    import json
+
+    recent = [
+        {"number": pr, "title": title, "url": "", "state": "merged", "branch": holder, "head": "", "base": "main",
+         "author": "look", "draft": False, "created": None, "closed": None}
+        for holder, _, _, title, pr in CLAIMS if pr
+    ]  # fmt: skip
+    reading = {str(repo): {"name": repo.name, "root": str(repo), "prs": {"open": [], "recent": recent}}}
+    (home / "repos.json").write_text(json.dumps(reading), encoding="utf-8")
+
+
+def start_claims(call_sync, repo: Path) -> None:
+    """`CLAIMS`' holders: a shell session each, of the team `CLAIM_TEAM` in its role, holding its entry and PR and
+    saying what it is doing, so the team's card draws its three facets side by side as a live one does."""
+    for holder, role, ref, _, pr in CLAIMS:
+        sid = call_sync(
+            "create", name=holder, dir=str(repo), repo=str(repo), adapter="shell", team=CLAIM_TEAM, role=role
+        )["id"]
+        call_sync("progress", id=sid, ref=ref, status="claimed", pr=pr)
+        call_sync("doing", caller=sid, id=sid, text=f"{ref}: running the suite, then the precheck")  # the facet Doing
+
+
+def long_ledger(n: int, ledger: str = LEDGER, waiting: int = 0) -> str:
+    """`--long-queue N` (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): the fixture ledger with `N` more open
+    build entries, `TD-100` on, so the Queue's Up next runs past its first thirty cards and draws its stubs and the
+    *+n more up next* line. `--long-waiting N` (screen 12 *Waiting*: *Only what is shown*, TD-3330): `N` more, `TD-500`
+    on, each waiting on an event, so Waiting runs past its first ten cards."""
+    ids = [*range(100, 100 + n), *range(500, 500 + waiting)]
+    title = "A fixture entry of a long {}, number {}, its title as long as the live ones run"
+    group = lambda i: "Waiting" if i >= 500 else "Up next"  # noqa: E731
+    rows = "".join(
+        f"| TD-{i} | {title.format(group(i), i)} | {('High', 'Medium', 'Low')[i % 3]} | Open |\n" for i in ids
+    )
+    secs = "".join(
+        f"\n## TD-{i}: {title.format(group(i), i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n"
+        "**Type:** debt\n**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n"
+        + ("**Blocked by:** event (fixture-event)\n" if i >= 500 else "")
+        + f"**Location:** nowhere\n\n**Why:** one of many, so {group(i)} is longer than its first cards.\n\n"
+        "**Done when:** never.\n"
+        for i in ids
+    )
+    head, sep, rest = ledger.partition("| TD-004 | A fixture entry held for the person | Low | Open |\n")
+    return head + sep + rows + rest + secs
+
+
+def long_completed(n: int, today: str) -> dict[str, str]:
+    """`--long-completed N` (§4.5 screen 12 *Recently completed*: *Only the window's newest thirty lines are sent*,
+    TD-3331): `N` archived entries, `TD-800` on, each resolved today, as files of a split ledger's `archive/`, so the
+    Queue's day window runs past its newest thirty lines and draws its stubs and the *+n more completed* line."""
+    title = "A fixture entry closed today, number {}, its title as long as the live ones run"
+    return {
+        f"archive/TD-{i}.md": f"## TD-{i}: {title.format(i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n"
+        "**Type:** debt\n**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved\n"
+        f"**Resolved:** {today} (look, #{9000 + i}) — built: one of many closed today.\n**Location:** nowhere\n\n"
+        "**Why:** one of many, so the day window is longer than its newest lines.\n\n**Done when:** never.\n"
+        for i in range(800, 800 + n)
+    }
+
+
 def refuse_live(home: Path) -> str | None:
     """Why `home` may not be a scratch home, or None. The live home and anything under it are refused."""
     h, live = home.expanduser().resolve(), LIVE_HOME.resolve()
@@ -215,10 +312,20 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
     return env
 
 
-def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = None) -> Path:
+def write_fixtures(
+    home: Path,
+    v2: bool = False,
+    scratch_root: Path | None = None,
+    claims: bool = False,
+    long_queue: int = 0,
+    long_waiting: int = 0,
+    long_done: int = 0,
+) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
-    `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`."""
+    `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
+    entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`).
+    `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -234,12 +341,15 @@ def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = Non
     stub = lb.board_stub("User attention", "user_attention")
     (repo / "docs" / "user_attention.md").write_text(stub, encoding="utf-8")
 
+    ledger = claims_ledger(LEDGER) if claims else LEDGER
+    if long_queue or long_waiting:
+        ledger = long_ledger(long_queue, ledger, long_waiting)
     if v2:
-        for rel, text in lb.split(LEDGER, "").items():
+        for rel, text in {**lb.split(ledger, ""), **long_completed(long_done, today)}.items():
             (repo / "docs" / "ledger" / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / "docs" / "ledger" / rel).write_text(text, encoding="utf-8")
     else:
-        (repo / "docs" / "technical_debt.md").write_text(LEDGER, encoding="utf-8")
+        (repo / "docs" / "technical_debt.md").write_text(ledger, encoding="utf-8")
     # the Inbox runs the board reader a registered repo carries. This checkout pins agent-cadence (TD-129) and
     # carries no copies, so the fixture repo is a synced one made from the pinned tree's files
 
@@ -328,6 +438,36 @@ def write_folded_note(home: Path) -> None:
          "- the ledger refused the archive", "subject": "The home cannot move TD-5 (team core)"},
     ]  # fmt: skip
     (home / "person_inbox.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
+
+
+def write_director(home: Path) -> None:
+    """`--director` (§4.5a *Settings page*, TD-3268): the home's `org.yml` defines the director seat, as `director: {}`,
+    so the Settings page draws its Director section, its rail entry and its section chip."""
+    (home / "org.yml").write_text("director: {}\n", encoding="utf-8")
+
+
+def write_wide_spend(home: Path) -> None:
+    """`--wide-spend` (§4.5 screen 13, TD-3264): the seat ledger holds 31 days of one grinder of `ao-grind`, each day
+    weighed at about $317 with 11.7M tokens unweighed, so a day's figure is as wide as the live ones
+    (*≈$317 + 11.7M tok unweighed*) and the Spend chart's 30 bars are drawn with them."""
+    import json
+    from datetime import date, timedelta
+
+    today = date.today()
+    row = lambda i: {  # noqa: E731
+        "name": "grinder-ao-1", "role": "grinder", "team": "ao-grind", "repo": LONG_REPO, "metered": False,
+        "models": {
+            "claude-opus": {"input": 1000, "output": 2_000_000, "cache_read": 1_000_000_000, "cache_write": 3_000_000,
+                            "turns": 400, "figure": 317.0 - i, "past_200k": 0, "past_300k": 0, "unweighed": 0,
+                            "subagent": 0},
+            "unpriced-model": {"input": 11_000_000, "output": 700_000, "cache_read": 0, "cache_write": 0, "turns": 20,
+                               "figure": 0.0, "past_200k": 0, "past_300k": 0, "unweighed": 20, "subagent": 0},
+        },
+        "refs": {"between": {"figure": 317.0 - i, "turns": 420}},
+    }  # fmt: skip
+    days = {(today - timedelta(days=i)).isoformat(): {"look-grinder": row(i)} for i in range(31)}
+    began = (today - timedelta(days=30)).isoformat()
+    (home / "seat_spend.json").write_text(json.dumps({"began": began, "days": days, "refs": {}, "hosts": {}}))
 
 
 async def _agent(sock: str) -> None:
@@ -459,6 +599,45 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="the person inbox holds a `system` note folded three times, beside one told once (TD-2640)",
     )
+    ap.add_argument(
+        "--wide-spend",
+        action="store_true",
+        help="the seat ledger holds 31 days of figures as wide as *≈$317 + 11.7M tok unweighed* (TD-3264)",
+    )
+    ap.add_argument(
+        "--team-claims",
+        action="store_true",
+        help="a team of three holding claims as wide as the live ones: `build-td-NNNN` holders, a `designer` chip, "
+        "a merged PR (TD-3265)",
+    )
+    ap.add_argument(
+        "--director",
+        action="store_true",
+        help="the home's org.yml defines the director seat (`director: {}`), so Settings draws its Director section "
+        "(TD-3268)",
+    )
+    ap.add_argument(
+        "--long-queue",
+        type=int,
+        default=0,
+        metavar="N",
+        help="N more open entries in the fixture ledger, so Up next runs past its first thirty cards (TD-3246)",
+    )
+    ap.add_argument(
+        "--long-waiting",
+        type=int,
+        default=0,
+        metavar="N",
+        help="N more open entries waiting on an event, so Waiting runs past its first ten cards (TD-3330)",
+    )
+    ap.add_argument(
+        "--long-completed",
+        type=int,
+        default=0,
+        metavar="N",
+        help="with --v2: N archived entries resolved today, so Recently completed's day window runs past its newest "
+        "thirty lines (TD-3331)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -491,11 +670,25 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, on_signal)
     try:
-        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot)
+        repo = write_fixtures(
+            home,
+            v2=args.v2,
+            scratch_root=sroot,
+            claims=args.team_claims,
+            long_queue=args.long_queue,
+            long_waiting=args.long_waiting,
+            long_done=args.long_completed,
+        )
+        if args.team_claims:
+            write_claim_prs(home, repo)
         if args.room_wait:
             write_room_wait(home)
         if args.folded_note:
             write_folded_note(home)
+        if args.wide_spend:
+            write_wide_spend(home)
+        if args.director:
+            write_director(home)
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):
@@ -516,6 +709,8 @@ def main(argv: list[str] | None = None) -> int:
             if stopping:
                 return 0
             call_sync("create", name=name, dir=str(where), adapter="shell")
+        if args.team_claims and not stopping:
+            start_claims(call_sync, repo)
         ui = subprocess.Popen(
             [
                 sys.executable,

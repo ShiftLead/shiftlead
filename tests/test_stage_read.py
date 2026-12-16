@@ -202,6 +202,8 @@ def test_a_taken_over_holder_is_never_silent_but_is_lost_once_it_ends():
         {"gated": {"sent_at": "x"}},
         {"stop_held": {"by": "person", "at": "x", "team": "t"}},
         {"wrapup_at": "2026-11-23T17:00:00Z"},
+        {"wrapup_sent_at": "2026-11-23T17:00:00Z"},  # a stop time's wrap-up (TD-3176)
+        {"wind_down": {"by": "person", "at": "x"}},
         {"suspended": {"at": "x", "by": "person", "why": "alarm"}},
     ],
 )

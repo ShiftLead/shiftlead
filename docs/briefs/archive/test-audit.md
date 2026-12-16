@@ -7,7 +7,7 @@ This is the shiftlead repo's part of the auditor brief for **test-audit-ao-1** (
 - **A slow or timing-shaped test the PR added** — a sleep in place of a condition, a wall-clock assertion — and any test the PR made flaky in your runs (run the module three times).
 - **A ledger entry or a `**Resolved:**` line that names a test the suite does not have.**
 
-**Running the suite.** `pdm run test` and `pdm run lint` in your worktree. A scratch worktree's tests import the main checkout's package unless you say otherwise: `PYTHONPATH=$PWD/src pdm run pytest -q tests/<module>.py`. If `pdm run test` dies with an ImportError inside `_pytest`, see CLAUDE.md. Never `pdm run fmt`: it formats the whole repo.
+**Running the suite.** `pdm run test` and `pdm run lint` in your worktree. A scratch worktree's tests import the main checkout's package unless you say otherwise: `PYTHONPATH=$PWD/src pdm run pytest -q tests/<module>.py`. If `pdm run test` dies with an ImportError inside `_pytest`, see CLAUDE.md. `pdm run fmt` rewrites only the files `pdm run lint` refuses as unformatted (ruff is pinned, so main is already formatted).
 
 **The reading rule.** Never read `docs/design/` whole: it is most of your context bound. Read the one section or entry a test's docstring cites — `grep -rn` the directory; an entry is its own file, `docs/ledger/TD-NNN.md`.
 

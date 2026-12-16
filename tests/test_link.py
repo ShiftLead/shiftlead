@@ -383,12 +383,23 @@ async def test_a_container_node_dials_the_homes_socket_with_no_ssh_and_survives_
     assert seen["up"] is False and seen["why"].startswith("refused: link protocol 0 here is 1")
 
 
-async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent):
+async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent, monkeypatch):
     """TD-2792 (§4.4a *Who may connect*): the name, listing and protocol checks run inside `hello`, so they bind
     only because `_serve_link` refuses every other frame before it. A fresh link that skips `hello`, and a link
     whose `hello` was refused, both get *say hello first* for `snapshot` and `forward`: no record is taken, and
-    no forwarded call runs as the person at that node."""
+    no forwarded call runs as the person at that node. The refused hello's delayed close is held until both are
+    answered (TD-3024), so the order is a condition and not a fifth of a second of wall-clock time."""
     (paths.home() / "hosts.yml").write_text("nodes: [laptop]\n")
+    loop, held = asyncio.get_running_loop(), []
+    call_later = loop.call_later
+
+    def hold_link_close(delay, callback, *args, **kwargs):
+        if getattr(callback, "__func__", None) is link.Mux.close:  # `_serve_link`'s close after a refused hello
+            held.append((callback, args))
+            return None
+        return call_later(delay, callback, *args, **kwargs)
+
+    monkeypatch.setattr(loop, "call_later", hold_link_close)
     path, served = str(scratch_dir("nh") / "l.sock"), []  # short: AF_UNIX (TD-1100)
 
     async def serve(r, w):
@@ -415,6 +426,11 @@ async def test_a_link_that_has_not_said_hello_is_refused_every_other_frame(agent
                     with pytest.raises(link.LinkError, match="protocol 0|calls itself desk"):
                         await peer.request("hello", timeout=10, **refused_hello)
                 await refused_before_hello(peer)  # the refused hello's close comes after its reply, not before these
+                if refused_hello is not None:
+                    assert len(held) == 1, held  # the close was asked for, and held until now
+                    close, args = held.pop()
+                    close(*args)
+                    await asyncio.wait_for(run, timeout=10)  # released, it ends the link
             finally:
                 peer.close()
                 run.cancel()
@@ -1370,6 +1386,34 @@ async def test_a_persons_forwarded_act_reaches_only_the_nodes_own_records(home, 
 # -- the home's intent reaches the node's replica, and the node's own arrivals reach the home (4b.2) ------
 
 
+def intent_frame_keys() -> list[str]:
+    """The keys of one record in design §4.4a *The home's intent, pushed*'s frame, `<fields>` among them."""
+    import re
+
+    import design_doc
+
+    m = re.search(r"`\{records: \[\{([^}]*)\}\]\}`", design_doc.section("4.4a"))
+    assert m, "4.4a gives the intent frame"
+    return [k.strip() for k in m.group(1).split(",")]
+
+
+def test_the_design_leaves_out_of_the_intent_exactly_what_intent_fields_leaves_out():
+    """TD-2960: *The home's intent, pushed* names each home-owned field the push never sends, and those are
+    every field of `HOME_OWNED - INTENT_FIELDS` is named there."""
+    import re
+
+    import design_doc
+
+    from sessionorc.agent_common import HOME_OWNED, INTENT_FIELDS
+
+    text = design_doc.section("4.4a")
+    start = text.index("**The home's intent, pushed.**")
+    para = text[start : text.index("\n- **", start)]
+    named = set(re.findall(r"`([a-z_]+)`", para))
+    left_out = HOME_OWNED - INTENT_FIELDS
+    assert left_out <= named, sorted(left_out - named)
+
+
 async def test_the_home_pushes_each_record_its_intent_and_its_unread_count_and_never_its_mail(agent):
     """`intent` (§4.4a "The home pushes each node its records' policy fields", step 4b.2): once
     after the snapshot, then only what changed; the home-owned policy fields in the node's own
@@ -1403,6 +1447,8 @@ async def test_the_home_pushes_each_record_its_intent_and_its_unread_count_and_n
     assert item["asks_waiting"] == 1  # the seat's count rides with the hints (TD-075 step 4)
     assert item["controllers"] == [f"ao-lead@{agent.host}", "ao-x-sib"]  # the node's form, as stored
     assert set(item) <= INTENT_FIELDS | {"id", "host", "unread", "wake_budget_spent", "owed", "asks_waiting"}
+    # …and the frame the design gives is the one built (TD-2960): every key beside the fields, by name
+    assert set(item) - INTENT_FIELDS == set(intent_frame_keys()) - {"<fields>"}
     for never in ("inbox", "outbox", "threads", "wakes", "mail_decided", "sends", "state", "tail"):
         assert never not in item
     assert "SECRET" not in str(mux.sent)

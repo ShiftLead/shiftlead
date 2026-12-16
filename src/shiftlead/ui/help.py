@@ -10,6 +10,8 @@ session's (TD-071 item 8).
 
 from __future__ import annotations
 
+import functools
+import json
 from dataclasses import dataclass
 
 
@@ -229,9 +231,21 @@ HELP: tuple[Help, ...] = (
         "Prompts",
         "Focus side panel",
         (
-            "The prompts this conversation was sent, newest first, each with the first line of its reply. "
-            "Press one to scroll the terminal back to it, with the reply under it; typing returns to the live "
-            "screen. One no longer in the terminal's history opens in the Transcript instead."
+            "What this conversation was sent, and your saved prompts, in two tabs. Sent lists the prompts newest "
+            "first, each with the first line of its reply: press one to scroll the terminal back to it, and typing "
+            "returns to the live screen; one no longer in the terminal's history opens in the Transcript instead. "
+            "Saved lists your prompt files in ~/.shiftlead/prompts/: press one to put it in the composer, unsent, "
+            "or ✎ to edit it in your editor."
+        ),
+    ),
+    Help(
+        "pinned-prompts",
+        "pinned prompts",
+        "Focus composer",
+        (
+            "Your saved prompts marked `pinned: true`, beside Send and on the folded bar: a press sends one as it is "
+            "written. Shift+press, or a long press on a phone, puts it in the composer instead, to fill in. They are "
+            "files in ~/.shiftlead/prompts/, edited in your editor, never on this page."
         ),
     ),
     Help(
@@ -367,6 +381,15 @@ HELP: tuple[Help, ...] = (
             "order: to the left for the next, to the right for the one before. Swipe to walk the sessions that "
             "need you without opening the switcher. A swipe that starts at the screen's edge is the browser's "
             "back and forward, not this."
+        ),
+    ),
+    Help(
+        "saved-menu",
+        "Saved ▾",
+        "New session",
+        (
+            "Your saved prompts, to start the Opening prompt from: a pick puts one in, its first <placeholder> "
+            "selected. Nothing runs until Start. They are files in ~/.shiftlead/prompts/, edited in your editor."
         ),
     ),
     Help(
@@ -1136,6 +1159,16 @@ HELP: tuple[Help, ...] = (
             "every login on it shares it."
         ),
     ),
+    Help(
+        "tools-kept-clear",
+        "Clear",
+        "Tools page: Kept reserves",
+        (
+            "Removes the reserve kept on an account no login and no node is on: every window of it is emptied, as "
+            "keep back emptied does, and the row goes on the next read. It is the account's, so it is removed for "
+            "every host that shares the key; set one again with ao gate, or beside its gauge once a login is on it."
+        ),
+    ),
 )
 
 BY_KEY: dict[str, Help] = {h.key: h for h in HELP}
@@ -1195,6 +1228,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "new-here",
             "side-panel",
             "prompts",
+            "pinned-prompts",
             "pane-link",
             "pane-hyperlink",
             "pane-path",
@@ -1209,6 +1243,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "strip-swipe",
         ),
     ),
+    ("new", "New session", ("saved-menu",)),
     (
         "inbox",
         "Inbox",
@@ -1287,6 +1322,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "tools-add-login",
             "tools-add-found",
             "tools-keep-back",
+            "tools-kept-clear",
         ),
     ),
     ("team-page", "Team page", ("schedule", "balance", "on-work")),
@@ -1300,3 +1336,31 @@ def first_sentence(key: str) -> str:
         (i + 1 for i, c in enumerate(text) if c in ".!?" and (i + 1 == len(text) or text[i + 1] == " ")), len(text)
     )
     return text[:end]
+
+
+HELPS_JS = "helps.js"
+
+
+@functools.cache
+def helps_js() -> bytes:
+    """`helps.js` (§4.5 *Page loads*: *Each fixed text once a page*, TD-3298): every key's first sentence,
+    written from the table once per process and served under `/static/` with a `?v=` hash of its text, as
+    the static files are. It adds `AO.help(key)` to the `window.AO` that `app.js` makes, and one listener
+    on the document that sets a `data-tip` element's `title` the first time it is hovered or focused,
+    only where it has no `title` attribute — so a title the script has set wins."""
+    table = json.dumps({h.key: first_sentence(h.key) for h in HELP}, ensure_ascii=False, separators=(",", ":"))
+    return (
+        "/* shiftlead: each help sentence once, by key (design §4.5 Page loads: Each fixed text once a page). "
+        "Written from ui/help.py; do not edit. */\n"
+        "(function () {\n"
+        f"  const H = {table};\n"
+        "  const AO = window.AO || (window.AO = {});\n"  # never assigned again where app.js made it
+        '  AO.help = (key) => H[key] || "";\n'
+        "  const tip = (ev) => {\n"
+        '    const el = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;\n'
+        '    if (el && !el.hasAttribute("title")) el.setAttribute("title", AO.help(el.dataset.tip));\n'
+        "  };\n"
+        '  document.addEventListener("pointerover", tip, true);\n'
+        '  document.addEventListener("focusin", tip, true);\n'
+        "})();\n"
+    ).encode()

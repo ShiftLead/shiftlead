@@ -123,8 +123,9 @@ def _card(name: str, ad: object, env: Mapping[str, str], salt: bytes, folders: l
         if home is not None and not any(adapters.same_home(home, f) for f in folders)
         else (False, None)
     )
-    if home is not None and signed:
-        # the tool's default home, signed in and not yet a login; an `own_home` adapter's may never be one (§4.2a)
+    if home is not None and signed and _ask(ad, "is_home", True, home) is not False:
+        # the tool's default home, signed in, a home **Add** takes (TD-3000) and not yet a login; an `own_home`
+        # adapter's may never be one (§4.2a)
         card["found"].append(
             {
                 "folder": str(home),
@@ -162,8 +163,10 @@ def read(
         ]
         card = _card(name, ad, env, salt, mine)
         (tools if card["installed"] else not_ready).append(card)
+    held = None
     if data is not None:
-        _login_tree(tools, data, salt, memory if memory is not None else logins.Memory(), home, env, emptied)
+        moves = _login_tree(tools, data, salt, memory if memory is not None else logins.Memory(), home, env, emptied)
+        held = _held(data, moves)
     try:
         known = adapters.known_tools()
     except Exception:  # noqa: BLE001 — a bad table row costs the known tools, never the supported tools' cards
@@ -193,6 +196,7 @@ def read(
         "switched": data is not None,
         "tools": tools,
         "not_ready": not_ready,
+        **({"held": held} if held is not None else {}),
     }
 
 
@@ -228,9 +232,22 @@ def repoll(
         }
         for c in kept.get("tools", [])
     ]
+    out = {k: v for k, v in kept.items() if k != "held"}
     if data is not None:
-        _login_tree(cards, data, salt, memory if memory is not None else logins.Memory(), home, None, emptied)
-    return {**kept, "switched": data is not None, "tools": cards}
+        moves = _login_tree(cards, data, salt, memory if memory is not None else logins.Memory(), home, None, emptied)
+        out["held"] = _held(data, moves)
+    return {**out, "switched": data is not None, "tools": cards}
+
+
+def _held(data: Mapping[str, Any], moves: Mapping[str, str]) -> dict[str, str]:
+    """What a switched read says its logins are on (design §4.2b *A read says what its logins are on*, TD-3214): every
+    login of `logins.yml` by its full name, with `logins.account_of` — the account this pass wrote where it moved one —
+    whatever its state and whether its tool is found. The cards cannot say it: a login not signed in makes no account
+    entry, and one whose tool is not found is on no card."""
+    return {
+        str(n): moves.get(n) or logins.account_of(str(n), e if isinstance(e, Mapping) else {})
+        for n, e in sorted((data.get("logins") or {}).items())
+    }
 
 
 def _login_tree(
@@ -241,11 +258,12 @@ def _login_tree(
     home: Path | None,
     env: Mapping[str, str] | None = None,
     emptied: list[dict[str, Any]] | None = None,
-) -> None:
+) -> dict[str, str]:
     """Each found tool's logins and accounts (design §4.2b *The page*, *A login's state*, *Matching across a
     restart*): every login's identity and credentials read, the whole pass settled once its reads are in, a login
     that joined an account written, and the cards filled. A login whose tool is not found draws on no card. `env` is
-    the host agent's environment, where one key can sign in every login of a tool (`env_signin`)."""
+    the host agent's environment, where one key can sign in every login of a tool (`env_signin`). Returns the pass's
+    moves (login key → account key), which `held` reads."""
     by_tool = {c["adapter"]: c for c in cards}
     env = dict(os.environ if env is None else env)
     one_key = {t for t in by_tool if _ask(adapters.get(t), "env_signin", False, env) is True}
@@ -326,6 +344,7 @@ def _login_tree(
             card["accounts"].append(acct)
             if e.get("billing"):
                 stored_billing[key] = e["billing"]
+    return dict(settled.moves)
 
 
 def _write_moves(

@@ -331,6 +331,49 @@ def test_a_basetemp_in_no_seat_writes_its_mark_and_no_list_file(bare, tmp_path, 
     assert_unlisted_in_real_seat(base)
 
 
+def _owned_by_another_uid(monkeypatch, target: Path) -> None:
+    """`os.lstat` reports another uid for `target` alone, its mode left as it is (TD-3034): no test can make a
+    directory another user owns, so the ownership checks are read through this."""
+    real, target = os.lstat, target.resolve()
+
+    def lstat(p, *a, **kw):
+        st = real(p, *a, **kw)
+        return SimpleNamespace(st_mode=st.st_mode, st_uid=os.getuid() + 1) if Path(p) == target else st
+
+    monkeypatch.setattr(os, "lstat", lstat)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("whose", ["the-seat", "owner-json"])
+def test_a_seat_or_its_owner_file_of_another_uid_writes_no_list_file(bare, tmp_path, monkeypatch, whose):
+    """TD-3034: the seat's directory and its `owner.json` are each read for this uid by `lstat`; either of another
+    uid's makes no seat, so the run lists nothing (design §4.6 *A live seat's rebuildable copies*, part 2)."""
+    _no_seat_env(monkeypatch)
+    s = _fake_seat(bare, tmp_path)
+    base = s / "bt" / "x"
+    base.mkdir(parents=True)
+    _owned_by_another_uid(monkeypatch, s if whose == "the-seat" else s / "owner.json")
+    config = _config(str(base))
+    conftest._mark_run(config, base)
+    assert (base / conftest.TEST_RUN_MARK).read_text() == str(os.getpid())
+    assert not hasattr(config, "_run_list_file") and not (s / conftest.RUN_LIST).exists()
+    assert_unlisted_in_real_seat(base)
+
+
+@pytest.mark.unit
+def test_a_seat_nested_under_another_lists_in_the_inner_one(bare, tmp_path, monkeypatch):
+    """TD-3034: the seat is the base temp's nearest ancestor that is one, never a farther one holding it."""
+    _no_seat_env(monkeypatch)
+    outer = _fake_seat(bare, tmp_path)
+    inner = _fake_seat(outer / "deep", tmp_path, "bbbbbbbb")
+    base = inner / "bt" / "x"
+    base.mkdir(parents=True)
+    config = _config(str(base))
+    conftest._mark_run(config, base)
+    assert _lists(inner) == [str(base)] and _lists(outer) == []
+    assert_unlisted_in_real_seat(base)
+
+
 @pytest.mark.unit
 def test_a_scratch_that_does_not_hold_the_basetemp_gives_way_to_the_seat_of_its_path(bare, tmp_path, monkeypatch):
     _no_seat_env(monkeypatch)

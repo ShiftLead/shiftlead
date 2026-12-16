@@ -42,9 +42,9 @@
 {% set seth = "set at " ~ set_at ~ " — a write forwards to the home, and is refused while the link is down (§4.4a)" %}
 {#- design §4.5 screen 16 **Settings** and *What moves* (TD-2894, built by TD-2903): two bands, *Set here* and *Read
     from files*, each section under a section head; the sections drawn are the state's — Usage only before the host is
-    switched or while an account is seen only on a node, Teams only before the cut-over, Profiles only before the
+    switched (TD-3214: a switched host's reserves are all the Tools page's), Teams only before the cut-over, Profiles only before the
     switch — and the section index lists them, in the rail and, where the rail is a row (§4.5 *Widths*), as chips under the head -#}
-{% set show_usage = not usage_moved or usage_cards %}
+{% set show_usage = not usage_moved %}
 {% set set_here = [("usage", "Usage")] if show_usage else [] %}
 {% set set_here = set_here + [("prices", "Prices")] + ([] if cut_over else [("teams", "Teams")]) + [("repos", "Repos")] %}
 {% set set_here = set_here + ([("sweep", "Sweep")] if sweep.read else []) + ([("director", "Director")] if director.read else []) + [("you", "You")] %}
@@ -70,21 +70,17 @@
     {{ panel("usage", info_usage) }}
     {#- **trust a reading for** (§4.5a *Settings page: Usage*, §6 *A reading the gate can no longer
         trust*; TD-233): `usage.max_age`, one setting for every account -#}
-    {% if not usage_moved %}
     <form class="card pad setcard" data-section="max_age" id="setmaxage">
       <label class="setrow"><span class="setlabel">trust a reading for</span>
         <input class="input setin" name="max_age" value="{{ max_age }}" placeholder="1h" autocomplete="off" spellcheck="false">
         <span class="note">{% if max_age == "off" %}never project: an old reading is read as it is{% else %}past it, the gate projects each account's reading while unattended sessions work{% endif %}</span></label>
       {{ saverow("an age, 90m or 2h · off never projects · empty for the hour · applies on the next tick") }}
     </form>
-    {% endif %}
     {#- a card per account (§4.5a *Settings page: Usage*, §6 *A reserve is the account's*; TD-1610): its badge
         the profiles on it, its Save `set_settings {account, reserves}` -#}
-    {% if usage_moved %}<div class="note">This host's accounts keep their reserves beside their gauges on the <a href="/tools">Tools page</a>; an account seen only on a node has its gauge in that node's part there, and its card here while the node has not reported.</div>{% endif %}
     {% for c in usage_cards %}
       <form class="card pad setcard" data-section="usage" data-account="{{ c.account }}">
         <div class="row gap wrap"><span class="h2 mono">{{ c.account }}</span><span class="note">{{ c.badge }}</span>{% if c.metered or c.mixed %}{{ filehead(profiles_file, "billing and prices in") }}{% endif %}</div>
-        {% if c.under %}<div class="note setunder">{% if c.under == "?" %}drawn on the Tools page when a node signed in to it reports{% else %}drawn under <span class="mono">{{ c.under }}</span> on the Tools page when it reports{% endif %}</div>{% endif %}
         {% if c.mixed %}
           <div class="note">Its profiles disagree on billing ({{ c.mixed }}), so it takes no reserve: give them one billing in <span class="mono">profiles.yml</span>.</div>
         {% elif c.metered %}
@@ -123,6 +119,8 @@
   {# **Prices** (§4.5 screen 16: the weights card under its own head) #}
   <section class="isec" id="sec-prices">
     <div class="row gap sechead"><h2 class="h2">Prices</h2><span class="note">$ per million tokens, by model prefix</span><span class="grow"></span><a class="note" href="/spend" title="the Spend page: which teams and seats spent the quota, weighed at these prices">by seat →</a></div>
+    {#- what the weights price (TD-3215): a metered login's own prices price its turns first (`seats.figure_of`) #}
+    <div class="note setpricesfor">What a turn with no cost of its own and no login price is priced at. A metered login's own prices, its Settings form on the Tools page, price its turns first.</div>
     {#- **weights** (§4.5a *Settings page: Usage*, §5 `spend.weights`; TD-818, built by TD-832): the prices the
         seat pass weighs a turn with no cost of its own at, a row per model prefix (longest wins), **+ model**
         and a row's **×**, written whole through set_settings — the rows that differ from the design's own -#}
@@ -286,7 +284,7 @@
     <div class="row gap sechead"><h2 class="h2">Director</h2></div>
     <form class="card pad setcard" data-section="director" id="setdirector">
       <div class="note">answers what techleads pass up, from your preferences, at the level you set</div>
-      <label class="setrow"><span class="setlabel">level</span>
+      <label class="setrow setdirlevelrow"><span class="setlabel">level</span>
         <select class="input setin" name="director_level">
           {% for l in director.levels %}<option value="{{ l.name }}"{% if l.name == director.level %} selected{% endif %}>{{ l.name }} — {{ l.means }}</option>{% endfor %}
         </select>
@@ -364,7 +362,7 @@
           file link sends, whatever the editor, absent under `none`; the wait disabled with the switch off -#}
       <div class="setfilelink{% if you.open_in == 'none' %} hidden{% endif %}" id="setfilelink">
         <label class="setrow"><span class="setlabel">file link</span>
-          <input type="checkbox" name="folder_first" title="{{ help_title('file-link') }}"{% if you.folder_first %} checked{% endif %}>
+          <input type="checkbox" name="folder_first"{{ help_attr('file-link') }}{% if you.folder_first %} checked{% endif %}>
           <span class="note">opens the folder first, so the file lands in the worktree's window; off, the file alone</span></label>
         <label class="setrow"><span class="setlabel">wait</span>
           <input class="input setin" name="wait" type="number" min="{{ you.wait_bounds[0] }}" max="{{ you.wait_bounds[1] }}" step="0.5" value="{{ you.wait }}"{% if not you.folder_first %} disabled{% endif %}>
@@ -402,7 +400,7 @@
       {% set info_board = "which board items the Inbox shows before they are due; they are listed under \"Not due yet\" and are not counted; what this hides is under \"not shown\"" %}
       <div class="setrow setboard" role="radiogroup" aria-label="board items shown"><span class="setlabel">board items shown {{ imark("boardshow", "board items shown", info_board) }}</span>
         <span class="setpicks">
-          <label><input type="radio" name="board_show" value="next"{% if you.board_mode == "next" %} checked{% endif %}> the next <input class="input setin setnum" name="board_next" type="number" min="{{ you.board_next_bounds[0] }}" max="{{ you.board_next_bounds[1] }}" value="{{ you.board_next }}"> per team</label>
+          <label><input type="radio" name="board_show" value="next"{% if you.board_mode == "next" %} checked{% endif %}> the next <input class="input setin setnum" name="board_next" type="number" min="{{ you.board_next_bounds[0] }}" max="{{ you.board_next_bounds[1] }}" value="{{ you.board_next }}"> per repo</label>
           <label><input type="radio" name="board_show" value="due"{% if you.board_mode == "due" %} checked{% endif %}> only what is past due</label>
           <label><input type="radio" name="board_show" value="days"{% if you.board_mode == "days" %} checked{% endif %}> <span class="setdayswords">{% if you.board_days == 7 %}due this week{% else %}due within {{ you.board_days }} days{% endif %}</span> <input class="input setin setnum" name="board_days" type="number" min="{{ you.board_days_bounds[0] }}" max="{{ you.board_days_bounds[1] }}" value="{{ you.board_days }}" aria-label="days"></label>
           <label><input type="radio" name="board_show" value="all"{% if you.board_mode == "all" %} checked{% endif %}> all</label>
@@ -420,7 +418,7 @@
     <form class="card pad setcard" data-section="notify" id="settelegram">
       <div class="row gap wrap"><span class="h2">when you are not looking</span><span class="badge">Telegram</span></div>
       <label class="setrow"><span class="setlabel">tell me on Telegram</span>
-        <input type="checkbox" name="tg_on" title="{{ help_title('telegram') }}"{% if telegram.on %} checked{% endif %}>
+        <input type="checkbox" name="tg_on"{{ help_attr('telegram') }}{% if telegram.on %} checked{% endif %}>
         <span class="note">one message when a session or a team is stopped until you answer</span></label>
       <label class="setrow"><span class="setlabel">secrets</span>
         <input class="input setin mono" name="tg_secrets" value="{{ telegram.secrets }}" placeholder="samscrape/prd" autocomplete="off" spellcheck="false">
@@ -431,7 +429,7 @@
       <div class="note">{{ telegram.told }}</div>
       <div class="note">{{ telegram.when }}</div>
       <div class="note settglast{% if telegram.last_failed %} warn{% endif %}"{% if not telegram.last %} hidden{% endif %}>{{ telegram.last }}</div>
-      {% call saverow("applies on the next tick · sent by the home") %}<span class="note settgsaid" role="status"></span><button class="btn sm settgtest" type="button" title="{{ help_title('telegram-test') }}">Send a test</button><span class="offwhy settgoff" hidden></span>{% endcall %}
+      {% call saverow("applies on the next tick · sent by the home") %}<span class="note settgsaid" role="status"></span><button class="btn sm settgtest" type="button"{{ help_attr('telegram-test') }}>Send a test</button><span class="offwhy settgoff" hidden></span>{% endcall %}
     </form>
     {#- **Push** (§4.5a **You**: **Push**, §4.10 *Told on the home-screen app too*; TD-1305): **tell me on this
         device** lands at once (`push_subscribe` / `push_unsubscribe`), never through Save — a subscription is
@@ -520,14 +518,14 @@
   </section>
   {%- endif %}
 
-  {% set info_org = "The teams the org defines: their projects, manager, techlead seat, members and host. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand, or with the team card's Members dialog. A definition is never written from this page." %}
+  {% if cut_over %}{% set info_org = "What org.yml holds: its projects with their titles, repos and checkouts, the roles: overlay on every role, place: (where a repo's team lands) and the director seat. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand. A definition is never written from this page." %}{% else %}{% set info_org = "What org.yml holds: its projects with their titles, repos and checkouts, the roles: overlay on every role, place: (where a repo's team lands), the director seat, and the teams it defines — their repo, manager, techlead seat, members and host. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand, or with the team card's Members dialog. A definition is never written from this page." %}{% endif %}
   <section class="isec" id="sec-org">
     <div class="row gap sechead"><h2 class="h2">Org</h2>{{ imark("org", "Org", info_org) }}<span class="note mono">org.yml</span></div>
     {{ panel("org", info_org) }}
     {% for o in org_cards %}
     <div class="setflat setcard">
-      <div class="row gap wrap"><span class="h2 mono">{{ o.name }}</span><span class="note">team</span></div>
-      {{ rows(o.rows) }}
+      <div class="row gap wrap"><span class="h2{% if o.mono %} mono{% endif %}">{{ o.name }}</span><span class="note">{{ o.tag }}</span></div>
+      {% if o.rows %}{{ rows(o.rows) }}{% elif o.empty %}<div class="note">{{ o.empty }}</div>{% endif %}
     </div>
     {% endfor %}
     <div class="setflat setcard">{{ filefoot(files.org, reads.org[0], reads.org[1]) }}</div>
@@ -544,4 +542,4 @@
 </div>
 </div>
 {% endblock %}
-{% block scripts %}<script>AO.settings();</script>{% endblock %}
+{% block scripts %}<script>AO.onDraw(AO.settings);</script>{% endblock %}

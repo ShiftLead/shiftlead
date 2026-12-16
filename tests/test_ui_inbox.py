@@ -3638,7 +3638,7 @@ def test_restart_is_on_the_restart_row_and_the_cards_menu_and_never_on_a_seat(tm
     restart = {r["sid"]: r for r in state_rows_of(records) if r["row"] == "restart"}
     member, seat = rows("needs", [restart["ao-m"]]), rows("needs", [restart["ao-s"]])
     assert member.index('data-act="restart" data-id="ao-m"') < member.index('data-act="resume" data-id="ao-m"')
-    assert 'data-act="restart" data-id="ao-s" title=' in seat and "data-confirm" not in seat
+    assert 'data-act="restart" data-id="ao-s" data-tip=' in seat and "data-confirm" not in seat
     assert 'data-act="resume" data-id="ao-s"' in seat and ">Dismiss<" in seat
     # the caption (§4.5a, TD-1422): a plain fill mark fills again after the hour; every other, held too, is yours
     assert ">fills again after the hour<" in seat and "yours now" not in seat
@@ -3663,7 +3663,7 @@ def test_restart_is_on_the_restart_row_and_the_cards_menu_and_never_on_a_seat(tm
         return html[html.index('class="menu"') :]
 
     by = {r["id"]: menu(r) for r in records}
-    assert 'data-act="restart" data-id="ao-m" title=' in by["ao-m"]  # a mark stands: the press is its answer
+    assert 'data-act="restart" data-id="ao-m" data-tip=' in by["ao-m"]  # a mark stands: the press is its answer
     assert 'data-act="restart" data-id="ao-i" data-confirm="Restart i? It is closed if still there' in by["ao-i"]
     for sid in ("ao-s", "ao-w", "ao-u", "ao-o"):  # a seat, a working one, one nothing supervises, a superseded one
         assert 'data-act="restart"' not in by[sid], sid

@@ -616,12 +616,69 @@
     else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
     return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   };
-  // A prompt chip's press (§4.5a *Focus composer* **prompt chips**, TD-170): its own key, and the chip
-  // disabled until its send answers, so a repeat press types nothing (TD-806); Shift fills the box.
-  AO.wireChip = function (b, { compose, post, sent, closed, fail }) {
+  // A saved prompt into a box (§4.5 *Saved prompts*, *A press on a row*; TD-3248): the one insert the Saved tab
+  // (TD-3249), a pinned prompt's Shift+press or long press and New session's **Saved ▾** share. Nothing while the box
+  // is disabled. `unfold()` opens a folded composer first (on a phone, its sheet); the body goes in at the caret, over
+  // a selection, the draft around it kept, and the first placeholder in what went in — `<`, a first character that is
+  // not white space, any but `<`, `>` and a line end, then `>` — is selected with its brackets, else the caret goes
+  // to the end of what went in. The box's `input` event saves the draft as typing does.
+  AO.PLACEHOLDER = /<[^\s<>][^<>\n]*>/;
+  AO.insertSaved = function (box, body, unfold) {
+    if (!box || box.disabled) return false;
+    if (unfold) unfold();
+    if (box.focus) box.focus();
+    const v = box.value || "", a = box.selectionStart ?? v.length, b = box.selectionEnd ?? a;
+    box.value = v.slice(0, a) + body + v.slice(b);
+    const m = AO.PLACEHOLDER.exec(body);
+    if (m) { box.selectionStart = a + m.index; box.selectionEnd = a + m.index + m[0].length; }
+    else box.selectionStart = box.selectionEnd = a + body.length;
+    if (box.dispatchEvent) box.dispatchEvent(new Event("input"));
+    return true;
+  };
+  // A pinned prompt's press (§4.5a *Focus composer* **pinned prompts**, TD-3248): its own key, and the chip disabled
+  // until its send answers, so a repeat press types nothing (TD-806); Send keeps its own hold. Shift+press — or, on a
+  // touch screen, a press held `LONG_PRESS_MS` without moving, whose ending click sends nothing — puts the body in
+  // the composer through `insert` instead, and does nothing while the composer's box is disabled.
+  // The long press opens the composer while the finger is still down, so what is under the finger at its release may
+  // be another pinned prompt or Send (the open composer takes the folded bar's place): the click that ends it is
+  // swallowed on the document, in the capture phase, whatever it lands on. A new press, or `RELEASE_MS` after the
+  // release with no click, disarms it, so no later press is lost.
+  AO.LONG_PRESS_MS = 500;
+  AO.RELEASE_MS = 700;
+  AO.swallowNextClick = function (doc, later, cancel) {
+    later = later || setTimeout; cancel = cancel || clearTimeout;
+    let timer = null;
+    const off = () => {
+      if (timer !== null) cancel(timer);
+      timer = null;
+      doc.removeEventListener("click", eat, true);
+      doc.removeEventListener("pointerdown", off, true);
+      doc.removeEventListener("pointerup", up, true);
+    };
+    const eat = (e) => { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); off(); };
+    const up = () => { if (timer === null) timer = later(off, AO.RELEASE_MS); };
+    doc.addEventListener("click", eat, true);
+    doc.addEventListener("pointerdown", off, true);
+    doc.addEventListener("pointerup", up, true);
+    return off;
+  };
+  AO.wireChip = function (b, { compose, post, sent, closed, fail, insert, later, cancel, doc }) {
+    later = later || setTimeout; cancel = cancel || clearTimeout; doc = doc || document;
+    let timer = null, held = false, x0 = 0, y0 = 0;
+    const fill = () => { if (!compose.disabled && insert) insert(b.dataset.text || ""); };
+    const stop = () => { if (timer !== null) cancel(timer); timer = null; };
+    b.addEventListener("pointerdown", (e) => {
+      held = false; stop();
+      if (e.pointerType !== "touch") return;
+      x0 = e.clientX; y0 = e.clientY;
+      timer = later(() => { timer = null; held = true; AO.swallowNextClick(doc, later, cancel); fill(); }, AO.LONG_PRESS_MS);
+    });
+    b.addEventListener("pointermove", (e) => { if (timer !== null && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) stop(); });
+    for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, stop);
+    b.addEventListener("contextmenu", (e) => { if (held || timer !== null) e.preventDefault(); });
     b.addEventListener("click", async (e) => {
       const text = b.dataset.text || "";
-      if (e.shiftKey) { compose.value = text; compose.focus(); return; }
+      if (e.shiftKey) { fill(); return; }
       if (compose.disabled) { closed(); return; }
       if (b.disabled) return;
       b.disabled = true;
@@ -825,8 +882,10 @@
   // §4.2 *Unseen* (TD-1228): the look is a Focus the person can see — never the page's load, never a
   // background tab. The returned function takes each record the page renders, and `send` (the `seen`
   // action) goes when the record is unseen and `doc` is visible, and on every switch back to it while the
-  // last record rendered is unseen.
-  AO.unseenLook = function (doc, send) {
+  // last record rendered is unseen. A page under automation (`nav.webdriver`: headless Chromium under Playwright,
+  // a live check's read, the smoke) is never the person: it sends nothing (TD-3314)
+  AO.unseenLook = function (doc, send, nav = typeof navigator === "undefined" ? null : navigator) {
+    if (nav && nav.webdriver) return () => {};
     let last = null;
     const look = () => { if (last && last.unseen && doc.visibilityState === "visible") send(); };
     doc.addEventListener("visibilitychange", look);
@@ -1029,7 +1088,12 @@
       if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft += on.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + on.offsetWidth / 2;
       mark();
     };
-    window.addEventListener?.("resize", () => { if (rail.clientWidth === wide) mark(); else show(); });
+    // a rail drawn again in place (`AO.drawAgain`) is faded anew: the one it replaced lets go of the window
+    const resized = () => {
+      if (rail.isConnected === false) return window.removeEventListener?.("resize", resized);
+      if (rail.clientWidth === wide) mark(); else show();
+    };
+    window.addEventListener?.("resize", resized);
     show();
   };
 
@@ -1055,6 +1119,7 @@
     const d = ev.target;
     if (!d.matches || !d.matches("details.more[open]")) return;
     $$("details.more[open]").forEach((o) => { if (o !== d) o.open = false; });
+    AO.fillMenu(d);  // the last net: a menu opened by any road is filled before it is measured (TD-3299)
     placeMenu(d);
   }, true);
   const placeOpen = () => $$("details.more[open]").forEach(placeMenu);
@@ -1086,9 +1151,66 @@
   // the Queue card's ⋯ (§4.5 screen 12 *Three verbs: ⋯*, §4.5a *Queue card: ⋯*; TD-914): a control of its own —
   // `Enter` opens it (its summary's own press) with focus on its first name, the arrows move among its names,
   // `Esc` closes it and puts focus back on the mark. True where the key was the ⋯'s.
+  // A header's or a row's ⋯ is sent as its mark alone (§4.5 *Page loads*: *Each fixed text once a page*, TD-3299):
+  // `data-menu` the items it holds in order, with the `data-repo`, `data-ref` and `data-quote` they act on. Filled
+  // here from the page's one `<template id="qmenutpl">` (drawn by `queue_row.html`'s own macros), and filled again,
+  // the old items dropped, wherever the mark's four values differ from what it was filled from (`data-filled`), so
+  // a filled menu acts on what its mark says now; a call on a filled, current menu does nothing. A mark turned off
+  // (`aria-disabled`, `AO.qDotsOff`) fills its items turned off. A menu drawn whole has no `data-menu`.
+  const MENU_ITEMS = { design: '[data-road="design"]', done: '[data-road="done"]', open: 'a[role="menuitem"]' };
+  AO.fillMenu = function (d) {
+    const mark = d && d.querySelector && $("summary", d), m = d && $(".menu", d);
+    if (!mark || !m || mark.dataset.menu === undefined) return false;
+    const { menu, repo = "", ref = "", quote = "" } = mark.dataset;
+    const rec = JSON.stringify([menu, repo, ref, quote]);
+    if (mark.dataset.filled === rec) return false;
+    const tpl = document.getElementById("qmenutpl");
+    if (!tpl) return false;
+    const off = mark.getAttribute("aria-disabled") === "true";
+    m.replaceChildren(...menu.split(",").filter((k) => MENU_ITEMS[k]).map((k) => {
+      const x = tpl.content.querySelector(MENU_ITEMS[k]).cloneNode(true);
+      if (k === "open") {
+        x.setAttribute("href", `/repo/${repo}#${ref}`);
+        x.title = `${ref} on the ${repo} Repo page`;
+      } else {
+        Object.assign(x.dataset, { repo, ref, quote, name: `${repo || "the repo"}'s board` });
+      }
+      if (off) { x.setAttribute("aria-disabled", "true"); if (x.tagName === "BUTTON") x.disabled = true; }
+      return x;
+    }));
+    mark.dataset.filled = rec;
+    return true;
+  };
+  // every road to an open menu fills it first: a press on the mark and its focus (so `Enter` and `Space`, the
+  // `<summary>`'s own toggle, open a filled menu), both caught on the way down
+  const fillAt = (ev) => {
+    const s = ev.target && ev.target.closest && ev.target.closest("details.qdots > summary");
+    if (s) AO.fillMenu(s.parentElement);
+  };
+  document.addEventListener("pointerdown", fillAt, true);
+  // an element's markup as the page drew it (§4.5 *Page loads*: *What the browser adds is not a change*): its HTML
+  // with what the browser added left out — a filled menu's items, the fill's record and the place it was put at —
+  // so a card's page that compares a re-read with what is drawn never reads a menu opened and closed as a change
+  AO.asDrawn = function (el) {
+    const c = el.cloneNode(true);
+    // the `title` that `helps.js`' listener set on a control carrying `data-tip` (TD-3298): a control hovered once is
+    // not taken for a changed one
+    [c, ...c.querySelectorAll("[data-tip][title]")].filter((x) => x.matches("[data-tip][title]")).forEach((x) => x.removeAttribute("title"));
+    // a mail row's first hover (`AO.askItem`, TD-3312): its mark, and each path run it linked back to the text it was
+    [c, ...c.querySelectorAll("[data-paths-asked]")].filter((x) => x.matches("[data-paths-asked]")).forEach((x) => x.removeAttribute("data-paths-asked"));
+    c.querySelectorAll("a.editor.tpath").forEach((a) => a.replaceWith(a.ownerDocument.createTextNode(a.textContent)));
+    [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
+      s.removeAttribute("data-filled");
+      const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
+      if (m) { m.replaceChildren(); m.removeAttribute("style"); }
+    });
+    return c.outerHTML;
+  };
+  document.addEventListener("focusin", fillAt, true);
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
     if (!d || $("summary", d).getAttribute("aria-disabled") === "true") return false;  // a ⋯ turned off while its press is out (TD-1321)
+    AO.fillMenu(d);  // its items read below: an unfilled mark would have none, and the arrows would not open it
     const mark = $("summary", d), items = $$('.menu [role="menuitem"]', d), at = items.indexOf(document.activeElement);
     if (ev.key === "Escape" && d.open) { d.open = false; mark.focus(); return true; }
     if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && items.length) {
@@ -1138,6 +1260,20 @@
   // file form alone, and `wait` the seconds between, one where unset. One toast for the pair; nothing
   // is remembered between presses.
   AO.FOLDER_WAIT = 1000;
+  // Whether a link followed now would still be followed (§4.5 *The page edits no prompt*, TD-3249): the press's
+  // activation lasts a few seconds, and a launch after it is one the browser will not make. Where the browser cannot
+  // say, it is followed.
+  AO.mayFollow = function () {
+    const u = globalThis.navigator && navigator.userActivation;
+    return !u || !!u.isActive;
+  };
+  // …the toast in its place: *untitled.md made* with **Open**, the same link, an editor link the click handler opens
+  AO.madeToast = function (file, fl) {
+    const t = AO.toast(`${file} made`, true, fl && fl.url ? fl.url : null);
+    const a = t && t.querySelector ? t.querySelector("a") : null;
+    if (a) { a.className = "editor"; a.textContent = " Open"; a.dataset.label = fl.label || ""; }
+    return t;
+  };
   AO.openFile = function (editor, fileUrl, open) {
     const o = open || AO.openEditor, label = (editor && editor.label) || "the editor";
     if (!(editor && editor.url) || editor.first === false) { o(fileUrl, label); return; }
@@ -2883,6 +3019,7 @@
     (keys || []).forEach(({ k, v, i, f }) => {
       const home = root && $(`[data-${k}="${CSS.escape(v)}"]`, root), d = home && ownMenus(home)[i];
       if (!d || menuHome(d) !== home) return;
+      AO.fillMenu(d);  // a fresh copy is unfilled: its items first, so the index picks the same one (TD-3299)
       // focus goes back after the page's own `toggle` capture (which places the menu, and would move a focused mark's
       // focus to the first name), so the key the person was on is the one focused
       const el = f >= 0 && menuKeys(d)[f];
@@ -3276,8 +3413,8 @@
     try { return new URL(document.currentScript.src, location.href).searchParams.get("v") || ""; } catch (e) { return ""; }
   })();
   let errorToasted = false;  // an `error` event is toasted once per page load
-  // `query` asks for a light stream (TD-572): `light=1` on the Focus and Inbox pages, which draw no
-  // cards and no team groups, and hear of another record only when it moves (its state, team or
+  // `query` asks for a light stream (TD-572): `light=1` on the Focus and Inbox pages, the Queue and a
+  // card's page (TD-3329), which draw no cards and no team groups, and hear of another record only when it moves (its state, team or
   // controllers); `focus=<id>` keeps that one record's deltas whole.
   function connectEvents(onEvent, query) {
     let delay = 500, reconnected = false, leaving = false;
@@ -5507,8 +5644,10 @@
     // the list the row is drawn in: the Inbox's as filtered, or the Queue's cards (TD-771), Back to it
     const queue = !!$(".queuepage"), card = !!$("#cardpage");
     // …or a card's page (TD-1762): that one card's items, Back to the page itself (`inbox_entry_page` adds `item=`)
-    const order = $$(card ? "#cardpage .qcard .mailrow[data-page]" : queue ? ".queuepage .qcard:not(.qoff) .mailrow[data-page]" : ".inboxpage .mailrow[data-page]")
-      .filter((r) => !r.hidden).map((r) => r.dataset.msg);
+    // on the Queue its own order, Up next's stubs' items among it (`AO.qEntryOrder`, TD-3246)
+    const order = queue && !card && AO.qEntryOrder ? AO.qEntryOrder()
+      : $$(card ? "#cardpage .qcard .mailrow[data-page]" : queue ? ".queuepage .qcard:not(.qoff) .mailrow[data-page]" : ".inboxpage .mailrow[data-page]")
+        .filter((r) => !r.hidden).map((r) => r.dataset.msg);
     const back = card ? location.pathname : queue ? `/queue${location.search}` : location.search;
     sess.set(ENTRY_ORDER, { back, ids: order });
     location.href = AO.entryUrl(id, back);
@@ -5992,8 +6131,46 @@
   const Q_UNITS = ".mailrow[data-msg], .qrow[data-qid]";
   // a copy read as cards: each card by its id — its group, whether the picks hide it, its units by block in order —
   // the cards' order down the page, and Up next's order (`data-upnext`)
-  AO.qModel = function (root) {
-    const cards = new Map(), order = [];
+  // the stubs on a copy (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*, TD-3246, TD-3330): Waiting's on
+  // `#qwaiting`' `data-wpast`, one per card past its tenth, then Up next's on `#qcards`' `data-past`, one per card past
+  // its thirtieth — `{id, ids, done, msgs, repos, status, director, keys}`, each marked with its `group` — or null where
+  // the copy carries neither, a whole page
+  AO.Q_STUBS = [["waiting", "#qwaiting", "wpast", "waiting"], ["up_next", "#qcards", "past", "upnext"]];
+  AO.qPast = (root) => {
+    let any = false;
+    const out = [];
+    AO.Q_STUBS.forEach(([group, sel, attr]) => {
+      const q = root && root.querySelector(sel);
+      if (!q || q.dataset[attr] === undefined) return;
+      any = true;
+      let p = [];
+      try { p = JSON.parse(q.dataset[attr] || "[]"); } catch (e) { p = []; }
+      if (Array.isArray(p)) p.filter((x) => x && x.id).forEach((x) => out.push({ ...x, group }));
+    });
+    return any ? out : null;
+  };
+  // a stubbed group's whole order on a copy: `data-waiting` or `data-upnext`
+  AO.qOrderOf = (root, group) => {
+    const [, sel, , attr] = AO.Q_STUBS.find((x) => x[0] === group) || [];
+    const q = sel && root && root.querySelector(sel);
+    try { return JSON.parse((q && q.dataset[attr]) || "[]"); } catch (e) { return []; }
+  };
+  // Recently completed's line stubs on a copy (§4.5 screen 12 *Recently completed*, TD-3331): `.qdone`'s `data-dpast`,
+  // one per line of the window past its newest thirty — `{key, ids, n, repos, w}`, newest first — or null where the
+  // copy draws the window whole. A line stub is no card: no model, comparison or order holds it
+  AO.qLinePast = (root) => {
+    const q = root && root.querySelector("#qcompleted .qdone");
+    if (!q || q.dataset.dpast === undefined) return null;
+    let p = [];
+    try { p = JSON.parse(q.dataset.dpast || "[]"); } catch (e) { p = []; }
+    return Array.isArray(p) ? p.filter((x) => x && x.key) : [];
+  };
+  // a stubbed copy: any group cut, Up next, Waiting or the completed lines (*A page is cut or whole as one*)
+  AO.qStubbed = (root) => AO.qPast(root) !== null || AO.qLinePast(root) !== null;
+  // `stubOff(stub)`: whether the picks hide a stub (TD-3246), which only the Queue's own closure can judge
+  AO.qModel = function (root, stubOff) {
+    const cards = new Map();
+    let order = [];
     (root ? [...root.querySelectorAll(".qgroup .qcard[data-card]")] : []).forEach((c) => {
       const id = c.dataset.card;
       if (cards.has(id)) return;  // a card drawn twice is read once, where it is first
@@ -6013,9 +6190,27 @@
         newTop: c.dataset.newtop || "" });
       order.push(id);
     });
-    let upnext = [];
-    try { upnext = JSON.parse(((root && root.querySelector("#qcards")) || { dataset: {} }).dataset.upnext || "[]"); } catch (e) { upnext = []; }
-    return { cards, order, upnext };
+    const upnext = AO.qOrderOf(root, "up_next"), waiting = AO.qOrderOf(root, "waiting");
+    // a stub is an undrawn card of its copy, in its group at its place in that group's order (`data-upnext`,
+    // `data-waiting`; TD-3246, TD-3330): its values its status and director flag, its archived rows its `done`, its
+    // open members and those rows what a re-top matches by
+    const past = AO.qPast(root) || [];
+    past.forEach((s) => {
+      if (cards.has(s.id)) return;
+      const ids = (s.ids || []).length ? [...s.ids] : [s.id];
+      cards.set(s.id, { id: s.id, group: s.group || "up_next", off: !!(stubOff && stubOff(s)), units: {}, done: new Set((s.done || []).map((x) => "r:" + x)),
+        headDone: false, ids, holds: new Set([s.id, ...ids, ...(s.done || [])]), newTop: "", stub: s });
+    });
+    if (past.length) {  // Waiting and Up next are the page's last groups: a stubbed one's cards and stubs in its order
+      const inG = (g) => (id) => cards.get(id).group === g, late = (id) => inG("waiting")(id) || inG("up_next")(id);
+      const seg = (g, whole) => {
+        if (!past.some((x) => (x.group || "up_next") === g)) return order.filter(inG(g));
+        const rank = new Set(whole);
+        return [...whole.filter((id) => cards.has(id) && inG(g)(id)), ...order.filter((id) => inG(g)(id) && !rank.has(id))];
+      };
+      order = [...order.filter((id) => !late(id)), ...seg("waiting", waiting), ...seg("up_next", upnext)];
+    }
+    return { cards, order, upnext, waiting };
   };
   // A card is the same card across the copies by its id, or by **a re-top** (§4.5 screen 12 *The page holds still*):
   // a drawn card whose id is no card's in the reading is the reading's card holding any of its open members as its
@@ -6073,6 +6268,11 @@
     const out = { asks: 0, done: 0, moved: 0, new: 0, gone: [], doneUnits: [], doneHeads: [], same: new Set(),
       retop: [], joined: [] };
     const askCards = new Set(), m = AO.qMatch(drawn, reading), byNew = new Map();
+    // the Decide and Do keys the drawn copy names, on a card or a stub (*Asks past the thirty*, TD-3246)
+    const keysOf = (c) => (c.stub ? (c.stub.keys || []).map((k) => "m:" + k) : Q_BLOCKS.flatMap((b) => c.units[b] || []));
+    const drawnKeys = new Set();
+    drawn.cards.forEach((d) => keysOf(d).forEach((k) => drawnKeys.add(k)));
+    out.asStub = [];
     m.retop.forEach((rid, did) => { byNew.set(rid, did); out.retop.push([did, rid]); });
     m.joined.forEach((rid, did) => out.joined.push([did, rid]));
     const rid = (id) => m.retop.get(id) || id;  // a drawn card's id in the reading
@@ -6081,8 +6281,12 @@
       const d = drawn.cards.get(byNew.has(id) ? byNew.get(id) : id);
       if (hidden(r) && (!d || hidden(d))) return;
       let n = 0;
-      Q_BLOCKS.forEach((b) => (r.units[b] || []).forEach((k) => {
-        if (k.startsWith("m:") && !own(k) && !(d && (d.units[b] || []).includes(k))) n++;
+      // a stub's keys are new only where nothing drawn names them; a card the drawn copy has as a stub, those the
+      // stub does not name (TD-3246)
+      if (r.stub) keysOf(r).forEach((k) => { if (!own(k) && !drawnKeys.has(k)) n++; });
+      else Q_BLOCKS.forEach((b) => (r.units[b] || []).forEach((k) => {
+        if (!k.startsWith("m:") || own(k)) return;
+        if (d && d.stub ? !keysOf(d).includes(k) : !(d && (d.units[b] || []).includes(k))) n++;
       }));
       if (n) { out.asks += n; askCards.add(id); }
     });
@@ -6094,6 +6298,25 @@
     drawn.cards.forEach((d, did) => {
       const id = rid(did), r = reading.cards.get(id), into = m.joined.has(did) ? reading.cards.get(m.joined.get(did)) : null;
       const left = !r || (r.group === "completed" && d.group !== "completed");
+      // a stub (TD-3246): *done* where its card left, *moved* where the reading draws it, nothing while a stub in both
+      if (d.stub) {
+        if (left) { if (!hidden(d) && !askCards.has(id)) out.done++; return; }
+        // (a stub in both that changed group, Waiting's to Up next's, has moved too; TD-3330)
+        if ((!r.stub || r.group !== d.group) && !(hidden(d) && hidden(r)) && !askCards.has(id)) out.moved++;
+        return;
+      }
+      // a drawn card the reading has as a stub has moved: its values are the stub's — its archived rows *done*, a
+      // Decide or Do item it no longer names *gone* — and nothing else of it waits but for Refresh
+      if (r && r.stub) {
+        const sk = keysOf(r);
+        Object.entries(d.units).forEach(([b, ks]) => ks.forEach((k) => {
+          if (k.startsWith("r:") && r.done.has(k) && !(d.done || new Set()).has(k)) out.doneUnits.push([id, k]);
+          else if (Q_BLOCKS.includes(b) && k.startsWith("m:") && !sk.includes(k) && !own(k)) out.gone.push([id, k]);
+        }));
+        out.asStub.push([did, id]);
+        if (!(hidden(d) && hidden(r)) && !askCards.has(id)) out.moved++;
+        return;
+      }
       // a re-top's new top, drawn as a row: neither *gone* nor patched, it keeps its place until Refresh — in the
       // re-read that re-tops the card and every one after it (`data-newtop`, which only a whole draw takes away)
       const newTop = id !== did ? "r:" + id : d.newTop ? "r:" + d.newTop : "";
@@ -6230,12 +6453,35 @@
     });
     const folded = store.get("qfold", []);
     if (folded.includes(from)) store.set("qfold", [...new Set(folded.map((x) => (x === from ? to : x)))]);
-    const q = root && root.querySelector("#qcards");
-    if (q) {
+    // its place in its group's whole order, Up next's or Waiting's (TD-3330)
+    [["#qcards", "upnext"], ["#qwaiting", "waiting"]].forEach(([sel, attr]) => {
+      const q = root && root.querySelector(sel);
+      if (!q || q.dataset[attr] === undefined) return;
       let up = [];
-      try { up = JSON.parse(q.dataset.upnext || "[]"); } catch (e) { up = []; }
-      if (up.includes(from)) q.dataset.upnext = JSON.stringify(up.map((x) => (x === from ? to : x)));
-    }
+      try { up = JSON.parse(q.dataset[attr] || "[]"); } catch (e) { up = []; }
+      if (up.includes(from)) q.dataset[attr] = JSON.stringify(up.map((x) => (x === from ? to : x)));
+    });
+  };
+  // a drawn card's status and director flag patched from its stub (§4.5 screen 12 *Up next*: *Only what is shown*,
+  // TD-3246): its `data-status` and status class, and the status word as the header draws it — *Needs you* where it
+  // has no Decide or Do item, *steer* or *stalled*, or Up next's and Waiting's other words
+  AO.qStatusPatch = function (el, status, director) {
+    status = status || "";
+    const was = el.dataset.status || "";
+    if (director) el.dataset.director = ""; else delete el.dataset.director;
+    if (was === status) return;
+    el.dataset.status = status;
+    el.classList.remove("st-" + was.replace(/ /g, "-")); el.classList.add("st-" + status.replace(/ /g, "-"));
+    const head = [...el.children].find((x) => x.classList.contains("qhead"));
+    const right = head && head.querySelector(".qright");
+    if (!right) return;
+    [...right.children].filter((x) => x.classList.contains("qstatus") && !x.classList.contains("s-waits")).forEach((x) => x.remove());
+    const w = document.createElement("span");
+    if (status === "needs you") { if (el.classList.contains("wants")) return; w.className = "qstatus needsyou"; w.textContent = "Needs you"; }
+    else if (status === "steer" || status === "stalled" || (status && !el.classList.contains("g-in_progress") && !right.querySelector(".s-waits"))) {
+      w.className = "qstatus s-" + status.replace(/ /g, "-"); w.textContent = status;
+    } else return;
+    right.appendChild(w);
   };
   // an age, as the bar says it: *12 s ago*, *3 min ago*, *2 h ago*
   AO.qAge = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
@@ -6281,6 +6527,13 @@
       const drawn = new Set($$(".qcard[data-up]", q).map((c) => c.dataset.card));
       const own = scope ? before.filter((x) => drawn.has(x)) : null;
       const latest = !scope && still && still.latest();
+      // a move whose place is past the last drawn card of a stubbed Up next reads the rest first (TD-3246), then moves
+      if (!scope && still && still.beyond && still.beyond(before, card.dataset.card, how)) {
+        const id = card.dataset.card;
+        if (!(await still.rest())) return;  // the read failed: the move is dropped, the line says why
+        const again = $(`.qcard[data-up][data-card="${CSS.escape(id)}"]`, box);
+        return again ? moveCard(again, how) : undefined;
+      }
       const m = scope ? AO.rankMoveScoped(before, own, card.dataset.card, how)
         : latest ? AO.qRankFrom(before, latest, card.dataset.card, how) : AO.rankMove(before, card.dataset.card, how);
       if (!m) return;
@@ -6493,11 +6746,11 @@
         const gone = new Set(diff.gone), done = new Set(diff.doneUnits);
         unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => {
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
-          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && ru.outerHTML !== u.outerHTML) swap(u, ru);
+          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && ru.outerHTML !== AO.asDrawn(u)) swap(u, ru);
         });
         [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
           const a = $(sel, c), b = $(sel, rc);
-          if (a && b && !(held(a.closest(".qhead")) && !freed) && a.outerHTML !== b.outerHTML) swap(a, b);
+          if (a && b && !(held(a.closest(".qhead")) && !freed) && AO.asDrawn(a) !== b.outerHTML) swap(a, b);
         });
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);
@@ -6666,7 +6919,7 @@
       if (ev.event !== "rows") return;
       if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
       rowsRev = ev.rev;
-    });
+    }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     let rev = null;
     document.addEventListener("ao:counts", (e) => {
       const r = e.detail && e.detail.rev;
@@ -6774,21 +7027,26 @@
   // cards shown and those among them that need the person; `k` the cards the chips and the find pass that need
   // the person, whatever the switch is. With no `#qcounts` in the lists (the Queue not served) nothing is
   // recounted, so the hidden parts keep their last numbers; else it returns what it drew from
-  AO.qDrawSummary = (top, lists, picks, filtered, pass) => {
+  // a group's stubs count as its cards (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*, TD-3246,
+  // TD-3330): `stubs` the drawn copy's, each with its `group`, `passStub(stub, picks)` whether the picks pass one
+  AO.qDrawSummary = (top, lists, picks, filtered, pass, stubs, passStub) => {
     if (!$("#qcounts", lists)) return null;
+    stubs = stubs || [];
     const bar = [];
     let shown = 0;
     AO.Q_SUMMARY_GROUPS.forEach(([key, word, color]) => {
       const g = $(`.qgroup[data-group="${key}"]`, lists);
-      const on = g ? $$(".qcard:not(.qoff)", g) : [];
-      if (on.length) bar.push({ key, word, color, n: on.length, needs: on.filter((el) => el.dataset.status === "needs you").length });
+      const on = [...(g ? $$(".qcard:not(.qoff)", g) : []).map((el) => el.dataset.status),
+        ...stubs.filter((s) => (s.group || "up_next") === key && passStub(s, picks)).map((s) => s.status)];
+      if (on.length) bar.push({ key, word, color, n: on.length, needs: on.filter((st) => st === "needs you").length });
       shown += on.length;
     });
     shown += $$(".qgroup .qcard.g-kept:not(.qoff)", lists).length;  // a kept card is shown, in no bar group (TD-1468)
     bar.forEach((s) => { s.flex = AO.qBarFlex(s.n, shown); });
-    const all = $$(".qgroup .qcard", lists);
-    const k = all.filter((el) => el.dataset.status === "needs you" && pass(el, { ...picks, filter: "" })).length;
-    const summary = { cards: shown, needs: k, of: all.length }, w = AO.qSummaryWords(bar, summary, filtered);
+    const all = $$(".qgroup .qcard", lists), any = { ...picks, filter: "" };
+    const k = all.filter((el) => el.dataset.status === "needs you" && pass(el, any)).length
+      + stubs.filter((s) => s.status === "needs you" && passStub(s, any)).length;
+    const summary = { cards: shown, needs: k, of: all.length + stubs.length }, w = AO.qSummaryWords(bar, summary, filtered);
     const bel = $(".qsbar", top), leg = $(".qsleg", top);
     if (bel) {
       bel.hidden = !bar.length;
@@ -6830,28 +7088,225 @@
   };
 
   // The Briefs page (design §4.5a *Briefs page*, TD-2055): + New brief, and each own brief's Save and Delete through
-  // `brief_save`; a refusal is the host agent's words, in place.
+  // `brief_save`; a refusal is the host agent's words, in place. A save draws its result in place (§4.5
+  // *Responsiveness*, rule 3, TD-3222): what it wrote is the brief's own fields, drawn as the read says (a new brief in
+  // the list, a deleted one gone, + New brief's form empty and shut again); every other brief keeps what is typed in it
+  // and the version it was typed against, a brief left open stays open, the one saved too, and + New brief's form left
+  // open stays open unless the save was its own. Each brief's fold has an id of its name (`brief-<name>`), so
+  // its fields are found again by name, not by place, when a brief is added or taken away above them.
   AO.briefs = function () {
     const page = $("#briefspage"); if (!page) return;
     const said = $("#briefssaid", page);
+    const say = (t) => { const s = AO.liveOf(said); if (s) { s.textContent = t; s.hidden = false; } };
     const save = (body) => AO.timePress("brief_save", async (clock) => {
       const r = await clock.fetch("/api/briefs/save", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} said.textContent = t; said.hidden = false; return false; }
+      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {} say(t); return false; }
       return true;
     });
+    // a brief changed from how it is drawn: its typing is what the redraw keeps
+    const changed = (g) => $$("input, textarea", g).some((x) => x.value !== x.defaultValue)
+      || $$("select", g).some((x) => [...x.options].some((o) => o.selected !== o.defaultSelected));
+    const drawn = async (f, since) => {
+      const s = AO.liveOf(said); if (s) s.hidden = true;
+      const fold = f.closest("details[data-brief]"), name = fold && fold.open ? fold.dataset.brief : null;
+      // every other brief's version before the read, so one typed in before the read or while it is out keeps the
+      // version it was typed against
+      const typedOn = new Map($$("details[data-brief] form.briefform", page).filter((g) => g !== f)
+        .map((g) => [g.closest("details[data-brief]").dataset.brief, g.dataset.version]));
+      const was = $("#briefblank", page), blankOpen = !!was && !was.hidden && !was.contains(f);
+      if (!(await AO.drawAgain(f, $$("input, select, textarea", f), since))) { say(AGAIN); return; }
+      // the fold holds what the save wrote, so it is drawn as read: the brief saved stays open as it was
+      const now = name && document.getElementById(`brief-${name}`);
+      if (now) now.open = true;
+      // a brief whose typing is kept keeps the version it was typed against: the read's newer one would let its Save
+      // or Delete overwrite what another writer saved since, which the host agent refuses at the older one
+      typedOn.forEach((v, n) => {
+        const g = $("form.briefform", document.getElementById(`brief-${n}`) || document.createElement("div"));
+        if (g && changed(g)) { if (v === undefined) delete g.dataset.version; else g.dataset.version = v; }
+      });
+      // + New brief's form left open stays open, its draft in it, unless this save was its own
+      const blank = $("#briefblank");
+      if (blankOpen && blank) blank.hidden = false;
+    };
     const add = $("#briefnew", page), blank = $("#briefblank", page);
     if (add && blank) add.addEventListener("click", () => { blank.hidden = false; $("[name=name]", blank).focus(); });
     $$("form.briefform", page).forEach((f) => {
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();
+        const since = performance.now();
         const body = { name: f.elements.name.value.trim(), kind: f.elements.kind.value, text: f.elements.text.value, version: f.dataset.version || null };
-        if (await save(body)) location.reload();
+        if (await save(body)) await drawn(f, since);
       });
       const del = $("[data-brief-delete]", f);
       if (del) del.addEventListener("click", async () => {
-        if (await save({ name: f.elements.name.value, version: f.dataset.version, delete: true })) location.reload();
+        const since = performance.now();
+        if (await save({ name: f.elements.name.value, version: f.dataset.version, delete: true })) await drawn(f, since);
       });
     });
+  };
+
+  // **No save loads the page again** (design §4.5 *Responsiveness*, rule 3, TD-3196): a save on the Settings, team,
+  // Tools and built-in seats' pages draws its result in place. `AO.drawAgain(from, done, since)` reads the page's own URL
+  // again, swaps its `.page[id]` region for the one the read draws and runs each init `AO.onDraw` registered on it, so
+  // its presses are bound to the new region. `done` is what the save wrote (an element, or a list of them): it is drawn
+  // as the read says. Everything else the person holds is kept: the scroll, the focus (and a field's selection), every
+  // field as typed, a form or a fold left open, and a form whose rows were added or taken away, which is kept whole. A
+  // field typed in after `since` (the save's start; the call's, if none) is kept even inside `done`. The swap fires none
+  // of the old region's handlers (a focused field's `change` would save a half-typed value), and a value kept in the
+  // focused field and not yet committed still fires `change` when the person leaves it. The newest read wins: one a
+  // later save's read overtakes answers with that read, which draws both saves' fields as written. It answers the new
+  // region, or null where the read failed, and draws nothing then: the caller says what was saved where the page
+  // cannot show it.
+  AO.drawInits = [];
+  AO.teamRefused = new Map();  // a team's row values its last save had refused, by team (the settings' submit)
+  AO.teamSaid = new Map();  // the home's words for that refusal, said again on the card each time it is drawn
+  const DRAW_FIELDS = "input, select, textarea, form, details";
+  const drawShapes = new WeakMap();  // each form's fields as drawn: rows added or taken away since make it the person's
+  const drawShape = (f) => [...drawKeys(f, "input, select, textarea").values()].join("|");
+  const drawMarkShapes = () => $$(".page[id] form").forEach((f) => { if (!drawShapes.has(f)) drawShapes.set(f, drawShape(f)); });
+  AO.onDraw = (fn) => { if (!AO.drawInits.includes(fn)) AO.drawInits.push(fn); fn(); drawMarkShapes(); };
+  // when the person last typed in or changed each field: a field typed in while a save's read is out is theirs
+  const drawEdited = new WeakMap();
+  ["input", "change"].forEach((t) => document.addEventListener(t, (e) => { if (e.isTrusted) drawEdited.set(e.target, performance.now()); }, true));
+  const DRAW_KEYS = ["login", "account", "node", "team", "section", "key", "host", "tool", "repo", "seat", "set"];
+  // a field's place, the same on the page as drawn and as read again: its id, else its name under its keyed ancestors
+  const drawKey = (el, root) => {
+    if (el.id) return `#${el.id}`;
+    const at = [`${el.tagName}:${el.name || ""}:${el.type === "radio" || el.type === "checkbox" ? el.value : ""}`];
+    for (let n = el.parentElement; n && n !== root; n = n.parentElement) {
+      if (n.id) { at.push(`#${n.id}`); break; }
+      const k = DRAW_KEYS.filter((a) => n.dataset && n.dataset[a] !== undefined).map((a) => `${a}=${n.dataset[a]}`).join(",");
+      if (k) at.push(`[${k}]`);
+    }
+    return at.reverse().join(" ");
+  };
+  // every field's key in `root`, made unique by its place among those sharing it (a weights row has no key of its own,
+  // a repo row's switches share theirs), so the nth such field on the page drawn is the nth on the page read
+  const drawKeys = (root, sel) => {
+    const seen = new Map(), keys = new Map();
+    $$(sel, root).forEach((el) => { const k = drawKey(el, root), n = seen.get(k) || 0; seen.set(k, n + 1); keys.set(el, `${k}~${n}`); });
+    return keys;
+  };
+  const drawByKey = (root) => new Map([...drawKeys(root, DRAW_FIELDS)].map(([el, k]) => [k, el]));
+  // the option a select shows as drawn: the last marked `selected`, else, with none marked, the first (a list box, none)
+  const drawPick = (x) => {
+    const marked = [...x.options].map((o, i) => (o.defaultSelected ? i : -1)).filter((i) => i >= 0);
+    return marked.length ? marked.at(-1) : x.size > 1 || !x.options.length ? -1 : 0;
+  };
+  // a field changed from how it is drawn: a select against what it shows as drawn, so one drawn with no option marked
+  // `selected` (a login's billing or pin while unset) is changed only once another option is picked
+  const drawChanged = (x) => (x.type === "checkbox" || x.type === "radio" ? x.checked !== x.defaultChecked
+    : x.tagName === "SELECT" ? (x.multiple ? [...x.options].some((o) => o.selected !== o.defaultSelected) : x.selectedIndex !== drawPick(x))
+      : !["hidden", "button", "submit", "file"].includes(x.type) && x.value !== x.defaultValue);
+  const drawTexty = (x) => x.tagName === "TEXTAREA" || (x.tagName === "INPUT" && !["checkbox", "radio", "hidden", "button", "submit", "file"].includes(x.type));
+  // an element of a region another save's swap took away, found again on the page as it stands (by its id, else its
+  // place under the region): a press's answer that lands after that swap is said there, never in the detached copy.
+  // Null where the page no longer draws it
+  AO.liveOf = (el) => {
+    if (!el || el.isConnected) return el || null;
+    if (el.id) return document.getElementById(el.id);
+    const pg = el.closest && el.closest(".page[id]"), now = pg && document.getElementById(pg.id);
+    if (!now || now === pg) return null;
+    const k = drawKeys(pg, el.tagName).get(el);
+    for (const [x, v] of drawKeys(now, el.tagName)) if (v === k) return x;
+    return null;
+  };
+  let redraws = 0, drawNewest = null;
+  // what every save whose read is still out wrote, each with its start: a read overtaken by a later one leaves its
+  // save's fields to the later swap, which draws them as written, never as the person's typing
+  let drawPending = [];
+  AO.drawAgain = (from, done, since) => {
+    const at = since === undefined ? performance.now() : since;
+    const was = (from && from.closest && from.closest(".page[id]")) || $(".page[id]");
+    if (!was) return Promise.resolve(null);
+    const id = was.id, mine = ++redraws;
+    // a save that answers after another's swap wrote what is now drawn in that swap's region
+    (done ? (Array.isArray(done) ? done : [done]) : []).map((d) => AO.liveOf(d)).filter((d) => d && d.contains).forEach((d) => drawPending.push({ d, at }));
+    drawPending.push({ d: null, at });
+    const run = (async () => {
+      let fresh = null;
+      try {
+        const r = await fetch(location.pathname + location.search, { headers: { Accept: "text/html" } });
+        if (r.ok) fresh = new DOMParser().parseFromString(await r.text(), "text/html").getElementById(id);
+      } catch (e) { /* the caller says it */ }
+      // overtaken: the later read answers for this save too, drawn or failed
+      if (mine !== redraws) return drawNewest;
+      const pending = drawPending; drawPending = [];
+      return drawSwap(id, fresh, pending);
+    })();
+    drawNewest = run;
+    return run;
+  };
+  const drawSwap = (id, fresh, pending) => {
+    const old = document.getElementById(id);
+    if (!fresh || !old) return null;
+    const wrote = pending.filter((p) => p.d);
+    const first = Math.min(...pending.map((p) => p.at));
+    const inDone = (el) => wrote.some((p) => p.d.contains(el));
+    const outside = (el) => !inDone(el) && !wrote.some((p) => el.contains(p.d));
+    // typed in since its own save went out (a field no save wrote: since the first of them)
+    const typedAfter = (x) => {
+      const mine = wrote.filter((p) => p.d.contains(x)).map((p) => p.at);
+      return (drawEdited.get(x) || -1) >= (mine.length ? Math.max(...mine) : first);
+    };
+    const oldKeys = drawKeys(old, DRAW_FIELDS);
+    // a form outside the save whose rows were added or taken away is the person's: kept whole, its presses as bound
+    const keep = $$("form", old).filter((f) => outside(f) && drawShapes.has(f) && drawShapes.get(f) !== drawShape(f));
+    const kept = (el) => keep.some((f) => f.contains(el));
+    const fresher = drawByKey(fresh);
+    const active = old.contains(document.activeElement) ? document.activeElement : null;
+    const focus = active ? { el: active, key: oldKeys.get(active), from: active.selectionStart, to: active.selectionEnd } : null;
+    // what the person holds, read off the page as it stands now, not when the read went out
+    const typed = $$("input, select, textarea", old).filter((x) => !kept(x) && ((!inDone(x) && drawChanged(x)) || typedAfter(x)))
+      .map((x) => ({ el: x, key: oldKeys.get(x), tag: x.tagName, checked: x.checked, value: x.value, picked: x.tagName === "SELECT" ? [...x.options].filter((o) => o.selected).map((o) => o.value) : null }));
+    const open = $$("form, details", old).filter((x) => outside(x) && !kept(x)).map((x) => ({ key: oldKeys.get(x), shown: x.tagName === "DETAILS" ? x.open : !x.hidden }));
+    const y = window.scrollY;
+    const neu = document.importNode(fresh, true);
+    // the old region goes without a word: leaving its focused field, or taking it out, would fire its `change`, and a
+    // team row's or a keep-back's handler would save what is half typed
+    const hush = (e) => { if (e.target instanceof Node && (old.contains(e.target) || !e.target.isConnected)) e.stopImmediatePropagation(); };
+    const HUSH = ["change", "input", "blur", "focusout"];
+    HUSH.forEach((t) => window.addEventListener(t, hush, true));
+    try { if (active) active.blur(); old.replaceWith(neu); } finally { HUSH.forEach((t) => window.removeEventListener(t, hush, true)); }
+    AO.drawInits.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } });
+    // after the inits, so the kept form keeps the presses it was bound with and none twice
+    const live0 = drawByKey(neu);
+    keep.forEach((f) => { const n = live0.get(oldKeys.get(f)); if (n) n.replaceWith(f); });
+    $$("form", neu).forEach((f) => { if (!drawShapes.has(f)) drawShapes.set(f, drawShape(f)); });
+    const live = drawByKey(neu);
+    open.forEach((o) => { const x = live.get(o.key); if (!x || !fresher.has(o.key)) return; if (x.tagName === "DETAILS") x.open = o.shown; else if (o.shown) x.hidden = false; });
+    const moved = new Map();  // each field drawn with what the person typed, and the field it was typed in
+    typed.forEach((t) => {
+      const x = live.get(t.key); if (!x || x.tagName !== t.tag) return;
+      if (x.type === "checkbox" || x.type === "radio") x.checked = t.checked;
+      else if (t.picked) [...x.options].forEach((o) => { o.selected = t.picked.includes(o.value); });
+      else x.value = t.value;
+      moved.set(t.el, x);
+      x.dispatchEvent(new Event("input", { bubbles: true }));  // never `change`: a team's row saves on its change
+    });
+    if (focus) {
+      const x = live.get(focus.key);
+      if (x) {
+        x.focus({ preventScroll: true });
+        try { if (focus.from !== null && focus.from !== undefined) x.setSelectionRange(focus.from, focus.to); } catch (e) { /* not a text field */ }
+        // a value kept here and never committed: its `change` was hushed with the old field, so leaving fires it
+        if (drawTexty(x) && (moved.get(focus.el) === x || x === focus.el)) {
+          let fired = false;
+          const saw = () => { fired = true; };
+          x.addEventListener("change", saw);
+          x.addEventListener("blur", () => setTimeout(() => {
+            x.removeEventListener("change", saw);
+            if (!fired && x.isConnected && x.value !== x.defaultValue) x.dispatchEvent(new Event("change", { bubbles: true }));
+          }), { once: true });
+        }
+      }
+    }
+    // what the page keeps outside its fields, put back on the region drawn: each *i* panel as this browser left it
+    // (the server draws it closed), and the fade of a rail of chips
+    if (AO.applyHelpMarks) AO.applyHelpMarks(neu);
+    $$(".setrail, .setchips", neu).forEach((r) => AO.railFade(r));
+    window.scrollTo(0, y);
+    return neu;
   };
 
   // The Tools page (design §4.2b *The page*, §4.5 screen 14, TD-1973): **Check again** reads this host's tools again
@@ -6863,6 +7318,8 @@
   // a page's own `post` is timed as a press named by its path (`/api/tools/check` → `tools_check`), its answer the
   // frame after the caller draws what it returned (§4.5 *Responsiveness*, TD-3191)
   AO.pressOfPath = (path) => String(path).replace(/^\/api\//, "").replace(/[^a-z0-9]+/gi, "_");
+  // what a save says where the page could not be read again to show it (§4.5 *Responsiveness*, rule 3)
+  const AGAIN = "Saved, but the page could not be read again to show it: reload to see it.";
   AO.cures = function (box, { say, add }) {
     // untimed where the page's clock is not loaded (a test that runs this part alone)
     const timed = AO.timePress ? (path, run) => AO.timePress(AO.pressOfPath(path), run) : (path, run) => run({ fetch: (u, i) => fetch(u, i) });
@@ -6885,7 +7342,8 @@
         }
         if (what === "pin") await post("/api/tools/login/settings", { login, version: b.dataset.cureVersion || null, changes: { pin: "" }, ...at });
         else await post("/api/tools/check", at);
-        location.reload();
+        // a cure writes no field the page draws: every field there keeps what is typed (§4.5 *Responsiveness*, rule 3)
+        if (!(await AO.drawAgain(box, null))) { say(AGAIN); b.disabled = false; }
       } catch (e) { say(e.message); b.disabled = false; }
     });
   };
@@ -6894,8 +7352,11 @@
     // a press in a node's part sends its `host` and is answered there (§4.2b *A node's logins*, TD-2768)
     const part = (el) => (el && el.closest("[data-node]")) || null;
     const at = (el) => (part(el) ? { host: part(el).dataset.node } : {});
+    // said on the page as it stands: a refusal that lands after another save's swap is never written into the old one
     const say = (text, el) => {
-      const said = (part(el) && $(".toolssaid", part(el))) || $("#toolssaid", page);
+      const now = document.getElementById("toolspage") || page, p = part(AO.liveOf(el) || el);
+      const box = p && $$("[data-node]", now).find((n) => n.dataset.node === p.dataset.node);
+      const said = (box && $(".toolssaid", box)) || $("#toolssaid", now);
       said.textContent = text; said.hidden = false; said.classList.add("warn");
     };
     const post = (path, body) => AO.timePress(AO.pressOfPath(path), async (clock) => {
@@ -6916,7 +7377,8 @@
       const send = async () => {
         const v = maxAge.value.trim(); if (v === (maxAge.dataset.was || "")) return;
         maxAge.dataset.was = v;
-        try { await post("/api/settings/max_age", { max_age: v }); location.reload(); }
+        const since = performance.now();
+        try { await post("/api/settings/max_age", { max_age: v }); if (!(await AO.drawAgain(maxAge, maxAge, since))) { maxSaid.textContent = AGAIN; maxSaid.hidden = false; } }
         catch (e) { refused = true; maxSaid.textContent = e.message; maxSaid.classList.add("refused"); maxSaid.hidden = false; }
       };
       maxAge.addEventListener("focus", words);
@@ -6926,8 +7388,10 @@
     }
     $$("#toolscheck, .toolsnodecheck", page).forEach((check) => check.addEventListener("click", async () => {
       check.disabled = true; check.textContent = "Checking…";
-      try { await post("/api/tools/check", at(check)); location.reload(); }
-      catch (e) { say(e.message, check); check.disabled = false; check.textContent = "Check again"; }
+      // a check writes no field: a node's part keeps every form typed in it, as the home's does
+      try { await post("/api/tools/check", at(check)); if (await AO.drawAgain(check, null)) return; say(AGAIN, check); }
+      catch (e) { say(e.message, check); }
+      check.disabled = false; check.textContent = "Check again";
     }));
     $$(".toolinstall", page).forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
@@ -6975,7 +7439,9 @@
       try {
         const got = await post(path, { ...body, ...at(b) });
         if (what === "shell" && got && got.id) location.href = "/focus/" + encodeURIComponent(got.id);
-        else location.reload();
+        // a label, a note, an account or a forget is asked in a prompt, no field of the row: its Settings form keeps
+        // what is typed in it
+        else if (!(await AO.drawAgain(b, null))) { say(AGAIN, b); b.disabled = false; }
       } catch (e) { say(e.message, b); b.disabled = false; }
     };
     $$(".toollogin [data-tool-act], .toolacct [data-tool-act]", page).forEach((b) => b.addEventListener("click", () => {
@@ -6991,25 +7457,42 @@
           if (got.billing_error) alert(got.billing_error);  // the login was added and its shell opened: say, then go
           location.href = "/focus/" + encodeURIComponent(got.shell.id);
         }
-        else { if (got && got.shell_error) alert(got.shell_error); location.reload(); }
+        else {
+          if (got && got.shell_error) alert(got.shell_error);
+          if (!(await AO.drawAgain(b, b.closest("form")))) { say(AGAIN, b); b.disabled = false; }
+        }
       } catch (e) { say(e.message, b); b.disabled = false; }
     };
     // an account's keep-back field (§4.2b *The gauge*, TD-1975): `ao gate`'s forms written to the home's settings.yml
     // through the Settings card's own write, on Enter or on leaving the field; Remove clears a reserve on a window
     // the reading no longer reports
-    const keep = async (box, label, value, b) => {
+    const keep = async (box, label, value, b, typed) => {
       if (b) b.disabled = true;
-      try { await post("/api/settings/usage", { account: box.dataset.account, reserves: { [label]: value } }); location.reload(); }
-      catch (e) { say(e.message, box); if (b) b.disabled = false; }
+      const since = performance.now();
+      try {
+        await post("/api/settings/usage", { account: box.dataset.account, reserves: { [label]: value } });
+        if (!(await AO.drawAgain(box, b || typed, since))) { say(AGAIN, box); if (b) b.disabled = false; }
+      } catch (e) { say(e.message, box); if (b) b.disabled = false; }
     };
     $$(".toolgauges", page).forEach((box) => {
       $$("input.toolkeep", box).forEach((x) => {
-        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keep(box, x.name, x.value.trim(), null); } };
+        const go = () => { if (x.value.trim() !== (x.dataset.was || "")) { x.dataset.was = x.value.trim(); keep(box, x.name, x.value.trim(), null, x); } };
         x.addEventListener("change", go);
         x.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
       });
       $$(".toolkeepgone", box).forEach((b) => b.addEventListener("click", () => keep(box, b.dataset.label, "", b)));
     });
+    // *Kept reserves*' Clear (§4.2b, TD-3214): the same write keep back sends, every label of the account emptied
+    $$(".toolkeptrow .toolkeptclear", page).forEach((b) => b.addEventListener("click", async () => {
+      const row = b.closest(".toolkeptrow"), reserves = {};
+      (row.dataset.labels || "").split(",").filter(Boolean).forEach((l) => { reserves[l] = ""; });
+      b.disabled = true;
+      // a press that writes no typed field: the page is drawn again in place, the row gone once the read says so
+      try {
+        await post("/api/settings/usage", { account: row.dataset.account, reserves });
+        if (!(await AO.drawAgain(b, null))) { say(AGAIN, row); b.disabled = false; }
+      } catch (e) { say(e.message, row); b.disabled = false; }
+    }));
     // Settings: the keys changed since the page drew them, one write each (§4.2b *Controls and verbs*)
     $$("form.toolsettings", page).forEach((f) => {
       $("[data-cancel]", f).addEventListener("click", () => { f.reset(); f.hidden = true; });
@@ -7087,6 +7570,15 @@
       latest: () => (reading ? AO.qModel(reading).upnext : null),
       moved: (order) => { lastMove = Date.now(); setUpnext(order); },
       refused: (order) => setUpnext(order),
+      // a stubbed Up next (TD-3246): a move past the last drawn card reads the rest first
+      beyond: (order, id, how) => {
+        if (!stubbed()) return false;
+        const m = AO.rankMove(order, id, how); if (!m) return false;
+        const drawn = new Set($$("#qcards > .qcard[data-card]", lists).map((c) => c.dataset.card));
+        const last = Math.max(-1, ...m.order.map((x, i) => (x !== id && drawn.has(x) ? i : -1)));
+        return m.order.indexOf(id) > last;
+      },
+      rest: () => readRest(),
     });
     // a group's heading folds or opens it, remembered in this browser (§4.5a *Queue page: group heading*, TD-828);
     // a find opens the groups that hold what it found, without changing what is remembered
@@ -7131,9 +7623,58 @@
     const cardFind = (el) => { if (!finds.has(el)) finds.set(el, AO.qFindText(AO.qCardRows(el))); return finds.get(el); };
     const card = (el) => ({ kind: "card", status: el.dataset.status || "", director: el.dataset.director !== undefined,
       repos: (el.dataset.repos || "").split(" ").filter(Boolean), find: cardFind(el) });
+    // ---- Up next's first thirty, Waiting's first ten and their stubs (§4.5 screen 12 *Up next* and *Waiting*: *Only
+    // what is shown*, TD-3246, TD-3330) ----
+    // a stubbed page draws each cut group's first cards and holds a stub for each of the rest (`#qcards`' `data-past`,
+    // `#qwaiting`'s `data-wpast`); every count counts them, and the rest — every group's — is read once, by
+    // `part=1&open=up_next`, on either line or on what needs it
+    const upq = () => $("#qcards", lists);
+    const stubbed = () => AO.qStubbed(lists);
+    const pastOf = () => AO.qPast(lists) || [];
+    // the stubs written back, each group's on its own element (`group` marks which)
+    const setPast = (arr) => AO.Q_STUBS.forEach(([g, sel, attr]) => {
+      const q = $(sel, lists); if (!q) return;
+      const mine = arr.filter((x) => (x.group || "up_next") === g);
+      if (q.dataset[attr] !== undefined || mine.length) q.dataset[attr] = JSON.stringify(mine);
+    });
+    const upOrder = () => AO.qOrderOf(lists, "up_next");
+    // a group's whole order rewritten: `data-upnext` or `data-waiting`
+    const setOrder = (g, order) => {
+      const [, sel, , attr] = AO.Q_STUBS.find((x) => x[0] === g) || [];
+      const q = sel && $(sel, lists); if (q) q.dataset[attr] = JSON.stringify(order);
+    };
+    // the box a group's cards are drawn in: Up next's `#qcards`, Waiting's `.qcards`
+    const boxIn = (root, g) => (g === "waiting" ? $("#qwaiting .qcards", root) : $("#qcards", root));
+    // a stub passes by its repos and flags: it holds no words, so a find leaves every stub
+    const stubPass = (st, p) => AO.qPass({ kind: "card", status: st.status || "", director: !!st.director, repos: st.repos || [], find: "" },
+      { ...p, find: "" }, teams);
+    const stubOff = (st) => !stubPass(st, picks);
+    // whether a stub names an id: as its card, as one of its open members, or (`msgs`) as one of its mail items
+    const stubNames = (id, msgs) => !!id && pastOf().some((st) => [st.id, ...(st.ids || []), ...(msgs ? st.msgs || [] : [])]
+      .some((x) => x === id || AO.qIdsHave(x, id)));
+    // Recently completed's line stubs (TD-3331): a line stub passes by its repo, never under the switch (no line does),
+    // and a find leaves it, as it leaves a card stub; `inWin` whether it is in a window
+    const linesPast = () => AO.qLinePast(lists) || [];
+    const lineStubOff = (st) => !AO.qPass({ kind: "line", repos: st.repos || [], find: "" }, { ...picks, find: "" }, teams);
+    const inWin = (st, w) => (st.w || []).includes(w);
+    const lineStubNames = (id) => !!id && linesPast().some((st) => (st.ids || []).some((x) => x === id || AO.qIdsHave(x, id)));
+    let askedRest = false, restRead = null, restFailed = false, restoreRead = null;
+    // each group's *+n more* line: *+n more up next*, *+n more waiting* (TD-3330), *+n more completed* — the line
+    // stubs the picks pass in the window shown (TD-3331)
+    function moreLine() {
+      [["#qmore", "up_next", "up next"], ["#qwmore", "waiting", "waiting"], ["#qdmore", "completed", "completed"]].forEach(([sel, g, word]) => {
+        const b = $(sel, lists); if (!b) return;
+        const win = winOnce || store.get("qwin", "day");
+        const n = g === "completed" ? linesPast().filter((st) => inWin(st, win) && !lineStubOff(st)).length
+          : pastOf().filter((st) => st.group === g && !stubOff(st)).length;
+        b.textContent = restRead ? "reading…" : restFailed ? "could not read — press again" : `+${n} more ${word}`;
+        b.classList.toggle("qoff", !stubbed() || !n);
+      });
+    }
     // a press's recount (TD-1461): the summary bar, the legend and the switch's number alone, never the picks' pass —
     // the card stays shown until the next apply
-    AO.qRecount = () => { if (filters) AO.qDrawSummary(filters, lists, picks, AO.qFiltered(picks), (el, p) => AO.qPass(card(el), p, teams)); };
+    const summary = (filtered) => AO.qDrawSummary(filters, lists, picks, filtered, (el, p) => AO.qPass(card(el), p, teams), pastOf(), stubPass);
+    AO.qRecount = () => { if (filters) summary(AO.qFiltered(picks)); };
     function applyPicks() {
       const filtered = AO.qFiltered(picks);
       $$(".qgroup .qcard", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass(card(el), picks, teams)));
@@ -7145,17 +7686,24 @@
         if (g.dataset.group === "completed") {
           $$(".qghead .qwinword", g).forEach((w) => {
             const s = $(".qshare", w); if (!s) return;
+            // the line stubs the picks pass count as its lines (TD-3331)
             share(s, $$(".qdline:not(.qoff)", g).filter((ln) => (ln.dataset.w || "").split(" ").includes(w.dataset.wv))
-              .reduce((n, ln) => n + Number(ln.dataset.n || 1), 0));
+              .reduce((n, ln) => n + Number(ln.dataset.n || 1), 0)
+              + linesPast().filter((st) => inWin(st, w.dataset.wv) && !lineStubOff(st)).reduce((n, st) => n + Number(st.n || 1), 0));
           });
         } else {
-          const s = $(".qghead .qshare", g); if (s) share(s, $$(".qcard:not(.qoff)", g).length);
+          // a group's stubs the picks pass count as its cards (TD-3246, TD-3330)
+          const more = pastOf().filter((st) => st.group === g.dataset.group && !stubOff(st)).length;
+          const s = $(".qghead .qshare", g); if (s) share(s, $$(".qcard:not(.qoff)", g).length + more);
         }
       });
       // the summary line counts the cards shown, while the Queue is served (TD-1311): unserved, the hidden parts
       // keep their last numbers
-      if (filters) AO.qDrawSummary(filters, lists, picks, filtered, (el, p) => AO.qPass(card(el), p, teams));
-      const none = $("#qnone", lists); if (none) none.hidden = !(filtered && !$(".qgroup .qcard:not(.qoff)", lists));
+      if (filters) summary(filtered);
+      // no open card fits: no drawn card and no stub the picks pass is left (TD-3246)
+      const none = $("#qnone", lists);
+      if (none) none.hidden = !(filtered && !$(".qgroup .qcard:not(.qoff)", lists) && !pastOf().some((st) => !stubOff(st)));
+      moreLine();
       const miss = $("#qfindmiss", lists); if (miss) miss.hidden = (miss.dataset.for || "") !== picks.find;
       if (filters) $$("a.qf[data-k]", filters).forEach((a) => {
         const k = a.dataset.k, v = a.dataset.v;
@@ -7164,15 +7712,24 @@
         a.setAttribute("href", AO.qQuery(picks, k === "all" ? { team: [] } : { [k]: v }));
       });
     }
+    // a history entry the page writes while it draws Up next whole carries `qrest`, so a Back load that finds it reads
+    // the rest again (TD-3246); one written while it is stubbed carries none
+    // (a Back load whose read of the rest failed keeps its mark, `keepRest`, so a later return tries again)
+    let keepRest = false;
+    const restMark = (st) => { st = { ...(st || {}) }; if (!stubbed()) st.qrest = 1; else if (!keepRest) delete st.qrest; return st; };
     function setPicks(next, push) {
       picks = next;
       const url = AO.qQuery(picks);
-      if (url !== location.pathname + location.search) history[push ? "pushState" : "replaceState"](null, "", url + location.hash);
+      if (url !== location.pathname + location.search) {
+        if (push) history.pushState(restMark(null), "", url + location.hash);
+        else history.replaceState(restMark(history.state), "", url + location.hash);
+      }
+      if (stubbed()) readRest();  // a pick made in the browser reads Up next's rest once (TD-3246)
       apply();
     }
     // an id the find names that no open card holds is asked of the server once, for the archive's line
     function held(ref) {
-      return $$(".qgroup .qcard", lists).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
+      return $$(".qgroup .qcard:not(.qstand)", lists).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
         .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
     }
     // the window of Recently completed's lines the page holds, and the wider one picked, if any (TD-882)
@@ -7190,11 +7747,14 @@
       $$(".qwinword", box).forEach((el) => (el.hidden = el.dataset.wv !== win));
       let shown = 0;
       $$(".qdline", box).forEach((el) => { el.hidden = !(el.dataset.w || "").split(" ").includes(win); if (!el.hidden) shown++; });
+      shown += linesPast().filter((st) => inWin(st, win)).length;  // a window's line stubs are its lines (TD-3331)
+      moreLine();  // the window's own line stubs (TD-3331)
       const none = $(".qdnone", box); if (none) none.hidden = shown > 0;
       applyGroups();  // after the window hides its lines, so a find opens only a group it found something in
       // a window wider than the lines sent is read once, by the lists' read (TD-882); `base.html`'s head held
       // the lists back until the remembered window is drawn, never *day* first
-      if (loading()) reread(); else delete document.documentElement.dataset.qpend;
+      // …and kept while the restore's read or Up next's rest is out (TD-3246)
+      if (loading()) reread(); else if (!restRead && !restoreRead) delete document.documentElement.dataset.qpend;
     }
     function openLine(line) {
       const body = $(".qdbody", line), head = $(".qdhead", line); if (!body) return;
@@ -7214,16 +7774,23 @@
     }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
     // in the browser (TD-829), so it is shown at once and the remembered picks stand
-    function hidden(el, keep) {
+    // On a stubbed Up next the drop is a pick: it reads the rest first, then drops the picks and calls `land` (true
+    // returned: the caller lands nothing itself); a failed read still drops them (TD-3246)
+    function hidden(el, keep, land) {
       if (!el.closest(".qoff")) return false;
-      picks = AO.qPicks(""); if (findbox) findbox.value = "";
-      history.replaceState(null, "", `/queue${keep}${location.hash}`);
-      apply();
+      const drop = () => {
+        picks = AO.qPicks(""); if (findbox) findbox.value = "";
+        history.replaceState(restMark(history.state), "", `/queue${keep}${location.hash}`);
+        apply();
+      };
+      if (stubbed() && land) { readRest().then(() => { drop(); land(); }); return true; }
+      drop();
       return false;
     }
     function reveal(el, ring) {
       const g = el.closest(".qgroup"); if (g && g.classList.contains("qgfolded")) toggleGroup(g, true);
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
+      const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
       const card = el.closest(".qcard");
       if (card && card.classList.contains("folded")) qc.toggleFold(card);
       el.scrollIntoView({ block: "center" });
@@ -7237,10 +7804,17 @@
     const lineFor = (root, id) => $$(".qdline[data-ids]", root).find((ln) => AO.qIdsHave(ln.dataset.ids, id)) || null;
     function showLine(ln) {
       const wide = !(ln.dataset.w || "").split(" ").includes(store.get("qwin", "day"));
+      const land = (l) => { const body = $(".qdbody", l); if (body && body.hidden) openLine(l); reveal(l, true); };
+      const key = ln.dataset.key || "";
+      const later = () => {  // a stubbed page's drop: the line again once the rest is read and the picks dropped
+        winOnce = wide ? "month" : "";
+        try { apply(); } finally { winOnce = ""; }
+        const l = key && $(`.qdline[data-key="${CSS.escape(key)}"]`, lists); if (l) land(l);
+      };
       winOnce = wide ? "month" : "";
-      try { if (ln.closest(".qoff")) hidden(ln, ""); else apply(); } finally { winOnce = ""; }
-      const body = $(".qdbody", ln); if (body && body.hidden) openLine(ln);
-      reveal(ln, true);
+      let waits = false;
+      try { if (ln.closest(".qoff")) waits = hidden(ln, "", later); else apply(); } finally { winOnce = ""; }
+      if (!waits) land(ln);
     }
     // the hash's note, outside the lists so no re-read draws it away; gone with the next address
     function hashMiss(note) { const old = $("#qhashmiss", box); if (old) old.remove(); if (note) lists.before(note); }
@@ -7272,14 +7846,26 @@
       hashMiss(null);
       if (!id) return;
       if (id.startsWith("loose:")) {
-        const c = $(`.qgroup .qcard[data-card="${CSS.escape(id)}"]`, lists);
-        if (!c) { history.replaceState(null, "", location.pathname + location.search); return; }
-        hidden(c, ""); reveal(c, true); return;
+        const sel = `.qgroup .qcard[data-card="${CSS.escape(id)}"]`, c = $(sel, lists);
+        if (!c) { history.replaceState(restMark(history.state), "", location.pathname + location.search); return; }
+        if (!hidden(c, "", () => { const x = $(sel, lists); if (x) reveal(x, true); })) reveal(c, true);
+        return;
       }
       const el = onCard(id);
-      if (el) { hidden(el, ""); reveal(el, true); return; }
+      if (el) { if (!hidden(el, "", () => { const x = onCard(id); if (x) reveal(x, true); })) reveal(el, true); return; }
+      // a card, an open member or a mail item a stub names: Up next's rest first, then the address again (TD-3246); a
+      // failed read drops it, the line saying why
+      if (stubbed() && stubNames(id, true)) {
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        return;
+      }
       const ln = lineFor(lists, id);
       if (ln) { showLine(ln); return; }
+      // an entry a line stub names: the rest first, then the completed line's road (TD-3331)
+      if (stubbed() && lineStubNames(id)) {
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        return;
+      }
       findHash(id);
     }
     box.addEventListener("click", (e) => {
@@ -7288,9 +7874,18 @@
       // picks stands for every other `#TD-n` press
       const hl = e.target.closest("a.holdsref[data-repo-href]");
       if (hl && (hl.getAttribute("href") || "").startsWith("#")) {
-        const at = onCard(AO.hashId(hl.getAttribute("href")));
+        const hid = AO.hashId(hl.getAttribute("href")), at = onCard(hid);
+        // a target a stub names as a card or an open member: the rest first, then the card (TD-3246)
+        if (!at && stubbed() && stubNames(hid, false)) {
+          e.preventDefault();
+          readRest().then((ok) => { const a2 = ok && onCard(hid); if (a2 && !a2.closest(".qoff")) reveal(a2, true); else location.href = hl.dataset.repoHref; });
+          return;
+        }
         if (!at || at.closest(".qoff")) { e.preventDefault(); location.href = hl.dataset.repoHref; return; }
       }
+      // *+n more up next*, *+n more waiting*: the page's rest, every group's (TD-3246, TD-3330)
+      // …and *+n more completed* (TD-3331)
+      if (e.target.closest("#qmore, #qwmore, #qdmore")) { restFailed = false; readRest(); return; }
       const f = e.target.closest("#qfilters a.qf[data-k]");
       if (f && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
         e.preventDefault();
@@ -7327,21 +7922,29 @@
     });
     window.addEventListener("hashchange", showHash);
     window.addEventListener("popstate", () => {
+      const was = AO.qQuery(picks);
       picks = AO.qPicks(location.search); if (findbox) findbox.value = picks.find;
       if (picks.filter || picks.team.length) remember(); else store.set("qpicks", "");
+      // a Back or Forward that changes the picks is a pick made in the browser and reads Up next's rest; one that moves
+      // only the fragment (an in-page `#id` link's press among them) reads nothing here: `showHash` reads for a target
+      // the stubs name, and for no other (TD-3246)
+      if (stubbed() && AO.qQuery(picks) !== was) readRest();
       apply();
     });
     let typing = null;
     const typed = () => ({ ...picks, find: String(findbox.value || "").split(/\s+/).filter(Boolean).join(" ") });
     if (findbox) {
       findbox.addEventListener("input", () => {
+        if (stubbed()) readRest();  // a find's first keystroke reads Up next's rest (TD-3246)
         clearTimeout(typing);
         typing = setTimeout(() => { typing = null; setPicks(typed(), false); }, 150);
       });
       findbox.form.addEventListener("submit", (e) => {
         e.preventDefault(); clearTimeout(typing);
         setPicks(typed(), false);
-        if (AO.qRefs(picks.find.replace(/\btd-(?=\d)/gi, "TD-")).some((r) => !held(r))) reread();
+        // on a stubbed Up next Enter waits for the rest before it decides; a failed read drops it (TD-3246)
+        const decide = () => { if (AO.qRefs(picks.find.replace(/\btd-(?=\d)/gi, "TD-")).some((r) => !held(r))) reread(); };
+        if (restRead) restRead.then((ok) => { if (ok) decide(); }); else if (!restFailed) decide();
       });
     }
     // ---- the page holds still (§4.5 screen 12 *The page holds still*, TD-1761) ----
@@ -7457,12 +8060,22 @@
       if (!reading) return;
       offIn(reading);
       const folded = new Set($$(".qgroup.qgfolded", lists).map((g) => g.dataset.group));
-      const diff = AO.qDiff(AO.qModel(lists), AO.qModel(reading), folded, own);
+      const rm = AO.qModel(reading, stubOff);
+      const diff = AO.qDiff(AO.qModel(lists, stubOff), rm, folded, own);
       const errs = AO.rowErrs(lists), byId = new Map();
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!byId.has(c.dataset.card)) byId.set(c.dataset.card, c); });
+      const past = AO.qPast(lists);
       // a re-top's keys first, even on a held card: the card is the reading's from here on
       diff.retop.forEach(([from, to]) => {
         const el = $(`.qgroup .qcard[data-card="${CSS.escape(from)}"]`, lists);
+        // a drawn stub's id, open members and place in its group's order are rewritten at once, its place kept
+        // (TD-3246, TD-3330)
+        const st = !el && past && past.find((x) => x.id === from), r = rm.cards.get(to);
+        if (st && r) {
+          st.id = to; st.ids = r.stub ? [...(r.stub.ids || [])] : [...r.ids];
+          setOrder(st.group, AO.qOrderOf(lists, st.group).map((x) => (x === from ? to : x)));
+          return;
+        }
         if (!el || !byId.has(to)) return;
         applied.delete("card:" + from); AO.qRetop(el, byId.get(to), lists);
         // the hold the person has on it follows its new id
@@ -7471,8 +8084,21 @@
         if (touchOn === from) touchOn = to;
         if (boxOn === from) boxOn = to;
       });
+      // a drawn stub's status and director flag are values, patched from the reading's copy of its card (TD-3246)
+      if (past) {
+        past.forEach((st) => {
+          const r = rm.cards.get(st.id); if (!r) return;
+          if (r.stub) { st.status = r.stub.status || ""; st.director = !!r.stub.director; return; }
+          const n = byId.get(st.id); if (!n) return;
+          st.status = n.dataset.status || ""; st.director = n.dataset.director !== undefined;
+        });
+        setPast(past);
+      }
       $$(".qgroup .qcard[data-card]", lists).forEach((el) => {
         const r = byId.get(el.dataset.card);
+        // a drawn card the reading holds only as a stub: its status and director flag from the stub (TD-3246)
+        const st = !r && rm.cards.get(el.dataset.card);
+        if (st && st.stub) { if (!holds(el)) AO.qStatusPatch(el, st.stub.status, !!st.stub.director); return; }
         if (!r || (r.closest(".qgroup") || { dataset: {} }).dataset.group !== (el.closest(".qgroup") || { dataset: {} }).dataset.group) return;
         // a held card's words and numbers wait (its *gone* does not), with its mark drawn while they do
         if (holds(el)) { if (applied.get("card:" + el.dataset.card) !== r.outerHTML) el.dataset.waits = "1"; return; }
@@ -7582,6 +8208,13 @@
       kept.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
         if (there) { there.replaceWith(k.node); return; }
+        // a kept card the reading holds only as a stub keeps its node at its group's foot, its stub dropped, so it is
+        // counted once and the rest never draws it again (TD-3246, TD-3330)
+        const past = AO.qPast(lists), was = past && past.find((x) => x.id === k.node.dataset.card), into = was && boxIn(lists, was.group);
+        if (into) {
+          into.appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));
+          return;
+        }
         const prev = k.prev && $(`.qgroup .qcard[data-card="${CSS.escape(k.prev)}"]`, lists);
         const q = $(`.qgroup[data-group="${CSS.escape(k.group)}"] .qcards`, lists) || $(".qgroup .qcards", lists);
         const top = tops.get(q);
@@ -7600,6 +8233,7 @@
       AO.reopenMenus(lists, menus);
       apply();
       wire();
+      if (!stubbed()) history.replaceState(restMark(history.state), "");
       drawBar(null);  // before the scroll is set: the bar's own height changes with its Refresh
       // back from a card's page (‹ Queue, TD-1763): that card at the screen place it had, where it is in the same
       // group; else the stored place is kept and the nearest card after it takes it
@@ -7677,6 +8311,8 @@
       const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();
       try {
         const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", win);
+        // a page that draws Up next whole, or has asked for its rest, reads it whole (TD-3246)
+        if (askedRest || !stubbed()) q.set("open", "up_next");
         const res = await fetch(`/queue?${q}`);
         const html = res.ok ? await res.text() : null;
         const fresh = html === null ? null : parse(html);
@@ -7685,6 +8321,11 @@
         if (!fresh || !$("#qcounts", fresh)) { notLive(); return; }
         read = true;
         if (sent < lastMove) return;  // it left before the last rank move: a stale order never replaces the moved one
+        // a reading's shape is its own (TD-3246): a stubbed one on a page drawing Up next whole is dropped, and a whole
+        // one on a stubbed page is the rest
+        const shaped = AO.qStubbed(fresh);
+        if (shaped && !stubbed()) return;
+        if (!shaped && stubbed()) { if (win !== loaded()) drawWindow(fresh); drawFindMiss(fresh); restIn(fresh, html); return; }
         reading = fresh; readingHtml = html; readAt = Date.now();
         const widened = win !== loaded();
         if (widened) drawWindow(fresh);
@@ -7714,11 +8355,18 @@
         after: cs.slice(cs.indexOf(c) + 1, cs.indexOf(c) + 41).map((x) => x.dataset.card) });
     });
     window.addEventListener("pageshow", (e) => {
+      if (!e.persisted && bootRest) return;  // a Back load with `qrest`: read at boot, below (TD-3246)
       const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
       const o = AO.qSess.get(CARD_FROM);
       AO.qSess.set(CARD_FROM, null);
       if (!(e.persisted || (nav && nav.type === "back_forward"))) return;
       anchorOn = o && o.card ? o : null;
+      // a stored ‹ Queue place a stub names: Up next's rest first, then the place (TD-3246)
+      if (anchorOn && stubbed() && stubNames(anchorOn.card, false)) {
+        const at = anchorOn; anchorOn = null;
+        readRest().then((ok) => { if (ok) { anchorOn = at; whole = true; reread(); } });
+        return;
+      }
       whole = true;
       reread();
     });
@@ -7732,8 +8380,142 @@
       return $$(".qgroup .qcard", root).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
         .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
     }
+    // ---- Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
+    // a stand-in: a stub whose card the rest holds as no open card — one quiet line, its id and *done — refresh*, no
+    // control; a pick judges it by its stub's repos and flags, and a find by its id alone
+    function standIn(st) {
+      const n = document.createElement("div");
+      n.className = "qcard qstand g-" + (st.group || "up_next");
+      n.dataset.card = st.id; n.dataset.ids = (st.ids || []).join(" "); n.dataset.status = st.status || "";
+      n.dataset.repos = (st.repos || []).join(" ");
+      if (st.director) n.dataset.director = "";
+      const h = document.createElement("div"); h.className = "qhead"; h.dataset.qid = st.id;
+      const i = document.createElement("span"); i.className = "qid mono"; i.textContent = st.id;
+      const w = document.createElement("span"); w.className = "qsub qstandw"; w.textContent = "done — refresh";
+      h.appendChild(i); h.appendChild(w); n.appendChild(h);
+      return n;
+    }
+    // the rest, read: the latest reading, and each of the drawn copy's stubs drawn at its place in the drawn order —
+    // the reading's card for it wherever the reading holds it, else a stand-in; the line goes, and nothing else that
+    // waits is released
+    function restIn(fresh, html) {
+      reading = fresh; readingHtml = html; readAt = Date.now();
+      if (AO.qLinePast(lists) !== null) drawWindow(fresh);  // the window's lines whole, in place of the stubs (TD-3331)
+      const stubs = pastOf();
+      offIn(reading);
+      const rm = AO.qModel(reading), m = AO.qMatch(AO.qModel(lists, stubOff), rm), nodes = new Map();
+      $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
+      // each cut group's stubs at their places in its own order, Waiting's by `data-waiting` (TD-3330)
+      AO.Q_STUBS.forEach(([g, sel, attr]) => {
+        const sec = $(sel, lists), q = boxIn(lists, g);
+        if (q) {
+          const byStub = new Map(stubs.filter((st) => st.group === g).map((st) => [st.id, st]));
+          const order = AO.qOrderOf(lists, g), drawn = new Map();
+          [...q.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
+          let prev = null;
+          order.forEach((id, i) => {
+            if (drawn.has(id)) { prev = drawn.get(id); return; }
+            const st = byStub.get(id); if (!st) return;
+            const rid = m.retop.get(id) || id, r = rm.cards.get(rid), src = r && r.group !== "completed" ? nodes.get(rid) : null;
+            if (src && rid !== id) order[i] = rid;  // under the reading's id, at its place
+            const n = src ? src.cloneNode(true) : standIn(st);
+            if (prev) prev.after(n); else q.prepend(n);
+            prev = n;
+          });
+          setOrder(g, order);
+        }
+        if (sec) delete sec.dataset[attr];
+      });
+      keepRest = false;
+      history.replaceState(restMark(history.state), "");
+      apply();
+      patch();
+    }
+    // the rest's one read, `part=1&open=up_next`: from the first trigger the page wants Up next whole (`askedRest`), and
+    // every later re-read carries `open=up_next`; true once it is drawn, false where the read failed (the line then
+    // reads *could not read — press again*)
+    function readRest() {
+      if (!stubbed()) return Promise.resolve(true);
+      askedRest = true;
+      if (restRead) return restRead;
+      restFailed = false;
+      restRead = (async () => {
+        let ok = false;
+        try {
+          const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", loaded()); q.set("open", "up_next");
+          const res = await fetch(`/queue?${q}`);
+          const html = res.ok ? await res.text() : null;
+          const fresh = html === null ? null : parse(html);
+          if (fresh && $("#qcounts", fresh) && !AO.qStubbed(fresh)) { ok = true; restRead = null; if (stubbed()) restIn(fresh, html); }
+        } catch (err) { ok = false; }
+        restRead = null;
+        restFailed = !ok && stubbed();
+        if (!ok && !restoreRead) delete document.documentElement.dataset.qpend;
+        moreLine();
+        return ok;
+      })();
+      moreLine();
+      return restRead;
+    }
+    // the message page's j / k walk this order: the drawn cards' items the picks pass, and on a stubbed page each
+    // stub's items the picks pass at its place in its group's order, `data-waiting` or `data-upnext` (under a find,
+    // none; TD-3246, TD-3330)
+    AO.qEntryOrder = () => {
+      const rows = (c) => $$(".mailrow[data-page]", c).filter((r) => !r.hidden).map((r) => r.dataset.msg);
+      const secs = [["waiting", $("#qwaiting", lists)], ["up_next", $("#qupnext", lists)]].filter(([, sec]) => sec), out = [];
+      const stubs = new Map(picks.find ? [] : pastOf().map((st) => [st.id, st]));
+      const inSec = (c) => secs.some(([, sec]) => sec.contains(c));
+      $$(".qgroup .qcard:not(.qoff)", lists).filter((c) => !inSec(c)).forEach((c) => out.push(...rows(c)));
+      secs.forEach(([g, sec]) => {
+        const nodes = new Map(), seen = new Set();
+        $$(".qcard[data-card]", sec).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
+        AO.qOrderOf(lists, g).forEach((id) => {
+          const c = nodes.get(id), st = stubs.get(id);
+          if (c) { seen.add(id); if (!c.classList.contains("qoff")) out.push(...rows(c)); }
+          else if (st && st.group === g && !stubOff(st)) out.push(...(st.msgs || []));
+        });
+        nodes.forEach((c, id) => { if (!seen.has(id) && !c.classList.contains("qoff")) out.push(...rows(c)); });
+      });
+      return out;
+    };
+    const navType = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).type || "";
+    // a Back or Forward load of an entry that drew Up next whole reads the rest at once, under the head's hide
+    const bootRest = stubbed() && navType === "back_forward" && !!(history.state || {}).qrest;
+    // the head restored remembered picks over a page sent with none: one read bounded by them, drawn whole under the
+    // hide as a load is; dropped where the picks changed or the page asked for the rest first; past the head's lapse,
+    // or failed, it is a pick made in the browser
+    const sentPicks = ($("#qcounts", lists) || { dataset: {} }).dataset.sent, madeWith = AO.qQuery({ ...picks, find: "" });
+    if (!bootRest && stubbed() && sentPicks !== undefined && sentPicks !== madeWith) {
+      restoreRead = (async () => {
+        let fresh = null, html = null;
+        try {
+          const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", loaded());
+          const res = await fetch(`/queue?${q}`);
+          html = res.ok ? await res.text() : null;
+          fresh = html === null ? null : parse(html);
+        } catch (err) { fresh = null; }
+        restoreRead = null;
+        if (askedRest || AO.qQuery({ ...picks, find: "" }) !== madeWith) return;
+        if (!fresh || !$("#qcounts", fresh) || !document.documentElement.dataset.qpend) { readRest(); return; }
+        reading = fresh; readingHtml = html; readAt = Date.now();
+        drawWhole();
+      })();
+    }
+    window.addEventListener("pagehide", () => {  // the entry left keeps its `qrest` and its scroll offset
+      try { history.replaceState({ ...restMark(history.state), qy: window.scrollY }, ""); } catch (err) { /* nothing kept */ }
+    });
     // the page as served is the first reading (TD-1761)
     readingHtml = lists.innerHTML; reading = $("#qcounts", lists) ? parse(readingHtml) : null;
+    if (bootRest) {
+      keepRest = true;
+      document.documentElement.dataset.qpend = "1";
+      const st = history.state || {}, o = AO.qSess.get(CARD_FROM);
+      AO.qSess.set(CARD_FROM, null);
+      readRest().then((ok) => {
+        if (!ok) return;  // shown stubbed where the browser put it; its `qrest` stays for a later return
+        if (o && o.card) { anchorOn = o; drawWhole(); anchorOn = null; } else if (typeof st.qy === "number") window.scrollTo(0, st.qy);
+      });
+    } else history.replaceState(restMark(history.state), "");
     apply();
     wire();
     showHash();
@@ -7758,7 +8540,7 @@
       if (ev.event !== "rows") return;
       if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
       rowsRev = ev.rev;
-    });
+    }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     // …and on the mail a card carries (§4.5 screen 12, TD-771): the Inbox's counts moved, so a question
     // was asked or answered — read again, as the Inbox does
     let rev = null;
@@ -8075,7 +8857,7 @@
     // a shell has no role, lane or brief: picking it hides them, and the occupancy rule exempts it (§9)
     function applyShell() {
       const sh = isShell();
-      for (const f of ["#rolefield", "#lanefield", "#newchips"]) { const el = $(f); if (el) el.hidden = sh; }
+      for (const f of ["#rolefield", "#lanefield", "#newsaved"]) { const el = $(f); if (el) el.hidden = sh; }
       applyLogin();
       applyMode();
     }
@@ -8153,16 +8935,6 @@
       tickTeamManager();  // a picked team's manager stays ticked through the role's ticks (TD-296 #8)
       tickGrants((o.dataset.grants || "").split(",").filter(Boolean));
       $("[name=lane]").placeholder = o.dataset.lane || "free-pick or design-first · owner:<word>";
-      // §4.5a *New session* **prompt chips** (TD-170): the role's saved prompts, as text
-      const chips = $("#newchips");
-      if (chips) {
-        let ps = [];
-        try { ps = JSON.parse(o.dataset.prompts || "[]"); } catch (e) { ps = []; }
-        chips.innerHTML = ps.map((p, i) => `<button type="button" class="btn sm chip" data-i="${i}" title="${esc(p.text)}">${esc(p.label)}</button>`).join("");
-        $$(".chip", chips).forEach((b) => b.addEventListener("click", () => {
-          const t = $("[name=prompt]"); if (t) { t.value = ps[Number(b.dataset.i)].text; t.focus(); }
-        }));
-      }
     }
     async function loadRoles() {
       const v = dir.value.trim(); const my = ++rseq;
@@ -8175,7 +8947,6 @@
           const opt = document.createElement("option");
           opt.value = r.name; opt.dataset.lane = r.lane.join(", "); opt.dataset.controllers = r.controllers.join(",");
           opt.dataset.grants = (r.grants || []).join(",");
-          opt.dataset.prompts = JSON.stringify(r.prompts || []);
           opt.textContent = `${r.name} · unattended`;
           opt.title = `${r.source}` + (r.grants.length ? ` · grants ${r.grants.join(", ")}` : "");
           role.appendChild(opt);
@@ -8189,6 +8960,28 @@
       } catch (e) { /* the built-ins rendered with the page still stand */ }
     }
     role.addEventListener("change", applyRole);
+    // §4.5a *New session* **Saved ▾** (§4.5 *Saved prompts*, TD-3248): the folder read at each opening — *no saved
+    // prompts* should it have emptied — each row its title, one that does not read drawn with why and disabled; a
+    // pick puts the body in the Opening prompt as the composer takes one (`AO.insertSaved`), and nothing is sent
+    const saved = $("#newsaved"), savedMenu = $("#newsavedmenu");
+    let savedRows = [];
+    if (saved) saved.addEventListener("toggle", async () => {
+      if (!saved.open) return;
+      savedMenu.innerHTML = `<span class="note">reading…</span>`;
+      try {
+        const o = await (await fetch("/api/saved_prompts")).json();
+        savedRows = o.rows || [];
+      } catch (e) { savedRows = []; }
+      savedMenu.innerHTML = savedRows.length ? savedRows.map((r, i) => r.error
+        ? `<button type="button" role="menuitem" disabled>${esc(r.file)} — ${esc(r.error)}</button>`
+        : `<button type="button" role="menuitem" data-i="${i}" title="${esc(r.opening)}">${esc(r.title)}</button>`).join("")
+        : `<span class="note">no saved prompts</span>`;
+    });
+    if (savedMenu) savedMenu.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-i]"); if (!b) return;
+      const r = savedRows[Number(b.dataset.i)]; saved.open = false;
+      if (r) AO.insertSaved($("[name=prompt]"), r.body);
+    });
     // **Role** decides the mode (§4.5a New session **the form**, TD-284 slice 5): *Interactive* is the
     // person's own; a role runs unattended unless the person says *run it under me instead*; a role in
     // *another directory…* runs under you only, and a shell has neither. The posted `unattended` is
@@ -9257,6 +10050,60 @@
     if (!list.length) return "";
     const age = AO.fmtShortAge(list[0].at);
     return age ? `${list.length} · last ${age} ago` : String(list.length);
+  };
+  // The card's two tabs (§4.5 *The Prompts card*, *Two tabs*; TD-3247, built by TD-3249): the one shown — the one this
+  // browser chose last where it is drawn, else Sent where it is drawn, else Saved; null where neither is (no card).
+  AO.promptTab = function (chosen, sentOn, savedOn) {
+    if (chosen === "saved" && savedOn) return "saved";
+    if (chosen === "sent" && sentOn) return "sent";
+    return sentOn ? "sent" : savedOn ? "saved" : null;
+  };
+  // The filter (§4.5 *The Prompts card*, *The filter*): a field over a tab of more than eight rows; the rows whose
+  // text holds what is typed stay, case ignored, in their order. True per row kept. Pure, for a test.
+  AO.PROMPT_FILTER_PAST = 8;
+  AO.filterKeep = function (texts, q) {
+    const w = String(q || "").toLowerCase();
+    return texts.map((t) => !w || String(t || "").toLowerCase().includes(w));
+  };
+  // …what each row's text is: a Sent row's prompt; a Saved row's title and body, or a row that does not read its
+  // file name and why
+  AO.sentFilterTexts = (prompts) => (prompts || []).map((p) => String(p.text || ""));
+  AO.savedFilterTexts = (rows) => (rows || []).map((r) => (r.error ? `${r.file}\n${r.error}` : `${r.title}\n${r.body}`));
+  // A Saved row (§4.5 *Saved prompts*, *A row*): the title, *pinned* where it is, under it in grey the body's first
+  // line that is not blank, cut with *…* by the column; its hover the body's opening, or `why` while the composer's box
+  // is disabled (then a press does nothing); ✎ at its right where the editor has a file form. A row that does not
+  // read is its file name and why, no press, its ✎ kept. `picked` is the row last picked (its file). Past 200 files
+  // the foot of the list says how many more were not read. Pure, for a test.
+  AO.savedHtml = function (rows, more, picked, why) {
+    const edit = (r) => (r.file_link && r.file_link.url
+      ? `<a class="editor sedit" href="${esc(r.file_link.url)}" data-label="${esc(r.file_link.label || "")}"${r.file_link.folder ? ` data-folder="${esc(r.file_link.folder)}" data-wait="${esc(r.file_link.wait ?? "")}"` : ""} title="edit ${esc(r.file)} in ${esc(r.file_link.label || "your editor")}" aria-label="edit ${esc(r.file)}">✎</a>`
+      : "");
+    const list = (rows || []).map((r, i) => {
+      if (r.error) {
+        return `<div class="prow srow bad" data-i="${i}"><div class="prbtn sbad"><span class="prline"><span class="prtext mono">${esc(r.file)}</span></span>`
+          + `<span class="prreply">${esc(r.error)}</span></div>${edit(r)}</div>`;
+      }
+      const mark = picked && picked === r.file ? " picked" : "";
+      return `<div class="prow srow${mark}" data-i="${i}"><button class="prbtn" type="button" data-i="${i}" title="${esc(why || r.opening || "")}"${why ? ' aria-disabled="true"' : ""}>`
+        + `<span class="prline"><span class="prtext">${esc(r.title)}</span>${r.pinned ? `<span class="meta spinned">pinned</span>` : ""}</span>`
+        + `<span class="prreply">${esc(r.first || "")}</span></button>${edit(r)}</div>`;
+    }).join("");
+    const tail = more ? `<div class="meta smore">and ${more} more in the folder, not read</div>` : "";
+    return list ? list + tail : `<div class="note snone">no saved prompts</div>${tail}`;
+  };
+  // …the tab's foot (§4.5 *The page edits no prompt*): **+ New** and **Open folder** where the editor has a file form,
+  // else the folder's path. Pure, for a test.
+  AO.savedFoot = function (o) {
+    if (!o || !o.file_form) return o && o.folder ? `<span class="meta mono sfolder" title="your saved prompts' folder">${esc(o.folder)}</span>` : "";
+    const fl = o.folder_link && o.folder_link.url
+      ? `<a class="btn sm editor" href="${esc(o.folder_link.url)}" data-label="${esc(o.folder_link.label || "")}" id="savedfolder" title="open ${esc(o.folder)} in ${esc(o.folder_link.label || "your editor")}">Open folder</a>` : "";
+    return `<button type="button" class="btn sm" id="savednew" title="make untitled.md in ${esc(o.folder)} and open it in your editor">+ New</button>${fl}`;
+  };
+  // A pinned chip as the template's `pin_chip` draws it (TD-3248): drawn again from the Saved tab's read (TD-3249)
+  AO.pinChipHtml = function (p, cls, idx, hide) {
+    const t = String(p.title || ""), label = t.length <= 24 ? t : t.slice(0, 23) + "…";
+    return `<button type="button"${hide ? " hidden" : ""}${idx !== undefined && idx !== null ? ` data-i="${idx}"` : ""} class="${esc(cls)} pinchip"`
+      + ` data-text="${esc(p.body || "")}" data-file="${esc(p.file || "")}" title="${esc(t)}&#10;${esc(p.opening || "")}">${esc(label)}</button>`;
   };
   // ---- the phone's one screen (design §4.5 *Phone layout*, §4.5a *the strip*, *the sheet*, *the switcher*; TD-1299) ----
   // The narrow query kept with its latch, the visual viewport the screen is pinned to, the strip, and the sheets
@@ -10435,16 +11282,60 @@
       fail: (e) => banner(`Send failed: ${e.message}`),
       redraw: () => { if (cbar) cbar.redraw(); },
     });
-    // design §4.5a *Focus composer* **prompt chips** (§4.8 *A role has saved prompts*, TD-170): a
-    // press is **Send** with the chip's text — the same `send`, its confirmation and its refusals —
-    // and Shift+press fills the composer for editing instead. The text is the definition's, carried
-    // on the chip, never a session's words. Each press carries its own key, and the chip is disabled
-    // until its send answers; the composer's box is not touched (TD-806).
-    $$("#promptchips .chip").forEach((b) => AO.wireChip(b, {
-      compose, post: (body) => act(id, "send", body), sent: () => { if (phone.narrow()) closeComposer(); else term.focus(); },
+    // design §4.5a *Focus composer* **pinned prompts** (§4.5 *Saved prompts*, TD-3248): a press is **Send** with
+    // the body the chip was drawn with — the same `send`, its confirmation and its refusals — and Shift+press, or a
+    // long press on a touch screen, puts it in the composer instead (`AO.insertSaved`). The text is the person's own
+    // file, carried on the chip. Each press carries its own key, and the chip is disabled until its send answers;
+    // the composer's box is not touched (TD-806). The bar's **+n ▾** items are chips too, the menu shut by a press.
+    const unfoldComposer = () => {
+      if (phone.narrow()) { if (!composerEl.classList.contains("nopen")) openSheetComposer(); }
+      else if (cbar && cbar.folded()) cbar.open();
+    };
+    const insertSaved = (body) => AO.insertSaved(compose, body, unfoldComposer);
+    const wirePins = (root) => $$(".pinchip", root).forEach((b) => AO.wireChip(b, {
+      compose, post: (body) => act(id, "send", body), insert: insertSaved,
+      sent: () => { if (phone.narrow()) closeComposer(); else term.focus(); },
       closed: () => banner($("#composehint").textContent || "nothing can be sent now"),
       fail: (err) => banner(`Send failed: ${err.message}`),
     }));
+    wirePins(document);
+    const pinMore = $("#pinmore");
+    if (pinMore) pinMore.addEventListener("click", (e) => { if (e.target.closest(".pinchip")) pinMore.open = false; });
+    // the bar draws what fits of its four (§4.5a **the bar**, TD-3248): a chip wrapped off its one row is in +n ▾,
+    // whose menu holds every pinned prompt, those drawn on the bar hidden
+    // A bar too narrow for its text and one whole chip draws none (`nofit`): they are on the open composer. Read on
+    // the bar's own resize, whose width its content never moves, and on each redraw that may show them
+    const pinRow = $("#pinrow"), pinBar = $("#pinbar");
+    let fitPins = () => {};
+    if (pinRow && pinMore && pinBar) {
+      fitPins = () => {
+        pinBar.classList.remove("nofit");
+        const chips = $$(".pinchip", pinRow);
+        if (!pinBar.offsetParent || !chips.length) return;
+        if (chips[0].offsetWidth > pinRow.clientWidth + 1) { pinBar.classList.add("nofit"); return; }
+        const top = chips[0].offsetTop;
+        const shown = new Set(chips.filter((c) => c.offsetTop === top).map((c) => c.dataset.i));
+        let n = 0;
+        $$(".menu .pinchip", pinMore).forEach((m) => { m.hidden = shown.has(m.dataset.i); if (!m.hidden) n++; });
+        pinMore.hidden = !n; $("summary", pinMore).textContent = `+${n} ▾`;
+      };
+      new ResizeObserver(() => fitPins()).observe($("#composerbar"));
+      fitPins();
+    }
+    // the pinned chips drawn again from the Saved tab's read (§4.5a *Focus composer* **pinned prompts**: *the Saved
+    // tab's opening draws them again from its read*; TD-3249), on the open composer and on the bar, then wired and fit
+    const drawPins = (rows) => {
+      const pins = (rows || []).filter((r) => r.pinned && !r.error);
+      const chipsEl = $("#promptchips");
+      if (chipsEl) { chipsEl.innerHTML = pins.map((p) => AO.pinChipHtml(p, "btn sm chip")).join(""); chipsEl.classList.toggle("nopins", !pins.length); wirePins(chipsEl); }
+      if (pinRow && pinMore && pinBar) {
+        pinRow.innerHTML = pins.slice(0, 4).map((p, i) => AO.pinChipHtml(p, "btn sm chip", i)).join("");
+        $(".menu", pinMore).innerHTML = pins.map((p, i) => AO.pinChipHtml(p, "", i, i < 4)).join("");
+        pinMore.hidden = pins.length <= 4; $("summary", pinMore).textContent = `+${Math.max(0, pins.length - 4)} ▾`;
+        pinBar.classList.toggle("nopins", !pins.length); wirePins(pinBar);
+      }
+      fitPins();
+    };
     // design §4.5a *Focus composer* **Attach** / drop / paste (§4.4 *Attachment drop*, TD-002): each
     // file goes to the host agent through `/api/sessions/<id>/attach`, and the path it answers is
     // inserted at the composer's caret — Claude Code reads a path in a prompt — and nothing is sent
@@ -10461,17 +11352,98 @@
     });
 
     function banner(text) { const b = $("#fbanner"); b.textContent = text; b.classList.remove("hidden"); setTimeout(() => b.classList.add("hidden"), 7000); }
-    // the **Prompts** card (§4.5 *The Prompts card*, TD-977): drawn from the delta while the record holds
-    // a prompt; a press scrolls this window's terminal back to it, and a miss offers the Transcript
-    let promptsV = [], promptsGone = false;
+    // the **Prompts** card (§4.5 *The Prompts card*, TD-977; two tabs, TD-3249): **Sent** drawn from the delta while the
+    // record holds a prompt, a press scrolling this window's terminal back to it, a miss offering the Transcript;
+    // **Saved** drawn wherever the composer is, read from `/api/saved_prompts` at each opening of the tab — Saved
+    // pressed, or the card unfolded with Saved chosen — never on a delta, the read drawing the pinned chips again too
+    let promptsV = [], promptsGone = false, sentOn = false, savedOn = false, tabShown = null, savedRead = null, savedPicked = "";
+    let savedSeen = false;  // the Saved list shown at the last look: a read is made as it comes into view
     const promptsMissed = new Set();
+    const pcard = $("#promptscard"), TAB_KEY = "focus.tab.prompts";
+    const savedWhy = () => (compose.disabled ? ($("#composehint").textContent || "nothing can be put in the composer now") : "");
+    // the filter over a tab of more than eight rows: rows hidden, never dropped, so a redraw applies it again
+    function applyFilter(field, list, texts) {
+      if (!field || !list) return;
+      const on = texts.length > AO.PROMPT_FILTER_PAST;
+      if (!on && field.value) field.value = "";
+      field.hidden = !on;
+      const keep = AO.filterKeep(texts, on ? field.value : "");
+      $$(".prow", list).forEach((r, i) => { r.hidden = !keep[i]; });
+    }
+    function drawSent() {
+      $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone || paneGone);
+      applyFilter($("#pfsent"), $("#promptlist"), AO.sentFilterTexts(promptsV));
+    }
+    function drawSaved() {
+      const list = $("#savedlist"); if (!list) return;
+      if (!savedRead) { list.innerHTML = `<span class="note">reading…</span>`; return; }
+      list.innerHTML = AO.savedHtml(savedRead.rows, savedRead.more, savedPicked, savedWhy());
+      $("#savedfoot").innerHTML = AO.savedFoot(savedRead);
+      applyFilter($("#pfsaved"), list, AO.savedFilterTexts(savedRead.rows));
+    }
+    async function readSaved() {
+      try {
+        const r = await fetch("/api/saved_prompts");
+        if (!r.ok) throw new Error(`${r.status}`);
+        savedRead = await r.json();
+      } catch (e) {
+        savedRead = savedRead || { rows: [], more: 0, folder: "", file_form: false };
+        banner(`Saved prompts could not be read: ${e.message}`);
+      }
+      $("#ptsavedn").textContent = String((savedRead.rows || []).length);
+      drawSaved(); drawPins(savedRead.rows);
+    }
+    // which tab is shown, the heading's tabs (a lone tab drawn as the heading alone), and the read when Saved comes into view
+    function drawTabs() {
+      if (!pcard) return;
+      tabShown = AO.promptTab(store.get(TAB_KEY, "sent"), sentOn, savedOn);
+      pcard.classList.toggle("hidden", !tabShown);
+      const lone = sentOn !== savedOn;
+      for (const [t, on] of [["sent", sentOn], ["saved", savedOn]]) {
+        const b = $(`#ptab${t}`);
+        b.hidden = !on; b.classList.toggle("on", tabShown === t); b.classList.toggle("lone", lone);
+        b.setAttribute("aria-selected", tabShown === t ? "true" : "false"); b.tabIndex = lone ? -1 : 0;
+        $(`#pp${t}`).hidden = tabShown !== t;
+      }
+      $("#promptscount").textContent = sentOn ? AO.promptsSummary(promptsV) : "";  // the Sent tab's, empty with none
+      const seen = !!(pcard.open && tabShown === "saved");
+      if (seen && !savedSeen) readSaved();
+      savedSeen = seen;
+    }
     function renderPrompts(v) {
-      const pc = $("#promptscard"); if (!pc) return;
+      if (!pcard) return;
       promptsV = Array.isArray(v.prompts) ? v.prompts : [];
-      pc.classList.toggle("hidden", !promptsV.length);
-      $("#promptscount").textContent = AO.promptsSummary(promptsV);
+      sentOn = !!promptsV.length;
+      // the Saved tab goes with the composer (§4.5 *The Prompts card*): a Take over draws it with no reload
+      savedOn = !v.unattended && !["exited", "closed", "scheduled"].includes(v.state);
+      $("#ptsentn").textContent = String(promptsV.length);
       promptsGone = paneGone || AO.paneIsGone(v);
-      $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone);
+      drawSent();
+      if (savedRead) drawSaved();  // the disabled box's reason on the rows' hover; no read
+      drawTabs();
+    }
+    if (pcard) {
+      pcard.addEventListener("toggle", drawTabs);
+      $("#ptabs").addEventListener("click", (e) => {
+        const b = e.target.closest("button.ptab"); if (!b || b.classList.contains("lone")) return;
+        store.set(TAB_KEY, b.dataset.tab);
+        if (!pcard.open) pcard.open = true;  // its toggle draws the tabs
+        drawTabs();
+      });
+      // the filter: typing narrows, Enter presses the first row left that can be pressed, Esc empties it
+      for (const [field, list, texts, draw] of [["#pfsent", "#promptlist", () => AO.sentFilterTexts(promptsV), drawSent],
+        ["#pfsaved", "#savedlist", () => AO.savedFilterTexts(savedRead ? savedRead.rows : []), drawSaved]]) {
+        const f = $(field);
+        f.addEventListener("input", () => applyFilter(f, $(list), texts()));
+        f.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); f.value = ""; draw(); }
+          else if (e.key === "Enter") {
+            e.preventDefault();
+            const b = $$(".prow", $(list)).filter((r) => !r.hidden).map((r) => $("button.prbtn", r)).find((x) => x && !x.disabled && x.getAttribute("aria-disabled") !== "true");
+            if (b) b.click();
+          }
+        });
+      }
     }
     const plist = $("#promptlist");
     if (plist) plist.addEventListener("click", async (e) => {
@@ -10481,14 +11453,44 @@
       const landed = ops ? await jumper.press(ops) : false;
       if (landed === null) return;
       if (landed) promptsMissed.delete(String(p.at || "")); else promptsMissed.add(String(p.at || ""));
-      $("#promptlist").innerHTML = AO.promptsHtml(promptsV, id, promptsMissed, promptsGone || paneGone);
+      drawSent();
+    });
+    // a Saved row's press puts the body in the composer, unsent, its first placeholder selected (`AO.insertSaved`),
+    // and marks it the last picked until the page reloads; nothing while the composer's box is disabled
+    const slist = $("#savedlist");
+    if (slist) slist.addEventListener("click", (e) => {
+      const b = e.target.closest("button.prbtn"); if (!b || !savedRead) return;
+      const r = savedRead.rows[+b.dataset.i]; if (!r || r.error) return;
+      if (!AO.insertSaved(compose, r.body, unfoldComposer)) return;
+      savedPicked = r.file;
+      $$(".srow", slist).forEach((x) => x.classList.toggle("picked", x.dataset.i === b.dataset.i));
+    });
+    // **+ New** (§4.5 *The page edits no prompt*): the UI writes untitled.md, then its link is followed; where the press's
+    // activation has lapsed by the answer the browser would not follow it, so a toast holds **Open**, the same link
+    const sfoot = $("#savedfoot");
+    if (sfoot) sfoot.addEventListener("click", async (e) => {
+      const b = e.target.closest("#savednew"); if (!b || b.disabled) return;
+      b.disabled = true;
+      // timed as a press (§4.5 *Responsiveness*, TD-3191); a write the route answers with an error is refused
+      await AO.timePress("saved_new", async (clock) => {
+        let o;
+        try { o = await (await clock.fetch("/api/saved_prompts/new", { method: "POST" })).json(); } catch (err) { o = { error: err.message }; }
+        b.disabled = false;
+        if (o.error) { clock.refused = true; AO.toast(`+ New failed: ${o.error}`, false); return; }
+        const fl = o.file_link;
+        if (fl && fl.url && AO.mayFollow()) AO.openEditor(fl.url, fl.label);
+        else AO.madeToast(o.file, fl);
+        readSaved();
+      }).catch(() => { b.disabled = false; });
     });
     function render(v) {
       document.title = AO.focusTitle(v);
       iconLook(v);
-      // the chips go with the composer on a session nothing can be sent to (§4.5a, TD-170)
-      const pc = $("#promptchips");
-      if (pc) pc.classList.toggle("hidden", ["exited", "closed", "limited", "unreachable"].includes(v.state));
+      // the pinned prompts go with the composer, and on a session nothing can be sent to (§4.5a, TD-3248): a Take
+      // over draws them; a pending permission or question disables them, set below with the box
+      const pinOff = !!v.unattended || ["exited", "closed", "limited", "unreachable"].includes(v.state);
+      for (const pc of [$("#promptchips"), $("#pinbar")]) if (pc) pc.classList.toggle("hidden", pinOff);
+      if (!pinOff) fitPins();
       const readyNow = !!((v.ready || []).length && (v.ready || []).every(([, ok]) => ok));
       const cls = v.state_class, scraped = v.scraped ? " scraped" : "";
       // the pill's hover (§4.5a **state pill hover**, TD-490): the card's one text, from the view
@@ -10554,6 +11556,13 @@
           : steering ? "steers the turn in flight — this session is working, and Claude Code queues what you type"
           : "starts a new turn");
       }
+      // a pending permission or question disables the pinned prompts (§4.5a **pinned prompts**, TD-3248); only the
+      // ones this disabled are enabled again, so a chip's own hold on its send stands
+      const pend = v.state === "needs-you" && !!p;
+      $$(".pinchip").forEach((b) => {
+        if (pend) { if (!b.disabled) { b.disabled = true; b.dataset.pendoff = "1"; } }
+        else if (b.dataset.pendoff) { b.disabled = false; delete b.dataset.pendoff; }
+      });
       const kept = AO.denyWhys($("#fstate"));
       $("#fstate").innerHTML = head;
       AO.restoreDenyWhys($("#fstate"), kept);
@@ -10692,15 +11701,12 @@
           + (v.restartable
             ? ` <button class="btn sm" data-act="restart" data-id="${id}"${v.restart_marked ? "" : ` data-confirm="Restart ${esc(v.name || id)}? It is closed if still there and started again from its launch record, in its team."`}>Restart</button>`
             : "");
-        // §4.5a *The help text* (TD-167): each button's title from the page's own fixed text (`#help-exited`), never
-        // composed here — Forget's with *forgotten by itself …* on a line of its own on a closed record (§4.5a, TD-964)
-        const hp = $("#help-exited");
-        if (hp) {
-          const titles = { resume: hp.dataset.titleResume, "resume-form": hp.dataset.titleResumeForm, restart: hp.dataset.titleRestart };
-          Object.entries(titles).forEach(([act, tt]) => $$(`[data-act="${act}"]`, ex).forEach((b) => { b.title = tt || ""; }));
-          $$('[data-help-key="new-here"]', ex).forEach((b) => { b.title = hp.dataset.titleNewHere || ""; });
-          $$('[data-act="remove"]', ex).forEach((b) => { b.title = (hp.dataset.titleForget || "") + (v.closed_keep ? `\n${v.closed_keep}` : ""); });
-        }
+        // §4.5a *The help text* (TD-167): each button's title its help sentence, by key from `helps.js` (§4.5 *Page
+        // loads*: *Each fixed text once a page*, TD-3298), never composed here — Forget's with *forgotten by itself …*
+        // on a line of its own on a closed record (§4.5a, TD-964)
+        ["resume", "resume-form", "restart"].forEach((key) => $$(`[data-act="${key}"]`, ex).forEach((b) => { b.title = AO.help(key); }));
+        $$('[data-help-key="new-here"]', ex).forEach((b) => { b.title = AO.help("new-here"); });
+        $$('[data-act="remove"]', ex).forEach((b) => { b.title = AO.help("forget") + (v.closed_keep ? `\n${v.closed_keep}` : ""); });
         // the i panel's paragraph on how long the record stays, the view's own words (§4.4 *What the card says*, TD-3026)
         const kl = $("#fkeepline"); if (kl && v.keep_line) kl.textContent = v.keep_line;
         // a team's member: the i panel's Resume-vs-Restart paragraph (design §4.9a *One member back, today*)
@@ -11346,6 +12352,9 @@
       const row = chip && chip.parentElement;
       if (row && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, chip.offsetLeft - row.clientWidth / 2 + chip.offsetWidth / 2);
     };
+    // once a page: a page drawn again in place (`AO.drawAgain`) marks its own sections, not the ones it replaced
+    if (AO.sectionMark) { window.removeEventListener("scroll", AO.sectionMark); window.removeEventListener?.("resize", AO.sectionMark); }
+    AO.sectionMark = mark;
     window.addEventListener("scroll", mark, { passive: true });
     window.addEventListener?.("resize", mark);
     mark();
@@ -11365,7 +12374,8 @@
           const r = await fetch(location.pathname);
           if (!r.ok || mine !== reads) return;
           const got = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#teamhead");
-          if (got && mine === reads && got.innerHTML !== teamHead.innerHTML) teamHead.innerHTML = got.innerHTML;
+          // compared as drawn (`AO.asDrawn`): a Start or Wind down hovered once carries the `title` helps.js set
+          if (got && mine === reads && got.outerHTML !== AO.asDrawn(teamHead)) teamHead.innerHTML = got.innerHTML;
         } catch (e) {}  // the next read, or a reload, says it
       };
       AO.teamHeadMoved = () => [0, 3000, 10000, 30000].forEach((ms) => setTimeout(reread, ms));
@@ -11377,10 +12387,15 @@
       return r.json();
     });
     // the refusal, or the *applies on the next tick*, in place on the card (§4.5a: refusals are the RPC's words in place)
+    // said on the card as the page stands: one another save's swap drew again is said in the region drawn
     const say = (form, text, bad) => {
-      const el = $(".setsaid", form); if (!el) return AO.toast(text, !bad);
+      const el = $(".setsaid", AO.liveOf(form) || form); if (!el) return AO.toast(text, !bad);
       el.textContent = text; el.classList.toggle("warn", !!bad);
     };
+    // a team row the home refused, and not edited since, keeps its words on its card however often the card is drawn
+    // again (another row's save drawn in place among them: §4.5 *Responsiveness*, rule 3)
+    const refusedSay = (f) => { const m = f && AO.teamSaid.get(f.dataset.team); if (m) say(f, m, true); return !!m; };
+    $$("form[data-autosave]", page).forEach(refusedSay);
     // **Brief me** (§4.5a Director card, §4.9b *Brief me*, TD-1938): starts the person's own session and opens its Focus
     $$(".setdirbrief", page).forEach((btn) => btn.addEventListener("click", () => AO.timePress("director_brief", async (clock) => {
       btn.disabled = true;
@@ -11507,6 +12522,12 @@
     // what was saved the drawn values. A form's `reset()` is exactly *what was drawn*: the defaults.
     const state = (f) => JSON.stringify([...f.elements].filter((el) => el.name).map((el) => (el.type === "checkbox" || el.type === "radio" ? el.checked : el.value)));
     const settle = (f) => {
+      // **open in**'s template fields and **file link**'s wait, disabled with the switch off (§4.5a *Settings page:
+      // You*, TD-536): drawn from the fields as they stand, so a value a page drawn again in place keeps (it fires
+      // `input`, never `change`) shows them too
+      if (f.elements.open_in && $("#settemplate")) $("#settemplate").classList.toggle("hidden", f.elements.open_in.value !== "template");
+      if (f.elements.open_in && $("#setfilelink")) $("#setfilelink").classList.toggle("hidden", f.elements.open_in.value === "none");
+      if (f.elements.folder_first && f.elements.wait) f.elements.wait.disabled = !f.elements.folder_first.checked;
       const dirty = state(f) !== f.dataset.drawn, save = $(".setsave", f), cancel = $(".setcancel", f);
       // a card holding a change gets the amber edge and *n changes not saved* (§4.5 screen 16 *Settings*)
       f.classList.toggle("setunsaved", dirty);
@@ -11523,7 +12544,7 @@
       if (save) save.disabled = !dirty && !$(".setstale", f);
       if (cancel) cancel.hidden = !dirty;
       // **Send a test** sends the saved values, so not while the card holds others (§4.5a **You**: **Telegram**)
-      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : test.dataset.title || test.title; AO.offWhy($(".settgoff", f), dirty ? test.title : ""); }
+      const test = $(".settgtest", f); if (test) { test.disabled = dirty; test.title = dirty ? "save first: a test sends the saved values" : AO.help("telegram-test"); AO.offWhy($(".settgoff", f), dirty ? test.title : ""); }
       // **Make key** waits while the Push card holds changes not yet saved (§4.5a **You**: **Push**)
       const make = $(".setpushmake", f); if (make) { make.disabled = dirty || !(f.elements.push_secrets && f.elements.push_secrets.defaultValue); make.title = dirty ? "save first" : ""; AO.offWhy($(".setpushoff", f), make.title); }
       // **work** (§4.5a, §4.9b *The director works for the person*, TD-1934): *watch every* shows while the toggle is
@@ -11535,8 +12556,11 @@
       const dirMerge = f.elements.director_merge, dirPaths = $(".setdirpaths", f); if (dirMerge && dirPaths) dirPaths.hidden = !dirMerge.checked || !(dirWork && dirWork.checked);
       const dirReview = f.elements.director_review, dirDigest = $(".setdirdigest", f); if (dirReview && dirDigest) dirDigest.hidden = dirReview.value !== "digest";
     };
-    const drawn = (f) => {
+    // `only`, where given, the fields a save wrote: the rest keep their drawn values, so a page drawn again in place
+    // keeps what is typed in them (a team row the home refused, `AO.drawAgain`)
+    const drawn = (f, only) => {
       for (const el of f.elements) {
+        if (only && !only.includes(el)) continue;
         if (el.type === "checkbox" || el.type === "radio") el.defaultChecked = el.checked;
         else if (el.tagName === "SELECT") for (const o of el.options) o.defaultSelected = o.selected;
         else if ("defaultValue" in el) el.defaultValue = el.value;
@@ -11572,24 +12596,28 @@
           [f.elements.balance_prs, f.elements.balance_oldest, f.elements.balance_review].forEach((x) => { x.disabled = !on; });
         });
         $$(".setdayswords", f).forEach((w) => { const d = (f.elements.board_days.value || "").trim() || "7"; w.textContent = d === "7" ? "due this week" : `due within ${d} days`; });
-        if (f.elements.open_in && $("#settemplate")) $("#settemplate").classList.toggle("hidden", f.elements.open_in.value !== "template");
-        if (f.elements.open_in && $("#setfilelink")) $("#setfilelink").classList.toggle("hidden", f.elements.open_in.value === "none");
-        if (f.elements.folder_first) f.elements.wait.disabled = !f.elements.folder_first.checked;
         if (f.id === "setweights") wrows.innerHTML = wrows.dataset.drawn;
         settle(f);
       });
     });
     page.addEventListener("submit", async (e) => {
-      const f = e.target.closest("form.setcard"); if (!f || !forms[f.dataset.section]) return;
+      let f = e.target.closest("form.setcard"); if (!f || !forms[f.dataset.section]) return;
       e.preventDefault();
+      const since = performance.now();
       const [section, body] = forms[f.dataset.section](f);
+      // a team row's value the home refused is left out of the next save until it is edited, so it does not ride
+      // along on another row's and have that refused too (§4.5 *Responsiveness*, rule 3)
+      const auto = section === "teams" && f.hasAttribute("data-autosave"), held = auto ? AO.teamRefused.get(f.dataset.team) || {} : {};
+      Object.keys(held).forEach((k) => { if (k in body && JSON.stringify(body[k]) === held[k]) delete body[k]; else if (!(k in body)) delete held[k]; });
+      const trigger = auto ? f.dataset.trigger || (f.contains(document.activeElement) && document.activeElement.name) || "" : "";
+      if (auto) delete f.dataset.trigger;
       try {
         const got = await post(section, body);
-        // the weights the home now reads, drawn again: a row put back at its default, the defaults marked
-        // — unless another card holds edits not yet saved, which a reload would throw away
-        if (section === "spend" && !$$("form.setcard", page).some((o) => o !== f && o.dataset.drawn !== state(o))) { location.reload(); return; }
-        drawn(f);
-        say(f, page.dataset.setAt ? `saved at ${page.dataset.setAt} · applies on the next tick` : "saved · applies on the next tick");
+        f = AO.liveOf(f) || f;  // another save's swap drew the card again while this one was out
+        Object.keys(body).forEach((k) => { delete held[k]; });
+        drawn(f, section === "teams" ? wrote(f, body) : null);
+        const text = page.dataset.setAt ? `saved at ${page.dataset.setAt} · applies on the next tick` : "saved · applies on the next tick";
+        say(f, text);
         // **flow** writes and nothing more (§4.5a, TD-356): the toast says whether Apply is needed
         const ap = (got && got.pick) || null;
         if (ap) AO.flowSet(body.team, ap);
@@ -11602,19 +12630,41 @@
           if (f.elements.on_work && body.on_work) f.elements.on_work.dataset.was = body.on_work;
           if ("balance" in body) $(".setbalance", f).dataset.was = JSON.stringify(body.balance);
           if ("schedule" in body) $(".setschedule", f).dataset.was = JSON.stringify(body.schedule);
-          setTimeout(() => { if ("until" in body || !f.contains(document.activeElement) || document.activeElement.type === "checkbox") location.reload(); }, 600);
-        } else if (section === "teams") setTimeout(() => location.reload(), ap ? 4000 : 600);
+        }
+        // what the home now reads, drawn in place (§4.5 *Responsiveness*, rule 3, TD-3196): the weights with a row put
+        // back at its default and the defaults marked; a team's card with its stop time in this host's clock and its
+        // flow's state. Another card's edits, the scroll and the focus are kept, and the toasts stand
+        // what it wrote is the weights card whole, or a team card's rows the body names; every other field keeps
+        // what was typed in it, and so does one typed in since the save went out
+        if (section === "spend") redrawn(f, text, f, since);
+        else if (section === "teams") redrawn(f, text, wrote(f, body), since);
       } catch (err) {
-        // a refused row must not ride along on the next save: redraw what is saved, with the refusal in place
-        if (f.hasAttribute("data-autosave")) { try { sessionStorage.setItem("ao.teamsaid", err.message); location.reload(); return; } catch (e) {} }
+        // said at the card, which keeps what was typed (§4.5 *Responsiveness*, rule 3)
+        if (auto) {
+          const mine = Object.keys(body).filter((k) => k !== "team" && k === rowKey(trigger));
+          (mine.length ? mine : Object.keys(body).filter((k) => k !== "team")).forEach((k) => { held[k] = JSON.stringify(body[k]); });
+        }
+        if (auto) AO.teamSaid.set(f.dataset.team, err.message);
         say(f, err.message, true);
+      } finally {
+        if (auto) {
+          if (Object.keys(held).length) AO.teamRefused.set(f.dataset.team, held);
+          else { AO.teamRefused.delete(f.dataset.team); AO.teamSaid.delete(f.dataset.team); }
+        }
       }
     });
+    // a team card's field and the key of the body it is sent as (the `teams` form above)
+    const rowKey = (name) => (/^balance_/.test(name) ? "balance" : /^schedule_/.test(name) ? "schedule" : name === "stops" ? "until" : name);
+    const wrote = (f, body) => [...f.elements].filter((el) => el.name && rowKey(el.name) in body && rowKey(el.name) !== "team");
+    // the card drawn again from the page's own read, its words said there; where the read failed, said on the card
+    const redrawn = async (f, text, done, since) => {
+      const at = await AO.drawAgain(f, done, since);
+      const nf = at && f.id ? $(`#${CSS.escape(f.id)}`, at) : null;
+      if (nf) { if (!refusedSay(nf)) say(nf, text); } else if (!at) say(f, `${text} · reload to see it drawn`);
+    };
     // the team page saves each row as it is changed (§4.5a *Team page: When it runs*, TD-2059)
-    $$("form[data-autosave]", page).forEach((f) => {
-      try { const m = sessionStorage.getItem("ao.teamsaid"); if (m) { sessionStorage.removeItem("ao.teamsaid"); say(f, m, true); } } catch (e) {}
-    });
     $$("form[data-autosave]", page).forEach((f) => f.addEventListener("change", (e) => {
+      f.dataset.trigger = e.target.name || "";
       if (e.target.name === "stops") {
         f.elements.until.hidden = e.target.value !== "at";
         if (e.target.value === "at") { if (e.target.dataset.was !== "at") f.elements.until.focus(); return; }
@@ -11624,7 +12674,8 @@
     page.addEventListener("click", async (e) => {
       const clear = e.target.closest("[data-clear='until']"); if (!clear) return;
       const f = clear.closest("form.setcard");
-      try { await post("teams", { team: f.dataset.team, until: null }); location.reload(); } catch (err) { say(f, err.message, true); }
+      const since = performance.now();
+      try { await post("teams", { team: f.dataset.team, until: null }); redrawn(f, "stop time cleared", wrote(f, { until: null }), since); } catch (err) { say(f, err.message, true); }
     });
     // the Repos table's switches (§4.5 screen 16 *Repos is one table*): each saves on its own press, the cell's words
     // under its switch saying what the press changed
@@ -11632,6 +12683,7 @@
       const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, auto: box.checked });
+        box.defaultChecked = box.checked;  // saved: a page drawn again in place, or Cancel, keeps it as pressed
         box.parentElement.querySelector(".setword").textContent = box.checked ? "on" : "off: by hand";
         AO.toast(`${card.dataset.repo}: promote ${box.checked ? "auto" : "by hand"} · applies on the next tick`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
@@ -11641,6 +12693,7 @@
       const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, pull: box.checked });
+        box.defaultChecked = box.checked;  // saved: a page drawn again in place, or Cancel, keeps it as pressed
         box.parentElement.querySelector(".setword").textContent = box.checked ? "on · read on the next pass" : "off: the checkout is left to you";
         AO.toast(`${card.dataset.repo}: pull ${box.checked ? "on" : "off"} · applies on the next pass`, true);
       } catch (err) { box.checked = !box.checked; AO.toast(`not saved: ${err.message}`); }
@@ -11650,6 +12703,7 @@
       const card = box.closest("[data-repo]");
       try {
         await post("repos", { repo: card.dataset.repo, sync: box.checked });
+        box.defaultChecked = box.checked;  // saved: a page drawn again in place, or Cancel, keeps it as pressed
         const read = box.parentElement.querySelector(".setsyncread");  // drawn on every row, hidden when empty
         if (read) { read.textContent = box.checked ? "" : "off"; read.hidden = box.checked; }
         AO.toast(`${card.dataset.repo}: sync ${box.checked ? "on" : "off"} · applies on the next pass`, true);
@@ -11668,7 +12722,6 @@
     }));
     // **Send a test** (§4.5a **You**: **Telegram**, §4.10): `notify_test` at the home, its result in words beside the button
     $$(".settgtest", page).forEach((b) => {
-      b.dataset.title = b.title;
       b.addEventListener("click", async () => {
         const out = $(".settgsaid", b.closest("form"));
         b.disabled = true; out.textContent = "sending…"; out.classList.remove("warn");
@@ -11684,14 +12737,6 @@
     // **Push** (§4.5a **You**: **Push**, §4.10 *Told on the home-screen app too*; TD-1305)
     const pf = $("form#setpush", page);
     if (pf) AO.pushCard(pf, post, () => $$("form.setcard", page).some((o) => o.dataset.drawn !== state(o)), settle);
-    const openin = $("#setopenin");
-    if (openin) openin.addEventListener("change", () => {
-      $("#settemplate").classList.toggle("hidden", openin.value !== "template");
-      const fl = $("#setfilelink"); if (fl) fl.classList.toggle("hidden", openin.value === "none");
-    });
-    // **file link**'s wait is disabled with the switch off (§4.5a *Settings page: You, file link*, TD-536)
-    const first = $("#setyou") && $("#setyou").elements.folder_first;
-    if (first) first.addEventListener("change", () => { $("#setyou").elements.wait.disabled = !first.checked; });
     // *this browser* (§4.5a): what it holds, each set by its own control; Reset clears every `ao.*` key
     $$("#setbrowser [data-key]", page).forEach((dd) => {
       const v = store.get(dd.dataset.key, null);
@@ -11700,7 +12745,7 @@
     $("#setreset")?.addEventListener("click", () => {
       if (!confirm("Reset this browser? Every ao.* key this browser keeps — the theme, the folds, the filters, the pop-out windows — is cleared, and the page reloads. Nothing anywhere else changes.")) return;
       try { Object.keys(localStorage).filter((k) => k.startsWith("ao.")).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
-      location.reload();
+      location.reload();  // not a save: this browser's own keys, the theme among them, cleared and the page drawn under none
     });
   };
   // **Push**'s browser half (§4.10 *On and off, per device*, *Where it works*; TD-1305). Every case the switch
@@ -11744,13 +12789,16 @@
       if (b.href) { const a = document.createElement("a"); a.href = b.href; a.textContent = b.href; why.append(a); }
     };
     const current = async () => { const reg = await navigator.serviceWorker.getRegistration("/"); return reg ? reg.pushManager.getSubscription() : null; };
-    // a press that lands: the page drawn again, unless another card holds edits a reload would throw away
-    // the result in words outlives the reload: kept for the page drawn next, and said there (§4.5a **Make key**)
-    const landed = (text) => {
-      if (!anyDirty()) { try { sessionStorage.setItem("ao.pushsaid", text); } catch (e) { /* said only until the reload */ } location.reload(); return; }
+    // a press that lands: the card drawn again in place, its devices as the home now lists them, and its result in
+    // words said there (§4.5a **Make key**; §4.5 *Responsiveness*, rule 3); where the page could not be read, said here.
+    // The press writes no field the card draws (the device list and the key are the read's), so every field of the
+    // card stays as typed: a secrets or a Telegram pick not yet saved is kept
+    const landed = async (text) => {
+      const at = await AO.drawAgain(f, null);
+      const nf = at && $("form#setpush", at), now = nf && $(".setpushsaid", nf);
+      if (now) { now.textContent = text; now.classList.remove("warn"); return; }
       say(`${text} · reload to see the devices`); draw();
     };
-    try { const was = sessionStorage.getItem("ao.pushsaid"); if (was) { sessionStorage.removeItem("ao.pushsaid"); say(was); } } catch (e) { /* no storage: nothing kept */ }
     const draw = async () => {
       const b = AO.push.browserBlock(window, f.dataset.https);
       if (b) { me.disabled = true; me.checked = false; tell(b); test.hidden = true; return; }

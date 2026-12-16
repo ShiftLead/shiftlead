@@ -24,6 +24,7 @@ import asyncio
 import contextlib
 import fcntl
 import glob
+import itertools
 import json
 import os
 import pwd
@@ -43,6 +44,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+import _install_check
 import pytest
 from _pytest.faulthandler import fault_handler_stderr_fd_key
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
@@ -510,8 +512,15 @@ def raise_oom_score(path: str = "/proc/self/oom_score_adj") -> bool:
 @pytest.hookimpl(tryfirst=True)  # in the controller before xdist starts its workers, and in each worker
 def pytest_configure(config: pytest.Config) -> None:
     """A test run's processes go before a session when the sessions' unit fills (TD-2625): the controller and each
-    xdist worker raise their own OOM score, whatever the run's size."""
+    xdist worker raise their own OOM score, whatever the run's size. Then, in the controller alone, a run whose
+    installed `shiftlead` declares other entry points than `pyproject.toml` stops before any test, naming them and
+    the cure (TD-3206)."""
     raise_oom_score()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    stale = _install_check.drift(HERE.parent / "pyproject.toml", _install_check.installed_shiftlead(), sys.prefix)
+    if stale:
+        pytest.exit(stale, returncode=pytest.ExitCode.USAGE_ERROR)
 
 
 SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
@@ -742,15 +751,7 @@ def _scratch_root():
 
     tmpdir = os.environ.get("TMPDIR")
     sweep_stale_scratch_roots(tmpdir=tmpdir)
-    parent = _scratch_parent(tmpdir)
-    with tempfile.TemporaryDirectory(prefix="aoscr-", dir=parent, ignore_cleanup_errors=True) as root:
-        name = os.path.basename(root)
-        with contextlib.suppress(OSError):
-            (Path(root) / TEST_RUN_MARK).write_text(str(os.getpid()))
-        if parent == "/tmp":
-            with contextlib.suppress(OSError):
-                OWNERS.mkdir(exist_ok=True)
-                (OWNERS / name).write_text(str(os.getpid()))
+    with _short_run_root(tmpdir) as root:
         mp = pytest.MonkeyPatch()
         mp.setattr(hosts, "DEFAULT_SCRATCH_ROOT", root)
         mp.setenv("AO_TEST_SCRATCH_ROOT", root)
@@ -761,8 +762,34 @@ def _scratch_root():
             yield root
         finally:
             mp.undo()
+
+
+@contextlib.contextmanager
+def _short_run_root(tmpdir: str | None) -> Iterator[str]:
+    """A short `aoscr-*` root of this run's own: under `$TMPDIR` where it fits, else `/tmp` (`_scratch_parent`), its
+    owner recorded so `sweep_stale_scratch_roots` takes it once the run has ended, and removed at its end."""
+    parent = _scratch_parent(tmpdir)
+    with tempfile.TemporaryDirectory(prefix="aoscr-", dir=parent, ignore_cleanup_errors=True) as root:
+        name = os.path.basename(root)
+        with contextlib.suppress(OSError):
+            (Path(root) / TEST_RUN_MARK).write_text(str(os.getpid()))
+        if parent == "/tmp":
+            with contextlib.suppress(OSError):
+                OWNERS.mkdir(exist_ok=True)
+                (OWNERS / name).write_text(str(os.getpid()))
+        try:
+            yield root
+        finally:
             _rmtree_writable(root)
             _forget_owner(name)
+
+
+@pytest.fixture(scope="session")
+def _homes_root(_scratch_root):
+    """The run's root for the `agent` fixture's homes (TD-3066): a root of its own, apart from the scratch root, whose
+    top-level entries a host agent's pressure pass reads (`scratch.holders`)."""
+    with _short_run_root(os.environ.get("TMPDIR")) as root:
+        yield root
 
 
 @pytest.fixture
@@ -1220,9 +1247,36 @@ def _no_scope_of_the_machines(monkeypatch):
     monkeypatch.setattr("sessionorc.ownscope._used", False)
 
 
+_HOMES = itertools.count(1)  # the `agent` fixture's homes in this worker, each named by its number
+
+
+@contextlib.contextmanager
+def _short_home(tmp_path: Path, homes_root: str) -> Iterator[Path]:
+    """The `agent` fixture's home (TD-3066): a directory under the run's short root, so its `agent.sock` binds within
+    a Unix socket's 108 bytes whatever `$TMPDIR` is (pytest's own path under it takes about 50 more), and
+    `tmp_path / "home"` a link to it, where a test reads and writes it. What a fixture before this one wrote to
+    `tmp_path / "home"` moves into it first. It stays until the run's end, as `tmp_path` does: a scratch left by an
+    earlier test names its home, and one naming a home that no longer exists is this home's to sweep and to size."""
+    home = Path(homes_root) / str(next(_HOMES))
+    home.mkdir()
+    link = tmp_path / "home"
+    if link.is_dir() and not link.is_symlink():
+        for e in list(link.iterdir()):
+            shutil.move(str(e), str(home / e.name))
+        link.rmdir()
+    link.symlink_to(home, target_is_directory=True)
+    yield home
+
+
 @pytest.fixture
-async def agent(tmp_path, monkeypatch):
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+async def agent(tmp_path, monkeypatch, _homes_root):
+    with _short_home(tmp_path, _homes_root) as home:
+        async for a in _agent_on(home, tmp_path, monkeypatch):
+            yield a
+
+
+async def _agent_on(home: Path, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))  # never this machine's live registry
     monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)  # tests run inside an ao session are not a caller
     monkeypatch.setattr("sessionorc.agent_common.TICK_SECONDS", FAST_TICK)
@@ -1537,14 +1591,17 @@ def copy_pinned_ledgerboard(scripts: Path) -> Path:
 @pytest.fixture(params=["plain", "colour-always"])
 def git_colour(request, tmp_path_factory, monkeypatch):
     """Runs the test twice: once on the temp HOME's git config, once on a copy of it set to colour output always,
-    even into a pipe (`color.ui` and a command's own key, which outranks it). The home's readings of git parse that
+    even into a pipe (`color.ui` and a command's own key, which outranks it; `color.remote` colours the forge's
+    `remote:` lines a refused push is read by, TD-3022). The home's readings of git parse that
     output, so each holds only while every git command it runs turns colour off (TD-2788)."""
     if request.param == "colour-always":
         cfg = tmp_path_factory.mktemp("git-colour") / "gitconfig"
         own = Path.home() / ".gitconfig"
         base = own.read_text() if own.is_file() else ""
         cfg.write_text(
-            base + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\ttransport = always\n\tadvice = always\n"
+            base
+            + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\tremote = always\n\ttransport = always\n"
+            + "\tadvice = always\n"
         )
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     return request.param

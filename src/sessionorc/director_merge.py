@@ -307,16 +307,23 @@ def authors(n: int, branch: str, records: Iterable[Any]) -> list[Any]:
     """The records that wrote PR `n`, its author first (§4.4 *The director's ready fields*): one whose branch or entry
     the PR is before one that names it only as a work order (`pr:<n>`, the PR another session wrote and it took), then
     one that took no such order before one that did, then the newest. `created` is in whole seconds, so it alone said
-    which of two records made together was the author by whether a second turned between them (TD-3132)."""
+    which of two records made together was the author by whether a second turned between them (TD-3132). A record
+    with no `repo` that wrote it by its branch alone comes after every record of the repo that wrote it: a session in
+    a main checkout carries whatever branch that checkout has out, so checking out a PR's branch there does not make
+    it the PR's (TD-3130)."""
     order = f"{workorders.PR_PREFIX}{n}"
+    wrote_it = [r for r in records if wrote(r, n, branch)]
+    of_repo = any(getattr(r, "repo", None) for r in wrote_it)
 
-    def key(r: Any) -> tuple[bool, bool, str]:
+    def key(r: Any) -> tuple[bool, bool, bool, str]:
         entries = getattr(r, "progress", None) or ()
+        named = any(e.ref == order or e.pr == n for e in entries)
         at_head = bool(branch) and (getattr(r, "git", None) or {}).get("branch") == branch
         own = at_head or any(e.pr == n and e.ref != order for e in entries)
-        return own, not any(e.ref == order for e in entries), str(getattr(r, "created", "") or "")
+        by_dir = of_repo and not getattr(r, "repo", None) and not named
+        return not by_dir, own, not any(e.ref == order for e in entries), str(getattr(r, "created", "") or "")
 
-    return sorted((r for r in records if wrote(r, n, branch)), key=key, reverse=True)
+    return sorted(wrote_it, key=key, reverse=True)
 
 
 def waits_merge(n: int, branch: str, records: Iterable[Any], pr_orders: Mapping[str, Any] | None) -> bool:

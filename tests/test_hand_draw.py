@@ -73,7 +73,7 @@ def test_a_doer_that_does_not_resolve_draws_by_the_lane_test_and_still_posts_the
     assert b["session_do"] is True and b["hand"] is True
     html = inbox(b)
     assert html.count(HAND) == 1, "the route falls back on a doer that does not resolve"
-    assert 'title="Asks a session to do this step' in html and ESC(TITLE) not in html
+    assert 'data-tip="board-have-a-session-do-it"' in html and ESC(TITLE) not in html
 
 
 def test_a_doer_naming_the_boards_own_repo_is_the_press_with_no_doer(tmp_path, monkeypatch):

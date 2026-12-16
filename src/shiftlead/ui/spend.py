@@ -268,7 +268,8 @@ def _held(e: Mapping[str, Any]) -> str:
 
 def _chart(got: Mapping[str, Any], picks: Mapping[str, Any], team: str, today: date) -> dict[str, Any]:
     """The Over time chart (§4.5 screen 13): the window's bars, each stacked by team on All or by role on a
-    team, its total above it, the picked one outlined, the ones before the ledger began a dashed baseline."""
+    team, no figure over it (its hover has it), the picked one outlined, the ones before the ledger began a
+    dashed baseline."""
     window = picks["window"]
     series = list(got.get("series") or [])
     begins = str(got.get("begins") or "")
@@ -304,8 +305,7 @@ def _chart(got: Mapping[str, Any], picks: Mapping[str, Any], team: str, today: d
                 "at": at,
                 "label": bar_label(window, first),
                 "name": period_label(window, first, today),
-                "h": round(whole / top * 88, 2),  # the tallest bar leaves room for its total above it
-                "total": figure(b) if float(b.get("figure") or 0.0) or b.get("unweighed_tokens") else "",
+                "h": round(whole / top * 100, 2),  # no figure over a bar, at any width (§4.5 screen 13, TD-3264)
                 "segs": list(reversed(segs)),  # the first series at the bottom
                 "picked": at == got.get("at"),
                 "before": before,

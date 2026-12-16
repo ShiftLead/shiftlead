@@ -174,3 +174,63 @@ def test_only_the_service_asks_for_one(monkeypatch):
     monkeypatch.setattr(agent, "serve_until_signal", serve)
     monkeypatch.setattr(agent, "gil", SimpleNamespace(share=lambda: None))
     assert agent.main(["serve"]) == 0
+
+
+def test_a_cgroup_that_cannot_be_read_is_no_scope_and_a_kill_refused_says_so(monkeypatch, tmp_path, caplog):
+    """TD-3230: a pid whose `/proc` entry is gone stands in no scope, and a `cgroup.kill` the kernel refuses answers
+    False with a warning rather than raising."""
+    assert ownscope._cgroup("no-such-pid") == ""
+    assert ownscope._cgroup("self").startswith("/")
+    monkeypatch.setattr(ownscope, "CGROUPS", tmp_path)  # run-p7.scope is not made: its write fails
+    monkeypatch.setattr(ownscope, "_cgroup", lambda pid: "/agent.service" if pid == "self" else "/run-p7.scope")
+    with caplog.at_level("WARNING", logger="shiftlead.ownscope"):
+        assert not ownscope.kill(7)
+    assert "the scope of run 7 could not be killed" in caplog.text
+
+
+def test_a_group_is_live_while_one_of_its_processes_runs_and_a_vanished_one_is_passed_over(monkeypatch, tmp_path):
+    """TD-3230: a `/proc` entry gone (or torn) under the read is passed over; a zombie is not live; a running one is."""
+    proc = tmp_path / "proc"
+    for pid, stat in {
+        "10": None,  # gone under the read: its stat cannot be read
+        "11": "11 (torn",  # read half-written: no fields after the name
+        "12": "12 (a) b) Z 1 5 5",  # a zombie of group 5, its name holding a `)`
+        "13": "13 (run) S 1 6 6",  # group 6, running
+    }.items():
+        (proc / pid).mkdir(parents=True)
+        if stat is None:
+            (proc / pid / "stat").mkdir()
+        else:
+            (proc / pid / "stat").write_text(stat)
+    monkeypatch.setattr(ownscope, "Path", lambda p: proc if p == "/proc" else Path(p))
+    assert not ownscope._live_group(5)
+    assert ownscope._live_group(6)
+    assert not ownscope._live_group(7)
+    monkeypatch.setattr(ownscope, "Path", Path)
+    assert ownscope._live_group(os.getpgrp()), "this test's own group runs"
+
+
+def test_a_cgroup_already_gone_holds_no_process(monkeypatch, tmp_path):
+    monkeypatch.setattr(ownscope, "CGROUPS", tmp_path)
+    assert not ownscope._populated("/gone.scope")
+    scope = tmp_path / "run-p7.scope"
+    scope.mkdir()
+    (scope / "cgroup.events").write_text("populated 0\nfrozen 0\n")
+    assert not ownscope._populated("/run-p7.scope")
+    (scope / "cgroup.events").write_text("populated 1\nfrozen 0\n")
+    assert ownscope._populated("/run-p7.scope")
+
+
+def test_an_earlier_runs_end_waits_while_its_group_still_runs(monkeypatch):
+    """TD-3230: a process of the group that outlives the KILL (here, faked) is waited for, and said after `wait`."""
+    p = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    try:
+        start = ownscope.proc_start(p.pid)
+        monkeypatch.setattr(ownscope, "kill", lambda _pid: False)
+        monkeypatch.setattr(ownscope.os, "killpg", lambda *_a: None)  # nothing is sent: the group stays live
+        t = time.monotonic()
+        assert not ownscope.end(p.pid, start, wait=0.3)
+        assert time.monotonic() - t >= 0.3 and p.poll() is None
+    finally:
+        p.kill()
+        p.wait(20)
