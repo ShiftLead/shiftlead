@@ -13,13 +13,30 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "84c49cac42c8",
+  "ask": "First read ended as changes wanted, what next?",
+  "context": "Read at 68ce37b. 1. (blocking) On a container node the design puts the agent's base python3 and python ahead of the repo's own. \u00a74.1 *Who writes it* has a host agent with no record and a non-default home write <home>/bin at its start, and a container node's agent is exactly that (SHIFTLEAD_HOME=/shiftlead/home, run from /shiftlead/venv, so sys.prefix != sys.base_prefix). *Its python3* then adds python3 and python links to sys._base_executable, and *The launch's PATH* puts <home>/bin first on every pane it starts. Today a node's pane takes python and python3 from the image, and \u00a74.4a (docs/design/4.4a-home-and-nodes.md:670) says why, unchanged by this PR: the venv's bin is kept off PATH there because 'its python3 and pip would shadow the image's own, the repo's' (\u00a74.2 and \u00a74.7's nodes row say the same). The links bring that shadow back. In a devcontainer with ENV PATH=/opt/venv/bin:$PATH, a session's python and python3 become the bare system interpreter with none of the project's packages. The reason given for the links (the live venv's bin was removed and it used to supply them) does not hold on a node, whose PATH never had that bin. TD-3345 as written builds this and none of its tests is a node's. Fix: write and prepend the python3/python links only where the agent's own directory is actually being taken off the pane's PATH (or exclude nodes), say so in \u00a74.1, and give TD-3345 a test that a pane whose PATH never held the agent's venv keeps its own python3 and python. 2. (not blocking) The system units drop every ShiftLead directory, so a rollback to a commit before TD-3345 can start sessions with no ao. Once the new tmux unit text is installed and the server has restarted (a reboot), its global PATH is ~/.local/bin:/usr/local/bin:/usr/bin:/bin. A pre-build host agent (ao promote --back, or the smoke's own rollback) sets no PATH -e pair, so its panes inherit that and find ao and agent-cadence only where the person happens to have links in ~/.local/bin (kmaster does). The old ao service install re-stages the old unit text but restarts no server. Keeping <home>/bin first in the tmux unit's PATH closes it, or \u00a74.1 *The units* should name the cost.",
+  "answers": {
+   "Carry on \u2014 a session makes the move that was stopped, and its limit on repeats starts over": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-16T22:42:00Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,20 +435,7 @@
    "at": "2026-12-16T22:42:00Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "First read ended as changes wanted, what next?",
-  "context": "Read at 68ce37b. 1. (blocking) On a container node the design puts the agent's base python3 and python ahead of the repo's own. \u00a74.1 *Who writes it* has a host agent with no record and a non-default home write <home>/bin at its start, and a container node's agent is exactly that (SHIFTLEAD_HOME=/shiftlead/home, run from /shiftlead/venv, so sys.prefix != sys.base_prefix). *Its python3* then adds python3 and python links to sys._base_executable, and *The launch's PATH* puts <home>/bin first on every pane it starts. Today a node's pane takes python and python3 from the image, and \u00a74.4a (docs/design/4.4a-home-and-nodes.md:670) says why, unchanged by this PR: the venv's bin is kept off PATH there because 'its python3 and pip would shadow the image's own, the repo's' (\u00a74.2 and \u00a74.7's nodes row say the same). The links bring that shadow back. In a devcontainer with ENV PATH=/opt/venv/bin:$PATH, a session's python and python3 become the bare system interpreter with none of the project's packages. The reason given for the links (the live venv's bin was removed and it used to supply them) does not hold on a node, whose PATH never had that bin. TD-3345 as written builds this and none of its tests is a node's. Fix: write and prepend the python3/python links only where the agent's own directory is actually being taken off the pane's PATH (or exclude nodes), say so in \u00a74.1, and give TD-3345 a test that a pane whose PATH never held the agent's venv keeps its own python3 and python. 2. (not blocking) The system units drop every ShiftLead directory, so a rollback to a commit before TD-3345 can start sessions with no ao. Once the new tmux unit text is installed and the server has restarted (a reboot), its global PATH is ~/.local/bin:/usr/local/bin:/usr/bin:/bin. A pre-build host agent (ao promote --back, or the smoke's own rollback) sets no PATH -e pair, so its panes inherit that and find ao and agent-cadence only where the person happens to have links in ~/.local/bin (kmaster does). The old ao service install re-stages the old unit text but restarts no server. Keeping <home>/bin first in the tmux unit's PATH closes it, or \u00a74.1 *The units* should name the cost.",
-  "answers": {
-   "Carry on \u2014 a session makes the move that was stopped, and its limit on repeats starts over": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-16T22:42:00Z",
-  "nonce": "84c49cac42c8",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3344": {
