@@ -639,9 +639,31 @@
   // until its send answers, so a repeat press types nothing (TD-806); Send keeps its own hold. Shift+press — or, on a
   // touch screen, a press held `LONG_PRESS_MS` without moving, whose ending click sends nothing — puts the body in
   // the composer through `insert` instead, and does nothing while the composer's box is disabled.
+  // The long press opens the composer while the finger is still down, so what is under the finger at its release may
+  // be another pinned prompt or Send (the open composer takes the folded bar's place): the click that ends it is
+  // swallowed on the document, in the capture phase, whatever it lands on. A new press, or `RELEASE_MS` after the
+  // release with no click, disarms it, so no later press is lost.
   AO.LONG_PRESS_MS = 500;
-  AO.wireChip = function (b, { compose, post, sent, closed, fail, insert, later, cancel }) {
+  AO.RELEASE_MS = 700;
+  AO.swallowNextClick = function (doc, later, cancel) {
     later = later || setTimeout; cancel = cancel || clearTimeout;
+    let timer = null;
+    const off = () => {
+      if (timer !== null) cancel(timer);
+      timer = null;
+      doc.removeEventListener("click", eat, true);
+      doc.removeEventListener("pointerdown", off, true);
+      doc.removeEventListener("pointerup", up, true);
+    };
+    const eat = (e) => { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); off(); };
+    const up = () => { if (timer === null) timer = later(off, AO.RELEASE_MS); };
+    doc.addEventListener("click", eat, true);
+    doc.addEventListener("pointerdown", off, true);
+    doc.addEventListener("pointerup", up, true);
+    return off;
+  };
+  AO.wireChip = function (b, { compose, post, sent, closed, fail, insert, later, cancel, doc }) {
+    later = later || setTimeout; cancel = cancel || clearTimeout; doc = doc || document;
     let timer = null, held = false, x0 = 0, y0 = 0;
     const fill = () => { if (!compose.disabled && insert) insert(b.dataset.text || ""); };
     const stop = () => { if (timer !== null) cancel(timer); timer = null; };
@@ -649,13 +671,12 @@
       held = false; stop();
       if (e.pointerType !== "touch") return;
       x0 = e.clientX; y0 = e.clientY;
-      timer = later(() => { timer = null; held = true; fill(); }, AO.LONG_PRESS_MS);
+      timer = later(() => { timer = null; held = true; AO.swallowNextClick(doc, later, cancel); fill(); }, AO.LONG_PRESS_MS);
     });
     b.addEventListener("pointermove", (e) => { if (timer !== null && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) stop(); });
     for (const k of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(k, stop);
     b.addEventListener("contextmenu", (e) => { if (held || timer !== null) e.preventDefault(); });
     b.addEventListener("click", async (e) => {
-      if (held) { held = false; return; }  // the click that ends a long press sends nothing
       const text = b.dataset.text || "";
       if (e.shiftKey) { fill(); return; }
       if (compose.disabled) { closed(); return; }
