@@ -481,10 +481,10 @@ def path_line(
     held: Collection[str] = (),
     links: Mapping[str, tuple[str, Collection[str]]] | None = None,
 ) -> str:
-    """The `{flow}` text a member of `role` is told (§4.9c item 5): the stages in order by role, its
-    own stage marked, each review stage by its seat and the paths it holds, and the person last with
-    how the team's questions get there — *td: design (designer) → **build** (grinder) → review
-    (techlead-ao-1, on src/sessionorc/**) → you, through techlead-ao-1.* `links` gives a review
+    """The `{flow}` text a member of `role` is told (the first shape's item 5, §4.9c *What this replaces*): the stages
+    in order by role, its own stage marked, each review stage by its seat and the paths it holds, and the person last
+    with how the team's questions get there — *td: design (designer) → **build** (grinder) → review (techlead-ao-1, on
+    src/sessionorc/**) → you, through techlead-ao-1.* `links` gives a review
     stage, by its name, its seat and its paths (TD-315: *ui-review (ui-reader-ao-1, on
     src/shiftlead/ui/**)*); a stage it does not name reads the techlead and `held`, as one stage did.
     No member's id is in it, so a member added or removed changes no sibling's brief. A role with no

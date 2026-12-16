@@ -571,8 +571,8 @@ def repeated_headings(text: str) -> list[str]:
 
 @dataclass(frozen=True)
 class UnderFlow:
-    """What a member started under a flow is told of it (design §4.9c item 5): `text`, the `{flow}`
-    lines (`flowdefs.under` makes them), and `stage`, its stage brief's file — None where the flow
+    """What a member started under a flow is told of it (the first shape's item 5, design §4.9c *What this replaces*):
+    `text`, the `{flow}` lines (`flowdefs.under` makes them), and `stage`, its stage brief's file — None where the flow
     gives its role no stage (a manager, a member outside the flows, a seat with no review stage)."""
 
     text: str
@@ -720,10 +720,10 @@ class Role:
         4b.3), a repo flow's stage brief with it; a template is always the package's own. `on_call`
         takes the template's seat shape where the package ships one (`ON_CALL_BRIEFS`: a manager on
         call, design §6 rule 3, TD-259).
-        `flow` is what a member started under a team's current flow is told of it (§4.9c item 5):
-        `{flow}` and `{stage}` from it; without one, `none` and the template's `<stem>.stage.md`. Every
-        preset's template wraps it, flow or none — the designer's too, since TD-310 cut its one repo
-        brief to a supplement (§4.8 *Role names*). `template_file` replaces the role's
+        `flow` is what a member started under a team's current flow is told of it (the first shape's item 5, §4.9c *What
+        this replaces*): `{flow}` and `{stage}` from it; without one, `none` and the template's `<stem>.stage.md`. Every
+        preset's template wraps it, flow or none — the designer's too, since TD-310 cut its one repo brief to a
+        supplement (§4.8 *Role names*). `template_file` replaces the role's
         template, composed with the same slots — the seat smoke's `--brief`, replaying an older brief (design
         §4.3 *The live smoke, unattended*, TD-1648). `person` is the person's own additions (§4.8 *The person's
         own additions*, TD-1016): `shiftlead.layers.brief_parts`, filled into `{person}` under *Your own rules*,
