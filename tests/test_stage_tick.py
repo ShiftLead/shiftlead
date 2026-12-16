@@ -1197,3 +1197,28 @@ def test_a_node_teams_flow_with_coverage_is_a_problem_and_the_homes_is_not(root:
     own = flow_now(root, "design-wise", ref=REF)[0] or ""
     (mine / flow3.FILE).write_text(own[: own.index("repo-set:")].replace("name: design-wise", "name: mine"))
     assert any("measures coverage" in p for p in flow_now(root, "mine", ref=REF, team="n", node="box")[1])
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("error", [stage_tick.StateError("unreadable"), ValueError("bad record")])
+def test_job_records_that_cannot_be_read_hold_the_teams_facts(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    """An entry whose pull request a job may hold is not told from one that waits (TD-3234): job records that cannot be
+    read give no team its facts this pass, so nothing is offered on them."""
+    given: list[str] = []
+
+    def facts(*_a: Any, **kw: Any) -> None:
+        given.append(kw["team"])
+        return None
+
+    def jobs(_self: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
+    a_pass(root, Kept())
+    assert given == ["t"], "read, the job records give the team its facts"
+    monkeypatch.setattr(StageStore, "jobs", jobs)
+    given.clear()
+    got = a_pass(root, Kept())
+    assert given == [] and got is not None and set(got.unread) == {"t"}

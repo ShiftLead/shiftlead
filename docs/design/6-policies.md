@@ -3070,7 +3070,7 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. (TD-3192, *designed, not built*: it also reads the rows' build's time, and tells a build over its budget the same way.)
+      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. (TD-3217, *designed, not built*: it also reads the rows' build's time, and tells a build over its budget the same way.)
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
@@ -3668,7 +3668,7 @@ teams:
     profile is over its line) and the usage-only check ask; the spend readers of amounts (the metered
     reading's `pct` and the spend mark); and the `gate` RPC, whose reply is **`{accounts: {<key>:
     {profiles, billing, reserves | amounts, windows, nodes, on}}}`** (`nodes`, where nodes have reported under the key, their
-    names; `on`, on a switched host, `{logins, nodes, unsaid}`: the home's `logins.yml` logins whose account is the key;
+    names; `on`, *designed, not built*, TD-3214: on a switched host, `{logins, nodes, unsaid}`: the home's `logins.yml` logins whose account is the key;
     each node of `hosts.yml` still on it as `{node, logins}`, by its held report's `held` (the logins named) or, with
     no report held, by a use of the key; and the nodes that could say and have not — which the Tools page's *Kept
     reserves* reads, §4.2b, TD-3208. A use is the spend ledger's `hosts` for the key, `_spend_named`, or a node's

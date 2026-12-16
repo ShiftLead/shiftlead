@@ -256,6 +256,13 @@ def test_while_builds_fail_a_read_waits_for_none():
     asyncio.run(run())
 
 
+async def _until(ok, within: float = 5.0) -> None:
+    t0 = asyncio.get_running_loop().time()
+    while not ok():
+        assert asyncio.get_running_loop().time() - t0 < within, "not within the bound"
+        await asyncio.sleep(0.02)
+
+
 class _never:
     """A client whose subscription never connects: the keeper builds on its asks alone."""
 
@@ -267,3 +274,122 @@ class _never:
 
     async def __aexit__(self, *a):
         return False
+
+
+def test_a_board_reading_that_could_not_be_had_builds_nothing_and_keeps_the_last_rows(tmp_path, monkeypatch):
+    """The `repos` reading down: the board's note says so, and the build raises rather than keep an empty board; the
+    keeper answers the rows last built (TD-3235)."""
+    ui = _app(monkeypatch, tmp_path, [])
+    Fake = ui.LocalClient
+    down = {"on": False}
+
+    async def call(method, **kw):
+        if method == "repos" and down["on"]:
+            raise ConnectionError("the host agent is down")
+        async with Fake() as c:
+            return await c.call(method, **kw)
+
+    async def run():
+        rd = ui.Readings(call=call)
+        keeper = rows.RowsKeeper(rd.rows_build, client=_never)
+        first = await keeper.get()
+        assert first is not None and first["ledger"]["n"] >= 1
+        down["on"] = True
+        with pytest.raises(RuntimeError, match="board items are not shown"):
+            await rd.rows_build()
+        assert not await keeper.build_once()  # nothing kept from the failed build
+        assert await keeper.get() == first and keeper.rev == 1 and keeper.builds == 1
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_a_read_whose_wait_runs_out_answers_with_what_is_held():
+    """A build that does not end within the read's wait: before a first build the read answers None, after a press
+    the rows last kept — never waiting past `wait` (TD-3235)."""
+
+    async def run():
+        gate = asyncio.Event()
+        held = {"on": True}
+
+        async def build():
+            if held["on"]:
+                await gate.wait()
+            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}}
+
+        keeper = rows.RowsKeeper(build, client=_never)
+        assert await asyncio.wait_for(keeper.get(wait=0.1), 1) is None  # the first build is held
+        gate.set()
+        kept = await keeper.get()
+        assert kept is not None
+        held["on"], gate = True, asyncio.Event()
+        keeper.pressed()
+        assert await asyncio.wait_for(keeper.get(wait=0.1), 1) == kept  # the press's build is held: what is kept
+        gate.set()
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_a_stream_joining_is_told_the_rev_held():
+    """A page's stream that opens before a first build is told nothing; once rows are kept, it is told their `rev`
+    (TD-3235)."""
+
+    async def run():
+        sent: list[str] = []
+
+        class Ws:
+            async def send_text(self, t):
+                sent.append(t)
+
+        async def build():
+            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}}
+
+        keeper = rows.RowsKeeper(build, client=_never)
+        await keeper.join(Ws())
+        assert sent == []
+        assert await keeper.build_once()
+        await keeper.join(Ws())
+        assert sent == ['{"event": "rows", "rev": 1}']
+
+    asyncio.run(run())
+
+
+def test_a_wake_with_no_build_due_builds_nothing(monkeypatch):
+    """The builder woken with nothing asked goes back to waiting; an ask then builds (TD-3235)."""
+    monkeypatch.setattr(rows, "TICK", 3600.0)
+
+    async def run():
+        async def build():
+            return {"board": ([], ""), "ledger": {"n": 0, "groups": []}}
+
+        keeper = rows.RowsKeeper(build, client=_never)
+        assert await keeper.get() is not None and keeper.builds == 1
+        keeper._wake.set()  # woken, with no build due
+        await asyncio.sleep(0.1)
+        assert keeper.builds == 1
+        keeper.stir()
+        await _until(lambda: keeper.builds == 2)
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_the_ticker_builds_every_tick_with_nothing_pushed(monkeypatch):
+    """Rows moved by nothing pushed — what falls due — are built by the minute's tick, so none stays old (TD-3235)."""
+    monkeypatch.setattr(rows, "TICK", 0.05)
+
+    async def run():
+        n = {"built": 0}
+
+        async def build():
+            n["built"] += 1
+            return {"board": ([{"id": n["built"]}], ""), "ledger": {"n": 0, "groups": []}}
+
+        keeper = rows.RowsKeeper(build, client=_never)  # no subscription: no event asks for a build
+        await keeper.get()
+        await _until(lambda: keeper.builds >= 3)
+        assert keeper.rev >= 3
+        await keeper.stop()
+
+    asyncio.run(run())
