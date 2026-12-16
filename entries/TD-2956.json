@@ -10,23 +10,13 @@
  "counts": {},
  "moves": 0,
  "offers": 2,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Back to Build": "build",
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "4a0da1c1a347",
-  "ask": "Two sessions in a row were lost on this entry, what next?",
-  "context": "The sessions holding it in the stage build ended or went silent twice.",
-  "answers": {
-   "Back to Build \u2014 a session starts this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-14T16:44:31Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -124,7 +114,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-16T21:41:42Z",
  "spent_before": {
   "ao-shiftlead-build-td-2956": {
    "claude-opus-5-5": {
