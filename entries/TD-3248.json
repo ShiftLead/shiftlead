@@ -2,17 +2,17 @@
  "id": "TD-3248",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3248",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3248",
  "pr": 6097,
- "entered_at": "2026-12-16T02:40:21Z",
+ "entered_at": "2026-12-16T02:43:53Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c398e1dc70af7f9e3fc7c46c7081d3a00029b136",
+   "head": "6771a3e84e652824c018207e4dc701a5119ed343",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T02:40:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #6097 at 6771a3e84. 1. BLOCKING: the release of a long press on a folded-bar pinned chip can send a prompt. src/shiftlead/ui/static/app.js wireChip's 500 ms timer calls fill(), then unfoldComposer, then cbar.open() while the finger is still down. Where the primary pointer is fine and the screen takes touch (a touchscreen laptop), .composer.overlay takes the bar's place (bottom: -var(--cbarh)), so the open composer's own pinned chips appear under the finger. The click on release is hit-tested there and lands on one of them, whose 'held' is false, so it sends. I ran it in headless Chromium with CDP touch events, this head's app.js and app.css (pointer: coarse rules off) and the focus.html markup, three pinned prompts at 1180px, 700 ms holds: 7 of 9 press points sent. For example, a hold on 'Pinned number 1' near its left edge inserted its body and then sent 'Close out'. A hold near its right edge sent 'Pinned number 1' itself, with <what> unfilled. This breaks \u00a74.5a 'pinned prompts' (a long press whose release sends nothing) and the entry's step 3. The long-press test in tests/test_ui_send_key.py clicks the same element it pressed, so it passes with this bug. Fix: do not open or redraw the composer under the finger until the pointer is released, or swallow the next click at document level (capture phase) after a long press fires, and add a test where the ending click lands on a different chip and on Send. 2. Non-blocking: the UI check's New session line claims all eight files are listed, that '90-broken.md \u2014 its header does not read' is disabled, and that a pick put Close out's body into the Opening prompt. 2026-12-15-td3248-new-session-saved.png is cropped after six rows: it shows no broken row, and no pick. Retake it so it shows what the line says, or narrow the line.",
+   "by": "ao-shiftlead-review-td-3248",
+   "to": "build",
+   "head": "6771a3e84e652824c018207e4dc701a5119ed343",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3248",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T02:40:41Z",
+    "ended": "2026-12-16T02:43:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1375085,
+      "cache_write": 124726,
+      "input": 26,
+      "output": 9110,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8651
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 10492,
+      "cache_read": 1410944,
+      "cache_write": 120655,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8698
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T02:43:53Z"
   }
  ],
  "intent": null,
