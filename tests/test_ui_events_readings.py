@@ -3,8 +3,9 @@ and a read that changes it redraws what was drawn from it — for the team defin
 call* is drawn from them), the lanes of a team with no record and the teams' spend (the headers). Each test lets a
 quiet fleet's readings fall past their time, changes what the home answers, pushes one delta that is drawn from the
 last reading, and waits for the change to reach the page with no further push. The readings' times and the header
-throttle are patched to 0, and the stream changes what the home answers once the page has drawn its first message, so
-no test waits on real time (TD-3146)."""
+throttle are patched to 0, and the stream changes what the home answers once the page has drawn the run's first
+delta — a `session` message, not merely its first message, as `/events` also carries the counts keeper's push — so no
+test waits on real time (TD-3146)."""
 
 from __future__ import annotations
 
@@ -46,7 +47,9 @@ def stream(tmp_path, monkeypatch, *, answer: Callable[[str], object], change: Ca
     root = str(tmp_path / "samscrape")
     g1, g2 = member("g1", root, state="closed"), member("g2", root)
     page_done = threading.Event()
-    drawn = threading.Event()  # the page received its first message: the first readings were taken and drawn
+    # The page drew the run's first delta: the first readings were taken and drawn. Only a `session` message says so:
+    # the counts keeper's push comes on the same socket and can arrive before the run has drawn anything.
+    drawn = threading.Event()
 
     class Fake:
         def __init__(self, *a, **k):
@@ -84,8 +87,10 @@ def stream(tmp_path, monkeypatch, *, answer: Callable[[str], object], change: Ca
         with TestClient(ui.create_app()) as c, c.websocket_connect(path) as ws:
             with contextlib.suppress(WebSocketDisconnect):
                 while not got:
-                    got = seen(json.loads(ws.receive_text()))
-                    drawn.set()
+                    ev = json.loads(ws.receive_text())
+                    got = seen(ev)
+                    if ev.get("event") == "session":
+                        drawn.set()
             page_done.set()
     finally:
         drawn.set()
