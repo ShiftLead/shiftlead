@@ -799,6 +799,35 @@ async def test_a_lasting_failure_is_tried_once_a_minute(agent, tmp_path, monkeyp
     assert not [f for f in paths.runs_dir().glob("*") if f.name.startswith(sid)]
 
 
+async def test_a_lasting_failure_is_logged_at_error_once(agent, tmp_path, monkeypatch, caplog):
+    """Design §4.1 *An adopted session has a run log from its adoption*: a failed attempt is logged once per record
+    in a host agent's run; each retry after it is a debug line, never a traceback a minute (TD-2956)."""
+    import logging
+
+    from sessionorc import agent_common
+
+    await park_ticks(agent)
+    monkeypatch.setattr(agent_common, "LOG_RETRY", timedelta(0))
+    caplog.set_level(logging.DEBUG, logger="shiftlead.agent")
+    sid = "ao-pipe-3"
+    await _shell(agent, sid, tmp_path, "made")
+    calls = []
+
+    def refused(pane_id, logfile):
+        calls.append(pane_id)
+        raise OSError("pipe refused")
+
+    monkeypatch.setattr(agent.tmux, "pipe_pane_id", refused)
+    for i in range(3):
+        if i:
+            await asyncio.sleep(1.05)  # a new stamp, so each tick's attempt reaches the pipe
+        await _log_tick(agent)
+    assert len(calls) == 3 and agent.sessions[sid].run_log is None
+    ours = [r for r in caplog.records if r.name == "shiftlead.agent" and r.getMessage().startswith(f"{sid}:")]
+    assert [r.levelno for r in ours if r.levelno >= logging.ERROR] == [logging.ERROR]
+    assert len([r for r in ours if r.levelno == logging.DEBUG and "failed again" in r.getMessage()]) == 2
+
+
 async def test_a_split_session_logs_its_main_pane(agent, tmp_path):
     await park_ticks(agent)
     sid = "ao-split-1"
