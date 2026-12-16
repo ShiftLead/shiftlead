@@ -25,10 +25,12 @@
   "reason": "TD-3281, TD-3282, TD-3283, TD-3284, TD-3285, TD-3286, TD-3287, TD-3288, TD-3289, TD-3290, TD-3291, TD-3292, TD-3293"
  },
  "filing": 6116,
- "filing_head": "cb0d0f6246cf5b06fed286c8abba5ff3a2c90383",
- "filing_merge": {
-  "since": "2026-12-16T04:25:48Z"
+ "filing_gate": {
+  "at": "2026-12-16T05:26:57Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "cb0d0f6246cf5b06fed286c8abba5ff3a2c90383",
  "handed": [
   {
    "pr": 5780,
