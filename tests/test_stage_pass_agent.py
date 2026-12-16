@@ -6,7 +6,10 @@ person once of a failing flow."""
 from __future__ import annotations
 
 import asyncio
+import gc
+import threading
 import time
+import warnings
 from types import SimpleNamespace
 from typing import Any
 
@@ -14,7 +17,7 @@ import pytest
 
 from sessionorc import agent_stage, hosts
 from sessionorc.agent_stage import STAGE_EVERY, StageMixin, refused_words, rested_words, stage_teams, told
-from sessionorc.client import AgentError
+from sessionorc.client import AgentError, HomeStopping
 
 pytestmark = pytest.mark.unit
 
@@ -428,3 +431,57 @@ def test_an_unserved_repo_hands_over_its_lack_so_its_teams_start_and_gate_nothin
     agent._repos["/c/r"]["seams"] = {"serve": {"ok": True, "lacks": []}}
     run_pass(agent)
     assert "unserved" not in body[1]
+
+
+def test_a_call_on_a_closed_loop_stops_the_pass_and_schedules_nothing() -> None:
+    """TD-3116: the loop closed before the call began, so nothing is scheduled (no coroutine left unawaited)."""
+    agent = _Agent()
+    loop = asyncio.new_event_loop()
+    loop.close()
+    call = agent._stage_call(loop)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(HomeStopping, match="the home is stopping: host was not asked"):
+            call("host")
+        gc.collect()
+    assert agent.dispatched == []
+
+
+def test_a_loop_that_stops_while_a_call_waits_stops_the_pass() -> None:
+    """TD-3116: the home stops under a call in flight; the call says so as a stop, not as an unanswered call."""
+    agent = _Agent()
+
+    async def slow(req: dict[str, Any]) -> dict[str, Any]:
+        await asyncio.sleep(30)
+        return {"id": req["id"], "result": None}
+
+    agent._dispatch_inner = slow  # type: ignore[method-assign]
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    thread.start()
+    while not loop.is_running():
+        time.sleep(0.01)
+    call = agent._stage_call(loop)
+    threading.Timer(0.2, lambda: loop.call_soon_threadsafe(loop.stop)).start()
+    try:
+        with pytest.raises(HomeStopping, match="the home stopped while create was asked"):
+            call("create")
+    finally:
+        thread.join(5)
+        for task in asyncio.all_tasks(loop):
+            task.cancel()
+        loop.run_until_complete(asyncio.sleep(0))
+        loop.close()
+
+
+def test_a_repos_thread_that_the_home_stopped_says_so_once_and_hands_back_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def stopped(**_kw: Any) -> None:
+        raise HomeStopping("the home is stopping: host was not asked")
+
+    caplog.set_level("DEBUG")
+    assert agent_stage._stage_thread(SimpleNamespace(call=stopped), "/c/r", {}) is agent_stage.STOPPED
+    assert [(x.levelname, x.getMessage(), x.exc_info) for x in caplog.records] == [
+        ("INFO", "the stage pass of /c/r stopped: the home is stopping: host was not asked", None)
+    ]

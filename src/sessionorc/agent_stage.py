@@ -13,7 +13,7 @@ import functools
 import re
 import time
 from collections.abc import Callable, Mapping
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from datetime import UTC, datetime
 from importlib.metadata import entry_points
 from pathlib import PurePath
@@ -23,7 +23,7 @@ from sessionorc import gatesweep, hosts, naming, roomwait, seams, seats, teamsto
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
-from sessionorc.client import AgentError, AgentUnavailable
+from sessionorc.client import AgentError, AgentUnavailable, HomeStopping
 from sessionorc.mail import PERSON
 from sessionorc.models import Session, lane_refs
 
@@ -171,6 +171,20 @@ def home_call(name: str) -> Any:
             log.exception("the %s entry point %s failed to load", GROUP, name)
             raise RpcError(f"the {name} code could not be loaded ({type(e).__name__}): reinstall shiftlead") from None
     raise RpcError(f"this install has no {GROUP} entry point {name}: reinstall shiftlead, then try again")
+
+
+STOPPED = object()  # a repo's pass the home's stop ended (`_stage_thread`): nothing of it is taken
+
+
+def _stage_thread(calls: Any, root: str, args: dict[str, Any]) -> Any:
+    """One repo's stage pass, in its thread: `calls.call(**args)`, or `STOPPED` where the home stopped under it. A
+    stopping home ends the whole pass at its first call on the home, its sweeps, jobs and audits alike, with this one
+    line and no traceback (TD-3116); what the pass had written stands, and the next start's first pass reads it."""
+    try:
+        return calls.call(**args)
+    except HomeStopping as e:
+        log.info("the stage pass of %s stopped: %s", root, e)
+        return STOPPED
 
 
 def stage_calls() -> Any:
@@ -518,9 +532,13 @@ class StageMixin:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
                 pool = self.__dict__["_stage_pool"] = ThreadPoolExecutor(STAGE_POOL, thread_name_prefix="stage-pass")
-            got = await asyncio.get_running_loop().run_in_executor(pool, lambda: calls.call(**args))
+            got = await asyncio.get_running_loop().run_in_executor(
+                pool, functools.partial(_stage_thread, calls, root, args)
+            )
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)
+            return
+        if got is STOPPED:
             return
         holds = getattr(got, "holds", None)
         if began is not None and isinstance(holds, Mapping):  # team by team: one left out keeps its older reading
@@ -602,21 +620,33 @@ class StageMixin:
     def _stage_call(self, loop: asyncio.AbstractEventLoop) -> Callable[..., Any]:
         """The host agent's call as the pass's thread makes it: the RPC dispatched on the loop with no session caller,
         so a close keeps the tick as its closer (slice 31). A refusal raises `AgentError` as the client's does, and a
-        loop that does not answer in `STAGE_CALL_WAIT`, or stops, raises `AgentUnavailable`. A call that times out is
-        never cancelled, since a create cancelled after its pane came up would leave a session no record names; it
-        finishes on the loop and the next pass reads what it made."""
+        loop that does not answer in `STAGE_CALL_WAIT` raises `AgentUnavailable`. A loop that has stopped or closed —
+        before the call is scheduled, or while it is answered — raises `HomeStopping`, which ends the repo's whole pass
+        (`_stage_repo`, TD-3116). A call that times out is never cancelled, since a create cancelled after its pane came
+        up would leave a session no record names; it finishes on the loop and the next pass reads what it made."""
 
         def call(method: str, **params: Any) -> Any:
+            if loop.is_closed() or not loop.is_running():
+                raise HomeStopping(f"the home is stopping: {method} was not asked")
             req = {"id": f"stage-{method}", "method": method, "params": params}
-            fut = asyncio.run_coroutine_threadsafe(self._dispatch_inner(req), loop)  # type: ignore[attr-defined]
+            coro = self._dispatch_inner(req)  # type: ignore[attr-defined]
+            try:
+                fut = asyncio.run_coroutine_threadsafe(coro, loop)
+            except RuntimeError:  # the loop closed after the test above
+                coro.close()
+                raise HomeStopping(f"the home is stopping: {method} was not asked") from None
             end = time.monotonic() + STAGE_CALL_WAIT
             while True:
                 try:
                     resp = fut.result(timeout=1.0)
                     break
+                except CancelledError:  # the loop's shutdown cancelled it
+                    if loop.is_closed() or not loop.is_running():
+                        raise HomeStopping(f"the home stopped while {method} was asked") from None
+                    raise AgentUnavailable(f"the home cancelled {method}") from None
                 except TimeoutError:
-                    if not loop.is_running():
-                        raise AgentUnavailable(f"the home stopped while {method} was asked") from None
+                    if loop.is_closed() or not loop.is_running():
+                        raise HomeStopping(f"the home stopped while {method} was asked") from None
                     if time.monotonic() >= end:
                         raise AgentUnavailable(
                             f"the home did not answer {method} within {STAGE_CALL_WAIT:.0f}s"

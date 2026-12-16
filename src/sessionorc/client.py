@@ -31,6 +31,13 @@ class AgentUnavailable(AgentError):
     pass
 
 
+class HomeStopping(BaseException):  # noqa: N818 — a stop, as `KeyboardInterrupt` is, not an error
+    """The home's event loop has stopped, or closed, under a call made on it from another thread (the stage pass's,
+    TD-3116). A `BaseException`, as `asyncio.CancelledError` is, so that no `except Exception` that keeps one entry's,
+    one team's or one part's failure from stopping a pass swallows it: the whole pass ends where it is, and its thread
+    says so once."""
+
+
 class AgentStuck(AgentUnavailable):
     """The agent is **there and did not answer** — a call's bound ran out on a connection that
     never dropped (TD-063). A subclass, so every caller that handles *unavailable* keeps working,
