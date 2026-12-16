@@ -352,6 +352,33 @@ async def test_a_server_gone_between_the_check_and_the_create_is_not_made_again(
     assert await asyncio.to_thread(agent.tmux.server_pid) is None, "the create started a server outside the unit"
 
 
+@pytest.mark.parametrize("words", ["no server running on /tmp/x", "server exited unexpectedly", "lost server"])
+async def test_a_server_gone_mid_create_is_refused_the_same_whatever_tmux_prints(
+    agent, unit, tmp_path, monkeypatch, words
+):
+    """TD-3072: under load the `-N` create that meets a server ending under it is worded *server exited
+    unexpectedly* (or *lost server*) as well as *no server running*; each is the same refusal, in its words, never a
+    bare tmux error. The create's client is made to print each, deterministically, once the server is gone."""
+    import subprocess
+
+    read = agent.proc.cgroup
+    server = await asyncio.to_thread(agent.tmux.server_pid)
+    monkeypatch.setattr(agent.proc, "cgroup", lambda pid: UNIT_CGROUP if pid == server else read(pid))
+    run = agent.tmux.run
+
+    def gone_mid_create(*args, **kw):
+        if "new-session" in args:
+            agent.tmux.kill_server()
+            return subprocess.CompletedProcess(args, 1, "", f"{words}\n")
+        return run(*args, **kw)
+
+    monkeypatch.setattr(agent.tmux, "run", gone_mid_create)
+    with pytest.raises(AgentError, match="shiftlead-tmux.service is installed and not running"):
+        await _create("gone", tmp_path)
+    monkeypatch.setattr(agent.tmux, "run", run)
+    assert await asyncio.to_thread(agent.tmux.server_pid) is None
+
+
 def test_ensure_server_with_start_off_and_no_server_fails_and_starts_none():
     """TD-2842: with `start` off `ensure_server` only sets the options of a server that runs; against none it fails
     and makes none. A copy that runs `start-server` whatever `start` says fails here."""
