@@ -2,17 +2,18 @@
  "id": "TD-3268",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3268",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3268",
  "pr": 6224,
- "entered_at": "2026-12-16T17:47:00Z",
+ "entered_at": "2026-12-16T17:52:34Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d489e6c66d82ce957f46fd5e788f3b15ed438f40",
+   "head": "772b20e07702d06189bb97b1c68cc84cc4bbf43d",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -140,6 +141,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T17:47:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 772b20e07. Ready. The fix does what TD-3268 names: page_widths on /settings with director: {} shows 'wider than its window' and the 0 px note at the merge base and neither at the head, and every other finding is identical between the two. The three screenshots match the UI check's lines, and the 5 new tests pass at the head. One finding, not blocking: the UI check says '/settings: nothing found', but the head's page_widths on a --director scratch home prints 29 findings here, all small fields and press areas at 844x390 and 820x1180. They are the same 29 at the merge base and none comes from this diff, but the line, and the Done when's 'reports nothing', should be read as 'nothing wider or squeezed'.",
+   "by": "ao-shiftlead-review-td-3268",
+   "to": "protected-read",
+   "head": "772b20e07702d06189bb97b1c68cc84cc4bbf43d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3268",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T17:47:49Z",
+    "ended": "2026-12-16T17:52:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 783146,
+      "cache_write": 64914,
+      "input": 22,
+      "output": 7837,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4947
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 10,
+      "output": 3007,
+      "cache_read": 296521,
+      "cache_write": 62759,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3404
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T17:52:34Z"
   }
  ],
  "intent": null,
