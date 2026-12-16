@@ -2,22 +2,29 @@
  "id": "TD-3298",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3298",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3298",
  "pr": 6156,
- "entered_at": "2026-12-16T09:41:32Z",
+ "entered_at": "2026-12-16T09:44:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "eba4cede486a33f31c0996917f5e21256d70270f",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T09:41:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at eba4cede486a33f31c0996917f5e21256d70270f. tests/test_help.py, test_help_once_a_page.py and test_help_tip_browser.py pass there (19 passed), and I found nothing wrong in help_attr/help_whole, helps.js, its route or the listener. 1. [blocking] The UI check's screenshots do not show what its lines cite them for (design \u00a74.9b *A UI change is verified by its builder*). docs/mockups/reviews/2026-12-16-td3298-sessions-tip.png is cited for Close session's hover title '(light and dark)', but is one 760x246 image, light theme only. docs/mockups/reviews/2026-12-16-td3298-send-a-test.png is cited for two states, dirty ('save first: a test sends the saved values') and clean (the help sentence), in '(both themes)', but is one 820x234 image of the clean state in light theme only: no dark, and the dirty state appears nowhere. To fix: commit the missing shots (dark for both, and Send a test dirty), or reword the UI check lines to claim only what the images show while still giving the dirty state a screenshot. No code change is needed for this. 2. [non-blocking] src/shiftlead/ui/static/app.js, AO.settings' teamHead reread (`got.innerHTML !== teamHead.innerHTML`): #teamhead includes team_press.html, whose Start and Wind down now carry data-tip. Once one is hovered, the listener's title makes an unchanged re-read compare unequal and replace the head's innerHTML (focus on a head button is lost). Before this PR the two sides were equal. The fix is the one the card page got: compare AO.asDrawn(teamHead) with got.outerHTML, or file it beside TD-3312.",
+   "by": "ao-shiftlead-review-td-3298",
+   "to": "build",
+   "head": "eba4cede486a33f31c0996917f5e21256d70270f",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3298",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T09:42:41Z",
+    "ended": "2026-12-16T09:44:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1022213,
+      "cache_write": 113070,
+      "input": 22,
+      "output": 7494,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7317
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T09:44:39Z"
   }
  ],
  "intent": null,
