@@ -2,22 +2,29 @@
  "id": "TD-2961",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2961",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2961",
  "pr": 6114,
- "entered_at": "2026-12-16T04:47:34Z",
+ "entered_at": "2026-12-16T04:49:29Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "262fb71dda9a8feb0ed4bc1c1c6ef42ba484e276",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T04:47:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #6114 at 262fb71. tests/test_design_doc.py passes (102). 1. BLOCKING. docs/design/4.4-host-agent.md, the cross-repo sentence, now says a blocker archived in another repo 'releases as a local one does (closed done, or Superseded to an end that is)'. The home does not do that. `ledger.Registry.__call__` (src/sessionorc/ledger.py:1156-1157) answers `('archived', '')` with no status or successor, and `ledgerboard._chain` reads a missing status as closed and done. Run at this head with `Blocked by: other#TD-5` and other's archived TD-5 at `Status: Dropped`, `lb.pickable(..., Registry([other]))` gives pickable True and 'every blocker is archived'; the same blocker archived Dropped locally gives False. The old text ('archived there, the block lifts') was true of the home and this PR makes it false, so Done when (glossary, 4.4 and the reader agree) is unmet. The glossary's unqualified 'an archived entry named releases only when it closed done', the history line and the PR body make the same claim. Fix: either have Registry return the archived entry's status and successor, with a cross-repo Dropped case in the test, or keep 4.4 as the code is (the home's resolver gives no Status, so any archived cross-repo blocker lifts), qualify the glossary and history, and file the gap. 2. Non-blocking. 'releases only when ... Resolved (or another closing word STATUS_WORDS knows, or none)', and the glossary's 'closed done (Resolved, or another closing Status word, or none)', leave out that an archived entry whose Status is Open, Partly or In progress also releases: `_archived_status` reads any known word but Superseded and Dropped as resolved, and Open is no closing word. Checked: a blocker archived with `Status: Open` gives pickable True. Say any known Status word but Superseded and Dropped.",
+   "by": "ao-shiftlead-review-td-2961",
+   "to": "build",
+   "head": "262fb71dda9a8feb0ed4bc1c1c6ef42ba484e276",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2961",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T04:48:14Z",
+    "ended": "2026-12-16T04:49:29Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 437787,
+      "cache_write": 71509,
+      "input": 14,
+      "output": 2370,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3973
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T04:49:29Z"
   }
  ],
  "intent": null,
