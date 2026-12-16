@@ -2,19 +2,20 @@
  "id": "TD-3223",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3223",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
- "entered_at": "2026-12-16T00:22:48Z",
+ "entered_at": "2026-12-16T00:27:53Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "888d96c356b33195c5e55e9e1be5023f66ad9284",
+   "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -776,6 +777,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:22:48Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #6063 at cb81e42a7: ship. 4 findings, none blocking; the first two are the first read's, confirmed and still open at this head. Checked against the code at that head: the re-top and join match needs only the ids a stub carries; every count the browser recounts (headings, summary, switch, per-repo numbers) reads only fields a stub holds; a rank move names its neighbours from data-upnext; the null-state history writes listed are all the Queue page's own; links to a row (a.qon, a completed line's card link) fall through to the anchor road, so a stubbed target is covered. I also ran the pagehide step in headless Chromium with the back-forward cache off: the state and scroll offset written on pagehide are there on the Back load. cadence/precheck is green. 1. The find exception is stated too narrowly (4.5-ui.md lines 2996 and 4775: \"only an address typed or shared with find=\"). A find typed on the page is written into the address by setPicks, so a reload, a Back without the cache, or a message page's Back under a find also sends Up next whole, about 3.2 MB. Line 3082 (\"is served stubbed\") is untrue there too. 2. docs/history/TD-3223.md has no \"## \u00a74.5a\" heading though the PR changes that table. scripts/history.py matches a section exactly, so \u00a74.5a's record will not show this change. 3. Page loads contradicts screen 12 (4.5-ui.md about line 4771): the rest comes \"on an anchor the stubs name (a stub names its card, its open members and every archived row the card draws)\". Screen 12, the \u00a74.5a row and TD-3246 say an archived row is no target that reads the rest, and that a mail item is one, which this sentence leaves out. The build should follow screen 12 and TD-3246; correct the sentence in the build's PR. 4. A drawn card the reading holds only as a stub has its archived rows drawn done, but nothing says the same for its header when its top entry was archived (4.5-ui.md line 2404; qDiff's doneHeads). As TD-3246 has it, that header keeps live controls until Refresh, though the server still checks a press. Rare; the build can read it from the stub's archived ids if they include the top entry, which should be said.",
+   "by": "ao-shiftlead-second-read-td-3223",
+   "to": "fact-check",
+   "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:25:32Z",
+    "ended": "2026-12-16T00:27:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 532643,
+      "cache_write": 138265,
+      "input": 14,
+      "output": 5580,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1776
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 14496,
+      "cache_read": 1437761,
+      "cache_write": 202640,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1373
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:27:53Z"
   }
  ],
  "intent": null,
