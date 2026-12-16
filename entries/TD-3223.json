@@ -2,19 +2,19 @@
  "id": "TD-3223",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3223",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-3223-design",
  "pr": 6063,
- "entered_at": "2026-12-16T00:17:25Z",
+ "entered_at": "2026-12-16T00:22:48Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "888d96c356b33195c5e55e9e1be5023f66ad9284",
+   "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -723,6 +723,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:17:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "First read of #6063 at cb81e42: ship. 2 findings, neither blocking. I checked the claims the design rests on against the code at that head (_row gives an archived row no anchor, onCard never reads data-qid, back_url is /queue?<picks>#<message id>, the head restore writes a null history state, Q_BLOCKS is decide and do, the Queue history writes it lists are all of them) and they hold; the five findings of the earlier first read are fixed; cadence/precheck is green. 1. The find exception is stated too narrowly (4.5-ui.md, screen 12 *Up next*: *When Up next is sent whole*, first bullet, and *Page loads*: \"only an address typed or shared with `find=` in it sends it\"). A find typed on the page is written into the address (setPicks, AO.qQuery puts find= in), and AO.openEntry takes back from location.search. So typing a find and then reloading, coming Back without the back-forward cache, or opening a message and pressing its Back each load /queue?find=\u2026 and get Up next whole, about 3.2 MB, over rule 4 sizes. The message-page Back paragraph (\"is served stubbed\") is also untrue when the picks hold a find. The behaviour as ruled is consistent; say in the build or a later edit that these loads are among the exception, in the synopsis too. 2. docs/history/TD-3223.md has only a \"## \u00a74.5\" heading, while the PR adds a \u00a74.5a row and amends several more. AGENTS.md puts the dated fact under the same section, so scripts/history.py for \u00a74.5a will not find this change. Add a \"## \u00a74.5a\" line.",
+   "by": "ao-shiftlead-first-read-td-3223",
+   "to": "second-read",
+   "head": "cb81e42a7e926cd188a2f7bbe1af7bd3230a63d1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3223",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:18:13Z",
+    "ended": "2026-12-16T00:22:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1613683,
+      "cache_write": 155867,
+      "input": 28,
+      "output": 16917,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1155
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 148,
+      "output": 102864,
+      "cache_read": 7570105,
+      "cache_write": 853319,
+      "turns": 73,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.9562
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:22:48Z"
   }
  ],
  "intent": null,
