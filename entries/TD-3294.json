@@ -2,19 +2,20 @@
  "id": "TD-3294",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3294",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3294",
  "pr": 6138,
- "entered_at": "2026-12-16T07:38:05Z",
+ "entered_at": "2026-12-16T07:40:39Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:ship": 2,
   "second-read:changes-wanted": 1,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "3144b01251412893adfb8384df84fadc97f323a0",
+   "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +356,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T07:38:05Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at b7e8d85fa (docs only) against TD-3294's Done when, the design sections it changes and the UI code they describe. Ready: the earlier blocking findings (the attribute name, the joined titles, a script-set title, the menu roads, the stale filled menu, helps.js's load order) are closed in \u00a74.5 and in TD-3298 / TD-3299, where a builder reads them. The six joined-title sites are all there are; no control has its title as its only name, so TD-3298's Done when can hold; the rollup's own data-menu is read only inside #rollup, so it does not clash with the mark's. cadence/precheck is green on this head. Four findings, none blocking. 1-3 are the first read's, which I checked and confirm; each is for a build. 1. TD-3299: placeMenu (app.js:1109-1114) leaves style.top and style.left on .menu after it closes, so AO.asDrawn must drop those too, or the card page (app.js:6644, 6648) still swaps an unchanged unit. TD-3299's opened-and-closed test would catch it. 2. TD-3298: the team page's head re-read compares innerHTML (app.js:12224), and team_press.html's Start / Wind down carry help titles, so a hover's title makes an unchanged head read as changed and be replaced after a press. Use AO.asDrawn there as well. 3. TD-3298: the listener should resolve closest('[data-tip]') from the event target. #fwho, #softkeys, #fibar, plus_card and the Spend page's seg groups carry the title on a container whose children are what the pointer reaches, and no test named in the entry hovers a child. 4. The PR body still says the no-pick load (1,028,968 bytes) is over 1 MB; the bound is 1,048,576 (tests/test_ui_page_bytes.py:27), so only the load with the switch was over. \u00a74.5 itself now says this correctly.",
+   "by": "ao-shiftlead-second-read-td-3294",
+   "to": "fact-check",
+   "head": "b7e8d85faa95a3ec6ed5e6a2ebb0bb16e229dfde",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3294",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T07:38:55Z",
+    "ended": "2026-12-16T07:40:39Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 452768,
+      "cache_write": 112416,
+      "input": 12,
+      "output": 3826,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.553
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 20,
+      "output": 10529,
+      "cache_read": 971909,
+      "cache_write": 127276,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3151
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T07:40:39Z"
   }
  ],
  "intent": null,
