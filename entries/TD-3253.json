@@ -2,18 +2,19 @@
  "id": "TD-3253",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3253",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
- "entered_at": "2026-12-16T19:38:22Z",
+ "entered_at": "2026-12-16T19:40:33Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 1,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9b6753a4af57f0e68172ebff6c7febc3cb478477",
+   "head": "1ee649f9d39f6d09bf496a70933a9fc9aabe3d0f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -668,6 +669,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T19:38:22Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1ee649f9d39f6d09bf496a70933a9fc9aabe3d0f. Both findings of the read at 9b6753a4 are answered in the text (the card part moves rev; the message page's reload carries the press serial), and it merges cleanly with main. Checked against origin/main's code and TD-3217's head 7fc19900; no code was run. 1 finding, blocking. BLOCKING 1. After Allow or Deny, the kept rows have no row for the record's next waiting permission, though the design says they do. \u00a74.5 'What a press took away is held out' (docs/design/4.5-ui.md:5171-5173) holds the answered call's row and says the next prompt is one the record's open_prompts stack 'already holds under it with its own deadline: the next read draws that one'. TD-3262's Done-when requires 'an allow on a record with two open prompts draws the next one at once', and the synopsis (line 29) promises 'the next waiting permission shows at once'. But the next read reads kept state rows, and state_rows (src/shiftlead/ui/inbox.py:360 on main) builds one permission row per record, from `pending` alone (the newest open prompt, its call = pending.tool_use_id). The rest of the stack reaches only the card view's `others` (ui/cards.py:526), which no state row carries. So with prompts A (newest) and B open and A allowed, the read drops A's row and finds no B row. B, which has a deadline, is missing from the Inbox, its count and a holder's Queue card until a build begun after the press is kept: 1.4 to 4 s by the design's figures, about 8 s behind a build in progress. Today a fresh list draws it on the next read. The Done-when cannot pass with the build held, as its neighbouring tests hold it. Cure, one of: say the build keeps what the substitution needs (a permission row per open permission, or the stack on the row) and that the read puts the next unheld one in the held row's place, counted, in the card part too, with `pendings` in ROW_KEYS (it names only `pending` whole, so a change under the top prompt asks no build); or drop 'at once' and state that the next prompt comes with the next build, in \u00a74.5, TD-3262 Fix 8 and Done-when, and the synopsis.",
+   "by": "ao-shiftlead-first-read-td-3253",
+   "to": "design",
+   "head": "1ee649f9d39f6d09bf496a70933a9fc9aabe3d0f",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.349 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T19:38:53Z",
+    "ended": "2026-12-16T19:40:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 480606,
+      "cache_write": 85684,
+      "input": 14,
+      "output": 2287,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4617
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 190,
+      "output": 93012,
+      "cache_read": 12207990,
+      "cache_write": 867564,
+      "turns": 93,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.8424
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T19:40:33Z"
   }
  ],
  "intent": null,
