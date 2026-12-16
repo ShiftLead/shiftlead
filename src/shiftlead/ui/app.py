@@ -5889,9 +5889,10 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             apply_picks(queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.fleet), picks, rd.teams),
             queue_window(request.query_params),
         )
-        # Up next's first thirty and Waiting's first ten, a stub for each of the rest, every count whole (§4.5 screen 12
-        # *Up next* and *Waiting*: *Only what is shown*, TD-3246, TD-3330): the page cut or whole as one — whole on
-        # `open=up_next`, on a load with a find, and on a load of 35 Up next cards or fewer beside 15 Waiting or fewer
+        # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for each of
+        # the rest, every count whole (§4.5 screen 12 *Up next*, *Waiting* and *Recently completed*: *Only what is
+        # shown*, TD-3246, TD-3330, TD-3331): the page cut or whole as one — whole on `open=up_next`, on a load with a
+        # find, and on a load of 35 Up next cards or fewer beside 15 Waiting or fewer and 35 day lines or fewer
         part = bool(request.query_params.get("part"))
         opened = str(request.query_params.get("open") or "").split(",")
         view = bound_queue(

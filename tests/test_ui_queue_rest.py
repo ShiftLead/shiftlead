@@ -214,7 +214,7 @@ def test_the_rest_is_read_once_by_part_1_with_open_up_next():
     rest = rest[: rest.index("\n    }\n")]
     assert 'q.set("open", "up_next")' in rest and "if (restRead) return restRead;" in rest
     assert "askedRest = true;" in rest
-    assert "AO.qPast(fresh) === null" in rest  # only a whole reading is the rest
+    assert "!AO.qStubbed(fresh)" in rest  # only a whole reading is the rest: no group cut, the lines among them
     # every later re-read of a page that asked for it, or draws Up next whole, reads it whole
     assert 'if (askedRest || !stubbed()) q.set("open", "up_next");' in q
     # a stubbed reading on a whole page is dropped, a whole one on a stubbed page is the rest
@@ -225,7 +225,8 @@ def test_the_line_reads_its_states_and_counts_the_stubs_the_picks_pass():
     q = _queue_js()
     assert '"reading…"' in q and '"could not read — press again"' in q and "`+${n} more ${word}`" in q
     assert '["#qwmore", "waiting", "waiting"]' in q
-    assert 'if (e.target.closest("#qmore, #qwmore")) { restFailed = false; readRest(); return; }' in q
+    assert '["#qdmore", "completed", "completed"]' in q  # TD-3331
+    assert 'if (e.target.closest("#qmore, #qwmore, #qdmore")) { restFailed = false; readRest(); return; }' in q
     assert "!pastOf().some((st) => !stubOff(st))" in q  # #qnone: no drawn card and no stub the picks pass
 
 

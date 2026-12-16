@@ -1505,6 +1505,12 @@ def _find_text(rows: list[Mapping[str, Any]]) -> str:
     return " ".join(bits).lower()
 
 
+def _line_find(rows: list[Mapping[str, Any]]) -> str:
+    """A completed line's find text: `_find_text`'s, each id and each word written once (§4.5 screen 12 *Recently
+    completed*, TD-3331) — a line's top entry is its card's id and title again, and a bare id its own whole form."""
+    return " ".join(dict.fromkeys(_find_text(rows).split()))
+
+
 def _finds(w: str, text: str) -> bool:
     """A find word in a card's or line's find text: an id whole — `TD-7` never finds TD-70 or TD-77 — and a
     title's words as written, anywhere."""
@@ -1904,7 +1910,7 @@ def queue_view(
                 "id": str(c.get("id") or ""),
                 "ids": [str(e.get("qid") or "") for e in ents if e.get("qid")],
                 "repo": str(c.get("id") or "").partition("#")[0],
-                "find": _find_text([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
+                "find": _line_find([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
                 "at": at,
                 "age": _aged(c.get("at") or c.get("closed"), at, now),
                 "show": _show(str(c.get("id") or ""), one_repo),
@@ -1940,7 +1946,7 @@ def queue_view(
                     "kind": "row",
                     "ids": [str(r.get("qid") or "")] if r.get("qid") else [],  # the Queue's find matches it (TD-1762)
                     "repo": str(r.get("repo") or str(r.get("qid") or "").partition("#")[0]),
-                    "find": _find_text([r]),
+                    "find": _line_find([r]),
                     "at": at,
                     "age": _aged(r.get("closed"), at, now),
                     "show": r["show"],
@@ -2424,6 +2430,11 @@ UP_NEXT_WHOLE_AT = 35
 # load is whole only where Waiting has fifteen cards or fewer too (*A page is cut or whole as one*)
 WAITING_SHOWN = 10
 WAITING_WHOLE_AT = 15
+# Recently completed's lines the same way (screen 12 *Recently completed*: *Only the window's newest thirty lines are
+# sent*, TD-3324, built by TD-3331): the window's newest thirty, and a load is whole only where the day window holds
+# thirty-five lines or fewer too
+COMPLETED_SHOWN = 30
+COMPLETED_WHOLE_AT = 35
 
 _MAILROW = re.compile(r'<div class="mailrow\b[^"]*"[^>]*>')
 _ATTR = re.compile(r'\sdata-(msg|page)="([^"]*)"')
@@ -2463,12 +2474,16 @@ def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
 
 def page_whole(view: Mapping[str, Any], *, whole: bool, load: bool) -> bool:
     """Whether a reading is sent whole, every group at once (§4.5 screen 12 *Up next*: *A page is cut or whole as
-    one*, TD-3324): `whole` (`open=up_next`, or a load with a find), or a load with Up next within `UP_NEXT_WHOLE_AT`
-    and Waiting within `WAITING_WHOLE_AT`; a re-read otherwise is cut, however few are past each group's n."""
+    one*, TD-3324): `whole` (`open=up_next`, or a load with a find), or a load with Up next within `UP_NEXT_WHOLE_AT`,
+    Waiting within `WAITING_WHOLE_AT` and the day window's completed lines within `COMPLETED_WHOLE_AT` (TD-3331); a
+    re-read otherwise is cut, however few are past each group's n."""
     if whole:
         return True
+    day = sum(1 for ln in (view.get("completed") or {}).get("lines") or () if "day" in (ln.get("wins") or ()))
     return load and (
-        len(view.get("up_next") or ()) <= UP_NEXT_WHOLE_AT and len(view.get("waiting") or ()) <= WAITING_WHOLE_AT
+        len(view.get("up_next") or ()) <= UP_NEXT_WHOLE_AT
+        and len(view.get("waiting") or ()) <= WAITING_WHOLE_AT
+        and day <= COMPLETED_WHOLE_AT
     )
 
 
@@ -2498,16 +2513,55 @@ def cut_group(view: dict[str, Any], group: str, picks: Mapping[str, Any], teams:
     return view
 
 
+def line_stub(ln: Mapping[str, Any]) -> dict[str, Any]:
+    """A completed line past the window's newest thirty (§4.5 screen 12 *Recently completed*, TD-3331): what the picks,
+    the window picker's counts, the heading's share and an anchor read of it — its key (`data-key`), its entries' ids,
+    its `n`, its repos and its windows (`data-w`)."""
+    return {
+        "key": f"{ln.get('kind')}:{ln.get('show')}",
+        "ids": list(ln.get("ids") or ()),
+        "n": int(ln.get("n") or 1),
+        "repos": [str(ln.get("repo") or "")],
+        "w": list(ln.get("wins") or ()),
+    }
+
+
+def cut_lines(view: dict[str, Any], picks: Mapping[str, Any]) -> dict[str, Any]:
+    """Recently completed's sent window cut on a stubbed reading (§4.5 screen 12 *Recently completed*: *Which rule sends
+    the lines*, TD-3331), after `apply_picks` has marked each line and `send_window` picked the window: a request with
+    a find sends the window's lines whole (a stub holds no words for it); one with the switch sends every line as a stub
+    (the switch passes no line, so none is drawn and `more` is 0); any other draws the window's newest `COMPLETED_SHOWN`
+    the team chips pass and stubs the rest (`line_stub`). `completed.sent` is what is drawn, `completed.past` the stubs
+    newest first (None where nothing is past), `completed.more` the stubs the picks pass (*+n more completed*)."""
+    done = view.setdefault("completed", {"lines": [], "counts": {}})
+    sent = list(done.get("sent") if done.get("sent") is not None else done.get("lines") or ())
+    if picks.get("find"):
+        return view
+    if picks.get("filter"):
+        drawn: list[Mapping[str, Any]] = []
+    else:
+        drawn = [ln for ln in sent if not ln.get("off")][:COMPLETED_SHOWN]
+    keep = {id(ln) for ln in drawn}
+    past = [ln for ln in sent if id(ln) not in keep]
+    done["sent"] = drawn
+    done["past"] = [line_stub(ln) for ln in past] or None  # nothing past the thirty: the window is drawn whole
+    done["more"] = 0 if picks.get("filter") else sum(1 for ln in past if not ln.get("off"))
+    return view
+
+
 def bound_queue(
     view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str], *, whole: bool, load: bool
 ) -> dict[str, Any]:
     """The Queue cut to what the first paint draws, as one page (§4.5 screen 12 *Up next*: *A page is cut or whole as
-    one*): the page's judgement (`page_whole`) made once, then Up next and Waiting each cut at its own n (`cut_group`),
-    or neither (`past` and `wpast` None, `more` and `wmore` 0)."""
+    one*): the page's judgement (`page_whole`) made once, then Up next and Waiting each cut at its own n (`cut_group`)
+    and Recently completed's window at its newest thirty (`cut_lines`, TD-3331), or none of them (`past` and `wpast`
+    None, `more` and `wmore` 0, `completed.past` None)."""
     for _, past_key, more_key in _CUTS.values():
         view[past_key], view[more_key] = None, 0
+    done = view.setdefault("completed", {"lines": [], "counts": {}})
+    done["past"], done["more"] = None, 0
     if page_whole(view, whole=whole, load=load):
         return view
     for group in _CUTS:
         cut_group(view, group, picks, teams)
-    return view
+    return cut_lines(view, picks)

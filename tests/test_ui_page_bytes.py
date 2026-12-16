@@ -13,7 +13,11 @@ at the live counts it sends some 60 KB gzipped of the 150 KB and 780 KB decoded 
 the one held close and the gzipped one has room.
 
 TD-3330 (design TD-3324): Waiting is cut as Up next is — its first ten cards and a stub for each of the rest on
-`#qwaiting` (`data-wpast`, `data-waiting` its whole order), the page cut or whole as one (`bound_queue`)."""
+`#qwaiting` (`data-wpast`, `data-waiting` its whole order), the page cut or whole as one (`bound_queue`).
+
+TD-3331 (design TD-3324): Recently completed's window is cut as well — its newest thirty lines and a stub for each of
+the rest on the group's list (`data-dpast`), the day window's thirty-five lines a term of the page's judgement, and the
+lines sent whole on a whole reading and on a find, as stubs alone under the switch."""
 
 from __future__ import annotations
 
@@ -31,6 +35,8 @@ from fastapi.testclient import TestClient
 from sessionorc import queue as queue_mod
 from shiftlead.ui.org import DOING_SHOWN, doing_shown
 from shiftlead.ui.queue import (
+    COMPLETED_SHOWN,
+    COMPLETED_WHOLE_AT,
     UP_NEXT_SHOWN,
     UP_NEXT_WHOLE_AT,
     WAITING_SHOWN,
@@ -241,16 +247,16 @@ def _completed(base: int, n: int, hours: float, entries: int) -> dict:
     return {"id": ids[0], "ids": ids, "titles": {}, "closed": at[:10], "pr": 7000 + n, "at": at, "entries": ents}
 
 
-def _groups(queue: dict, root: str, waiting: int) -> dict:
+def _groups(queue: dict, root: str, waiting: int, day: int = COMPLETED_DAY) -> dict:
     """The reading with the live Queue's other groups beside its Up next: In progress, Waiting, the kept cards and
-    the day's completed lines (`IN_PROGRESS`, `waiting`, `KEPT`, `COMPLETED_DAY`)."""
+    the day's completed lines (`IN_PROGRESS`, `waiting`, `KEPT`, `day`, by default `COMPLETED_DAY`)."""
     cards = [_group_card(20000, n, "in_progress", root) for n in range(IN_PROGRESS)]
     cards += [_group_card(30000, n, "waiting", root) for n in range(waiting)]
     # the seeded ledger's own Waiting cards (its entries blocked by one it does not hold) wait no more: Waiting is
     # `waiting` cards of the live ones' shapes, and Up next the ledger's 300
     up_next = [{**c, "group": "up_next", "wait": None} if c["group"] == "waiting" else c for c in queue["cards"]]
     completed = [_completed(50000, n, 1 + n % 20, 20 if n == 0 else 1) for n in range(KEPT)]  # one big, as live
-    completed += [_completed(60000, n, 1 + n * 20 / COMPLETED_DAY, 1 + n % 3) for n in range(COMPLETED_DAY)]
+    completed += [_completed(60000, n, 1 + n * 20 / max(day, 1), 1 + n % 3) for n in range(day)]
     # and the week's lines past the day, as many as the live page sent (27, of 79 lines)
     completed += [_completed(70000, n, 30 + n * 5, 1 + n % 3) for n in range(COMPLETED_WEEK)]
     return {**queue, "cards": cards + up_next, "completed": completed + list(queue.get("completed") or [])}
@@ -275,10 +281,13 @@ def _kept_items() -> list[dict]:
     ]
 
 
-def _app(tmp_path, monkeypatch, home=None, waiting: int | None = None, up_next: int | None = None):
+def _app(
+    tmp_path, monkeypatch, home=None, waiting: int | None = None, up_next: int | None = None, day: int = COMPLETED_DAY
+):
     """The UI's app on the seeded home, its host agent a fake that answers from `_home` (or `home`, a browser test's
     own seed built on it); with `waiting`, the Queue's other groups at the live counts too, Waiting at `waiting`
-    cards (`_groups`); with `up_next`, the reading keeps that many of its Up next cards, the first in key order."""
+    cards and the day window at `day` completed lines (`_groups`); with `up_next`, the reading keeps that many of its
+    Up next cards, the first in key order."""
     root = str(tmp_path / "samscrape")
     repos, fleet, doing = (home or _home)(root)
     if waiting is not None:
@@ -287,7 +296,7 @@ def _app(tmp_path, monkeypatch, home=None, waiting: int | None = None, up_next: 
     # fyi about every tenth entry, so Up next's cards past the thirty carry Decide and Read items
     queue = queue_mod.reading(repos, [], NOW)
     if waiting is not None:
-        queue = _groups(queue, root, waiting)
+        queue = _groups(queue, root, waiting, day)
     if up_next is not None:
         ups = [c for c in queue["cards"] if c["group"] == "up_next"][:up_next]
         queue = {**queue, "cards": [c for c in queue["cards"] if c["group"] != "up_next" or c in ups]}
@@ -378,9 +387,11 @@ def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch
     # Up next past its thirty and Waiting past its ten, stubbed (TD-3246, TD-3330)
     assert groups == {"in_progress": IN_PROGRESS, "waiting": WAITING_SHOWN, "kept": KEPT, "up_next": UP_NEXT_SHOWN}
     assert len(_past(html)) > UP_NEXT_SHOWN and len(_wpast(html)) == WAITING - WAITING_SHOWN
-    # the day's lines are what the group sends (the week's on the window's pick), every one of them
+    # the day's lines are what the group sends (the week's on the window's pick): its newest thirty, and a stub for
+    # each of the rest (TD-3331)
     days = re.findall(r'<div class="qdline[^"]*"[^>]*data-w="([^"]*)"', html)
-    assert len(days) == COMPLETED_DAY and all("day" in w.split() for w in days)
+    assert len(days) == COMPLETED_SHOWN and all("day" in w.split() for w in days)
+    assert len(_dpast(html)) == COMPLETED_DAY - COMPLETED_SHOWN
     cards = re.split(r'(?=<div class="qcard )', html)[1:]
     kept = [c for c in cards if " g-kept" in c[:200]]
     assert all('data-kind="board" data-rkind="board" data-section="needs"' in c for c in kept)  # each its Do item
@@ -689,12 +700,165 @@ def test_with_no_up_next_card_waitings_stubs_order_and_line_are_on_its_own_group
 
 def test_fifteen_waiting_beside_thirty_five_up_next_are_sent_whole(tmp_path, monkeypatch):
     """Through the page: thirty-five Up next cards beside fifteen Waiting are sent whole; a sixteenth cuts both."""
-    app = _app(tmp_path, monkeypatch, waiting=WAITING_WHOLE_AT, up_next=UP_NEXT_WHOLE_AT)
+    app = _app(tmp_path, monkeypatch, waiting=WAITING_WHOLE_AT, up_next=UP_NEXT_WHOLE_AT, day=COMPLETED_WHOLE_AT)
     html = TestClient(app).get("/queue").text
     assert len(re.findall(r'class="qcard [^"]*" data-card=', _upnext(html))) == UP_NEXT_WHOLE_AT
     assert _past(html) is None and _wpast(html) is None
     assert len(re.findall(r'class="qcard [^"]*" data-card=', _waiting(html))) == WAITING_WHOLE_AT
-    app = _app(tmp_path, monkeypatch, waiting=WAITING_WHOLE_AT + 1, up_next=UP_NEXT_WHOLE_AT)
+    app = _app(tmp_path, monkeypatch, waiting=WAITING_WHOLE_AT + 1, up_next=UP_NEXT_WHOLE_AT, day=COMPLETED_WHOLE_AT)
     html = TestClient(app).get("/queue").text
     assert len(_past(html)) == UP_NEXT_WHOLE_AT - UP_NEXT_SHOWN
     assert len(_wpast(html)) == WAITING_WHOLE_AT + 1 - WAITING_SHOWN
+
+
+# ---- Recently completed's window cut as Up next is (§4.5 screen 12 *Recently completed*: *Only the window's newest
+# thirty lines are sent*, *Which rule sends the lines*; TD-3331, design TD-3324) ----
+
+LIVE_DAY = 98  # the live Queue's day lines on 2026-12-16
+
+
+def _dpast(html: str) -> list | None:
+    got = re.search(r"data-dpast='([^']*)'", html)
+    return json.loads(unescape(got.group(1))) if got else None
+
+
+def _lines(html: str) -> list[str]:
+    """The drawn completed lines' keys, in the page's order."""
+    return re.findall(r'<div class="qdline[^"]*"[^>]*data-key="([^"]*)"', html)
+
+
+def _day_count(html: str) -> str:
+    """The heading's day count, as drawn."""
+    return re.search(r'data-wv="day"> <span class="qshare" data-of="(\d+)">\(([^)]*)\)</span>', html).group(2)
+
+
+def test_the_day_window_of_98_lines_draws_thirty_and_a_stub_for_each_of_the_rest(tmp_path, monkeypatch):
+    """The Done when's seeded home: thirty lines and 68 stubs, newest first, every count whole, the line under the
+    thirtieth; under the switch no line is drawn and no *+n more completed*."""
+    c = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING, day=LIVE_DAY))
+    html = c.get("/queue").text
+    drawn, past = _lines(html), _dpast(html)
+    assert len(drawn) == COMPLETED_SHOWN and len(past) == LIVE_DAY - COMPLETED_SHOWN
+    assert all(set(st) == {"key", "ids", "n", "repos", "w"} for st in past)
+    assert all("day" in st["w"] for st in past) and not set(drawn) & {st["key"] for st in past}
+    whole = c.get("/queue?part=1&open=up_next").text
+    assert _lines(whole) == drawn + [st["key"] for st in past]  # newest first, the stubs after the thirty
+    entries = sum(st["n"] for st in past) + sum(int(n) for n in re.findall(r'class="qdline[^"]*" data-n="(\d+)"', html))
+    assert _day_count(html) == str(entries) == _day_count(whole)
+    assert f">Day ({entries})</button>" in html  # the window picker's count, whole
+    more = f'id="qdmore" title="read the rest of Recently completed">+{LIVE_DAY - COMPLETED_SHOWN} more completed'
+    assert more in html
+    switch = c.get("/queue?filter=needs-you").text
+    assert (
+        _lines(switch) == []
+        and len(_dpast(switch)) == LIVE_DAY
+        and 'id="qdmore"' not in switch.replace('qmore qoff" type="button" id="qdmore"', "")
+    )
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/queue?find=TD-1100",  # a load with a find
+        "/queue?part=1&open=up_next",  # the rest
+        "/queue?part=1&open=up_next&filter=needs-you",  # the rest with the switch on: the switch loses
+        "/queue?filter=needs-you&find=x",  # a load with the switch and a find: the find wins
+    ],
+)
+def test_a_whole_reading_sends_every_line_whatever_the_switch(tmp_path, monkeypatch, path):
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING, day=LIVE_DAY)).get(path).text
+    assert _dpast(html) is None and 'id="qdmore"' not in html
+    assert len(_lines(html)) == LIVE_DAY
+
+
+def test_the_archive_read_sends_the_lines_whole_and_stubs_the_cards(tmp_path, monkeypatch):
+    html = (
+        TestClient(_app(tmp_path, monkeypatch, waiting=WAITING, day=LIVE_DAY))
+        .get("/queue?part=1&win=month&find=TD-60100")
+        .text
+    )
+    assert _dpast(html) is None and _past(html) is not None and _wpast(html) is not None
+    assert len(_lines(html)) == LIVE_DAY + COMPLETED_WEEK  # the month's every line
+
+
+def test_a_wider_windows_read_on_a_stubbed_page_is_cut_however_few_are_past(tmp_path, monkeypatch):
+    c = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING, day=10))
+    week = c.get("/queue?part=1&win=week").text
+    assert len(_lines(week)) == COMPLETED_SHOWN and len(_dpast(week)) == 10 + COMPLETED_WEEK - COMPLETED_SHOWN
+    assert all("week" in st["w"] for st in _dpast(week))
+
+
+def test_no_lines_find_text_repeats_a_word(tmp_path, monkeypatch):
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING, day=LIVE_DAY)).get("/queue?find=TD-1100").text
+    finds = [unescape(f) for f in re.findall(r'<div class="qdline[^"]*"[^>]*data-find="([^"]*)"', html)]
+    assert len(finds) == LIVE_DAY
+    for f in finds:
+        words = f.split()
+        assert len(words) == len(set(words)), f
+    # each entry's id still found, whole and bare
+    assert (
+        "samscrape#td-60000" in finds[-1].split()
+        and "td-60000" in finds[-1].split()
+        or any("td-60000" in f.split() for f in finds)
+    )
+
+
+def _line(n: int, repo: str = "s", hours: float = 1.0) -> dict:
+    wins = ["4h", "day", "week", "month"] if hours <= 4 else ["day", "week", "month"] if hours <= 24 else ["month"]
+    return {"kind": "card", "show": f"{repo}#TD-{9000 + n}", "ids": [f"{repo}#TD-{9000 + n}"], "repo": repo,
+            "n": 1, "wins": wins, "off": False, "find": ""}  # fmt: skip
+
+
+def _lview(n: int, waiting: int = 0, day: int = 0, repos=("s",)) -> dict:
+    v = _view(n, waiting=waiting)
+    lines = [_line(i, repos[i % len(repos)]) for i in range(day)]
+    v["completed"] = {"lines": lines, "counts": {}, "sent": list(lines), "loaded": "day"}
+    return v
+
+
+def _cut3(v: dict) -> tuple:
+    return (*_cut(v), len(v["completed"]["sent"]), len((v["completed"].get("past")) or ()))
+
+
+def test_the_day_window_is_a_term_of_the_pages_judgement():
+    # thirty-five Up next, fifteen Waiting and thirty-five lines: whole
+    assert _cut3(bound_queue(_lview(35, 15, 35), NO_PICKS, {}, whole=False, load=True)) == (35, 0, 15, 0, 35, 0)
+    # thirty-one, twelve and forty: every group cut, each at its own n
+    assert _cut3(bound_queue(_lview(31, 12, 40), NO_PICKS, {}, whole=False, load=True)) == (30, 1, 10, 2, 30, 10)
+    # a thirty-sixth line alone cuts the page
+    assert _cut3(bound_queue(_lview(20, 5, 36), NO_PICKS, {}, whole=False, load=True)) == (20, 0, 5, 0, 30, 6)
+    # a re-read cuts the lines however few are past the thirty
+    assert _cut3(bound_queue(_lview(20, 5, 31), NO_PICKS, {}, whole=False, load=False)) == (20, 0, 5, 0, 30, 1)
+
+
+def test_the_rules_that_send_the_lines_in_their_order():
+    switch = {**NO_PICKS, "filter": "needs-you"}
+    # a whole reading: every line, the switch on or off
+    v = bound_queue(_lview(40, 0, 40), switch, {}, whole=True, load=False)
+    assert len(v["completed"]["sent"]) == 40 and v["completed"]["past"] is None
+    # any other request with a find: the lines whole, the cards stubbed
+    v = bound_queue(_lview(40, 0, 40), {**switch, "find": "x"}, {}, whole=False, load=False)
+    assert len(v["completed"]["sent"]) == 40 and v["completed"]["past"] is None and v["past"]
+    # then the switch: every line a stub, none drawn, no line under them
+    v = bound_queue(_lview(40, 0, 40), switch, {}, whole=False, load=True)
+    assert v["completed"]["sent"] == [] and len(v["completed"]["past"]) == 40 and v["completed"]["more"] == 0
+    # else the newest thirty
+    v = bound_queue(_lview(40, 0, 40), NO_PICKS, {}, whole=False, load=True)
+    assert [ln["show"] for ln in v["completed"]["sent"]] == [f"s#TD-{9000 + i}" for i in range(30)]
+    assert v["completed"]["more"] == 10
+
+
+def test_a_team_chip_draws_the_newest_thirty_lines_its_repos_pass():
+    from shiftlead.ui.queue import apply_picks
+
+    v = _lview(40, 0, 100, repos=("a", "b"))
+    v["completed"]["lines"] = v["completed"]["sent"]
+    for c in [*v["up_next"], *v["waiting"]]:
+        c["off"] = False
+    picks = {**NO_PICKS, "team": ["b"]}
+    apply_picks(v, picks, {})
+    v = bound_queue(v, picks, {}, whole=False, load=True)
+    drawn = [ln["show"] for ln in v["completed"]["sent"]]
+    assert drawn == [f"b#TD-{9000 + i}" for i in range(1, 61, 2)]  # b's newest thirty
+    past = v["completed"]["past"]
+    assert len(past) == 70 and v["completed"]["more"] == 20  # b's lines past its thirtieth; a's hidden by the chip

@@ -26,7 +26,9 @@
   {#- a kept card (TD-1468): a completed card an open item that needs the person is attached to, drawn as a card at
       the head of the group whatever the window, outside its count, until the item closes #}
   {% if q.kept %}<div class="qcards qkepts">{% for c in q.kept %}{{ qc.card(c) }}{% endfor %}</div>{% endif %}
-  <div class="rlist qdone">
+  {#- on a stubbed page the window's newest thirty lines the picks pass, a stub each past them (`data-dpast`, newest
+      first) and one line for the rest (*Only the window's newest thirty lines are sent*, TD-3331) #}
+  <div class="rlist qdone"{% if q.completed.past is not none and q.completed.past is defined %} data-dpast='{{ q.completed.past | tojson }}'{% endif %}>
   {% for ln in (q.completed.sent if q.completed.sent is defined else q.completed.lines) %}
     <div class="qdline{% if ln.entries %} opens{% endif %}{% if ln.off %} qoff{% endif %}" data-n="{{ ln.n }}" data-repo="{{ ln.repo }}" data-find="{{ ln.find }}" data-key="{{ ln.kind }}:{{ ln.show }}" data-ids="{{ (ln.ids or []) | join(' ') }}" data-w="{{ ln.wins | join(' ') }}"{% if 'day' not in ln.wins %} hidden{% endif %}>
       <div class="qdhead"{% if ln.entries %} role="button" tabindex="0" aria-expanded="false" title="what was done"{% endif %}>
@@ -36,6 +38,7 @@
       {% if ln.entries %}<div class="qdbody" hidden>{% for e in ln.entries %}<div class="qdres"><span class="qid mono">{{ e.show }}</span>{% if e.pr %} <span class="mono">#{{ e.pr }}</span>{% endif %}{% if ln.entries | length > 1 %} <span class="qsub">{{ e.title }}</span>{% endif %}{% if e.resolved or not e.who %}<div class="qsub">{{ e.resolved or 'no Resolved line' }}</div>{% endif %}{% if e.who %}<div class="qsub qwho">{% for part in e.who %}{% if not loop.first %} <span class="qwsep">·</span> {% endif %}{% for s in part %}{% if s.w %}<span class="warnish">{{ s.t }}</span>{% else %}{{ s.t }}{% endif %}{% endfor %}{% endfor %}</div>{% endif %}</div>{% endfor %}</div>{% endif %}
     </div>
   {% endfor %}
+  {% if q.completed.past %}<button class="rrow meta mono more qmore{% if not q.completed.more %} qoff{% endif %}" type="button" id="qdmore" title="read the rest of Recently completed">+{{ q.completed.more }} more completed</button>{% endif %}
     <div class="rrow qsub qdnone"{% if q.completed.counts.day %} hidden{% endif %}>nothing closed{% for w in labels %}<span class="qwinword" data-wv="{{ w }}"{% if w != 'day' %} hidden{% endif %}> {{ words[w] }}</span>{% endfor %}</div>
   </div>
 </section>
