@@ -27,6 +27,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
+from sessionorc import queue as queue_mod
 from sessionorc import unanswered as unanswered_mod
 from sessionorc.client import AgentError
 from sessionorc.client import call_sync as _call_sync
@@ -137,6 +138,20 @@ def suggested_answers(e: Any) -> list[str]:
 
 
 templates.env.globals["suggested_answers"] = suggested_answers
+
+
+def op_by(mark: Any) -> Markup:
+    """The attributes a running press's words carry where the person pressed it (§4.4 *A press is an operation*,
+    TD-3242): its operation's id and the words a page that did not press it draws, *deciding — by you, on another
+    page*; the page that pressed it keeps the words as drawn (`AO.drawOpBy`). A session's press is named in its words
+    already (`queue.applying_words`), and a mark with no operation carries nothing."""
+    if not isinstance(mark, Mapping) or not mark.get("op") or str(mark.get("actor") or "person") != "person":
+        return Markup("")
+    other = queue_mod.applying_by(mark, "you, on another page")
+    return Markup(' data-opby="{}" data-opother="{}"').format(str(mark["op"]), other)
+
+
+templates.env.globals["op_by"] = op_by
 
 
 def suggested_heads(e: Any) -> list[str]:

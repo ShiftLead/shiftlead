@@ -2427,6 +2427,9 @@ class Readings:
         # §4.10 *An entry handed to a seat* (TD-219): the holder's copy of each entry the person
         # handed, drawn under *Waiting on them* (or *Needs you*, once `blocked`) by its id
         got["handed"] = handed_rows(got.get("handed") or (), records, at)
+        # a failed Put on the board or orphaned question's answer is its mail row's error line, held by the home
+        # (§4.4 *A press is an operation*, TD-3242), and each row's signature, which the press sends back as `was`
+        opsmod.lay_mail([*got["entries"], *(got.get("trail") or ())], await self.failed_ops())
         return got
 
     @timing.timed("ledger")
@@ -7699,7 +7702,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 until = str(body.get("until") or "").strip() or None
                 got = await call("inbox_snooze", msg=ref, until=until)
             else:
-                got = await call(PERSON_ACTS[action], msg=ref)
+                # an orphaned steer's Go with it is a press as an operation (§4.4, TD-3242): `op`, `wait` and `was`
+                more = _press_args(body) if action == "gowithit" else {}
+                got = await call(PERSON_ACTS[action], msg=ref, **more)
             if action == "notclear":  # the count (§4.10 rule 6): `<kind> <repo>:<ref> <writer>`, no `dir`
                 kind, repo, writer = (str(got.get(k) or "-") for k in ("kind", "repo", "writer"))
                 await press_witnessed(call, "not-clear", f"{kind} {repo}:{ref} {writer}")
@@ -8036,6 +8041,8 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             more = {"form": form} if (form := _form_index(body)) is not None else {}
             if "builds" in body:  # a lifting answer's **Go now** (§4.4 *Go now lifts the design*, TD-2027)
                 more["builds"] = _lift_builds(body)
+            # an orphaned question's answer is a press as an operation (§4.4, TD-3242): the page sends `op` for one
+            more.update(_press_args(body))
             got = await call("msg", text=text, kind="reply", reply_to=ref, answer=answer, **more)
             if "entry" not in got:
                 # an orphaned question's answer (§4.10, TD-216): no reply entry — it went on the board
