@@ -1,5 +1,23 @@
 {
  "base": "6a01834f4496175688932f46f87b2f0b5d8b1884",
+ "coverage": {
+  "below": [],
+  "figures": {
+   "changed": 100.0,
+   "whole": 91.55
+  },
+  "ignored": 13588,
+  "result": "/home/kmaster/.shiftlead/audits/ao-grind/tests-audit/coverage.json",
+  "tools": {
+   "python": {
+    "changed": 100.0,
+    "whole": 91.55
+   }
+  },
+  "uncovered_lines": 0,
+  "unlisted": 5,
+  "unresolved": 0
+ },
  "ended": null,
  "handed": [
   {
@@ -16,7 +34,7 @@
   }
  ],
  "holder": null,
- "measure": "running",
+ "measure": "done",
  "measure_by": "2026-12-16T04:42:57Z",
  "offers": 0,
  "person_line": "7dcf20fe",
