@@ -84,11 +84,31 @@ def test_since_on_another_day_carries_its_date_and_a_host_with_none_live_has_no_
     assert common.host_down_rows([cards.view(rec("e@box", "box", state="working", link={**LINK, "up": True}))]) == []
 
 
+@pytest.fixture
+def at_now(monkeypatch):
+    """The page's *today* read at `NOW` (TD-3033): a page rendered with no `now` judges today by the clock at the
+    request, so a suite whose import and the request fall either side of midnight would draw `MM-DD HH:MM`."""
+    since = common._down_since
+    monkeypatch.setattr(common, "_down_since", lambda iso, now=None: since(iso, now or NOW))
+
+
+class _Later(datetime):
+    """`common`'s clock a day after `NOW`: the request a suite makes after midnight."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return NOW + timedelta(days=1) if tz else (NOW + timedelta(days=1)).replace(tzinfo=None)
+
+
 @pytest.mark.unit
-def test_the_sessions_page_draws_the_rows_with_no_retry(home, monkeypatch):
+@pytest.mark.parametrize("wall", ["now", "a day later"])
+def test_the_sessions_page_draws_the_rows_with_no_retry(home, monkeypatch, at_now, wall):
     from fastapi.testclient import TestClient
 
     from shiftlead.ui import app as uiapp
+
+    if wall == "a day later":
+        monkeypatch.setattr(common, "datetime", _Later)
 
     answers = {
         "list": fleet(),
@@ -212,6 +232,9 @@ const up = (c) => { ["downHost", "downSince", "downWhy", "downLive"].forEach((k)
 const a = card("a-laptop"), b = card("b-vps");
 const rows = () => ({ hosts: hostdown.children.map((r) => r.dataset.host), html: hostdown.innerHTML,
   hidden: hostdown.hidden });
+// the page's *today* read at the test's NOW, however late the probe runs (TD-3033)
+const downSince = AO.downSince, at = new Date(process.argv[4]);
+AO.downSince = (iso, now) => downSince(iso, now || at);
 const out = {};
 AO.orgLayout(); out.none = rows();
 down(a, "laptop", true); AO.orgLayout(); out.laptop = rows();
@@ -236,7 +259,7 @@ def test_an_open_page_adds_and_drops_a_hosts_row_as_its_cards_change(tmp_path):
     probe = tmp_path / "hostdown_layout_probe.js"
     probe.write_text(head + LAYOUT_TAIL)
     out = subprocess.run(
-        [node, str(probe), str(UI / "static" / "app.js"), TODAY],
+        [node, str(probe), str(UI / "static" / "app.js"), TODAY, NOW.isoformat()],
         capture_output=True,
         text=True,
         timeout=30,
