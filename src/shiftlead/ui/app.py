@@ -586,8 +586,11 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     entry_teams,
     flow_head,  # noqa: F401
     fork_title,  # noqa: F401
+    ledger_kept,  # noqa: F401
     ledger_lists,  # noqa: F401
+    ledger_pass,
     line_title,  # noqa: F401
+    lists_reading,
     login_tag,  # noqa: F401
     missing_seams,
     org_layout,
@@ -1902,6 +1905,9 @@ class Readings:
         # each repo's board rows as the rows' build last derived them, by root, with what they were read from
         # (`board_reading`'s `kept`, TD-3217): a build derives again only the repos whose reading moved
         self.board_kept: dict[str, Any] = {}
+        # each repo's kept part of the Repo page's lists, by root, with the reading's `n` it was derived from
+        # (`repo.lists_reading`, TD-3244): a build derives again only the repos whose reading moved
+        self.lists_kept: dict[str, Any] = {}
 
     async def kept(self) -> dict[str, Any] | None:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
@@ -1947,7 +1953,10 @@ class Readings:
         if board[1].startswith("board items are not shown"):  # the reading could not be had: no build
             raise RuntimeError(board[1])
         repos = await self.repos()  # the reading the board was derived from, read once (`_REPOS_MEMO`)
-        everyone = {"board": board}
+        off = await asyncio.to_thread(teamstore.first_shape_off)
+        # the Repo page's lists, the part that reads each repo's reading alone (TD-3244): its pass is the page's
+        lists = await asyncio.to_thread(lists_reading, repos, self.lists_kept, off)
+        everyone = {"board": board, "lists": lists}
         people = {PERSON: await self.person_rows(fleet, inbox, queue)}  # one person today (§4.5c *Teams of people*)
         counts, whole = rows_mod.made_from(
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
@@ -3174,10 +3183,18 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             with timing.step("files"):  # the org file and every registered repo's `teams:` (TD-893)
                 return org_here()[0]
 
-        # the person inbox, read only where For you has a row: a held entry whose question the person answered
-        # reads *answered — waiting on <asker>* (§4.5 screen 11 *For you*, TD-1316)
+        # the kept rows (§4.4 *The rows a page draws*, TD-3244): the repo's lists' kept part, which the page's pass
+        # finishes, and the person's For you, their ledger rows as the Inbox draws them; before a first build, or for
+        # a repo the build has not read, the page derives them, as a process with no keeper does
+        kept = await h.kept()
+        kept = None if kept is None or kept.get("loading") else kept
+        root_key = next((k for k, v in repos.items() if v is r), "")
+        lists_base = ((kept or {}).get("lists") or {}).get(str(root_key))
+        fy_kept = (((kept or {}).get("people") or {}).get(PERSON) or {}).get("ledger") if lists_base else None
+        # the person inbox, read only where For you has a row and is derived here: a held entry whose question the
+        # person answered reads *answered — waiting on <asker>* (§4.5 screen 11 *For you*, TD-1316)
         led = (r.get("ledger") or {}).get("entries") or ()
-        asks = any(isinstance(e, dict) and e.get("for_page") == "for-you" for e in led)
+        asks = fy_kept is None and any(isinstance(e, dict) and e.get("for_page") == "for-you" for e in led)
         # Every read that waits on no other, at once (§4.5 *Page loads*, TD-893): the RPCs, the board, and
         # the definitions on a worker thread, read fresh once for the page and its flows (the board's and the
         # pills' are the cached `defs`)
@@ -3261,7 +3278,12 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # the teams' lanes over the ledger and the board's work orders (§4.4 *In a team's lanes*, TD-384)
             lanes = teamrun.repo_lanes(teamrun.lane_entries(r), str(r.get("root") or ""), sessions)
             names = {str(s["id"]): str(s.get("name") or s["id"]) for s in sessions if s.get("id")}
-            lists = ledger_lists(r, motion, lanes, now, names)
+            # read and passed where kept (TD-3244): who holds a row, which lanes take an order, the settle clock
+            lists = (
+                ledger_pass(lists_base, motion, lanes, now, names)
+                if lists_base is not None
+                else ledger_lists(r, motion, lanes, now, names)
+            )
             # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
             opened = [k for k in str(request.query_params.get("open") or "").split(",") if k]
             cards = debt_cards(queue, name, lists) if (r.get("ledger") or {}).get("entries") is not None else None
@@ -3281,15 +3303,19 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             )
             # For you's rows are the Inbox's ledger rows, and a due board line naming one is drawn in its place
             # and not again under Waiting on you (§4.5 screen 11 *For you*)
-            fy = ledger_for_you(
-                {str(r.get("root") or ""): r},
-                sessions,
-                {here_root: named} if named else None,
-                now,
-                asked,
-                repos,
-                handed=handed,
-            )
+            if fy_kept is not None:  # the kept rows' own, this repo's group (TD-3244)
+                fy_groups = [g for g in fy_kept.get("groups") or () if g.get("repo") == name]
+                fy = {**fy_kept, "groups": fy_groups, "n": sum(int(g.get("n") or 0) for g in fy_groups)}
+            else:
+                fy = ledger_for_you(
+                    {str(r.get("root") or ""): r},
+                    sessions,
+                    {here_root: named} if named else None,
+                    now,
+                    asked,
+                    repos,
+                    handed=handed,
+                )
             # each row's signature and a failed press's line, as the Inbox's ledger rows have them (TD-3193)
             opsmod.lay(ledger_rows(fy), failed)
             # an entry's own held row links its design and the design's synopsis, as on its card (TD-1531, TD-1536)

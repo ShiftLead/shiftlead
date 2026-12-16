@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import threading
 import time
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 from test_ui_repo_page import fake, reading, rec
 
+from shiftlead.ui import repo as repo_mod
 from shiftlead.ui import rows, timing
 
 pytestmark = [pytest.mark.unit, pytest.mark.keeps_rows]
@@ -51,11 +54,15 @@ def _app(monkeypatch, tmp_path, derived: list[str], calls: list[str] | None = No
 
     monkeypatch.setattr(ui, "ledger_for_you", counted("ledger", ui.ledger_for_you))
     monkeypatch.setattr(ui, "board_reading", counted("board", ui.board_reading))
+    # the Repo page's lists' kept part, which `ledger_lists` derives too (TD-3244)
+    monkeypatch.setattr(repo_mod, "ledger_kept", counted("lists", repo_mod.ledger_kept))
     monkeypatch.setattr(ui, "LocalClient", Counted)
     return ui
 
 
-@pytest.mark.parametrize("route", ["/queue", "/inbox", "/queue?part=1", "/api/person/inbox"])
+@pytest.mark.parametrize(
+    "route", ["/queue", "/inbox", "/queue?part=1", "/api/person/inbox", "/repo/samscrape", "/repo/samscrape?part=1"]
+)
 def test_a_page_request_derives_nothing_once_the_rows_are_kept(tmp_path, monkeypatch, route):
     derived: list[str] = []
     ui = _app(monkeypatch, tmp_path, derived)
@@ -100,7 +107,68 @@ def test_the_kept_rows_are_the_rows_a_request_derived(tmp_path, monkeypatch):
     assert {k: mine[k] for k in ("ledger", "sections", "later")} == {
         k: derived[k] for k in ("ledger", "sections", "later")
     }
-    assert mine["ledger"]["n"] >= 1 and set(kept) == {"board", "people", "counts", "whole"}
+    assert mine["ledger"]["n"] >= 1 and set(kept) == {"board", "lists", "people", "counts", "whole"}
+
+
+def test_the_repo_pages_lists_from_the_kept_rows_are_the_lists_a_request_derived(tmp_path, monkeypatch):
+    """The Repo page's lists, the kept part passed after the read, are the lists `ledger_lists` derives on the same
+    reading, the motion and the lanes moving who holds a row and which teams take an order (TD-3244); and the page
+    drawn from the kept rows is the page drawn by a request that derives them."""
+    ui = _app(monkeypatch, tmp_path, [])
+    root = str(tmp_path / "samscrape")
+    r = _reading(root)
+    motion = [{"ref": "TD-301", "members": [{"name": "grinder-1"}], "pr": 811, "pr_url": "u"}]
+    lanes = {"grind": {"pickable": ["TD-310"]}}
+    kept = asyncio.run(ui.Readings().rows_build())
+    now = datetime.now(UTC)
+    passed = ui.ledger_pass(kept["lists"][root], motion, lanes, now, {})
+    assert passed == ui.ledger_lists(r, motion, lanes, now, {})
+    assert [x["held"] for x in passed[0]["rows"] if x["id"] == "TD-301"] == ["grinder-1"]
+
+    def page(keep: bool) -> str:
+        monkeypatch.setattr(rows, "KEEP", keep)
+        with TestClient(ui.create_app()) as c:
+            c.get("/settings")
+            got = c.get("/repo/samscrape?part=1")
+            assert got.status_code == 200
+            return got.text
+
+    kept_page, derived_page = page(True), page(False)
+    assert "TD-399" in kept_page and "TD-301" in kept_page
+
+    def unclocked(html: str) -> str:  # the two requests are a moment apart: *read 1s ago*
+        return re.sub(r"\d+s ago", "Ns ago", html)
+
+    assert unclocked(kept_page) == unclocked(derived_page)
+
+
+def test_a_build_derives_again_only_the_lists_of_the_repo_whose_reading_moved():
+    """A repo's kept part of its lists is derived again only when its reading's `n`, or the first shape's cut-over,
+    moved; a reading with no `n` always is, and a repo no longer read is dropped (TD-3244)."""
+    a, b = reading("/r/a"), reading("/r/b")
+    repos = {"/r/a": {**a, "n": 1}, "/r/b": {**b, "n": 1}}
+    kept: dict = {}
+    seen: list[str] = []
+    real = repo_mod.ledger_kept
+
+    def counted(r, off):
+        seen.append(r["root"])
+        return real(r, off)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(repo_mod, "ledger_kept", counted)
+        first = repo_mod.lists_reading(repos, kept, False)
+        assert sorted(seen) == ["/r/a", "/r/b"] and set(first) == {"/r/a", "/r/b"}
+        seen.clear()
+        repos["/r/b"] = {**b, "n": 2}
+        again = repo_mod.lists_reading(repos, kept, False)
+        assert seen == ["/r/b"] and again["/r/a"] == first["/r/a"]
+        seen.clear()
+        repo_mod.lists_reading(repos, kept, True)  # the cut-over: every repo's lists lose *no lane*
+        assert sorted(seen) == ["/r/a", "/r/b"]
+        seen.clear()
+        repo_mod.lists_reading({"/r/a": {**a}}, kept, True)  # no `n`: derived; `/r/b` no longer read
+        assert seen == ["/r/a"] and set(kept) == {"/r/a"}
 
 
 def test_a_build_reads_the_repos_reading_once(tmp_path, monkeypatch):
