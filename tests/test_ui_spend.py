@@ -256,7 +256,7 @@ def test_the_three_tables_draw_a_tokens_cell_and_the_totals_and_bars_carry_token
         "Sat 17 Oct: ≈$150 + 1k tok unweighed · 88.3M tok",
         "ao-grind: ≈$138 · 88.3M tok",
     ]
-    assert bar["total"] == "≈$150 + 1k tok unweighed"  # the total above a bar stays money alone
+    assert "total" not in bar  # no figure over a bar, at any width (§4.5 screen 13, TD-3264)
 
     mine = seats.reading(led, "day", NOW, team="ao-grind", weights=W) | {"unknown": {}}
     t = spend_view(mine, spend_picks({"team": "ao-grind"}), fleet=FLEET, today=TODAY)
@@ -341,6 +341,7 @@ def test_the_page_draws_the_reading_and_a_pick_re_reads_its_body(tmp_path, monke
     assert "≈ API-equivalent at your weights" in html and 'id="usagechip" href="/spend"' in html
     assert re.search(r'<a href="/spend\?window=week" data-spend aria-pressed="false">Week</a>', html)
     assert re.search(r'class="spbar picked( tick)?"', html) and re.search(r'class="spbar before( tick)?"', html)
+    assert "sptotal" not in html, "no figure over a bar, at any width (TD-3264)"
     calls.clear()
     part = c.get("/spend?team=ao-grind&window=week&part=1").text
     assert calls[0] == {"window": "week", "team": "ao-grind"} and calls[1] == {"window": "week"}  # the chips' teams
