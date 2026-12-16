@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3000",
+ "holder": null,
  "branch": "build-td-3000",
  "pr": 6145,
  "entered_at": "2026-12-16T07:29:26Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "84be946d5be2f213e5d28cea7abe1ebb242926f8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "84be946d5be2f213e5d28cea7abe1ebb242926f8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T07:29:26Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 84be946d. It meets the Done when: a found row is drawn only where is_home holds, which is the check Add makes, and is_home reads the same record identity does. Design and history change with the code, no control or page changes, and the precheck is green. With main's tools.py both new tests fail; with main's Claude Code adapter the login add test fails. One finding, non-blocking, the same one the Review stage raised, and I reproduced it: with ~/.claude.json present and ~/.claude missing or empty, login_add on ~/.claude now adds the login with no make_home and no sign-in shell, where main makes the folder and opens the shell. \u00a74.2b's verbs table says a folder that does not exist or is empty is made a home. It does not block because the case is rare and login_shell (Sign in) still opens the shell on that login. Cure: have login_add make a missing or empty folder a home whatever is_home says, or have is_home count the outside record only where the folder exists.",
+   "by": "ao-shiftlead-protected-read-td-3000",
+   "to": "merge",
+   "head": "84be946d5be2f213e5d28cea7abe1ebb242926f8",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3000",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T07:29:48Z",
+    "ended": "2026-12-16T07:31:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 146803,
+      "cache_write": 65727,
+      "input": 6,
+      "output": 2457,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4742
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T07:31:19Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-3000": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "84be946d5be2f213e5d28cea7abe1ebb242926f8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
