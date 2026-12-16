@@ -242,17 +242,23 @@ def start_claims(call_sync, repo: Path) -> None:
         call_sync("doing", caller=sid, id=sid, text=f"{ref}: running the suite, then the precheck")  # the facet Doing
 
 
-def long_ledger(n: int, ledger: str = LEDGER) -> str:
+def long_ledger(n: int, ledger: str = LEDGER, waiting: int = 0) -> str:
     """`--long-queue N` (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): the fixture ledger with `N` more open
     build entries, `TD-100` on, so the Queue's Up next runs past its first thirty cards and draws its stubs and the
-    *+n more up next* line."""
-    ids = range(100, 100 + n)
-    title = "A fixture entry of a long Up next, number {}, its title as long as the live ones run"
-    rows = "".join(f"| TD-{i} | {title.format(i)} | {('High', 'Medium', 'Low')[i % 3]} | Open |\n" for i in ids)
+    *+n more up next* line. `--long-waiting N` (screen 12 *Waiting*: *Only what is shown*, TD-3330): `N` more, `TD-500`
+    on, each waiting on an event, so Waiting runs past its first ten cards."""
+    ids = [*range(100, 100 + n), *range(500, 500 + waiting)]
+    title = "A fixture entry of a long {}, number {}, its title as long as the live ones run"
+    group = lambda i: "Waiting" if i >= 500 else "Up next"  # noqa: E731
+    rows = "".join(
+        f"| TD-{i} | {title.format(group(i), i)} | {('High', 'Medium', 'Low')[i % 3]} | Open |\n" for i in ids
+    )
     secs = "".join(
-        f"\n## TD-{i}: {title.format(i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n**Type:** debt\n"
-        "**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Location:** nowhere\n\n"
-        "**Why:** one of many, so Up next is longer than its first thirty cards.\n\n**Done when:** never.\n"
+        f"\n## TD-{i}: {title.format(group(i), i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n"
+        "**Type:** debt\n**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n"
+        + ("**Blocked by:** event (fixture-event)\n" if i >= 500 else "")
+        + f"**Location:** nowhere\n\n**Why:** one of many, so {group(i)} is longer than its first cards.\n\n"
+        "**Done when:** never.\n"
         for i in ids
     )
     head, sep, rest = ledger.partition("| TD-004 | A fixture entry held for the person | Low | Open |\n")
@@ -293,12 +299,17 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
 
 
 def write_fixtures(
-    home: Path, v2: bool = False, scratch_root: Path | None = None, claims: bool = False, long_queue: int = 0
+    home: Path,
+    v2: bool = False,
+    scratch_root: Path | None = None,
+    claims: bool = False,
+    long_queue: int = 0,
+    long_waiting: int = 0,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
     `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
-    entries too. `long_queue`: that many more open entries (`long_ledger`)."""
+    entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -315,8 +326,8 @@ def write_fixtures(
     (repo / "docs" / "user_attention.md").write_text(stub, encoding="utf-8")
 
     ledger = claims_ledger(LEDGER) if claims else LEDGER
-    if long_queue:
-        ledger = long_ledger(long_queue, ledger)
+    if long_queue or long_waiting:
+        ledger = long_ledger(long_queue, ledger, long_waiting)
     if v2:
         for rel, text in lb.split(ledger, "").items():
             (repo / "docs" / "ledger" / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -584,6 +595,13 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="N more open entries in the fixture ledger, so Up next runs past its first thirty cards (TD-3246)",
     )
+    ap.add_argument(
+        "--long-waiting",
+        type=int,
+        default=0,
+        metavar="N",
+        help="N more open entries waiting on an event, so Waiting runs past its first ten cards (TD-3330)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -616,7 +634,14 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, on_signal)
     try:
-        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot, claims=args.team_claims, long_queue=args.long_queue)
+        repo = write_fixtures(
+            home,
+            v2=args.v2,
+            scratch_root=sroot,
+            claims=args.team_claims,
+            long_queue=args.long_queue,
+            long_waiting=args.long_waiting,
+        )
         if args.team_claims:
             write_claim_prs(home, repo)
         if args.room_wait:

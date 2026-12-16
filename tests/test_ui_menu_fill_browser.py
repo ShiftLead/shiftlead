@@ -238,7 +238,8 @@ def got(tmp_path, monkeypatch, browser_python):
 def test_a_closed_menu_is_sent_as_its_mark_alone_on_every_page(got):
     for page in ("queue", "card", "repo"):
         assert got[page]["tpl"] == 1 and got[page]["items"] == 0, (page, got[page])
-    assert got["queue"]["marks"] > 100 and got["card"]["marks"] >= 4
+    # every drawn card's: Up next's thirty and Waiting's ten (TD-3330), their headers and rows
+    assert got["queue"]["marks"] > 60 and got["card"]["marks"] >= 4
     # a ⋯ sent whole is an item's (or one holding Lift the hold or Go now): never a header's or a row's plain one
     assert set(got["queue"]["whole"]) <= {"item", "lift"}
     assert got["console"] == []
