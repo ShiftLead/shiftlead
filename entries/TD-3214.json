@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3214",
+ "holder": null,
  "branch": "build-td-3214",
  "pr": 6084,
  "entered_at": "2026-12-16T01:18:50Z",
@@ -15,7 +15,7 @@
  },
  "moves": 12,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "95555b2f71f3349f1e1c06b50ece71b5afc45185",
+   "head": "cc0a493916911a189c92dde587cbe80b9e6bf414",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -612,6 +612,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T01:18:50Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at cc0a493916911a189c92dde587cbe80b9e6bf414. Ready. This stage's earlier blocking findings are fixed: main's pending-mark row is untouched, and no TD-3214 passage still says \"not built\". held, on, the Kept reserves rows, Clear only on a \"no login is on it\" row and none on a node's page, and no Usage section on a switched Settings page all match the Done when and the design. Clear now draws the page in place. The four shots match the UI check, and the page_widths line is there. The PR merges with today's main (15deee776) with no conflict, and the merge changes only this PR's own lines. Tests: 119 passed in a clone at the head (test_kept_reserves, test_ui_settings, test_usage_report, test_node_tools_report, test_settings_page_look, test_ui_save_no_reload); the precheck is green on this head. Two findings, neither blocking; both are the review stage's, and I reproduced each. 1. settings_page.kept_reserves / _login_why: where the page's read of a node fails (an HTTPException) and on.nodes names a login there, the row says \"<login>'s tool is not found on <node>\", which nobody read. Clear stays withheld, so only the words are wrong; it should say the node could not be read. 2. The PR body says ao gate's output is unchanged, but an orphan key holding both a percent and an amount now prints both (\"week 5 \u2192 no reading yet \u00b7 day $5 \u2192 no reading yet\") where it printed the percent alone. The new output is right and the claim is off; no test covers that line.",
+   "by": "ao-shiftlead-protected-read-td-3214",
+   "to": "merge",
+   "head": "cc0a493916911a189c92dde587cbe80b9e6bf414",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3214",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T01:19:40Z",
+    "ended": "2026-12-16T01:21:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 230659,
+      "cache_write": 84194,
+      "input": 8,
+      "output": 3083,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8958
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 40,
+      "output": 18370,
+      "cache_read": 2115357,
+      "cache_write": 280154,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0508
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T01:21:06Z"
   }
  ],
  "intent": null,
@@ -658,5 +711,10 @@
   }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "cc0a493916911a189c92dde587cbe80b9e6bf414",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
