@@ -2,22 +2,29 @@
  "id": "TD-3254",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3254",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3254",
  "pr": 6260,
- "entered_at": "2026-12-16T23:13:06Z",
+ "entered_at": "2026-12-16T23:16:40Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "62dc54c3eef8aaa52eddc235a7f850db36a4e2b9",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T23:13:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6260 at 62dc54c3. Changes wanted: 3 findings, 1 blocking. 1. BLOCKING: the cut breaks a board line's **Open**. \u00a74.5 screen 12 (4.5-ui.md:2632) defines a board line's Open as \"its row on the Repo page's board\", and `inbox_row.html:1367,1374` draws it as `href=\"/repo/<name>#waiting\"` on every board line (pinned by tests/test_queue_answer_bar.py:146 and tests/test_queue_then_yours_item.py:141). Today that lands on a panel that draws the line. Under TD-3362 a load of that address sends ten rows, so on the live shiftlead page (73 due + 6 coming) Open on about 69 of 79 lines lands where the line is not drawn, with nothing naming it. The only unsent-anchor path on the Repo page (`app.js` `showHash`) matches `TD-n` ids and `#waiting` names no line. The design, the \u00a74.5a row and TD-3362's Done when say nothing of it, so a build can pass them and ship this. Needed: say what Open does on a cut panel (for example Open names the line and the page reads `open=waiting` and lands on it, or a load at `#waiting` reads the rest), in screen 11 and the \u00a74.5a row, with a line in TD-3362's Fix and a case past the tenth row in its Done when. 2. The horizon's **not shown (n)** fold is left out of the cut. `board_horizon.html` sends `hz.hidden` whole, each a full board row inside a closed `<details>`, and the cut is worded as \"due rows first and then its rows coming up\". Under the `due` mode every future line of the board is in that fold, so the 563 KB can come back while ten rows are drawn. Say whether the fold's rows are sent, counted in the fifteen and in n, or fetched on open, and what the *Not due yet (n)* heading draws when the first ten are all due rows (no coming row sent, its count whole or the heading absent). 3. TD-3363's pass criterion is looser than the entry's. TD-3254's Done when and rule 4's *A navigation* measure from the press on a link, and TD-3363's Fix says \"as TD-3198 read it\", but its Done when passes at \"within 1 s of the request\" (the clock the 2026-12-16 read used). A median of 0.95 s from the request can be over 1 s from the press and archive the entry. State the Done when from the press. Checked and holding: placement runs over the whole horizon before the cut (app.py `fy_boards`/`placed`); `open` + `part=1` re-reads carry an opened key (app.js `opened`); nothing on the Repo page reads a row's `data-find`; ten / whole-at-fifteen matches the Queue's Waiting cut; the synopsis's shape and claims.",
+   "by": "ao-shiftlead-first-read-td-3254",
+   "to": "design",
+   "head": "62dc54c3eef8aaa52eddc235a7f850db36a4e2b9",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3254",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T23:15:03Z",
+    "ended": "2026-12-16T23:16:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 455183,
+      "cache_write": 83500,
+      "input": 14,
+      "output": 2021,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4453
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T23:16:40Z"
   }
  ],
  "intent": null,
