@@ -2,17 +2,17 @@
  "id": "TD-3078",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3078",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3078",
  "pr": 6177,
- "entered_at": "2026-12-16T12:00:19Z",
+ "entered_at": "2026-12-16T12:17:44Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "93c5548a3f8353b1a8ce34c4520640f322ac6795",
+   "head": "b8c2531e37ffd20899344a8a4e5f1f26a17330aa",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:00:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b8c2531e. The entry's own case is fixed, but dropping the backtick from the name lookbehind (src/sessionorc/gatesweep.py:643) adds a regression. A name straight after the closer of a multi-backtick span is now wrapped, and the new opener merges with that closer into a 3-run, so the wrap's closing backtick is left unpaired and pairs with later spans, unmasking a later name that main kept safe. Input: see ``x``@a then `y` and @b main: see ``x``@a then `y` and `@b` -> live: @a only head: see ``x```@a` then `y` and `@b` -> live: @a AND @b (both outputs from running unmention() at origin/main and at the head, rendered with markdown-it commonmark.) @a itself also stays live at the head, though it is now \"wrapped\". Change: handle a name that directly follows a closed span so the wrap cannot merge with the closer (for example, emit a separator between them, or take the span and the following name in one match), and add a test for it: the input above, with both @a and @b in spans of their own.",
+   "by": "ao-shiftlead-review-td-3078",
+   "to": "build",
+   "head": "b8c2531e37ffd20899344a8a4e5f1f26a17330aa",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3078",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:14:47Z",
+    "ended": "2026-12-16T12:17:44Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 223841,
+      "cache_write": 49113,
+      "input": 8,
+      "output": 3663,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2779
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 6204,
+      "cache_read": 601400,
+      "cache_write": 59713,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4212
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:17:44Z"
   }
  ],
  "intent": null,
