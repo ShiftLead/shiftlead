@@ -640,10 +640,8 @@ class StageMixin:
                 try:
                     resp = fut.result(timeout=1.0)
                     break
-                except CancelledError:  # the loop's shutdown cancelled it
-                    if loop.is_closed() or not loop.is_running():
-                        raise HomeStopping(f"the home stopped while {method} was asked") from None
-                    raise AgentUnavailable(f"the home cancelled {method}") from None
+                except CancelledError:  # only the loop's shutdown cancels a stage call: `STAGE_CALL_WAIT` never does
+                    raise HomeStopping(f"the home stopped while {method} was asked") from None
                 except TimeoutError:
                     if loop.is_closed() or not loop.is_running():
                         raise HomeStopping(f"the home stopped while {method} was asked") from None

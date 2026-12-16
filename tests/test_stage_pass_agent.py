@@ -485,3 +485,32 @@ def test_a_repos_thread_that_the_home_stopped_says_so_once_and_hands_back_nothin
     assert [(x.levelname, x.getMessage(), x.exc_info) for x in caplog.records] == [
         ("INFO", "the stage pass of /c/r stopped: the home is stopping: host was not asked", None)
     ]
+
+
+def test_a_call_the_loops_shutdown_cancels_stops_the_pass() -> None:
+    """TD-3116: the shutdown cancels the loop's tasks while it still runs; the call in flight says so as a stop."""
+    agent = _Agent()
+
+    async def slow(req: dict[str, Any]) -> dict[str, Any]:
+        await asyncio.sleep(30)
+        return {"id": req["id"], "result": None}
+
+    agent._dispatch_inner = slow  # type: ignore[method-assign]
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    thread.start()
+    while not loop.is_running():
+        time.sleep(0.01)
+
+    def cancel_all() -> None:
+        for task in asyncio.all_tasks(loop):
+            task.cancel()
+
+    threading.Timer(0.2, lambda: loop.call_soon_threadsafe(cancel_all)).start()
+    try:
+        with pytest.raises(HomeStopping, match="the home stopped while create was asked"):
+            agent._stage_call(loop)("create")
+    finally:
+        loop.call_soon_threadsafe(loop.stop)
+        thread.join(5)
+        loop.close()
