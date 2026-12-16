@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6195",
+ "holder": null,
  "branch": "build-td-3153",
  "pr": 6195,
- "entered_at": "2026-12-16T14:50:15Z",
+ "entered_at": "2026-12-16T14:52:10Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
    "at": "2026-12-16T14:50:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at c0341aed7. Ledger only. I recomputed every run from the journal's heap: lines and main's commit times, and the conclusion holds: no run of 4h or more was busy, both long busy runs stopped short of 4h (3.67h and 3.56h), and their hourly averages match the Log. The entry stays open, and main's decision (paul) gate is kept beside until 2026-12-18. Three non-blocking slips in the Log line and the PR body; none changes the result or the gate. (1) The window is 65 hours, not 96: 12-13 13:03 to 12-16 06:17, where the journal's kept heap: lines begin although 96h was asked for. The next reading should check how far back the journal reaches. (2) The quiet rise of \"about 10 to 15 MiB an hour past the fourth hour\" does not fit the runs. Fitted from the fourth hour to the merges that end each run, it is about 6 (15.2h run), 11 (11.0h run) and 18 (10.5h run) MiB an hour, and the Log's own example, 740 in the 4th hour to 822 in the 8th, is about 20. Read it as about 6 to 20. (3) As the first review said, the 10.5h run took its merges over 73 minutes (17:09 to 18:22), not in one hour only.",
+   "by": "ao-shiftlead-protected-read-job-pr-6195",
+   "to": "merge",
+   "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
+   "at": "2026-12-16T14:52:10Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "c0341aed70b5aad2b20764031c7a2d711c265665",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
