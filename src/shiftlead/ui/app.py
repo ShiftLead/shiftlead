@@ -1916,7 +1916,7 @@ class Readings:
         self.lists_kept: dict[str, Any] = {}
         # the ledger's rows that wait on the person as the build last derived them, each repo's by root, with what they
         # were read from, and what reads every repo's ledger and boards (`ledger_for_you`'s `kept`, TD-3245)
-        self.ledger_kept: dict[str, Any] = {}
+        self.for_you_kept: dict[str, Any] = {}
 
     async def kept(self) -> dict[str, Any] | None:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
@@ -2476,7 +2476,7 @@ class Readings:
             # a switched team's too: the Queue's Teams picks filter by it (§4.9d, TD-2584)
             named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
         # the build's derives again only the repos whose reading, or what they read beside it, moved (TD-3245)
-        kept = self.ledger_kept if built is not None else None
+        kept = self.for_you_kept if built is not None else None
         lf = await asyncio.to_thread(
             ledger_for_you, repos, fleet, named, None, inbox, handed=handed, kept=kept, inbox_rev=rev
         )
