@@ -730,6 +730,35 @@ def test_a_slow_page_answered_on_its_retry_passes_and_is_told(tmp_path, stub, ca
     assert seen.count("/queue") == 3  # the slow load, its retry, the judged load
 
 
+def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spent(
+    tmp_path, stub, capsys, monkeypatch
+):
+    """design §6 *A slow load is not yet a broken one*: one retry a page across both halves (TD-2988). A route slow
+    once over HTTP reaches the browser half's command as spent, and the child's own parse hands it to `browse`."""
+    port, b, _ = stub
+    b["/queue"] = [0.8]  # slow once over HTTP: its retry spent there
+    argv = tmp_path / "argv"
+    v = tmp_path / "venv"
+    (v / "bin").mkdir(parents=True)
+    ok = "".join(f"echo '{json.dumps({'page': p, 'route': r, 'error': None})}'\n" for p, r in sm.PAGES)
+    py = v / "bin" / "python"
+    py.write_text(f'#!/bin/sh\n[ "$2" = "--browser" ] || exit 9\nprintf "%s\\n" "$@" > {argv}\n{ok}exit 0\n')
+    py.chmod(0o755)
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=0.5)
+    assert code == 0, lines[-1]
+    args = argv.read_text().splitlines()
+    assert args[args.index("--retried") + 1] == "/queue"
+    got = {}
+    monkeypatch.setattr(sm, "browse", lambda base, bound, pause, retried, once: got.update(retried=retried) or 0)
+    assert sm.main(args[1:]) == 0 and got["retried"] == {"/queue"}
+    # a run with no slow load hands an empty set, and the child reads it as none spent
+    b.pop("/queue")
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=0.5)
+    assert code == 0, lines[-1]
+    args = argv.read_text().splitlines()
+    assert sm.main(args[1:]) == 0 and got["retried"] == set()
+
+
 def test_a_page_slow_before_and_after_the_install_passes_and_is_told_with_the_load(tmp_path, stub, capsys):
     port, b, _ = stub
     b["/queue"] = [0.8, 0.8]
