@@ -822,6 +822,21 @@ def test_a_wind_down_names_a_brief_kill_and_a_refused_mark_apart(world, capsys, 
     assert [p["id"] for m, p in state["calls"] if m == "send"] == ["ao-shiftlead-grind-2", "ao-shiftlead-hunt"]
 
 
+def test_the_design_words_a_brief_kill_in_a_team_stop_as_it_reads():
+    """TD-2966: design 4.3 *No send until it is in* and 4.9a say alike what `ao team stop` names a member killed
+    because its brief was not in, which is what `_stop_one` returns; 4.3 lists it among no accepted mismatch."""
+    design = Path(__file__).resolve().parents[1] / "docs" / "design"
+    adapter = (design / "4.3-adapter-contract.md").read_text()
+    winding = (design / "4.9a-winding-down.md").read_text()
+    said = "*killed (brief not in)*, never *wrap-up sent*"
+    assert said in " ".join(adapter.split()) and said in " ".join(winding.split())
+    mismatches = " ".join(adapter.split("These words are left as they are, an accepted mismatch:")[1].split()[:150])
+    assert "ao team stop" not in mismatches.split("The help of")[0]
+    s = {"id": "ao-x-1", "name": "x-1", "state": "idle"}
+    entry = teamrun._stop_one(lambda method, **kw: {"brief_killed": True}, s, "member", now=False)
+    assert entry["action"] == "killed (brief not in)"
+
+
 @pytest.mark.parametrize("close", [False, True])
 def test_an_out_of_work_member_with_unread_mail_is_not_called_finished(world, capsys, monkeypatch, close):
     """§4.9, TD-1080: its mail is the doorbell's, and under `--close` the name's next start keeps it."""
