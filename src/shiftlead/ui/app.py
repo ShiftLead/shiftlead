@@ -275,6 +275,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     GH_USER_TTL,  # noqa: F401
     GH_USER_WAIT,  # noqa: F401
     HAND_TITLE,  # noqa: F401
+    HANDED_READ,  # noqa: F401
     INBOX_SECTIONS,  # noqa: F401
     LEDGER_FRESH,  # noqa: F401
     LOOK_KINDS,  # noqa: F401
