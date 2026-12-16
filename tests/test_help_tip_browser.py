@@ -2,7 +2,8 @@
 `test_ui_page_bytes`: a control carrying `data-tip` shows its help sentence as its `title` once hovered or focused, on a
 load and on a control a re-read drew; Settings' **Send a test** keeps *save first* while its card holds changes and
 takes its sentence back once clean; the Flows page's **+ New flow** and the Focus's ending banner's **Resume** carry
-theirs; and on a card's page a header part whose control was hovered is left in place by an unchanged re-read."""
+theirs; on a card's page a header part whose control was hovered is left in place by an unchanged re-read; and the
+team page's head, its **Start** hovered, is left in place by its own unchanged re-read."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import time
 import pytest
 import uvicorn
 from test_ui_page_bytes import _app
+from test_ui_teams import world  # noqa: F401 — the fixture, a team defined in org.yml
 
 pytestmark = pytest.mark.integration
 
@@ -52,6 +54,11 @@ def served(tmp_path, monkeypatch):
             return await super().call(method, **kw)
 
     monkeypatch.setattr(ui, "LocalClient", Fake)
+    yield from _serve(app)
+
+
+def _serve(app):
+    """`app` on a free port, in a thread, for as long as the test runs."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -174,3 +181,43 @@ def test_a_tip_becomes_its_title_and_a_title_the_script_set_wins(served, browser
     assert got["forget"][0].startswith(got["forget"][1]) and got["forget"][1], got["forget"]
     assert got["selected"] > 0 and got["card_after"] == {"kept": True, "connected": True}, got
     assert got["selected_after"] == got["selected"], got
+
+
+HEAD = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page()
+    pg.goto(url + "/teams/ao-grind", wait_until="networkidle")
+    start = pg.locator('#teamhead [data-team-act="start"]')
+    start.hover()
+    out["title"] = start.evaluate("(el) => [el.getAttribute('title'), AO.help(el.dataset.tip)]")
+    sh = start.element_handle()
+    sh.evaluate("(el) => { el.__kept = 1; }")
+    with pg.expect_response(lambda r: r.url.endswith("/teams/ao-grind"), timeout=20000):
+        pg.evaluate("AO.teamHeadMoved()")
+    pg.wait_for_timeout(300)
+    out["after"] = sh.evaluate("(el) => ({ kept: el.__kept === 1, connected: el.isConnected })")
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def test_the_team_heads_reread_leaves_a_hovered_start_in_place(world, browser_python):  # noqa: F811
+    """`AO.settings`' re-read of `#teamhead` compares it as drawn: the `title` helps.js set on a hovered **Start** is
+    not a change, so an unchanged read leaves the head's elements as they are (focus on a head button is kept)."""
+    from shiftlead.ui import app as ui
+
+    gen = _serve(ui.create_app())
+    url = next(gen)
+    try:
+        p = subprocess.run([browser_python, "-c", HEAD, url], capture_output=True, text=True, timeout=120)
+    finally:
+        next(gen, None)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["title"][0] == got["title"][1] and got["title"][1], got
+    assert got["after"] == {"kept": True, "connected": True}, got

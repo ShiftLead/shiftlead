@@ -12274,7 +12274,8 @@
           const r = await fetch(location.pathname);
           if (!r.ok || mine !== reads) return;
           const got = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#teamhead");
-          if (got && mine === reads && got.innerHTML !== teamHead.innerHTML) teamHead.innerHTML = got.innerHTML;
+          // compared as drawn (`AO.asDrawn`): a Start or Wind down hovered once carries the `title` helps.js set
+          if (got && mine === reads && got.outerHTML !== AO.asDrawn(teamHead)) teamHead.innerHTML = got.innerHTML;
         } catch (e) {}  // the next read, or a reload, says it
       };
       AO.teamHeadMoved = () => [0, 3000, 10000, 30000].forEach((ms) => setTimeout(reread, ms));
