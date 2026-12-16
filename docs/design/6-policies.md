@@ -2681,6 +2681,38 @@ is agent code and needs no grant; a session doing the same work does.
   ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lift PR is
   written from the clone as last fetched. GitHub and GitLab both answer `file-contains` at a tag (the
   forge reader resolves a ref by name).
+  **The live copy is read as installed** (TD-3344). `check` reads which commit is live, not whether the venv
+  still holds what was installed: on 2026-12-16 a session's `pdm sync` made the live venv an editable install of
+  its worktree, the running units kept the modules they had imported, and the pages failed one by one as each
+  loaded a template it had not loaded yet. So the host agent reads **its own install** — the venv its
+  interpreter is in — at its start and on the reports' cadence with the promote readings, and keeps it on `host`
+  as **`install`**: `{state, why, url}`. It is read only where the agent started from a built install (its build
+  record read at the start, `build.info()` holding a commit, §4.4 *Version skew is survivable*); a dev run or a
+  scratch home's agent, an editable install on purpose, has none, and `install` is absent. `state` is
+  **`as built`**, or **`not as built`** when either reading of the venv's `purelib` (`sysconfig`'s, of the
+  agent's own interpreter) says so: the `shiftlead` distribution's `direct_url.json` there carries
+  `dir_info.editable: true` (*an editable install of `<url>`*, the `url` its `file://` path), or a package the
+  build installed, `shiftlead` or `sessionorc`, has no directory there (*`<package>` is gone from the live
+  venv*). A read that fails keeps the last `install` with its why, as the live reading does. It is shown
+  where the promote is read:
+  - `ao promote status` prints it first, above the repos' lines: *the live copy is not as built: an editable
+    install of /home/…/worktrees/build-td-3318 — put it back: `<the restore line>`*, and `--json` carries it
+    as `host.install`;
+  - `ao doctor`'s **agent** line is a lack with the same words and the line as its cure (§4.7);
+  - the person gets **one system note** with the same words, once per `url` and reading, so a state that
+    stands notes once and a second breakage notes again; a note is all the page draws, since the Inbox's
+    promote rows are per repo and this is the home's own install.
+
+  The **restore line** puts back the last promoted tree without a press, since the press needs a host agent
+  that may be what broke: `<prefix>/bin/pip install --upgrade '<tree>[ui]' && <prefix>/bin/ao service install`,
+  printed with absolute paths: `<prefix>` the agent's `sys.prefix`, `<tree>` the promote tree
+  (`~/.shiftlead/promotes/<repo>/tree`, at the commit a run last put live) of the registry's repo whose
+  checkout is, or holds as a worktree, the build record's `source`; with no such repo the line names the
+  build record's `source` itself, and with no `source` it is *the pair by hand (AGENTS.md)*. The person's or the anchor's to
+  run as *Who runs the pair by hand* says. A **Promote** press cures it too, and `auto` goes on as it would:
+  the reading blocks nothing, since a promote's `pip install` replaces an editable install with the wheel.
+  Until the units restart they run what they imported, so the reading is the warning before a restart runs a
+  worktree's code.
   **A rollback** is a person's press with a commit: `ao promote --sha <commit>` or `--back` (§4.7),
   never the page's, since the page may be what broke, and the policy's only after a failed smoke
   (*The smoke* below). A press of one while main cannot be read is refused in `unmet`'s words, *main
