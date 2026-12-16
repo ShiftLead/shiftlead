@@ -2,17 +2,18 @@
  "id": "TD-3078",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3078",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3078",
  "pr": 6177,
- "entered_at": "2026-12-16T12:56:37Z",
+ "entered_at": "2026-12-16T12:58:15Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b8c2531e37ffd20899344a8a4e5f1f26a17330aa",
+   "head": "11397fdb0ecdf8a5de1aa34bdb70d172e7ea16a6",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:56:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 11397fd. Meets the Done when; design \u00a74.4 and history are in the PR; the unmention test passes at the head. One finding, not blocking and already on main: a backslash straight before a name is not handled (src/sessionorc/gatesweep.py:645, MENTION). unmention(r\"\\@a then @b\") returns \\`@a` then `@b`: the backslash escapes the wrap's opening backtick, so @a is bare, and the wrap's closer pairs with the next wrap's opener, so @b is bare too. Worth an entry of its own; no hold on this PR.",
+   "by": "ao-shiftlead-review-td-3078",
+   "to": "protected-read",
+   "head": "11397fdb0ecdf8a5de1aa34bdb70d172e7ea16a6",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3078",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:57:22Z",
+    "ended": "2026-12-16T12:58:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 301783,
+      "cache_write": 53272,
+      "input": 10,
+      "output": 4917,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3226
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 32,
+      "output": 11743,
+      "cache_read": 1052506,
+      "cache_write": 112102,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7764
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:58:15Z"
   }
  ],
  "intent": null,
