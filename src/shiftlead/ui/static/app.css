@@ -1376,7 +1376,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setpage .setfoot .note { overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .setpage .setrow, .setpage .setvals { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .setpage .setrow.setschedule, .setpage .setpair .setrow, .setpage .setrow:is(.setdirlevelrow, .setdirlayer) { grid-template-columns: minmax(0, 1fr); }
+  .setpage .setrow.setschedule, .setpage .setpair .setrow { grid-template-columns: minmax(0, 1fr); }
+  .setpage .setrow:is(.setdirlevelrow, .setdirlayer) { grid-template-columns: minmax(0, 1fr); }  /* the Director card's level and layers (TD-3268) */
   .setpage .setpair .setrow > .note { grid-column: auto; }  /* **settle**, **keep ended sessions**: one column, the note under the field */
   .setpage .setage { grid-column: auto; margin-top: 0; }
   .setpage .setweight { grid-template-columns: repeat(4, minmax(0, 1fr)) 2em; }
