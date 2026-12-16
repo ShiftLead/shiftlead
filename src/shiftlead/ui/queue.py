@@ -1818,6 +1818,7 @@ def queue_view(
       `would_be`, TD-918) are drawn each with its repo;
     - `other`: the *other work* lines, each hold that names no open entry, with its holder;
     - `upnext`: the whole Up next order, each card's id (a move's neighbours, §4.4 *A move lands*);
+    - `waits`: the whole Waiting order, each card's id (`#qwaiting`'s `data-waiting`, where a stub is placed);
     - `n`: the counts — cards (the whole Queue, the summary's *of m*), in progress, waiting and up next (the
       group headings), and those whose status is *needs you* (drawn nowhere; the summary counts the cards shown,
       `apply_picks`' `bar` and `summary`, TD-1311).
@@ -1991,6 +1992,7 @@ def queue_view(
         "up_next": up_next,
         "other": other,
         "upnext": [str(c["id"]) for c in up_next],
+        "waits": [str(c["id"]) for c in waiting],
         "n": n,
         "one_repo": one_repo,
         "repos": sorted(repos - {""}),
@@ -2418,6 +2420,10 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
 # thirty-five cards or fewer is sent whole, since a line for five cards or fewer is not worth its read
 UP_NEXT_SHOWN = 30
 UP_NEXT_WHOLE_AT = 35
+# Waiting's the same way (screen 12 *Waiting*: *Only what is shown*, TD-3324, built by TD-3330): its first ten, and a
+# load is whole only where Waiting has fifteen cards or fewer too (*A page is cut or whole as one*)
+WAITING_SHOWN = 10
+WAITING_WHOLE_AT = 15
 
 _MAILROW = re.compile(r'<div class="mailrow\b[^"]*"[^>]*>')
 _ATTR = re.compile(r'\sdata-(msg|page)="([^"]*)"')
@@ -2455,27 +2461,53 @@ def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def bound_up_next(
-    view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str], *, whole: bool, load: bool
-) -> dict[str, Any]:
-    """Up next cut to what the first paint draws (§4.5 screen 12 *Up next*: *Only what is shown*), after
-    `apply_picks` has counted it whole: `up_next` the first `UP_NEXT_SHOWN` cards — the first thirty a team chip or
-    the switch passes (`team=`, `filter=needs-you`), each at its place, where the request carries one — and `past` a
-    stub for every other Up next card in key order (`up_next_stub`), `more` the stubs the picks pass (the line's *+n
-    more up next*, a find leaving every stub). Sent whole (`past` None) where `whole` (`open=up_next`, or a load with
-    a find) or a load finds `UP_NEXT_WHOLE_AT` cards or fewer; `upnext` keeps the whole order either way."""
-    cards = list(view.get("up_next") or ())
-    view["past"], view["more"] = None, 0
-    if whole or (load and len(cards) <= UP_NEXT_WHOLE_AT):
-        return view
+def page_whole(view: Mapping[str, Any], *, whole: bool, load: bool) -> bool:
+    """Whether a reading is sent whole, every group at once (§4.5 screen 12 *Up next*: *A page is cut or whole as
+    one*, TD-3324): `whole` (`open=up_next`, or a load with a find), or a load with Up next within `UP_NEXT_WHOLE_AT`
+    and Waiting within `WAITING_WHOLE_AT`; a re-read otherwise is cut, however few are past each group's n."""
+    if whole:
+        return True
+    return load and (
+        len(view.get("up_next") or ()) <= UP_NEXT_WHOLE_AT and len(view.get("waiting") or ()) <= WAITING_WHOLE_AT
+    )
+
+
+# a cut group's keys: its cards, how many it draws, its stubs and the stubs the picks pass (its *+n more* line)
+_CUTS = {"up_next": (UP_NEXT_SHOWN, "past", "more"), "waiting": (WAITING_SHOWN, "wpast", "wmore")}
+
+
+def cut_group(view: dict[str, Any], group: str, picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
+    """One group cut to what the first paint draws (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*),
+    after `apply_picks` has counted it whole: its first n cards in key order (`UP_NEXT_SHOWN`, `WAITING_SHOWN`) — the
+    first n a team chip or the switch passes (`team=`, `filter=needs-you`), each at its place, where the request
+    carries one — and a stub (`up_next_stub`) for every other card of the group in key order, under `past` (Up next)
+    or `wpast` (Waiting), None where nothing is past the n; `more` / `wmore` the stubs the picks pass (the group's
+    *+n more* line, a find leaving every stub). The group's whole order (`upnext`, `waits`) is kept."""
+    shown, past_key, more_key = _CUTS[group]
+    cards = list(view.get(group) or ())
     bounded = {"filter": picks.get("filter") or "", "team": list(picks.get("team") or ()), "find": ""}
     if bounded["filter"] or bounded["team"]:
         passed = [c for c in cards if card_passes(c, bounded, teams)]
-        drawn = {id(c) for c in passed[:UP_NEXT_SHOWN]}
+        drawn = {id(c) for c in passed[:shown]}
     else:
-        drawn = {id(c) for c in cards[:UP_NEXT_SHOWN]}
+        drawn = {id(c) for c in cards[:shown]}
     past = [c for c in cards if id(c) not in drawn]
-    view["up_next"] = [c for c in cards if id(c) in drawn]
-    view["past"] = [up_next_stub(c) for c in past] or None  # nothing past the thirty: whole
-    view["more"] = sum(1 for c in past if card_passes(c, bounded, teams))
+    view[group] = [c for c in cards if id(c) in drawn]
+    view[past_key] = [up_next_stub(c) for c in past] or None  # nothing past the n: the group is drawn whole
+    view[more_key] = sum(1 for c in past if card_passes(c, bounded, teams))
+    return view
+
+
+def bound_queue(
+    view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str], *, whole: bool, load: bool
+) -> dict[str, Any]:
+    """The Queue cut to what the first paint draws, as one page (§4.5 screen 12 *Up next*: *A page is cut or whole as
+    one*): the page's judgement (`page_whole`) made once, then Up next and Waiting each cut at its own n (`cut_group`),
+    or neither (`past` and `wpast` None, `more` and `wmore` 0)."""
+    for _, past_key, more_key in _CUTS.values():
+        view[past_key], view[more_key] = None, 0
+    if page_whole(view, whole=whole, load=load):
+        return view
+    for group in _CUTS:
+        cut_group(view, group, picks, teams)
     return view

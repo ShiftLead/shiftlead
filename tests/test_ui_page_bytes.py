@@ -10,7 +10,10 @@ Waiting, the kept cards and the day's completed lines (`_groups`), the cards sha
 `/queue` and its switch under both sizes, and under 1 MB decoded with Waiting at twice the live count. Each card's
 title and resolved text is its own (`_text`), so the seed compresses as the live page did (about 13:1 against 12:1):
 at the live counts it sends some 60 KB gzipped of the 150 KB and 780 KB decoded of the 1 MB, so the decoded bound is
-the one held close and the gzipped one has room."""
+the one held close and the gzipped one has room.
+
+TD-3330 (design TD-3324): Waiting is cut as Up next is — its first ten cards and a stub for each of the rest on
+`#qwaiting` (`data-wpast`, `data-waiting` its whole order), the page cut or whole as one (`bound_queue`)."""
 
 from __future__ import annotations
 
@@ -27,7 +30,15 @@ from fastapi.testclient import TestClient
 
 from sessionorc import queue as queue_mod
 from shiftlead.ui.org import DOING_SHOWN, doing_shown
-from shiftlead.ui.queue import UP_NEXT_SHOWN, bound_up_next, queue_view, up_next_stub
+from shiftlead.ui.queue import (
+    UP_NEXT_SHOWN,
+    UP_NEXT_WHOLE_AT,
+    WAITING_SHOWN,
+    WAITING_WHOLE_AT,
+    bound_queue,
+    queue_view,
+    up_next_stub,
+)
 from shiftlead.ui.repo import doing_sent
 
 pytestmark = pytest.mark.unit
@@ -264,10 +275,10 @@ def _kept_items() -> list[dict]:
     ]
 
 
-def _app(tmp_path, monkeypatch, home=None, waiting: int | None = None):
+def _app(tmp_path, monkeypatch, home=None, waiting: int | None = None, up_next: int | None = None):
     """The UI's app on the seeded home, its host agent a fake that answers from `_home` (or `home`, a browser test's
     own seed built on it); with `waiting`, the Queue's other groups at the live counts too, Waiting at `waiting`
-    cards (`_groups`)."""
+    cards (`_groups`); with `up_next`, the reading keeps that many of its Up next cards, the first in key order."""
     root = str(tmp_path / "samscrape")
     repos, fleet, doing = (home or _home)(root)
     if waiting is not None:
@@ -277,6 +288,9 @@ def _app(tmp_path, monkeypatch, home=None, waiting: int | None = None):
     queue = queue_mod.reading(repos, [], NOW)
     if waiting is not None:
         queue = _groups(queue, root, waiting)
+    if up_next is not None:
+        ups = [c for c in queue["cards"] if c["group"] == "up_next"][:up_next]
+        queue = {**queue, "cards": [c for c in queue["cards"] if c["group"] != "up_next" or c in ups]}
     mail = [
         {
             "id": f"m-{kind}{n:04d}",
@@ -361,8 +375,9 @@ def _groups_of(html: str) -> Counter:
 def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch):
     html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING)).get("/queue").text
     groups = _groups_of(html)
-    assert groups == {"in_progress": IN_PROGRESS, "waiting": WAITING, "kept": KEPT, "up_next": UP_NEXT_SHOWN}
-    assert len(_past(html)) > UP_NEXT_SHOWN  # Up next past its thirty, stubbed
+    # Up next past its thirty and Waiting past its ten, stubbed (TD-3246, TD-3330)
+    assert groups == {"in_progress": IN_PROGRESS, "waiting": WAITING_SHOWN, "kept": KEPT, "up_next": UP_NEXT_SHOWN}
+    assert len(_past(html)) > UP_NEXT_SHOWN and len(_wpast(html)) == WAITING - WAITING_SHOWN
     # the day's lines are what the group sends (the week's on the window's pick), every one of them
     days = re.findall(r'<div class="qdline[^"]*"[^>]*data-w="([^"]*)"', html)
     assert len(days) == COMPLETED_DAY and all("day" in w.split() for w in days)
@@ -381,9 +396,9 @@ def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch
 @pytest.mark.parametrize("waiting", [WAITING, WAITING_ROOM])
 def test_the_queue_at_the_live_counts_is_within_both_sizes(tmp_path, monkeypatch, path, waiting):
     """At the live counts both bounds hold; with Waiting at twice them, the decoded bound still does: the room the
-    design counts on (§4.5 *Page loads*: *Only what is shown*)."""
+    design counts on (§4.5 *Page loads*: *Only what is shown*). Waiting draws its first ten, its stubs the rest."""
     html = TestClient(_app(tmp_path, monkeypatch, waiting=waiting)).get(path).text
-    assert _groups_of(html)["waiting"] == waiting
+    assert _groups_of(html)["waiting"] + len(_wpast(html)) == waiting
     wire, decoded = _sizes(html)
     assert decoded < DECODED, f"{path}, {waiting} Waiting: {decoded} B decoded"
     if waiting == WAITING:
@@ -471,6 +486,19 @@ def _upnext(html: str) -> str:
     return html[html.index('id="qupnext"') :]
 
 
+def _waiting(html: str) -> str:
+    return html[html.index('id="qwaiting"') : html.index('id="qupnext"')]
+
+
+def _wpast(html: str) -> list | None:
+    got = re.search(r"data-wpast='([^']*)'", _waiting(html))
+    return json.loads(unescape(got.group(1))) if got else None
+
+
+def _worder(html: str) -> list:
+    return json.loads(unescape(re.search(r"data-waiting='([^']*)'", _waiting(html)).group(1)))
+
+
 def test_the_queue_draws_up_nexts_first_thirty_and_a_stub_for_each_of_the_rest(tmp_path, monkeypatch):
     c = _client(tmp_path, monkeypatch)
     html = c.get("/queue").text
@@ -514,37 +542,85 @@ def test_up_next_is_sent_whole_on_its_own_read_and_on_a_load_with_a_find(tmp_pat
     assert len(re.findall(r'class="qcard [^"]*" data-card=', _upnext(part))) == UP_NEXT_SHOWN
 
 
-def _view(n: int, repos=("s",)) -> dict:
-    cards = [
-        {"id": f"{repos[i % len(repos)]}#TD-{i}", "ids": [f"{repos[i % len(repos)]}#TD-{i}"], "rows": [],
-         "repos": [repos[i % len(repos)]], "status": "needs you" if i % 3 == 0 else "ready", "wants": {}, "find": ""}
+def _cards(n: int, repos=("s",), group: str = "up_next", base: int = 0) -> list[dict]:
+    return [
+        {"id": f"{repos[i % len(repos)]}#TD-{base + i}", "ids": [f"{repos[i % len(repos)]}#TD-{base + i}"],
+         "rows": [], "repos": [repos[i % len(repos)]], "group": group,
+         "status": "needs you" if i % 3 == 0 else "ready", "wants": {}, "find": ""}
         for i in range(n)
     ]  # fmt: skip
-    return {"up_next": cards, "upnext": [c["id"] for c in cards]}
+
+
+def _view(n: int, repos=("s",), waiting: int = 0) -> dict:
+    cards, waits = _cards(n, repos), _cards(waiting, repos, "waiting", 1000)
+    return {"up_next": cards, "upnext": [c["id"] for c in cards], "waiting": waits, "waits": [c["id"] for c in waits]}
 
 
 NO_PICKS = {"filter": "", "team": [], "find": ""}
 
 
 def test_a_load_of_thirty_five_cards_is_whole_and_a_reread_of_thirty_one_stubs_one():
-    v = bound_up_next(_view(35), NO_PICKS, {}, whole=False, load=True)
+    v = bound_queue(_view(35), NO_PICKS, {}, whole=False, load=True)
     assert v["past"] is None and len(v["up_next"]) == 35
-    v = bound_up_next(_view(31), NO_PICKS, {}, whole=False, load=False)
+    v = bound_queue(_view(31), NO_PICKS, {}, whole=False, load=False)
     assert [s["id"] for s in v["past"]] == ["s#TD-30"] and len(v["up_next"]) == 30 and v["more"] == 1
-    v = bound_up_next(_view(30), NO_PICKS, {}, whole=False, load=False)
+    v = bound_queue(_view(30), NO_PICKS, {}, whole=False, load=False)
     assert v["past"] is None  # nothing past the thirty: whole
-    v = bound_up_next(_view(36), NO_PICKS, {}, whole=False, load=True)
+    v = bound_queue(_view(36), NO_PICKS, {}, whole=False, load=True)
     assert len(v["past"]) == 6 and v["upnext"] == [f"s#TD-{i}" for i in range(36)]  # the whole order kept
 
 
 def test_a_team_chip_draws_the_first_thirty_it_passes_each_at_its_place():
-    v = bound_up_next(_view(100, ("a", "b")), {**NO_PICKS, "team": ["b"]}, {}, whole=False, load=True)
+    v = bound_queue(_view(100, ("a", "b")), {**NO_PICKS, "team": ["b"]}, {}, whole=False, load=True)
     drawn = [c["id"] for c in v["up_next"]]
     assert drawn == [f"b#TD-{i}" for i in range(1, 61, 2)]  # b's first thirty, in the whole order
     assert {s["id"] for s in v["past"]} == {c for c in v["upnext"] if c not in drawn}
     assert v["more"] == 20  # b's cards past its thirtieth; a's stubs are hidden by the chip
-    v = bound_up_next(_view(100, ("a", "b")), {**NO_PICKS, "team": ["b"], "find": "x"}, {}, whole=False, load=True)
+    v = bound_queue(_view(100, ("a", "b")), {**NO_PICKS, "team": ["b"], "find": "x"}, {}, whole=False, load=True)
     assert v["more"] == 20  # a find leaves every stub
+
+
+# ---- Waiting cut as Up next is, the page cut or whole as one (§4.5 screen 12 *Waiting*: *Only what is shown*;
+# *Up next*: *A page is cut or whole as one*; TD-3330, design TD-3324) ----
+
+
+def _cut(v: dict) -> tuple:
+    """A cut view's shape: Up next drawn and stubbed, Waiting drawn and stubbed."""
+    return len(v["up_next"]), len(v["past"] or ()), len(v["waiting"]), len(v["wpast"] or ())
+
+
+def test_waiting_draws_its_first_ten_and_a_stub_for_each_of_the_rest():
+    v = bound_queue(_view(40, waiting=45), NO_PICKS, {}, whole=False, load=True)
+    assert [c["id"] for c in v["waiting"]] == [f"s#TD-{1000 + i}" for i in range(WAITING_SHOWN)]
+    assert [s["id"] for s in v["wpast"]] == [f"s#TD-{1000 + i}" for i in range(WAITING_SHOWN, 45)]
+    assert v["wmore"] == 35 and v["waits"] == [f"s#TD-{1000 + i}" for i in range(45)]  # the whole order kept
+    assert all(set(s) == {"id", "ids", "done", "msgs", "repos", "status", "director", "keys"} for s in v["wpast"])
+
+
+def test_the_switch_draws_waitings_first_ten_it_passes_each_at_its_place():
+    v = bound_queue(_view(40, waiting=45), {**NO_PICKS, "filter": "needs-you"}, {}, whole=False, load=True)
+    drawn = [c["id"] for c in v["waiting"]]
+    assert drawn == [f"s#TD-{1000 + i}" for i in range(0, 30, 3)]  # every third needs the person
+    assert {s["id"] for s in v["wpast"]} == {c for c in v["waits"] if c not in drawn}
+    assert v["wmore"] == 5  # those needing the person past the ten; the rest are hidden by the switch
+
+
+def test_a_page_is_sent_whole_only_where_every_group_is_within_its_whole_at():
+    within = bound_queue(_view(UP_NEXT_WHOLE_AT, waiting=WAITING_WHOLE_AT), NO_PICKS, {}, whole=False, load=True)
+    assert _cut(within) == (35, 0, 15, 0) and within["wmore"] == within["more"] == 0
+    assert _cut(bound_queue(_view(35, waiting=12), NO_PICKS, {}, whole=False, load=True)) == (35, 0, 12, 0)
+    # one group past its whole-at cuts both, each at its own n, however few are past it
+    assert _cut(bound_queue(_view(35, waiting=16), NO_PICKS, {}, whole=False, load=True)) == (30, 5, 10, 6)
+    assert _cut(bound_queue(_view(36, waiting=12), NO_PICKS, {}, whole=False, load=True)) == (30, 6, 10, 2)
+    # the mixed load of the Done when: thirty-three Up next beside forty-three Waiting
+    mixed = bound_queue(_view(33, waiting=43), NO_PICKS, {}, whole=False, load=True)
+    assert _cut(mixed) == (30, 3, 10, 33)
+    # a re-read without `open=up_next` keeps both cuts, so no drawn card comes back a stub
+    again = bound_queue(_view(33, waiting=43), NO_PICKS, {}, whole=False, load=False)
+    assert _cut(again) == _cut(mixed)
+    assert [c["id"] for c in again["waiting"]] == [c["id"] for c in mixed["waiting"]]
+    # `open=up_next` (and a load with a find, which app.py passes as `whole`) sends every group whole
+    assert _cut(bound_queue(_view(33, waiting=43), NO_PICKS, {}, whole=True, load=False)) == (33, 0, 43, 0)
 
 
 def test_a_stub_names_every_archived_row_and_mail_item_its_card_draws():
@@ -580,3 +656,45 @@ def test_a_stub_names_every_archived_row_and_mail_item_its_card_draws():
     st = up_next_stub(shaped)
     assert st["msgs"] == ["m-1", "m-2", "m-3"]  # in the card's order: Decide, Do, then Read's lines
     assert st["keys"] == ["m-1", "board:ab&c"] and st["director"] is True and st["status"] == "needs you"
+
+
+def test_the_queue_draws_waitings_first_ten_and_a_stub_for_each_of_the_rest(tmp_path, monkeypatch):
+    """The Done when's seeded home of 45 Waiting cards: ten drawn, 35 stubs on `#qwaiting`, its `data-waiting` all
+    45 in key order, every count whole, the line at Waiting's foot; `data-wpast` never on `#qcards`."""
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING)).get("/queue").text
+    w, order, past = _waiting(html), _worder(html), _wpast(html)
+    drawn = re.findall(r'class="qcard [^"]*" data-card="([^"]+)"', w)
+    assert len(order) == WAITING and order == sorted(order, key=lambda q: int(q.rpartition("-")[2]))
+    assert drawn == order[:WAITING_SHOWN] and [s["id"] for s in past] == order[WAITING_SHOWN:]
+    assert f'Waiting <span class="qshare" data-of="{WAITING}">({WAITING})</span>' in w
+    assert f'id="qwmore" title="read the rest of Waiting">+{WAITING - WAITING_SHOWN} more waiting</button>' in w
+    assert any(m.startswith("m-group") for s in past for m in s["msgs"])  # a stub names its card's Decide items
+    assert "data-wpast" not in _upnext(html)
+
+
+@pytest.mark.parametrize("path", ["/queue?part=1&open=up_next", "/queue?find=TD-1100"])
+def test_waiting_is_sent_whole_on_the_rest_and_on_a_load_with_a_find(tmp_path, monkeypatch, path):
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING)).get(path).text
+    assert _wpast(html) is None and 'id="qwmore"' not in html and _past(html) is None
+    assert len(re.findall(r'class="qcard [^"]*" data-card=', _waiting(html))) == WAITING
+    assert len(_worder(html)) == WAITING
+
+
+def test_with_no_up_next_card_waitings_stubs_order_and_line_are_on_its_own_group(tmp_path, monkeypatch):
+    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING, up_next=0)).get("/queue").text
+    assert 'id="qcards"' not in html and "nothing is waiting to be picked" in html
+    assert len(_wpast(html)) == WAITING - WAITING_SHOWN and len(_worder(html)) == WAITING
+    assert f"+{WAITING - WAITING_SHOWN} more waiting</button>" in _waiting(html)
+
+
+def test_fifteen_waiting_beside_thirty_five_up_next_are_sent_whole(tmp_path, monkeypatch):
+    """Through the page: thirty-five Up next cards beside fifteen Waiting are sent whole; a sixteenth cuts both."""
+    app = _app(tmp_path, monkeypatch, waiting=WAITING_WHOLE_AT, up_next=UP_NEXT_WHOLE_AT)
+    html = TestClient(app).get("/queue").text
+    assert len(re.findall(r'class="qcard [^"]*" data-card=', _upnext(html))) == UP_NEXT_WHOLE_AT
+    assert _past(html) is None and _wpast(html) is None
+    assert len(re.findall(r'class="qcard [^"]*" data-card=', _waiting(html))) == WAITING_WHOLE_AT
+    app = _app(tmp_path, monkeypatch, waiting=WAITING_WHOLE_AT + 1, up_next=UP_NEXT_WHOLE_AT)
+    html = TestClient(app).get("/queue").text
+    assert len(_past(html)) == UP_NEXT_WHOLE_AT - UP_NEXT_SHOWN
+    assert len(_wpast(html)) == WAITING_WHOLE_AT + 1 - WAITING_SHOWN
