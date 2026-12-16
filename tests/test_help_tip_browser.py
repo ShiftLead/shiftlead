@@ -2,8 +2,9 @@
 `test_ui_page_bytes`: a control carrying `data-tip` shows its help sentence as its `title` once hovered or focused, on a
 load and on a control a re-read drew; Settings' **Send a test** keeps *save first* while its card holds changes and
 takes its sentence back once clean; the Flows page's **+ New flow** and the Focus's ending banner's **Resume** carry
-theirs; on a card's page a header part whose control was hovered is left in place by an unchanged re-read; and the
-team page's head, its **Start** hovered, is left in place by its own unchanged re-read."""
+theirs; on a card's page a header part whose control was hovered, and a mail row hovered (its paths asked and linked,
+TD-3312), are left in place by an unchanged re-read; and the team page's head, its **Start** hovered, is left in place
+by its own unchanged re-read."""
 
 from __future__ import annotations
 
@@ -142,8 +143,7 @@ with sync_playwright() as p:
     # a card's page: a control hovered (its title set), the pointer moved off, a text selection in its part;
     # an unchanged re-read leaves the part in place, the same element, the selection kept
     pg.goto(url + "/card/samscrape%23TD-1010", wait_until="networkidle")  # the load's own re-read is done
-    # the header's right part, which the re-read compares as it does a unit (a mail row is marked on its first hover,
-    # `data-paths-asked`, which a re-read swaps on its own)
+    # the header's right part, which the re-read compares as it does a unit (a mail row hovered: the test below)
     unit = pg.locator(".qhead .qright:has([data-tip]:visible)").first
     ctl = unit.locator("[data-tip]:visible").first
     ctl.hover()
@@ -221,3 +221,77 @@ def test_the_team_heads_reread_leaves_a_hovered_start_in_place(world, browser_py
     got = json.loads(p.stdout)
     assert got["title"][0] == got["title"][1] and got["title"][1], got
     assert got["after"] == {"kept": True, "connected": True}, got
+
+
+# ---- a card's page: a mail row hovered (its paths asked and linked), then left, is left in place by an unchanged
+# re-read (TD-3312): `AO.asDrawn` leaves out the row's `data-paths-asked` and the links its hover drew ----
+
+PATH_RUN = "src/shiftlead/ui/static/app.js"
+
+
+@pytest.fixture
+def served_paths(tmp_path, monkeypatch):
+    """The seeded home's UI, each of its mail texts one sentence naming a path, which a card draws in its row (no fold)
+    and the row links on its first hover."""
+    app = _app(tmp_path, monkeypatch)
+    from shiftlead.ui import app as ui
+
+    seeded = ui.LocalClient
+
+    class Fake(seeded):
+        async def call(self, method, **kw):
+            got = await super().call(method, **kw)
+            if method == "inbox":
+                one = [{**e, "text": f"Should {e['about']} read {PATH_RUN} first?"} for e in got["entries"]]
+                return {**got, "entries": one}
+            return got
+
+    monkeypatch.setattr(ui, "LocalClient", Fake)
+    yield from _serve(app)
+
+
+MAILROW = r"""
+import json, sys
+LINKS = "r.querySelectorAll('a.editor.tpath').length"
+from playwright.sync_api import sync_playwright
+url, run = sys.argv[1], sys.argv[2]
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page()
+    # the path asked is answered as the home answers one it found, with no host agent behind it
+    pg.route("**/api/paths", lambda r: r.fulfill(json={"label": "VS Code", "file": "vscode://file{path}", "wait": 2,
+        "paths": {run: {"path": "/r/" + run, "folder": None}}}))
+    pg.goto(url + "/card/samscrape%23TD-1010", wait_until="networkidle")  # the load's own re-read is done
+    row = pg.locator(".qcard .mailrow[data-paths-ctx]").first
+    out["rows"] = pg.locator(".qcard .mailrow[data-paths-ctx]").count()
+    with pg.expect_response(lambda r: r.url.endswith("/api/paths"), timeout=20000):
+        row.hover()
+    pg.wait_for_function("(r) => !!r.querySelector('a.editor.tpath')", arg=row.element_handle(), timeout=10000)
+    rh = row.element_handle()
+    out["asked"] = rh.evaluate("(r) => ({ asked: r.dataset.pathsAsked, links: " + LINKS + " })")
+    rh.evaluate("(r) => { r.__kept = 1; }")
+    pg.hover("#cardback")  # the pointer off the row lets the page patch it
+    pg.wait_for_timeout(100)
+    rh.evaluate('''(r) => { const n = r.querySelector('.body') || r; const g = document.createRange();
+      g.selectNodeContents(n); const s = getSelection(); s.removeAllRanges(); s.addRange(g); }''')
+    out["selected"] = pg.evaluate("getSelection().toString().length")
+    with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=20000):
+        pg.evaluate("AO.refreshInboxPage()")
+    pg.wait_for_timeout(300)
+    out["after"] = rh.evaluate("(r) => ({ kept: r.__kept === 1, connected: r.isConnected, links: " + LINKS + " })")
+    out["selected_after"] = pg.evaluate("getSelection().toString().length")
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def test_a_hovered_mail_row_on_a_card_page_is_left_in_place_by_an_unchanged_reread(served_paths, browser_python):
+    args = [browser_python, "-c", MAILROW, served_paths, PATH_RUN]
+    p = subprocess.run(args, capture_output=True, text=True, timeout=180)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["rows"] > 0, got
+    assert got["asked"] == {"asked": "1", "links": 1}, got
+    assert got["selected"] > 0 and got["after"] == {"kept": True, "connected": True, "links": 1}, got
+    assert got["selected_after"] == got["selected"], got
