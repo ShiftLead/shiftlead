@@ -448,6 +448,8 @@ def test_a_press_is_kept_in_memory_and_the_home_and_a_restart_keeps_it(tmp_path,
         {"control": "kill", "answer_ms": -1},
         {"control": "kill", "answer_ms": "fast"},
         {"control": "kill", "answer_ms": 1, "mark_ms": float("inf")},
+        {"control": "kill", "answer_ms": 1, "page": 5},  # a page that is no path
+        {"control": "kill", "answer_ms": 1, "page": "/" + "q" * 200},  # a page past its length
         ["kill"],
     ],
 )
@@ -458,6 +460,20 @@ def test_figures_that_do_not_read_are_refused_and_kept_nowhere(tmp_path, monkeyp
     r = c.post("/api/timing", content=json.dumps(bad, allow_nan=True), headers={"content-type": "application/json"})
     assert r.status_code == 422 and timing.PRESSES == {}
     assert not (tmp_path / "home" / timing.FILE).exists()
+
+
+def test_a_torn_line_in_the_press_file_is_passed_over_and_the_rest_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(timing, "PRESSES", {})
+    monkeypatch.setattr(timing, "_LOADED", {})
+    home = tmp_path / "home"
+    path = timing.press_file(home)
+    path.parent.mkdir(parents=True)
+    good = [timing.press_record({"control": "kill", "answer_ms": n}) for n in (1, 2)]
+    torn = json.dumps(good[0])[:20]
+    path.write_text(f"{json.dumps(good[0])}\n{torn}\n{json.dumps(good[1])}\n", encoding="utf-8")
+    timing.keep_press(home, timing.press_record({"control": "kill", "answer_ms": 3}))
+    assert [p["answer_ms"] for p in timing.PRESSES["kill"]] == [1, 2, 3]
+    assert timing._LOADED[str(path)] == 4  # the torn line still counts toward the file's cut
 
 
 def test_memory_keeps_twenty_a_control_and_the_file_its_last_lines(tmp_path, monkeypatch):
