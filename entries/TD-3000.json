@@ -2,22 +2,29 @@
  "id": "TD-3000",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3000",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3000",
  "pr": 6145,
- "entered_at": "2026-12-16T07:28:16Z",
+ "entered_at": "2026-12-16T07:29:26Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "84be946d5be2f213e5d28cea7abe1ebb242926f8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T07:28:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 84be946d. It meets the Done when: is_home reads the same record identity does, a found row is drawn only where is_home holds, \u00a74.2b and the history change with the code, and each new test fails without its half of the change. One finding, non-blocking: is_home(~/.claude) is now True whenever ~/.claude.json exists, even when the folder ~/.claude does not. rpc_login_add (agent_logins.py:384) then treats a missing or empty ~/.claude as an existing home, so it skips make_home and opens no sign-in shell, where before it made the folder 0700 and opened one. A signed-out person with a leftover ~/.claude.json gets a login on a folder that does not exist. Requiring p.is_dir() for the record mark would close it.",
+   "by": "ao-shiftlead-review-td-3000",
+   "to": "protected-read",
+   "head": "84be946d5be2f213e5d28cea7abe1ebb242926f8",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3000",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T07:28:40Z",
+    "ended": "2026-12-16T07:29:26Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T07:29:26Z"
   }
  ],
  "intent": null,
