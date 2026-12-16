@@ -2,22 +2,29 @@
  "id": "TD-3232",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3232",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3232",
  "pr": 6214,
- "entered_at": "2026-12-16T15:29:07Z",
+ "entered_at": "2026-12-16T15:29:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b932e3c2ff6206dc9f0736184c6725a15db1a1d1",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T15:29:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read b932e3c2: the test asserts cure.words(None) == '', which fails without the 'if not cure' guard at cure.py:135, so Done when is met; the ledger entry is archived; no behaviour, design or UI change. One non-blocking nit: the PR body says the unguarded call raises TypeError, but by the code it is AttributeError (None.get).",
+   "by": "ao-shiftlead-review-td-3232",
+   "to": "protected-read",
+   "head": "b932e3c2ff6206dc9f0736184c6725a15db1a1d1",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3232",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T15:29:36Z",
+    "ended": "2026-12-16T15:29:58Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T15:29:58Z"
   }
  ],
  "intent": null,
