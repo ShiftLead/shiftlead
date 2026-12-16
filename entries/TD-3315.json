@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": null,
- "branch": "build-td-3315",
- "pr": 6196,
- "entered_at": "2026-12-16T13:13:57Z",
+ "holder": "ao-shiftlead-build-td-3315",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-16T22:12:53Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,64 +16,34 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "The live Queue at 3833195 is over 850 KB decoded (908,464 and 950,624 bytes), and its long tasks exceeded 300 ms on two reads of six. Filed TD-3324, and the check is Blocked by it (PR #6196, ledger only; precheck green, fact-check posted).",
-   "by": "ao-shiftlead-build-td-3315",
-   "to": "merge",
-   "head": "18bfb79ca2409bea2ee2f1aa65cb09ebad4c71eb",
-   "run": {
-    "session": "ao-shiftlead-build-td-3315",
-    "team": "ao-grind",
-    "flow": "design-wise-shiftlead",
-    "model": "claude-opus-5-5",
-    "tool": "claude-code",
-    "tool_version": "2.1.348 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-16T13:13:56Z",
-    "ended": "2026-12-16T13:27:11Z",
-    "models": {
-     "claude-opus-5-5": {
-      "cache_read": 2379917,
-      "cache_write": 80563,
-      "input": 62,
-      "output": 13087,
-      "turns": 30,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.3825
-      }
-     },
-     "claude-sonnet-5-5": {
-      "cache_read": 143601,
-      "cache_write": 53658,
-      "input": 8,
-      "output": 3546,
-      "turns": 4,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.2788
-      }
-     }
-    },
-    "spent_before": {},
-    "asks": 0,
-    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
-   },
-   "at": "2026-12-16T13:27:11Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-16T13:30:04Z",
+ "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-build-td-3315": {}
+  "ao-shiftlead-build-td-3315": {
+   "claude-opus-5-5": {
+    "input": 70,
+    "output": 14283,
+    "cache_read": 2680222,
+    "cache_write": 81667,
+    "turns": 33,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.4753
+    }
+   },
+   "claude-sonnet-5-5": {
+    "input": 8,
+    "output": 3546,
+    "cache_read": 143601,
+    "cache_write": 53658,
+    "turns": 4,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 0.2788
+    }
+   }
+  }
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": 6196,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
 }
