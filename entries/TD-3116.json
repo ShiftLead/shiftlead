@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3116",
+ "holder": null,
  "branch": "td-3116-stage-pass-stops-with-home",
  "pr": 6179,
  "entered_at": "2026-12-16T12:20:49Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "f931fdcabdde885709cd6f1d75579c45ffdb2b98",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f931fdcabdde885709cd6f1d75579c45ffdb2b98",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +119,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:20:49Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at f931fdca. HomeStopping is a BaseException, so it passes every except Exception guard in the stage, job, audit and seat passes; _stage_thread logs one line and _stage_repo takes nothing from it. No path of a stage call is cancelled while the home runs (a dropped link fails its requests with LinkClosed, not a cancel), so reading CancelledError as a stop is sound. Both Done-when tests drive the real _stage_call; the two changed test files pass (143), ruff is clean and cadence/precheck is green on this head. One finding, not blocking, the same one the Review stage raised, confirmed in the code: docs/design/4.9c-flows.md:1134 says any session a create brought up before the stop and no record names is ended by the stranded close on the second pass. stranded() (src/shiftlead/stage_fetch.py) takes only a stage's session, whose one lane ref is a TD id, so a live job or audit session left that way is not ended by it. The gap is older than this PR; the sentence should say a stage's session.",
+   "by": "ao-shiftlead-protected-read-td-3116",
+   "to": "merge",
+   "head": "f931fdcabdde885709cd6f1d75579c45ffdb2b98",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3116",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:21:47Z",
+    "ended": "2026-12-16T12:23:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 154693,
+      "cache_write": 70743,
+      "input": 6,
+      "output": 2113,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5592
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:23:20Z"
   }
  ],
  "intent": null,
@@ -124,5 +170,10 @@
   "ao-shiftlead-protected-read-td-3116": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f931fdcabdde885709cd6f1d75579c45ffdb2b98",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
