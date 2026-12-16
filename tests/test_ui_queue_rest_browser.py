@@ -142,3 +142,136 @@ def test_a_remembered_pick_costs_one_bounded_read(got):
     r = got["restored"]
     assert r["stubbed"] and r["cards"] == 30 and not r["pend"]
     assert set(got["restored_cards"]) == {"needs you"}  # the first thirty the switch passes, drawn whole
+
+
+# What reads the rest and what does not (review of #6101 at 34edf2aa): an in-page `#id` press on a drawn card or an
+# id no card holds reads nothing whole; a remembered pick hiding a bare `/queue#<id>`'s drawn target is a drop that
+# reads the rest; a stubbed re-read that lands after the rest is dropped; a Back load with both `qrest` and a stored
+# ‹ Queue place lands on the place, whole.
+ROADS = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+WHOLE = "() => { const q = document.querySelector('#qcards'); return !!q && !q.hasAttribute('data-past'); }"
+CARDS = "() => document.querySelectorAll('#qcards .qcard[data-card]').length"
+# the card ringed, or the row in it an anchor names (its header, `id` the bare `TD-n`)
+RING = "(id) => !!document.querySelector(`.qcard[data-card='${id}'].qring, .qcard[data-card='${id}'] .qring`)"
+PRESS = '''(href) => { const a = document.createElement("a"); a.href = href; a.textContent = "to";
+  document.body.appendChild(a); a.click(); a.remove(); }'''
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
+    ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    pg = ctx.new_page()
+    reads = []
+    part = lambda r: "/queue?" in r.url and "part=1" in r.url
+    pg.on("request", lambda r: reads.append(r.url.split("?", 1)[1]) if part(r) else None)
+    whole = lambda: sum("open=up_next" in u for u in reads)
+
+    # an in-page `#id` press on a drawn card (the sixth), then on an id no card holds, then Back over both
+    pg.goto(url + "/queue", wait_until="load")
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qmore")
+    sixth = pg.evaluate("document.querySelectorAll('#qcards > .qcard[data-card]')[5].dataset.card")
+    reads.clear()
+    pg.evaluate(PRESS, "#" + sixth)
+    pg.wait_for_timeout(800)
+    out["drawn"] = {"whole": whole(), "cards": pg.evaluate(CARDS),
+                    "ring": pg.evaluate(RING, sixth)}
+    reads.clear()
+    pg.evaluate(PRESS, "#TD-999")
+    pg.wait_for_timeout(1500)
+    out["archive"] = {"whole": whole(), "finds": [u for u in reads if "find=TD-999" in u], "cards": pg.evaluate(CARDS)}
+    reads.clear()
+    pg.go_back(); pg.wait_for_timeout(500); pg.go_back(); pg.wait_for_timeout(800)
+    out["back_hash"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "hash": pg.evaluate("location.hash")}
+
+    # a bare /queue#<drawn card the switch hides (a Waiting one)>, the switch remembered: the drop reads the rest,
+    # never draws the restore's bounded read, and lands on the card with the picks gone
+    calm = pg.evaluate(
+        "[...document.querySelectorAll('.qgroup .qcard[data-card]')].find((c) => c.dataset.status !== 'needs you')"
+        ".dataset.card")
+    pg.evaluate("localStorage.setItem('ao.qpicks', JSON.stringify('?filter=needs-you'))")
+    pg.goto("about:blank")  # from /queue the address below would be a fragment's move, no load
+    reads.clear()
+    pg.goto(url + "/queue#" + calm, wait_until="load")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    pg.wait_for_selector(f'.qcard[data-card="{calm}"] .qring, .qcard.qring[data-card="{calm}"]', timeout=20000)
+    pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
+    out["dropped"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "search": pg.evaluate("location.search"),
+                      "shown": pg.evaluate(f"!document.querySelector('.qcard[data-card=\"{calm}\"]').closest('.qoff')")}
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+
+    # a stubbed re-read (a wider window's) held until the rest has landed: it is dropped, Up next stays whole
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qmore")
+    held = []
+    stub = lambda u: "part=1" in u and "open=up_next" not in u
+    pg.route(lambda u: "/queue?" in u and stub(u), lambda r: held.append(r))
+    pg.click(".qwin[data-win='week']")
+    pg.wait_for_function("() => true")
+    for _ in range(100):
+        if held:
+            break
+        pg.wait_for_timeout(50)
+    pg.click("#qmore")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    for r in held:
+        r.fulfill(response=r.fetch())
+    pg.unroute(lambda u: "/queue?" in u and stub(u))
+    pg.wait_for_timeout(1500)
+    out["stale"] = {"held": len(held), "cards": pg.evaluate(CARDS), "whole": pg.evaluate(WHOLE)}
+
+    # a Back load with both `qrest` and a stored ‹ Queue place: the rest read at once, then the card at its place
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qmore")
+    pg.click("#qmore")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    far = "#qcards > .qcard[data-card]:nth-child(100)"
+    pg.eval_on_selector(far, "(c) => c.scrollIntoView({ block: 'center' })")
+    card = pg.eval_on_selector(far, "(c) => c.dataset.card")
+    top = pg.eval_on_selector(far, "(c) => c.getBoundingClientRect().top")
+    with pg.expect_navigation(wait_until="load"):
+        pg.click(far + " a[data-cardhref]")
+    out["left_to"] = pg.evaluate("location.pathname")
+    reads.clear()
+    pg.go_back(wait_until="load")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
+    pg.wait_for_timeout(500)
+    now = f"document.querySelector('.qcard[data-card=\"{card}\"]').getBoundingClientRect().top"
+    out["place"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "top": top, "now": pg.evaluate(now)}
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@pytest.fixture
+def roads(served, browser_python):  # noqa: F811
+    p = subprocess.run([browser_python, "-c", ROADS, served], capture_output=True, text=True, timeout=300)
+    assert p.returncode == 0, p.stderr
+    return json.loads(p.stdout)
+
+
+def test_a_hash_press_on_a_drawn_card_or_an_archive_id_reads_nothing_whole(roads):
+    assert roads["drawn"] == {"whole": 0, "cards": 30, "ring": True}, roads["drawn"]
+    a = roads["archive"]
+    assert a["whole"] == 0 and a["cards"] == 30 and len(a["finds"]) == 1, a  # the archive read alone, stubbed
+    assert roads["back_hash"]["whole"] == 0 and roads["back_hash"]["cards"] == 30, roads["back_hash"]
+
+
+def test_a_remembered_pick_hiding_a_bare_anchors_drawn_target_reads_the_rest_and_drops(roads):
+    d = roads["dropped"]
+    assert d["whole"] == 1 and d["cards"] == 224 and d["search"] == "" and d["shown"], d
+
+
+def test_a_stubbed_reread_landing_after_the_rest_is_dropped(roads):
+    s = roads["stale"]
+    assert s["held"] >= 1 and s["cards"] == 224 and s["whole"], s
+
+
+def test_a_back_load_with_qrest_and_a_stored_place_lands_on_the_place_whole(roads):
+    pl = roads["place"]
+    assert roads["left_to"] != "/queue", roads["left_to"]
+    assert pl["whole"] >= 1 and pl["cards"] == 224 and abs(pl["now"] - pl["top"]) < 4, pl

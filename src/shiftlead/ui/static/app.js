@@ -7677,9 +7677,13 @@
     });
     window.addEventListener("hashchange", showHash);
     window.addEventListener("popstate", () => {
+      const was = AO.qQuery(picks);
       picks = AO.qPicks(location.search); if (findbox) findbox.value = picks.find;
       if (picks.filter || picks.team.length) remember(); else store.set("qpicks", "");
-      if (stubbed()) readRest();
+      // a Back or Forward that changes the picks is a pick made in the browser and reads Up next's rest; one that moves
+      // only the fragment (an in-page `#id` link's press among them) reads nothing here: `showHash` reads for a target
+      // the stubs name, and for no other (TD-3246)
+      if (stubbed() && AO.qQuery(picks) !== was) readRest();
       apply();
     });
     let typing = null;
