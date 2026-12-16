@@ -242,22 +242,30 @@ async def test_a_number_the_reading_does_not_hold_is_gone_only_after_a_later_rea
             await c.call("pr_wait", root=str(tmp_path / "elsewhere"), pr=7, timeout=1)
 
 
-async def test_a_wait_given_a_head_answers_only_a_reading_of_that_commit(agent, tmp_path):
+async def test_a_wait_given_a_head_answers_only_a_reading_of_that_commit(agent, tmp_path, monkeypatch):
     """TD-953: `--fresh` 30 s after a push answered the head before it (#2252's live read); with `head`
-    a row of another commit is *pending* whatever it says, and the reply names both commits."""
+    a row of another commit is *pending* whatever it says, and the reply names both commits. Each step waits
+    until the home's wait has looked at its reading twice, never a fixed sleep (TD-3172)."""
     await park_ticks(agent)
     agent.PR_WAIT_STEP = 0.05
     root = str(tmp_path)
     old = {**_row(checks="green"), "head": "0ld0000aaaa"}
-    agent._repos[root] = _reading(root, [old], datetime.now(UTC))
+
+    async def write_and_watch(rows: list[dict], at: datetime) -> bool:
+        looks = _looks(monkeypatch, at)
+        agent._repos[root] = _reading(root, rows, at)
+        return await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02)
+
+    before = datetime.now(UTC) - timedelta(minutes=1)
+    looks = _looks(monkeypatch, before)
+    agent._repos[root] = _reading(root, [old], before)
     async with LocalClient() as c:
         call = asyncio.create_task(c.call("pr_wait", root=root, pr=7, timeout=10, fresh=True, head="ABC1234"))
-        await asyncio.sleep(0.15)
-        agent._repos[root] = _reading(root, [old], datetime.now(UTC))  # a fresh read, still of the old head
-        await asyncio.sleep(0.15)
+        assert await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02) and not call.done()
+        # a fresh read, still of the old head
+        assert await write_and_watch([old], datetime.now(UTC)), "the wait looks at the fresh read"
         assert not call.done(), "the old head's green is not this commit's"
-        agent._repos[root] = _reading(root, [_row(checks="pending")], datetime.now(UTC))
-        await asyncio.sleep(0.15)
+        assert await write_and_watch([_row(checks="pending")], datetime.now(UTC)), "the wait looks at the new head"
         assert not call.done(), "the new head, still pending"
         agent._repos[root] = _reading(root, [_row(checks="green")], datetime.now(UTC))
         got = await asyncio.wait_for(call, 5)
