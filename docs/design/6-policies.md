@@ -2687,7 +2687,7 @@ is agent code and needs no grant; a session doing the same work does.
   each loads a template it has not loaded yet, with nothing saying why. So the host agent reads **its own
   install** — the venv its
   interpreter is in — at its start and on the reports' cadence with the promote readings, and keeps it on `host`
-  as **`install`**: `{state, why, url}`.
+  as **`install`**: `{state, why, url, pending}`, `pending` the unconfirmed reading below or null.
   - **What it is read against: the install record.** `ao service install` writes `<home>/installed.json`,
     `{prefix, commit, source, at}` — `prefix` its own `sys.prefix` with symlinks resolved, `commit` and `source`
     its build record's (§4.4 *Version skew is survivable*) — whenever that build record holds a commit, before
@@ -2706,7 +2706,17 @@ is agent code and needs no grant; a session doing the same work does.
     `direct_url.json` there carries `dir_info.editable: true` (*an editable install of `<url>`*, the `url` its
     `file://` path), or a package the build installed, `shiftlead` or `sessionorc`, has no directory there
     (*`<package>` is gone from the live venv*). A read that fails keeps the last `install` with its why, as the
-    live reading does. A non-editable install of another commit is not this reading's: `check` reads its commit
+    live reading does.
+  - **A promote passes through it, so one reading is not enough.** `pip install --upgrade` uninstalls the old
+    `shiftlead` before it installs the new one, so every healthy promote leaves `shiftlead` with no directory in
+    `purelib` for a moment, and a reading that lands there would note a broken copy and print a restore line that
+    reinstalls over the running promote. So no reading is taken while any repo's promote or rollback is in flight
+    (an `inflight` intent, *The promote is in flight until the smoke ends* below), and one taken then is thrown
+    away; and a reading of *not as built* is first kept as `pending`, shown nowhere and noted to nobody, and
+    becomes `state` only when the next reading, on the reports' cadence (five minutes on), says it in the same
+    words. A reading of *as built* stands at once and clears a `pending`. The pair by hand, which the home does not
+    see in flight, takes seconds, so the second reading finds it done; a lasting breakage is told within one
+    cadence of its first reading. A non-editable install of another commit is not this reading's: `check` reads its commit
     as live, and the promote readings tell it (*A copy installed by hand*).
 
   It is shown where the promote is read:
