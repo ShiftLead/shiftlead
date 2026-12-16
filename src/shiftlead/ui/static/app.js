@@ -1117,6 +1117,7 @@
     const d = ev.target;
     if (!d.matches || !d.matches("details.more[open]")) return;
     $$("details.more[open]").forEach((o) => { if (o !== d) o.open = false; });
+    AO.fillMenu(d);  // the last net: a menu opened by any road is filled before it is measured (TD-3299)
     placeMenu(d);
   }, true);
   const placeOpen = () => $$("details.more[open]").forEach(placeMenu);
@@ -1148,9 +1149,60 @@
   // the Queue card's ⋯ (§4.5 screen 12 *Three verbs: ⋯*, §4.5a *Queue card: ⋯*; TD-914): a control of its own —
   // `Enter` opens it (its summary's own press) with focus on its first name, the arrows move among its names,
   // `Esc` closes it and puts focus back on the mark. True where the key was the ⋯'s.
+  // A header's or a row's ⋯ is sent as its mark alone (§4.5 *Page loads*: *Each fixed text once a page*, TD-3299):
+  // `data-menu` the items it holds in order, with the `data-repo`, `data-ref` and `data-quote` they act on. Filled
+  // here from the page's one `<template id="qmenutpl">` (drawn by `queue_row.html`'s own macros), and filled again,
+  // the old items dropped, wherever the mark's four values differ from what it was filled from (`data-filled`), so
+  // a filled menu acts on what its mark says now; a call on a filled, current menu does nothing. A mark turned off
+  // (`aria-disabled`, `AO.qDotsOff`) fills its items turned off. A menu drawn whole has no `data-menu`.
+  const MENU_ITEMS = { design: '[data-road="design"]', done: '[data-road="done"]', open: 'a[role="menuitem"]' };
+  AO.fillMenu = function (d) {
+    const mark = d && d.querySelector && $("summary", d), m = d && $(".menu", d);
+    if (!mark || !m || mark.dataset.menu === undefined) return false;
+    const { menu, repo = "", ref = "", quote = "" } = mark.dataset;
+    const rec = JSON.stringify([menu, repo, ref, quote]);
+    if (mark.dataset.filled === rec) return false;
+    const tpl = document.getElementById("qmenutpl");
+    if (!tpl) return false;
+    const off = mark.getAttribute("aria-disabled") === "true";
+    m.replaceChildren(...menu.split(",").filter((k) => MENU_ITEMS[k]).map((k) => {
+      const x = tpl.content.querySelector(MENU_ITEMS[k]).cloneNode(true);
+      if (k === "open") {
+        x.setAttribute("href", `/repo/${repo}#${ref}`);
+        x.title = `${ref} on the ${repo} Repo page`;
+      } else {
+        Object.assign(x.dataset, { repo, ref, quote, name: `${repo || "the repo"}'s board` });
+      }
+      if (off) { x.setAttribute("aria-disabled", "true"); if (x.tagName === "BUTTON") x.disabled = true; }
+      return x;
+    }));
+    mark.dataset.filled = rec;
+    return true;
+  };
+  // every road to an open menu fills it first: a press on the mark and its focus (so `Enter` and `Space`, the
+  // `<summary>`'s own toggle, open a filled menu), both caught on the way down
+  const fillAt = (ev) => {
+    const s = ev.target && ev.target.closest && ev.target.closest("details.qdots > summary");
+    if (s) AO.fillMenu(s.parentElement);
+  };
+  document.addEventListener("pointerdown", fillAt, true);
+  // an element's markup as the page drew it (§4.5 *Page loads*: *What the browser adds is not a change*): its HTML
+  // with what the browser added left out — a filled menu's items, the fill's record and the place it was put at —
+  // so a card's page that compares a re-read with what is drawn never reads a menu opened and closed as a change
+  AO.asDrawn = function (el) {
+    const c = el.cloneNode(true);
+    [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
+      s.removeAttribute("data-filled");
+      const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
+      if (m) { m.replaceChildren(); m.removeAttribute("style"); }
+    });
+    return c.outerHTML;
+  };
+  document.addEventListener("focusin", fillAt, true);
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
     if (!d || $("summary", d).getAttribute("aria-disabled") === "true") return false;  // a ⋯ turned off while its press is out (TD-1321)
+    AO.fillMenu(d);  // its items read below: an unfilled mark would have none, and the arrows would not open it
     const mark = $("summary", d), items = $$('.menu [role="menuitem"]', d), at = items.indexOf(document.activeElement);
     if (ev.key === "Escape" && d.open) { d.open = false; mark.focus(); return true; }
     if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && items.length) {
@@ -2959,6 +3011,7 @@
     (keys || []).forEach(({ k, v, i, f }) => {
       const home = root && $(`[data-${k}="${CSS.escape(v)}"]`, root), d = home && ownMenus(home)[i];
       if (!d || menuHome(d) !== home) return;
+      AO.fillMenu(d);  // a fresh copy is unfilled: its items first, so the index picks the same one (TD-3299)
       // focus goes back after the page's own `toggle` capture (which places the menu, and would move a focused mark's
       // focus to the first name), so the key the person was on is the one focused
       const el = f >= 0 && menuKeys(d)[f];
@@ -6641,11 +6694,11 @@
         const gone = new Set(diff.gone), done = new Set(diff.doneUnits);
         unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => {
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
-          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && ru.outerHTML !== u.outerHTML) swap(u, ru);
+          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && ru.outerHTML !== AO.asDrawn(u)) swap(u, ru);
         });
         [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
           const a = $(sel, c), b = $(sel, rc);
-          if (a && b && !(held(a.closest(".qhead")) && !freed) && a.outerHTML !== b.outerHTML) swap(a, b);
+          if (a && b && !(held(a.closest(".qhead")) && !freed) && AO.asDrawn(a) !== b.outerHTML) swap(a, b);
         });
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);

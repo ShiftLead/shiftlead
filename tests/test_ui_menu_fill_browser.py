@@ -1,0 +1,293 @@
+"""TD-3299, design §4.5 *Page loads*: *Each fixed text once a page* (TD-3294), §4.5a *Queue card: ⋯*: a header's or a
+row's ⋯ is sent as its mark alone (`data-menu`, `data-repo`, `data-ref`, `data-quote`) unless it holds **Lift the
+hold** or **Go now**, and the page fills it from its one `<template>` on every road to an open menu — a press,
+`Enter`, the arrows, a reopen after a whole redraw — placed at its filled size; a filled menu acts on what its mark
+says now, and a card's page reads a menu opened and closed as no change. Run in a browser on the seeded home of
+`test_ui_page_bytes`, served on a port of its own."""
+
+from __future__ import annotations
+
+import json
+import socket
+import subprocess
+import threading
+import time
+
+import pytest
+import uvicorn
+from test_ui_page_bytes import _app, _home
+
+pytestmark = pytest.mark.integration
+
+READ = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+# a closed ⋯ sent as its mark alone carries no item; one sent whole (a Lift, a Go now, an item's) keeps its own
+LOADED = '''() => {
+  const marks = [...document.querySelectorAll("details.qdots > summary[data-menu]")];
+  const items = (s) => [...s.parentElement.querySelectorAll('[role="menuitem"]')];
+  const kind = (s) => !s.closest(".qhead, .qrow, .mailrow") ? "none" : s.closest(".mailrow") ? "item"
+    : items(s).some((x) => x.dataset.lift) ? "lift" : "other";
+  return { marks: marks.length, items: marks.reduce((n, s) => n + items(s).length, 0),
+    tpl: document.querySelectorAll("template#qmenutpl").length,
+    whole: [...document.querySelectorAll("details.qdots > summary:not([data-menu])")].map(kind) };
+}'''
+# what an open ⋯ shows: its items' words and what they act on, focus, and its place in the window
+OPEN = '''(sel) => {
+  const s = document.querySelector(sel), d = s.parentElement, m = d.querySelector(".menu");
+  const r = m.getBoundingClientRect();
+  const items = [...m.querySelectorAll('[role="menuitem"]')];
+  return { open: d.open, want: s.dataset.menu, words: items.map((x) => x.textContent),
+    refs: items.map((x) => x.dataset.ref || x.getAttribute("href")), quotes: items.map((x) => x.dataset.quote || ""),
+    names: items.map((x) => x.dataset.name || ""),
+    acts: items.map((x) => (x.dataset.act || "") + ":" + (x.dataset.road || "")),
+    focus: items.indexOf(document.activeElement), onMark: document.activeElement === s,
+    inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+    h: Math.round(r.height), w: Math.round(r.width), fitted: m.style.top !== "" };
+}'''
+RESET = '''(sel) => { const s = document.querySelector(sel), m = s.parentElement.querySelector(".menu");
+  s.removeAttribute("data-filled"); m.replaceChildren(); m.removeAttribute("style"); }'''
+CLOSE = "() => document.querySelectorAll('details.more[open]').forEach((d) => { d.open = false; })"
+
+
+def roads(pg, sel, out):
+    pg.evaluate(CLOSE)
+    pg.mouse.move(1, 1)
+    pg.click(sel)
+    pg.wait_for_function(f"() => document.querySelector({json.dumps(sel)}).parentElement.open")
+    out["press"] = pg.evaluate(OPEN, sel)
+    for key in ("Enter", "ArrowDown", "ArrowUp"):
+        pg.evaluate(CLOSE)
+        pg.focus(sel)
+        pg.evaluate(RESET, sel)  # focused, then unfilled: the key's own road fills it
+        pg.keyboard.press(key)
+        pg.wait_for_function(f"() => document.querySelector({json.dumps(sel)}).parentElement.open")
+        pg.wait_for_timeout(100)
+        out[key] = pg.evaluate(OPEN, sel)
+    pg.evaluate(CLOSE)
+
+
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1400, "height": 900})
+    out["console"] = []
+    pg.on("console", lambda m: out["console"].append(m.text) if m.type == "error" else None)
+    pg.on("pageerror", lambda e: out["console"].append(str(e)))
+    posts = []
+
+    def ledger(route):
+        posts.append(json.loads(route.request.post_data or "{}"))
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"decided": "done", "told": []}))
+    pg.route("**/api/person/ledger", ledger)
+
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("details.qdots > summary[data-menu]")
+    out["queue"] = pg.evaluate(LOADED)
+    head = pg.evaluate('''() => { const s = [...document.querySelectorAll(".qhead details.qdots > summary[data-menu]")]
+      .find((x) => x.dataset.menu.includes("design") && x.dataset.menu.includes("done")
+        && x.getBoundingClientRect().height > 0);
+      s.id = "probehead"; return s.dataset.ref; }''')
+    row = pg.evaluate('''() => { const s = [...document.querySelectorAll(".qrow details.qdots > summary[data-menu]")]
+      .find((x) => x.dataset.menu.includes("done")); const c = s.closest(".qcard");
+      if (c.classList.contains("folded")) c.querySelector(".qhead").click();
+      s.id = "proberow"; s.scrollIntoView({ block: "center" }); return s.dataset.ref; }''')
+    out["head_ref"], out["row_ref"] = head, row
+    for name in ("probehead", "proberow"):
+        out[name] = {}
+        pg.evaluate(f"document.getElementById('{name}').scrollIntoView({{ block: 'center' }})")
+        roads(pg, "#" + name, out[name])
+
+    # a changed `data-menu` refills: the header's mark says Open alone now
+    pg.evaluate("document.getElementById('probehead').dataset.menu = 'open'")
+    pg.click("#probehead")
+    out["refill"] = pg.evaluate(OPEN, "#probehead")
+    pg.evaluate(CLOSE)
+    pg.evaluate("document.getElementById('probehead').dataset.menu = 'design,done,open'")
+
+    # Done… and Back to design… press as before: the box quotes the entry, the road sends it
+    def press(sel, word, words):
+        pg.evaluate(CLOSE)
+        pg.click(sel)
+        pg.click(f"{sel} + .menu >> text={word}")
+        pg.wait_for_selector("#mailbox[open]")
+        quote = pg.evaluate("document.getElementById('mailquote').textContent")
+        pg.fill("#mailtext", words)
+        pg.click("#mailsend")
+        pg.wait_for_function("() => !document.querySelector('#mailbox[open]')")
+        pg.wait_for_timeout(300)
+        return {"quote": quote, "post": posts[-1] if posts else None}
+    out["done"] = press("#probehead", "Done…", "it was done")
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("details.qdots > summary[data-menu]")
+    pg.evaluate('''() => { const s = [...document.querySelectorAll(".qhead details.qdots > summary[data-menu]")]
+      .find((x) => x.dataset.menu.includes("design") && x.getBoundingClientRect().height > 0); s.id = "probehead"; }''')
+    out["design"] = press("#probehead", "Back to design…", "needs a design")
+
+    # a re-read patches the mark to another entry, the items left: the next open refills, Done… acts on the new one
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("details.qdots > summary[data-menu]")
+    for name, scope in (("probehead", ".qhead"), ("proberow", ".qrow")):
+        pg.evaluate(f'''() => {{ const s = [...document.querySelectorAll("{scope} details.qdots > summary[data-menu]")]
+          .find((x) => x.dataset.menu.includes("done")); const c = s.closest(".qcard");
+          if (c.classList.contains("folded")) c.querySelector(".qhead").click();
+          s.id = "{name}"; s.scrollIntoView({{ block: "center" }}); }}''')
+        pg.click("#" + name)
+        pg.evaluate(CLOSE)
+        pg.evaluate(f'''() => {{ const s = document.getElementById("{name}");
+          s.dataset.ref = "TD-9999"; s.dataset.quote = "TD-9999 another entry's title"; }}''')
+        out["moved_" + name] = press("#" + name, "Done…", "moved")
+        out["moved_" + name]["open"] = pg.evaluate(OPEN, "#" + name)["refs"]
+
+    # a card's page, in a tab of its own (the presses above were the route's, and the home knows none of them): a
+    # whole redraw (a back-forward return) reopens an open ⋯ with its second item focused
+    pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page()
+    pg.on("pageerror", lambda e: out["console"].append(str(e)))
+    # the fake host agent's events stream fails, and a stream that comes back reloads the page: held open and silent
+    pg.route_web_socket("**/events*", lambda ws: None)
+    pg.goto(url + "/card/" + "samscrape%23" + head, wait_until="load")
+    pg.wait_for_selector(".qhead details.qdots > summary[data-menu]")
+    pg.wait_for_timeout(1500)  # the page's own first read, so the return's is not dropped behind it
+    out["card"] = pg.evaluate(LOADED)
+    pg.focus(".qhead details.qdots > summary[data-menu]")
+    pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowDown")
+    before = pg.evaluate(OPEN, ".qhead details.qdots > summary[data-menu]")
+    pg.evaluate("document.querySelector('#cardlists .qhead').__probe = 1")
+    pg.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+    pg.wait_for_timeout(2500)
+    redrawn = "() => { const h = document.querySelector('#cardlists .qhead'); return !!h && !h.__probe; }"
+    out["redrawn"] = pg.evaluate(redrawn)
+    out["reopen"] = {"before": before, "after": pg.evaluate(OPEN, ".qhead details.qdots > summary[data-menu]")}
+    pg.evaluate(CLOSE)
+
+    # …and an unchanged re-read leaves a unit whose ⋯ was opened and closed in place, a selection in it kept
+    pg.goto(url + "/card/" + "samscrape%23" + head, wait_until="load")
+    pg.wait_for_selector(".qhead details.qdots > summary[data-menu]")
+    pg.wait_for_timeout(1500)
+    UNIT = '''() => { const s = [...document.querySelectorAll(".qrow details.qdots > summary[data-menu]")][0];
+      return s ? s.closest(".qrow") : document.querySelector(".qhead .qright"); }'''
+    def reread(open_first):
+        if open_first:
+            sel = ".qrow details.qdots > summary[data-menu]"
+            if not pg.query_selector(sel):
+                sel = ".qhead details.qdots > summary[data-menu]"
+            pg.click(sel); pg.mouse.click(5, 300); pg.mouse.move(1, 1)
+        pg.evaluate(f"() => {{ const u = ({UNIT})(); u.__probe = 'kept';"
+                    "const t = u.querySelector('.qtitle, .qid') || u;"
+                    "const r = document.createRange(); r.selectNodeContents(t);"
+                    "getSelection().removeAllRanges(); getSelection().addRange(r); }")
+        sel_before = pg.evaluate("String(getSelection())")
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        pg.wait_for_timeout(1500)
+        return {"kept": pg.evaluate(f"() => ({UNIT})().__probe === 'kept'"),
+                "selection": pg.evaluate("String(getSelection())") == sel_before and sel_before != "",
+                "filled": pg.evaluate("!!document.querySelector('summary[data-filled]')")}
+    out["plain"] = reread(False)
+    out["opened"] = reread(True)
+
+    pg.goto(url + "/repo/samscrape", wait_until="load")
+    out["repo"] = pg.evaluate(LOADED)
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def _parts(root: str) -> tuple[dict, list, dict]:
+    """The seeded home with cards of rows: TD-1001…TD-1039, but each fourth, `Part of` the fourth before it."""
+    repos, fleet, doing = _home(root)
+    (reading,) = repos.values()
+    for e in reading["ledger"]["entries"]:
+        n = int(e["id"][3:])
+        if 1000 < n < 1040 and n % 4:
+            e["part_of"] = f"TD-{n - n % 4}"
+    return repos, fleet, doing
+
+
+_READ: dict = {}  # the one browser run, read by every test below
+
+
+@pytest.fixture
+def got(tmp_path, monkeypatch, browser_python):
+    if _READ:
+        return _READ
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = _app(tmp_path, monkeypatch, home=_parts)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    try:
+        p = subprocess.run(
+            [browser_python, "-c", READ, f"http://127.0.0.1:{port}"], capture_output=True, text=True, timeout=300
+        )
+    finally:
+        server.should_exit = True
+        t.join(10)
+    assert p.returncode == 0, p.stderr
+    _READ.update(json.loads(p.stdout))
+    return _READ
+
+
+def test_a_closed_menu_is_sent_as_its_mark_alone_on_every_page(got):
+    for page in ("queue", "card", "repo"):
+        assert got[page]["tpl"] == 1 and got[page]["items"] == 0, (page, got[page])
+    assert got["queue"]["marks"] > 100 and got["card"]["marks"] >= 4
+    # a ⋯ sent whole is an item's (or one holding Lift the hold or Go now): never a header's or a row's plain one
+    assert set(got["queue"]["whole"]) <= {"item", "lift"}
+    assert got["console"] == []
+
+
+HEAD = ["Back to design…", "Done…", "Open"]
+
+
+@pytest.mark.parametrize("mark", ["probehead", "proberow"])
+@pytest.mark.parametrize("road", ["press", "Enter", "ArrowDown", "ArrowUp"])
+def test_every_road_opens_a_filled_menu_placed_at_its_filled_size(got, mark, road):
+    ref = got["head_ref" if mark == "probehead" else "row_ref"]
+    o = got[mark][road]
+    want = HEAD if mark == "probehead" else HEAD[1:]
+    assert o["open"] and o["words"] == want, o
+    assert o["refs"] == [ref] * (len(want) - 1) + [f"/repo/samscrape#{ref}"]
+    assert all(q.startswith(ref + " an open entry") for q in o["quotes"][:-1]) and o["quotes"][-1] == ""
+    assert o["names"][:-1] == ["samscrape's board"] * (len(want) - 1)
+    assert o["acts"] == [f"ledger:{w}" for w in ("design", "done")[3 - len(want) :]] + [":"]
+    # placed from its filled size, within the window; focus on the first name, or the last by ArrowUp
+    assert o["fitted"] and o["inside"] and o["h"] >= 30 * len(want)
+    assert o["focus"] == (len(want) - 1 if road == "ArrowUp" else 0)
+
+
+def test_a_changed_mark_refills_and_done_and_back_to_design_press_as_before(got):
+    assert got["refill"]["words"] == ["Open"] and got["refill"]["h"] < got["probehead"]["press"]["h"]
+    ref = got["head_ref"]
+    for road, words in (("done", "it was done"), ("design", "needs a design")):
+        p = got[road]
+        assert p["quote"].startswith(f"re: “{ref} an open entry"), p
+        assert {k: p["post"][k] for k in ("repo", "id", "road", "words")} == {
+            "repo": "samscrape", "id": ref, "road": road, "words": words}  # fmt: skip
+
+
+@pytest.mark.parametrize("mark", ["probehead", "proberow"])
+def test_a_filled_menu_acts_on_the_entry_its_mark_names_after_a_re_read(got, mark):
+    m = got["moved_" + mark]
+    assert m["quote"] == "re: “TD-9999 another entry's title”"
+    assert m["post"]["id"] == "TD-9999" and m["post"]["road"] == "done"
+    assert m["open"] == ["TD-9999", "/repo/samscrape#TD-9999"]
+
+
+def test_a_whole_redraw_reopens_the_menu_with_its_item_focused(got):
+    assert got["redrawn"]
+    before, after = got["reopen"]["before"], got["reopen"]["after"]
+    assert before["focus"] == 1 and after["open"] and after["words"] == HEAD and after["focus"] == 1
+
+
+def test_a_menu_opened_and_closed_is_no_change_on_a_cards_page(got):
+    assert got["plain"]["kept"] and got["plain"]["selection"]
+    assert got["opened"]["filled"]  # the menu was filled, and its unit still reads unchanged
+    assert got["opened"]["kept"] and got["opened"]["selection"]
