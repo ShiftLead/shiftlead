@@ -2,22 +2,29 @@
  "id": "TD-3331",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3331",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3331",
  "pr": 6226,
- "entered_at": "2026-12-16T17:20:53Z",
+ "entered_at": "2026-12-16T17:22:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c3f8b481e8d3f826fd15f7ac0f7693223e51a8d7",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T17:20:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at c3f8b48. Done-when, design/\u00a74.5a markers, history and screenshots match; precheck green on the head. Read by refs, no tests run here. Two findings, neither blocking: 1. app.js:7562 (`beyond` in AO.queue) gates on stubbed(), which is now also true where only the completed lines are cut. On a page with Up next of 30 or fewer, all drawn, and more than 35 day lines, a move that lands a card last (down on the second-last) first reads the whole rest, and is dropped if that read fails, though no Up next card is undrawn. Gate it on Up next's own stubs: #qcards carrying data-past. (A Waiting-only cut has had the same since TD-3330.) 2. No test draws a page cut only in its lines: every new browser test runs with 45 Waiting and 300 Up next cards, so Up next's stubs already make stubbed() true. Reverting AO.qStubbed to AO.qPast would leave the line's press, the anchor and the switch tests green, while on a lines-only page +n more completed would be dead. A browser case with up_next <= 30, waiting <= 10, day 98 would cover it.",
+   "by": "ao-shiftlead-review-td-3331",
+   "to": "protected-read",
+   "head": "c3f8b481e8d3f826fd15f7ac0f7693223e51a8d7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3331",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T17:21:15Z",
+    "ended": "2026-12-16T17:22:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 441987,
+      "cache_write": 119050,
+      "input": 12,
+      "output": 2991,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5945
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T17:22:58Z"
   }
  ],
  "intent": null,
