@@ -10,10 +10,29 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Archive the entry": {
+   "archive": true
+  },
+  "Build it anyway": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "174e5f00b48e",
+  "ask": "Build ended as not needed, what next?",
+  "context": "Open PR #6200 (TD-3174, head 505e141) already repoints every citation TD-3175 names \u2014 ui/org.py, ui/common.py, ui/repo.py, cli.py and the tests' docstrings; its head has no '\u00a74.9c item/rule N' left in those files. A second PR would duplicate it. #6200 archives only TD-3174: archive TD-3175 once #6200 merges (or ask its builder to archive both).",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Build it anyway \u2014 a session builds it in this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-16T13:47:51Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,21 +74,7 @@
    "at": "2026-12-16T13:47:51Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Build ended as not needed, what next?",
-  "context": "Open PR #6200 (TD-3174, head 505e141) already repoints every citation TD-3175 names \u2014 ui/org.py, ui/common.py, ui/repo.py, cli.py and the tests' docstrings; its head has no '\u00a74.9c item/rule N' left in those files. A second PR would duplicate it. #6200 archives only TD-3174: archive TD-3175 once #6200 merges (or ask its builder to archive both).",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Build it anyway \u2014 a session builds it in this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-16T13:47:51Z",
-  "nonce": "174e5f00b48e",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3175": {}
