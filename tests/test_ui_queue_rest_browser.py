@@ -152,6 +152,24 @@ def test_a_remembered_pick_costs_one_bounded_read(got):
     assert set(got["restored_cards"]) == {"needs you"}  # the first thirty the switch passes, drawn whole
 
 
+# Each whole read a page sends, marked by whether Up next or Waiting was still stubbed when it left (TD-3335): one sent
+# stubbed reads the rest; one sent once the page is whole is its ordinary re-read, which carries `open=up_next` from
+# then on (the 30-second poll, an events nudge) and under load can land before a road is counted. Put into a script
+# at its `# SENT` line: `SENT` is the page's init script, `RESTS` reads how many reads of the rest it sent.
+SENT = r"""
+SENT = '''(() => { window.qWholeSent = []; const f = window.fetch;
+  window.fetch = function (u, ...more) {
+    const s = String((u && u.url) || u);
+    if (s.includes("/queue?") && s.includes("part=1") && s.includes("open=up_next")) {
+      const q = document.querySelector("#qcards"), w = document.querySelector("#qwaiting");
+      window.qWholeSent.push(!!(q && q.hasAttribute("data-past")) || !!(w && w.hasAttribute("data-wpast")));
+    }
+    return f.call(this, u, ...more);
+  }; })();'''
+RESTS = "() => window.qWholeSent.filter(Boolean).length"
+"""
+
+
 # What reads the rest and what does not (review of #6101 at 34edf2aa): an in-page `#id` press on a drawn card or an
 # id no card holds reads nothing whole; a remembered pick hiding a bare `/queue#<id>`'s drawn target is a drop that
 # reads the rest; a stubbed re-read that lands after the rest is dropped; a Back load with both `qrest` and a stored
@@ -160,6 +178,7 @@ ROADS = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 url = sys.argv[1]
+# SENT
 WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
          " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
 CARDS = "() => document.querySelectorAll('#qcards .qcard[data-card]').length"
@@ -171,6 +190,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_init_script(SENT)
     pg = ctx.new_page()
     reads = []
     part = lambda r: "/queue?" in r.url and "part=1" in r.url
@@ -207,7 +227,8 @@ with sync_playwright() as p:
     pg.wait_for_function(WHOLE, timeout=20000)
     pg.wait_for_selector(f'.qcard[data-card="{calm}"] .qring, .qcard.qring[data-card="{calm}"]', timeout=20000)
     pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
-    out["dropped"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "search": pg.evaluate("location.search"),
+    out["dropped"] = {"rest": pg.evaluate(RESTS), "whole": whole(), "cards": pg.evaluate(CARDS),
+                      "search": pg.evaluate("location.search"),
                       "shown": pg.evaluate(f"!document.querySelector('.qcard[data-card=\"{calm}\"]').closest('.qoff')")}
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
 
@@ -263,8 +284,7 @@ with sync_playwright() as p:
     out["place"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "top": top, "now": pg.evaluate(now)}
     b.close()
 print(json.dumps(out))
-"""
-
+""".replace("# SENT\n", SENT)
 
 _ROADS: dict = {}
 
@@ -288,8 +308,9 @@ def test_a_hash_press_on_a_drawn_card_or_an_archive_id_reads_nothing_whole(roads
 
 
 def test_a_remembered_pick_hiding_a_bare_anchors_drawn_target_reads_the_rest_and_drops(roads):
+    # the drop's one read of the rest; a re-read the page sends once it is whole reads no rest (TD-3335)
     d = roads["dropped"]
-    assert d["whole"] == 1 and d["cards"] == 224 and d["search"] == "" and d["shown"], d
+    assert d["rest"] == 1 and d["whole"] >= 1 and d["cards"] == 224 and d["search"] == "" and d["shown"], d
 
 
 def test_a_stubbed_reread_landing_after_the_rest_is_dropped(roads):
@@ -354,6 +375,7 @@ CHIPS = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 url, chip = sys.argv[1], sys.argv[2]
+# SENT
 WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
          " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
 CARDS = "() => document.querySelectorAll('#qcards .qcard[data-card]').length"
@@ -365,6 +387,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_init_script(SENT)
     pg = ctx.new_page()
     reads = []
     part = lambda r: "/queue?" in r.url and "part=1" in r.url
@@ -391,7 +414,8 @@ with sync_playwright() as p:
         pass
     pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
     on = f'.qcard[data-card="{target}"]'
-    out["dropped"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "search": pg.evaluate("location.search"),
+    out["dropped"] = {"rest": pg.evaluate(RESTS), "whole": whole(), "cards": pg.evaluate(CARDS),
+                      "search": pg.evaluate("location.search"),
                       "shown": pg.eval_on_selector(on, "(c) => !c.closest('.qoff')"),
                       "ring": pg.eval_on_selector(on, "(c) => c.matches('.qring') || !!c.querySelector('.qring')")}
 
@@ -417,8 +441,7 @@ with sync_playwright() as p:
     out["failed"] = pg.evaluate(SEEN)
     b.close()
 print(json.dumps(out))
-"""
-
+""".replace("# SENT\n", SENT)
 
 _CHIPS: dict = {}
 
@@ -439,7 +462,8 @@ def chips(served_two, browser_python):
 def test_a_chip_hiding_a_loads_drawn_target_reads_the_rest_then_drops_and_rings(chips):
     assert SECOND in chips["chips"], chips["chips"]
     d = chips["dropped"]
-    assert d == {"whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
+    assert d["whole"] >= 1, d  # a re-read the page sends once it is whole reads no rest (TD-3335)
+    assert {**d, "whole": 1} == {"rest": 1, "whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
 
 
 def test_stubs_the_chip_passes_keep_the_no_card_note_hidden_while_the_rest_is_out_and_after_it_fails(chips):
