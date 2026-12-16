@@ -6013,6 +6013,28 @@ class TickMixin:
                 continue
         return out
 
+    def _merge_records(self, root: str | Path) -> list[Session]:
+        """The records the director's merge reads for a repo (§4.4 *The director's ready fields*, TD-3130):
+        `_repo_records`, and a record with no `repo` on the home's own host whose `dir` is in the checkout, matched
+        as the mail stamp matches it (`queue.record_repo`, `witness.repo_named`) against the checkouts the home reads,
+        so a checkout registered inside another keeps its own — a session started in a main checkout, or with `-d`
+        on a directory, has no `repo`. A record with no agent is neither author nor holder: a shell opened in a
+        worker's or an author's worktree shares its branch, and that branch is the agent's (§4.3 *A record with no
+        agent*)."""
+        here = Path(root).resolve()
+        roots = [*self._repos, str(root)]
+        out = [s for s in self._repo_records(root) if adapters.has_agent(s.adapter)]
+        for s in self._graph().values():
+            if s.repo or s.superseded_by or (s.host and s.host != self.host) or not adapters.has_agent(s.adapter):
+                continue
+            got = witness.repo_named(s.dir, roots)
+            try:
+                if got is not None and Path(got[0]).resolve() == here:
+                    out.append(s)
+            except (OSError, ValueError):
+                continue
+        return out
+
     @staticmethod
     def _drop_no_lane_roots(gone: list[str]) -> None:
         """A checkout the registry drops loses its key in `no_lane_noted.json` (§4.4 *The note to the taker*)."""
@@ -6219,7 +6241,7 @@ class TickMixin:
             known = bound is not None and "error" not in bound  # held: unknown: no PR of the repo reads ready
             bound = bound or {}
             # the PR's own repo's records: a PR number repeats across repos (§4.4 *The director's ready fields*)
-            records = self._repo_records(root) if on else []
+            records = self._merge_records(root) if on else []
             po = r.get("pr_orders") or {}
             reads = po.get("reads") or {}
             out, changed = [], False
