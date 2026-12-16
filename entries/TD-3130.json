@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3130",
+ "holder": null,
  "branch": "build-td-3130",
  "pr": 6183,
  "entered_at": "2026-12-16T12:55:21Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "0e88239cfcd56897242a503be7746244c1ef9d0e",
+   "head": "004435aeac8ec50582addd782a350b21fff981dd",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T12:55:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #6183 at 004435a. Ready. Both findings of this stage's read at 0e88239 are cured: _merge_records leaves out a record with no agent, as author and as holder, and authors() ranks a no-repo record that matches by branch alone behind the repo's record. The ready pass and _merge_refusal both read _merge_records, the lanes' _repo_records is unchanged, the Done when is tested, the design (\u00a74.4) and history are in the PR, no page changed, the precheck is green, and tests/test_director_merge.py passes at the head (30). 2 findings, neither blocking. 1. The review stage's finding holds; I ran it again at the head. of_repo in director_merge.authors counts a repo record that only took the PR as pr:<n>, so that taker outranks a no-repo interactive author who matches by branch: authors gives [taker, author] and waits_merge False, where the same author with repo set gives [author, taker] and True. It fails closed, but \u00a74.4 says only a record that wrote the PR goes first. Cure: compute of_repo over records that match by branch or entry, not by pr:<n> alone. 2. The ranking needs the ended worker's record still to show the PR. An exited record whose directory is gone is read again with git None (_refresh_git), and the stage builders' progress entries on this host carry no pr. In that case wrote() no longer matches the worker, and a no-repo interactive session in the main checkout on that branch is the only author: waits_merge True (run at the head with constructed records; I saw no live record in this state). A closed record keeps its last branch, so the usual ending is cured. The merge is still bound by the precheck, the review evidence, the merge paths and the director's judgement, and this session cannot be told from the author the entry asks to count. The history line \"no longer makes a newer interactive session that PR's author\" is therefore too broad: it holds while the worker's record still names the PR. No test covers it.",
+   "by": "ao-shiftlead-protected-read-td-3130",
+   "to": "merge",
+   "head": "004435aeac8ec50582addd782a350b21fff981dd",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3130",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T12:56:23Z",
+    "ended": "2026-12-16T12:58:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 154589,
+      "cache_write": 64324,
+      "input": 6,
+      "output": 2780,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4642
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 16,
+      "output": 7482,
+      "cache_read": 701309,
+      "cache_write": 107659,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7028
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T12:58:02Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "004435aeac8ec50582addd782a350b21fff981dd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
