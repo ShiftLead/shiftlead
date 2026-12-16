@@ -400,7 +400,7 @@
       {% set info_board = "which board items the Inbox shows before they are due; they are listed under \"Not due yet\" and are not counted; what this hides is under \"not shown\"" %}
       <div class="setrow setboard" role="radiogroup" aria-label="board items shown"><span class="setlabel">board items shown {{ imark("boardshow", "board items shown", info_board) }}</span>
         <span class="setpicks">
-          <label><input type="radio" name="board_show" value="next"{% if you.board_mode == "next" %} checked{% endif %}> the next <input class="input setin setnum" name="board_next" type="number" min="{{ you.board_next_bounds[0] }}" max="{{ you.board_next_bounds[1] }}" value="{{ you.board_next }}"> per team</label>
+          <label><input type="radio" name="board_show" value="next"{% if you.board_mode == "next" %} checked{% endif %}> the next <input class="input setin setnum" name="board_next" type="number" min="{{ you.board_next_bounds[0] }}" max="{{ you.board_next_bounds[1] }}" value="{{ you.board_next }}"> per repo</label>
           <label><input type="radio" name="board_show" value="due"{% if you.board_mode == "due" %} checked{% endif %}> only what is past due</label>
           <label><input type="radio" name="board_show" value="days"{% if you.board_mode == "days" %} checked{% endif %}> <span class="setdayswords">{% if you.board_days == 7 %}due this week{% else %}due within {{ you.board_days }} days{% endif %}</span> <input class="input setin setnum" name="board_days" type="number" min="{{ you.board_days_bounds[0] }}" max="{{ you.board_days_bounds[1] }}" value="{{ you.board_days }}" aria-label="days"></label>
           <label><input type="radio" name="board_show" value="all"{% if you.board_mode == "all" %} checked{% endif %}> all</label>

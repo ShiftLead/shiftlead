@@ -698,7 +698,7 @@ TERMINAL_GRID = ((20, 500), (5, 200))
 TERMINAL_GRID_DEFAULT = (120, 40)
 INBOX_KEYS = ("board_show",)
 BOARD_SHOW_DEFAULT = "next:10"  # §4.5 screen 6 *The board's horizon*: what the page reads when nothing is set
-BOARD_SHOW_NEXT = (1, 50)  # `next:<n>`, the soonest n per team
+BOARD_SHOW_NEXT = (1, 50)  # `next:<n>`, the soonest n per repo
 BOARD_SHOW_DAYS = (1, 365)  # `<n>d`, what falls due within n days
 ATTACH_KEYS = ("max",)
 ATTACH_MAX_DEFAULT = "256M"  # §4.4 *Attachment drop*: the most a Focus attachment may be when nothing is set
@@ -1283,7 +1283,7 @@ def terminal_grid(doc: dict[str, Any]) -> tuple[int, int]:
 
 def parse_board_show(v: Any) -> str:
     """`person.inbox.board_show` (§5, §4.5 screen 6 *The board's horizon*, TD-220): which board items the
-    Inbox lists before they are due — `next:<n>` per team (n from 1 to 50), `due`, `<n>d` (n from 1 to
+    Inbox lists before they are due — `next:<n>` per repo (n from 1 to 50), `due`, `<n>d` (n from 1 to
     365) or `all`. What is due is shown under every mode; this moves only what comes up ahead."""
     word = v.strip() if isinstance(v, str) else ""
     if word in ("due", "all"):
