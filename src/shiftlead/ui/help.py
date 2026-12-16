@@ -1136,6 +1136,16 @@ HELP: tuple[Help, ...] = (
             "every login on it shares it."
         ),
     ),
+    Help(
+        "tools-kept-clear",
+        "Clear",
+        "Tools page: Kept reserves",
+        (
+            "Removes the reserve kept on an account no login and no node is on: every window of it is emptied, as "
+            "keep back emptied does, and the row goes on the next read. It is the account's, so it is removed for "
+            "every host that shares the key; set one again with ao gate, or beside its gauge once a login is on it."
+        ),
+    ),
 )
 
 BY_KEY: dict[str, Help] = {h.key: h for h in HELP}
@@ -1287,6 +1297,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "tools-add-login",
             "tools-add-found",
             "tools-keep-back",
+            "tools-kept-clear",
         ),
     ),
     ("team-page", "Team page", ("schedule", "balance", "on-work")),

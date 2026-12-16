@@ -1322,24 +1322,36 @@ def _usage_keys(page: str) -> list[str]:
     return re.findall(r'data-section="usage" data-account="([^"]+)"', page)
 
 
-def test_a_switched_home_s_usage_cards_are_the_gate_s_accounts_never_the_placeholder_s(
+def test_a_switched_home_s_left_reserve_is_a_kept_row_on_the_tools_page_and_clear_removes_it(
     client, subprocess_agent, switched_home
 ):
-    """§4.5 screen 16 *What moves* (TD-3163), with the real `tools` read and `tools_accounts`: with no `profiles.yml`
-    and the login `claude-code:default` on `claude-code:paul`, no card is keyed from the placeholder `default` and
-    none is the Tools page's `claude-code:paul`; a reserve left under a key no login is on keeps its card, to be
-    cleared. Before the switch the placeholder's card is drawn."""
+    """TD-3214 (§4.2b *Kept reserves*, §4.5 screen 16 *What moves*), with the real `tools` and `gate` reads: with no
+    `profiles.yml` and the login `claude-code:default` on `claude-code:paul`, a reserve left under `claude-code:grind`,
+    which no login is on, is no Settings card — the page draws no Usage section — but a *Kept reserves* row on the
+    Tools page with **Clear**, which removes it. Before the switch the placeholder's card is drawn, and no row."""
     from sessionorc.client import call_sync
 
     assert "claude-code:default" in _usage_keys(client.get("/settings").text)  # not switched: as before
+    assert 'id="toolskept"' not in client.get("/tools").text
     page = switched_home(
         {"paul": None, "default": "paul"},
         "usage_gate:\n  claude-code:paul: {week: 20}\n  claude-code:grind: {week: 5}\n",
     )
     assert setmod.tools_accounts(call_sync("tools")) == {"claude-code:paul"}
-    assert "claude-code:default" not in call_sync("gate")["accounts"]
-    assert _usage_keys(page) == ["claude-code:grind"]
-    assert 'name="week" value="5"' in page
+    gate = call_sync("gate")["accounts"]
+    assert "claude-code:default" not in gate
+    assert gate["claude-code:grind"]["on"] == {"logins": [], "nodes": [], "unsaid": []}
+    assert gate["claude-code:paul"]["on"]["logins"] == ["claude-code:default", "claude-code:paul"]
+    assert _usage_keys(page) == [] and 'id="sec-usage"' not in page and ">Usage<" not in page
+    tools = client.get("/tools").text
+    kept = tools[tools.index('id="toolskept"') :]
+    assert "Kept reserves" in kept and 'data-account="claude-code:grind"' in kept and "week 5%" in kept
+    assert "no login is on it" in kept and ">Clear</button>" in kept
+    assert 'data-account="claude-code:paul"' not in kept  # its gauge is drawn: no row
+    got = client.post("/api/settings/usage", json={"account": "claude-code:grind", "reserves": {"week": ""}})
+    assert got.status_code == 200, got.text
+    assert 'id="toolskept"' not in client.get("/tools").text
+    assert not (call_sync("gate")["accounts"].get("claude-code:grind") or {}).get("reserves")
 
 
 def test_a_switched_home_with_every_account_on_the_tools_page_draws_no_usage_section(client, switched_home):
@@ -1350,20 +1362,6 @@ def test_a_switched_home_with_every_account_on_the_tools_page_draws_no_usage_sec
     page = switched_home({"paul": None}, "usage_gate:\n  claude-code:paul: {week: 20}\n")
     assert "claude-code:default" in call_sync("gate")["accounts"]
     assert _usage_keys(page) == [] and 'id="sec-usage"' not in page
-
-
-@pytest.mark.unit
-def test_the_placeholder_s_account_keeps_its_card_once_anything_is_known_of_it():
-    """`switched_accounts` (TD-3163): a reserve, a reading, a node, a record with no profile, or a login of the name
-    keeps the card of `claude-code:default`; an account the Tools page draws is left out whatever it holds."""
-    key, bare = "claude-code:default", {"profiles": ["default"], "billing": "subscription", "reserves": {}}
-    read = {"switched": True, "tools": [{"logins": [{"name": "paul"}]}]}
-    assert setmod.switched_accounts({key: bare}, read, set()) == {}
-    for known in ({"reserves": {"week": 5}}, {"fetched": "x"}, {"nodes": ["n"]}, {"profiles": ["", "default"]}):
-        assert list(setmod.switched_accounts({key: bare | known}, read, set())) == [key], known
-        assert setmod.switched_accounts({key: bare | known}, read, {key}) == {}
-    named = {"switched": True, "tools": [{"logins": [{"name": "default"}]}]}  # signed out, its account is its own
-    assert list(setmod.switched_accounts({key: bare}, named, set())) == [key]
 
 
 def test_teams_opens_the_first_tab_and_an_undefined_team_is_no_page(client, subprocess_agent, monkeypatch):

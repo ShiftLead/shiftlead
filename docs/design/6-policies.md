@@ -3668,9 +3668,10 @@ teams:
     profile is over its line) and the usage-only check ask; the spend readers of amounts (the metered
     reading's `pct` and the spend mark); and the `gate` RPC, whose reply is **`{accounts: {<key>:
     {profiles, billing, reserves | amounts, windows, nodes, on}}}`** (`nodes`, where nodes have reported under the key, their
-    names; `on`, *designed, not built*, TD-3214: on a switched host, `{logins, nodes, unsaid}`: the home's `logins.yml` logins whose account is the key;
+    names; `on`, built by TD-3214: on a switched host, `{logins, nodes, unsaid}`: the home's `logins.yml` logins whose account is the key;
     each node of `hosts.yml` still on it as `{node, logins}`, by its held report's `held` (the logins named) or, with
-    no report held, by a use of the key; and the nodes that could say and have not — which the Tools page's *Kept
+    no report held, by a use of the key; and the nodes that could say and have not; left out of every entry where the home's `logins.yml` does not parse,
+    the reply answering still — which the Tools page's *Kept
     reserves* reads, §4.2b, TD-3208. A use is the spend ledger's `hosts` for the key, `_spend_named`, or a node's
     usage call naming the key, which the host agent keeps for its run as `(host, key)` pairs beside
     `_usage_remote_keys`, never forgetting one when the sessions under it end, as that map does), an account for
@@ -3678,7 +3679,8 @@ teams:
     each account the adapters' profiles name and each a node has reported under, by a session's usage or spend
     call or in the report of its logins the home holds (§4.2b *A node's logins*) — one with no reading
     yet carries `windows: []`, so its card can take a first reserve, and an orphan key no profile names
-    is listed with `profiles: []`, so it can be cleared. The unnamed default profile, `""`, which a record
+    is listed with `profiles: []`, so it can be cleared, carrying both `reserves` and `amounts` where it holds a
+    percent and an amount (a hand edit, or a billing since changed), so **Clear** clears every label (TD-3214). The unnamed default profile, `""`, which a record
     here runs under when it names none, is listed on the account it resolves to, since a reading and a
     chip are keyed by it. No reply carries a per-profile copy of the gate. A label is checked against the account's
     reading's labels where there is one, and accepted unchecked where there is none.

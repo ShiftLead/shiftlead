@@ -1017,6 +1017,7 @@ class RemoteMixin:
         if not windows or not any(r is s for r in self._usage_remote_live()):
             return  # a report for a record that is no live tool session names no key
         self._usage_remote_keys[(host, s.profile)] = key  # before the merge, whose spread reads it
+        self._usage_used.add((host, key))  # the use outlives the session (§6 *The readers*, TD-3214)
         await self._usage_merge_report(s, windows, bool(params.get("fresh")), key)
 
     async def _push_usage_readings(self) -> None:

@@ -1267,6 +1267,14 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .toolspage .toolnr { color: var(--muted); }
 .toolspage .toolnrname { font-weight: 600; }
 .toolspage .toolnrver { font-size: var(--t-mono-s); }
+/* *Kept reserves* (§4.2b, TD-3214): a ruled list in the login rows' four columns, why it has no gauge in the state's */
+.toolspage .toolskept { border-bottom: 1px solid var(--line); }
+.toolspage .toolkeptrow { display: grid; grid-template-columns: var(--tl-cols); gap: 4px 16px; align-items: start;
+  padding: 10px 14px; border-top: 1px solid var(--line); min-width: 0; box-sizing: border-box; }
+.toolspage .toolkeptrow .tlname .mono { font-weight: 600; }
+.toolspage .toolkeptrow .tlwhere { font-size: var(--t-mono-s); }
+.toolspage .toolkeptaside { margin-top: 2px; color: var(--warn-fg); }
+.toolspage .toolkeptrow:not(:has(.toolkeptclear)) .tlstate { grid-column: 3 / 5; }  /* no Clear: the why takes its room */
 @media (max-width: 720px) {
   /* on a phone a login's row is the label at the left and the state at the right, the folder and its lines under the
      label, the actions at the bottom right; a *Not ready* row stacks the same way */
@@ -1277,6 +1285,9 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
   .toolspage .tlacts:empty { display: none; }
   .toolspage .toolnr { grid-template-columns: minmax(6em, max-content) minmax(0, 1fr); }
   .toolspage .toolnr:not(:has(.toolinstall)) .tlstate { grid-column: auto; }
+  /* a kept row's why is a sentence: under the key and its reserves, never squeezed beside them */
+  .toolspage .toolkeptrow { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "where" "state" "acts"; }
+  .toolspage .toolkeptrow .tlstate, .toolspage .toolkeptrow:not(:has(.toolkeptclear)) .tlstate { text-align: left; grid-column: auto; }
   .toolspage .toolfound { padding: 0 4px; }
 }
 @media (max-width: 720px), (pointer: coarse) {
