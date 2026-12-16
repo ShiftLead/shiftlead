@@ -90,11 +90,12 @@ const save = async () => {
   // the editor pick: `none` hides the file link's rows, any editor draws them
   const hid = (x) => x.classList.contains("hidden");
   const rows = () => ({ fileLink: hid(fileLink), template: hid(template) });
-  names.open_in.value = "none"; names.open_in.fire("change"); out.none = rows();
-  names.open_in.value = "template"; names.open_in.fire("change"); out.template = rows();
+  // each `change` (or a redraw's `input`) as it bubbles to the card, where `settle` draws them
+  names.open_in.value = "none"; you.fire("change"); out.none = rows();
+  names.open_in.value = "template"; you.fire("input"); out.template = rows();
   // the switch: off disables the wait, on enables it again
-  names.folder_first.checked = false; names.folder_first.fire("change"); out.switchOff = names.wait.disabled;
-  names.folder_first.checked = true; names.folder_first.fire("change"); out.switchOn = names.wait.disabled;
+  names.folder_first.checked = false; you.fire("change"); out.switchOff = names.wait.disabled;
+  names.folder_first.checked = true; you.fire("change"); out.switchOn = names.wait.disabled;
   // Cancel puts back what the drawn values show: here `none` and the switch off
   names.open_in.value = "none"; names.folder_first.checked = false; names.wait.disabled = false;
   cancel.fire("click"); out.cancelled = { ...rows(), wait: names.wait.disabled };

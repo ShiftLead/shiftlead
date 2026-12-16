@@ -98,4 +98,4 @@
 </div>
 </div>
 {% endblock %}
-{% block scripts %}<script>AO.settings();</script>{% if sw or new_team %}<script src="{{ static_url('team.js') }}"></script>{% endif %}{% endblock %}
+{% block scripts %}<script>AO.onDraw(AO.settings);</script>{% if sw or new_team %}<script src="{{ static_url('team.js') }}"></script>{% endif %}{% endblock %}
