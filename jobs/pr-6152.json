@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6152",
+ "holder": null,
  "branch": "lift/TD-3297/live",
  "pr": 6152,
- "entered_at": "2026-12-16T08:43:33Z",
+ "entered_at": "2026-12-16T08:44:43Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "e0d06409c2431cc063148f36feedab8a775e42b3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e0d06409c2431cc063148f36feedab8a775e42b3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "e0d06409c2431cc063148f36feedab8a775e42b3",
    "at": "2026-12-16T08:43:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at e0d06409c. One file, docs/ledger/TD-3297.md: event (live) dropped from Blocked by, one Log line added, the section kept as design 4.9b says. The check re-run now against promote/live (3dcfef308) passes, and the build #6135 (22198a627) is in both the evidence commit and the live one. Precheck green; merges cleanly on main.",
+   "by": "ao-shiftlead-protected-read-job-pr-6152",
+   "to": "merge",
+   "head": "e0d06409c2431cc063148f36feedab8a775e42b3",
+   "at": "2026-12-16T08:44:43Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "e0d06409c2431cc063148f36feedab8a775e42b3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
