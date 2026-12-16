@@ -2,17 +2,18 @@
  "id": "TD-3222",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3222",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3222-briefs-in-place",
  "pr": 6102,
- "entered_at": "2026-12-16T02:56:50Z",
+ "entered_at": "2026-12-16T02:58:57Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "1441557a0ccc52916f3c2c948b9fff585d1e11d4",
+   "head": "f43fff1e637d94020f2efd52c5afb686e0de9ad8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T02:56:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at f43fff1e. Save and Delete draw in place, the design and history are in the PR, the three screenshots match their UI-check lines, and cadence/precheck is green. Two findings, neither blocking: 1. Two overlapping saves can leave a brief on a version this page itself superseded (app.js AO.briefs drawn(), the typedOn loop). Save A; while A's read is out, Save B (server: B v2); type in B again before the reads land. A's continuation has B:v1 in typedOn, sees B changed and sets B's data-version back to v1, so B's next Save is refused as changed elsewhere with no other writer. I reproduced this in Chromium against this head's app.js: posts were a v1 200, b v1 200, b v1 409. It fails closed: nothing is overwritten and the typing stays on screen, but only a reload cures it. A cure would skip a brief whose own save has landed since this typedOn was taken. 2. A brief typed in here and deleted elsewhere loses its typing without a word when another brief's Save redraws the page: the read has no fold for it, and drawSwap drops a typed field with no live match (if (!x ...) return). Rule 3 says fields outside what the save wrote are kept as typed. The old full load lost it too, and no test covers it.",
+   "by": "ao-shiftlead-review-td-3222",
+   "to": "protected-read",
+   "head": "f43fff1e637d94020f2efd52c5afb686e0de9ad8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3222",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T02:57:49Z",
+    "ended": "2026-12-16T02:58:57Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 382087,
+      "cache_write": 62233,
+      "input": 12,
+      "output": 4199,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3674
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 40,
+      "output": 15002,
+      "cache_read": 1540022,
+      "cache_write": 147907,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0497
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T02:58:57Z"
   }
  ],
  "intent": null,
