@@ -1537,14 +1537,17 @@ def copy_pinned_ledgerboard(scripts: Path) -> Path:
 @pytest.fixture(params=["plain", "colour-always"])
 def git_colour(request, tmp_path_factory, monkeypatch):
     """Runs the test twice: once on the temp HOME's git config, once on a copy of it set to colour output always,
-    even into a pipe (`color.ui` and a command's own key, which outranks it). The home's readings of git parse that
+    even into a pipe (`color.ui` and a command's own key, which outranks it; `color.remote` colours the forge's
+    `remote:` lines a refused push is read by, TD-3022). The home's readings of git parse that
     output, so each holds only while every git command it runs turns colour off (TD-2788)."""
     if request.param == "colour-always":
         cfg = tmp_path_factory.mktemp("git-colour") / "gitconfig"
         own = Path.home() / ".gitconfig"
         base = own.read_text() if own.is_file() else ""
         cfg.write_text(
-            base + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\ttransport = always\n\tadvice = always\n"
+            base
+            + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\tremote = always\n\ttransport = always\n"
+            + "\tadvice = always\n"
         )
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     return request.param
