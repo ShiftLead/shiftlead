@@ -2,16 +2,17 @@
  "id": "TD-3196",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3196",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3196",
  "pr": 6052,
- "entered_at": "2026-12-16T00:00:11Z",
+ "entered_at": "2026-12-16T00:03:04Z",
  "counts": {
-  "build:work-pushed": 5
+  "build:work-pushed": 5,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2ad5abf8874bd2704e88fa5a9f98ef4b5c42cb2d",
+   "head": "22845836add5bdd285bef88c98c29b09510e4685",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -518,6 +519,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:00:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 22845836a. The fourth review's presses are fixed, and the four screenshots match their UI check lines. One blocking finding, the same class on a press that was not narrowed. BLOCKING: the Push card's \"tell me on this device\" switch drops what is typed and not saved in that card. `landed` in AO.pushCard (src/shiftlead/ui/static/app.js, about line 11955) calls `AO.drawAgain(f, f)`, so the whole Push form counts as what the press wrote. The press writes only the device subscription (push_subscribe / push_unsubscribe), none of the card's saved fields (push_on, push_tg, push_secrets). This contradicts the rule 3 text this PR adds (\"What the save wrote is its fields alone ... none, for a press that writes no field the page draws\"). It is also worse than main, where `landed` skipped its reload while any card held unsaved edits (the `anyDirty` argument, now unused). Reproduced in Chromium at this head with the real app.js and AO.pushCard on a stub page: typed `proj/typed` in push_secrets, picked `fallback` in push_tg, pressed the switch off. The only post was push_unsubscribe, the card said \"off\", and afterwards push_secrets was empty and push_tg was back at `both`. Cure: `AO.drawAgain(f, null)` in `landed` (the device list and data-key still come from the read; Make key is already disabled while the card is dirty). Add the case to test_a_press_draws_only_the_fields_it_wrote: an unsaved push_secrets and push_tg beside the device switch, on and off.",
+   "by": "ao-shiftlead-review-td-3196",
+   "to": "build",
+   "head": "22845836add5bdd285bef88c98c29b09510e4685",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3196",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:00:51Z",
+    "ended": "2026-12-16T00:03:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1215959,
+      "cache_write": 140433,
+      "input": 26,
+      "output": 7460,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8795
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 174,
+      "output": 84113,
+      "cache_read": 11625187,
+      "cache_write": 651936,
+      "turns": 87,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7743
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:03:04Z"
   }
  ],
  "intent": null,
