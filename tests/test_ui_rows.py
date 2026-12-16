@@ -366,6 +366,7 @@ class _Home:
         self.queue_n: dict[str, int] | None = {root: 1 for root in self.roots}
         self.rev = 1
         self.entries: list[dict] = []  # the person inbox's
+        self.handed: list[dict] = []  # the holders' copies the person handed, which move no `rev`
         self.gate: threading.Event | None = None  # set: the next build waits on it, off the loop
 
     def press(self, root: str) -> dict:
@@ -386,7 +387,11 @@ class _Home:
                     counts = None if home.queue_n is None else {"n": dict(home.queue_n), "rev": home.rev, "rank": 1}
                     return {"cards": [], "completed": [], "other_work": [], "at": None, "counts": counts}
                 if method == "inbox":
-                    return {"entries": [dict(e) for e in home.entries], "rev": home.rev}
+                    return {
+                        "entries": [dict(e) for e in home.entries],
+                        "handed": [dict(h) for h in home.handed],
+                        "rev": home.rev,
+                    }
                 return await super().call(method, **kw)
 
         return Client
@@ -1172,5 +1177,60 @@ def test_what_every_repos_ledger_rows_read_beside_their_reading_derives_every_re
         fleet[0]["state"] = "exited"  # a session that ended: a claim of its holds nothing
         await rd.rows_build()
         assert sorted(seen) == sorted(home.roots)
+
+    asyncio.run(run())
+
+
+def test_a_hand_off_added_or_dismissed_derives_the_ledger_rows_again_with_the_inbox_rev_unchanged(
+    tmp_path, monkeypatch
+):
+    """A hand-off is the holder's copy, in its session inbox, so the person inbox's `rev` does not move when **Have a
+    session do it** sends one or **Dismiss** closes it: the kept rows are told by what a row reads of it (TD-3245).
+    Added, the entry reads *handed to* its seat; dismissed, it is the person's again; each as a whole build reads it."""
+    home, ui, clock, seen = _ledger_home(tmp_path, monkeypatch)
+    root = home.roots[0]
+    fleet = [rec("grinder-1", root, unattended=True)]
+    home.queue_n = None
+
+    async def call(method, **kw):
+        if method == "list":
+            return [dict(f) for f in fleet]
+        return await ui.agent_call(method, **kw)
+
+    def answered(built):
+        groups = built["people"][ui.PERSON]["ledger"]["groups"]
+        row = next(r for g in groups if g["repo"] == "samscrape" for r in g["rows"] if r["id"] == "TD-399")
+        return (row.get("answered") or {}).get("kind")
+
+    async def whole():
+        return answered(await ui.Readings(call=call).rows_build())
+
+    async def run():
+        rd = ui.Readings(call=call)
+        assert answered(await rd.rows_build()) is None
+        seen.clear()
+        sent = (clock["now"]).isoformat()
+        home.handed = [
+            {
+                "id": "m-h1",
+                "holder": "grinder-1",
+                "holder_name": "grinder-1",
+                "holder_state": "working",
+                "at": sent,
+                "entry": {"key": "samscrape:TD-399", "refs": ["TD-399"], "handed_at": sent},
+                "outcome": None,
+            }
+        ]
+        got = answered(await rd.rows_build())
+        assert seen, "a hand-off added derived no ledger rows again"
+        assert got == "handed" == await whole()
+        seen.clear()
+        home.handed[0]["holder_state"] = "idle"  # the holder's state stamped on the copy moves no row
+        await rd.rows_build()
+        assert seen == [], seen
+        home.handed = []  # dismissed: the holder's copy is closed and the `inbox` read lists it no more
+        got = answered(await rd.rows_build())
+        assert seen, "a hand-off dismissed derived no ledger rows again"
+        assert got is None and await whole() is None
 
     asyncio.run(run())

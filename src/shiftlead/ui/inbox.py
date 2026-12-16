@@ -3847,8 +3847,9 @@ def ledger_for_you(
     reading's `n` and what every repo's rows read beside it (`_ledger_beside`) they were derived from, and what reads
     every repo's ledger and boards (`_ledger_cross`). A repo whose `n` and beside hold is not derived again; a reading
     with no `n` always is. Every repo it no longer reads is dropped from it. `inbox_rev` is the person inbox's `rev`,
-    which every write to it moves: the questions and hand-offs are told by it, since the UI stamps each read of them
-    with its ages and its asker's state; with none, by their digest."""
+    which every write to the person inbox moves: the questions are told by it, since the UI stamps each read of them
+    with its ages and its asker's state, and with none by their digest; the hand-offs, the holders' copies, which no
+    write to the person inbox need follow, by a digest of what a row reads of them (`HANDED_READ`)."""
     now = now or datetime.now(UTC)
     live = [s for s in fleet if s.get("state") not in ("exited", "closed") and s.get("repo")]
     questions = [q for q in inbox or () if isinstance(q, Mapping)]
@@ -4226,6 +4227,10 @@ def _ledger_cross(
     return out
 
 
+# what a ledger row reads of a hand-off (`queue.handed_hold`), the digest `_ledger_beside` keys hand-offs by (TD-3245)
+HANDED_READ = ("id", "holder", "entry", "outcome", "closed_reason", "at")
+
+
 def _ledger_beside(
     cross: Mapping[str, Any],
     c: Mapping[str, Any],
@@ -4235,10 +4240,11 @@ def _ledger_beside(
 ) -> str:
     """What a repo's ledger rows read beside its own reading, as one digest (TD-3245): every repo's ledger and boards
     (`_ledger_cross`'s key), `at`, when every repo's were last derived (`LEDGER_FRESH`: an answer's age, a claim's
-    lease, an entry's added words), the person inbox's questions and hand-offs (its `rev`, where the caller has one:
-    the UI's read stamps them with ages), the teams, and of the records what a row reads — each one's id, name, repo,
-    host, team, whether it is unattended, its claims and whether it has ended, never its state as it moves turn by
-    turn."""
+    lease, an entry's added words), the person inbox's questions (its `rev`, where the caller has one: the UI's read
+    stamps them with ages), the hand-offs by what a row reads of them (`HANDED_READ`: they are the holders' copies,
+    which the person inbox's `rev` does not follow), the teams, and of the records what a row reads — each one's id,
+    name, repo, host, team, whether it is unattended, its claims and whether it has ended, never its state as it moves
+    turn by turn."""
     records = sorted(
         (
             {k: s.get(k) for k in ("id", "name", "repo", "dir", "host", "team", "unattended", "progress")}
@@ -4248,12 +4254,19 @@ def _ledger_beside(
         ),
         key=lambda s: str(s.get("id")),
     )
+    # a hand-off is the holder's copy, in the holder's session inbox, not the person's: the person inbox's `rev` does
+    # not move for it, so it is told by what `queue.handed_hold` reads of it, never its `holder_state` stamp
+    handed = sorted(
+        ({k: h.get(k) for k in HANDED_READ} for h in c["handed"]),
+        key=lambda h: (str(h.get("holder")), str(h.get("id"))),
+    )
     got = [
         cross["key"],
         (at or c["now"]).isoformat(),
         inbox_rev
         if isinstance(inbox_rev, int) and not isinstance(inbox_rev, bool)
-        else [[dict(q) for q in c["questions"]], [dict(h) for h in c["handed"]]],
+        else [dict(q) for q in c["questions"]],
+        handed,
         c["named"],
         records,
     ]
