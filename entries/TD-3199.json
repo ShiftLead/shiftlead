@@ -2,17 +2,17 @@
  "id": "TD-3199",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3199",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
- "entered_at": "2026-12-16T03:52:31Z",
+ "entered_at": "2026-12-16T03:56:40Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4e849b970ec1ae698fdbb56426dc5b43e7a15010",
+   "head": "04e521da6fe151aa7db1b18caa16677f38f934ac",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T03:52:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #6100 at 04e521da6. One finding, blocking. 1. [blocking] The two browsers still end apart when the first press's operation fails inside the page's 150 ms wait. In that case the home opened the operation, failed it and holds its line (press.page is true), but _press_call returns task.result(), so the page gets a plain HTTP refusal. act() (app.js:232-235) builds that Error without the minted op id, so AO.pressErrs[msg].op is ''. AO.opEndsLines (app.js:294-296) reads an empty op as 'answered at once, before any work' and never clears it. When the other browser presses, the home ends the line but this page keeps it. Reproduced at this head, in a clone: tests/test_slow_home_browsers.py unchanged except (a) AO.OP_WAIT = 25 in page A before its click and (b) the 'a.waits &&' term dropped from held_a. It fails at held_b: for the full 20 s A reads 'Not decided: the line moved on origin. Nothing was sent. gone \u2014 refresh' while B reads 'decided: Go \u2014 landing on the board\u2026'. That is the defect this PR says it fixes, and the PR body notes that step 1 was changed so the gate never opens inside the wait, which is why the committed test does not see it. It also contradicts the design text this PR writes: \u00a74.5a gone \u2014 refresh says an operation's refusal stays 'until the item's next operation on any page', and only a refusal answered at once, before any work (\u00a74.4 / \u00a74.5 rule 2), lasts until the next press or a reload. What must change: a refusal whose operation opened reaches the page with its operation id (for example the home or the route names it in the refusal), so it ends at the target's next operation, while a refusal from memory with no operation stays; and add the failed-within-the-wait case to the two-browser test or a test beside it, failing without the fix. The rest held: the new and touched slow-home, gone-row, precheck and press-ops tests pass here (25), and the four screenshots match the UI check's lines.",
+   "by": "ao-shiftlead-review-td-3199",
+   "to": "build",
+   "head": "04e521da6fe151aa7db1b18caa16677f38f934ac",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T03:53:05Z",
+    "ended": "2026-12-16T03:56:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1247143,
+      "cache_write": 117084,
+      "input": 24,
+      "output": 8818,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.806
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 17780,
+      "cache_read": 2449996,
+      "cache_write": 222411,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5575
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T03:56:40Z"
   }
  ],
  "intent": null,
