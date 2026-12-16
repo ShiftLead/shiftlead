@@ -969,3 +969,25 @@ def test_a_local_branch_of_the_sweeps_name_is_refused_and_kept_with_its_commit(t
     with gatesweep.Tree(root, "main", "sweep/2026-11-05") as made:  # one it made is gone after it
         assert made.is_dir()
     assert _git("-C", str(root), "branch", "--list", "sweep/2026-11-05") == ""
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("git_colour")
+def test_a_refused_push_of_the_sweeps_branch_is_raised_in_gits_own_words(tmp_path):
+    """TD-3023 (TD-2788): a person's `color.push = always` makes git's refusal of the sweep's push nothing but a
+    terminal escape, so the sweep's error says why only while the push runs with colour off."""
+    root = tmp_path / "r"
+    root.mkdir()
+    _git("-C", str(root), "init", "-q", "-b", "main")
+    _git("-C", str(root), "config", "user.name", "t")
+    _git("-C", str(root), "config", "user.email", "t@example.invalid")
+    (root / "a").write_text("a")
+    _git("-C", str(root), "add", "-A")
+    _git("-C", str(root), "commit", "-q", "-m", "a")
+    hook = with_origin(root) / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'protected ref' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    (root / "b").write_text("b")
+    with pytest.raises(gatesweep.SweepError) as got:
+        gatesweep._ship(root, root, "sweep/x", "main", "s", "b")
+    assert "\x1b" not in str(got.value) and "failed to push some refs" in str(got.value), str(got.value)

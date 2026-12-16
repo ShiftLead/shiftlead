@@ -354,3 +354,24 @@ async def test_a_press_and_a_rollback_make_a_moved_repo_due(agent, checkout, mon
         with pytest.raises(AgentError, match="stubbed survey"):
             await person.call("promote", repo="repo", **({"sha": _head(checkout)} if rollback else {}))
     assert root not in agent._swept_on
+
+
+def _refuse_pushes(bare) -> None:
+    """A hook on the bare origin `bare` that refuses every push, as a server's protection does."""
+    hook = bare / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'protected ref' >&2\nexit 1\n")
+    hook.chmod(0o755)
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("git_colour")
+def test_a_refused_push_is_logged_in_gits_own_words(checkout, caplog):  # noqa: F811
+    """TD-3023 (TD-2788): a person's `color.push = always` makes git's refusal of the push nothing but a terminal
+    escape, so the log line's reason holds only while the push runs with colour off."""
+    _refuse_pushes(checkout.parent / "origin.git")
+    live = _head(checkout)
+    with caplog.at_level("WARNING", logger=promote.log.name):
+        assert promote.keep_live_ref(checkout, "repo", live) == ([], False)
+    (line,) = [r.getMessage() for r in caplog.records if "the push to" in r.getMessage()]
+    assert "\x1b" not in line and "failed to push some refs" in line, line
+    assert _refs(checkout) == {} and promote.live_ref("repo") is None
