@@ -1612,7 +1612,7 @@ def inbox(picks=False):
             + mcard("#cbd0d6", "board", "dev-cadence", "dc-grind", '<span class="mono" style="font-size: 12px;" title="the line&#39;s id (TD-603): type it in chat or in ao board show; a click copies it">board:b20e7d51</span> · due in 6 d · Oct 4',
                     '<div class="txt" style="color: #4b5563;">Decide whether the sweep reads worktrees of a repo that is not in the roster.</div>',
                     b("Reply") + b("Snooze ▾") + b("Done") + b("Open board", "ghost"))
-            + '<div class="muted" style="padding: 2px 2px 8px; font-size: 12px;"><span style="font-size: 10px;">▸</span> not shown (14)</div><div class="muted" style="padding: 2px 2px 8px; font-size: 12px;">showing the next 10 board items per team · 14 not shown, the next due Oct 12 — <a href="#">show</a> · <a href="#">Settings</a></div>')
+            + '<div class="muted" style="padding: 2px 2px 8px; font-size: 12px;"><span style="font-size: 10px;">▸</span> not shown (14)</div><div class="muted" style="padding: 2px 2px 8px; font-size: 12px;">showing the next 10 board items per repo · 14 not shown, the next due Oct 12 — <a href="#">show</a> · <a href="#">Settings</a></div>')
         gap = '<span style="flex-grow: 1;"></span>'
         # TD-560: the ledger's entries that wait on the person, in *Later* — each a mail row: kind, repo, team, age, the title, details, its answers, Reply, Open
         lrow = lambda tid, pri, title, why, repo, team, held="", detail="", answers=None: mcard("#cbd0d6", f"ledger · {why}", repo, team, f"added Oct 7 · {pri}" + (f" · held by {held}" if held else ""),
@@ -1974,7 +1974,7 @@ def settings_page():
     you = card("yours everywhere", "",
         '<div class="txt">' + field("editor", "vscode", "the card’s and Focus’s button; none removes it") + '</div>'
         '<div class="txt">' + field("file link", "☑ opens the folder first", "so the file lands in the worktree’s window", 190) + field("wait", "1", "s before the file, 0–4 · your browser may ask twice until you tell it to always allow this site", 50) + '</div>'
-        '<div class="txt">' + field("terminal size", "13", "px", 60) + field("terminal face", "JetBrains Mono", "monospace always the fallback · ligatures off", 160) + field("board items shown", "the next 10 per team ▾", "or: only what is past due · due this week · all — what is due is always shown; the rest is under not shown (TD-207)", 190) + '</div>',
+        '<div class="txt">' + field("terminal size", "13", "px", 60) + field("terminal face", "JetBrains Mono", "monospace always the fallback · ligatures off", 160) + field("board items shown", "the next 10 per repo ▾", "or: only what is past due · due this week · all — what is due is always shown; the rest is under not shown (TD-207)", 190) + '</div>',
         b("Save", "primary"))
     telegram = card("when you are not looking", "Telegram · TD-092",
         '<div class="txt">' + field("tell me on Telegram", "on", "one message when a session or a team is stopped until you answer", 50) + '</div>'
