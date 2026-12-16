@@ -2801,6 +2801,10 @@ async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_r
     orphan("m-3", elsewhere)
     orphan("m-4", elsewhere, shots=SHOTS, o={"build": True})
     orphan("m-5", elsewhere, shots=SHOTS, o={"build": True})
+    # a path the node's roster does not name: the entry's own stamped `repo` names the home's checkout (TD-2993)
+    unnamed = tmp_path / "node" / "unrostered"
+    unnamed.mkdir()
+    orphan("m-6", unnamed, repo=name)
     async with LocalClient() as me:
         read = {e["id"]: e for e in (await me.call("inbox"))["entries"]}
         assert read["m-1"]["orphaned"]["board"] == name and read["m-3"]["orphaned"]["board"] == ""
@@ -2829,6 +2833,10 @@ async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_r
                 await me.call("msg", text="Not right: y", kind="reply", reply_to=mid)
             assert _held_open(agent, mid)
         assert (await me.call("msg", text="Works", kind="reply", reply_to="m-5"))["works"]
+        assert read["m-6"]["orphaned"]["board"] == name
+        got = await me.call("msg", text="the stamped", kind="reply", reply_to="m-6")
+        it = origin_item(repo, got["key"])
+        assert it.context == "TD-149" and it.replies[0][2] == "the stamped"
         # a checkout registered later is named at the next read
         agent._repos[str(elsewhere)] = {"name": "contractmatch", "root": str(elsewhere)}
         read = {e["id"]: e for e in (await me.call("inbox"))["entries"]}
