@@ -501,9 +501,16 @@ async def _say(agent, target: str, marker: str) -> None:
 
 
 async def _dead(agent, sid: str, cwd, marker: str, logfile: Path | None = None) -> None:
-    """A pane whose program printed `<marker>-42` and exited, kept by `remain-on-exit`."""
+    """A pane whose program printed `<marker>-42` and exited, kept by `remain-on-exit`.
+
+    With a `logfile`, it also waits for the pipe's `cat` to have made that file and written the marker: the program
+    can end before the shell tmux starts for `pipe-pane` has opened the file, so a dead pane alone is no sign the
+    log is there yet (TD-2977)."""
     agent.tmux.new_session(sid, str(cwd), ["sh", "-c", f"echo {marker}-$((40+2)); exit 3"], {}, logfile=logfile)
     assert await wait_for(lambda: _pane(agent, sid).dead), "the pane never died"
+    if logfile is not None:
+        piped = f"{marker}-42".encode()
+        assert await wait_for(lambda: logfile.exists() and piped in logfile.read_bytes()), "no piped log"
 
 
 def _frozen(monkeypatch, at: datetime) -> None:
