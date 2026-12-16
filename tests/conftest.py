@@ -44,6 +44,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+import _install_check
 import pytest
 from _pytest.faulthandler import fault_handler_stderr_fd_key
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
@@ -511,8 +512,15 @@ def raise_oom_score(path: str = "/proc/self/oom_score_adj") -> bool:
 @pytest.hookimpl(tryfirst=True)  # in the controller before xdist starts its workers, and in each worker
 def pytest_configure(config: pytest.Config) -> None:
     """A test run's processes go before a session when the sessions' unit fills (TD-2625): the controller and each
-    xdist worker raise their own OOM score, whatever the run's size."""
+    xdist worker raise their own OOM score, whatever the run's size. Then, in the controller alone, a run whose
+    installed `shiftlead` declares other entry points than `pyproject.toml` stops before any test, naming them and
+    the cure (TD-3206)."""
     raise_oom_score()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    stale = _install_check.drift(HERE.parent / "pyproject.toml", _install_check.installed_shiftlead(), sys.prefix)
+    if stale:
+        pytest.exit(stale, returncode=pytest.ExitCode.USAGE_ERROR)
 
 
 SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
