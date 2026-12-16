@@ -2,17 +2,17 @@
  "id": "TD-3222",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3222",
+ "stage": "build",
+ "holder": null,
  "branch": "td-3222-briefs-in-place",
  "pr": 6102,
- "entered_at": "2026-12-16T02:27:43Z",
+ "entered_at": "2026-12-16T02:29:44Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c4619ecf2adf179c74d8bca1b9f3ef90d063fbf8",
+   "head": "1441557a0ccc52916f3c2c948b9fff585d1e11d4",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T02:27:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1441557a. Save and Delete draw in place, the design and history are in the PR, and the three screenshots match the UI check. One blocking defect. 1. BLOCKING. Typing that starts while the re-read is out silently overwrites another writer's edit (app.js, AO.briefs `drawn`). `typedOn` is built before `await AO.drawAgain` and holds only the briefs already `changed()` at that moment. A brief first typed in while the read is out is not in it: drawSwap keeps its typing, but its `data-version` becomes the read's newer one. This contradicts the sentence the PR adds to \u00a74.5 rule 3 (a brief whose typing is kept keeps the version it was typed against, so its Save or Delete is refused). Reproduced in Chromium on the head's app.js: briefs b and c at v1; c changed elsewhere to v2; Save b and hold its GET /briefs; type in c; release the read. c's Save posted v2, was accepted, and \"c changed elsewhere\" was replaced by the typing, with no refusal. Main loaded the page again, so this is new. Fix: record the version of every other brief before the read (drop the `changed(g)` filter when building the map) and keep the existing `changed(g)` check after the swap. Add the case to the Chromium test: type in c only once the read is out. 2. Non-blocking. The new test cannot tell a typed brief from an untouched one: BRIEF_FORM's <select> marks no option `selected`, and `changed()` compares `o.selected !== o.defaultSelected`, so `changed(g)` is true for every brief in the fixture, typed in or not. With the fixture as written, case 1 keeps v1 by accident and a test for it would pass without the fix. Mark the drawn kind `selected`, as briefs.html does, and assert that an untouched brief changed elsewhere takes the read's text and version. 3. Non-blocking. The archived entry says `Resolved 2026-12-16` (status, Resolved line, Log), but the local date is 2026-12-15, as the history file and the commits say. Dates here are local.",
+   "by": "ao-shiftlead-review-td-3222",
+   "to": "build",
+   "head": "1441557a0ccc52916f3c2c948b9fff585d1e11d4",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3222",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T02:28:01Z",
+    "ended": "2026-12-16T02:29:44Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 295606,
+      "cache_write": 61235,
+      "input": 10,
+      "output": 5078,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3549
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 14,
+      "output": 5179,
+      "cache_read": 490880,
+      "cache_write": 73304,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4432
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T02:29:44Z"
   }
  ],
  "intent": null,
