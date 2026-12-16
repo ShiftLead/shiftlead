@@ -2,17 +2,18 @@
  "id": "TD-3248",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3248",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3248",
  "pr": 6097,
- "entered_at": "2026-12-16T03:19:51Z",
+ "entered_at": "2026-12-16T03:25:28Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "6771a3e84e652824c018207e4dc701a5119ed343",
+   "head": "2799d09dc24f09ebbfdac0fe525936fab2cf6fdf",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T03:19:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 2799d09. The reader, seeding, pinned prompts, Saved \u25be and the retired role key match TD-3248 and the design, and the four UI-check screenshots match their claims (read by refs; I ran no tests). Two non-blocking findings. (1) Each pinned prompt is drawn as separate buttons (open composer, folded bar, +n \u25be copy) and AO.wireChip holds b.disabled per element (app.js, wireChip's click handler), so while a bar chip's send is out, opening the composer and pressing the same prompt there sends it a second time under a new key; a hold keyed by data-file would close it (TD-806). (2) When some bar chips wrap into +n \u25be, .pinrow is 32px tall with its visible chips at its top, so they sit about 3px higher than +n \u25be and Attach, visible in 2026-12-15-td3248-focus-bar-narrower.png; cosmetic.",
+   "by": "ao-shiftlead-review-td-3248",
+   "to": "protected-read",
+   "head": "2799d09dc24f09ebbfdac0fe525936fab2cf6fdf",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3248",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T03:23:26Z",
+    "ended": "2026-12-16T03:25:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1614129,
+      "cache_write": 149895,
+      "input": 26,
+      "output": 11485,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0373
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 23261,
+      "cache_read": 3371772,
+      "cache_write": 251736,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.914
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T03:25:28Z"
   }
  ],
  "intent": null,
