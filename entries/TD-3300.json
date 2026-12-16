@@ -2,22 +2,29 @@
  "id": "TD-3300",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3300",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3300",
  "pr": 6169,
- "entered_at": "2026-12-16T10:35:26Z",
+ "entered_at": "2026-12-16T10:38:17Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e90a5c9b20e4acc64325b195f69ef7fea73d3263",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T10:35:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e90a5c9. The seed, its counts and both decoded bounds do what TD-3300 asks, and tests/test_ui_page_bytes.py passes (22 tests, run in a clone at that commit). The live read split out to TD-3315 is fine. 1. (blocking) docs/design/4.5-ui.md:4822 still says '*designed, not built*: the bound held by TD-3300', but this PR builds that bound and archives TD-3300 as Resolved. The PR does not touch the design, so at merge the design would state something false in the present tense. Drop the marker in this PR (the paragraph at :4882 already says TD-3300's seeded home holds the bound), and put the dated build fact in docs/history/ as for TD-3298 and TD-3299. 2. (not blocking) The gzipped assertion holds much less than the decoded one. Every seeded row, card and completed line repeats the same ~90-character TITLE and resolved text, so the seed compresses to 41 KB at 768 KB decoded (about 19:1), against the live 90 KB at 1.07 MB (about 12:1) that the PR body quotes. The 150 KB bound would pass with wire size up about 3.6x. Varying the title and resolved text per id would make it bite; at least the docstring should not suggest the wire bound is held as tightly as the decoded one.",
+   "by": "ao-shiftlead-review-td-3300",
+   "to": "build",
+   "head": "e90a5c9b20e4acc64325b195f69ef7fea73d3263",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3300",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T10:36:59Z",
+    "ended": "2026-12-16T10:38:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 499294,
+      "cache_write": 80512,
+      "input": 14,
+      "output": 3489,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4568
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T10:38:17Z"
   }
  ],
  "intent": null,
