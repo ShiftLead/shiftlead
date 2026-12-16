@@ -3779,7 +3779,7 @@
   };
   AO.hostDownHtml = function (rows) {
     const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    return rows.map((r) => `<div class="warn" data-host="${e(r.host)}">⚠ <b>${e(r.host)}</b>${e(r.rest)}</div>`).join("");
+    return rows.map((r) => `<div class="warn" data-host="${e(r.host)}"><span>⚠ <b>${e(r.host)}</b>${e(r.rest)}</span></div>`).join("");
   };
   function drawHostDown() {
     const box = $("#hostdown"); if (!box) return;
