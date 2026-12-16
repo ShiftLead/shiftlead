@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6103",
+ "holder": null,
  "branch": "lift/TD-3267/live",
  "pr": 6103,
- "entered_at": "2026-12-16T01:55:44Z",
+ "entered_at": "2026-12-16T01:57:04Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "23967613266acf32220e0682c261a7176979c489",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "23967613266acf32220e0682c261a7176979c489",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "23967613266acf32220e0682c261a7176979c489",
    "at": "2026-12-16T01:55:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-protected-read-job-pr-6103",
+   "to": "merge",
+   "head": "23967613266acf32220e0682c261a7176979c489",
+   "at": "2026-12-16T01:57:04Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "23967613266acf32220e0682c261a7176979c489",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
