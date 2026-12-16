@@ -2600,6 +2600,11 @@ async def test_an_orphaned_build_looks_works_closes_it_and_writes_nothing(agent,
         assert (await me.call("msg", text="works.", kind="reply", reply_to=r))["works"]
         s, _ = await _look(me, repo, kind="steer", default="Works")
         assert (await me.call("inbox_go_with_it", msg=s))["works"]
+        # TD-2992: the same with the label's `(default)` mark on it, which `is_works` takes off
+        r, _ = await _look(me, repo, kind="ask")
+        assert (await me.call("msg", text="Works (default) — it reads right", kind="reply", reply_to=r))["works"]
+        s, _ = await _look(me, repo, kind="steer", default="Works (default) — it reads right")
+        assert (await me.call("inbox_go_with_it", msg=s))["works"]
         assert on_origin(repo, "rev-parse", "origin/main") == before  # nothing written
         asker = next(r.id for r in agent.sessions.values() if r.name == "builder")
         assert not [x for x in (await me.call("inbox", id=asker))["entries"] if x["from"] == "person"]
