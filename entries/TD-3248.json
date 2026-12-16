@@ -2,22 +2,29 @@
  "id": "TD-3248",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3248",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3248",
  "pr": 6097,
- "entered_at": "2026-12-16T00:15:03Z",
+ "entered_at": "2026-12-16T00:16:55Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c398e1dc70af7f9e3fc7c46c7081d3a00029b136",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T00:15:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #6097 at c398e1dc7. One finding, blocking. 1. One saved-prompt file can make the Focus page, New session and /api/saved_prompts answer 500, instead of being listed as *its header does not read* (design \u00a74.5 *A file that does not read*). src/shiftlead/saved_prompts.py read_file() catches only yaml.YAMLError around yaml.safe_load, and nothing in read(), pinned() or the three callers (ui/app.py Focus render, New session render, _saved_prompts) catches the rest. Run at that head: - header `created: 2026-02-30` (a key the reader is meant to ignore) raises ValueError 'day is out of range for month'; with that one file in a scratch home's prompts/, GET /api/saved_prompts goes from 200 to 500. - header `n: !!int abc` raises ValueError. - header `x: ` followed by 3000 nested `[` (well under 64 KiB) raises RecursionError. - header `title: \"a \\ud800 b\"` parses to a lone surrogate, passes the title check, and GET /api/saved_prompts answers 500 when the JSON is encoded (a pinned one reaches the Focus render the same way). Because the folder is read on every agent record's Focus render and on New session's render, a single typo in an ignored key takes both pages down for every session, and the Saved menu that would name the file cannot load. Fix: treat any exception from safe_load as HEADER (ValueError and RecursionError at least), refuse a title that does not encode as UTF-8 as HEADER, and add these cases to test_a_file_that_does_not_read_is_listed_with_why_never_pinned; its current YAML case only covers a YAMLError. Otherwise read and found in order: the seeding, caps and link handling, pinned show/hide/disable, the insert, the retired role key and org check warning, the design/\u00a74.5a rows/history in the same PR, and the four screenshots against the UI check lines, including the page_widths line.",
+   "by": "ao-shiftlead-review-td-3248",
+   "to": "build",
+   "head": "c398e1dc70af7f9e3fc7c46c7081d3a00029b136",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3248",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T00:15:13Z",
+    "ended": "2026-12-16T00:16:55Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 341155,
+      "cache_write": 108567,
+      "input": 10,
+      "output": 4789,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5504
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T00:16:55Z"
   }
  ],
  "intent": null,
