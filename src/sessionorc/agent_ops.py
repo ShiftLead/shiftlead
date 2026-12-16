@@ -35,8 +35,10 @@ from .agent_common import RpcError
 log = logging.getLogger(__name__)
 
 # the RPCs a press calls that run as an operation (§4.4): a board line's Done, Snooze, Due, Decide, its Reply and
-# Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply
-PRESS_RPCS = frozenset({"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply"})
+# Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply; and an orphaned
+# question's answer — a Reply or a suggested answer (`msg`), or Go with it (`inbox_go_with_it`) — which opens one on
+# its mail entry alone (TD-3242): any other `msg` or Go with it opens none and is answered at its end, as before
+PRESS_RPCS = frozenset({"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply", "msg", "inbox_go_with_it"})
 WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms
 DONE_KEPT = 600.0  # seconds a done operation is kept, for a page that asks after it
 FAILED_KEPT = 86400.0  # …and a failed one of a page's press: the row's error line for a day at most
@@ -209,7 +211,7 @@ class OpsMixin:
             "error": "",
             "sent": False,
             "was": press.was,
-            "n": None,  # the repo reading's count: TD-3255's
+            "n": None,  # the repo reading's count, as it stands when the operation ends (TD-3242)
             "rev": None,
             "at": now,
             "ended": None,
@@ -229,6 +231,7 @@ class OpsMixin:
         op["ended"] = datetime.now(UTC).isoformat()
         op["_t"] = time.monotonic()
         op["rev"] = getattr(getattr(self, "person_store", None), "rev", None)
+        op["n"] = self._op_count(op)
         if err is None:
             op["state"] = "done"
             op["result"] = result if isinstance(result, dict) else {}
@@ -246,6 +249,18 @@ class OpsMixin:
             if not press.page:  # `ao` was answered its refusal: nothing is kept (§4.4)
                 self._ops_of().pop(op["id"], None)
         self._op_tell(op)
+
+    def _op_count(self, op: dict[str, Any]) -> int | None:
+        """The repo reading's count `n` of the operation's repo as it stands at the end (§4.4 *How it ends*, TD-3242):
+        after the write's re-read and the Queue's pass, so a page that hears *done* knows the reading that holds it.
+        None where the operation names no repo the home reads (an orphaned question's answer on no checkout)."""
+        repos = getattr(self, "_repos", None)
+        counts = getattr(repos, "n", None)
+        root = str(op.get("root") or "")
+        if not root or not isinstance(counts, dict):
+            return None
+        got = counts.get(root)
+        return got if isinstance(got, int) else None
 
     def _op_witness(self, press: Press) -> None:
         """The press witnessed once its operation ended done (§4.4: recorded after the act succeeds; a refused or

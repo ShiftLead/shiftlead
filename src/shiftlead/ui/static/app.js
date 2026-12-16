@@ -221,7 +221,9 @@
   // page's wait (150 ms) and `was` — and a press answered *running* is answered here when its operation ends, so what
   // the press draws is what its call's return drew before (rule 0)
   async function act(id, action, body, press) {
-    const asOp = !!press && id === "person" && (action === "board" || action === "ledger");
+    // an orphaned question's answer — a Reply, a suggested answer, Go with it — is one too (TD-3242)
+    const asOp = !!press && id === "person" && (action === "board" || action === "ledger"
+      || (!!press.orphan && (action === "reply" || action === "gowithit")));
     const op = asOp ? AO.mintKey() : "";
     if (asOp) { body = { ...(body || {}), op, wait: AO.OP_WAIT, was: press.was || "" }; AO.opMineAdd(op); }
     // the top bar's person inbox is no session: its Reply and delete have their own routes (§4.5a)
@@ -233,7 +235,10 @@
       const err = new Error(t); err.status = r.status; throw err;  // a 503 is a verdict unknown (TD-806)
     }
     const res = await r.json();
-    if (asOp && res && res.state === "running" && res.op) return AO.opWait(res.op, res.started, press.msg || "");
+    if (asOp && res && res.state === "running" && res.op) {
+      AO.pressRunning(press.clock);  // the verb under way is the press's answer; its end is the third figure (TD-3242)
+      return AO.opWait(res.op, res.started, press.msg || "");
+    }
     return res;
   }
   AO.act = act;
@@ -258,6 +263,15 @@
       const was = (sessionStorage.getItem("ao.opsMine") || "").split(",").filter(Boolean).slice(-49);
       sessionStorage.setItem("ao.opsMine", [...was, id].join(","));
     } catch (e) { /* no storage */ }
+  };
+  // a running press the person made on another page reads its verb with their name, *deciding — by you, on another
+  // page* (§4.4 *A press is an operation*, TD-3242): the rows give the words (`data-opother`), and a page draws them
+  // where the operation is not one it made; a session's press carries its name in the rows' own words
+  AO.drawOpBy = function (root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll("[data-opby]").forEach((el) => {
+      if (!AO.opMine(el.dataset.opby) && el.dataset.opother) el.textContent = el.dataset.opother;
+    });
   };
   // the operation's end as its call's return would have been: done, its result; failed, a refusal in its words, sent
   // or not as the home says; unknown to the home, ended (its re-read says what landed), unless the home restarted
@@ -317,6 +331,7 @@
   // and the page re-reads when it ends; failed, the rows carry its line; unknown, ended — the restart's words on its
   // row where the home's start time moved
   AO.opsResume = async function () {
+    if (typeof document !== "undefined") AO.drawOpBy(document);
     // the lines the home holds, as the page drew them from the rows (a Queue card's as its press line)
     if (document.querySelectorAll) document.querySelectorAll(".mailrow[data-msg] .rowerr[data-op]").forEach((el) => AO.drawHeldErr(el.closest(".mailrow"), el));
     const kept = opStore.read(), ids = Object.keys(kept);
@@ -1553,7 +1568,7 @@
   // pick another board or fix the date rather than start again from the row.
   // a board row's line text, written once on the row rather than on each of its buttons (TD-738)
   const lineText = (b) => (b.closest(".mailrow") || b).dataset.text || "";
-  AO.boardAdd = function (b, onSend, onRefused) {
+  AO.boardAdd = function (b, onSend, onRefused, clock) {
     const dlg = $("#boardadd");
     if (!dlg) { AO.toast("Put on the board: this page has no form for it"); return Promise.resolve(null); }
     const sel = $("#baboard"), text = $("#batext"), due = $("#badue"), err = $("#baerr"), go = $("#bago");
@@ -1587,7 +1602,9 @@
         go.disabled = true;
         if (onSend) onSend();  // the row is marked once the form sends (§4.5 screen 6, TD-340)
         try {
-          done = await act("person", "board", body, { was: "", msg: b.dataset.msg || "" });
+          // the row's signature as the rows carry it (TD-3242): a failed write's line on the row says when it moved
+          const r0 = b.closest(".mailrow");
+          done = await act("person", "board", body, { was: (r0 && r0.dataset.sig) || "", msg: b.dataset.msg || "", clock });
           dlg.close("done");
         } catch (e) {
           err.textContent = `not put on the board: ${e.message}`; err.hidden = false;
@@ -2160,7 +2177,8 @@
       }
     } catch (e) { /* the figures fail nothing */ }
   };
-  AO.pressClock = () => ({ control: "", t0: 0, mark: null, refused: false, moving: false, hidden: false, drawn: false, seen: null });
+  AO.pressClock = () => ({ control: "", t0: 0, mark: null, refused: false, moving: false, hidden: false, drawn: false, seen: null,
+    running: null, gone: null });
   const pressEnd = (clock) => {
     if (clock.seen && typeof document !== "undefined" && document.removeEventListener) document.removeEventListener("visibilitychange", clock.seen);
     clock.seen = null;
@@ -2169,7 +2187,8 @@
     if (!clock) return;
     if (clock.control && !clock.drawn) return;  // a re-mark before the answer is the same press
     pressEnd(clock);
-    Object.assign(clock, { control, t0: performance.now(), mark: null, refused: false, hidden: hiddenNow(), drawn: false });
+    Object.assign(clock, { control, t0: performance.now(), mark: null, refused: false, hidden: hiddenNow(), drawn: false,
+      running: null, gone: null });
     clock.seen = () => { if (hiddenNow()) clock.hidden = true; };
     if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", clock.seen);
     const t0 = clock.t0;
@@ -2184,11 +2203,16 @@
     if (refused !== undefined) clock.refused = !!refused;
     if (moving !== undefined) clock.moving = !!moving;
     const { control, t0, refused: no } = clock;
+    // a press answered *running* (TD-3242): its answer was the frame that drew its verb under way, and this one, its
+    // operation's end, is the third figure
+    const ran = clock.running;
+    if (clock.gone) { unsent.delete(clock.gone); clock.gone = null; }
     const send = () => {
       if (clock.t0 === t0) pressEnd(clock);
       if (clock.hidden || hiddenNow()) return;
+      const now = performance.now() - t0;
       AO.pressBeacon({ control, page: typeof location !== "undefined" ? location.pathname : "", ok: !no,
-        mark_ms: clock.t0 === t0 ? clock.mark : null, answer_ms: performance.now() - t0, end_ms: null });
+        mark_ms: clock.t0 === t0 ? clock.mark : null, answer_ms: ran !== null ? ran : now, end_ms: ran !== null ? now : null });
     };
     if (clock.moving) return send();
     // a page that goes before the frame (a reload, a link the answer follows) sends the figure as it goes
@@ -2200,6 +2224,24 @@
     window.addEventListener("pagehide", () => { [...unsent].forEach((f) => { unsent.delete(f); f(); }); });
   }
   AO.pressTimed = (clock) => AO.pressDrawn(clock);
+  // the press was answered *running* (§4.4 *A press is an operation*, TD-3242): the frame that draws it so — the row
+  // marked at the press, its verb under way — is its answer, what the budget counts; the operation's end is drawn
+  // later, by `AO.pressDrawn`, and timed as `end_ms`. A page that goes before the end sends the answer alone.
+  AO.pressRunning = (clock) => {
+    if (!clock || !clock.control || clock.drawn || clock.running !== null) return;
+    const t0 = clock.t0;
+    frame(() => {
+      if (clock.t0 !== t0 || clock.drawn || clock.running !== null) return;
+      clock.running = performance.now() - t0;
+      const { control, refused: no } = clock;
+      clock.gone = () => {
+        if (clock.hidden || hiddenNow()) return;
+        AO.pressBeacon({ control, page: typeof location !== "undefined" ? location.pathname : "", ok: !no,
+          mark_ms: clock.mark, answer_ms: clock.running, end_ms: null });
+      };
+      unsent.add(clock.gone);
+    });
+  };
   // a press outside the click handler (§4.5 *Responsiveness*): `run(clock)` sends through `clock.fetch` or
   // `clock.sent(() => <a request>)` — the first send starts the clock, after any ask — and its answer is drawn when it returns;
   // a request answered with an error, or one that throws, is a refused press. `clock.moving` before a page move.
@@ -2278,7 +2320,8 @@
     const atSig = AO.itemSig(atRow);
     // a board's or a ledger's press is an operation (§4.4, TD-3193): it carries the row's signature as the rows
     // build made it (`data-sig`), never one of the page's making, and its entry id for a load to find it by
-    const opPress = { was: (atRow && atRow.dataset.sig) || "", msg: msgOf || qled || "" };
+    const opPress = { was: (atRow && atRow.dataset.sig) || "", msg: msgOf || qled || "", clock,
+      orphan: !!(atRow && atRow.hasAttribute && atRow.hasAttribute("data-orphaned")) };
     const say = (text, ok, href) => {
       if (!waiting) return AO.toast(text, ok, href);
       const w = waiting; waiting = null;
@@ -2712,7 +2755,7 @@
       }
       if (action === "board_add") {
         // a refused send leaves the dialog open: its refusal is that send's answer, and a send again a press of its own
-        const res = await AO.boardAdd(b, pressed, () => AO.pressDrawn(clock, { refused: true }));
+        const res = await AO.boardAdd(b, pressed, () => AO.pressDrawn(clock, { refused: true }), clock);
         if (!res) return;
         say(res.dismiss_refused
           ? `on the board, committed — but the entry stayed: ${res.dismiss_refused}`
@@ -5200,6 +5243,7 @@
     return kept;
   };
   AO.restoreRowErrs = function (root, kept) {
+    AO.drawOpBy(root);
     // a press still in flight: its row stays out, or stays pending, whatever the swap drew (TD-340)
     // a rule 4 press (TD-1321): drawn again on the fresh row while it is out and for a minute after its answer,
     // until a row draws the result from the board; an expired entry is let go

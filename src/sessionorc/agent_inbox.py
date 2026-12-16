@@ -1930,7 +1930,9 @@ class InboxMixin(OpsMixin):
             return
         self._applying_seq += 1
         token = self._applying_seq
-        mark = {"act": act, "answer": " ".join(str(answer or "").split()), "at": op["at"], "op": op["id"]}
+        # who pressed (TD-3242): a row another page or a session pressed reads its verb with their name
+        said = " ".join(str(answer or "").split())
+        mark = {"act": act, "answer": said, "at": op["at"], "op": op["id"], "actor": op["actor"]}
         try:  # the token is added inside: a press cancelled during the first push still clears it (review)
             self._applying.setdefault(root, {}).setdefault(key, {})[token] = mark
             await self._applying_start(root)

@@ -612,9 +612,34 @@ def _aware(v: Any) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
+# a running press's verb under way by its mark's `act` (§4.5a *Inbox row*: the page's own verbs, without the dots), as
+# a row reads another's press, *deciding — by <name>* (TD-3242)
+APPLYING_VERBS = {
+    "decide": "deciding",
+    "reply": "replying",
+    "done": "checking off",
+    "snooze": "snoozing",
+    "due": "moving",
+    "lift": "lifting the hold",
+    "back to design": "sending back to design",
+    "add": "writing",
+}
+
+
+def applying_by(mark: Mapping[str, Any], name: str) -> str:
+    """A running press another pressed, as its row reads it (§4.4 *A press is an operation*, TD-3242): its verb under
+    way with their name, *deciding — by <name>*."""
+    act = str(mark.get("act") or "")
+    return f"{APPLYING_VERBS.get(act) or f'applying {act}'.strip()} — by {name}"
+
+
 def applying_words(mark: Mapping[str, Any]) -> str:
     """A press's mark as a row reads it (§4.4 *A press is drawn as it lands*, TD-1508): *answered — applying* for a
-    decide, *applying <act>* for the rest."""
+    decide, *applying <act>* for the rest; a session's press with its name, *deciding — by <session>* (TD-3242). The
+    person's own press reads as before here: whether it is this page's is the page's to say (`AO.drawOpBy`)."""
+    actor = str(mark.get("actor") or "")
+    if actor and actor != "person":
+        return applying_by(mark, actor)
     act = str(mark.get("act") or "")
     return "answered — applying" if act == "decide" else f"applying {act}".strip()
 
