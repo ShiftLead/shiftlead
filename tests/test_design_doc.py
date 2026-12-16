@@ -557,3 +557,47 @@ def test_td_2862_every_4_9c_citation_in_code_and_tests_names_a_passage_of_4_9c()
                 if not all(p in said for p in parts if p):
                     stale.append(f"{path.relative_to(ROOT)}: *{cite}*")
     assert not stale, "\n".join(stale)
+
+
+def test_td_2961_glossary_design_and_reader_agree_on_pickable():
+    # TD-2961: the glossary's *pickable* and design 4.4's *Pickable is derived* name every gate the reader holds
+    # on, and say that an archived blocker releases only when it closed done or was superseded to one that did.
+    from sessionorc import ledgerboard as lb
+
+    def entry(n: int, blocked: str = "", status: str = "Open") -> str:
+        line = f"**Blocked by:** {blocked}\n" if blocked else ""
+        return f"## TD-{n}: entry {n}\n\n**Status:** {status}\n{line}\n"
+
+    cases = {
+        1: ("", True),
+        2: ("until 2099-01-01", False),
+        3: ("event (x)", False),
+        4: ("TD-90", True),
+        5: ("TD-91", False),
+        6: ("TD-92", True),
+        7: ("TD-93", False),
+        8: ("until 2000-01-01", True),
+        9: ("TD-94", False),
+    }
+    live = "# Ledger\n\n" + "".join(entry(n, b) for n, (b, _) in cases.items())
+    archive = "# Archive\n\n" + "".join(
+        entry(n, status=s)
+        for n, s in [
+            (90, "Resolved"),
+            (91, "Dropped"),
+            (92, "Superseded by TD-90"),
+            (93, "Superseded by TD-91"),
+            (94, "Frobbed"),
+        ]
+    )
+    got = {e["id"]: e["pickable"] for e in lb.pickable(live, archive, today="2026-12-15")["entries"]}
+    assert got == {f"TD-{n}": want for n, (_, want) in cases.items()}
+
+    glossary = (DIR.parent / "glossary.md").read_text(encoding="utf-8")
+    words = re.sub(r"\s+", " ", glossary[glossary.index("- **pickable** —") :].split("\n- **", 1)[0])
+    design = re.sub(r"\s+", " ", section("4.4"))
+    rule = design[design.index("**Pickable is derived, never written**") :][:3000]
+    for text in (words, rule):
+        for gate in ("decision (<person>)", "event (<name>)", "until YYYY-MM-DD", "retired", "Superseded", "Dropped"):
+            assert gate in text, gate
+    assert "every entry it names archived" not in words
