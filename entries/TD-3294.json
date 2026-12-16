@@ -2,17 +2,18 @@
  "id": "TD-3294",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3294",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3294",
  "pr": 6138,
- "entered_at": "2026-12-16T06:51:10Z",
+ "entered_at": "2026-12-16T06:53:53Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "3144b01251412893adfb8384df84fadc97f323a0",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "3144b01251412893adfb8384df84fadc97f323a0",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T06:51:10Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted, read at 3144b01. The approach is right and the three builds cover the Done when. But findings 1-4 are gaps in the rule or in the build entries. First read raised 1, 2 and 4 \"for the builds to take\", and nothing on this branch carries them into TD-3298 or TD-3299, which is what a builder reads. I checked each against the code. Blocking: 1-4. 1. The attribute is taken. help_mark.html:12 draws every help mark with `data-help=\"{{ group }}\"` (a group name, not a help key). Under \u00a74.5 *Each fixed text once a page* the document listener would look a group up as a key on each mark, whose own title is \"About these controls: \u2026\", and TD-3298's test that every `data-help` in the templates is a key of the table fails on that template. Name another attribute in \u00a74.5 and TD-3298, or say the mark's is renamed. 2. Titles that join a help sentence to live text have no rule. Message\u2026 (card.html:145 and :167, focus.html:142: \"for <line>\" then the sentence), Forget all (group_head.html:94: the sentence, then \"; not <names>, which carry work that exists only on this machine\"), Clear on a kept key (tools.html:196) and \u00bb put away (focus.html:339, \" (s)\"). The design covers only a title that is the sentence and one that is no help sentence. TD-3298's Done when (no help sentence in any `title`) cannot be met without dropping the live part, which on Forget all is a warning. Say how they are drawn: sent whole and excepted from the test, or a key plus the live text. 3. Titles the script sets would be overwritten. The listener sets `title` from the key the first time a control is reached, with no exception for a title the script has set since. Settings' Send a test (settings.html:432, title from help) is given \"save first: a test sends the saved values\" while the form is dirty (app.js:12393); a first hover then replaces that reason with the help sentence (Chromium does send pointerover for a disabled button, probed). TD-3298 covers script that reads a title, not script that writes one. Say that a title the script has set wins, and test it. 4. TD-3299 misses two ways a menu opens. It fills \"by the press and by Enter (AO.qDots)\", but AO.qDots does not handle Enter (the summary's native toggle does). It handles ArrowDown/ArrowUp, and opens a closed mark only when `items.length` is not 0 (app.js:1156), so an unfilled menu would not open by an arrow, against the design's \"the arrows behave as they did\"; the entry's browser test opens only by press and Enter, so it would pass. AO.reopenMenus (app.js:2958) opens the fresh copy after a whole redraw and picks the item to refocus by index before opening it, so with an unfilled copy focus is lost. The fill must also come before placeMenu measures the menu in the earlier toggle listener (app.js:1116). Name the arrows, the reopen and the placement in the entry, with a test of each. 5. Not blocking. \u00a74.5 says the Queue sent 1,024,942 bytes with no pick and 1,068,705 with the switch, \"over rule 4's 1 MB\". Only the second was over: the bound is 1,048,576, and TD-3294's own Why says the first was 23 KB under (the PR body says the same of 1,028,968). The passage is a dated past measurement, which belongs in docs/history/TD-3294.md, where it already is. \"Measured on that page with both cut: about 750 KB \u2026 785 KB\" is not what was measured: the history gives 730 and 760 measured, and 750 and 785 as an allowance. 6. Not blocking. \"A page sends none of them\" is not so as written: help_mark.html:16 sends each help group's sentences as `data-title-<key>` and flows.html:8 as `data-help-new` and others, for the script to read. Either TD-3298 moves those readers to helps.js and drops the attributes, or the sentence says `title`s only.",
+   "by": "ao-shiftlead-second-read-td-3294",
+   "to": "design",
+   "head": "3144b01251412893adfb8384df84fadc97f323a0",
+   "findings": {
+    "all": 6,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3294",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T06:52:00Z",
+    "ended": "2026-12-16T06:53:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 827709,
+      "cache_write": 125123,
+      "input": 18,
+      "output": 9913,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2052
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T06:53:53Z"
   }
  ],
  "intent": null,
