@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timedelta
+from html import unescape as html_unescape
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -2317,6 +2318,21 @@ def filter_chips(teams: Mapping[str, str], repos: Any, picked: Any, director: bo
     }
 
 
+def card_passes(c: Mapping[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> bool:
+    """Whether an open card passes the picks, as `apply_picks` judges it: one of its repos a picked chip's (or the
+    Director chip while it carries the director's open mail), every word of the find in its find text, and its status
+    *needs you* while the switch is on."""
+    repos: set[str] = set()
+    if picks.get("team"):
+        repos = {teams.get(t, t) for t in picks["team"] if t != DIRECTOR_PICK} - {""} or {"\0"}
+    mine = DIRECTOR_PICK in (picks.get("team") or ()) and bool((c.get("wants") or {}).get("director"))
+    if repos and not repos & set(c.get("repos") or ()) and not mine:
+        return False
+    if not all(_finds(_find_word(w), str(c.get("find") or "")) for w in str(picks.get("find") or "").split()):
+        return False
+    return picks.get("filter") != "needs-you" or c.get("status") == "needs you"
+
+
 def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
     """Mark what the picks hide (`off`), never drop it: a move's neighbours are the whole Up next order,
     whatever a filter hides (§4.4 *A move lands*). A card passes when its status fits `filter` (*needs you*,
@@ -2394,4 +2410,72 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     view["bar"] = summary_bar({g: (shown_in[g], needs[g]) for g in needs}, view["shown"])
     view["summary"] = {"cards": view["shown"], "needs": k, "of": int((view.get("n") or {}).get("cards") or 0)}
     view["sumwords"] = summary_words(view["bar"], view["summary"], view["filtered"])
+    return view
+
+
+# Up next's first paint (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3223, built by TD-3246): a load and a
+# re-read send the first thirty Up next cards and a stub for each of the rest, every count whole; a load of
+# thirty-five cards or fewer is sent whole, since a line for five cards or fewer is not worth its read
+UP_NEXT_SHOWN = 30
+UP_NEXT_WHOLE_AT = 35
+
+_MAILROW = re.compile(r'<div class="mailrow\b[^"]*"[^>]*>')
+_ATTR = re.compile(r'\sdata-(msg|page)="([^"]*)"')
+
+
+def _item_tag(m: Mapping[str, Any]) -> tuple[str, bool]:
+    """A drawn item's key and whether it opens a message page: its row's `data-msg` and `data-page`, read off the
+    item's own drawn row, so a stub names it as the card names it (`AO.qUnitKey`). ("", False) where it draws none."""
+    got = _MAILROW.search(str(m.get("html") or ""))
+    attrs = dict(_ATTR.findall(got.group(0))) if got else {}
+    return html_unescape(attrs.get("msg") or ""), "page" in attrs
+
+
+def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
+    """A card past the thirty as its stub (§4.5 screen 12 *Up next*: *Only what is shown*): its id, its open members
+    (`ids`), every archived row it draws (`done`: its ✓ n done fold's, and an archived parent drawn in place), every
+    mail item it draws that opens a message page (`msgs`, in the card's order: Decide, Do, the person's own and the
+    answered, then Read's lines), its repos, its status, whether it carries the director's open mail, and the keys of
+    its Decide and Do items (`keys`)."""
+    w = c.get("wants") or {}
+    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered")]
+    blocks += [(w.get("read") or {}).get(sec) for sec in READ_LINES]
+    msgs = [k for b in blocks for m in b or () if isinstance(m, Mapping) for k, page in [_item_tag(m)] if k and page]
+    asks = [m for b in ("decide", "do") for m in w.get(b) or () if isinstance(m, Mapping)]
+    keys = [k for m in asks if (k := _item_tag(m)[0])]
+    return {
+        "id": str(c["id"]),
+        "ids": [str(x) for x in c.get("ids") or ()],
+        "done": [str(r.get("qid") or "") for r in c.get("rows") or () if r.get("archived") and r.get("qid")],
+        "msgs": msgs,
+        "repos": [str(r) for r in c.get("repos") or ()],
+        "status": str(c.get("status") or ""),
+        "director": bool(w.get("director")),
+        "keys": keys,
+    }
+
+
+def bound_up_next(
+    view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str], *, whole: bool, load: bool
+) -> dict[str, Any]:
+    """Up next cut to what the first paint draws (§4.5 screen 12 *Up next*: *Only what is shown*), after
+    `apply_picks` has counted it whole: `up_next` the first `UP_NEXT_SHOWN` cards — the first thirty a team chip or
+    the switch passes (`team=`, `filter=needs-you`), each at its place, where the request carries one — and `past` a
+    stub for every other Up next card in key order (`up_next_stub`), `more` the stubs the picks pass (the line's *+n
+    more up next*, a find leaving every stub). Sent whole (`past` None) where `whole` (`open=up_next`, or a load with
+    a find) or a load finds `UP_NEXT_WHOLE_AT` cards or fewer; `upnext` keeps the whole order either way."""
+    cards = list(view.get("up_next") or ())
+    view["past"], view["more"] = None, 0
+    if whole or (load and len(cards) <= UP_NEXT_WHOLE_AT):
+        return view
+    bounded = {"filter": picks.get("filter") or "", "team": list(picks.get("team") or ()), "find": ""}
+    if bounded["filter"] or bounded["team"]:
+        passed = [c for c in cards if card_passes(c, bounded, teams)]
+        drawn = {id(c) for c in passed[:UP_NEXT_SHOWN]}
+    else:
+        drawn = {id(c) for c in cards[:UP_NEXT_SHOWN]}
+    past = [c for c in cards if id(c) not in drawn]
+    view["up_next"] = [c for c in cards if id(c) in drawn]
+    view["past"] = [up_next_stub(c) for c in past] or None  # nothing past the thirty: whole
+    view["more"] = sum(1 for c in past if card_passes(c, bounded, teams))
     return view

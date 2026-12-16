@@ -960,7 +960,7 @@ def test_the_page_draws_the_filter_row_and_hides_what_a_pick_hides(tmp_path, mon
     assert html.index('id="qfilters"') < html.index('id="queuelists"')
     part = c.get("/queue?part=1").text
     assert 'id="qfilters"' not in part and ">Queue<" not in part
-    assert '<span id="qcounts" hidden></span>' in part
+    assert '<span id="qcounts" hidden data-sent="/queue"></span>' in part
 
 
 def test_a_passed_over_flag_is_drawn_on_its_card(tmp_path, monkeypatch):

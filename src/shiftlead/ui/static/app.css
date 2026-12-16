@@ -1575,6 +1575,12 @@ details.qdots { display: inline-block; }
 .qwin:first-child { border-left: 0; }
 .qwin[aria-pressed="true"] { background: var(--hover); color: var(--strong); font-weight: 600; }
 .qdline { border-top: 1px solid var(--line2); }
+/* Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): the line at its foot, and a stand-in for a
+   card past the thirty that the rest no longer holds open — one quiet line, a folded card's header high, no control */
+#qupnext button.qmore { display: block; width: 100%; padding: 8px 4px; background: transparent; border: 0; border-top: 1px solid var(--line2);
+  text-align: left; cursor: pointer; font: inherit; color: var(--muted); }
+.qcard.qstand > .qhead { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+
 .qdline:first-child { border-top: 0; }
 .qdhead { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 8px 14px; }
 .qdline.opens > .qdhead { cursor: pointer; }

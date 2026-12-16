@@ -5504,8 +5504,10 @@
     // the list the row is drawn in: the Inbox's as filtered, or the Queue's cards (TD-771), Back to it
     const queue = !!$(".queuepage"), card = !!$("#cardpage");
     // …or a card's page (TD-1762): that one card's items, Back to the page itself (`inbox_entry_page` adds `item=`)
-    const order = $$(card ? "#cardpage .qcard .mailrow[data-page]" : queue ? ".queuepage .qcard:not(.qoff) .mailrow[data-page]" : ".inboxpage .mailrow[data-page]")
-      .filter((r) => !r.hidden).map((r) => r.dataset.msg);
+    // on the Queue its own order, Up next's stubs' items among it (`AO.qEntryOrder`, TD-3246)
+    const order = queue && !card && AO.qEntryOrder ? AO.qEntryOrder()
+      : $$(card ? "#cardpage .qcard .mailrow[data-page]" : queue ? ".queuepage .qcard:not(.qoff) .mailrow[data-page]" : ".inboxpage .mailrow[data-page]")
+        .filter((r) => !r.hidden).map((r) => r.dataset.msg);
     const back = card ? location.pathname : queue ? `/queue${location.search}` : location.search;
     sess.set(ENTRY_ORDER, { back, ids: order });
     location.href = AO.entryUrl(id, back);
@@ -5989,8 +5991,17 @@
   const Q_UNITS = ".mailrow[data-msg], .qrow[data-qid]";
   // a copy read as cards: each card by its id — its group, whether the picks hide it, its units by block in order —
   // the cards' order down the page, and Up next's order (`data-upnext`)
-  AO.qModel = function (root) {
-    const cards = new Map(), order = [];
+  // Up next's stubs on a copy (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): `#qcards`' `data-past`, one per
+  // card past the thirtieth — `{id, ids, done, msgs, repos, status, director, keys}` — or null where Up next is whole
+  AO.qPast = (root) => {
+    const q = root && root.querySelector("#qcards");
+    if (!q || q.dataset.past === undefined) return null;
+    try { const p = JSON.parse(q.dataset.past || "[]"); return Array.isArray(p) ? p.filter((x) => x && x.id) : []; } catch (e) { return []; }
+  };
+  // `stubOff(stub)`: whether the picks hide a stub (TD-3246), which only the Queue's own closure can judge
+  AO.qModel = function (root, stubOff) {
+    const cards = new Map();
+    let order = [];
     (root ? [...root.querySelectorAll(".qgroup .qcard[data-card]")] : []).forEach((c) => {
       const id = c.dataset.card;
       if (cards.has(id)) return;  // a card drawn twice is read once, where it is first
@@ -6012,6 +6023,20 @@
     });
     let upnext = [];
     try { upnext = JSON.parse(((root && root.querySelector("#qcards")) || { dataset: {} }).dataset.upnext || "[]"); } catch (e) { upnext = []; }
+    // a stub is an undrawn card of its copy, in Up next at its place in `data-upnext` (TD-3246): its values its
+    // status and director flag, its archived rows its `done`, its open members and those rows what a re-top matches by
+    const past = AO.qPast(root) || [];
+    past.forEach((s) => {
+      if (cards.has(s.id)) return;
+      const ids = (s.ids || []).length ? [...s.ids] : [s.id];
+      cards.set(s.id, { id: s.id, group: "up_next", off: !!(stubOff && stubOff(s)), units: {}, done: new Set((s.done || []).map((x) => "r:" + x)),
+        headDone: false, ids, holds: new Set([s.id, ...ids, ...(s.done || [])]), newTop: "", stub: s });
+    });
+    if (past.length) {  // Up next is the page's last group: its cards and stubs in `data-upnext`'s order
+      const rank = new Map(upnext.map((id, i) => [id, i])), up = (id) => cards.get(id).group === "up_next";
+      order = [...order.filter((id) => !up(id)), ...upnext.filter((id) => cards.has(id) && up(id)),
+        ...order.filter((id) => up(id) && !rank.has(id))];
+    }
     return { cards, order, upnext };
   };
   // A card is the same card across the copies by its id, or by **a re-top** (§4.5 screen 12 *The page holds still*):
@@ -6070,6 +6095,11 @@
     const out = { asks: 0, done: 0, moved: 0, new: 0, gone: [], doneUnits: [], doneHeads: [], same: new Set(),
       retop: [], joined: [] };
     const askCards = new Set(), m = AO.qMatch(drawn, reading), byNew = new Map();
+    // the Decide and Do keys the drawn copy names, on a card or a stub (*Asks past the thirty*, TD-3246)
+    const keysOf = (c) => (c.stub ? (c.stub.keys || []).map((k) => "m:" + k) : Q_BLOCKS.flatMap((b) => c.units[b] || []));
+    const drawnKeys = new Set();
+    drawn.cards.forEach((d) => keysOf(d).forEach((k) => drawnKeys.add(k)));
+    out.asStub = [];
     m.retop.forEach((rid, did) => { byNew.set(rid, did); out.retop.push([did, rid]); });
     m.joined.forEach((rid, did) => out.joined.push([did, rid]));
     const rid = (id) => m.retop.get(id) || id;  // a drawn card's id in the reading
@@ -6078,8 +6108,12 @@
       const d = drawn.cards.get(byNew.has(id) ? byNew.get(id) : id);
       if (hidden(r) && (!d || hidden(d))) return;
       let n = 0;
-      Q_BLOCKS.forEach((b) => (r.units[b] || []).forEach((k) => {
-        if (k.startsWith("m:") && !own(k) && !(d && (d.units[b] || []).includes(k))) n++;
+      // a stub's keys are new only where nothing drawn names them; a card the drawn copy has as a stub, those the
+      // stub does not name (TD-3246)
+      if (r.stub) keysOf(r).forEach((k) => { if (!own(k) && !drawnKeys.has(k)) n++; });
+      else Q_BLOCKS.forEach((b) => (r.units[b] || []).forEach((k) => {
+        if (!k.startsWith("m:") || own(k)) return;
+        if (d && d.stub ? !keysOf(d).includes(k) : !(d && (d.units[b] || []).includes(k))) n++;
       }));
       if (n) { out.asks += n; askCards.add(id); }
     });
@@ -6091,6 +6125,24 @@
     drawn.cards.forEach((d, did) => {
       const id = rid(did), r = reading.cards.get(id), into = m.joined.has(did) ? reading.cards.get(m.joined.get(did)) : null;
       const left = !r || (r.group === "completed" && d.group !== "completed");
+      // a stub (TD-3246): *done* where its card left, *moved* where the reading draws it, nothing while a stub in both
+      if (d.stub) {
+        if (left) { if (!hidden(d) && !askCards.has(id)) out.done++; return; }
+        if (!r.stub && !(hidden(d) && hidden(r)) && !askCards.has(id)) out.moved++;
+        return;
+      }
+      // a drawn card the reading has as a stub has moved: its values are the stub's — its archived rows *done*, a
+      // Decide or Do item it no longer names *gone* — and nothing else of it waits but for Refresh
+      if (r && r.stub) {
+        const sk = keysOf(r);
+        Object.entries(d.units).forEach(([b, ks]) => ks.forEach((k) => {
+          if (k.startsWith("r:") && r.done.has(k) && !(d.done || new Set()).has(k)) out.doneUnits.push([id, k]);
+          else if (Q_BLOCKS.includes(b) && k.startsWith("m:") && !sk.includes(k) && !own(k)) out.gone.push([id, k]);
+        }));
+        out.asStub.push([did, id]);
+        if (!(hidden(d) && hidden(r)) && !askCards.has(id)) out.moved++;
+        return;
+      }
       // a re-top's new top, drawn as a row: neither *gone* nor patched, it keeps its place until Refresh — in the
       // re-read that re-tops the card and every one after it (`data-newtop`, which only a whole draw takes away)
       const newTop = id !== did ? "r:" + id : d.newTop ? "r:" + d.newTop : "";
@@ -6234,6 +6286,27 @@
       if (up.includes(from)) q.dataset.upnext = JSON.stringify(up.map((x) => (x === from ? to : x)));
     }
   };
+  // a drawn card's status and director flag patched from its stub (§4.5 screen 12 *Up next*: *Only what is shown*,
+  // TD-3246): its `data-status` and status class, and the status word as the header draws it — *Needs you* where it
+  // has no Decide or Do item, *steer* or *stalled*, or Up next's and Waiting's other words
+  AO.qStatusPatch = function (el, status, director) {
+    status = status || "";
+    const was = el.dataset.status || "";
+    if (director) el.dataset.director = ""; else delete el.dataset.director;
+    if (was === status) return;
+    el.dataset.status = status;
+    el.classList.remove("st-" + was.replace(/ /g, "-")); el.classList.add("st-" + status.replace(/ /g, "-"));
+    const head = [...el.children].find((x) => x.classList.contains("qhead"));
+    const right = head && head.querySelector(".qright");
+    if (!right) return;
+    [...right.children].filter((x) => x.classList.contains("qstatus") && !x.classList.contains("s-waits")).forEach((x) => x.remove());
+    const w = document.createElement("span");
+    if (status === "needs you") { if (el.classList.contains("wants")) return; w.className = "qstatus needsyou"; w.textContent = "Needs you"; }
+    else if (status === "steer" || status === "stalled" || (status && !el.classList.contains("g-in_progress") && !right.querySelector(".s-waits"))) {
+      w.className = "qstatus s-" + status.replace(/ /g, "-"); w.textContent = status;
+    } else return;
+    right.appendChild(w);
+  };
   // an age, as the bar says it: *12 s ago*, *3 min ago*, *2 h ago*
   AO.qAge = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
   AO.QGONE_TITLE = "This item was answered or closed elsewhere; Refresh takes it away.";
@@ -6278,6 +6351,13 @@
       const drawn = new Set($$(".qcard[data-up]", q).map((c) => c.dataset.card));
       const own = scope ? before.filter((x) => drawn.has(x)) : null;
       const latest = !scope && still && still.latest();
+      // a move whose place is past the last drawn card of a stubbed Up next reads the rest first (TD-3246), then moves
+      if (!scope && still && still.beyond && still.beyond(before, card.dataset.card, how)) {
+        const id = card.dataset.card;
+        if (!(await still.rest())) return;  // the read failed: the move is dropped, the line says why
+        const again = $(`.qcard[data-up][data-card="${CSS.escape(id)}"]`, box);
+        return again ? moveCard(again, how) : undefined;
+      }
       const m = scope ? AO.rankMoveScoped(before, own, card.dataset.card, how)
         : latest ? AO.qRankFrom(before, latest, card.dataset.card, how) : AO.rankMove(before, card.dataset.card, how);
       if (!m) return;
@@ -6771,21 +6851,26 @@
   // cards shown and those among them that need the person; `k` the cards the chips and the find pass that need
   // the person, whatever the switch is. With no `#qcounts` in the lists (the Queue not served) nothing is
   // recounted, so the hidden parts keep their last numbers; else it returns what it drew from
-  AO.qDrawSummary = (top, lists, picks, filtered, pass) => {
+  // Up next's stubs count as its cards (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): `stubs` the drawn
+  // copy's, `passStub(stub, picks)` whether the picks pass one
+  AO.qDrawSummary = (top, lists, picks, filtered, pass, stubs, passStub) => {
     if (!$("#qcounts", lists)) return null;
+    stubs = stubs || [];
     const bar = [];
     let shown = 0;
     AO.Q_SUMMARY_GROUPS.forEach(([key, word, color]) => {
       const g = $(`.qgroup[data-group="${key}"]`, lists);
-      const on = g ? $$(".qcard:not(.qoff)", g) : [];
-      if (on.length) bar.push({ key, word, color, n: on.length, needs: on.filter((el) => el.dataset.status === "needs you").length });
+      const on = [...(g ? $$(".qcard:not(.qoff)", g) : []).map((el) => el.dataset.status),
+        ...(key === "up_next" ? stubs.filter((s) => passStub(s, picks)).map((s) => s.status) : [])];
+      if (on.length) bar.push({ key, word, color, n: on.length, needs: on.filter((st) => st === "needs you").length });
       shown += on.length;
     });
     shown += $$(".qgroup .qcard.g-kept:not(.qoff)", lists).length;  // a kept card is shown, in no bar group (TD-1468)
     bar.forEach((s) => { s.flex = AO.qBarFlex(s.n, shown); });
-    const all = $$(".qgroup .qcard", lists);
-    const k = all.filter((el) => el.dataset.status === "needs you" && pass(el, { ...picks, filter: "" })).length;
-    const summary = { cards: shown, needs: k, of: all.length }, w = AO.qSummaryWords(bar, summary, filtered);
+    const all = $$(".qgroup .qcard", lists), any = { ...picks, filter: "" };
+    const k = all.filter((el) => el.dataset.status === "needs you" && pass(el, any)).length
+      + stubs.filter((s) => s.status === "needs you" && passStub(s, any)).length;
+    const summary = { cards: shown, needs: k, of: all.length + stubs.length }, w = AO.qSummaryWords(bar, summary, filtered);
     const bel = $(".qsbar", top), leg = $(".qsleg", top);
     if (bel) {
       bel.hidden = !bar.length;
@@ -7309,6 +7394,15 @@
       latest: () => (reading ? AO.qModel(reading).upnext : null),
       moved: (order) => { lastMove = Date.now(); setUpnext(order); },
       refused: (order) => setUpnext(order),
+      // a stubbed Up next (TD-3246): a move past the last drawn card reads the rest first
+      beyond: (order, id, how) => {
+        if (!stubbed()) return false;
+        const m = AO.rankMove(order, id, how); if (!m) return false;
+        const drawn = new Set($$("#qcards > .qcard[data-card]", lists).map((c) => c.dataset.card));
+        const last = Math.max(-1, ...m.order.map((x, i) => (x !== id && drawn.has(x) ? i : -1)));
+        return m.order.indexOf(id) > last;
+      },
+      rest: () => readRest(),
     });
     // a group's heading folds or opens it, remembered in this browser (§4.5a *Queue page: group heading*, TD-828);
     // a find opens the groups that hold what it found, without changing what is remembered
@@ -7353,9 +7447,32 @@
     const cardFind = (el) => { if (!finds.has(el)) finds.set(el, AO.qFindText(AO.qCardRows(el))); return finds.get(el); };
     const card = (el) => ({ kind: "card", status: el.dataset.status || "", director: el.dataset.director !== undefined,
       repos: (el.dataset.repos || "").split(" ").filter(Boolean), find: cardFind(el) });
+    // ---- Up next's first thirty and its stubs (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
+    // a stubbed page draws Up next's first thirty cards and holds a stub for each of the rest (`#qcards`' `data-past`);
+    // every count counts them, and the rest is read once, by `part=1&open=up_next`, on the line or on what needs it
+    const upq = () => $("#qcards", lists);
+    const stubbed = () => AO.qPast(lists) !== null;
+    const pastOf = () => AO.qPast(lists) || [];
+    const setPast = (arr) => { const q = upq(); if (q) q.dataset.past = JSON.stringify(arr); };
+    const upOrder = () => { try { return JSON.parse((upq() || { dataset: {} }).dataset.upnext || "[]"); } catch (e) { return []; } };
+    // a stub passes by its repos and flags: it holds no words, so a find leaves every stub
+    const stubPass = (st, p) => AO.qPass({ kind: "card", status: st.status || "", director: !!st.director, repos: st.repos || [], find: "" },
+      { ...p, find: "" }, teams);
+    const stubOff = (st) => !stubPass(st, picks);
+    // whether a stub names an id: as its card, as one of its open members, or (`msgs`) as one of its mail items
+    const stubNames = (id, msgs) => !!id && pastOf().some((st) => [st.id, ...(st.ids || []), ...(msgs ? st.msgs || [] : [])]
+      .some((x) => x === id || AO.qIdsHave(x, id)));
+    let askedRest = false, restRead = null, restFailed = false, restoreRead = null;
+    function moreLine() {
+      const b = $("#qmore", lists); if (!b) return;
+      const n = pastOf().filter((st) => !stubOff(st)).length;
+      b.textContent = restRead ? "reading…" : restFailed ? "could not read — press again" : `+${n} more up next`;
+      b.classList.toggle("qoff", !stubbed() || !n);
+    }
     // a press's recount (TD-1461): the summary bar, the legend and the switch's number alone, never the picks' pass —
     // the card stays shown until the next apply
-    AO.qRecount = () => { if (filters) AO.qDrawSummary(filters, lists, picks, AO.qFiltered(picks), (el, p) => AO.qPass(card(el), p, teams)); };
+    const summary = (filtered) => AO.qDrawSummary(filters, lists, picks, filtered, (el, p) => AO.qPass(card(el), p, teams), pastOf(), stubPass);
+    AO.qRecount = () => { if (filters) summary(AO.qFiltered(picks)); };
     function applyPicks() {
       const filtered = AO.qFiltered(picks);
       $$(".qgroup .qcard", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass(card(el), picks, teams)));
@@ -7371,13 +7488,18 @@
               .reduce((n, ln) => n + Number(ln.dataset.n || 1), 0));
           });
         } else {
-          const s = $(".qghead .qshare", g); if (s) share(s, $$(".qcard:not(.qoff)", g).length);
+          // Up next's stubs the picks pass count as its cards (TD-3246)
+          const more = g.dataset.group === "up_next" ? pastOf().filter((st) => !stubOff(st)).length : 0;
+          const s = $(".qghead .qshare", g); if (s) share(s, $$(".qcard:not(.qoff)", g).length + more);
         }
       });
       // the summary line counts the cards shown, while the Queue is served (TD-1311): unserved, the hidden parts
       // keep their last numbers
-      if (filters) AO.qDrawSummary(filters, lists, picks, filtered, (el, p) => AO.qPass(card(el), p, teams));
-      const none = $("#qnone", lists); if (none) none.hidden = !(filtered && !$(".qgroup .qcard:not(.qoff)", lists));
+      if (filters) summary(filtered);
+      // no open card fits: no drawn card and no stub the picks pass is left (TD-3246)
+      const none = $("#qnone", lists);
+      if (none) none.hidden = !(filtered && !$(".qgroup .qcard:not(.qoff)", lists) && !pastOf().some((st) => !stubOff(st)));
+      moreLine();
       const miss = $("#qfindmiss", lists); if (miss) miss.hidden = (miss.dataset.for || "") !== picks.find;
       if (filters) $$("a.qf[data-k]", filters).forEach((a) => {
         const k = a.dataset.k, v = a.dataset.v;
@@ -7386,15 +7508,24 @@
         a.setAttribute("href", AO.qQuery(picks, k === "all" ? { team: [] } : { [k]: v }));
       });
     }
+    // a history entry the page writes while it draws Up next whole carries `qrest`, so a Back load that finds it reads
+    // the rest again (TD-3246); one written while it is stubbed carries none
+    // (a Back load whose read of the rest failed keeps its mark, `keepRest`, so a later return tries again)
+    let keepRest = false;
+    const restMark = (st) => { st = { ...(st || {}) }; if (!stubbed()) st.qrest = 1; else if (!keepRest) delete st.qrest; return st; };
     function setPicks(next, push) {
       picks = next;
       const url = AO.qQuery(picks);
-      if (url !== location.pathname + location.search) history[push ? "pushState" : "replaceState"](null, "", url + location.hash);
+      if (url !== location.pathname + location.search) {
+        if (push) history.pushState(restMark(null), "", url + location.hash);
+        else history.replaceState(restMark(history.state), "", url + location.hash);
+      }
+      if (stubbed()) readRest();  // a pick made in the browser reads Up next's rest once (TD-3246)
       apply();
     }
     // an id the find names that no open card holds is asked of the server once, for the archive's line
     function held(ref) {
-      return $$(".qgroup .qcard", lists).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
+      return $$(".qgroup .qcard:not(.qstand)", lists).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
         .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
     }
     // the window of Recently completed's lines the page holds, and the wider one picked, if any (TD-882)
@@ -7416,7 +7547,8 @@
       applyGroups();  // after the window hides its lines, so a find opens only a group it found something in
       // a window wider than the lines sent is read once, by the lists' read (TD-882); `base.html`'s head held
       // the lists back until the remembered window is drawn, never *day* first
-      if (loading()) reread(); else delete document.documentElement.dataset.qpend;
+      // …and kept while the restore's read or Up next's rest is out (TD-3246)
+      if (loading()) reread(); else if (!restRead && !restoreRead) delete document.documentElement.dataset.qpend;
     }
     function openLine(line) {
       const body = $(".qdbody", line), head = $(".qdhead", line); if (!body) return;
@@ -7436,16 +7568,23 @@
     }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
     // in the browser (TD-829), so it is shown at once and the remembered picks stand
-    function hidden(el, keep) {
+    // On a stubbed Up next the drop is a pick: it reads the rest first, then drops the picks and calls `land` (true
+    // returned: the caller lands nothing itself); a failed read still drops them (TD-3246)
+    function hidden(el, keep, land) {
       if (!el.closest(".qoff")) return false;
-      picks = AO.qPicks(""); if (findbox) findbox.value = "";
-      history.replaceState(null, "", `/queue${keep}${location.hash}`);
-      apply();
+      const drop = () => {
+        picks = AO.qPicks(""); if (findbox) findbox.value = "";
+        history.replaceState(restMark(history.state), "", `/queue${keep}${location.hash}`);
+        apply();
+      };
+      if (stubbed() && land) { readRest().then(() => { drop(); land(); }); return true; }
+      drop();
       return false;
     }
     function reveal(el, ring) {
       const g = el.closest(".qgroup"); if (g && g.classList.contains("qgfolded")) toggleGroup(g, true);
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
+      const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
       const card = el.closest(".qcard");
       if (card && card.classList.contains("folded")) qc.toggleFold(card);
       el.scrollIntoView({ block: "center" });
@@ -7459,10 +7598,17 @@
     const lineFor = (root, id) => $$(".qdline[data-ids]", root).find((ln) => AO.qIdsHave(ln.dataset.ids, id)) || null;
     function showLine(ln) {
       const wide = !(ln.dataset.w || "").split(" ").includes(store.get("qwin", "day"));
+      const land = (l) => { const body = $(".qdbody", l); if (body && body.hidden) openLine(l); reveal(l, true); };
+      const key = ln.dataset.key || "";
+      const later = () => {  // a stubbed page's drop: the line again once the rest is read and the picks dropped
+        winOnce = wide ? "month" : "";
+        try { apply(); } finally { winOnce = ""; }
+        const l = key && $(`.qdline[data-key="${CSS.escape(key)}"]`, lists); if (l) land(l);
+      };
       winOnce = wide ? "month" : "";
-      try { if (ln.closest(".qoff")) hidden(ln, ""); else apply(); } finally { winOnce = ""; }
-      const body = $(".qdbody", ln); if (body && body.hidden) openLine(ln);
-      reveal(ln, true);
+      let waits = false;
+      try { if (ln.closest(".qoff")) waits = hidden(ln, "", later); else apply(); } finally { winOnce = ""; }
+      if (!waits) land(ln);
     }
     // the hash's note, outside the lists so no re-read draws it away; gone with the next address
     function hashMiss(note) { const old = $("#qhashmiss", box); if (old) old.remove(); if (note) lists.before(note); }
@@ -7494,12 +7640,19 @@
       hashMiss(null);
       if (!id) return;
       if (id.startsWith("loose:")) {
-        const c = $(`.qgroup .qcard[data-card="${CSS.escape(id)}"]`, lists);
-        if (!c) { history.replaceState(null, "", location.pathname + location.search); return; }
-        hidden(c, ""); reveal(c, true); return;
+        const sel = `.qgroup .qcard[data-card="${CSS.escape(id)}"]`, c = $(sel, lists);
+        if (!c) { history.replaceState(restMark(history.state), "", location.pathname + location.search); return; }
+        if (!hidden(c, "", () => { const x = $(sel, lists); if (x) reveal(x, true); })) reveal(c, true);
+        return;
       }
       const el = onCard(id);
-      if (el) { hidden(el, ""); reveal(el, true); return; }
+      if (el) { if (!hidden(el, "", () => { const x = onCard(id); if (x) reveal(x, true); })) reveal(el, true); return; }
+      // a card, an open member or a mail item a stub names: Up next's rest first, then the address again (TD-3246); a
+      // failed read drops it, the line saying why
+      if (stubbed() && stubNames(id, true)) {
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        return;
+      }
       const ln = lineFor(lists, id);
       if (ln) { showLine(ln); return; }
       findHash(id);
@@ -7510,9 +7663,17 @@
       // picks stands for every other `#TD-n` press
       const hl = e.target.closest("a.holdsref[data-repo-href]");
       if (hl && (hl.getAttribute("href") || "").startsWith("#")) {
-        const at = onCard(AO.hashId(hl.getAttribute("href")));
+        const hid = AO.hashId(hl.getAttribute("href")), at = onCard(hid);
+        // a target a stub names as a card or an open member: the rest first, then the card (TD-3246)
+        if (!at && stubbed() && stubNames(hid, false)) {
+          e.preventDefault();
+          readRest().then((ok) => { const a2 = ok && onCard(hid); if (a2 && !a2.closest(".qoff")) reveal(a2, true); else location.href = hl.dataset.repoHref; });
+          return;
+        }
         if (!at || at.closest(".qoff")) { e.preventDefault(); location.href = hl.dataset.repoHref; return; }
       }
+      // *+n more up next*: Up next's rest (TD-3246)
+      if (e.target.closest("#qmore")) { restFailed = false; readRest(); return; }
       const f = e.target.closest("#qfilters a.qf[data-k]");
       if (f && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
         e.preventDefault();
@@ -7549,21 +7710,29 @@
     });
     window.addEventListener("hashchange", showHash);
     window.addEventListener("popstate", () => {
+      const was = AO.qQuery(picks);
       picks = AO.qPicks(location.search); if (findbox) findbox.value = picks.find;
       if (picks.filter || picks.team.length) remember(); else store.set("qpicks", "");
+      // a Back or Forward that changes the picks is a pick made in the browser and reads Up next's rest; one that moves
+      // only the fragment (an in-page `#id` link's press among them) reads nothing here: `showHash` reads for a target
+      // the stubs name, and for no other (TD-3246)
+      if (stubbed() && AO.qQuery(picks) !== was) readRest();
       apply();
     });
     let typing = null;
     const typed = () => ({ ...picks, find: String(findbox.value || "").split(/\s+/).filter(Boolean).join(" ") });
     if (findbox) {
       findbox.addEventListener("input", () => {
+        if (stubbed()) readRest();  // a find's first keystroke reads Up next's rest (TD-3246)
         clearTimeout(typing);
         typing = setTimeout(() => { typing = null; setPicks(typed(), false); }, 150);
       });
       findbox.form.addEventListener("submit", (e) => {
         e.preventDefault(); clearTimeout(typing);
         setPicks(typed(), false);
-        if (AO.qRefs(picks.find.replace(/\btd-(?=\d)/gi, "TD-")).some((r) => !held(r))) reread();
+        // on a stubbed Up next Enter waits for the rest before it decides; a failed read drops it (TD-3246)
+        const decide = () => { if (AO.qRefs(picks.find.replace(/\btd-(?=\d)/gi, "TD-")).some((r) => !held(r))) reread(); };
+        if (restRead) restRead.then((ok) => { if (ok) decide(); }); else if (!restFailed) decide();
       });
     }
     // ---- the page holds still (§4.5 screen 12 *The page holds still*, TD-1761) ----
@@ -7679,12 +7848,21 @@
       if (!reading) return;
       offIn(reading);
       const folded = new Set($$(".qgroup.qgfolded", lists).map((g) => g.dataset.group));
-      const diff = AO.qDiff(AO.qModel(lists), AO.qModel(reading), folded, own);
+      const rm = AO.qModel(reading, stubOff);
+      const diff = AO.qDiff(AO.qModel(lists, stubOff), rm, folded, own);
       const errs = AO.rowErrs(lists), byId = new Map();
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!byId.has(c.dataset.card)) byId.set(c.dataset.card, c); });
+      const past = AO.qPast(lists);
       // a re-top's keys first, even on a held card: the card is the reading's from here on
       diff.retop.forEach(([from, to]) => {
         const el = $(`.qgroup .qcard[data-card="${CSS.escape(from)}"]`, lists);
+        // a drawn stub's id, open members and place in `data-upnext` are rewritten at once, its place kept (TD-3246)
+        const st = !el && past && past.find((x) => x.id === from), r = rm.cards.get(to);
+        if (st && r) {
+          st.id = to; st.ids = r.stub ? [...(r.stub.ids || [])] : [...r.ids];
+          const q = upq(); if (q) q.dataset.upnext = JSON.stringify(upOrder().map((x) => (x === from ? to : x)));
+          return;
+        }
         if (!el || !byId.has(to)) return;
         applied.delete("card:" + from); AO.qRetop(el, byId.get(to), lists);
         // the hold the person has on it follows its new id
@@ -7693,8 +7871,21 @@
         if (touchOn === from) touchOn = to;
         if (boxOn === from) boxOn = to;
       });
+      // a drawn stub's status and director flag are values, patched from the reading's copy of its card (TD-3246)
+      if (past) {
+        past.forEach((st) => {
+          const r = rm.cards.get(st.id); if (!r) return;
+          if (r.stub) { st.status = r.stub.status || ""; st.director = !!r.stub.director; return; }
+          const n = byId.get(st.id); if (!n) return;
+          st.status = n.dataset.status || ""; st.director = n.dataset.director !== undefined;
+        });
+        setPast(past);
+      }
       $$(".qgroup .qcard[data-card]", lists).forEach((el) => {
         const r = byId.get(el.dataset.card);
+        // a drawn card the reading holds only as a stub: its status and director flag from the stub (TD-3246)
+        const st = !r && rm.cards.get(el.dataset.card);
+        if (st && st.stub) { if (!holds(el)) AO.qStatusPatch(el, st.stub.status, !!st.stub.director); return; }
         if (!r || (r.closest(".qgroup") || { dataset: {} }).dataset.group !== (el.closest(".qgroup") || { dataset: {} }).dataset.group) return;
         // a held card's words and numbers wait (its *gone* does not), with its mark drawn while they do
         if (holds(el)) { if (applied.get("card:" + el.dataset.card) !== r.outerHTML) el.dataset.waits = "1"; return; }
@@ -7804,6 +7995,13 @@
       kept.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
         if (there) { there.replaceWith(k.node); return; }
+        // a kept card the reading holds only as a stub keeps its node at Up next's foot, its stub dropped, so it is
+        // counted once and the rest never draws it again (TD-3246)
+        const past = AO.qPast(lists);
+        if (past && past.some((x) => x.id === k.node.dataset.card) && upq()) {
+          upq().appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));
+          return;
+        }
         const prev = k.prev && $(`.qgroup .qcard[data-card="${CSS.escape(k.prev)}"]`, lists);
         const q = $(`.qgroup[data-group="${CSS.escape(k.group)}"] .qcards`, lists) || $(".qgroup .qcards", lists);
         const top = tops.get(q);
@@ -7822,6 +8020,7 @@
       AO.reopenMenus(lists, menus);
       apply();
       wire();
+      if (!stubbed()) history.replaceState(restMark(history.state), "");
       drawBar(null);  // before the scroll is set: the bar's own height changes with its Refresh
       // back from a card's page (‹ Queue, TD-1763): that card at the screen place it had, where it is in the same
       // group; else the stored place is kept and the nearest card after it takes it
@@ -7899,6 +8098,8 @@
       const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();
       try {
         const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", win);
+        // a page that draws Up next whole, or has asked for its rest, reads it whole (TD-3246)
+        if (askedRest || !stubbed()) q.set("open", "up_next");
         const res = await fetch(`/queue?${q}`);
         const html = res.ok ? await res.text() : null;
         const fresh = html === null ? null : parse(html);
@@ -7907,6 +8108,11 @@
         if (!fresh || !$("#qcounts", fresh)) { notLive(); return; }
         read = true;
         if (sent < lastMove) return;  // it left before the last rank move: a stale order never replaces the moved one
+        // a reading's shape is its own (TD-3246): a stubbed one on a page drawing Up next whole is dropped, and a whole
+        // one on a stubbed page is the rest
+        const shaped = AO.qPast(fresh) !== null;
+        if (shaped && !stubbed()) return;
+        if (!shaped && stubbed()) { if (win !== loaded()) drawWindow(fresh); drawFindMiss(fresh); restIn(fresh, html); return; }
         reading = fresh; readingHtml = html; readAt = Date.now();
         const widened = win !== loaded();
         if (widened) drawWindow(fresh);
@@ -7936,11 +8142,18 @@
         after: cs.slice(cs.indexOf(c) + 1, cs.indexOf(c) + 41).map((x) => x.dataset.card) });
     });
     window.addEventListener("pageshow", (e) => {
+      if (!e.persisted && bootRest) return;  // a Back load with `qrest`: read at boot, below (TD-3246)
       const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
       const o = AO.qSess.get(CARD_FROM);
       AO.qSess.set(CARD_FROM, null);
       if (!(e.persisted || (nav && nav.type === "back_forward"))) return;
       anchorOn = o && o.card ? o : null;
+      // a stored ‹ Queue place a stub names: Up next's rest first, then the place (TD-3246)
+      if (anchorOn && stubbed() && stubNames(anchorOn.card, false)) {
+        const at = anchorOn; anchorOn = null;
+        readRest().then((ok) => { if (ok) { anchorOn = at; whole = true; reread(); } });
+        return;
+      }
       whole = true;
       reread();
     });
@@ -7954,8 +8167,132 @@
       return $$(".qgroup .qcard", root).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
         .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
     }
+    // ---- Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
+    // a stand-in: a stub whose card the rest holds as no open card — one quiet line, its id and *done — refresh*, no
+    // control; a pick judges it by its stub's repos and flags, and a find by its id alone
+    function standIn(st) {
+      const n = document.createElement("div");
+      n.className = "qcard qstand g-up_next";
+      n.dataset.card = st.id; n.dataset.ids = (st.ids || []).join(" "); n.dataset.status = st.status || "";
+      n.dataset.repos = (st.repos || []).join(" ");
+      if (st.director) n.dataset.director = "";
+      const h = document.createElement("div"); h.className = "qhead"; h.dataset.qid = st.id;
+      const i = document.createElement("span"); i.className = "qid mono"; i.textContent = st.id;
+      const w = document.createElement("span"); w.className = "qsub qstandw"; w.textContent = "done — refresh";
+      h.appendChild(i); h.appendChild(w); n.appendChild(h);
+      return n;
+    }
+    // the rest, read: the latest reading, and each of the drawn copy's stubs drawn at its place in the drawn order —
+    // the reading's card for it wherever the reading holds it, else a stand-in; the line goes, and nothing else that
+    // waits is released
+    function restIn(fresh, html) {
+      reading = fresh; readingHtml = html; readAt = Date.now();
+      const q = upq(), stubs = pastOf();
+      if (q) {
+        offIn(reading);
+        const rm = AO.qModel(reading), m = AO.qMatch(AO.qModel(lists, stubOff), rm), nodes = new Map();
+        $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
+        const byStub = new Map(stubs.map((st) => [st.id, st])), order = upOrder(), drawn = new Map();
+        [...q.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
+        let prev = null;
+        order.forEach((id, i) => {
+          if (drawn.has(id)) { prev = drawn.get(id); return; }
+          const st = byStub.get(id); if (!st) return;
+          const rid = m.retop.get(id) || id, r = rm.cards.get(rid), src = r && r.group !== "completed" ? nodes.get(rid) : null;
+          if (src && rid !== id) order[i] = rid;  // under the reading's id, at its place
+          const n = src ? src.cloneNode(true) : standIn(st);
+          if (prev) prev.after(n); else q.prepend(n);
+          prev = n;
+        });
+        q.dataset.upnext = JSON.stringify(order);
+        delete q.dataset.past;
+      }
+      keepRest = false;
+      history.replaceState(restMark(history.state), "");
+      apply();
+      patch();
+    }
+    // the rest's one read, `part=1&open=up_next`: from the first trigger the page wants Up next whole (`askedRest`), and
+    // every later re-read carries `open=up_next`; true once it is drawn, false where the read failed (the line then
+    // reads *could not read — press again*)
+    function readRest() {
+      if (!stubbed()) return Promise.resolve(true);
+      askedRest = true;
+      if (restRead) return restRead;
+      restFailed = false;
+      restRead = (async () => {
+        let ok = false;
+        try {
+          const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", loaded()); q.set("open", "up_next");
+          const res = await fetch(`/queue?${q}`);
+          const html = res.ok ? await res.text() : null;
+          const fresh = html === null ? null : parse(html);
+          if (fresh && $("#qcounts", fresh) && AO.qPast(fresh) === null) { ok = true; restRead = null; if (stubbed()) restIn(fresh, html); }
+        } catch (err) { ok = false; }
+        restRead = null;
+        restFailed = !ok && stubbed();
+        if (!ok && !restoreRead) delete document.documentElement.dataset.qpend;
+        moreLine();
+        return ok;
+      })();
+      moreLine();
+      return restRead;
+    }
+    // the message page's j / k walk this order: the drawn cards' items the picks pass, and on a stubbed Up next each
+    // stub's items the picks pass at its place in `data-upnext` (under a find, none)
+    AO.qEntryOrder = () => {
+      const rows = (c) => $$(".mailrow[data-page]", c).filter((r) => !r.hidden).map((r) => r.dataset.msg);
+      const up = $("#qupnext", lists), out = [];
+      $$(".qgroup .qcard:not(.qoff)", lists).filter((c) => !(up && up.contains(c))).forEach((c) => out.push(...rows(c)));
+      if (!up) return out;
+      const nodes = new Map();
+      $$(".qcard[data-card]", up).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
+      const stubs = new Map(picks.find ? [] : pastOf().map((st) => [st.id, st])), seen = new Set();
+      upOrder().forEach((id) => {
+        const c = nodes.get(id), st = stubs.get(id);
+        if (c) { seen.add(id); if (!c.classList.contains("qoff")) out.push(...rows(c)); } else if (st && !stubOff(st)) out.push(...(st.msgs || []));
+      });
+      nodes.forEach((c, id) => { if (!seen.has(id) && !c.classList.contains("qoff")) out.push(...rows(c)); });
+      return out;
+    };
+    const navType = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).type || "";
+    // a Back or Forward load of an entry that drew Up next whole reads the rest at once, under the head's hide
+    const bootRest = stubbed() && navType === "back_forward" && !!(history.state || {}).qrest;
+    // the head restored remembered picks over a page sent with none: one read bounded by them, drawn whole under the
+    // hide as a load is; dropped where the picks changed or the page asked for the rest first; past the head's lapse,
+    // or failed, it is a pick made in the browser
+    const sentPicks = ($("#qcounts", lists) || { dataset: {} }).dataset.sent, madeWith = AO.qQuery({ ...picks, find: "" });
+    if (!bootRest && stubbed() && sentPicks !== undefined && sentPicks !== madeWith) {
+      restoreRead = (async () => {
+        let fresh = null, html = null;
+        try {
+          const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", loaded());
+          const res = await fetch(`/queue?${q}`);
+          html = res.ok ? await res.text() : null;
+          fresh = html === null ? null : parse(html);
+        } catch (err) { fresh = null; }
+        restoreRead = null;
+        if (askedRest || AO.qQuery({ ...picks, find: "" }) !== madeWith) return;
+        if (!fresh || !$("#qcounts", fresh) || !document.documentElement.dataset.qpend) { readRest(); return; }
+        reading = fresh; readingHtml = html; readAt = Date.now();
+        drawWhole();
+      })();
+    }
+    window.addEventListener("pagehide", () => {  // the entry left keeps its `qrest` and its scroll offset
+      try { history.replaceState({ ...restMark(history.state), qy: window.scrollY }, ""); } catch (err) { /* nothing kept */ }
+    });
     // the page as served is the first reading (TD-1761)
     readingHtml = lists.innerHTML; reading = $("#qcounts", lists) ? parse(readingHtml) : null;
+    if (bootRest) {
+      keepRest = true;
+      document.documentElement.dataset.qpend = "1";
+      const st = history.state || {}, o = AO.qSess.get(CARD_FROM);
+      AO.qSess.set(CARD_FROM, null);
+      readRest().then((ok) => {
+        if (!ok) return;  // shown stubbed where the browser put it; its `qrest` stays for a later return
+        if (o && o.card) { anchorOn = o; drawWhole(); anchorOn = null; } else if (typeof st.qy === "number") window.scrollTo(0, st.qy);
+      });
+    } else history.replaceState(restMark(history.state), "");
     apply();
     wire();
     showHash();

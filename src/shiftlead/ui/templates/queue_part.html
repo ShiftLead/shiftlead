@@ -7,7 +7,7 @@
 
 {# the Queue served: its presence shows the top section's parts after the heading, which the page keeps outside
    these lists; the numbers there are recounted from the cards (TD-771, TD-1293, TD-1311) #}
-<span id="qcounts" hidden></span>
+<span id="qcounts" hidden data-sent="{{ pq(q.picks or {}, find='') }}"></span>
 {% if q.find_miss %}<div class="qnote qfindmiss" id="qfindmiss" data-for="{{ q.picks.find if q.picks else '' }}">{{ q.find_miss.id }} is on no open card{% if q.find_miss.repos %} — in the archive: {% for r in q.find_miss.repos %}{% if not loop.first %} · {% endif %}<a href="{{ r.url }}">{{ q.find_miss.id }} on {{ r.name }}'s Repo page</a>{% endfor %}{% endif %}</div>{% endif %}
 <div class="qnote" id="qnone"{% if not (q.filtered and not q.shown) %} hidden{% endif %}>no open card fits these picks</div>
 
@@ -68,10 +68,13 @@
 <section class="rsec qgroup" id="qupnext" data-group="up_next">
   <div class="row gap rsh"><span class="h2 qghead" role="button" tabindex="0" aria-expanded="true" title="fold or open the group">Up next {{ share(q.shown_in.up_next if q.shown_in else q.n.up_next, q.n.up_next) }}</span> <span class="qsub qgfoldword">folded</span> <span class="qsub">worked from the top: drag a card by its grip, or use its arrows, to change the order</span></div>
   <div class="qwhy meta" id="qwhy" hidden></div>
-  {% if q.up_next %}
-  <div class="qcards{% if not q.one_repo %} multi{% endif %}" id="qcards" data-upnext='{{ q.upnext | tojson }}'>
+  {#- past the thirtieth card a stub each, `data-past`, and one line for the rest (§4.5 screen 12 *Up next*: *Only what
+      is shown*, TD-3246): its press reads them by `part=1&open=up_next`; `data-upnext` is still the whole order #}
+  {% if q.up_next or q.past %}
+  <div class="qcards{% if not q.one_repo %} multi{% endif %}" id="qcards" data-upnext='{{ q.upnext | tojson }}'{% if q.past is not none %} data-past='{{ q.past | tojson }}'{% endif %}>
   {% for c in q.up_next %}{{ qc.card(c) }}{% endfor %}
   </div>
+  {% if q.past %}<button class="rrow meta mono more qmore{% if not q.more %} qoff{% endif %}" type="button" id="qmore" title="read the rest of Up next">+{{ q.more }} more up next</button>{% endif %}
   {% else %}<div class="rlist"><div class="rrow qsub">nothing is waiting to be picked</div></div>{% endif %}
 </section>
 {% endif %}

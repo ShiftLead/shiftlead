@@ -242,6 +242,23 @@ def start_claims(call_sync, repo: Path) -> None:
         call_sync("doing", caller=sid, id=sid, text=f"{ref}: running the suite, then the precheck")  # the facet Doing
 
 
+def long_ledger(n: int, ledger: str = LEDGER) -> str:
+    """`--long-queue N` (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): the fixture ledger with `N` more open
+    build entries, `TD-100` on, so the Queue's Up next runs past its first thirty cards and draws its stubs and the
+    *+n more up next* line."""
+    ids = range(100, 100 + n)
+    title = "A fixture entry of a long Up next, number {}, its title as long as the live ones run"
+    rows = "".join(f"| TD-{i} | {title.format(i)} | {('High', 'Medium', 'Low')[i % 3]} | Open |\n" for i in ids)
+    secs = "".join(
+        f"\n## TD-{i}: {title.format(i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n**Type:** debt\n"
+        "**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Location:** nowhere\n\n"
+        "**Why:** one of many, so Up next is longer than its first thirty cards.\n\n**Done when:** never.\n"
+        for i in ids
+    )
+    head, sep, rest = ledger.partition("| TD-004 | A fixture entry held for the person | Low | Open |\n")
+    return head + sep + rows + rest + secs
+
+
 def refuse_live(home: Path) -> str | None:
     """Why `home` may not be a scratch home, or None. The live home and anything under it are refused."""
     h, live = home.expanduser().resolve(), LIVE_HOME.resolve()
@@ -275,11 +292,13 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
     return env
 
 
-def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = None, claims: bool = False) -> Path:
+def write_fixtures(
+    home: Path, v2: bool = False, scratch_root: Path | None = None, claims: bool = False, long_queue: int = 0
+) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
     `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
-    entries too."""
+    entries too. `long_queue`: that many more open entries (`long_ledger`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -296,6 +315,8 @@ def write_fixtures(home: Path, v2: bool = False, scratch_root: Path | None = Non
     (repo / "docs" / "user_attention.md").write_text(stub, encoding="utf-8")
 
     ledger = claims_ledger(LEDGER) if claims else LEDGER
+    if long_queue:
+        ledger = long_ledger(long_queue, ledger)
     if v2:
         for rel, text in lb.split(ledger, "").items():
             (repo / "docs" / "ledger" / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -556,6 +577,13 @@ def main(argv: list[str] | None = None) -> int:
         help="a team of three holding claims as wide as the live ones: `build-td-NNNN` holders, a `designer` chip, "
         "a merged PR (TD-3265)",
     )
+    ap.add_argument(
+        "--long-queue",
+        type=int,
+        default=0,
+        metavar="N",
+        help="N more open entries in the fixture ledger, so Up next runs past its first thirty cards (TD-3246)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -588,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, on_signal)
     try:
-        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot, claims=args.team_claims)
+        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot, claims=args.team_claims, long_queue=args.long_queue)
         if args.team_claims:
             write_claim_prs(home, repo)
         if args.room_wait:
