@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3253",
+ "holder": null,
  "branch": "design-td-3253",
  "pr": 6081,
  "entered_at": "2026-12-16T22:33:18Z",
@@ -16,7 +16,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "e4cbeb2cf4bcf4bfd1c8d498504311894e8f4aa9",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e4cbeb2cf4bcf4bfd1c8d498504311894e8f4aa9",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -1135,6 +1140,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T22:33:18Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at e4cbeb2c, against the code on main. Ready. No code was run. 3 new findings, none blocking. The seven from the two reads already at this head are not counted again; the builder of TD-3262 should take these three with them. 1. Send to reviewer does not leave its row standing. \u00a74.5 The Inbox's own time lists it among the presses that hold nothing, and names it beside Pause and Resume as one that \"leaves its entry standing\". But inbox_hand marks the look snoozed_for (agent_inbox.py:213), and inbox_sections puts an open entry with snoozed_for in the snoozed section (inbox.py:3382), so the press takes it out of Needs you as a Snooze does. As written, a build past the 2 s wait draws the look back, counted, with Send to reviewer offered again. Hold the named entry on success, and test it with the build held. 2. The hold on an orphaned question's Reply, picked answer and Go with it is set before the press has an outcome. These three are operations (TD-3242: app.js:603, _press_args at app.py:7733 and in the person reply route) and answer 200 {state: running} after 150 ms. TD-3262 step 8 sets a hold on any 2xx, and an open orphan-held ask or steer qualifies, so the row is hidden while the operation runs, where today it is drawn under way, and a write that then fails hides the row and its failure line until a build lands. Say that a running answer holds nothing and that any hold is set at the operation's end only when it ended done, and test a failing orphan answer with the build held. 3. \"Its thread is its own thread read, as now\" is not true of a handed entry. inbox_entry_page builds that thread from person_view's got[\"entries\"], filtered by root, with no thread read (app.py:7536-7540). TD-3262 step 9 removes person_view from the page and does not mention it, so a build can drop a handed entry's thread. Say it is taken from the kept person inbox, and test a handed entry's message page.",
+   "by": "ao-shiftlead-fact-check-td-3253",
+   "to": "merge",
+   "head": "e4cbeb2cf4bcf4bfd1c8d498504311894e8f4aa9",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3253",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.350 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T22:34:06Z",
+    "ended": "2026-12-16T22:36:00Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1706593,
+      "cache_write": 164320,
+      "input": 28,
+      "output": 12298,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1216
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T22:36:00Z"
   }
  ],
  "intent": null,
@@ -1183,6 +1229,10 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e4cbeb2cf4bcf4bfd1c8d498504311894e8f4aa9",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
