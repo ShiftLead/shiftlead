@@ -2,22 +2,29 @@
  "id": "TD-3165",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3165",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3165",
  "pr": 6201,
- "entered_at": "2026-12-16T13:54:38Z",
+ "entered_at": "2026-12-16T13:58:04Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8ca9322438ce8330e5cb89ca4eaa15dfcf04e395",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T13:54:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read #6201 at 8ca9322438ce8330e5cb89ca4eaa15dfcf04e395. One finding, blocking, and it is in the PR body only: 1. The UI check has no `scripts/page_widths.py` line. The PR changes `src/shiftlead/ui/app.py` and what the Switch profile\u2026 dialog shows, and this repo's rule (and design \u00a74.9b, *A UI change is verified by its builder*) wants one UI check line saying what `scripts/page_widths.py` found on the changed pages: at a phone's, the middle's and a desk's width and at each shape's narrowest window. The body's *Widths* line is a hand reading of the dialog at 360, 721 and 1101 px only. It names no run of the script and reports nothing at the phone, middle or desk windows (390, 844/820, 1440). Fix: run the script on a scratch home (`look_home.py`, then `~/.local/share/shiftlead-smoke/bin/python scripts/page_widths.py http://127.0.0.1:<port>`), fix anything it finds that is this change's, and add the line to the UI check (`gh api -X PATCH repos/ShiftLead/shiftlead/pulls/6201`). The script does not open dialogs, so keep the existing dialog reading beside it. No code change is asked for. The rest holds. `switch_choices` reads `tools {host}` for a node's record, offers only that report's other logins of the record's tool, and says `tools.unreported`'s words otherwise. The press carries `host` and the picked login into the create. The design row and history line are in the PR. tests/test_switch_profile.py passes at this head (10 tests). The three screenshots show what their lines claim.",
+   "by": "ao-shiftlead-review-td-3165",
+   "to": "build",
+   "head": "8ca9322438ce8330e5cb89ca4eaa15dfcf04e395",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3165",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.348 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-16T13:56:47Z",
+    "ended": "2026-12-16T13:58:04Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 577051,
+      "cache_write": 79856,
+      "input": 16,
+      "output": 3289,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4678
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-16T13:58:04Z"
   }
  ],
  "intent": null,
