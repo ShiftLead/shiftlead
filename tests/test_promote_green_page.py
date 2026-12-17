@@ -3,8 +3,8 @@ line* (§4.5 screen 12 *Recently completed*, §6 *The newest green commit*): the
 home's precheck passed. Where the promote reading carries `green`, the Inbox row and the Queue's Recently completed
 group each draw *passed precheck: `<sha7>` …* and **Promote `<sha7>`**, whose press calls `promote` with `green` and
 that commit; without one neither draws it. The Queue line is keyed `promote-<repo>`, at the head of the group's panel
-above any kept card, in no count; its patch code (`AO.qPromoteDiff`, `AO.qPromoteDraw`, `AO.qPromoteGone`) runs
-here under node on `test_ui_press_draw`'s small DOM."""
+above any kept card, in no count; its patch code (`AO.qPromoteDiff`, `AO.qPromoteSettle`, `AO.qPromoteDraw`,
+`AO.qPromoteGone`, `AO.qPromoteRestore`) runs here under node on `test_ui_press_draw`'s small DOM."""
 
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ def test_the_queue_draws_the_line_at_the_head_of_recently_completed_keyed_and_un
     bare = client(monkeypatch, tmp_path, _Host(queue(), {})).get("/queue?part=1").text
     html = client(monkeypatch, tmp_path, _Host(queue(), {"s": reading()})).get("/queue?part=1").text
     g = _completed(html)
-    line = '<div class="qpromote row gap wrap" data-qid="promote-s" data-repo="s">'
+    line = f'<div class="qpromote row gap wrap" data-qid="promote-s" data-repo="s" data-sha="{GREEN}">'
     assert line in g and html.count('data-qid="promote-s"') == 1
     assert g.index(line) < g.index('class="rlist qdone"')  # at the panel's head, above the lines
     assert "s · live 4444444 · main 9999999, 3 ahead · checks pending · passed precheck: 7777777 TD-1: a fix" in g
@@ -252,7 +252,7 @@ def test_the_line_is_drawn_above_a_kept_card_whatever_the_picks_and_though_no_li
 
 CASES = r"""
 global.CSS = { escape: (s) => s };
-const line = (repo, sha) => h("div", "qpromote", { "data-qid": "promote-" + repo }, [
+const line = (repo, sha) => h("div", "qpromote", { "data-qid": "promote-" + repo, "data-sha": sha }, [
   h("span", "qptext", { text: repo + " · passed precheck: " + sha }),
   h("span", "qpact", {}, [h("button", "btn sm", { "data-act": "promote", "data-green": "1", "data-sha": sha })])]);
 const panel = (lines) => h("section", "qgroup", { "data-group": "completed" }, [h("div", "qpromotes", {}, lines)]);
@@ -281,6 +281,51 @@ AO.qPromoted = { "promote-a": { sha: "7777777aaaa", at: "t" }, "promote-z": { sh
 const root = panel([line("a", "7777777aaaa")]);
 AO.qPromoteReapply(root);
 out.reapply = { kept: Object.keys(AO.qPromoted), act: root.querySelector(".qpact").hidden };
+// a second green commit after an accepted press (§6's case: merges outpacing the precheck): the keep applies only to
+// the pressed commit's line, so the reading's later commit is the line's value, its button shown
+const pressed = (sha) => { const el = line("a", sha); AO.qPromoteDraw(el, { sha, at: "t" }); return el; };
+let drawn = panel([pressed("a11ce51")]);
+AO.qPromoted = { "promote-a": { sha: "a11ce51", at: "t" } };
+let own = AO.qPromoteSettle(drawn, panel([line("a", "b0b0b0b")]));
+out.second = { kept: Object.keys(AO.qPromoted), own: own("promote-a"),
+  diff: AO.qPromoteDiff(drawn, panel([line("a", "b0b0b0b")]), false, own) };
+AO.qPromoted = { "promote-a": { sha: "a11ce51", at: "t" } };
+const whole = panel([line("a", "b0b0b0b")]);
+AO.qPromoteReapply(whole);
+out.second_whole = { kept: Object.keys(AO.qPromoted), act: whole.querySelector(".qpact").hidden,
+  words: whole.querySelectorAll(".qppress").length };
+// the reading drops the pressed line: its own leaving, never counted or drawn gone, and the keep let go, so a later
+// commit's line is the reading's
+drawn = panel([pressed("a11ce51")]);
+AO.qPromoted = { "promote-a": { sha: "a11ce51", at: "t" } };
+own = AO.qPromoteSettle(drawn, panel([]));
+out.left = { kept: Object.keys(AO.qPromoted), own: own("promote-a"),
+  mark: drawn.querySelector(".qpromote").dataset.qpleft,
+  diff: AO.qPromoteDiff(drawn, panel([]), false, own) };
+own = AO.qPromoteSettle(drawn, panel([line("a", "b0b0b0b")]));
+out.left_back = { kept: Object.keys(AO.qPromoted),
+  diff: AO.qPromoteDiff(drawn, panel([line("a", "b0b0b0b")]), false, own) };
+// the same commit still offered: kept
+drawn = panel([pressed("a11ce51")]);
+AO.qPromoted = { "promote-a": { sha: "a11ce51", at: "t" } };
+AO.qPromoteSettle(drawn, panel([line("a", "a11ce51")]));
+out.still = Object.keys(AO.qPromoted);
+// a refusal drawn in place is drawn again on the line a re-read puts in, while it offers the refused commit
+AO.qPromoted = {};
+const page = panel([line("a", "a11ce51")]);
+const was = document.querySelector;
+document.querySelector = (sel) => page.querySelector(sel);
+AO.qPromoteRefused("promote-a", "not promoted: main moved");
+document.querySelector = was;
+const reread = line("a", "a11ce51");  // the re-read's copy, as `swapIn` puts it in
+AO.qPromoteRestore(reread);
+out.refused_reread = reread.querySelectorAll(".qprefused").map((x) => x.textContent);
+const wholeR = panel([line("a", "a11ce51")]);
+AO.qPromoteReapply(wholeR);
+out.refused_whole = wholeR.querySelectorAll(".qprefused").map((x) => x.textContent);
+const later = line("a", "b0b0b0b");
+AO.qPromoteRestore(later);
+out.refused_later = { words: later.querySelectorAll(".qprefused").length, kept: Object.keys(AO.qPromoteRefusals) };
 console.log(JSON.stringify(out));
 """
 
@@ -318,6 +363,25 @@ def test_its_own_press_hides_the_button_and_draws_what_it_started(got):
     assert got["reapply"] == {"kept": ["promote-a"], "act": True}
 
 
+def test_a_second_green_commit_after_an_accepted_press_is_offered(got):
+    # the reading offers b0b0b0b after a11ce51 was pressed: the keep is let go, nothing counted (a value of the line)
+    assert got["second"] == {"kept": [], "own": False, "diff": {"new": 0, "done": 0, "gone": []}}
+    # and a whole draw shows its button, not *promoting a11ce51*
+    assert got["second_whole"] == {"kept": [], "act": False, "words": 0}
+    assert got["still"] == ["promote-a"]
+
+
+def test_the_press_is_let_go_once_the_reading_drops_its_line_and_its_leaving_is_never_counted(got):
+    assert got["left"] == {"kept": [], "own": True, "mark": "1", "diff": {"new": 0, "done": 0, "gone": []}}
+    assert got["left_back"] == {"kept": [], "diff": {"new": 0, "done": 0, "gone": []}}
+
+
+def test_a_refusal_survives_a_re_read_of_its_commit_and_goes_with_another(got):
+    assert got["refused_reread"] == ["not promoted: main moved"]
+    assert got["refused_whole"] == ["not promoted: main moved"]
+    assert got["refused_later"] == {"words": 0, "kept": []}
+
+
 def test_the_patch_and_the_whole_draw_carry_the_line():
     js = APP_JS.read_text()
     q = js[js.index("function patchCard(el, r, same, errs)") :]
@@ -326,5 +390,7 @@ def test_the_patch_and_the_whole_draw_carry_the_line():
     pp = p[p.index("function patchPromote(") :]
     assert "diff.new += pd.new; diff.done += pd.done;" in pp
     assert 'if (!r || !quiet(el) || el.matches(":hover")) return;  // held' in pp  # held as a card's values are
+    assert "const own = AO.qPromoteSettle(lists, reading);" in pp and "if (!r && own(k)) return;" in pp
+    assert 'applied.delete("promote:" + k)' in pp and "AO.qPromoteRestore(n);" in pp  # a re-read keeps a refusal
     w = js[js.index("    function drawWhole(opts) {") :]
     assert "AO.qPromoteReapply(lists);" in w[: w.index("    function slide(was)")]

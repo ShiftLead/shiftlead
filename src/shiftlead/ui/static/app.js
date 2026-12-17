@@ -6556,9 +6556,28 @@
   // A keyed line (`.qpromote[data-qid="promote-<repo>"]`), no card: its words and its button's commit are values,
   // patched by key and held while the pointer, the focus or an open menu is on it; its arrival is *new* in the bar
   // and its leaving *done*, the line drawn *gone — refresh* until Refresh — never a leaving its own press caused,
-  // which keeps the press's drawing (`AO.qPromoted`, by key) until Refresh draws the reading without it. Nothing is
-  // counted while Recently completed is folded.
+  // which keeps the press's drawing until Refresh draws the reading without it. Nothing is counted while Recently
+  // completed is folded. A press is kept by key and commit (`AO.qPromoted`): only on a line whose `data-sha` is the
+  // pressed commit, and let go once a reading no longer offers that commit — the reading drops the line (its own
+  // leaving: the drawn line keeps the press's drawing, marked `data-qpleft`, and is never counted) or offers another
+  // commit, whose line is patched in as a value. A refusal is kept the same way (`AO.qPromoteRefusals`), by key and
+  // commit, and drawn again on the line a re-read puts in, until a press on it is accepted or it offers another commit.
   AO.qPromoted = {};
+  AO.qPromoteRefusals = {};
+  const promoteIn = (root, k) => (root ? root.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`) : null);
+  const promoteSha = (el) => (el && el.dataset.sha) || "";
+  // before a patch: each kept press against the reading — kept where the reading still offers its commit, else let
+  // go, its drawn line marked as its own leaving where the reading has no line for it; returns the keys whose leaving
+  // its own press caused, for `AO.qPromoteDiff`
+  AO.qPromoteSettle = function (drawn, reading) {
+    Object.keys(AO.qPromoted).forEach((k) => {
+      const r = promoteIn(reading, k), el = promoteIn(drawn, k);
+      if (r && promoteSha(r) === AO.qPromoted[k].sha) return;
+      if (!r && el) el.dataset.qpleft = "1";
+      delete AO.qPromoted[k];
+    });
+    return (k) => { const el = promoteIn(drawn, k); return !!el && el.dataset.qpleft === "1"; };
+  };
   AO.qPromoteDiff = function (drawn, reading, folded, own) {
     own = own || (() => false);
     const keys = (root) => (root ? [...root.querySelectorAll(".qpromote[data-qid]")].map((x) => x.dataset.qid) : []);
@@ -6599,21 +6618,34 @@
     AO.qPromoteGone(el, false);
   };
   AO.qPromotePressed = function (k, sha, at) {
+    delete AO.qPromoteRefusals[k];
     AO.qPromoted[k] = { sha, at };
     AO.qPromoteDraw(promoteLine(k), AO.qPromoted[k]);
   };
-  AO.qPromoteRefused = function (k, words) {
-    const el = promoteLine(k); if (!el) return;
+  const drawRefusal = (el, words) => {
     let w = el.querySelector(".qprefused");
     if (!w) { w = document.createElement("span"); w.className = "qprefused warnish"; el.appendChild(w); }
     w.textContent = words;
   };
-  // after a whole draw: a press still kept draws on its line where the reading still holds it, and is let go where not
+  AO.qPromoteRefused = function (k, words) {
+    const el = promoteLine(k); if (!el) return;
+    AO.qPromoteRefusals[k] = { sha: promoteSha(el), words };
+    drawRefusal(el, words);
+  };
+  // a line a re-read put in: its kept refusal drawn again where it still offers the refused commit, else let go
+  AO.qPromoteRestore = function (el) {
+    const k = el && el.dataset.qid, f = k && AO.qPromoteRefusals[k];
+    if (!f) return;
+    if (promoteSha(el) === f.sha) drawRefusal(el, f.words); else delete AO.qPromoteRefusals[k];
+  };
+  // after a whole draw: a press still kept draws on its line where the reading still offers its commit, and is let
+  // go where not; each line's kept refusal is drawn again
   AO.qPromoteReapply = function (root) {
     Object.keys(AO.qPromoted).forEach((k) => {
-      const el = root && root.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`);
-      if (el) AO.qPromoteDraw(el, AO.qPromoted[k]); else delete AO.qPromoted[k];
+      const el = promoteIn(root, k);
+      if (el && promoteSha(el) === AO.qPromoted[k].sha) AO.qPromoteDraw(el, AO.qPromoted[k]); else delete AO.qPromoted[k];
     });
+    if (root) root.querySelectorAll(".qpromote[data-qid]").forEach((el) => { if (!AO.qPromoted[el.dataset.qid]) AO.qPromoteRestore(el); });
   };
   // a card's header whose top entry was archived while the card keeps it as its top: *done*, its controls hidden,
   // **Its own page** (a link) staying
@@ -8345,20 +8377,24 @@
       });
     }
     // the promote lines (TD-2406): values by key where quiet, *gone — refresh* where the reading dropped one — never
-    // one its own press took off, which stays drawn as pressed — and the arrivals and leavings counted in the bar
+    // one its own press took off, which stays drawn as pressed — and the arrivals and leavings counted in the bar; a
+    // press is kept only while the reading offers its commit (`AO.qPromoteSettle`), so a later green commit is patched
+    // in as the line's value, and a kept refusal is drawn again on the line put in
     function patchPromote(diff, folded) {
-      const mine = (k) => !!AO.qPromoted[k];
-      const pd = AO.qPromoteDiff(lists, reading, folded.has("completed"), mine);
+      const own = AO.qPromoteSettle(lists, reading);
+      const pd = AO.qPromoteDiff(lists, reading, folded.has("completed"), own);
       diff.new += pd.new; diff.done += pd.done;
       const got = new Map();
       $$(".qpromote[data-qid]", reading).forEach((r) => { if (!got.has(r.dataset.qid)) got.set(r.dataset.qid, r); });
       $$(".qpromote[data-qid]", lists).forEach((el) => {
         const k = el.dataset.qid, r = got.get(k);
-        if (mine(k)) { AO.qPromoteDraw(el, AO.qPromoted[k]); return; }
+        if (AO.qPromoted[k]) { AO.qPromoteDraw(el, AO.qPromoted[k]); return; }
+        if (!r && own(k)) return;  // its own leaving: the press's drawing stays until Refresh
         AO.qPromoteGone(el, pd.gone.includes(k));
         if (!r || !quiet(el) || el.matches(":hover")) return;  // held: its words and its commit wait
+        if (el.querySelector(".qppress")) applied.delete("promote:" + k);  // a press's drawing is never the reading's
         const n = swapIn(el, r, "promote:" + k);
-        if (n !== el) AO.qPromoteGone(n, pd.gone.includes(k));
+        if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); }
       });
     }
     function drawBar(diff) {

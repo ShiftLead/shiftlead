@@ -471,6 +471,7 @@ def write_wide_spend(home: Path) -> None:
 
 
 GREEN_ENV = "LOOK_GREEN_PROMOTE"
+LATER_GREEN_S = 45  # an accepted green press: the later green commit offered this long after
 
 
 def green_readings(repo: str) -> dict[str, dict]:
@@ -495,7 +496,8 @@ def green_readings(repo: str) -> dict[str, dict]:
 def _green_fixture(HostAgent) -> None:  # noqa: N803 — the class, patched in the child alone
     """The agent child's promote reading under `--green-promote`: the fixture readings every pass, and the green press
     answered at once — started on the fixture repo, so its reading drops `green` and shows the run in flight; refused on
-    the second in §6's words, so a refusal is drawn in place."""
+    the second in §6's words, so a refusal is drawn in place; 45 s after an accepted press the run ends and a later
+    commit is offered, so a second green commit after a press can be read."""
     repo = os.environ[GREEN_ENV]
     readings = green_readings(repo)
 
@@ -518,6 +520,14 @@ def _green_fixture(HostAgent) -> None:  # noqa: N803 — the class, patched in t
         at = datetime.now(UTC).isoformat()
         r["inflight"] = {"sha": sha, "at": at, "by": "person", "log": "/dev/null", "green": True}
         r["green"] = None
+
+        def later() -> None:  # the run ends and a later commit passes (§6's case: merges outpacing the precheck)
+            r["inflight"], r["live"] = None, sha
+            r["green"] = {"sha": "b0b0b0b" + "0" * 33, "subject": "TD-10: a later fix", "at": at, "behind": 1}
+
+        import asyncio
+
+        asyncio.get_running_loop().call_later(LATER_GREEN_S, later)
         return {"repo": name, "sha": sha, "kind": "promote", "from": r["live"], "started": at, "log": "/dev/null",
                 "checks": "green", "checks_why": None, "green": True, "behind": 2}  # fmt: skip
 
@@ -699,7 +709,8 @@ def main(argv: list[str] | None = None) -> int:
         "--green-promote",
         action="store_true",
         help="promote readings carrying `green` for the fixture repo and a second, so the Inbox row and the Queue's "
-        "promote line draw Promote <sha7>; its press is answered at once, the second's refused (TD-2406)",
+        "promote line draw Promote <sha7>; its press is answered at once, the second's refused; 45 s after an accepted "
+        "press its run ends and a later commit b0b0b0b is offered (TD-2406)",
     )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)

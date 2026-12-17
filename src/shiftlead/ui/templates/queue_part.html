@@ -27,7 +27,7 @@
   </div>
   {#- the promote lines (§4.5a *promote line*, TD-2406): one per repo whose promote reading carries `green`, at the
       head of the panel above any kept card, whatever the picks and the find, in no count; keyed `promote-<repo>` #}
-  {% if q.promote %}<div class="qpromotes">{% for p in q.promote %}<div class="qpromote row gap wrap" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}"><span class="qptext">{{ p.text }}</span><span class="grow"></span><span class="qpact">{{ promote_green(p.repo, p.green) }}</span></div>{% endfor %}</div>{% endif %}
+  {% if q.promote %}<div class="qpromotes">{% for p in q.promote %}<div class="qpromote row gap wrap" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-sha="{{ p.green.sha }}"><span class="qptext">{{ p.text }}</span><span class="grow"></span><span class="qpact">{{ promote_green(p.repo, p.green) }}</span></div>{% endfor %}</div>{% endif %}
   {#- a kept card (TD-1468): a completed card an open item that needs the person is attached to, drawn as a card at
       the head of the group whatever the window, outside its count, until the item closes #}
   {% if q.kept %}<div class="qcards qkepts">{% for c in q.kept %}{{ qc.card(c) }}{% endfor %}</div>{% endif %}
