@@ -2,18 +2,19 @@
  "id": "TD-3254",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3254",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3254",
  "pr": 6260,
- "entered_at": "2026-12-17T01:41:33Z",
+ "entered_at": "2026-12-17T01:44:39Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T01:41:33Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6260 at 9f54317b against the design, the three builds and the code. Ready. The cut, the placement over the due and coming lines, the unsent fold, the open=waiting re-reads and the timing from the click all fit repo_page, horizon_of and app.js as they stand. A line whose For you row is itself not sent stays under Waiting on you (fy_ids holds only sent rows), so it is not lost. Four findings, none blocking. 1. An answered line is left out of the Open rule, and its id can be drawn twice. The board's decided lines already carry id=\"board:<key>\" (repo_part.html order_row, id=\"{{ e.id }}\"). A decided line answered less than BOARD_WAIT_DAYS ago is in none of due, coming or the fold (board_horizon `waiting`), so Open lands on its order row in the stage column, or, for a line only replied to, on the heading; the design names only done and Hide-until lines as drawn nowhere. Once stale it can be a due row as well as an order row, so TD-3362 Fix 5 would draw the same id twice and getElementById would take the order row. The builder of TD-3362 should keep one element per id (a stale decided line is the test case). From the code; the live page holds no decided line today. 2. \"A board line's Open - the Queue's, the Inbox's and the Repo page's own\" (4.5-ui.md, The Repo page's own time item 2; the 4.5a row) is not so for the last two: both Open links sit under card_whole, which is true only in card mode, and the live Repo page's 75 Waiting rows draw none. Only the Queue and a card's page have it. The synopsis repeats the claim. Nothing in TD-3362 builds the other two, and its Fix names the right two links. 3. The synopsis contradicts itself: \"a third of it is named by none of its timings\", then \"most of the slow server time sits in no named timing\". The figures are 300 to 450 ms of 860 to 1050, so the second is wrong; the design says the largest part. 4. Still open from the last read: the PR body's item 2 says placement \"still runs over the whole horizon\". Drop it before the body becomes the squash message.",
+   "by": "ao-shiftlead-second-read-td-3254",
+   "to": "fact-check",
+   "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3254",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T01:42:48Z",
+    "ended": "2026-12-17T01:44:39Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 636240,
+      "cache_write": 143183,
+      "input": 14,
+      "output": 7132,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3795
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T01:44:39Z"
   }
  ],
  "intent": null,
