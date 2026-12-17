@@ -2,18 +2,19 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3343",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T09:59:46Z",
+ "entered_at": "2026-12-17T10:03:10Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "96d998fc0ef1e657c8e270dc5417bedc81974832",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "96d998fc0ef1e657c8e270dc5417bedc81974832",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -356,6 +362,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T09:59:46Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 96d998fc0ef1e657c8e270dc5417bedc81974832. The two earlier blocking findings (a cited id pairing, the press-to-tick window) are dealt with, and the two motivating pairs join. 3 findings, 1 blocking. 1. BLOCKING. A question you can answer now is folded under a line that is grey and may draw no answers. \u00a74.5 screen 12 *One question, one item* and TD-3370 Fix 2 fold an ask under any \"open undecided\" decide line, and say the line's answers are the pair's one answer set. But an open undecided line can carry a mark (\u00a74.4 *A question whose entry only waits is asked early*; `line_then_yours` and `line_early`, src/shiftlead/ui/queue.py). A line covering an entry with an open part reads *waiting, then yours*: grey, bar Open alone, no answers, no Answer\u2026, no Start session. A plain ask about the same entry carries no mark (`mail_then_yours` and `mail_early` read only an `ask --lift`), so today it is a counted Decide item with its own buttons. Folded, its answers become text and the line draws none, so the card offers no way to answer it until the part closes, and its asker stays waiting. Under an *asked early* line the answers are drawn, but the item is grey. In both cases the counts contradict each other: *Counts follow the items* and TD-3370 say every undecided pair counts 1 on the headings, pill and tab, and that folding takes no unanswered ask out of a number, while \u00a74.4 (TD-2231) says an item with either mark is in no number wherever it is drawn, and the grey section now reads *n not counted above*. The with-you give-way has the same gap: `lift_case_d_item` reads no mark, so beside a *waiting, then yours* line the with-you item, with its answers and Open session, gives way to a line whose bar is Open alone. What must change: say what a marked line does. The simple rule is that a line carrying either mark folds no unmarked ask, and that a with-you item does not give way to a *waiting, then yours* line; also say what an `ask --lift` that carries the mark itself does and counts. Carry it into \u00a74.5, \u00a74.4, the \u00a74.5a row and TD-3370, with Done-when tests for a plain ask beside a *waiting, then yours* line and beside an *asked early* one. 2. Not blocking, still open from the first read at this head. A snoozed case (d) line takes the with-you item off the card with nothing drawn in its place: `lift_case_d_item` (src/sessionorc/queue.py) does not read `Hide until:`, and no card draws a snoozed line, while TD-2026's give-way reads drawn lines (`asked`, from `placed`, in `attach`). The snooze rule covers only the ask fold, and the synopsis says \"Snoozing one half parts the pair: the other half stands as its own item, so nothing open is hidden\". Give way only where the line is drawn, in \u00a74.5 and TD-3370, with a test. 3. Not blocking. TD-3370 Fix 5 has `ao card` list the folded ask under its line, and Fix 2 puts the ask's row on the board line's item as `folded`. \u00a74.7 *`ao card`* is not changed in this pull request, and it says that under a pane no mail's words are carried. `_cut_item` (src/shiftlead/ui/queue.py) cuts only an item whose own row is mail and passes a board line whole, so as specified the ask's words would reach any session's `ao card` and the card in every Start session prompt. \u00a74.7 should say a folded ask prints under its line, by id, kind, sender and time alone on the road with no mail's words, and TD-3370 should test it.",
+   "by": "ao-shiftlead-second-read-td-3343",
+   "to": "design",
+   "head": "96d998fc0ef1e657c8e270dc5417bedc81974832",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T10:01:11Z",
+    "ended": "2026-12-17T10:03:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 846885,
+      "cache_write": 146539,
+      "input": 18,
+      "output": 8462,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5658
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T10:03:10Z"
   }
  ],
  "intent": null,
