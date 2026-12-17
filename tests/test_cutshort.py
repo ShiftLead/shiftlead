@@ -251,13 +251,18 @@ def test_a_command_that_does_not_finish_is_stopped_and_its_repo_skipped(repo, tm
     assert branch in heads(repo)
 
 
-def test_a_command_that_cannot_start_skips_its_repo(repo, tmp_path, monkeypatch):
+def test_a_command_that_cannot_start_skips_its_repo(repo, tmp_path, monkeypatch, caplog):
     branch = f"board/repo/{stamp(datetime.now(UTC) - LATER)}-abcdef0"
     pushed(repo, branch)
+    caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
     with monkeypatch.context() as m:
         first_on_path(m, tmp_path / "broken-bin", "gh", "#!/no/such/interpreter\n")
         (got,) = cutshort.sweep([repo])
-    assert got["action"] == "skipped" and got["why"].startswith("gh pr list ")  # named, not the pass's own fault
+    assert got["action"] == "skipped"
+    # named with the system's own words, and no slow forge's
+    assert got["why"].startswith("gh pr list could not start: ") and "No such file or directory" in got["why"]
+    assert "did not finish" not in got["why"]
+    assert f"repo skipped until the next pass ({got['why']})" in caplog.text
     assert branch in heads(repo)
 
 
