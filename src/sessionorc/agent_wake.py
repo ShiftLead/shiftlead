@@ -300,8 +300,8 @@ class WakeMixin:
         """The home's `ring` act, on the node that holds the pane (§4.4a, TD-1079): `{id, retry, since, line}`
         (a `token` from an older home is ignored). `busy` when the state moved since the home's copy (`since`),
         its reading failed here, a send is typing, a dialog is up or the composer holds words; on a retry those words
-        are an earlier try's line, which is `failed` (*prompt-stuck*). The line is the home's, typed verbatim — only ever the
-        unread line. The node records nothing of the ring but `doorbell_failed`: the home judges it from its
+        are an earlier try's line, which is `failed` (*prompt-stuck*). The line is the home's, typed verbatim — only
+        ever the unread line. The node records nothing of the ring but `doorbell_failed`: the home judges it from its
         own record (§4.10, TD-2592)."""
         line = str(p.get("line") or "")
         if line != mail.unread_line(int("".join(c for c in line if c.isdigit()) or 0)):
