@@ -2,19 +2,20 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3348",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T13:44:53Z",
+ "entered_at": "2026-12-17T13:46:40Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 3,
   "first-read:ship": 4,
-  "second-read:changes-wanted": 3
+  "second-read:changes-wanted": 3,
+  "second-read:ship": 1
  },
- "moves": 17,
- "offers": 1,
+ "moves": 18,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "73ef3193814f9bcb6ee2cfeb71682b5be0bc4ba5",
+   "head": "e5274929940686e179c5f30f38f74788c8700dbf",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -917,6 +918,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T13:44:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6261 at e527492 against TD-3348's Done when, \u00a74.5 rule 4, TD-3364 and app.js at that head. Ready: the three findings of my last read are answered. 1. The branch sits on TD-3398, whose sentences stand as built; TD-3364 extends its one `CLOCKED`/`clockless` list, with `AO.sameDrawn` kept and `AO.compared` as its one-sided form, and TD-3402 is superseded with its selection test in TD-3364's Done when. It merges cleanly with main. 2. `data-shown` is dropped by `clockless`, with a card's-page test after a tick. 3. A back-forward return to a card only a stub names makes its `visibilitychange` read a patch before the rest is read, and the test counts whole draws in both orders. I also checked that `classList.remove(\"qoff\")` evens out the class list's spaces on a node that never had the class, in headless Chromium, as Fix 2 relies on, and that `data-doing-at` and `data-taken-at` are on no template the three compares read. One finding, not blocking (the first read's, confirmed): three sentences of screen 12 in 4.5-ui.md state what TD-3364 has yet to build with no *designed, not built* mark: \"each patch reads the reading's card and reapplies the keep over the drawn one\", \"whether that read was out or still waited for another to end\", and \"one read for every move inside that wait\". Rule 4, which each names, carries the mark. TD-3364's builder can leave them, since its merge makes them true.",
+   "by": "ao-shiftlead-second-read-td-3348",
+   "to": "fact-check",
+   "head": "e5274929940686e179c5f30f38f74788c8700dbf",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:45:06Z",
+    "ended": "2026-12-17T13:46:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 313234,
+      "cache_write": 81292,
+      "input": 10,
+      "output": 2534,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8309
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 62,
+      "output": 43766,
+      "cache_read": 3534336,
+      "cache_write": 486353,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.7996
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:46:40Z"
   }
  ],
  "intent": null,
