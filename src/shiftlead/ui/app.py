@@ -309,7 +309,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _answered_of,  # noqa: F401
     _blocked_words,  # noqa: F401
     _board_age,  # noqa: F401
-    _board_choices,
+    _board_choices,  # noqa: F401
     _board_holder,  # noqa: F401
     _board_named,  # noqa: F401
     _board_order,  # noqa: F401
@@ -395,7 +395,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     idle_open_mark,  # noqa: F401
     in_place,  # noqa: F401
     inbox_sections,  # noqa: F401
-    kept_copy,
+    kept_copy,  # noqa: F401
     killed_held,  # noqa: F401
     killed_rows,
     killed_title,  # noqa: F401
