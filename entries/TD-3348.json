@@ -16,7 +16,7 @@
  },
  "moves": 18,
  "offers": 1,
- "waits": "parts",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -1020,7 +1020,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-17T15:51:38Z",
  "spent_before": {
   "ao-shiftlead-design-td-3348": {
    "claude-opus-5-5": {
