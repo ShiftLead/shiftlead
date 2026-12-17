@@ -2,17 +2,18 @@
  "id": "TD-3254",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3254",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3254",
  "pr": 6260,
- "entered_at": "2026-12-17T01:39:36Z",
+ "entered_at": "2026-12-17T01:41:33Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "492381566375599e0cbc617b1f27dc52a5b45245",
+   "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T01:39:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6260 at 9f54317b. Both points from the read at 49238156 are fixed. Placement runs over the due and coming lines, as repo_page and fy_asks place them, and TD-3362's Done when pins a fold line out of its For you row. The Open fragment and the row id are e.key as it stands, with a concrete board:3f9a1c07 in the Done when. The design, the \u00a74.5a row, TD-3362, the synopsis and the history agree. One finding, not blocking: the PR body's item 2 (TD-3362) still says 'placement into For you still runs over the whole horizon', which is the wording this head removed. Drop it before the body is used as the squash message; no change to the branch is needed.",
+   "by": "ao-shiftlead-first-read-td-3254",
+   "to": "second-read",
+   "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3254",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T01:40:20Z",
+    "ended": "2026-12-17T01:41:33Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 659637,
+      "cache_write": 103736,
+      "input": 16,
+      "output": 2864,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5755
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 60,
+      "output": 22613,
+      "cache_read": 2902632,
+      "cache_write": 240595,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7692
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T01:41:33Z"
   }
  ],
  "intent": null,
