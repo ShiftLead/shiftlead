@@ -50,10 +50,17 @@ a build begun after it; the rows a press took away are **held** (`hold`, `held`)
 keeps a reading, and a hold that ends over a row still standing moves the revision it is in. A lost subscription, or a
 build the host agent did not answer (`agent_gone`), marks the kept reading **down** until a build keeps one.
 
+**Its end** (§4.4 *What a build costs, and what is not kept*; TD-3411) — the two comparisons, their compare with the
+last and the pickle — runs on one worker thread (`_end`) and in pieces, since one C call holds the interpreter whatever
+thread makes it: `same` walks in Python `LEVELS` down, and `pickled` gives the interpreter up at each frame. The
+reading is then put in place in one step on the loop (`_put`), with no await in it.
+
 **Its time** is kept as a page's steps are (`timing.RECENT["rows"]`, the last `timing.KEPT` builds), answered by
-each page as `X-Rows-Build`, and appended to the home's rows file (`keep`, `timing.keep_build`) as a `rows` line,
-which the smoke's note tells against §4.5's 200 ms — a file of its own, never TD-3191's press file, whose presses a
-build a minute would push out of the week."""
+each page as `X-Rows-Build` and, less its wait for the host agent's answers, `X-Rows-Work`, and appended to the home's
+rows file (`keep`, `timing.keep_build`) as a `rows` line: `build_ms`, `read_ms`, `work_ms`, the end's `keep_ms` and
+`moved`, how many repos' readings had another `n` than at the last build kept. The smoke's note tells the work after one
+repo moved against §4.5's 200 ms — a file of its own, never TD-3191's press file, whose presses a build a minute would
+push out of the week."""
 
 from __future__ import annotations
 
@@ -62,12 +69,13 @@ import contextlib
 import contextvars
 import json
 import logging
+import operator
 import pickle
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 from sessionorc import readcount
 from sessionorc.client import AgentUnavailable, LocalClient
@@ -81,6 +89,7 @@ TICK = 60.0  # the minute's build, for what falls due
 RETRY = 5.0  # a failed build, or a lost subscription, is tried again after this
 WAIT = 2.0  # the most a request waits for a first build, or for rows at or past the counts it names
 SEND_WAIT = 2.0  # one page's socket that takes longer than this to take a push is skipped, not waited on
+LEVELS = 5  # how deep `same` walks in Python; what lies below is compared by one `==` each (TD-3411)
 COOKIE = "rows_at"  # the counts a press was answered with, handed to the page for its re-reads (TD-3217)
 COOKIE_AGE = 10  # seconds the page sends them: past the wait's bound, short of a later press's
 # the record's own fields `view()` and `state_rows` read beyond `SHAPE_KEYS` and `LIGHT_KEYS` (§4.5 *The Inbox's own
@@ -191,6 +200,70 @@ def unclocked(x: Any) -> Any:
     return x
 
 
+def _kind(x: Any) -> type | None:
+    """The container `x` is walked as: a dict, list or tuple, a subclass that compares as one among them; else None."""
+    for k in (dict, list, tuple):
+        if isinstance(x, k):
+            return k if type(x).__eq__ is k.__eq__ else None
+    return None
+
+
+def same(a: Any, b: Any, levels: int = LEVELS) -> bool:
+    """`a == b`, in pieces (TD-3411): dicts, lists and tuples are walked in Python `levels` down, so another thread may
+    run between two of them, stopping at the first difference; `==` compares what lies below."""
+    if a is b:
+        return True
+    kind, other = _kind(a), _kind(b)
+    if levels <= 0 or (kind is None and other is None):
+        return bool(operator.eq(a, b))
+    if kind is not other:  # one is no container, or they are two kinds of one: only a comparison of its own says equal
+        odd = b if other is None else a if kind is None else None
+        return isinstance(odd, dict | list | tuple) and bool(operator.eq(a, b))
+    if len(a) != len(b):
+        return False
+    if kind is dict:
+        return all(k in b and same(v, b[k], levels - 1) for k, v in a.items())
+    return all(same(x, y, levels - 1) for x, y in zip(a, b, strict=True))
+
+
+class _Frames:
+    """What `pickled` writes to: each frame kept, and the interpreter given up after it."""
+
+    def __init__(self) -> None:
+        self.kept: list[bytes] = []
+
+    def write(self, frame: Any) -> int:
+        self.kept.append(bytes(frame))
+        time.sleep(0)
+        return len(frame)
+
+
+def pickled(x: Any) -> bytes:
+    """`pickle.dumps(x)`, written a frame of about 64 KB at a time with the interpreter given up at each (TD-3411): in
+    one call it would hold every thread until the last byte. A value shared within `x` reads back shared."""
+    out = _Frames()
+    pickle.Pickler(out).dump(x)
+    return b"".join(out.kept)
+
+
+def repos_moved(n: Mapping[str, Any] | None, was: Mapping[str, Any] | None) -> int | None:
+    """How many repos' readings had another `n` than at the last build kept (`was`): every one at the first, and always
+    a reading with no `n`. None for a build that names no readings."""
+    if n is None:
+        return None
+    return sum(1 for root, v in n.items() if v is None or was is None or was.get(root) != v)
+
+
+class Ended(NamedTuple):
+    """A build's end as its thread made it (`RowsKeeper._end`), for the step that puts the reading in place."""
+
+    parts: tuple[Any, Any]
+    moved: bool  # what moves `rev` differs from the last kept
+    inbox_moved: bool
+    blob: bytes
+    ms: float
+
+
 def agent_gone(e: BaseException) -> bool:
     """Whether a build failed because the host agent did not answer (§4.5 *The host agent down*): `agent_call`'s 503
     (its form of `AgentUnavailable`, which every RPC of a build makes through `Readings.call`), or an
@@ -243,10 +316,11 @@ def later(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> dict[str,
 
 
 class RowsKeeper:
-    """The kept `rows` reading (module docstring). `build()` derives it — a dict of rows, with its `counts` and
-    `whole` beside them, which the keeper takes off — on the host agent's readings; `streams()` gives every page's
-    open stream (the counts keeper's), which a moved `rev` is pushed to; `moved()` is told after each move (the counts
-    recount from the kept rows); `keep(record)` is given each build's time, a `rows` line for the rows file."""
+    """The kept `rows` reading (module docstring). `build()` derives it — a dict of rows, with its `counts`, `whole`,
+    `read_ms` and `repos_n` (each repo reading's `n`) beside them, which the keeper takes off — on the host agent's
+    readings; `streams()` gives every page's open stream (the counts keeper's), which a moved `rev` is pushed to;
+    `moved()` is told after each move (the counts recount from the kept rows); `keep(record)` is given each build's
+    time, a `rows` line for the rows file."""
 
     def __init__(
         self,
@@ -282,6 +356,8 @@ class RowsKeeper:
         self.down: str | None = None  # when the host agent was last found not answering, None while it answers
         self.builds = 0  # builds that kept a reading
         self.took_ms: float | None = None  # the last build's time
+        self.work_ms: float | None = None  # …less its wait for the host agent's answers (TD-3411)
+        self._kept_n: Mapping[str, Any] | None = None  # each repo reading's `n` at the last build kept
         self._queue_moved = False  # a `queue` event since the last build: the next whole one moves `rev`
         self._unsaid = False  # a build that was not whole changed the rows: the next whole one moves `rev`
         self._due: float | None = None  # when the next build is due (monotonic), None for none asked
@@ -410,6 +486,12 @@ class RowsKeeper:
         task = asyncio.get_running_loop().create_task(self._build(), context=contextvars.Context())
         try:
             got = await asyncio.shield(task)
+            took = (time.perf_counter() - t0) * 1000
+            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n")}
+            whole = bool(got.pop("whole", True))
+            # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
+            end = await asyncio.to_thread(self._end, got, self._kept_parts)
+            line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved)
         except asyncio.CancelledError:
             task.cancel()
             raise
@@ -427,26 +509,60 @@ class RowsKeeper:
                     await asyncio.to_thread(self._keep, line)
             self._ended(failed=True)
             return False
-        took = (time.perf_counter() - t0) * 1000
-        counts, whole = got.pop("counts", None), bool(got.pop("whole", True))
-        self.took_ms, self.builds = took, self.builds + 1
-        timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": round(took, 1)})
+        if (moved or inbox_moved or ended) and self._moved is not None:
+            self._moved()  # a hold that ended over nothing standing too: the counts recount without it
+        if moved or inbox_moved:
+            await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev})
         if self._keep is not None:  # the rows file, told against 200 ms by the smoke's note (§4.5, TD-3217)
             with contextlib.suppress(Exception):
-                await asyncio.to_thread(self._keep, {"at": _now(), "control": "rows", "build_ms": round(took, 1)})
+                await asyncio.to_thread(self._keep, line)
+        return True
+
+    def _end(self, got: dict[str, Any], was: tuple[Any, Any] | None) -> Ended:
+        """A build's end, on a worker thread (module docstring): nothing here is the keeper's until `_put`."""
+        t0 = time.perf_counter()
         rest, inbox = self._parts(got)
-        was = self._kept_parts
-        moved = was is None or rest != was[0] or queue_moved or self._unsaid
-        inbox_moved = was is None or inbox != was[1]
+        moved = was is None or not same(rest, was[0])
+        inbox_moved = was is None or not same(inbox, was[1])
+        blob = pickled(got)
+        return Ended((rest, inbox), moved, inbox_moved, blob, (time.perf_counter() - t0) * 1000)
+
+    def _put(
+        self,
+        got: dict[str, Any],
+        end: Ended,
+        facts: Mapping[str, Any],
+        whole: bool,
+        took: float,
+        press: int,
+        queue_moved: bool,
+    ) -> tuple[dict[str, Any], bool, bool, list[Hold]]:
+        """The reading put in place in one step on the loop: the rows, their pickle, counts and comparisons, the
+        revisions and the holds it ends. `press` is the serial taken as the build began; the holds are read as they
+        stand now, so a press made since keeps its own. Answers the build's `rows` line, whether `rev` and `inbox_rev`
+        moved, and the holds ended."""
+        moved, inbox_moved = end.moved or queue_moved or self._unsaid, end.inbox_moved
         # the holds a build begun after their press ends; one whose rows still stand moves the revisions, since the
         # read's drop is outside the comparison that moves them (§4.5 *A hold that ends with its row still in it*)
         ended = [keys for serial, keys in self._holds if serial <= press]
-        self._holds = [(serial, keys) for serial, keys in self._holds if serial > press]
         for keys in ended:
             in_inbox, in_card = self._present(got, keys)
             inbox_moved, moved = inbox_moved or in_inbox, moved or in_card
-        self._kept, self._blob, self.counts = got, pickle.dumps(got), counts
-        self._kept_parts, self._kept_press = (rest, inbox), press
+        # nothing above wrote: a surprise there leaves the rows last built, and what they were made from, as they were
+        self._holds = [(serial, keys) for serial, keys in self._holds if serial > press]
+        line: dict[str, Any] = {"at": _now(), "control": "rows", "build_ms": round(took, 1)}
+        self.took_ms, self.work_ms = took, None
+        if (read_ms := facts["read_ms"]) is not None:
+            self.work_ms = took - read_ms
+            line["read_ms"] = round(read_ms, 1)
+            line["work_ms"] = round(line["build_ms"] - line["read_ms"], 1)
+        line["keep_ms"] = round(end.ms, 1)
+        if (n_moved := repos_moved(facts["repos_n"], self._kept_n)) is not None:
+            line["moved"] = n_moved
+        self._kept_n, self.builds = facts["repos_n"], self.builds + 1
+        timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": line["build_ms"]})
+        self._kept, self._blob, self.counts = got, end.blob, facts["counts"]
+        self._kept_parts, self._kept_press = end.parts, press
         # a build that keeps a reading: the host agent answers; a page that drew the agent-down note re-reads, and the
         # counts recount out of the down shape, though the parts compared equal (review of #6262)
         inbox_moved = inbox_moved or self.down is not None
@@ -454,7 +570,6 @@ class RowsKeeper:
         if self.error is not None:
             log.info("rows: a build kept a reading again, after %s", self.error)
             self.error = None
-        self._ended(failed=False)
         if moved and not whole:  # the repo readings past the cards under them: the next whole build says it
             self._unsaid, self._queue_moved = True, self._queue_moved or queue_moved
             moved = False
@@ -463,13 +578,8 @@ class RowsKeeper:
             self.rev += 1
         if inbox_moved:
             self.inbox_rev += 1
-        if (moved or inbox_moved) and self._moved is not None:
-            self._moved()
-        if moved or inbox_moved:
-            await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev})
-        elif ended and self._moved is not None:
-            self._moved()  # a hold ended over nothing standing: the counts recount without it
-        return True
+        self._ended(failed=False)
+        return line, moved, inbox_moved, ended
 
     def _ended(self, failed: bool) -> None:
         self._failed, self._ends = failed, self._ends + 1

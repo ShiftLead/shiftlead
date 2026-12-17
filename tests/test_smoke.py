@@ -1351,20 +1351,34 @@ def test_a_control_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, stu
     assert sm.press_file().name == "press-timings.jsonl"
 
 
-def test_slow_rows_is_the_weeks_median_of_the_rows_builds_past_200_ms(tmp_path):
-    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, a `rows` line each in the rows file,
-    told when their median over the last week is past `ROWS_BUDGET`; presses and old builds are not counted."""
+def _build(at: str, work: float, read: float = 90, moved: int = 1) -> dict:
+    """A build's `rows` line as the UI's keeper writes it (TD-3411)."""
+    figures = {"build_ms": work + read, "read_ms": read, "work_ms": work, "keep_ms": 100.0}
+    return {"at": at, "control": "rows", **figures, "moved": moved}
+
+
+def test_slow_rows_is_the_weeks_median_own_work_after_one_repo_moved(tmp_path):
+    """§4.5 *Responsiveness* (TD-3217, TD-3411): the UI's builds of the rows a page draws, a `rows` line each in the
+    rows file, told when the last week's median `work_ms` over those with `moved` 1 is past `ROWS_BUDGET`, with their
+    whole and read medians beside it; presses and old builds are not counted."""
     now = datetime(2026, 12, 14, 12, tzinfo=UTC)
     at = (now - timedelta(hours=1)).isoformat(timespec="seconds")
     old = (now - timedelta(days=8)).isoformat(timespec="seconds")
     f = _presses(tmp_path / "p.jsonl", [
-        *({"at": at, "control": "rows", "build_ms": ms} for ms in (150, 260, 300)),
-        {"at": old, "control": "rows", "build_ms": 10},  # older than the week
+        *(_build(at, ms) for ms in (150, 260, 300)),
+        *(_build(at, 20, moved=0) for _ in range(40)),  # quicker builds with nothing moved never hide them
+        _build(at, 900, moved=7),  # a first build, every repo's
+        *(_build(old, 10) for _ in range(9)),  # older than the week
         {"at": at, "control": "kill", "answer_ms": 50},  # a press, not a build
         {"at": at, "control": "rows"},  # no figure: left out
     ])  # fmt: skip
-    assert sm.slow_rows(f, now) == ["rows build over budget: median 260 ms over 3 builds"]
-    assert sm.slow_rows(_presses(tmp_path / "q.jsonl", [{"at": at, "control": "rows", "build_ms": 120}]), now) == []
+    assert sm.slow_rows(f, now) == [
+        "rows build over budget: median 260 ms of its own work over 3 builds after one repo moved"
+        " (whole 350 ms, reads 90 ms)"
+    ]
+    assert sm.slow_rows(_presses(tmp_path / "q.jsonl", [_build(at, 120, read=500)]), now) == [], "the whole alone"
+    older = [{"at": at, "control": "rows", "build_ms": 900}, {"at": at, "control": "rows", "build_ms": 900, "moved": 1}]
+    assert sm.slow_rows(_presses(tmp_path / "o.jsonl", older), now) == [], "a line without the fields is not judged"
     assert sm.slow_rows(tmp_path / "absent.jsonl", now) == []
     assert sm.slow_presses(f, now) == []  # a build is no press
 
@@ -1383,11 +1397,14 @@ def test_a_week_of_rows_builds_leaves_a_week_old_press_told(tmp_path):
         timing.keep_press(home, {"at": at, "control": "dismiss", "page": "/queue", "ok": True, "answer_ms": 3000.0})
     for m in range(6 * 24 * 60):
         at = (start + timedelta(minutes=m)).isoformat(timespec="seconds")
-        timing.keep_build(home, {"at": at, "control": "rows", "build_ms": 250.0})
+        timing.keep_build(home, _build(at, 250.0))
     press = timing.press_file(home)
     assert sm.slow_presses(press, now) == ["press dismiss over budget: median 3.0 s over 20 presses"]
     assert sm.rows_file(press) == timing.rows_file(home)
-    assert sm.slow_rows(sm.rows_file(press), now) == ["rows build over budget: median 250 ms over 8640 builds"]
+    assert sm.slow_rows(sm.rows_file(press), now) == [
+        "rows build over budget: median 250 ms of its own work over 8640 builds after one repo moved"
+        " (whole 340 ms, reads 90 ms)"
+    ]
     assert len(timing.rows_file(home).read_text().splitlines()) == 8640  # under its own 20,000: none cut
 
 
@@ -1418,7 +1435,7 @@ def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, 
 
     async def build():
         await asyncio.sleep(0.25)
-        return {"board": ([], "")}
+        return {"board": ([], ""), "read_ms": 1.0, "repos_n": {"/r/a": 1}}
 
     async def run():
         keeper = rows.RowsKeeper(build, keep=lambda rec: timing.keep_build(home, rec))
@@ -1428,4 +1445,4 @@ def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, 
     f = timing.press_file(home)
     code, lines = _run(tmp_path, port, capsys, press_path=f)
     told = [t for t in lines[-1].split("; ") if t.startswith("rows build over budget: median ")]
-    assert code == 0 and len(told) == 1 and told[0].endswith(" ms over 1 build")
+    assert code == 0 and len(told) == 1 and " over 1 build after one repo moved (whole " in told[0]

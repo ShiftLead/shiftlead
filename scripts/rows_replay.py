@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Replays the rows' build on one saved set of the home's answers, and times it (design §4.4 *The rows a page draws*,
-*What a build costs, and what is not kept*; TD-3410).
+*What a build costs, and what is not kept*; TD-3410, TD-3411).
 
     pdm run python scripts/rows_replay.py capture <file>
     pdm run python scripts/rows_replay.py time <file> [--runs N] [--mail N] [--other <checkout>/src]
+    pdm run python scripts/rows_replay.py end <file> [--runs N] [--mail N] [--other <checkout>/src]
 
 `capture` runs one build of this checkout's on the live home, by reads alone (`identity.READS` and the few named in
 `ALSO_READ`; any other call is refused here, before it is made), and saves each answer in `<file>`, readable by its
@@ -17,6 +18,11 @@ is left out here) and the build's **own work**, its wall less that copying; then
 `--other`, a second checkout's `src` is read the same way, run for run in turn, each in a process of its own, and the
 two checkouts' rows are compared, without the words a clock moves. `--mail` stands that many made-up entries in the
 person inbox, about open entries of the readings.
+
+`end` times what comes after a build (TD-3411): the checkout's own `RowsKeeper` is handed each reading, the largest
+repo's `n` moved, and from there until it has kept it a heartbeat asks the loop to wake every 2 ms. It prints the
+longest **stall** of the loop, the most a wake came late, and the end's own time, each its median and its longest over
+the runs, with the garbage collector off while it reads. `--other` is as for `time`.
 """
 
 from __future__ import annotations
@@ -46,6 +52,8 @@ WHOLE = ("repos", "queue")  # asked for whole, so a checkout that leaves out oth
 EXTRA = ("doing_log",)  # what an older checkout's build asks for and this one's does not
 EMPTY = {"entries": [], "trail": [], "handed": [], "rev": 1, "attention_snoozed": {}, "archived_week": 0}
 CASES = ("nothing moved", "largest repo moved")
+SAID = ("counts", "whole", "read_ms", "repos_n")  # what a build answers beside its rows
+BEAT = 0.002  # seconds between the heartbeat's wakes, in `end`
 # the named parts: the class method or the app module's function a build runs, in both checkouts by the same name
 PARTS = {
     "board rows": ("Readings", "board_all"),
@@ -156,6 +164,8 @@ class Replay:
         self.moved, self.copied, self.rows = 0, 0.0, None
         self.parts: dict[str, float] = {}
         self.missing: set[str] = set()
+        self.keeper: Any = None  # the checkout's own, made at the first `end`
+        self.handed = 0.0  # when it was handed the reading whose end is timed
         for name, (cls, fn) in PARTS.items():
             at = getattr(ui, cls) if cls else ui
             if (real := getattr(at, fn, None)) is not None:
@@ -207,16 +217,55 @@ class Replay:
         ms = {"wall": wall, "cpu": cpu, "copying": self.copied, "own work": wall - self.copied}
         return {k: v * 1e3 for k, v in ms.items()} | {"parts": {k: v * 1e3 for k, v in self.parts.items()}}
 
+    async def end(self) -> dict[str, float]:
+        """One build's end by the checkout's keeper: the loop's longest stall and the end's time, in milliseconds."""
+        if self.keeper is None:
+            from shiftlead.ui import rows
+
+            async def handed() -> dict[str, Any]:
+                got, self.rows = self.rows, None  # the keeper's alone, so the reading it replaces is freed in its end
+                self.handed = time.perf_counter()
+                return got  # type: ignore[return-value]
+
+            ui = self.ui
+            self.keeper = rows.RowsKeeper(handed, parts=ui.rows_parts, present=ui.rows_present)
+        await self.build(CASES[1])
+        wakes: list[tuple[float, float]] = []  # (when, how late)
+
+        async def beat() -> None:
+            while True:
+                asked = time.perf_counter()
+                await asyncio.sleep(BEAT)
+                now = time.perf_counter()
+                wakes.append((now, now - asked - BEAT))
+
+        heart = asyncio.create_task(beat())
+        gc.collect()
+        gc.disable()
+        try:
+            await asyncio.sleep(5 * BEAT)  # the heartbeat is running
+            if not await self.keeper.build_once():
+                raise Refused(f"the keeper kept no reading: {self.keeper.error}")
+            ended = time.perf_counter()
+            while not wakes or wakes[-1][0] <= ended:  # the wake a stall at the very end held back
+                await asyncio.sleep(BEAT)
+        finally:
+            gc.enable()
+            heart.cancel()
+        stall = max(late for at, late in wakes if at >= self.handed)
+        return {"stall": stall * 1e3, "end": (ended - self.handed) * 1e3}
+
     def drawn(self) -> Any:
-        """The last build's rows as data, without its counts and the words a clock moves."""
+        """The last build's rows as data, without what it says of itself and the words a clock moves."""
         from shiftlead.ui import rows
 
-        kept = {k: v for k, v in (self.rows or {}).items() if k not in ("counts", "whole")}
+        kept = {k: v for k, v in (self.rows or {}).items() if k not in SAID}
         return json.loads(json.dumps(rows.unclocked(kept), sort_keys=True, default=str))
 
 
 async def serve(path: Path, src: Path, mail: int) -> None:
-    """One checkout's side of `time`: a line in is a case, a line out its figures; `rows <file>` writes the rows."""
+    """One checkout's side of `time` and `end`: a line in is a case, or `end`, a line out its figures; `rows <file>`
+    writes the rows."""
     import shiftlead
 
     if not Path(shiftlead.__file__).resolve().is_relative_to(src):
@@ -231,6 +280,8 @@ async def serve(path: Path, src: Path, mail: int) -> None:
         if line.startswith("rows "):
             Path(line.removeprefix("rows ")).write_text(json.dumps(replay.drawn()), encoding="utf-8")
             say({})
+        elif line == "end":
+            say(await replay.end())
         else:
             say(await replay.build(line))
 
@@ -272,8 +323,46 @@ def differs(a: Any, b: Any, at: str = "") -> list[str]:
     return [] if a == b else [at or "the whole"]
 
 
+def sources(other: Path | None) -> dict[str, Path]:
+    return {"this": HERE} | ({"other": other.resolve()} if other else {})
+
+
+def header(srcs: Mapping[str, Path], sides: Mapping[str, Side], runs: int, mail: int, loads: list[float]) -> None:
+    print(f"python {sys.version.split()[0]}, {runs} runs each, {mail} stand-in mail, {os.cpu_count()} cores,", end=" ")
+    print(f"load average {min(loads):.1f} to {max(loads):.1f}; medians in ms")
+    for name, src in srcs.items():
+        print(f"  {name}: {src}")
+        if sides[name].missing:
+            print(f"    not captured, so refused as an older home would: {', '.join(sides[name].missing)}")
+
+
+def ended(path: Path, runs: int, mail: int, other: Path | None) -> int:
+    """`end`: each checkout's builds' ends, run for run in turn."""
+    srcs, sides = sources(other), {}
+    got: dict[str, list[dict[str, float]]] = defaultdict(list)
+    loads = [os.getloadavg()[0]]
+    try:
+        for name, src in srcs.items():
+            sides[name] = Side(src, path, mail)
+            sides[name].ask("end")  # the first compares with nothing
+        for _ in range(runs):
+            for name, side in sides.items():
+                got[name].append(side.ask("end"))
+            loads.append(os.getloadavg()[0])
+    finally:
+        for side in sides.values():
+            side.end()
+    header(srcs, sides, runs, mail, loads)
+    print(f"\n{"a build's end":22}{'':8}{'median':>10}{'longest':>10}")
+    for figure, said in (("stall", "the loop's stall"), ("end", "the end's time")):
+        for name in srcs:
+            took = [r[figure] for r in got[name]]
+            print(f"{said:22}{name:8}{statistics.median(took):10.1f}{max(took):10.1f}")
+    return 0
+
+
 def timed(path: Path, runs: int, mail: int, other: Path | None) -> int:
-    srcs = {"this": HERE} | ({"other": other.resolve()} if other else {})
+    srcs = sources(other)
     sides: dict[str, Side] = {}
     got: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     same: dict[str, list[str]] = {}
@@ -298,12 +387,7 @@ def timed(path: Path, runs: int, mail: int, other: Path | None) -> int:
     finally:
         for side in sides.values():
             side.end()
-    print(f"python {sys.version.split()[0]}, {runs} runs each, {mail} stand-in mail, {os.cpu_count()} cores,", end=" ")
-    print(f"load average {min(loads):.1f} to {max(loads):.1f}; medians in ms")
-    for name, src in srcs.items():
-        print(f"  {name}: {src}")
-        if sides[name].missing:
-            print(f"    not captured, so refused as an older home would: {', '.join(sides[name].missing)}")
+    header(srcs, sides, runs, mail, loads)
     med = lambda xs: statistics.median(xs)  # noqa: E731
     figures = ("wall", "cpu", "copying", "own work")
     print(f"\n{'':22}{'':8}" + "".join(f"{f:>10}" for f in figures))
@@ -336,19 +420,23 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("capture", help="save one build's answers from the live home, by reads alone")
     c.add_argument("file", type=Path)
-    t = sub.add_parser("time", help="time builds on a captured file")
-    t.add_argument("file", type=Path)
-    t.add_argument("--runs", type=int, default=12)
-    t.add_argument("--mail", type=int, default=0, help="made-up entries in the person inbox")
-    t.add_argument("--other", type=Path, help="a second checkout's src, timed in turn and its rows compared")
+    for cmd, runs, said in (
+        ("time", 12, "time builds on a captured file"),
+        ("end", 15, "time what comes after a build, and how long it stops the loop"),
+    ):
+        t = sub.add_parser(cmd, help=said)
+        t.add_argument("file", type=Path)
+        t.add_argument("--runs", type=int, default=runs)
+        t.add_argument("--mail", type=int, default=0, help="made-up entries in the person inbox")
+        t.add_argument("--other", type=Path, help="a second checkout's src, read in turn")
     a = ap.parse_args(argv)
     try:
-        if a.cmd == "time":
+        if a.cmd in ("time", "end"):
             if a.runs < 1 or a.mail < 0:
                 raise Refused("--runs is at least 1 and --mail at least 0")
             if a.other and not (a.other / "shiftlead").is_dir():
                 raise Refused(f"{a.other} holds no shiftlead package: name a checkout's src")
-            return timed(a.file, a.runs, a.mail, a.other)
+            return (timed if a.cmd == "time" else ended)(a.file, a.runs, a.mail, a.other)
         if in_repository(a.file):
             raise Refused(f"{a.file} is inside a repository: the capture holds the home's records")
         if a.file.exists():

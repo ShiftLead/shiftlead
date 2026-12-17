@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import pickle
 import sys
 import threading
 import time
+from collections import Counter, OrderedDict, defaultdict
 from datetime import UTC, datetime
 
 import pytest
@@ -107,7 +109,10 @@ def test_the_kept_rows_are_the_rows_a_request_derived(tmp_path, monkeypatch):
     assert {k: mine[k] for k in ("ledger", "sections", "later")} == {
         k: derived[k] for k in ("ledger", "sections", "later")
     }
-    assert mine["ledger"]["n"] >= 1 and set(kept) == {"board", "lists", "people", "counts", "whole"}
+    assert mine["ledger"]["n"] >= 1 and set(kept) == {
+        *("board", "lists", "people"),
+        *("counts", "whole", "read_ms", "repos_n"),  # what the keeper takes off
+    }
 
 
 def _fixed(monkeypatch, at: datetime) -> None:
@@ -1364,3 +1369,269 @@ def test_kept_copy_is_a_copy_of_its_own():
     assert kept[0]["answers"][0]["label"] == "Go" and "sig" not in kept[0]
     odd = [{"f": lambda: 1}]  # no pickle takes a lambda
     assert inbox.kept_copy(odd)[0]["f"] is odd[0]["f"]
+
+
+# ---- a build's end (TD-3411) ----
+
+
+def _large(rows_n: int = 400) -> dict:
+    """A reading whose pickle is past ten frames, one value standing in it twice."""
+    shared = {"id": "TD-1", "title": "one value"}
+    board = [{"id": f"r-{i}", "title": f"row {i} " + chr(97 + i % 26) * 2000, "n": i} for i in range(rows_n)]
+    return {"board": (board, ""), "people": {"person": {"later": [shared], "cards": {"c": shared}}}}
+
+
+def test_the_pickle_is_written_in_frames_and_gives_the_interpreter_up_at_each(monkeypatch):
+    sizes: list[int] = []
+    given: list[int] = []  # how many frames had been written at each give-up
+    real = rows._Frames.write
+
+    def write(self, frame):
+        sizes.append(len(frame))
+        return real(self, frame)
+
+    monkeypatch.setattr(rows._Frames, "write", write)
+    monkeypatch.setattr(rows.time, "sleep", lambda s: given.append(len(sizes)) if s == 0 else None)
+    got = _large()
+    back = rows.pickle.loads(rows.pickled(got))
+    assert len(sizes) > 10 and max(sizes) <= 128 * 1024
+    assert given == list(range(1, len(sizes) + 1))
+    assert back == got
+    person = back["people"]["person"]
+    assert person["later"][0] is person["cards"]["c"], "a shared value reads back shared"
+
+
+def _nested(depth: int, leaf):
+    """`leaf` under `depth` containers, dicts, lists and tuples in turn, each with a sibling before it."""
+    for i in range(depth):
+        leaf = ({"a": i, "k": leaf}, [i, leaf], (i, leaf))[i % 3]
+    return leaf
+
+
+@pytest.mark.parametrize("depth", range(9))
+def test_the_compare_answers_as_equality_does_at_every_depth(depth):
+    nan = float("nan")
+    leaves = [
+        ({"x": 1}, {"x": 1}),
+        ({"x": 1}, {"x": 2}),  # a value
+        ({"x": 1}, {"y": 1}),  # a key
+        ({"x": None}, {"y": None}),
+        ({"x": 1}, {"x": 1, "y": 2}),  # a length
+        ([1, 2], [1, 2, 3]),
+        ([1, 2], [2, 1]),
+        ([1, 2], (1, 2)),  # a type
+        ([], {}),
+        ({"x": 1}, None),
+        (1, [1]),
+        (1, 1.0),
+        (1, True),
+        ("1", 1),
+        ([nan], [nan]),  # the one object: equal within a container
+        ([float("nan")], [float("nan")]),
+        (Counter(a=1, b=0), Counter(a=1)),  # subclasses with a comparison of their own
+        (Counter(a=1), {"a": 1}),
+        (OrderedDict(a=1, b=2), OrderedDict(b=2, a=1)),
+        (defaultdict(list, a=1), {"a": 1}),
+    ]
+    for a, b in leaves:
+        x, y = _nested(depth, a), _nested(depth, b)
+        assert rows.same(x, y) is (x == y), (depth, a, b)
+        assert rows.same(y, x) is (y == x), (depth, b, a)
+
+
+def test_the_compare_hands_equality_no_container_of_its_first_levels(monkeypatch):
+    def containers(x, level: int = 1) -> dict[int, int]:
+        if not isinstance(x, dict | list | tuple):
+            return {}
+        out = {id(x): level}
+        for v in x.values() if isinstance(x, dict) else x:
+            out |= containers(v, level + 1)
+        return out
+
+    handed: list = []
+    real = rows.operator.eq
+    monkeypatch.setattr(rows.operator, "eq", lambda a, b: handed.extend((a, b)) or real(a, b))
+    a, b = _nested(8, "leaf"), json.loads(json.dumps("leaf"))
+    b = _nested(8, b)
+    levels = containers(a) | containers(b)
+    assert rows.same(a, b)
+    assert sorted({levels[id(x)] for x in handed if id(x) in levels}) == [rows.LEVELS + 1]
+    handed.clear()
+    assert not rows.same(_nested(3, [1]), _nested(3, {"x": 1})) and not rows.same(_nested(2, [1]), _nested(2, 1))
+    assert not [x for x in handed if isinstance(x, dict | list | tuple)], "two kinds are told apart without it"
+    handed.clear()
+    assert not rows.same([1, 2, 3], [0, 2, 3]) and handed == [1, 0], "it stops at the first difference"
+
+
+async def _until(said, bound: float = 5.0) -> None:
+    """Wait for `said()`, on the loop, failing past `bound`."""
+    end = time.monotonic() + bound
+    while not said():
+        assert time.monotonic() < end, "never came"
+        await asyncio.sleep(0.005)
+
+
+def test_while_a_build_ends_the_loop_answers_the_last_rows_and_a_press_keeps_its_hold():
+    """The end is held at a gate on its thread: a read is answered meanwhile, with the last rows. A press during the
+    build and one during its end keep their holds past the step, and the kept reading's serial is the one from the
+    build's start, so both re-reads wait for the next build, which ends both holds."""
+
+    async def run():
+        home = {"row": "a"}
+        reads, gate, ending = asyncio.Event(), threading.Event(), threading.Event()
+        reads.set()
+        gate.set()
+
+        async def build():
+            row = home["row"]
+            await reads.wait()
+            return {"board": ([{"id": row}], "")}
+
+        def parts(got):
+            ending.set()
+            assert gate.wait(10)
+            return got, None
+
+        keeper = rows.RowsKeeper(build, client=_never, parts=parts)
+        before = keeper.press()
+        keeper.hold([("id", "m-0")], before)
+        assert await keeper.build_once() and not keeper.held()
+
+        home["row"] = "b"
+        reads.clear()
+        gate.clear()
+        ending.clear()
+        one = asyncio.ensure_future(keeper.build_once())
+        await asyncio.sleep(0)
+        during_build = keeper.press()
+        keeper.hold([("id", "m-1")], during_build)
+        reads.set()
+        await _until(ending.is_set)
+        assert pickle.loads(keeper._blob)["board"][0] == [{"id": "a"}] and keeper.ready()
+        assert keeper.peek()["board"][0] == [{"id": "a"}] and keeper.rev == 1, "nothing is in place before the step"
+        during_end = keeper.press()
+        keeper.hold([("id", "m-2")], during_end)
+        assert not one.done()
+        gate.set()
+        assert await one
+        assert keeper.peek()["board"][0] == [{"id": "b"}] and keeper.rev == 2
+        assert keeper.held() == {("id", "m-1"), ("id", "m-2")}
+        assert keeper.after(before) and not keeper.after(during_build) and not keeper.after(during_end)
+        assert await keeper.build_once()
+        assert not keeper.held() and keeper.after(during_end)
+
+    asyncio.run(run())
+
+
+def test_a_page_is_answered_with_the_last_rows_while_a_build_ends(tmp_path, monkeypatch):
+    """The same over the app: a page's read of the kept rows comes back while the end is held on its thread."""
+    home = _Home(tmp_path)
+    ui = _home_app(monkeypatch, tmp_path, home)
+    gate, ending = threading.Event(), threading.Event()
+    gate.set()
+    real = ui.rows_parts
+
+    def parts(got):
+        ending.set()
+        assert gate.wait(30)
+        return real(got)
+
+    monkeypatch.setattr(ui, "rows_parts", parts)
+    with TestClient(ui.create_app()) as c:
+        assert "TD-399" in c.get("/api/person/inbox").text
+        ending.clear()
+        gate.clear()
+        try:
+            home.press(home.roots[0])  # the entry goes at the home; the build that learns it is held at its end
+            assert c.post("/api/settings/nothing", json={}).status_code >= 400  # any write asks a build
+            assert ending.wait(10)
+            r = c.get("/api/person/inbox")
+            assert r.status_code == 200 and "TD-399" in r.text and not gate.is_set()
+        finally:
+            gate.set()
+
+
+def test_an_end_that_raises_is_a_build_that_failed(monkeypatch, caplog):
+    """A surprise in the end, on its thread or in the step: the rows last built stand, whole, and the next is tried."""
+    monkeypatch.setattr(rows, "RETRY", 0.01)
+
+    async def run(at: str):
+        home = {"row": "a", "n": 1}
+        bad = {"on": False}
+        lines: list[dict] = []
+
+        async def build():
+            return {"board": ([{"id": home["row"]}], ""), "counts": _counts(home["n"]), "repos_n": {"r": home["n"]}}
+
+        def surprise(x, *_a):
+            if bad["on"]:
+                raise ValueError("a bad row")
+            return (x, None) if at == "parts" else (False, False)
+
+        keeper = rows.RowsKeeper(build, client=_never, keep=lines.append, **{at: surprise})
+        assert await keeper.get() is not None
+        took = keeper.took_ms
+        home.update(row="b", n=2)
+        bad["on"] = True
+        keeper.hold([("id", "m-1")], keeper.press())  # asks the build that fails, and is `present`'s to read
+        await _until(lambda: keeper.error is not None)
+        assert keeper.error == "ValueError: a bad row"
+        assert (await keeper.get())["board"][0] == [{"id": "a"}]
+        assert (keeper.rev, keeper.builds, keeper.took_ms, keeper.counts) == (1, 1, took, _counts(1))
+        assert keeper.held() == {("id", "m-1")} and keeper.down is None
+        bad["on"] = False
+        await _until(lambda: keeper.builds == 2)
+        assert (await keeper.get())["board"][0] == [{"id": "b"}] and keeper.error is None and not keeper.held()
+        await _until(lambda: not lines[-1].get("failed"))  # its line is written after the step
+        await keeper.stop()
+        failed = [x for x in lines if x.get("failed")]
+        assert failed and all(set(x) == {"at", "control", "failed", "why"} for x in failed)
+        assert [x["moved"] for x in lines if not x.get("failed")] == [1, 1], "judged against the last build kept"
+
+    for at in ("parts", "present"):
+        asyncio.run(run(at))
+
+
+def test_a_builds_line_says_its_wait_its_own_work_its_end_and_the_repos_that_moved(tmp_path, monkeypatch):
+    home = _Home(tmp_path, roots=("samscrape", "contractmatch"))
+    ui = _home_app(monkeypatch, tmp_path, home)
+
+    async def slow(method, **kw):
+        if method == "list":
+            await asyncio.sleep(0.05)
+        async with ui.LocalClient() as c:
+            return await c.call(method, **kw)
+
+    async def run():
+        lines: list[dict] = []
+        rd = ui.Readings(call=slow)
+        keeper = rows.RowsKeeper(rd.rows_build, client=_never, parts=ui.rows_parts, keep=lines.append)
+        for move in ((), (), home.roots[:1], home.roots):
+            for root in move:
+                home.repos[root]["n"] += 1
+            assert await keeper.build_once()
+        return lines, keeper
+
+    lines, keeper = asyncio.run(run())
+    assert [x["moved"] for x in lines] == [2, 0, 1, 2]  # every repo at the first build
+    for x in lines:
+        assert set(x) == {"at", "control", "build_ms", "read_ms", "work_ms", "keep_ms", "moved"}
+        assert x["work_ms"] == pytest.approx(x["build_ms"] - x["read_ms"]) and x["work_ms"] > 0
+        assert x["read_ms"] >= 50 and x["keep_ms"] >= 0
+    assert keeper.work_ms == pytest.approx(lines[-1]["work_ms"], abs=0.2)
+    assert not {"read_ms", "repos_n", "counts", "whole"} & set(keeper.peek())
+
+
+def test_a_reading_with_no_n_always_moved():
+    assert rows.repos_moved({"a": 1, "b": 2}, None) == 2
+    assert rows.repos_moved({"a": 1, "b": None}, {"a": 1, "b": None}) == 1
+    assert rows.repos_moved({"a": 1, "c": 1}, {"a": 1, "b": 2}) == 1  # a repo first read; one gone is no reading
+    assert rows.repos_moved(None, {"a": 1}) is None
+
+
+def test_a_page_answers_the_builds_time_and_its_own_work(tmp_path, monkeypatch):
+    ui = _home_app(monkeypatch, tmp_path, _Home(tmp_path))
+    with TestClient(ui.create_app()) as c:
+        c.get("/settings")
+        r = c.get("/inbox")
+        assert 0 < float(r.headers["x-rows-work"]) <= float(r.headers["x-rows-build"])
