@@ -2,17 +2,17 @@
  "id": "TD-3254",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3254",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3254",
  "pr": 6260,
- "entered_at": "2026-12-17T00:38:49Z",
+ "entered_at": "2026-12-17T00:40:58Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "62dc54c3eef8aaa52eddc235a7f850db36a4e2b9",
+   "head": "492381566375599e0cbc617b1f27dc52a5b45245",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T00:38:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6260 at 49238156. The three points from the earlier read (Open landing on its line, the not-shown fold, timing from the click) are answered in the design, TD-3362 and TD-3363. One thing to fix before this goes to a builder, and one smaller one. 1. **Blocking: TD-3362 Fix 3 orders a change the design forbids.** It says the placement \"still runs over the whole horizon, the fold's lines among them\". The fold's lines are not placed today: `repo_page` places only `boards` (due) and `hz[\"ahead\"]` (coming), at `for sec, lines in ((\"needs\", boards), (\"coming\", hz.get(\"ahead\") or []))` in src/shiftlead/ui/app.py, and `fy_asks` reads the same two lists. Screen 11 also says the line drawn in a For you row's place is one \"due or coming up\". A builder following Fix 3 would add `hz[\"hidden\"]` to the loop. Lines the person's *board items shown* mode hides would then be drawn in For you rows, outside the *not shown (n)* fold, which contradicts \"Where a line is drawn does not change\" and the fold's count and hash landing (\"opening the fold where it sits there\"). Fix: drop \"the fold's lines among them\", and say the placement runs over the due and coming lines as today, whole whatever the cut, with the fold's lines staying in the fold. Make the same change where the design says \"over the whole horizon\" (*The Repo page's own time* item 2) and in the \u00a74.5a row (\"placed over the whole horizon, never cut\"). A Done-when clause would pin it: a hidden line covering a For you row is not drawn in that row. 2. Not blocking: **the `key` field already carries its prefix.** `e.key` is `item_ref(it)`, which is `board:<8 hex>` (src/sessionorc/board.py:96-100), and it is what the row prints and copies. TD-3362 Fix 5 writes `#board:<key>` and `id=\"board:<key>\"` \"where the line has a `key`\", so writing that literally in the template gives `#board:board:3f9a1c07`, and a Done-when phrased in the same placeholder would not catch it. Say that the fragment and the id are `e.key` as it stands, or give a concrete value in the Done when (`/repo/r#board:3f9a1c07`).",
+   "by": "ao-shiftlead-first-read-td-3254",
+   "to": "design",
+   "head": "492381566375599e0cbc617b1f27dc52a5b45245",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3254",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:39:07Z",
+    "ended": "2026-12-17T00:40:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1458782,
+      "cache_write": 124165,
+      "input": 30,
+      "output": 9919,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8877
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 10346,
+      "cache_read": 1153524,
+      "cache_write": 110783,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7773
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:40:58Z"
   }
  ],
  "intent": null,
