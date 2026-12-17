@@ -4,8 +4,9 @@ A reader that asks every adapter about every profile — the `gate` RPC's `_gate
 adapter parse `logins.yml` and `profiles.yml` again for each question, profiles × adapters parses on the loop. Inside
 `one_reading()` a reader of those files (`logins.load`, `shiftlead.profiles.load`) keeps what it read in `memo()` and
 answers the rest of the reading from it; outside one, `memo()` is None and every call reads the files as before. The
-memo lives in a context variable, so it is the one synchronous reading's and never another task's; what it hands out
-is read, never changed.
+memo lives in a context variable, so it is the one reading's and never another task's; what it hands out is read,
+never changed. A web page's rows' build is one reading too (TD-3372): it awaits, and its threads (`asyncio.to_thread`
+copies the context) share its memo, so two of them may each make a value and the last kept stands.
 """
 
 from __future__ import annotations
