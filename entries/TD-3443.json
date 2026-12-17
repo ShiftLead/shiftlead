@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3443",
+ "holder": null,
  "branch": "build-td-3443",
  "pr": 6376,
  "entered_at": "2026-12-17T23:02:52Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "8f1a4f025f045e0e4f787c2ed6a744fef76d86ee",
+   "head": "dc8caf72a355e517b1af0c595b8502f7f6420cc9",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -364,6 +364,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T23:02:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at dc8caf72. The last protected read's three findings are fixed as said. The step table, the per-record guard, the missing-adapter reading, the held team starts and the told-once note do what the Done when and design \u00a74.3/\u00a74.4 say. test_tick_steps, test_node_doorbell, test_pane_end and test_ended_states pass here (115), and the four screenshots match their lines. Two findings, neither blocking. 1. A step whose clock is kept per record is still read as clean between two looks. _refresh_model, _refresh_context, _refresh_links and _refresh_prompts (agent_tick.py:8450-8666) stamp the record's `_*_checked` before the save that can raise, so the next tick finds nothing due and _step marks the step clean. Reproduced for _refresh_context with a store.save that always raises: every look fails with a count of 1, the ticks between read as successes, and it would never reach STEP_TOLD_AFTER. \u00a74.4 says such a step is counted by the times it looked. A full disk is still told through the sessions' own readings, which save every tick, so little is lost. Cure: step_not_due() where `due` is empty and records of the kind exist, or the save guarded as _refresh_git's now is. 2. For whoever rebases: main's #6387 (TD-3426) conflicts in src/sessionorc/agent_forget.py, imports only. Keep `instant` from sessionorc.instants and `step_caught`, and drop `_parse`, as main did. With that resolved in a trial merge on cb0a7c4e, the four files above and main's new tests/test_instants.py pass (148). The full suite was not run on the merged tree.",
+   "by": "ao-shiftlead-protected-read-td-3443",
+   "to": "merge",
+   "head": "dc8caf72a355e517b1af0c595b8502f7f6420cc9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3443",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T23:04:23Z",
+    "ended": "2026-12-17T23:08:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1611404,
+      "cache_write": 197803,
+      "input": 24,
+      "output": 14473,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0828
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 18404,
+      "cache_read": 1959747,
+      "cache_write": 214759,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7056
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T23:08:19Z"
   }
  ],
  "intent": null,
@@ -411,5 +464,9 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "dc8caf72a355e517b1af0c595b8502f7f6420cc9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
