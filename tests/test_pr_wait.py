@@ -173,7 +173,13 @@ def test_the_open_read_writes_prechecked_on_each_row(tmp_path, monkeypatch):
     green = {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"}
     pre = {"__typename": "StatusContext", "context": "cadence/precheck", "state": "SUCCESS"}
     out = [
-        {"number": 1, "headRefOid": "a1", "statusCheckRollup": [green, pre], "mergeStateStatus": "CLEAN"},
+        {
+            "number": 1,
+            "headRefOid": "a1",
+            "statusCheckRollup": [green, pre],
+            "mergeStateStatus": "CLEAN",
+            "updatedAt": "2026-12-01T00:00:00Z",
+        },
         {"number": 2, "headRefOid": "b2", "statusCheckRollup": [green], "mergeStateStatus": "CLEAN"},
     ]
     asked = []
@@ -186,6 +192,8 @@ def test_the_open_read_writes_prechecked_on_each_row(tmp_path, monkeypatch):
     rows = reports._gh_prs(tmp_path, ["--state", "open"], 5, reports.OPEN_PR_FIELDS)
     assert asked and asked[0][:3] == ["gh", "pr", "list"]
     assert {r["number"]: r["prechecked"] for r in rows} == {1: True, 2: False}
+    assert "updatedAt" in asked[0][asked[0].index("--json") + 1].split(","), "rule 13's clock (TD-3152)"
+    assert {r["number"]: r["updated"] for r in rows} == {1: "2026-12-01T00:00:00Z", 2: None}
     assert all(r["checks"] == "green" for r in rows)
     # the closed read asks for no rollup and writes no `prechecked`
     assert all("prechecked" not in r for r in reports._gh_prs(tmp_path, ["--state", "all"], 5))
@@ -459,6 +467,7 @@ def _mr(iid=3, status: str | None = "running", merge="mergeable", conflicts=Fals
         "sha": "fed0987",
         "author": {"username": "u"},
         "created_at": "2026-10-21T00:00:00Z",
+        "updated_at": "2026-10-22T00:00:00Z",
         "source_project_id": 1,
         "target_project_id": 1,
         "has_conflicts": conflicts,
@@ -521,6 +530,7 @@ def test_a_gitlab_origin_reads_its_open_mrs_with_the_fold_conflict_and_required(
     )
     rows = {p["number"]: p for p in got["open"]}
     assert rows[3]["checks"] == "red" and rows[3]["failing"] == ["pipeline 77"] and rows[3]["red_since"]
+    assert rows[3]["updated"] == "2026-10-22T00:00:00Z", "rule 13's clock (TD-3152)"
     assert rows[3]["required"] == ["build", "test"] and rows[3]["head"] == "fed0987" and rows[3]["base"] == "main"
     assert rows[4]["checks"] == "none" and rows[4]["conflicting"] is True and "required" not in rows[4]
     assert reports.pr_wait_word(rows[4]) == "conflicting" and reports.pr_wait_word(rows[5]) == "green"
