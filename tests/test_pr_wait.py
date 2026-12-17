@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks, wait_for
 
+from sessionorc import agent as agent_mod
 from sessionorc import cadence, identity, modes, reports
 from sessionorc.client import AgentError, LocalClient
 from shiftlead.stage_work import entry_work
@@ -37,14 +38,14 @@ def _looks(monkeypatch, at: datetime) -> list[str]:
     """One item per look a wait takes at the reading of `at` from here on. Two looks say the home's wait has
     begun and its first look did not answer (TD-2870)."""
     looks: list[str] = []
-    real = reports.instant
+    real = agent_mod.instant
 
-    def counting(value):
+    def counting(value, **kw):
         if value == at.isoformat():
             looks.append(value)
-        return real(value)
+        return real(value, **kw)
 
-    monkeypatch.setattr(reports, "instant", counting)
+    monkeypatch.setattr(agent_mod, "instant", counting)
     return looks
 
 
