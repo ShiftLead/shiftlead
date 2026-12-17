@@ -1303,6 +1303,10 @@ class HostAgent(
         # the `.part`, the name and the file's `total`. In memory: a restart drops it, and the hour's
         # sweep the `.part` it leaves.
         self._uploads: dict[str, dict[str, Any]] = {}
+        # the home's own install (§6 *The live copy is read as installed*, TD-3346): None where it is not read
+        self._install: dict[str, Any] | None = None
+        self._install_bad = ""  # the last read's failure, logged once
+        self._install_read_at = float("-inf")
         self._promote_read_at = float("-inf")  # monotonic: the first tick reads
         self._promote_watch_at = float("-inf")
         self._promote_bad: dict[str, str] = {}
@@ -1849,7 +1853,8 @@ class HostAgent(
         whether the home can be reached — which a client on a node needs before it labels what it
         shows *offline*; which build it runs and since when (§4.4, TD-062); and, at the home, the
         promote's readings per repo (`promotes`, §6 *Promote*, with `promotes_read` false until its
-        first pass since start has read them), the pull's (`pulls`, §6 *Pull*) and
+        first pass since start has read them), its own install where it is read (`install`, §6 *The live copy is
+        read as installed*), the pull's (`pulls`, §6 *Pull*) and
         each wound-down team's `work_waiting` as the `host` record holds it (`work: {<team>: mark}`,
         §6 rule 8), which is what draws the Inbox's team start row and the card's note; each team's
         balance mark (`balance: {<team>: mark}`, §6 *Balance*), every one, a mark with no `repo` included,
@@ -1869,6 +1874,8 @@ class HostAgent(
             out["links"] = {h: dict(v) for h, v in sorted(self.links.items())}
             out["promotes"] = self._promotes_view()
             out["promotes_read"] = self._promotes_read  # False until the first pass reads the repos (TD-1032)
+            if self._install is not None:  # only where the install record names this agent (TD-3346)
+                out["install"] = dict(self._install)
             out["pulls"] = self._pulls_view()
             out["waiting"] = work.waiting_of(self.person_inbox)
             out["notify"] = self._notify_view()

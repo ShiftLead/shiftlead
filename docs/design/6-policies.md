@@ -2687,7 +2687,8 @@ is agent code and needs no grant; a session doing the same work does.
   each loads a template it has not loaded yet, with nothing saying why. So the host agent reads **its own
   install** — the venv its
   interpreter is in — at its start and on the reports' cadence with the promote readings, and keeps it on `host`
-  as **`install`**: `{state, why, url, pending}`, `pending` the unconfirmed reading below or null.
+  as **`install`**: `{state, why, url, pending, restore}`, `pending` the unconfirmed reading below or null, `state`
+  null until a first reading stands, and `restore` the restore line, there only while `state` is *not as built*.
   - **What it is read against: the install record.** `ao service install` writes `<home>/installed.json`,
     `{prefix, commit, source, at}` — `prefix` its own `sys.prefix` with symlinks resolved, `commit` and `source`
     its build record's (§4.4 *Version skew is survivable*) — whenever that build record holds a commit, before
@@ -2705,14 +2706,14 @@ is agent code and needs no grant; a session doing the same work does.
     venv's `purelib` (`sysconfig`'s, of the agent's own interpreter) says so: the `shiftlead` distribution's
     `direct_url.json` there carries `dir_info.editable: true` (*an editable install of `<url>`*, the `url` its
     `file://` path), or a package the build installed, `shiftlead` or `sessionorc`, has no directory there
-    (*`<package>` is gone from the live venv*). A read that fails keeps the last `install` with its why, as the
-    live reading does.
+    (*`<package>` is gone from the live venv*). A read that fails keeps the last `install` as it stands and is
+    logged.
   - **A promote passes through it, so one reading is not enough.** `pip install --upgrade` uninstalls the old
     `shiftlead` before it installs the new one, so every healthy promote leaves `shiftlead` with no directory in
     `purelib` for a moment, and a reading that lands there would note a broken copy and print a restore line that
     reinstalls over the running promote. So no reading is taken while any repo's promote or rollback is in flight
     (an `inflight` intent, *The promote is in flight until the smoke ends* below), and one taken then is thrown
-    away; and a reading of *not as built* is first kept as `pending`, shown nowhere and noted to nobody, and
+    away, the next tick reading again; and a reading of *not as built* is first kept as `pending`, shown nowhere and noted to nobody, and
     becomes `state` only when the next reading, on the reports' cadence (five minutes on), says it in the same
     words. A reading of *as built* stands at once and clears a `pending`. The pair by hand, which the home does not
     see in flight, takes seconds, so the second reading finds it done; a lasting breakage is told within one
@@ -2721,16 +2722,18 @@ is agent code and needs no grant; a session doing the same work does.
 
   It is shown where the promote is read:
   - `ao promote status` prints it first, above the repos' lines: *the live copy is not as built: an editable
-    install of /home/…/worktrees/build-td-3318 — put it back: `<the restore line>`*, and `--json` carries it
-    as `host.install`;
+    install of /home/…/worktrees/build-td-3318 — put it back: `<the restore line>`*, and `--json` carries the
+    reading as a `host.install` key beside the repos';
   - `ao doctor`'s **agent** line is a lack with the same words and the line as its cure (§4.7);
   - the person gets **one system note** with the same words, once per `url` and reading, so a state that
-    stands notes once and a second breakage notes again; a note is all the page draws, since the Inbox's
+    stands notes once, across a restart of the home too (what was told is in the host record, `install_told`,
+    until a reading of *as built*), and a second breakage notes again; a note is all the page draws, since the Inbox's
     promote rows are per repo and this is the home's own install.
 
   The **restore line** puts back the commit the record names, without a press, since the press needs a host
   agent that may be what broke. It is printed with absolute paths, `<prefix>` the record's `prefix`, `<root>`
-  the checkout of the registry's repo whose checkout is, or holds as a worktree, the record's `source`, and
+  the checkout of the registry's repo whose checkout is, or holds as a worktree, the record's `source` (its promote
+  tree is its worktree, git's entry for it gone or not), and
   `<tree>` that repo's promote tree (`~/.shiftlead/promotes/<repo>/tree`). The tree is at the commit the
   repo's last run *started* at, not the one it made live (`start` makes it before `run`, and nothing moves it
   back when the run fails), so the host agent reads the tree's `HEAD` with each reading:

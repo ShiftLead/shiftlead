@@ -484,6 +484,50 @@ def test_pretrust_marks_a_worktrees_repository_root_trusted_too(tmp_path, monkey
     assert repository_root(plain) is None  # pytest's temp tree is in no repository
 
 
+def test_pretrust_marks_the_real_path_of_a_folder_reached_through_a_symlink(tmp_path, monkeypatch):
+    # TD-3368: Claude Code reads trust by the real path (2.1.348), so the given path's entry alone met the dialog
+    def trusted(name, cwd):
+        prof = profiles.Profile(name=name, config_dir=tmp_path / name)
+        assert pretrust(cwd, prof) is True
+        assert pretrust(cwd, prof) is False  # every entry is there: no write
+        projects = json.loads((tmp_path / name / ".claude.json").read_text())["projects"]
+        assert all(e == {"hasTrustDialogAccepted": True} for e in projects.values())
+        return set(projects)
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    moved = tmp_path / "moved"
+    moved.mkdir()
+    repo, wt = _repo_with_worktree(moved)
+    link = tmp_path / "link"
+    link.symlink_to(moved)
+    via = link / "repo"
+    via_wt = via / wt.relative_to(repo)
+    assert trusted("worktree", via_wt) == {str(via_wt), str(wt), str(repo)}
+    assert trusted("checkout", via) == {str(via), str(repo)}
+    plain = moved / "plain"
+    plain.mkdir()
+    assert trusted("plain", link / "plain") == {str(link / "plain"), str(plain)}  # in no repository
+    # a link inside one repository that leads into another: the real folder's root is marked too
+    outer = tmp_path / "outer"
+    outer.mkdir()
+    _git("init", "-q", cwd=outer)
+    (outer / "in").symlink_to(repo)
+    assert trusted("across", outer / "in" / "sub") == {
+        str(outer / "in" / "sub"),
+        str(repo / "sub"),
+        str(outer / "in"),
+        str(repo),
+    }
+    # the home folder is no root by its real path either
+    real_home = tmp_path / "real-home"
+    (real_home / "proj").mkdir(parents=True)
+    _git("init", "-q", cwd=real_home)
+    (tmp_path / "home").symlink_to(real_home)
+    given, real = tmp_path / "home" / "proj", real_home / "proj"
+    assert trusted("home", given) == {str(given), str(real)}
+    assert trusted("home-real", real) == {str(real)}
+
+
 def test_repository_root_is_never_the_home_folder_nor_a_bare_repository(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()

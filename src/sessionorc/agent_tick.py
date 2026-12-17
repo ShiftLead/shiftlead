@@ -37,6 +37,7 @@ from sessionorc import (
     gitinfo,
     homesweep,
     hosts,
+    installread,
     link,
     logins,
     mail,
@@ -6672,6 +6673,7 @@ class TickMixin:
                     "prs": {**(old.get("prs") or {}), "error": why, "failed_at": stamp},
                     **({"seams": old["seams"]} if old.get("seams") is not None else {}),
                     **({"synopses": old["synopses"]} if old.get("synopses") is not None else {}),
+                    **({"pdm_live": old["pdm_live"]} if old.get("pdm_live") is not None else {}),
                     "at": str(old.get("at") or stamp),
                 }
         return out
@@ -6785,6 +6787,7 @@ class TickMixin:
         merge_bound = old.get("merge_bound")
         if due:  # `director.merge_paths` read against this repo's own globs (§4.9b, §5, TD-1936)
             merge_bound = TickMixin._merge_bound(root)
+        pdm_live = installread.pdm_live(root) if due else old.get("pdm_live")
         reading = {
             "name": Path(root).name,
             "root": root,
@@ -6796,6 +6799,8 @@ class TickMixin:
             "seams": seams,
             "synopses": synopses,  # where each design's synopsis is (TD-1536)
             **({"merge_bound": merge_bound} if merge_bound else {}),
+            # the worktrees whose `.pdm-python` names the live copy's Python (§4.7 **repos**, TD-3346)
+            **({"pdm_live": pdm_live} if pdm_live is not None else {}),
             # what closed, and by which PR (§4.4 *Repo facts*, TD-604): the history's and the PRs' join
             "completed": ledger_mod.completed(led.get("recent"), (prs or {}).get("recent")),
             "at": at if due else str(old.get("at") or at),

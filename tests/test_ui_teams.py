@@ -1922,6 +1922,39 @@ def test_org_cards_draw_every_key_the_file_holds_past_the_cut_over(tmp_path):
     assert [r["key"] for r in only["rows"]] == ["model"]  # a key the file does not set draws no row
 
 
+def test_a_role_overlays_list_is_joined_and_an_empty_one_reads_none(tmp_path):
+    """TD-3292: a `roles:` overlay's list draws as its items joined by a comma, and *none* where the file empties it."""
+    from shiftlead import org as orgmod
+
+    f = tmp_path / "org.yml"
+    f.write_text(yaml.safe_dump({"roles": {"grinder": {"lane": ["TD-1", "TD-2"], "grants": []}}}, sort_keys=False))
+    (roles,) = setmod.org_cards(orgmod.load(f), cut_over=True)
+    assert [(r["key"], r["value"]) for r in roles["rows"]] == [("grinder", "lane TD-1, TD-2 · grants none")]
+
+
+def test_an_org_teams_card_lists_its_seats_with_their_triggers(tmp_path):
+    """TD-3292: before the cut-over a team's card has a *seats* row, each seat by name with its trigger, and no such
+    row for a team without seats."""
+    from shiftlead import org as orgmod
+
+    doc = {"projects": ORG_PAST_CUT["projects"]}
+    doc["teams"] = {
+        "seated": {
+            "repo": "shiftlead",
+            "seats": [
+                {"name": "docs-audit", "role": "auditor", "trigger": {"prs": 10}},
+                {"role": "auditor", "trigger": {"every": "6h"}},
+            ],
+        },
+        "bare": {"repo": "guardians"},
+    }
+    f = tmp_path / "org.yml"
+    f.write_text(yaml.safe_dump(doc, sort_keys=False))
+    cards = {c["name"]: {r["key"]: r["value"] for r in c["rows"]} for c in setmod.org_cards(orgmod.load(f))}
+    assert cards["seated"]["seats"] == "docs-audit (prs), seated-auditor (every)"
+    assert "seats" not in cards["bare"]
+
+
 def test_the_org_section_draws_teams_before_the_cut_over_and_what_the_file_holds_after(world, client, monkeypatch):
     """TD-3215: the Settings page's Org section, before the cut-over a card per team as before beside the projects,
     after it no team card and an info text that names no Members dialog; the Prices head says what the weights price."""

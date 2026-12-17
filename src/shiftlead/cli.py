@@ -27,6 +27,7 @@ from sessionorc import agent_ids as ids_mod
 from sessionorc import (
     balance,
     hosts,
+    installread,
     ledgerboard,
     logins,
     naming,
@@ -2861,9 +2862,11 @@ def cmd_promote(args: argparse.Namespace) -> int:
         got = call_sync("host")
         if "promotes" not in got:
             raise AgentError(f"the promote runs at the home ({got.get('home')}): run ao promote status there")
-        promotes = got["promotes"]
+        promotes, install = got["promotes"], got.get("install")
 
         def status() -> None:
+            if installread.broken(install):  # the home's own install, above the repos' (§4.7, TD-3346)
+                print(installread.line(install))
             for name, r in promotes.items():
                 print(_promote_line(name, r))
             if not promotes and got.get("promotes_read") is False:  # an older agent sends no field
@@ -2871,7 +2874,7 @@ def cmd_promote(args: argparse.Namespace) -> int:
             elif not promotes:
                 print("no registered repo carries a promote: block (design §5) — nothing promotes")
 
-        return emit(args, promotes, status)
+        return emit(args, promotes if install is None else {"host.install": install, **promotes}, status)
     repo = args.repo or _main_checkout(os.getcwd())
     if not repo:
         raise AgentError("this directory is not in a git checkout; name the repo: ao promote <repo>")
@@ -4443,7 +4446,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     for check in [c for c in doctor.CHECKS if c in wanted]:
         if check == "agent":
             watch = None if node else service.watch_reading()  # the watch stands (§4.10, TD-497)
-            rows += doctor.agent(_version(), _this_promote(host), _build_ahead(host), node, watch)
+            rows += doctor.agent(_version(), _this_promote(host), _build_ahead(host), node, watch, host.get("install"))
         elif check == "tmux":
             rows += doctor.tmux(reading["tmux"])
         elif check == "hooks":
