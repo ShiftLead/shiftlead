@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -90,7 +90,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-17T01:55:40Z",
  "spent_before": {
   "ao-shiftlead-build-td-1007": {
    "claude-opus-5-5": {
@@ -119,9 +119,7 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": 6277,
- "merging": {
-  "head": "d22bbafa5484a819bbb4047ae5c19962ecf91808",
-  "stage": "build",
-  "outcome": "check-waits"
- }
+ "merging": null,
+ "clearing": null,
+ "carried": null
 }
