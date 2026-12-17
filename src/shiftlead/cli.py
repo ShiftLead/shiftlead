@@ -1055,12 +1055,7 @@ def _login_line(lg: dict[str, Any]) -> str:
         held += [f"built-in set {_shown_as(str(x['name']), x.get('label'))}" for x in lg["lists"].get("sets") or ()]
         held += ["the director's list"] if lg["lists"].get("director") else []
         bits.append(f"in {', '.join(held)}" if held else "in no team's list")
-    state = str(lg.get("state") or "")
-    said = logins.STATE_WORDS.get(state, state)
-    if state == "limited" and (at := instant(lg.get("till"))):  # *limited till 17:50*, the weekday in front past today
-        till = at.astimezone()
-        shape = "%H:%M" if till.date() == datetime.now().astimezone().date() else "%a %H:%M"
-        said += f" till {till:{shape}}"
+    said = logins.state_said(lg)  # *limited till 17:50*, the weekday in front past today (§4.2b)
     bits.append(said + (" — these logins read different accounts" if lg.get("mismatch") else ""))
     return "    " + "  ".join(b for b in bits if b)
 
@@ -1069,22 +1064,16 @@ def _login_tree_prose(t: dict[str, Any]) -> None:
     """A tool card's login tree on a switched host, as the Tools page draws it (§4.2b *The page*, §4.5a *Tools page*):
     each account by its label (its key beside it), its logins under it, then *Not signed in* and *Signed in, account
     not named* (TD-2465: every account and login told by its label where one is set)."""
-    logs = t.get("logins") or []
-    placed: set[int] = set()
-    for a in t.get("accounts") or []:
+    placed = logins.tree(t)
+    for each in placed["accounts"]:
+        a = each["account"]
         key = str(a.get("key") or "")
         plan = a.get("plan") or "plan not recorded by the tool"
         billing = f", {a['billing']}" if a.get("billing") else ""
         print(f"  account {_shown_as(key, a.get('label_shown', a.get('label')))}  {plan}{billing}")
-        for lg in logs:
-            if lg.get("account") == key and lg.get("state") != "not_signed_in":
-                placed.add(id(lg))
-                print(_login_line(lg))
-    rest = [lg for lg in logs if id(lg) not in placed]
-    for head, group in (
-        ("Not signed in", [lg for lg in rest if lg.get("state") != "name_account"]),
-        ("Signed in, account not named", [lg for lg in rest if lg.get("state") == "name_account"]),
-    ):
+        for lg in each["logins"]:
+            print(_login_line(lg))
+    for head, group in (("Not signed in", placed["unsigned"]), ("Signed in, account not named", placed["naming"])):
         if group:
             print(f"  {head}:")
             for lg in group:

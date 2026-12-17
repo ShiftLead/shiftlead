@@ -1324,7 +1324,6 @@ def _shown_folder(folder: str, home: str) -> str:
     return "~" + folder[len(home) :] if folder.startswith(home + "/") else folder
 
 
-LOGIN_STATES = logins.STATE_WORDS  # the page's words, and `ao tools`'
 LOGIN_WARNINGS = {
     "billing_mismatch": "its billing is not what the tool records",
     "env_key": "one key from the environment signs in every Gemini login here: their reserves bind nothing in common",
@@ -1351,11 +1350,7 @@ def login_tree(card: dict[str, Any], home: str, weights: Mapping[str, Any] | Non
     till 17:50*, its account at a cap, TD-1975) and its warnings' words."""
     for lg in card.get("logins") or []:
         lg["shown"] = _shown_folder(str(lg.get("folder") or ""), home)
-        lg["said"] = LOGIN_STATES.get(str(lg.get("state")), str(lg.get("state") or ""))
-        if lg.get("state") == "limited" and (till := instant(lg.get("till"))):  # §4.2b *A login's state*
-            local = till.astimezone()  # the weekday in front once the reset is not today: a week's cap
-            shape = "%H:%M" if local.date() == datetime.now().astimezone().date() else "%a %H:%M"
-            lg["said"] = f"limited till {local:{shape}}"
+        lg["said"] = logins.state_said(lg)  # §4.2b *A login's state*, *limited till 17:50*
         lg["warned"] = [LOGIN_WARNINGS.get(w, w) for w in lg.get("warnings") or []]
         lg["form"] = {k: _setting_text(v) for k, v in (lg.get("settings") or {}).items()}  # the Settings form's values
         lg["form"]["pin"] = _setting_text(lg.get("pin"))
@@ -1364,19 +1359,12 @@ def login_tree(card: dict[str, Any], home: str, weights: Mapping[str, Any] | Non
         lg["families"] = fams.get(lg.get("account")) or []  # a pin's choices: its account's families
         lg["fills"] = price_fills(weights or {}, lg["families"])  # prices' fill-in: the Settings page's weights
         lg["fill_id"] = f"fills-{card.get('adapter')}.{lg.get('name')}"  # unique: no tool or login name holds a `.`
-    accounts = []
-    for a in card.get("accounts") or []:
-        key = str(a.get("key") or "")
-        logs = card.get("logins") or []
-        mine = [lg for lg in logs if lg.get("account") == key and lg.get("state") != "not_signed_in"]
-        accounts.append({**a, "name": key.split(":", 1)[-1], "logins": mine})
-    placed = {id(lg) for a in accounts for lg in a["logins"]}
-    rest = [lg for lg in card.get("logins") or [] if id(lg) not in placed]
-    return {
-        "accounts": accounts,
-        "unsigned": [lg for lg in rest if lg.get("state") != "name_account"],
-        "naming": [lg for lg in rest if lg.get("state") == "name_account"],
-    }
+    placed = logins.tree(card)
+    accounts = [
+        {**a["account"], "name": str(a["account"].get("key") or "").split(":", 1)[-1], "logins": a["logins"]}
+        for a in placed["accounts"]
+    ]
+    return {"accounts": accounts, "unsigned": placed["unsigned"], "naming": placed["naming"]}
 
 
 def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None = None) -> dict[str, Any]:
