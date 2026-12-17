@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3342",
+ "holder": null,
  "branch": "build-td-3342",
  "pr": 6291,
  "entered_at": "2026-12-17T02:46:13Z",
@@ -52,9 +52,76 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T05:14:55Z"
+  },
+  {
+   "from": "build",
+   "to": "build",
+   "outcome": "lost",
+   "by": "home",
+   "reason": "to-person",
+   "run": {
+    "session": "ao-shiftlead-build-td-3342",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T05:16:02Z",
+    "ended": "2026-12-17T07:21:03Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1504264,
+      "cache_write": 69578,
+      "input": 40,
+      "output": 8358,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0248
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 88,
+      "output": 19701,
+      "cache_read": 4220807,
+      "cache_write": 102409,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0578
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T07:21:03Z"
+  },
+  {
+   "from": "build",
+   "to": "person",
+   "outcome": "ask",
+   "by": "home",
+   "reason": "to-person",
+   "at": "2026-12-17T07:21:03Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Two sessions in a row were lost on this entry, what next?",
+  "context": "The sessions holding it in the stage build ended or went silent twice.",
+  "answers": {
+   "Back to Build \u2014 a session starts this stage again": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-17T07:21:03Z",
+  "nonce": "5c64ae15e129",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3342": {
@@ -71,5 +138,6 @@
    }
   }
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
+ "gate_after_merge": false
 }
