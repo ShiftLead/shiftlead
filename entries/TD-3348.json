@@ -2,17 +2,17 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T01:07:52Z",
+ "entered_at": "2026-12-17T01:11:42Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9a810da2134ccc90e951299431a6c87eb38def19",
+   "head": "ab05985e4387a2c25067c15cfc30dfe7bc0146e4",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T01:07:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6261 at ab05985 against TD-3348's Done when, \u00a74.5 *Responsiveness* rule 4 and `app.js`, `queue.py` and the templates at that head. Three findings, two I would not ship with. 1. **Blocking: the compare treats a ticking clock as a move.** The patch is to swap a node wherever its `outerHTML` differs from its record, but the markup holds ages rendered server-side from `now`: every completed line's `<span class=\"qsub qage\">{{ ln.age }}</span>` (`queue_part.html:36`, `queue.py:1915` and `:1951`) and a mail row's `<span class=\"st age\" \u2026>{{ e.age }}</span>` on a card (`inbox_row.html`, `app.py:2422`). `_age` (`common.py:1575-1581`) writes seconds under a minute and `2h 5m` under a day, so the text changes at least every minute. With no entry or message moved, a re-read a minute after the last draw replaces every completed line closed today with a commit time and every card holding such a row, and one a few seconds after a load replaces those whose minute turned. So \"draws only what moved\" and \"a draw is as large as its moves, which on a re-read are few\" (also the reason slices are ruled out) do not hold, and TD-3364's Done when does not catch it: its test uses a byte-identical answer. The home's rows keeper leaves these words out of its own compare for this reason (`CLOCK_KEYS`, \u00a74.5 rule 1's area), as does `AO.itemSig`. The design should say the compare leaves the clock words out (or that they are not rendered into what is compared), and TD-3364 should test a re-read whose only difference is an age. 2. **Blocking: a drawn node is also drawn from a reading without a swap, so the record goes stale.** The rule is \"that record \u2026 moves only when the node is swapped\". But where the reading holds a drawn card only as a stub, `patch` writes the stub's `data-status`, `st-` class and header status word into the drawn card in place with `AO.qStatusPatch` (`app.js` in `patch`: `if (st && st.stub) { if (!holds(el)) AO.qStatusPatch(\u2026); return; }`). Built as written: card A is drawn at load with record X; re-read 1 has A past the cut as a stub with status *stalled*, drawn in place, record still X; re-read 2 has A whole again, markup X. The compare is equal, A is never swapped, and it reads *stalled* though the reading does not, with nothing for the bar to count if its place held. Today the empty record makes re-read 2 swap it. The same applies to the `part:\u2026:.qright` record on the unit-by-unit path. This breaks the design's own claim that the compare is \"with what is on the screen, never with a reading that was never drawn\". The rule and TD-3364's Fix 1 need the status patch to drop (or update) that card's `card:` and `part:` entries, with a test. 3. Not blocking: TD-3364's Done when \"a re-read that moves one card replaces that card alone\" is not what the patch can do. A move within Up next changes the server-rendered `.qplace` number on every card between the old and new places (`queue_card.html`, `{{ c.place }}` / `mine[0].n`), so those cards' markup differs too, and a card that changed group is passed over and replaces nothing. Say \"a re-read that changes one card's words replaces that card alone\", or have the compare leave `.qplace` out (`patchCard` already keeps the drawn one). The rest checks against the code: the record beginning empty at a load and each `drawWhole`, `qbarFloat`'s `offsetHeight` read only when the bar floats, and the 0 ms / 1500 ms split and the `busy` drop in both `AO.queue` and the card's page.",
+   "by": "ao-shiftlead-first-read-td-3348",
+   "to": "design",
+   "head": "ab05985e4387a2c25067c15cfc30dfe7bc0146e4",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T01:08:42Z",
+    "ended": "2026-12-17T01:11:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2906887,
+      "cache_write": 163099,
+      "input": 48,
+      "output": 16915,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4031
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 22,
+      "output": 9620,
+      "cache_read": 935654,
+      "cache_write": 109664,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.722
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T01:11:42Z"
   }
  ],
  "intent": null,
