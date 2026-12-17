@@ -2,17 +2,17 @@
  "id": "TD-3378",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3378",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3378",
  "pr": 6353,
- "entered_at": "2026-12-17T14:54:23Z",
+ "entered_at": "2026-12-17T15:54:30Z",
  "counts": {
-  "design:work-pushed": 1,
+  "design:work-pushed": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T14:54:23Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3378",
+   "to": "first-read",
+   "head": "936c70d4da29291f8af3786435b90406a52bcc2f",
+   "run": {
+    "session": "ao-shiftlead-design-td-3378",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T15:18:00Z",
+    "ended": "2026-12-17T15:54:30Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 991055,
+      "cache_write": 169983,
+      "input": 1249,
+      "output": 13137,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8259
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 2812,
+      "output": 44257,
+      "cache_read": 4252848,
+      "cache_write": 293274,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0931
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T15:54:30Z"
   }
  ],
  "intent": null,
