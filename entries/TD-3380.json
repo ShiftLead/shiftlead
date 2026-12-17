@@ -2,17 +2,18 @@
  "id": "TD-3380",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3380",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3380",
  "pr": 6364,
- "entered_at": "2026-12-17T16:22:57Z",
+ "entered_at": "2026-12-17T16:25:18Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T16:22:57Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6364 at cb6020af, the head the first read saw; none of its four findings is fixed, and after this stage only the fact-check and the merge are left, so I checked each against the code. The five minutes, the rest_from clock, the not-due rule, the hover and TD-3421's tests otherwise hold and meet the Done when. Two findings block. BLOCKING 1. docs/design/4.4-host-agent.md, When a holder is stuck: 'an ask or a steer still open in its outbox, whoever it is to' holds the word off whatever the question is about. An ask to the person has no bound and never expires (agent_mail.py, the 'carries no bound and never expires' refusal), so a holder that has truly stopped with an old open ask about another entry, or about nothing, never reads stalled. Today work.waiting_of drops an ask whose about names no reference, so that stop does read stalled; this design would hide it. The paragraph's backstop fails in the same case: it says the home acts at two hours (4.9c Silent), but stage_fetch.sessions_read counts any open outbox entry as a wait, so that holder is not silent either, and only the 12-hour lease (which holds only for a question about the entry) is left. TD-3380 asks that a true stop still reads stalled, and soon. Cure: count a question only where it is about the row's entry or its PR, or is to another session (which has a bound, so it ends by itself), with a test in TD-3421 for an idle holder whose only open ask is to the person about something else; or, if any open question is meant to hold it, say so under Accepted with the reason, correct the two-hours sentence for that case, and say it in the synopsis. BLOCKING 2. docs/synopses/TD-3380.md, The key choices: 'the ordinary gaps between turns with nothing running were all under 70 seconds' is not what docs/history/TD-3380.md records. Of 20 doorbell-begun gaps 16 were within 69 s; the others were 368, 960, 3,290 and 19,612 s, and only the first two had a background run. So two gaps with nothing running took 55 minutes and 5.4 hours. The design's Why five minutes ('the longest ordinary gap read was 69 seconds') leaves them out too, and the PR body says only that two of the four had a background run. This is the evidence the person weighs the five minutes on. Say in the history, the design and the synopsis what those two were and why they are not ordinary (a wait on somebody's answer, say, which the open-question rule covers), or state the figures as read: 16 of 20 within 69 s, two longer with a run going, two longer with none, which would read stalled. NOT BLOCKING, fix in the same push. 3. docs/design/4.5a-controls.md:167 (Queue card: holder's word) still says stalled opens the first of the records 'that read idle or stuck'; its twin in 4.5-ui.md now says 'that are stuck (\u00a74.4 When a holder is stuck)'. 4. docs/design/4.4-host-agent.md:3195-3196 still gives the bare red-PR word because 'an idle session is fixing nothing', while the new rule and TD-3421's test read '\u00b7 being fixed' for a co-holder idle under five minutes. Point it at When a holder is stuck and drop or reword the reason.",
+   "by": "ao-shiftlead-second-read-td-3380",
+   "to": "design",
+   "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3380",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T16:23:21Z",
+    "ended": "2026-12-17T16:25:18Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 936147,
+      "cache_write": 158174,
+      "input": 18,
+      "output": 8110,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8032
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T16:25:18Z"
   }
  ],
  "intent": null,
