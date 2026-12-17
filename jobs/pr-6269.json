@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6269",
+ "holder": null,
  "branch": "lift/TD-1007/until-2026-12-17",
  "pr": 6269,
- "entered_at": "2026-12-17T00:29:09Z",
+ "entered_at": "2026-12-17T00:30:21Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "6dc7c6453728bc05e12c12b6da204d31d3a90fe7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6dc7c6453728bc05e12c12b6da204d31d3a90fe7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "6dc7c6453728bc05e12c12b6da204d31d3a90fe7",
    "at": "2026-12-17T00:29:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-protected-read-job-pr-6269",
+   "to": "merge",
+   "head": "6dc7c6453728bc05e12c12b6da204d31d3a90fe7",
+   "at": "2026-12-17T00:30:21Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "6dc7c6453728bc05e12c12b6da204d31d3a90fe7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
