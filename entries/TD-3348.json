@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3348",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
  "entered_at": "2026-12-17T13:46:40Z",
@@ -16,7 +16,7 @@
  },
  "moves": 18,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "e5274929940686e179c5f30f38f74788c8700dbf",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e5274929940686e179c5f30f38f74788c8700dbf",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -971,6 +976,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T13:46:40Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready, read at e527492; merges cleanly with main. Checked against app.js at that head: clockless already empties CLOCKED and drops data-shown; AO.asDrawn/AO.sameDrawn and their two callers (a card's page, the team page's head) fit the planned AO.compared, and data-doing-at/data-taken-at are not in that head; applied starts empty and drawWhole clears it; qbarFloat reads offsetHeight and sets --qbarh only while on; busy drops a read; the back-forward stub path leaves the visibilitychange read able to draw whole, which Fix 5's held() before readRest closes; TD-3402 is archived Superseded with its selection test in TD-3364's Done when. One finding, not blocking: three sentences of screen 12 in 4.5-ui.md state what TD-3364 has yet to build with no 'designed, not built' mark ('whether that read was out or still waited for another to end'; 'each patch reads the reading's card and reapplies the keep over the drawn one, whether or not it was swapped'; 'one read for every move inside that wait'). Rule 4, which each names, carries the mark, and TD-3364's merge makes them true.",
+   "by": "ao-shiftlead-fact-check-td-3348",
+   "to": "merge",
+   "head": "e5274929940686e179c5f30f38f74788c8700dbf",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:47:01Z",
+    "ended": "2026-12-17T13:48:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1300546,
+      "cache_write": 154391,
+      "input": 24,
+      "output": 2714,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9049
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:48:46Z"
   }
  ],
  "intent": null,
@@ -1018,5 +1064,10 @@
   "ao-shiftlead-fact-check-td-3348": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e5274929940686e179c5f30f38f74788c8700dbf",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
