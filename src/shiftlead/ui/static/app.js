@@ -232,7 +232,12 @@
     });
     if (!r.ok) {
       let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
-      const err = new Error(t); err.status = r.status; throw err;  // a 503 is a verdict unknown (TD-806)
+      const err = new Error(t); err.status = r.status;  // a 503 is a verdict unknown (TD-806)
+      // a press whose operation opened and failed within the wait: the refusal names it, so its line ends at the
+      // target's next operation, as an operation's end does (§4.4, TD-3199); a refusal from memory names none
+      const named = asOp ? r.headers.get("x-ao-op") || "" : "";
+      if (named) { err.op = named; AO.opMineAdd(named); }
+      throw err;
     }
     const res = await r.json();
     if (asOp && res && res.state === "running" && res.op) {
@@ -329,9 +334,32 @@
     });
   };
   AO.opHeard = function (op) {
+    if (op && op.id && op.state === "running") AO.opEndsLines(op);
     if (!op || !op.id || op.state === "running") return;
     const w = opWaiters[op.id];
     if (w) w(opEnded(op));
+  };
+  // an operation's failed line ends at its target's next operation, as the home ends it (§4.4, TD-3199): on every
+  // page, a row the reading no longer holds among them, whose node is kept as drawn; this tab's own failed operation's
+  // line too, which a gone row keeps till then. A refusal the page holds with no operation (answered at once) is left
+  // until the item's next press here or a reload
+  AO.opEndsLines = function (op) {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    const ts = [op.target, ...(op.also || [])].filter(Boolean);
+    document.querySelectorAll(".mailrow[data-msg]").forEach((r) => {
+      // a board row's `data-msg` ends with its target; a ledger row names its own in `data-target` (its `data-msg`,
+      // `ledger:<repo>:TD-n`, is not the operation's `ledger:<repo>#TD-n`), and a mail row its `mail:<entry id>`, with
+      // its entry's `ledger:<repo>#TD-n` where it draws a blocked outcome's Lift the hold — space-separated
+      const m = r.dataset.msg, own = (r.dataset.target || "").split(" ").filter(Boolean);
+      if (!ts.some((t) => own.includes(t) || m === t || m.endsWith(`:${t}`))) return;
+      // the home's line: marked held, or this tab's own drawn from the rows after a load (`.rowerr[data-op]`)
+      const mine = AO.pressErrs[m], held = r.querySelector(".qpress.qp-err[data-held], .rowerr[data-held]")
+        || [...r.querySelectorAll(".rowerr[data-op]")].some((e) => e.dataset.op !== op.id);
+      if (mine ? !(mine.op && mine.op !== op.id) : !held) return;
+      delete AO.pressErrs[m];
+      AO.clearPressErr(r);
+      r.querySelectorAll(".rowerr[data-op]").forEach((e) => { if (e.dataset.op !== op.id) delete e.dataset.op; });
+    });
   };
   // asks the home after the operations this page waits on: one it no longer knows is ended — with the restart's words
   // where its start time moved
@@ -1941,11 +1969,15 @@
     answers: el.dataset.answers === "1", op: el.dataset.op,
     by: AO.opMine(el.dataset.op) ? "" : el.dataset.actor === "person" ? "you, on another page" : el.dataset.actor || "" });
   // a refusal on its row: on a Queue card's item with a bar, its press line (red, replacing the item's other press
-  // line while it stands); anywhere else, the row's error line as before
+  // line while it stands); anywhere else, the row's error line as before. A failed operation's line another page
+  // pressed (`op`, not this tab's), the one the home holds, is marked `data-held`: drawn on no row the reading no longer
+  // holds (*gone* hides it, as the CSS says). A refusal of this tab's own press, answered at once or by its operation's
+  // end, is the page's and stays on a gone row; either ends at its target's next operation (`AO.opEndsLines`, TD-3199)
   AO.drawPressErr = function (row, err) {
     if (!row || !err) return;
     const er = row.querySelector(".rowerr"), bar = row.querySelector(".qabar");
-    if (!bar || !row.closest(".qcard")) { if (er) { er.textContent = err.words; er.hidden = false; } return; }
+    const mark = (el) => { if (err.op && !AO.opMine(err.op)) el.dataset.held = "1"; else delete el.dataset.held; };
+    if (!bar || !row.closest(".qcard")) { if (er) { er.textContent = err.words; er.hidden = false; mark(er); } return; }
     if (er) { er.textContent = ""; er.hidden = true; }
     let line = row.querySelector(".qpress.qp-err");
     if (!line) {
@@ -1954,7 +1986,7 @@
       at.parentNode.insertBefore(line, at);
     }
     row.querySelectorAll(".qpress:not(.qp-err)").forEach((p) => { p.hidden = true; });
-    line.dataset.words = err.words; line.dataset.sent = err.sent ? "1" : "";
+    line.dataset.words = err.words; line.dataset.sent = err.sent ? "1" : ""; mark(line);
     line.textContent = AO.pressErrLine(err);
   };
   // a line the home holds, drawn: on a Queue card's item as its red press line; elsewhere the rows' words stand, with
@@ -1962,7 +1994,8 @@
   AO.drawHeldErr = function (row, el) {
     const err = AO.heldErr(el);
     if (row.querySelector(".qabar") && row.closest(".qcard")) { AO.drawPressErr(row, err); return; }
-    el.hidden = false; el.textContent = AO.pressErrLine(err);
+    el.hidden = false; if (AO.opMine(err.op)) delete el.dataset.held; else el.dataset.held = "1";
+    el.textContent = AO.pressErrLine(err);
   };
   // a load asks after its operations once the page is drawn (TD-3193): no timer, and nothing asked with none kept
   if (typeof document !== "undefined" && document.addEventListener) {
@@ -5290,7 +5323,8 @@
     const kept = {};
     if (root) root.querySelectorAll(".rowerr:not([hidden]), .qpress.qp-err").forEach((el) => {
       const row = el.closest(".mailrow"), m = row && row.dataset.msg;
-      if (el.dataset.op || (row && row.querySelector(".rowerr[data-op]"))) return;  // the home's: the rows draw it again
+      // the home's: the rows draw it again, and a line drawn from it (`data-held`) is never kept as the page's own
+      if (el.dataset.op || el.dataset.held || (row && row.querySelector(".rowerr[data-op]"))) return;
       if (m) kept[m] = AO.pressErrs[m] || AO.pressErr(el.dataset.words || el.textContent, el.dataset.sent === "1", "");
     });
     return kept;

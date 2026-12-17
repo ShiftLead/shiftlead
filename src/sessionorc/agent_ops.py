@@ -167,7 +167,16 @@ class OpsMixin:
                     continue
         finally:
             opened.cancel()
-        return task.result()
+        if press.op is None or not press.page or task.cancelled() or task.exception() is None:
+            return task.result()
+        # failed within the wait, its operation opened: the refusal names it, so the page's line ends at the target's
+        # next operation as the home's does; one refused from memory opened none and names none (§4.4, TD-3199)
+        err = task.exception()
+        if isinstance(err, RpcError):
+            err.data = {**(err.data or {}), "op": press.op["id"]}  # a refusal in the home's words: nothing sent
+            raise err
+        log.error("press %s failed", press.kind, exc_info=err)
+        raise RpcError(f"{type(err).__name__}: {err}", op=press.op["id"], sent=True) from err
 
     async def _press_run(self, press: Press, method: Any, params: dict[str, Any]) -> Any:
         """The press's body, then, for a page's press whose operation is open, `_op_settle`: done, refused or

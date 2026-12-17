@@ -314,10 +314,10 @@ def test_a_reason_is_kept_by_its_permissions_call_where_the_box_carries_one(prob
 def test_a_gone_item_and_a_done_header_keep_its_own_page(probe):
     assert probe["gone_unit"] == {"marked": True, "own": True, "word": "gone — refresh"}
     assert probe["done_head"] == {"marked": True, "own": True, "word": "done", "href": "/card/A"}
-    # what *gone* and *done* hide is the controls, never a link
+    # what *gone* and *done* hide is the controls and a failed operation's line, the home's (TD-3199), never a link
     css = (UI / "static" / "app.css").read_text()
     hide = [ln for ln in css.splitlines() if ln.startswith((".qgone ", ".qheaddone ")) and "visibility: hidden" in ln]
-    assert len(hide) == 2 and not any(re.search(r"(^|[\s,>])a([\s,.{:\[]|$)", ln.split("{")[0]) for ln in hide)
+    assert len(hide) == 3 and not any(re.search(r"(^|[\s,>])a([\s,.{:\[]|$)", ln.split("{")[0]) for ln in hide)
 
 
 # -- ‹ Queue from a card opened by Its own page -----------------------------------------------------------------------

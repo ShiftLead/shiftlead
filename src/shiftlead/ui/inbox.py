@@ -4043,6 +4043,8 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "row": "ledger",
                 "id": e["id"],
                 "row_id": f"ledger:{name}:{e['id']}",  # the row's `data-msg` and fold key: an id is per repo
+                # its operations' target, as `ops.ledger_target` names it: the row's `data-target` (TD-3199)
+                "op_target": f"ledger:{queue_mod.qid(name, e['id'])}",
                 "kind": "ledger · yours" if owner else "ledger · your decision",
                 "name": name,
                 "title": e.get("title") or "",

@@ -1474,8 +1474,12 @@ async def agent_call(method: str, **params: Any) -> Any:
         raise HTTPException(503, f"host agent unreachable: {e}") from e
     except AgentError as e:
         # a refusal the home marks `conflict` is a 409: the page read is stale (Go now's builds changed, §4.4 *Go now
-        # lifts the design and its builds*, TD-2027)
-        raise HTTPException(409 if e.data.get("conflict") else 400, str(e)) from e
+        # lifts the design and its builds*, TD-2027). A press's operation that opened and failed within the page's
+        # wait names itself (`op`, in `X-AO-Op`), so its line ends at the target's next operation (§4.4, TD-3199);
+        # one whose failure may have written (`sent`) is a 503, a verdict unknown, as its `op` event would say
+        op = str(e.data.get("op") or "")
+        status = 503 if op and e.data.get("sent") else 409 if e.data.get("conflict") else 400
+        raise HTTPException(status, str(e), headers={"X-AO-Op": op} if op else None) from e
 
 
 def _lift_builds(body: dict[str, Any]) -> list[str]:

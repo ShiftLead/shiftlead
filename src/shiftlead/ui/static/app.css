@@ -1838,6 +1838,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .queuepage .qheldw { display: inline-block; visibility: hidden; margin: 0 4px; font-size: var(--t-mono-s); color: var(--muted); }
 .queuepage .qcard[data-waits] .qheldw { visibility: visible; }
 .qgone button, .qgone details.more, .qgone details.qdots, .qgone input, .qgone textarea, .qgone form { visibility: hidden; }
+/* a failed operation's line another page pressed, the home's, is drawn on no row the reading no longer holds; this
+   tab's own refusal stays, answered at once or by its operation (§4.4 *A press is an operation*, §4.5a, TD-3199) */
+.qgone .qpress.qp-err[data-held], .qgone .rowerr[data-held] { visibility: hidden; }
 .qgone { opacity: .7; }
 .qgonew { visibility: visible; margin-right: 8px; color: var(--muted); font-style: italic; }
 .qheaddone > .qmain > .qright button, .qheaddone > .qmain > .qright details.qdots, .qheaddone > .qmain > .qright details.more { visibility: hidden; }
