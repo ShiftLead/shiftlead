@@ -178,11 +178,12 @@ def test_a_tree_whose_lock_is_held_is_left_alone_and_done_once_it_is_free(repo, 
 
 
 def test_every_write_back_s_body_is_known():
-    for body in (board.PR_BODY, board.RANK_BODY, board.LIFT_BODY, board.ASK_BODY, board.ARCHIVE_BODY):
-        assert cutshort.write_back_body(body)
-    assert cutshort.write_back_body(board.UNAPPLIED_BODY)
-    assert cutshort.write_back_body(board.CLEAR_BODY.format(why=board.MOVED_WHY))
+    bodies = {n: b for n, b in vars(board).items() if n.endswith("_BODY")}  # each one, so a new one is asked for here
+    assert {"PR_BODY", "ARCHIVE_BODY", "ARCHIVE_GATED_BODY", "CLEAR_BODY"} <= bodies.keys()
+    for name, body in bodies.items():
+        assert cutshort.write_back_body(body.format(why=board.MOVED_WHY, checks="TD-191, TD-192")), name
     assert not cutshort.write_back_body(board.CLEAR_BODY.format(why=""))
+    assert not cutshort.write_back_body(board.ARCHIVE_GATED_BODY.format(checks=""))
     assert not cutshort.write_back_body("Fixes the doorbell.")
     assert cutshort.branch_time("board/repo/20261212101010-abc1234", "repo") == datetime(
         2026, 12, 12, 10, 10, 10, tzinfo=UTC

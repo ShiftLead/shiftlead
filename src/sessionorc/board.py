@@ -1761,7 +1761,7 @@ ARCHIVE_BODY = (
     "shiftlead archives an entry no pull request will archive, through the ledger's writer (design §4.9c *Who archives "
     "the entry*)."
 )
-ARCHIVE_GATED = (
+ARCHIVE_GATED_BODY = ARCHIVE_BODY + (
     " {checks} waited on it: each now waits on its live gate, which lifts once this pull request is in the live copy "
     "(design §4.9b *A live check waits on a gate for its build to be live*)."
 )
@@ -1861,7 +1861,7 @@ def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, A
             archive_subject(tid),
             clock,
             lambda: _git(t, "cat-file", "-e", f"origin/{want}:{rel}").returncode == 0,
-            body=ARCHIVE_BODY + (ARCHIVE_GATED.format(checks=", ".join(checks)) if checks else ""),
+            body=ARCHIVE_GATED_BODY.format(checks=", ".join(checks)) if checks else ARCHIVE_BODY,
             also=[os.path.relpath(p, t) for p in changes],
         )
     except (Refused, ledgerboard.Refused, OSError) as e:

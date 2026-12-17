@@ -6,13 +6,13 @@ its bare origin; every landed commit passes ledgerboard's tripwire."""
 from __future__ import annotations
 
 import subprocess
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from _v3board import ref_of, write_board
 
-from sessionorc import board, ledgerboard
+from sessionorc import board, cutshort, ledgerboard
 from sessionorc import ledger as ledger_mod
 
 BOARD_HEAD = "# User attention\n\nFormat: `- [ ] …`\n\nPeople: paul\n\n## Needs the user\n\n"
@@ -431,6 +431,36 @@ def test_an_unreadable_promote_block_archives_nothing_while_a_live_check_waits(r
         board.archive_entry(repo, "TD-190", "its last part merged")
     git(repo, "cat-file", "-e", "origin/main:docs/ledger/TD-190.md")
     assert git(board.tree_dir(repo), "status", "--porcelain") == ""
+
+
+def test_a_gated_archive_cut_short_before_its_merge_is_closed_and_archived_again(repo, monkeypatch):
+    """§4.4 *What a cut-short write leaves*: the home knows the pull request of an archive that gated a live check as
+    its own, so a stop between the push and the merge leaves nothing open and the next archive lands."""
+
+    class Stopped(BaseException):
+        """The home stopping mid-write: no `Refused`, so `_land`'s own cleanup never runs."""
+
+    real = board._gh
+
+    def stop(t, clock, step, *args):
+        if step == "gh pr merge":
+            raise Stopped
+        return real(t, clock, step, *args)
+
+    (repo / ".shiftlead.yml").write_text(PROMOTE)
+    was = _entry(190).replace("**Blocked by:** decision (paul)\n", "").replace("**Ask:** Go on TD-190?\n\n", "")
+    _push(repo, [], {190: was, 191: _waiter(191, "live-check")})
+    monkeypatch.setattr(board, "_gh", stop)
+    with pytest.raises(Stopped):
+        board.archive_entry(repo, "TD-190", "its last part merged")
+    monkeypatch.setattr(board, "_gh", real)
+    got = cutshort.sweep([repo], now=datetime.now(UTC) + timedelta(seconds=board.BOUND + 60))
+    assert [(d["pr"], d["action"]) for d in got] == [(1, "closed")]
+    assert board.archive_entry(repo, "TD-190", "its last part merged").get("commit")
+    git(repo, "fetch", "-q", "origin")
+    tree = _tree(repo, "origin/main")
+    assert "docs/ledger/archive/TD-190.md" in tree
+    assert _blocked(tree["docs/ledger/TD-191.md"]) == "event (live-td190)"
 
 
 MOVED_LOG = "\n**Log:**\n- 2026-11-20: asked by the stage record: n1\n"
