@@ -19,7 +19,7 @@
     is made inside the node -#}
 {% macro login_row(c, lg, node="") %}{% set fill_id = (node ~ "." if node else "") ~ lg.fill_id %}
       <div class="toollogin" id="login-{{ node ~ '.' if node else '' }}{{ c.adapter }}:{{ lg.name }}" data-login="{{ c.adapter }}:{{ lg.name }}" data-version="{{ lg.version or '' }}" data-label="{{ lg.label or '' }}" data-note="{{ lg.note or '' }}" data-ended="{{ lg.ended_records or 0 }}">
-        <div class="tlname"><span class="mono toolloginname">{{ lg.label or lg.name }}</span><button class="btn sm link toolpen" type="button" data-tool-act="label" title="{{ help_title('tools-label') }}" aria-label="label {{ lg.name }}">✎</button>
+        <div class="tlname"><span class="mono toolloginname">{{ lg.label or lg.name }}</span><button class="btn sm link toolpen" type="button" data-tool-act="label"{{ help_attr('tools-label') }} aria-label="label {{ lg.name }}">✎</button>
           {%- if lg.label %}<div class="mono note">{{ lg.name }}</div>{% endif %}</div>
         <div class="tlwhere"><div><span class="mono note toolfolder">{% for part in lg.shown.split('/') %}{{ part }}{% if not loop.last %}/<wbr>{% endif %}{% endfor %}</span>{% if lg.pin %} <span class="note toolpin"><i>pinned: {{ lg.pin }}</i></span>{% endif %}</div>
           {%- if lg.lists %}<div class="note toollists">{% if lg.lists.teams or lg.lists.sets or lg.lists.director %}in {% for x in lg.lists.teams %}<a href="/teams/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.sets or lg.lists.director %}, {% endif %}{% endfor %}{% for x in lg.lists.sets %}built-in set <a href="/builtins/{{ x.name | urlencode }}">{{ x.label or x.name }}</a>{% if not loop.last or lg.lists.director %}, {% endif %}{% endfor %}{% if lg.lists.director %}the director's list{% endif %}{% else %}in no team's list{% endif %}</div>{% endif %}
@@ -30,17 +30,17 @@
         <div class="tlstate"><span class="toolstate state-{{ lg.state }}">{{ lg.said }}</span></div>
         <div class="tlacts">
         {%- if node %}
-        {%- elif lg.state == 'not_signed_in' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in</button>
-        {%- elif lg.state == 'sign_in_again' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell" title="{{ help_title('tools-sign-in') }}">Sign in again</button>{% endif %}
-        {%- if lg.state == 'name_account' or lg.mismatch %}<button class="btn sm primary toolact" type="button" data-tool-act="account" title="{{ help_title('tools-name-account') }}">Name its account</button>{% endif %}
+        {%- elif lg.state == 'not_signed_in' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell"{{ help_attr('tools-sign-in') }}>Sign in</button>
+        {%- elif lg.state == 'sign_in_again' %}<button class="btn sm primary toolact" type="button" data-tool-act="shell"{{ help_attr('tools-sign-in') }}>Sign in again</button>{% endif %}
+        {%- if lg.state == 'name_account' or lg.mismatch %}<button class="btn sm primary toolact" type="button" data-tool-act="account"{{ help_attr('tools-name-account') }}>Name its account</button>{% endif %}
         <details class="more"><summary class="btn sm link tooldots" title="more" aria-label="more for {{ lg.name }}">⋯</summary>
           <div class="menu">
             {%- if not node %}
-            <button type="button" data-tool-act="shell" title="{{ help_title('tools-login-shell') }}">Open a shell here</button>{% endif %}
-            <button type="button" data-tool-act="settings" title="{{ help_title('tools-settings') }}">Settings</button>
-            <button type="button" data-tool-act="note" title="{{ help_title('tools-note') }}">Edit note</button>
+            <button type="button" data-tool-act="shell"{{ help_attr('tools-login-shell') }}>Open a shell here</button>{% endif %}
+            <button type="button" data-tool-act="settings"{{ help_attr('tools-settings') }}>Settings</button>
+            <button type="button" data-tool-act="note"{{ help_attr('tools-note') }}>Edit note</button>
             <hr class="menurule">
-            <button class="danger" type="button" data-tool-act="forget" title="{{ help_title('tools-forget') }}">Forget this login</button>
+            <button class="danger" type="button" data-tool-act="forget"{{ help_attr('tools-forget') }}>Forget this login</button>
           </div></details></div>
         <form class="toolsettings toolpanel" data-billing="{{ lg.form.billing }}" hidden>
           <div class="toolpaneltitle">Settings for <span class="mono">{{ lg.label or lg.name }}</span></div>
@@ -80,7 +80,7 @@
       {%- if g.metered %}<span title="{{ g.age }}">{{ w.label }} · {{ w.line }}{% if g.stale and w.used is not none %} · <span class="toolstale">stale</span>{% endif %}</span>
       {%- elif w.used is none %}<span>No usage reading yet{% if g.gauges | length > 1 or w.label != "week" %} · {{ w.label }}{% endif %}</span>
       {%- else %}<span title="{{ g.age }}"><b>{{ w.used | round | int }}%</b> of the {{ w.label }} used{% if w.resets %} · resets {{ w.resets }}{% endif %}{% if g.stale %} · <span class="toolstale">stale</span>{% endif %}</span>{% endif %}
-      <label class="k" title="{{ help_title('tools-keep-back') }}">{{ "amount" if g.metered else "keep back" }} <input class="input mono toolkeep" size="6" name="{{ w.label }}" value="{{ w.value }}" data-was="{{ w.value }}" placeholder="—" autocomplete="off" spellcheck="false" aria-label="{{ a.key }} {{ w.label }} {{ 'amount' if g.metered else 'reserve' }}"></label>
+      <label class="k"{{ help_attr('tools-keep-back') }}>{{ "amount" if g.metered else "keep back" }} <input class="input mono toolkeep" size="6" name="{{ w.label }}" value="{{ w.value }}" data-was="{{ w.value }}" placeholder="—" autocomplete="off" spellcheck="false" aria-label="{{ a.key }} {{ w.label }} {{ 'amount' if g.metered else 'reserve' }}"></label>
       {%- if w.value and w.line and not g.metered %}<span class="note">{{ w.line }}</span>{% endif %}
     </div>
   </div>
@@ -98,7 +98,7 @@
   {% for c in t.tools %}
   <section class="toolsec" data-adapter="{{ c.adapter }}">
     <div class="toolhead"><span class="h2 toolname">{{ c.label }}</span><span class="mono note toolver" title="{{ c.version or '' }} · {{ c.binary }}">{{ c.short or "version not read" }}</span>
-      {%- if c.tree %}<span class="grow"></span><button class="btn sm link tooladd" type="button" title="{{ help_title('tools-add-login') }}" aria-expanded="false">+ Add login</button>{% endif %}</div>
+      {%- if c.tree %}<span class="grow"></span><button class="btn sm link tooladd" type="button"{{ help_attr('tools-add-login') }} aria-expanded="false">+ Add login</button>{% endif %}</div>
     {% if c.tree %}
     <form class="tooladdform toolpanel" data-tool="{{ c.adapter }}" hidden>
       <div class="toolpaneltitle">Add a {{ c.label }} login{% if node %} on <span class="mono">{{ node }}</span>{% endif %}</div>
@@ -112,7 +112,7 @@
     </form>
     {% for a in c.tree.accounts %}
     <div class="toolbox">
-      <div class="toolacct hasgauge" data-account="{{ a.key }}" data-version="{{ a.version or '' }}" data-label="{{ a.label or '' }}"><div><span class="toolacctname">{{ a.label or a.name }}</span><button class="btn sm link toolpen" type="button" data-tool-act="label" title="{{ help_title('tools-label') }}" aria-label="label {{ a.name }}">✎</button>{% if a.label %} <span class="mono note">{{ a.name }}</span>{% endif %}
+      <div class="toolacct hasgauge" data-account="{{ a.key }}" data-version="{{ a.version or '' }}" data-label="{{ a.label or '' }}"><div><span class="toolacctname">{{ a.label or a.name }}</span><button class="btn sm link toolpen" type="button" data-tool-act="label"{{ help_attr('tools-label') }} aria-label="label {{ a.name }}">✎</button>{% if a.label %} <span class="mono note">{{ a.name }}</span>{% endif %}
         <div class="note">{{ a.plan or "plan not recorded by the tool" }}{% if a.billing %} · {{ a.billing }}{% endif %}</div>
         {% if a.models and a.models.families %}<div class="mono toolfams">{{ a.models.families | join(" · ") }}</div>{% endif %}</div>
         {% if a.gauge_under %}<div class="note toolunder">its gauge is under <span class="mono">{{ a.gauge_under }}</span></div>{% else %}{{ gauges(a) }}{% endif %}</div>
@@ -135,7 +135,7 @@
     {% for f in c.found %}
     <div class="toolfound note"><span class="mono">{{ f.shown }}</span>
       {%- if f.own_home %} <span>the tool's own home: ShiftLead launches {{ c.label }} into a folder of its own</span>
-      {%- else %} <span>found here, signed in</span>{% if c.tree %} <button class="btn sm link tooladdfound" type="button" data-tool="{{ c.adapter }}" data-path="{{ f.folder }}" data-billing="{{ f.offer or '' }}" title="{{ help_title('tools-add-found') }}">Add</button>{% endif %}{% endif %}</div>
+      {%- else %} <span>found here, signed in</span>{% if c.tree %} <button class="btn sm link tooladdfound" type="button" data-tool="{{ c.adapter }}" data-path="{{ f.folder }}" data-billing="{{ f.offer or '' }}"{{ help_attr('tools-add-found') }}>Add</button>{% endif %}{% endif %}</div>
     {% else %}
     <div class="toolfound note">no signed-in folder found at the tool's default home</div>
     {% endfor %}
@@ -154,7 +154,7 @@
     <div class="toolnr"{% if not node %} id="tool-{{ c.adapter }}"{% endif %} data-adapter="{{ c.adapter }}"><div class="tlname toolnrname">{{ c.label }}</div>
       <div class="tlwhere mono toolnrver">{% if c.installed %}{{ c.short or "version not read" }} installed{% else %}not installed{% endif %}</div>
       <div class="tlstate note">{% if not shared %}{{ ns.rs[loop.index0] }}{% endif %}</div>
-      <div class="tlacts">{% if c.supported and c.install_command and not node %}<button class="btn sm toolinstall" type="button" data-tool="{{ c.adapter }}" title="{{ help_title('tools-install') }}"{% if agent_down %} disabled{% endif %}>Install</button>{% endif %}</div></div>
+      <div class="tlacts">{% if c.supported and c.install_command and not node %}<button class="btn sm toolinstall" type="button" data-tool="{{ c.adapter }}"{{ help_attr('tools-install') }}{% if agent_down %} disabled{% endif %}>Install</button>{% endif %}</div></div>
     {% endfor %}
     </div>
   </section>
@@ -165,7 +165,7 @@
 <div class="page inboxpage toolspage" id="toolspage">
   {% from "settings_head.html" import page_head %}{% call page_head("Tools on" if t else "Tools", "The coding tools found on this host: each account, how much of it is used, and the logins sessions start from.", t.host if t else "") %}
     {% if t %}<span class="note" id="toolsread" title="{{ t.read_at }}">read {{ t.read_ago }} ago</span>{% endif %}
-    <button class="btn sm" type="button" id="toolscheck" title="{{ help_title('tools-check') }}"{% if agent_down %} disabled{% endif %}>Check again</button>
+    <button class="btn sm" type="button" id="toolscheck"{{ help_attr('tools-check') }}{% if agent_down %} disabled{% endif %}>Check again</button>
     {%- if max_age is not none %}
     {#- *trust a reading for* (§4.5a *Tools page: trust a reading for*, §4.5 screen 16 *What moves*; TD-2903): on a switched
         host the Settings card's `usage.max_age` field is here, one value for every account; Enter or leaving it sends it -#}
@@ -176,7 +176,7 @@
   {%- if max_age is not none %}
   <div class="note toolsmaxsaid" id="toolsmaxsaid" data-hint="trust a reading for: an age, 90m or 2h · off never projects · empty for the hour · past it, the gate projects each account's reading while unattended sessions work · applies on the next tick" hidden></div>
   {%- endif %}
-  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — this host's tools cannot be read until it is back <span class="grow"></span><a class="btn sm ghost" href="/tools">Retry</a></div>
+  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown"><span>⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — this host's tools cannot be read until it is back</span> <span class="grow"></span><a class="btn sm ghost" href="/tools">Retry</a></div>
   {% if why %}<div class="note warn">{{ why }}</div>{% endif %}
   <div class="note toolssaid" id="toolssaid" hidden></div>
   {% if t %}
@@ -193,7 +193,7 @@
       <div class="tlwhere mono">{{ k.windows | join(" · ") }}</div>
       <div class="tlstate note"><span class="toolkeptwhy">{{ k.why }}</span>{% if k.then %}; <span class="toolkeptthen">{{ k.then }}</span>{% endif %}
         {%- if k.aside %}<div class="toolkeptaside">{{ k.aside }}</div>{% endif %}</div>
-      <div class="tlacts">{% if k.can_clear %}<button class="btn sm toolkeptclear" type="button" title="{{ help_title('tools-kept-clear') }}{% if k.aside %} {{ k.aside }}, so this removes it for every host that shares the key.{% endif %}"{% if agent_down %} disabled{% endif %}>Clear</button>{% endif %}</div>
+      <div class="tlacts">{% if k.can_clear %}<button class="btn sm toolkeptclear" type="button" title="{{ help_whole('tools-kept-clear') }}{% if k.aside %} {{ k.aside }}, so this removes it for every host that shares the key.{% endif %}"{% if agent_down %} disabled{% endif %}>Clear</button>{% endif %}</div>
     </div>
     {%- endfor %}
   </section>
@@ -207,7 +207,7 @@
     <header class="toolsnodehead"><h2 class="toolsnodename">Tools on <span class="mono">{{ n.node }}</span></h2>
       <span class="note toolsreported" title="{{ n.t.passed_at }}">reported {{ n.ago }} ago</span>
       {%- if n.down %}<span class="note toolwarn" title="{{ n.link_why }}">unreachable since {{ n.since }} — as last reported</span>
-      {%- else %}<button class="btn sm toolsnodecheck" type="button" title="{{ help_title('tools-check') }}">Check again</button>{% endif %}</header>
+      {%- else %}<button class="btn sm toolsnodecheck" type="button"{{ help_attr('tools-check') }}>Check again</button>{% endif %}</header>
     <div class="note toolssaid" hidden></div>
     {{ tool_sections(n.t, n.node) }}
   {%- endif %}

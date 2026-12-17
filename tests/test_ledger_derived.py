@@ -161,6 +161,34 @@ def test_the_rule_and_another_repos_entries_through_one_registry(tmp_path):
     assert home["TD-014"]["for_page"] == "for-you", "blocked by a decision is the person's"
 
 
+def test_an_archived_blocker_in_another_repo_releases_as_a_local_one_does(tmp_path):
+    """TD-2961, design §4.4 *Pickable is derived*: the registry gives ledgerboard an archived entry's Status and
+    successor, so another repo's blocker archived Dropped, or Superseded to one that was, keeps the block, as a
+    local one does, and one archived Resolved, Open (any known word but Superseded and Dropped) or with no Status,
+    or Superseded to one of those, releases. Before, any archived one released."""
+    other = _repo(
+        tmp_path / "other",
+        "# L\n\n## TD-009: open there\n\n**Priority:** Low\n",
+        "# A\n\n"
+        "## TD-001: done\n\n**Status:** Resolved\n\n"
+        "## TD-002: dropped\n\n**Status:** Dropped\n\n"
+        "## TD-003: open word\n\n**Status:** Open\n\n"
+        "## TD-004: no status\n\n**Priority:** Low\n\n"
+        "## TD-005: to done\n\n**Status:** Superseded by TD-001\n\n"
+        "## TD-006: to dropped\n\n**Status:** Superseded by TD-002\n\n"
+        "## TD-007: to open\n\n**Status:** Superseded by TD-009\n\n"
+        "## TD-008: unknown word\n\n**Status:** Frobbed\n",
+    )
+    text = "# L\n\n" + "".join(f"## TD-{n:03d}: on {n}\n\n**Blocked by:** other#TD-{n:03d}\n\n" for n in range(1, 9))
+    home = _home(text, None, [str(other)])
+    got = {n: home[f"TD-{n:03d}"]["pickable"] for n in range(1, 9)}
+    assert got == {1: "yes", 2: "no", 3: "yes", 4: "yes", 5: "yes", 6: "no", 7: "no", 8: "no"}
+    assert ledger.Registry([str(other)])("other#TD-002") == {
+        "state": "archived", "why": "", "status": "Dropped", "successor": None,
+    }  # fmt: skip
+    assert ledger.Registry([str(other)])("other#TD-5")["successor"] == "TD-001"
+
+
 @pytest.mark.parametrize("zone", ["Etc/GMT+12", "Etc/GMT-14"])
 def test_an_until_is_read_as_the_utc_day_whatever_the_local_zone(tmp_path, monkeypatch, zone):
     """TD-1697: an `until` of today or tomorrow, UTC, read by both readers under a zone a day behind or
@@ -181,7 +209,7 @@ def test_an_until_is_read_as_the_utc_day_whatever_the_local_zone(tmp_path, monke
 def test_a_name_two_checkouts_share_keeps_the_block(tmp_path):
     a = _repo(tmp_path / "a" / "other", "# L\n", "# A\n\n## TD-002: archived\n")
     b = _repo(tmp_path / "b" / "other", "# L\n", "# A\n\n## TD-002: archived\n")
-    assert ledger.Registry([str(a)])("other#TD-002") == ("archived", "")
+    assert ledger.Registry([str(a)])("other#TD-002")["state"] == "archived"
     state, why = ledger.Registry([str(a), str(b)])("other#TD-002")
     assert (state, "registry" in why) == ("unresolved", True), why
     state, why = ledger.Registry([str(a)])("other#TD-009")
@@ -198,8 +226,8 @@ def test_an_origin_path_resolves_exact_before_suffix(tmp_path):
     subprocess.run(["git", "-C", str(deep), "remote", "add", "origin", "https://u:t@gitlab.example:8443/grp/o/lib/"],
                    check=True)  # fmt: skip
     both = ledger.Registry([str(flat), str(deep)])
-    assert both("o/lib#TD-002") == ("archived", ""), "o/lib is flat's path exactly, though deep's ends with it"
-    assert both("O/LIB#TD-2") == ("archived", ""), "case folded"
+    assert both("o/lib#TD-002")["state"] == "archived", "o/lib is flat's path exactly, though deep's ends with it"
+    assert both("O/LIB#TD-2")["state"] == "archived", "case folded"
     assert both("grp/o/lib#TD-002") == ("open", "")
     assert ledger.Registry([str(deep)])("o/lib#TD-002") == ("open", ""), "no exact path: the one suffix match"
     state, why = both("lib#TD-002")

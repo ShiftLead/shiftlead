@@ -402,7 +402,7 @@ def test_a_concluded_team_is_drawn_like_a_stopped_one_with_start_alone(world, cl
     assert '<div class="meta notconcluded"' in head and "not concluded: grind-1 working</div>" in head
     # …on the *i* panel's Definition line, not the header's row (TD-418, built by TD-428)
     assert head.index('class="note secinfo helppanel"') < head.index('class="defline"') < head.index("notconcluded")
-    assert 'title="Says why this team cannot be started yet:' in head
+    assert 'data-tip="not-concluded"' in head
     lead = {"tail": [], "capabilities": ["control"]}  # the manager, as the records say it: never declares
     member = {"tail": [], "controllers": ["orc-ao"]}
     fleet.sessions[0] = {**badged("orc-ao", "ao-grind", state="needs-you"), **lead}
@@ -427,9 +427,9 @@ def test_a_live_teams_card_carries_stop_and_stop_now_and_its_fold(world, client)
     html = client.get("/").text
     head = html[html.index('<section class="tgroup" data-team="ao-grind"') :]
     head = head[: head.index('<div class="grid">')]
-    assert 'data-team-act="stop" data-team="ao-grind" title' in head
+    assert 'data-team-act="stop" data-team="ao-grind" data-tip' in head
     assert ">Wind down</button>" in head and ">Stop</button>" not in head  # the label says how it differs from Stop now
-    assert 'data-team-act="stopnow" data-team="ao-grind" title' in head
+    assert 'data-team-act="stopnow" data-team="ao-grind" data-tip' in head
     assert 'data-team-act="start"' not in head
     assert 'data-fold="ao-grind" data-n="1" data-live="1" data-ended="0" aria-expanded="true"' in head
     assert "▾ 1 live<" in head
@@ -501,7 +501,6 @@ def test_a_start_reads_the_lanes_and_every_lane_empty_asks_start_anyway(world, c
             "live": 0,
             "concluded": {"names": ["a", "b"], "restart": False},
         },  # fmt: skip
-        help_title=lambda k: k,
     )
     assert 'data-closes="a, b"' in head
     js = (Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
@@ -908,9 +907,9 @@ def test_start_with_a_team_badges_the_session_and_fills_the_teams_reader(world, 
 
 
 def test_under_a_flow_the_form_gives_a_persons_session_the_flows_reader(world, client):
-    """§4.9c items 2 and 3 (TD-309 slice 3a): a team running `build-review` holds a person's session
-    on the repos' `held:`, not the union of its roles' own `review:`, and the line under the picker
-    says so."""
+    """The first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309 slice 3a): a team running `build-review`
+    holds a person's session on the repos' `held:`, not the union of its roles' own `review:`, and the line under the
+    picker says so."""
     tmp_path, fleet = world
     doc = org_doc(tmp_path)
     doc["teams"]["ao-grind"].update(techlead={"name": "tl-ao"}, flows=["build-review"])
@@ -945,8 +944,8 @@ def test_start_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_br
 
 
 def test_start_with_a_team_that_lists_flows_composes_under_its_current_flow(world, client):
-    """TD-309 slice 2a (design §4.9c item 5): the form's Team pick hands the role's brief the team's
-    current flow — `{flow}` its line, `{stage}` its stage brief as a file slot."""
+    """TD-309 slice 2a (the first shape's item 5, design §4.9c *What this replaces*): the form's Team pick hands the
+    role's brief the team's current flow — `{flow}` its line, `{stage}` its stage brief as a file slot."""
     tmp_path, fleet = world
     doc = org_doc(tmp_path)
     doc["teams"]["ao-grind"]["techlead"] = {"name": "tl-ao"}
@@ -1478,6 +1477,10 @@ def test_a_second_switched_team_undeclared_in_its_ledger_draws_start_disabled(wo
     assert 'data-team-act="start"' not in head and "disabled" in head and ">Start</button>" in head
     assert "so its Start is refused" in page
     assert "<code>Team = solo | duo</code>" in page, "the switched teams alone, as Start's refusal counts them"
+    note = page.split('id="teamundeclared">')[1].split("</div>")[0]
+    assert note.startswith("<span>Undeclared") and note.endswith("</code></span>"), (
+        "TD-3181: the note's sentence is one child of its flex box, so it reads in order rather than as columns"
+    )
     declared.append("duo")
     page = client.get("/teams/duo").text
     head = page.split('id="teamhead"')[1].split("</div>")[0]

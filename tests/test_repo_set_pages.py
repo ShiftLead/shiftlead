@@ -93,6 +93,7 @@ const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", h
   addEventListener(t, f) { this.on[t] = f; } });
 el("flowsdata").textContent = fs.readFileSync(process.argv[3], "utf8");
 global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };  // helps.js (TD-3298): the page's sentences by key
 global.fetch = async () => ({ ok: true, json: async () => ({ problems: [], info: [], text: "t" }) });
 eval(fs.readFileSync(process.argv[2], "utf8"));
 const page = el("flowspage"), main = el("flmain");

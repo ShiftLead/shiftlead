@@ -30,6 +30,7 @@ from shiftlead.adapters.claude_code import (
     parse_usage,
     pretrust,
     repo_wires_cadence,
+    repository_root,
     write_hooks_file,
 )
 from shiftlead.adapters.claude_code.hook import call_sig, translate
@@ -433,6 +434,70 @@ def test_pretrust_writes_once_and_keeps_other_state(tmp_path):
     assert d["projects"][str(tmp_path / "repo")]["hasTrustDialogAccepted"] is True
     assert pretrust(tmp_path / "repo", prof) is False  # already trusted: no write
     assert oct(cfg.stat().st_mode & 0o777) == "0o600"
+
+
+def _git(*args, cwd):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+def _repo_with_worktree(tmp_path):
+    """A repository and a linked worktree inside it, as a stage's session gets (`.claude/worktrees/<name>`)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git("init", "-q", cwd=repo)
+    _git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i", cwd=repo)
+    _git("worktree", "add", "-q", ".claude/worktrees/build-td-1", "-b", "b1", cwd=repo)
+    return repo, repo / ".claude" / "worktrees" / "build-td-1"
+
+
+def test_pretrust_marks_a_worktrees_repository_root_trusted_too(tmp_path, monkeypatch):
+    # TD-3366: Claude Code 2.1.347+ keys a worktree's trust by its repository's root, writes that entry itself
+    # with `false`, and on a signed-in account asked "Trust the whole repository" over a worktree entry of `true`
+    # (cm-grind's build-td-329, 2026-12-16); accepting the dialog writes `projects[<root>]` (verified on 2.1.351)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    repo, wt = _repo_with_worktree(tmp_path)
+    assert repository_root(wt) == repo and repository_root(repo) == repo and repository_root(wt / "sub") == repo
+    prof = profiles.Profile(name="t", config_dir=tmp_path / "cfg")
+    cfg = tmp_path / "cfg" / ".claude.json"
+    cfg.parent.mkdir()
+    own = {"hasTrustDialogAccepted": False, "lastVersionBase": "2.1.347"}  # as the tool wrote it on the node
+    cfg.write_text(json.dumps({"projects": {str(repo): own}}))
+    assert pretrust(wt, prof) is True
+    projects = json.loads(cfg.read_text())["projects"]
+    assert projects[str(wt)] == {"hasTrustDialogAccepted": True}
+    assert projects[str(repo)] == {"hasTrustDialogAccepted": True, "lastVersionBase": "2.1.347"}  # the tool's own kept
+    assert set(projects) == {str(wt), str(repo)}
+    assert pretrust(wt, prof) is False  # both trusted: no write
+    # a launch in the main checkout writes the one entry; a folder in no repository, the one entry
+    other = profiles.Profile(name="o", config_dir=tmp_path / "cfg2")
+    assert pretrust(repo, other) is True
+    assert set(json.loads((tmp_path / "cfg2" / ".claude.json").read_text())["projects"]) == {str(repo)}
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert repository_root(plain) is None  # pytest's temp tree is in no repository
+
+
+def test_repository_root_is_never_the_home_folder_nor_a_bare_repository(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    _git("init", "-q", cwd=home)  # a person's dotfiles repository: the tool saves no trust for home
+    monkeypatch.setenv("HOME", str(home))
+    proj = home / "proj"
+    proj.mkdir()
+    prof = profiles.Profile(name="t", config_dir=tmp_path / "cfg")
+    assert repository_root(proj) == home
+    assert pretrust(proj, prof) is True
+    assert set(json.loads((tmp_path / "cfg" / ".claude.json").read_text())["projects"]) == {str(proj)}
+    bare = tmp_path / "bare.git"
+    _git("init", "-q", "--bare", str(bare), cwd=tmp_path)
+    linked = tmp_path / "linked"
+    linked.mkdir()
+    (linked / ".git").write_text(f"gitdir: {bare}/worktrees/x\n")
+    (bare / "worktrees" / "x").mkdir(parents=True)
+    (bare / "worktrees" / "x" / "commondir").write_text("../..\n")
+    assert repository_root(linked) is None  # a bare repository's worktree: no main worktree to trust
+    (linked / ".git").write_text("not a gitdir line\n")
+    assert repository_root(linked) is None
 
 
 def test_claude_json_lives_in_the_config_dir(tmp_path, monkeypatch):

@@ -217,6 +217,7 @@ global.fetch = (url, init) => {
 };
 eval(fs.readFileSync(process.argv[2], "utf8"));
 window.AO.toast = noop;
+window.AO.help = (key) => `help:${key}`;  // helps.js (TD-3298), which the page loads after app.js
 window.AO.settings();
 const form = page.querySelector("form.setcard[data-section='usage']"), save = form.querySelector(".setsave");
 const drawn = save.disabled;
@@ -704,8 +705,8 @@ def test_the_you_card_draws_and_saves_the_file_link_and_a_templates_file(client,
     try:
         page = client.get("/settings").text
         assert 'id="setfilelink"' in page and 'class="setfilelink"' in page
-        assert 'name="folder_first" title="Has a file link open' in page and re.search(
-            r'name="folder_first" title="[^"]*" checked>', page
+        assert 'name="folder_first" data-tip="file-link"' in page and re.search(
+            r'name="folder_first" data-tip="file-link" checked>', page
         )
         assert 'name="wait" type="number" min="0" max="4" step="0.5" value="1">' in page
         assert 'name="file" value=""' in page and "the file link's own form; empty, url with the file's path" in page
@@ -713,7 +714,7 @@ def test_the_you_card_draws_and_saves_the_file_link_and_a_templates_file(client,
         assert got.json()["ok"]
         assert call_sync("settings")["person"]["file_link"] == {"folder_first": False, "wait": 2.5}
         page = client.get("/settings").text
-        assert re.search(r'name="folder_first" title="[^"]*">', page)  # drawn unticked
+        assert re.search(r'name="folder_first" data-tip="file-link">', page)  # drawn unticked
         assert 'value="2.5" disabled>' in page
         bad = client.post("/api/settings/you", json={"file_link": {"wait": 5}})
         assert bad.status_code == 400 and "0 to 4" in bad.json()["detail"]
@@ -1188,7 +1189,7 @@ def test_the_telegram_card_saves_through_set_settings_and_sends_a_test(client, s
     try:
         page = client.get("/settings").text
         assert 'id="settelegram"' in page and 'name="tg_on" ' in page and "Send a test" in page
-        assert 'name="tg_on" title="Has the home send you one Telegram message' in page
+        assert 'name="tg_on" data-tip="telegram"' in page
         no = client.post("/api/settings/notify", json={"telegram": {"on": True, "secrets": "", "link": ""}})
         assert no.status_code == 400 and "secrets" in no.json()["detail"]
         test = client.post("/api/settings/notify_test", json={})
@@ -1199,7 +1200,7 @@ def test_the_telegram_card_saves_through_set_settings_and_sends_a_test(client, s
             "telegram": {"on": False, "secrets": "look/dev", "link": "http://127.0.0.1:1"}
         }
         page = client.get("/settings").text
-        assert 'name="tg_secrets" value="look/dev"' in page and 'name="tg_on" title=' in page
+        assert 'name="tg_secrets" value="look/dev"' in page and 'name="tg_on" data-tip=' in page
         assert client.post("/api/settings/notify", json={"telegram": {"link": ""}}).json()["ok"]
         assert call_sync("settings")["notify"] == {"telegram": {"on": False, "secrets": "look/dev"}}
         bad = client.post("/api/settings/notify", json={"telegram": {"link": "ftp://x"}})
@@ -1379,3 +1380,26 @@ def test_teams_opens_the_first_tab_and_an_undefined_team_is_no_page(client, subp
     assert client.get("/teams/no-such-team").status_code == 404
     got = client.get("/teams", follow_redirects=False)
     assert got.status_code == 303 and got.headers["location"].startswith("/teams/")
+
+
+@pytest.mark.unit
+def test_the_built_in_pages_add_a_login_offers_a_nodes_logins_after_the_homes():
+    """TD-3228 (§4.9d *The page*, TD-2769): **Add a login** lists the home's logins, then each one only a node the set
+    is read on reports, named by that node, a login offered once wherever it is first held."""
+
+    def card(*names):
+        return {"tools": [{"adapter": "t", "accounts": [], "logins": [{"name": n, "label": n.title()} for n in names]}]}
+
+    show = {
+        "set": "default",
+        "tools": card("home", "shared"),
+        "node_tools": {"laptop": card("shared", "spare"), "box": card("spare", "boxed")},
+    }
+    page = setmod.builtins_page(show)
+    assert [(o["key"], o["shown"]) for o in page["can_add"]] == [
+        ("t:home", "Home (t)"),
+        ("t:shared", "Shared (t)"),
+        ("t:spare", "Spare (t, laptop)"),
+        ("t:boxed", "Boxed (t, box)"),
+    ]
+    assert "node_tools" not in page and "tools" not in page

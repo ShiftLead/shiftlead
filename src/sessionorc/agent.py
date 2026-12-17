@@ -56,6 +56,7 @@ from sessionorc import (
     naming,
     ownscope,
     paths,
+    readcount,
     reports,
     roomwait,
     stall,
@@ -696,6 +697,31 @@ class HostAgent(
     ForgetMixin,
     DirectorMixin,
 ):
+    # the repo readings by root (§4.4 *Repo facts*), each replacement counted (`readcount.Counted`, TD-3217):
+    # whatever is assigned is wrapped, so every writer moves the counts
+    @property
+    def _repos(self) -> readcount.Counted:
+        return self.__dict__["_repos_counted"]
+
+    @_repos.setter
+    def _repos(self, v: Any) -> None:
+        old = self.__dict__.get("_repos_counted")
+        got = v if isinstance(v, readcount.Counted) else readcount.Counted(v)
+        if isinstance(old, readcount.Counted) and got is not old:  # one serial for the process: counts only move on
+            got._serial = max(got._serial, old._serial)
+            for root in got:
+                got.bump(root)
+        self.__dict__["_repos_counted"] = got
+
+    def _counts(self) -> dict[str, Any]:
+        """The readings' counts now (§4.4 *It is never behind a press*, TD-3217): each repo reading's `n`, the
+        person inbox's `rev` and the rank's serial — what a call that writes answers with (`counts`)."""
+        return {
+            "n": dict(self._repos.n),
+            "rev": getattr(self.person_store, "rev", None),
+            "rank": self._rank_serial,
+        }
+
     def __init__(
         self,
         *,
@@ -1170,7 +1196,7 @@ class HostAgent(
         # The repo facts per registered checkout (design §4.4 *Repo facts*, TD-176), kept across a
         # restart in `repos.json`; the home's alone — a node reads none of this (§4.4a).
         self.repos_store = RepoStore()
-        self._repos: dict[str, dict[str, Any]] = self.repos_store.load()
+        self._repos = self.repos_store.load()  # counted (`readcount.Counted`, TD-3217)
         self._repos_read_at = float("-inf")  # monotonic: the first tick reads
         self._repos_fresh = False  # `pr_wait --fresh` asked for the next tick's PR pass (TD-940)
         self._boards_read_at = float("-inf")  # monotonic: the boards' own clock, `BOARD_EVERY`
@@ -1213,6 +1239,9 @@ class HostAgent(
         self._queue_from: dict[str, Any] = {}
         self._queue_rev: int | None = None
         self._queue_claims: frozenset[Any] = frozenset()
+        # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
+        # reading held back, which names none
+        self._queue_counts: dict[str, Any] | None = None
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
@@ -1671,7 +1700,17 @@ class HostAgent(
             applied = {r: self._applied(r, v) for r, v in self._repos.items()}
             got = queue_mod.lay_held(got, applied)
         got = self._queue_ranked(got)
+        # what it was derived from, and the rank's serial its moves are applied at (§4.4 *It is never behind a
+        # press*, TD-3217); a reading held back names none
+        got = {**got, "counts": self._queue_said()}
         return reports.omitted(got, omit) if omit else got
+
+    def _queue_said(self) -> dict[str, Any] | None:
+        """The `queue` reading's counts, as its RPC and event say them (TD-3217): the `n` of each repo reading and
+        the inbox `rev` it was derived from, and the rank's serial now; None for a reading that names none."""
+        if self._queue_counts is None:
+            return None
+        return {**self._queue_counts, "rank": self._rank_serial}
 
     def _witness_begin(self) -> None:
         """At the home's start: where the witness log begins (`witnessed/start`, TD-1386), then its host file,

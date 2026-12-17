@@ -139,7 +139,7 @@ def test_the_handed_row_draws_its_stuck_line_and_open(tmp_path, monkeypatch):
     (r,) = secs["needs"]
     html = ui.templates.get_template("queue_mail.html").render(e={**r, "want": "do"}, section="needs", origin="")
     assert "stuckline" in html and 'href="/focus/g7"' in html
-    assert 'title="Opens the session the stuck work waits on, in Focus."' in html, "§4.5a's help: stuck-open"
+    assert 'data-tip="stuck-open"' in html, "§4.5a's help: stuck-open"
     assert "blocked on something only a person can move" not in html, "stuck, not blocked"
 
 

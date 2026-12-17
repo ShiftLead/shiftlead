@@ -41,6 +41,11 @@ def git(root: Path, *args: str) -> str:
 
 @pytest.fixture
 def repo(tmp_path, forge) -> Path:
+    return make_repo(tmp_path, forge)
+
+
+def make_repo(tmp_path: Path, forge) -> Path:
+    """The `repo` fixture's checkout, for a test that holds a fixture of that name from elsewhere (the slow home's)."""
     root = tmp_path / "repo"
     (root / "docs").mkdir(parents=True)
     git(root, "init", "-q", "-b", "main")
@@ -2600,6 +2605,11 @@ async def test_an_orphaned_build_looks_works_closes_it_and_writes_nothing(agent,
         assert (await me.call("msg", text="works.", kind="reply", reply_to=r))["works"]
         s, _ = await _look(me, repo, kind="steer", default="Works")
         assert (await me.call("inbox_go_with_it", msg=s))["works"]
+        # TD-2992: the same with the label's `(default)` mark on it, which `is_works` takes off
+        r, _ = await _look(me, repo, kind="ask")
+        assert (await me.call("msg", text="Works (default) — it reads right", kind="reply", reply_to=r))["works"]
+        s, _ = await _look(me, repo, kind="steer", default="Works (default) — it reads right")
+        assert (await me.call("inbox_go_with_it", msg=s))["works"]
         assert on_origin(repo, "rev-parse", "origin/main") == before  # nothing written
         asker = next(r.id for r in agent.sessions.values() if r.name == "builder")
         assert not [x for x in (await me.call("inbox", id=asker))["entries"] if x["from"] == "person"]
@@ -2638,6 +2648,35 @@ async def test_an_orphaned_build_looks_other_answer_is_one_decided_line_a_job_ta
         e = [e for e in (await me.call("inbox"))["entries"] if e["id"] == q][0]
         assert e["closed_reason"] == "replied" and e["outcome"]["state"] == "asker_gone"
         await me.call("kill", id=h)
+
+
+async def test_an_orphaned_build_looks_decided_line_keeps_each_answers_consequence_and_the_default(
+    agent, repo, tmp_path
+):
+    """TD-2991 (§4.10 *A build stage's look is read by a job*): the decided line's answers are the question's, each
+    with its consequence, and its default is the question's where it marks one — an `ask`'s `(default)` label, a
+    `steer`'s `--default` — since the job that carries the line out reads them. A question that marks none writes
+    none."""
+    _registry(tmp_path, repo)
+    works, wrong, later = (
+        "Works — nothing more is done",
+        "Not right: <what> — a session fixes the row",
+        "Later — a session waits a week",
+    )
+    cons = ["nothing more is done", "a session fixes the row", "a session waits a week"]
+    async with LocalClient() as me:
+        q, _ = await _look(me, repo, kind="ask", answers=[works, wrong, later.replace(" — ", " (default) — ", 1)])
+        got = await me.call("msg", text="Not right: the row overflows.", kind="reply", reply_to=q)
+        it = origin_item(repo, got["key"])
+        assert it.answers == ["Works", "Not right: <what>", "Later"]
+        assert it.consequences == cons
+        assert it.default == "Later" and it.decided[0] == "Not right: the row overflows."
+        s, _ = await _look(me, repo, kind="steer", default="Later", answers=[works, wrong, later])
+        it = origin_item(repo, (await me.call("msg", text="Not right: too dark.", kind="reply", reply_to=s))["key"])
+        assert it.consequences == cons and it.default == "Later"
+        n, _ = await _look(me, repo, kind="ask", answers=[works, wrong, later])
+        it = origin_item(repo, (await me.call("msg", text="Not right: x", kind="reply", reply_to=n))["key"])
+        assert it.consequences == cons and it.default is None
 
 
 async def test_an_orphaned_look_of_another_kind_or_a_live_check_keeps_the_open_lines_road(agent, repo, tmp_path):
@@ -2767,6 +2806,10 @@ async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_r
     orphan("m-3", elsewhere)
     orphan("m-4", elsewhere, shots=SHOTS, o={"build": True})
     orphan("m-5", elsewhere, shots=SHOTS, o={"build": True})
+    # a path the node's roster does not name: the entry's own stamped `repo` names the home's checkout (TD-2993)
+    unnamed = tmp_path / "node" / "unrostered"
+    unnamed.mkdir()
+    orphan("m-6", unnamed, repo=name)
     async with LocalClient() as me:
         read = {e["id"]: e for e in (await me.call("inbox"))["entries"]}
         assert read["m-1"]["orphaned"]["board"] == name and read["m-3"]["orphaned"]["board"] == ""
@@ -2795,6 +2838,10 @@ async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_r
                 await me.call("msg", text="Not right: y", kind="reply", reply_to=mid)
             assert _held_open(agent, mid)
         assert (await me.call("msg", text="Works", kind="reply", reply_to="m-5"))["works"]
+        assert read["m-6"]["orphaned"]["board"] == name
+        got = await me.call("msg", text="the stamped", kind="reply", reply_to="m-6")
+        it = origin_item(repo, got["key"])
+        assert it.context == "TD-149" and it.replies[0][2] == "the stamped"
         # a checkout registered later is named at the next read
         agent._repos[str(elsewhere)] = {"name": "contractmatch", "root": str(elsewhere)}
         read = {e["id"]: e for e in (await me.call("inbox"))["entries"]}

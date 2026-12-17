@@ -1,7 +1,11 @@
+{#- the Repo page draws the Inbox's rows with no `data-find` (it has no find and no rail) and each board row with its
+    reference as its id (§4.5 *Page loads*: *Nothing the page does not read*, screen 11 *Waiting on you*; TD-3362) -#}
+{% set on_repo = true %}
 {% import "inbox_row.html" as ir with context %}
 {# a decided board line, a work order of the lanes (§4.5a *Repo page: decided lines*, TD-384) #}
 {% macro order_row(e, key, folded) %}
-    <div class="rrow{% if folded %} folded{% endif %}" id="{{ e.id }}" data-list="{{ key }}" data-order><span class="mono strong">{{ e.id }}</span><span class="rtitle">{{ e.title }}</span><span class="grow"></span>
+{#- its id `order-board:<key>`: `board:<key>` is the line's own row under Waiting on you (§4.5 screen 11, TD-3362) #}
+    <div class="rrow{% if folded %} folded{% endif %}" id="order-{{ e.id }}" data-list="{{ key }}" data-order><span class="mono strong">{{ e.id }}</span><span class="rtitle">{{ e.title }}</span><span class="grow"></span>
       <span class="meta">decided {{ e.decided.text if e.decided else '' }}{% if e.decided and e.decided.date %} · {{ e.decided.date }}{% endif %}{% if e.decided and e.decided.delegate %} · {{ e.decided.delegate }} for you{% if e.decided.scope %} ({{ e.decided.scope }}){% endif %}{% endif %} ·</span>{% if e.held or e.pickable_by is not none %}<span class="meta">{% if e.held %}held by {{ e.held }}{% elif e.pickable_by %}pickable by {{ e.pickable_by | join(', ') }}{% else %}in no team's lanes{% endif %} ·</span>{% endif %}{% if e.for_name and not e.held %}<span class="meta">for {{ e.for_name }} ·</span>{% endif %}<a class="meta" href="/inbox?repo={{ e.repo_name }}&kind=board" title="the line on the board, in the Inbox">board →</a></div>
 {% endmacro %}
 {% if part %}{% include "repo_head.html" %}{% endif %}
@@ -32,7 +36,7 @@
   {% if c.groups %}<div class="qcards bcards" data-upnext='{{ bd.upnext | tojson }}' data-scope="{{ name }}">
   {% for g in c.groups %}
     <div class="qcard bcard{% if g.up %} g-up_next{% elif g.wait %} g-waiting{% endif %}" data-card="{{ g.card }}" data-ids="{{ g.ids | join(' ') }}"{% if g.up %} data-up="1"{% endif %}>
-      {% if bd.numbered %}<div class="bgut">{% if g.up %}<span class="qgrip" draggable="true" title="moves {{ g.rows[0].show }}'s card">⋮⋮</span><span class="qplace" title="{{ help_title('up-next-number') }}">{{ g.place or '' }}</span><span class="qmoves"><button type="button" class="qmove" data-move="top" title="moves {{ g.rows[0].show }}'s card to the top of this repo's Up next" aria-label="to the top">⤒</button><button type="button" class="qmove" data-move="up" title="moves {{ g.rows[0].show }}'s card up one" aria-label="up one">↑</button><button type="button" class="qmove" data-move="down" title="moves {{ g.rows[0].show }}'s card down one" aria-label="down one">↓</button></span>{% elif g.wait %}<span class="qplace qwait" title="{{ help_title('wait-column') }}"><span class="qn">{{ g.wait.column }}</span>{% if g.would_be %}<span class="qwouldbe">would be {{ g.would_be }} in {{ name }}</span>{% endif %}</span>{% endif %}</div>{% endif %}
+      {% if bd.numbered %}<div class="bgut">{% if g.up %}<span class="qgrip" draggable="true" title="moves {{ g.rows[0].show }}'s card">⋮⋮</span><span class="qplace"{{ help_attr('up-next-number') }}>{{ g.place or '' }}</span><span class="qmoves"><button type="button" class="qmove" data-move="top" title="moves {{ g.rows[0].show }}'s card to the top of this repo's Up next" aria-label="to the top">⤒</button><button type="button" class="qmove" data-move="up" title="moves {{ g.rows[0].show }}'s card up one" aria-label="up one">↑</button><button type="button" class="qmove" data-move="down" title="moves {{ g.rows[0].show }}'s card down one" aria-label="down one">↓</button></span>{% elif g.wait %}<span class="qplace qwait"{{ help_attr('wait-column') }}><span class="qn">{{ g.wait.column }}</span>{% if g.would_be %}<span class="qwouldbe">would be {{ g.would_be }} in {{ name }}</span>{% endif %}</span>{% endif %}</div>{% endif %}
       <div class="brows">{% for r in g.rows %}{{ brow(r, c.key) }}{% endfor %}</div>
     </div>
   {% endfor %}
@@ -55,7 +59,7 @@
   {% else %}
   <div class="row gap rsh"><span class="h2">Technical debt</span>
     <span class="meta">{% for l in lists %}{{ l.rows | length }} {{ l.label }}{{ ' · ' if not loop.last }}{% endfor %}</span>
-    <button class="imark" type="button" aria-expanded="false" aria-controls="info-debt" title="{{ help_title('board') }}">i</button>
+    <button class="imark" type="button" aria-expanded="false" aria-controls="info-debt"{{ help_attr('board') }}>i</button>
     <span class="grow"></span>
     {% if ledger_editor %}{% from "file_link.html" import file_link %}{% if ledger_editor.dir %}{{ file_link(ledger_editor, "‹› Open ledger folder", "open the ledger's folder in " ~ ledger_editor.label, "btn sm ghost") }}{% else %}{{ file_link(ledger_editor, "‹› Open ledger", "open the ledger in " ~ ledger_editor.label ~ ", at line 1", "btn sm ghost") }}{% endif %}{% endif %}
     {% if r.ledger %}<button class="btn sm ghost" type="button" data-addentry="{{ name }}" title="write what you have; a session drafts the entry (design §4.9)">Add entry…</button>{% endif %}</div>
@@ -86,10 +90,10 @@
   {%- set d = c.divider or {} %}
   <div class="bhead"><span class="bname">Merged</span> <span class="meta bcount">{{ c.rows | length }} {{ c.word }}</span>
     <span class="seg bwin">{% for x in ('day', 'week', 'month') %}<button type="button" data-win="{{ x }}" aria-pressed="{{ 'true' if x == w else 'false' }}">{{ x }}</button>{% endfor %}</span></div>
-  {% if d.unknown %}<div class="meta" title="{{ help_title('live-divider') }}">live unknown — {{ d.unknown }}</div>{% endif %}
+  {% if d.unknown %}<div class="meta"{{ help_attr('live-divider') }}>live unknown — {{ d.unknown }}</div>{% endif %}
   {% if c.sent is none %}<div class="rrow meta">reading {{ c.word }}…</div>{% endif %}
   {#- §4.5a *Repo page, Merged: live divider* (TD-904): the closes not yet live above one line, the rest below it #}
-  {%- macro livediv(d, w, folded) %}<div class="rrow livediv{% if folded %} folded{% endif %}" data-list="completed-{{ w }}" title="{{ help_title('live-divider') }}"><span class="mono">{{ d.text }}</span>{% if d.held %}<span class="meta">· held: {{ d.held }}</span><span class="grow"></span><button class="btn sm primary" data-act="promote" data-id="person" data-repo="{{ d.repo }}" title="{{ help_title('promote') }}">Promote</button>{% endif %}</div>{% endmacro %}
+  {%- macro livediv(d, w, folded) %}<div class="rrow livediv{% if folded %} folded{% endif %}" data-list="completed-{{ w }}"{{ help_attr('live-divider') }}><span class="mono">{{ d.text }}</span>{% if d.held %}<span class="meta">· held: {{ d.held }}</span><span class="grow"></span><button class="btn sm primary" data-act="promote" data-id="person" data-repo="{{ d.repo }}"{{ help_attr('promote') }}>Promote</button>{% endif %}</div>{% endmacro %}
   {%- if d.text and c.sent is not none %}{% if d.n %}<div class="rrow meta livewords">not yet live ({{ d.n }})</div>{% else %}{{ livediv(d, w, false) }}{% endif %}{% endif %}
   {% for e in c.sent or [] %}
     {%- if d.text and d.n and loop.index0 == d.n %}{{ livediv(d, w, loop.index > 8) }}{% endif %}
@@ -110,13 +114,16 @@
 <div class="rpanels">
 {# (4) Waiting on you — the Inbox's own board rows, filtered to the repo: acting here is acting on the board #}
 <section class="rsec" id="waiting">
-  <div class="row gap rsh"><a class="h2" href="/inbox?repo={{ name }}&kind=board" title="the Inbox, filtered to this repo’s board items">Waiting on you</a> <span class="meta">{{ boards | length }} due</span>
+  <div class="row gap rsh"><a class="h2" href="/inbox?repo={{ name }}&kind=board" title="the Inbox, filtered to this repo’s board items">Waiting on you</a> <span class="meta">{{ horizon.due_n if horizon.due_n is defined else boards | length }} due</span>
     <button class="imark" type="button" aria-expanded="false" aria-controls="info-wait" title="About this list">i</button>
     <span class="grow"></span><a class="meta" href="/inbox?repo={{ name }}&kind=board">open in the Inbox →</a></div>
   <div class="secinfo meta" id="info-wait" hidden>the repo's board items due today or overdue, as the Inbox shows them — Reply, Snooze and Done write the board; under them, what your board items shown setting draws before it is due, not counted</div>
   <div class="inboxpage"><div class="inboxrows">
   {% set firsts = origin_firsts(boards) %}{% for e in boards %}{{ ir.row(e, 'needs', e.id in firsts) }}{% else %}<div class="rrow meta">nothing on the board is due</div>{% endfor %}
   </div>
+  {#- the panel's first ten rows sent, the line under the last (§4.5a *Repo page, Waiting on you*, TD-3362): here
+      where the ten are all due rows, else under the rows coming up -#}
+  {%- if horizon.more and not horizon.ahead %}<button class="rrow meta mono more" type="button" data-waitmore>+{{ horizon.more }} more waiting on you</button>{% endif %}
   {% with hz = horizon %}{% include "board_horizon.html" %}{% endwith %}</div>
 </section>
 

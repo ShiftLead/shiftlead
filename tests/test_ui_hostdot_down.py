@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,6 +33,68 @@ def test_a_server_drawn_page_draws_the_dot_down_with_its_banner(tmp_path, monkey
             page = c.get(path).text
             assert '<div class="warn" id="agentdown">' in page, path  # the banner, drawn
             assert _dot(page) == '<span id="hostdot" class="down">', path
+
+
+BANNER = re.compile(
+    r'<div class="warn[^"]*"[^>]*(?:id="(?:agentdown|nodebanner|restartnote)"|data-host=)[^>]*>(.*?)</div>'
+)
+
+
+def test_each_down_banners_sentence_is_one_child_of_its_box():
+    """TD-3334: a `.warn` lays its children side by side, so each page's host-agent-down banner, and the Org page's
+    host banners, hold their sentence in one element, leaving only the spacer and the button beside it; else the
+    host's name stands alone and the rest wraps in a column of its own."""
+    tpl = Path(__file__).resolve().parents[1] / "src" / "shiftlead" / "ui" / "templates"
+    banners = 0
+    for f in sorted(tpl.glob("*.html")):
+        for m in BANNER.finditer(f.read_text()):
+            body = m.group(1)
+            assert body.startswith("<span>⚠ <b>"), (f.name, body)
+            rest = body.split("</b>", 1)[1]
+            assert re.fullmatch(
+                r'.*?</span>( <span class="grow"></span><(a|button) [^>]*>Retry</(a|button)>)?', rest, re.S
+            ), (f.name, body)
+            banners += 1
+    assert banners == 11, banners  # eight pages' #agentdown, and the Org page's host rows, node banner and restart note
+    js = (tpl.parent / "static" / "app.js").read_text()
+    assert '`<div class="warn" data-host="${e(r.host)}"><span>⚠ <b>${e(r.host)}</b>${e(r.rest)}</span></div>`' in js
+
+
+SPEND_NOTES = {
+    "/spend": "The host agent is not answering, so the seat ledger cannot be read.",
+    "/spend?view=shape": "The host agent is not answering, so the team's shape cannot be read.",
+}
+
+
+def test_the_spend_page_draws_its_own_note_and_no_banner(tmp_path, monkeypatch):
+    """design §4.5 screen 13 *The host agent down* (TD-3016): Spend and Shape, with no host agent, draw their own
+    note in the body, no down banner, and the dot down beside it; a pick's re-read (`part=1`) draws the note."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "nohome"))
+    from shiftlead.ui.app import create_app
+
+    with TestClient(create_app()) as c:
+        for path, note in SPEND_NOTES.items():
+            page = c.get(path).text
+            assert note in page, path
+            assert 'id="agentdown"' not in page, path
+            assert _dot(page) == '<span id="hostdot" class="down">', path
+            sep = "&" if "?" in path else "?"
+            part = c.get(f"{path}{sep}part=1").text
+            assert note in part and 'id="hostdot"' not in part, path
+
+
+def test_the_design_quotes_the_spend_pages_notes():
+    """§4.5 screen 13, §4.2 and §4.5a say what the Spend page draws while the host agent is down (TD-3016)."""
+    from pathlib import Path
+
+    design = Path(__file__).resolve().parents[1] / "docs" / "design"
+    ui = " ".join((design / "4.5-ui.md").read_text().split())  # the prose wraps
+    for note in SPEND_NOTES.values():
+        assert f"*{note}*" in ui
+    assert "other server-drawn pages but Spend" in ui
+    feed = " ".join((design / "4.2-state-feed.md").read_text().split())
+    assert "The Spend page, both its views, is drawn by the server too but draws no down banner" in feed
+    assert "the Spend page's own note in its body" in (design / "4.5a-controls.md").read_text()
 
 
 def test_a_server_drawn_page_with_the_agent_up_draws_the_dot_plain(subprocess_agent):

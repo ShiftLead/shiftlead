@@ -109,7 +109,8 @@ def _unit(tmp_path: Path, port: int, bind: str = "127.0.0.1") -> Path:
 
 
 AO = """#!{python}
-import json, pathlib, sys, time
+import json, os, pathlib, sys, time
+time.sleep(float(os.environ.get("SMOKE_AO_DELAY") or 0))  # a loaded host's slow start, on demand (TD-2985)
 d = pathlib.Path({tmp!r})
 with open(d / "ao.log", "a") as f:
     f.write(" ".join(sys.argv[1:]) + "\\n")
@@ -130,6 +131,12 @@ if m.startswith("build:"):
     sys.exit(print(json.dumps({{"build": {{"built_from": {{"commit": m[6:]}}}}}})) or 0)
 print('{{"ok": true}}')
 """
+
+
+# The bound for a stub `ao` call a test means to answer: far above an interpreter's start on a loaded host (0.04 to
+# 0.17 s at a load of 22) and a third of a second more (`SMOKE_AO_DELAY=0.3` passes the suite), and far below a
+# `hang` (TD-2985).
+ANSWER = 1.5
 
 
 def _ao(tmp_path: Path, fail: str | None = None, prose: str | None = None, plan: dict | None = None) -> str:
@@ -271,6 +278,16 @@ def test_a_page_over_its_budget_is_told_with_its_longest_step_and_fails_nothing(
     b.clear()
     code, lines = _run(tmp_path, port, capsys)
     assert code == 0 and lines[-1] == f"smoke passed; {sm.SKIPPED}"  # every page under: nothing told
+
+
+def test_a_page_over_budget_whose_longest_step_is_its_loops_lag_names_it():
+    """`lag` is read as any step (§6 *The smoke*; §4.5 *The Inbox's own time*, TD-3261): beside the steps, never the
+    total, and named when it is the longest."""
+    got = {"page": "Inbox", "route": "/inbox", "first": 1.4, "bytes": 1000}
+    got["timing"] = "rpc_list;dur=40.0, sections;dur=120.0, render;dur=80.0, lag;dur=610.0, total;dur=1400.0"
+    assert sm.over_budget(got).endswith("— longest step lag 610 ms")
+    got["timing"] = "sections;dur=700.0, lag;dur=30.0, total;dur=1400.0"
+    assert sm.over_budget(got).endswith("— longest step sections 700 ms")
 
 
 def test_the_budget_judges_the_second_load_not_the_cold_one(tmp_path, stub, first_byte, capsys):
@@ -730,6 +747,35 @@ def test_a_slow_page_answered_on_its_retry_passes_and_is_told(tmp_path, stub, ca
     assert seen.count("/queue") == 3  # the slow load, its retry, the judged load
 
 
+def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spent(tmp_path, stub, capsys, monkeypatch):
+    """design §6 *A slow load is not yet a broken one*: one retry a page across both halves (TD-2988). A route slow
+    once over HTTP reaches the browser half's command as spent, and the child's own parse hands it to `browse`."""
+    port, b, _ = stub
+    b["/queue"] = [0.8]  # slow once over HTTP: its retry spent there
+    argv = tmp_path / "argv"
+    v = tmp_path / "venv"
+    (v / "bin").mkdir(parents=True)
+    ok = "".join(f"echo '{json.dumps({'page': p, 'route': r, 'error': None})}'\n" for p, r in sm.PAGES)
+    py = v / "bin" / "python"
+    py.write_text(f'#!/bin/sh\n[ "$2" = "--browser" ] || exit 9\nprintf "%s\\n" "$@" > {argv}\n{ok}exit 0\n')
+    py.chmod(0o755)
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=0.5)
+    assert code == 0, lines[-1]
+    args = argv.read_text().splitlines()
+    assert args[args.index("--retried") + 1] == "/queue"
+    got = {}
+    monkeypatch.setattr(sm, "browse", lambda base, bound, pause, retried, once: got.update(retried=retried) or 0)
+    assert sm.main(args[1:]) == 0 and got["retried"] == {"/queue"}
+    # a run with no slow load hands an empty set, and the child reads it as none spent; at the live bound, so a page
+    # the loaded machine slows past half a second spends no retry (TD-3337)
+    b.pop("/queue")
+    b["/repo/shiftlead"] = [0.8]  # the machine's load, slower than the first run's bound
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=sm.PAGE_BOUND)
+    assert code == 0, lines[-1]
+    args = argv.read_text().splitlines()
+    assert sm.main(args[1:]) == 0 and got["retried"] == set()
+
+
 def test_a_page_slow_before_and_after_the_install_passes_and_is_told_with_the_load(tmp_path, stub, capsys):
     port, b, _ = stub
     b["/queue"] = [0.8, 0.8]
@@ -826,13 +872,15 @@ def test_a_build_read_that_does_not_answer_unanswered_before_too_cannot_judge_an
 
 def test_an_ao_read_slow_once_passes_and_slow_twice_is_judged_as_a_page_is(tmp_path, stub, capsys):
     port, _, _ = stub
-    code, lines = _run(tmp_path, port, capsys, ao=_ao(tmp_path, plan={"repo": ["hang"]}), ao_bound=0.3)
+    code, lines = _run(tmp_path, port, capsys, ao=_ao(tmp_path, plan={"repo": ["hang"]}), ao_bound=ANSWER)
     assert code == 0 and any(t.startswith("ao repo --json slow once: answered in") for t in lines[-1].split("; "))
     _before(tmp_path, ao={"ao repo --json": None})
     ao = _ao(tmp_path, plan={"repo": ["hang", "hang"]})
-    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.3, frm=FROM)
+    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=ANSWER, frm=FROM)
     assert code == 0
-    assert f"ao repo --json slow, as before the install (no answer within 0.3 s) — {LOAD}" in lines[-1].split("; ")
+    assert f"ao repo --json slow, as before the install (no answer within {ANSWER:g} s) — {LOAD}" in lines[-1].split(
+        "; "
+    )
 
 
 def test_ao_exiting_3_twice_with_both_units_active_fails_and_with_the_agent_stopped_by_hand_cannot_judge(
@@ -968,6 +1016,41 @@ def test_a_retry_the_deadline_leaves_no_room_for_is_unreached(tmp_path, stub, ca
     assert code == sm.NO_VERDICT and "not reached by the deadline: Sessions (its retry), Inbox, Queue," in lines[-1]
 
 
+def test_a_reach_pair_the_deadline_leaves_no_room_for_is_never_loaded(tmp_path, stub, capsys):
+    """Each page fits its bound; the reach pair, two bounds, does not: neither reach load starts (TD-2986)."""
+    port, _, _ = stub
+    srv_reach = _Refusing()
+    try:
+        code, lines = _run(tmp_path, port, capsys, reach=srv_reach.url, bound=3.0, ao_bound=0.3, deadline=5.0)
+    finally:
+        srv_reach.close()
+    assert code == sm.NO_VERDICT and not any(ln.startswith("reach") for ln in lines)
+    assert lines[-1].startswith("smoke could not judge: not reached by the deadline: reach, ao status --json, ")
+
+
+def test_a_browser_half_the_deadline_leaves_less_than_a_bound_for_is_never_started(tmp_path, stub, capsys):
+    """The Settings page's judged load leaves less than one bound: the stand-in browser is never run (TD-2986)."""
+    port, b, _ = stub
+    b["/settings"] = [0.0, 2.2]  # within its bound of 3 s; after it under 3 s of the deadline's 5 are left
+    v = tmp_path / "venv"
+    (v / "bin").mkdir(parents=True)
+    (v / "bin" / "python").write_text(f"#!/bin/sh\ntouch {tmp_path}/started\n")
+    (v / "bin" / "python").chmod(0o755)
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=3.0, ao_bound=ANSWER, deadline=5.0)
+    assert not (tmp_path / "started").exists()
+    assert code == sm.NO_VERDICT
+    assert lines[-1].startswith("smoke could not judge: not reached by the deadline: the browser half")
+
+
+def test_an_ao_retry_the_deadline_leaves_no_room_for_sleeps_no_pause(tmp_path, stub, capsys):
+    port, _, _ = stub
+    ao = _ao(tmp_path, plan={"status": ["hang"]})
+    t0 = time.monotonic()
+    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.5, pause=5.0, deadline=3.0, bound=1.0)
+    assert time.monotonic() - t0 < 4.0  # the pause before a retry that cannot fit is never slept
+    assert code == sm.NO_VERDICT and "not reached by the deadline: ao status --json (its retry), " in lines[-1]
+
+
 FAILED_AGENT = {"ActiveState": "failed", "Result": "exit-code"}
 
 
@@ -1006,14 +1089,11 @@ def test_a_browser_half_cut_short_by_the_deadline_keeps_its_script_error_and_lea
 ):
     port, _, _ = stub
     bad = [{"page": "Sessions", "route": "/", "error": "script error: TypeError: x", "dom": [], "slow": False}]
-    code, lines = _run(
-        tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "a", bad, 30), deadline=3.0, bound=0.5, ao_bound=0.3
-    )
+    kw = {"deadline": 3.0 + 2 * ANSWER, "bound": 0.5, "ao_bound": ANSWER}  # room for four reads that start slowly
+    code, lines = _run(tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "a", bad, 30), **kw)
     assert code == 1 and lines[-1] == "smoke failed: Sessions /: script error: TypeError: x"
     ok = [{"page": "Sessions", "route": "/", "error": None, "dom": [100, 90], "slow": False}]
-    code, lines = _run(
-        tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "b", ok, 30), deadline=3.0, bound=0.5, ao_bound=0.3
-    )
+    code, lines = _run(tmp_path, port, capsys, venv=_sleepy_venv(tmp_path / "b", ok, 30), **kw)
     assert code == sm.NO_VERDICT
     assert lines[-1] == (
         "smoke could not judge: not reached by the deadline: the browser half's Inbox, the browser half's Queue, "
@@ -1150,7 +1230,8 @@ def test_before_writes_the_reading_and_a_refused_port_leaves_its_pages_out(tmp_p
     ao = _ao(tmp_path, plan={"repo": ["hang"], "promote": ["fail"]})
     nv = tmp_path / "no-venv"
     assert (
-        sm.before(unit=_unit(tmp_path, port), venv=nv, ao=ao, frm=FROM, sha=SHA, out=out, bound=0.5, ao_bound=0.3) == 0
+        sm.before(unit=_unit(tmp_path, port), venv=nv, ao=ao, frm=FROM, sha=SHA, out=out, bound=0.5, ao_bound=ANSWER)
+        == 0
     )
     r = json.loads(out.read_text())
     assert r["from"] == FROM and set(r) == {"from", "at", "loads", "ao"}
@@ -1244,3 +1325,83 @@ def test_a_control_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, stu
     )
     assert "press board_decide over budget: median 1.8 s over 1 press" in lines[:-1]
     assert sm.press_file().name == "press-timings.jsonl"
+
+
+def test_slow_rows_is_the_weeks_median_of_the_rows_builds_past_200_ms(tmp_path):
+    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, a `rows` line each in the rows file,
+    told when their median over the last week is past `ROWS_BUDGET`; presses and old builds are not counted."""
+    now = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    at = (now - timedelta(hours=1)).isoformat(timespec="seconds")
+    old = (now - timedelta(days=8)).isoformat(timespec="seconds")
+    f = _presses(tmp_path / "p.jsonl", [
+        *({"at": at, "control": "rows", "build_ms": ms} for ms in (150, 260, 300)),
+        {"at": old, "control": "rows", "build_ms": 10},  # older than the week
+        {"at": at, "control": "kill", "answer_ms": 50},  # a press, not a build
+        {"at": at, "control": "rows"},  # no figure: left out
+    ])  # fmt: skip
+    assert sm.slow_rows(f, now) == ["rows build over budget: median 260 ms over 3 builds"]
+    assert sm.slow_rows(_presses(tmp_path / "q.jsonl", [{"at": at, "control": "rows", "build_ms": 120}]), now) == []
+    assert sm.slow_rows(tmp_path / "absent.jsonl", now) == []
+    assert sm.slow_presses(f, now) == []  # a build is no press
+
+
+def test_a_week_of_rows_builds_leaves_a_week_old_press_told(tmp_path):
+    """The keeper builds every minute whatever moved, so its `rows` lines go to a file of their own: six days of a build
+    a minute through `timing.keep_build` (8,640 lines, past the press file's 5,000) leave 20 presses six days old in the
+    press file, still told, and the builds told from theirs (review of #6061, TD-3217)."""
+    from shiftlead.ui import timing
+
+    home = tmp_path / "home"
+    now = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    start = now - timedelta(days=6)
+    for i in range(20):
+        at = (start + timedelta(seconds=i)).isoformat(timespec="seconds")
+        timing.keep_press(home, {"at": at, "control": "dismiss", "page": "/queue", "ok": True, "answer_ms": 3000.0})
+    for m in range(6 * 24 * 60):
+        at = (start + timedelta(minutes=m)).isoformat(timespec="seconds")
+        timing.keep_build(home, {"at": at, "control": "rows", "build_ms": 250.0})
+    press = timing.press_file(home)
+    assert sm.slow_presses(press, now) == ["press dismiss over budget: median 3.0 s over 20 presses"]
+    assert sm.rows_file(press) == timing.rows_file(home)
+    assert sm.slow_rows(sm.rows_file(press), now) == ["rows build over budget: median 250 ms over 8640 builds"]
+    assert len(timing.rows_file(home).read_text().splitlines()) == 8640  # under its own 20,000: none cut
+
+
+def test_the_rows_file_is_cut_back_to_its_own_last_lines(tmp_path, monkeypatch):
+    """The rows file is cut as the press file is, at its own bound (`ROWS_KEPT`), counted afresh after a restart."""
+    from shiftlead.ui import timing
+
+    monkeypatch.setattr(timing, "ROWS_KEPT", 10)
+    monkeypatch.setattr(timing, "FILE_SLACK", 5)
+    f = timing.rows_file(tmp_path)
+    f.write_text("".join(json.dumps({"control": "rows", "build_ms": i}) + "\n" for i in range(12)))
+    for i in range(12, 16):
+        timing.keep_build(tmp_path, {"control": "rows", "build_ms": i})
+    got = [json.loads(x)["build_ms"] for x in f.read_text().splitlines()]
+    assert got == list(range(6, 16))
+    assert not timing.press_file(tmp_path).exists()
+
+
+def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, stub, capsys):
+    """The UI's keeper writes each build's time to the home's rows file (`timing.keep_build`), and the smoke's note
+    tells a slow one (TD-3217): a build held past 200 ms here, by the keeper itself."""
+    import asyncio
+
+    from shiftlead.ui import rows, timing
+
+    port, _, _ = stub
+    home = tmp_path / "home"
+
+    async def build():
+        await asyncio.sleep(0.25)
+        return {"board": ([], "")}
+
+    async def run():
+        keeper = rows.RowsKeeper(build, keep=lambda rec: timing.keep_build(home, rec))
+        assert await keeper.build_once()
+
+    asyncio.run(run())
+    f = timing.press_file(home)
+    code, lines = _run(tmp_path, port, capsys, press_path=f)
+    told = [t for t in lines[-1].split("; ") if t.startswith("rows build over budget: median ")]
+    assert code == 0 and len(told) == 1 and told[0].endswith(" ms over 1 build")

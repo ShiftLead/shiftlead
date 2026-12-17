@@ -9,7 +9,7 @@ import re
 import shutil
 import subprocess
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -17,10 +17,15 @@ import pytest
 from shiftlead.ui import cards, common
 
 UI = Path(__file__).parents[1] / "src" / "shiftlead" / "ui"
+# Every row test runs seven hours west of UTC (TD-3032): in UTC, local time and UTC are the same, and a row that
+# showed UTC would pass. `Etc/GMT+7` is POSIX's sign, UTC-7 (no summer time); `LOCAL` is that offset here.
+ZONE, LOCAL = "Etc/GMT+7", timezone(timedelta(hours=-7))
 NOW = datetime.now(UTC).replace(microsecond=0)
 TODAY = NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
 LINK = {"up": False, "since": TODAY, "why": "no frame for 45 s"}
 NEVER = {"up": False, "since": None, "why": "not connected since the home started"}
+# an outage begun at 03:05 UTC on 11-30 began at 20:05 local on 11-29: its date is judged in local time too
+OLD = "2026-11-30T03:05:00Z"
 
 
 def rec(sid, host, state="unreachable", last="working", link=None):
@@ -46,7 +51,7 @@ def home(tmp_path, monkeypatch):
     h = tmp_path / "home"
     h.mkdir()
     monkeypatch.setenv("SHIFTLEAD_HOME", str(h))
-    monkeypatch.setenv("TZ", "UTC")
+    monkeypatch.setenv("TZ", ZONE)
     time.tzset()
     (h / "hosts.yml").write_text(
         "local:\n  name: kmaster\n  local: true\nnodes:\n  laptop: {volatile: true}\n  vps: {}\n"
@@ -57,7 +62,7 @@ def home(tmp_path, monkeypatch):
 
 
 def expected():
-    hm = NOW.strftime("%H:%M")
+    hm = NOW.astimezone(LOCAL).strftime("%H:%M")
     return [
         ("laptop", f" (a volatile host: asleep?) unreachable since {hm} — no frame for 45 s · 1 session"),
         ("vps", " unreachable — not connected since the home started · 1 session"),
@@ -72,18 +77,38 @@ def test_one_row_per_unreachable_host_with_its_live_count_and_none_for_the_home(
 
 @pytest.mark.unit
 def test_since_on_another_day_carries_its_date_and_a_host_with_none_live_has_no_count(home):
-    old = {**LINK, "since": "2026-11-30T09:05:00Z"}
+    old = {**LINK, "since": OLD}
     rows = common.host_down_rows([cards.view(rec("d@box", "box", last="closed", link=old))], NOW)
-    assert rows == [{"host": "box", "rest": " unreachable since 11-30 09:05 — no frame for 45 s", "n": 0}]
+    assert rows == [{"host": "box", "rest": " unreachable since 11-29 20:05 — no frame for 45 s", "n": 0}]
     # a record whose state is not `unreachable`, or the home's own with no `host_link`, draws none
     assert common.host_down_rows([cards.view(rec("e@box", "box", state="working", link={**LINK, "up": True}))]) == []
 
 
+@pytest.fixture
+def at_now(monkeypatch):
+    """The page's *today* read at `NOW` (TD-3033): a page rendered with no `now` judges today by the clock at the
+    request, so a suite whose import and the request fall either side of midnight would draw `MM-DD HH:MM`."""
+    since = common._down_since
+    monkeypatch.setattr(common, "_down_since", lambda iso, now=None: since(iso, now or NOW))
+
+
+class _Later(datetime):
+    """`common`'s clock a day after `NOW`: the request a suite makes after midnight."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return NOW + timedelta(days=1) if tz else (NOW + timedelta(days=1)).replace(tzinfo=None)
+
+
 @pytest.mark.unit
-def test_the_sessions_page_draws_the_rows_with_no_retry(home, monkeypatch):
+@pytest.mark.parametrize("wall", ["now", "a day later"])
+def test_the_sessions_page_draws_the_rows_with_no_retry(home, monkeypatch, at_now, wall):
     from fastapi.testclient import TestClient
 
     from shiftlead.ui import app as uiapp
+
+    if wall == "a day later":
+        monkeypatch.setattr(common, "datetime", _Later)
 
     answers = {
         "list": fleet(),
@@ -116,7 +141,7 @@ def test_the_sessions_page_draws_the_rows_with_no_retry(home, monkeypatch):
         page = c.get("/").text
     box = re.search(r'<div id="hostdown">(.*?)</div>\s*\n', page, re.S)
     assert box, "no #hostdown on the Sessions page"
-    rows = re.findall(r'<div class="warn" data-host="([^"]+)">⚠ <b>[^<]+</b>(.*?)</div>', box.group(1))
+    rows = re.findall(r'<div class="warn" data-host="([^"]+)"><span>⚠ <b>[^<]+</b>(.*?)</span></div>', box.group(1))
     assert [(h, r.replace("&#39;", "'")) for h, r in rows] == expected()
     assert "Retry" not in box.group(1) and "kmaster" not in box.group(1)
     # the cards carry what the page redraws the rows from; the ended record is not counted live
@@ -164,7 +189,7 @@ def test_the_pages_redraw_matches_the_servers_rows(home):
     if not node:
         pytest.skip("node is not installed: the redraw is JavaScript, and nothing else runs it")
     views = [cards.view(r) for r in fleet()] + [
-        cards.view(rec("d@box", "box", last="closed", link={**LINK, "since": "2026-11-30T09:05:00Z"}))
+        cards.view(rec("d@box", "box", last="closed", link={**LINK, "since": OLD}))
     ]
     probe = home / "hostdown_probe.js"
     probe.write_text(PROBE)
@@ -173,12 +198,15 @@ def test_the_pages_redraw_matches_the_servers_rows(home):
         capture_output=True,
         text=True,
         timeout=30,
-        env={"TZ": "UTC", "PATH": "/usr/bin:/bin"},
+        env={"TZ": ZONE, "PATH": "/usr/bin:/bin"},
     )
     assert out.returncode == 0, out.stderr
     got = json.loads(out.stdout)
     assert got["rows"] == common.host_down_rows(views, NOW)
-    assert '<div class="warn" data-host="vps">⚠ <b>vps</b> unreachable — not connected' in got["html"]
+    assert '<div class="warn" data-host="vps"><span>⚠ <b>vps</b> unreachable — not connected' in got["html"]
+    assert (
+        '<div class="warn" data-host="box"><span>⚠ <b>box</b> unreachable since 11-29 20:05 — no frame' in got["html"]
+    )
     assert "Retry" not in got["html"]
 
 
@@ -206,6 +234,9 @@ const up = (c) => { ["downHost", "downSince", "downWhy", "downLive"].forEach((k)
 const a = card("a-laptop"), b = card("b-vps");
 const rows = () => ({ hosts: hostdown.children.map((r) => r.dataset.host), html: hostdown.innerHTML,
   hidden: hostdown.hidden });
+// the page's *today* read at the test's NOW, however late the probe runs (TD-3033)
+const downSince = AO.downSince, at = new Date(process.argv[4]);
+AO.downSince = (iso, now) => downSince(iso, now || at);
 const out = {};
 AO.orgLayout(); out.none = rows();
 down(a, "laptop", true); AO.orgLayout(); out.laptop = rows();
@@ -230,21 +261,21 @@ def test_an_open_page_adds_and_drops_a_hosts_row_as_its_cards_change(tmp_path):
     probe = tmp_path / "hostdown_layout_probe.js"
     probe.write_text(head + LAYOUT_TAIL)
     out = subprocess.run(
-        [node, str(probe), str(UI / "static" / "app.js"), TODAY],
+        [node, str(probe), str(UI / "static" / "app.js"), TODAY, NOW.isoformat()],
         capture_output=True,
         text=True,
         timeout=30,
-        env={"TZ": "UTC", "PATH": "/usr/bin:/bin"},
+        env={"TZ": ZONE, "PATH": "/usr/bin:/bin"},
     )
     assert out.returncode == 0, out.stderr
     got = json.loads(out.stdout)
     assert got["none"]["hosts"] == [] and got["none"]["html"] == ""
     # a host that stops answering gains its row at the next layout, its live record counted
-    hm = NOW.strftime("%H:%M")
+    hm = NOW.astimezone(LOCAL).strftime("%H:%M")
     assert got["laptop"]["hosts"] == ["laptop"]
     assert got["laptop"]["html"] == (
-        '<div class="warn" data-host="laptop">⚠ <b>laptop</b>'
-        f" unreachable since {hm} — no frame for 45 s · 1 session</div>"
+        '<div class="warn" data-host="laptop"><span>⚠ <b>laptop</b>'
+        f" unreachable since {hm} — no frame for 45 s · 1 session</span></div>"
     )
     assert got["laptop"]["hidden"] is False
     assert got["both"]["hosts"] == ["laptop", "vps"]

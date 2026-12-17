@@ -495,7 +495,7 @@ NOT_STARTED = "The job was not started because"  # GitHub's annotation on a job 
 GITHUB_ORIGIN = re.compile(r"(^|[@/])github\.com[:/]")  # a remote on GitHub, ssh or https (TD-686)
 JOBS_CAP = 50  # failing jobs read per PR per head (design §4.4 *CI that never started*, TD-686)
 
-RED_CONCLUSIONS = frozenset({"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"})
+RED_CONCLUSIONS = frozenset({"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"})
 RED_STATES = frozenset({"FAILURE", "ERROR"})  # a commit status's (`StatusContext`) words for red
 
 
@@ -530,7 +530,7 @@ def failing_items(rollup: Any) -> tuple[list[dict[str, Any]], bool]:
 def fold_checks(rollup: Any) -> tuple[str, list[str]]:
     """An open PR's `statusCheckRollup` folded into one word and the failing checks' names (design
     §4.4 *Repo facts*, TD-613): *red* when any check run concluded one of `RED_CONCLUSIONS` (failed,
-    cancelled, timed out, waiting on an approval, never started) or a commit status reads one of
+    cancelled, timed out, waiting on an approval, never started, gone stale) or a commit status reads one of
     `RED_STATES`, *pending* while any runs, *green* when all passed, *none* with no checks. Red outranks pending:
     one failed check is red however many still run."""
     if not isinstance(rollup, list) or not rollup:

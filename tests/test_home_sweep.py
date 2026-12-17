@@ -413,7 +413,7 @@ async def test_the_host_agent_keeps_board_trees_while_an_adapter_cannot_name_its
 
     await park_ticks(agent)
     home, _repo, tree = board_tree(tmp_path)
-    assert home == paths.home()
+    assert home.resolve() == paths.home().resolve()  # the agent fixture's home is a link (TD-3066)
     f = put(home, "statusline/nobody.json")
     monkeypatch.setattr(agent, "_repos", {"/r/other": {"root": "/r/other"}})
     if blind:

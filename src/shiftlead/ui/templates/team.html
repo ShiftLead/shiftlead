@@ -7,7 +7,7 @@
 {% set rail_on = "Teams" %}<div class="setarea">{% include "settings_rail.html" %}
 <div class="page inboxpage setpage teampage" id="setpage" data-set-at="{{ set_at }}">
   {% from "settings_head.html" import page_head %}{{ page_head("Teams", "Each team: the flow it runs, its logins in the order they are tried, and when it runs.") }}
-  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable</div>
+  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown"><span>⚠ <b>{{ host }}</b>: host agent unreachable</span></div>
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
   <div class="row wrap teamtabs">{% for x in tabs %}<a class="teamtab{% if x == team %} on{% endif %}" href="/teams/{{ x | urlencode }}"{% if x == team %} aria-current="page"{% endif %}>{% if dots and dots.get(x) %}<span class="teamdot" role="img" aria-label="cannot run" title="{{ dots[x] }}">!</span>{% endif %}{{ x }}</a>{% endfor %}<span class="grow"></span><span class="tabnew">{% if new_team %}<button class="btn sm ghost" type="button" id="teamnewopen">+ New team</button>{% else %}<button class="btn sm ghost" type="button" disabled title="after the switch-over">+ New team</button>{% endif %}</span></div>
   {% if not new_team %}<div class="offwhy">+ New team: after the switch-over</div>{% endif %}
@@ -27,7 +27,7 @@
   <div class="row gap wrap teamhead" id="teamhead">{% if sw %}<span class="h1{% if not sw.name_beside %} mono{% endif %}">{{ sw.title }}</span><button class="btn sm ghost" type="button" id="teamlabel" data-label="{{ sw.label }}" title="Change the label" aria-label="Change the label">✎</button>{% if sw.name_beside %}<span class="note mono">{{ sw.name_beside }}</span>{% endif %}<span class="note">works <b>{{ sw.repo }}</b> on {{ sw.host }}</span><span class="grow"></span><span class="teamstate{% if sw.running %} running{% endif %}">{{ sw.word }}</span>{% else %}<span class="h1 mono">{{ team }}</span><span class="note">{% if head.repo %}works <b>{{ head.repo }}</b>{% endif %}{% if head.on %} on {{ head.on }}{% endif %}</span><span class="grow"></span><span class="teamstate{% if head.running %} running{% endif %}">{% if agent_down or team_unread %}not read{% else %}{{ head.word }}{% if head.counts %} · {{ head.counts | join(' · ') }}{% endif %}{% endif %}</span>{% endif %}{% if sw and cut_over %}{#- a switched team after the cut-over, an org.yml team or one only settings.yml holds (§4.9d *Start and Wind down*, TD-2065): Start sets its started mark, Wind down clears it -#}{% if sw.running %}<button class="btn sm stop" data-team-act="stop" data-team="{{ sw.team }}" title="Clears the started mark: the home starts no new session for the team, and each running one ends its stage">Wind down</button>{% elif sw.unserved %}<button class="btn sm start" type="button" disabled title="{{ sw.unserved }}">Start</button>{% elif sw.undeclared %}<button class="btn sm start" type="button" disabled title="Refused until {{ sw.repo }}'s ledger declares the team on its Fields: line">Start</button>{% else %}<button class="btn sm start" data-team-act="start" data-team="{{ sw.team }}" title="Sets the started mark: the home may start sessions for the team's work again">Start</button>{% endif %}{% elif group and group.defined %}{% with g = group %}{% include "team_press.html" %}{% endwith %}{% else %}<a class="btn sm ghost" href="/#team={{ team | urlencode }}">Start or wind down on Sessions</a>{% endif %}</div>
   {% if team_unread %}<div class="note">This team's settings could not be read, so nothing of it is drawn.</div>{% else %}
   {% if sw and sw.unserved %}<div class="note warn" id="teamunserved">{{ sw.unserved }}</div>{% endif %}
-  {% if sw and sw.undeclared %}<div class="note warn" id="teamundeclared">Undeclared in {{ sw.repo }}'s ledger, so its Start is refused. A pull request to that repo's ledger writes on its <span class="mono">Fields:</span> line: <code>{{ sw.undeclared }}</code></div>{% endif %}
+  {% if sw and sw.undeclared %}<div class="note warn" id="teamundeclared"><span>Undeclared in {{ sw.repo }}'s ledger, so its Start is refused. A pull request to that repo's ledger writes on its <span class="mono">Fields:</span> line: <code>{{ sw.undeclared }}</code></span></div>{% endif %}
   {% if sw %}{% include "team_switched.html" %}{% else %}
   <section class="isec"><div class="h2">The flow it runs</div><div class="note">after the switch-over · today's flow pick is on <a href="/settings#team-{{ team | urlencode }}">Settings</a></div></section>
   <section class="isec"><div class="h2">Logins, in the order they are tried</div><div class="note">after the switch-over</div></section>
@@ -42,7 +42,7 @@
       <div class="setrow setschedule" data-was="{{ sc.was }}" data-labels="{{ sc.labels }}" data-who="{{ sc.who or 'profile' }}">
         <span class="setlabel">Starts</span>
         <span class="setpicks">
-          <label title="{{ sc.why or help_title('schedule') }}"><input type="checkbox" name="schedule_on"{% if sc.on %} checked{% endif %}{% if not sc.can %} disabled{% endif %}> start at a reset</label>
+          <label{{ help_attr('schedule', sc.why) }}><input type="checkbox" name="schedule_on"{% if sc.on %} checked{% endif %}{% if not sc.can %} disabled{% endif %}> start at a reset</label>
           <label>{{ sc.who or "profile" }} <select class="input setin" name="schedule_profile"{% if not sc.on %} disabled{% endif %}>{% for o in sc.options %}<option value="{{ o.name }}"{% if o.name == sc.profile %} selected{% endif %}{% if o.disabled %} disabled title="{{ o.title }}"{% endif %}>{{ o.shown or o.name }}{{ o.mark }}</option>{% endfor %}</select></label>
           <label>window <span class="setschedwin">
             {%- if sc.fixed or sc.windows -%}
@@ -62,7 +62,7 @@
         <span class="note">{% if t.until %}{{ t.until }}{% if t.passed %} (passed) <button class="btn sm ghost" type="button" data-clear="until">Clear</button>{% endif %} · {{ "every session of the team" if is_switched else "every member and seat" }}{% else %}no stop time{% endif %}</span></div>
       {# **when work appears** (§4.5a, §6 rule 8, TD-227): `teams.<team>.on_work`, written only when the pick moves #}
       {% if not is_switched %}<label class="setrow"><span class="setlabel">When work appears</span>
-        <select class="input setin" name="on_work" data-was="{{ t.on_work }}" title="{{ help_title('on-work') }}">
+        <select class="input setin" name="on_work" data-was="{{ t.on_work }}"{{ help_attr('on-work') }}>
           <option value="ask"{% if t.on_work == "ask" %} selected{% endif %}>ask me</option>
           <option value="start"{% if t.on_work == "start" %} selected{% endif %}>start the team{% if not t.on_work_set %} (default){% endif %}</option>
           <option value="off"{% if t.on_work == "off" %} selected{% endif %}>do nothing</option>
@@ -78,7 +78,7 @@
       <div class="setrow setbalance" data-was="{{ t.balance.was }}">
         <span class="setlabel">Holds new work</span>
         <span class="setpicks">
-          <label title="{{ 'While the team is over a line, the home offers no entry that is not yet in a stage; one already in a stage carries on.' if is_switched else help_title('balance') }}"><input type="checkbox" name="balance_on"{% if t.balance.on %} checked{% endif %}> {{ "no new entry over a line" if is_switched else "no new claim over a line" }}</label>
+          <label{{ help_attr('balance', 'While the team is over a line, the home offers no entry that is not yet in a stage; one already in a stage carries on.' if is_switched else none) }}><input type="checkbox" name="balance_on"{% if t.balance.on %} checked{% endif %}> {{ "no new entry over a line" if is_switched else "no new claim over a line" }}</label>
           <label>open PRs above <input class="input setnum" name="balance_prs" value="{{ t.balance.prs }}" inputmode="numeric" autocomplete="off"{% if not t.balance.on %} disabled{% endif %}></label>
           <label>oldest open longer than <input class="input setnum" name="balance_oldest" value="{{ t.balance.oldest }}" placeholder="2d" autocomplete="off" spellcheck="false"{% if not t.balance.on %} disabled{% endif %}></label>
           {% if is_switched %}<input type="checkbox" name="balance_review" hidden>{% else %}<label><input type="checkbox" name="balance_review"{% if t.balance.review %} checked{% endif %}{% if not t.balance.on %} disabled{% endif %}> the techlead's queue past its bound</label>{% endif %}

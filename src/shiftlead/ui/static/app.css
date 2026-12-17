@@ -668,8 +668,9 @@ details.side .doing { margin-top: 8px; font-size: var(--t-small); line-height: 1
 .prreply { color: var(--muted); }
 .prmiss { padding: 0 2px 4px; white-space: normal; }
 /* its two tabs in the heading (§4.5 *The Prompts card*, *Two tabs*; TD-3249): *Sent n* and *Saved n*, the one shown
-   underlined; a lone tab is the heading alone, no press */
-.ptabs { display: inline-flex; gap: 2px; min-width: 0; }
+   underlined; a lone tab is the heading alone, no press. The tabs never shrink: the count line after them gives
+   way, so the summary's gap always stands between *Saved n* and it (TD-3295) */
+.ptabs { display: inline-flex; gap: 2px; flex: none; }
 .ptab { background: none; border: none; border-bottom: 2px solid transparent; padding: 2px 6px; color: var(--muted); font: inherit; font-size: var(--t-small); cursor: pointer; white-space: nowrap; }
 .ptab:hover:not(.lone) { color: var(--fg); }
 .ptab.on:not(.lone) { color: var(--fg); border-bottom-color: var(--link); }
@@ -1347,6 +1348,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setpage .setpair .setrow { grid-template-columns: 160px minmax(0, 1fr); } .setpage .setpair .setrow > .note { grid-column: 2; }  /* half a row wide: the note under its field */
 .setpage .setrow { display: grid; grid-template-columns: 160px minmax(0, max-content) minmax(0, 1fr); gap: 10px; align-items: start; }
 .setpage .setrow[hidden] { display: none; }  /* .setrow sets display, which beats [hidden]: the Director card's **watch every** showed with **work** off (TD-1934) */
+/* the Director card (TD-3268): the level's pick, whose options carry what each level means, gives its note room beside
+   it and shrinks to its column; a layer's path wraps and its Open file keeps a column of its own (§4.5 *Widths*) */
+.setpage .setrow.setdirlevelrow { grid-template-columns: 160px minmax(0, max-content) minmax(12em, 1fr); }
+.setpage .setdirlevelrow > .setin { min-width: 0; }
+.setpage .setrow.setdirlayer { grid-template-columns: 160px minmax(0, 1fr) auto; }
+.setpage .setdirlayer > .note { overflow-wrap: anywhere; min-width: 0; } .setpage .setdirlayer > .btn { justify-self: start; }
 .setpage .setpullcol { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; align-items: baseline; min-width: 0; }  /* the pull row's note and its reading, one column (TD-296 #17) */
 .setpage .setage { grid-column: 3; margin-top: -8px; }  /* the reading's age under its line (TD-233) */
 .setpage .setpicks { display: flex; flex-direction: column; gap: 4px; } .setpage .setpicks label { white-space: nowrap; max-width: 100%; } .setpage .setpicks label .note { white-space: normal; }
@@ -1370,6 +1377,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 @media (max-width: 720px) {
   .setpage .setrow, .setpage .setvals { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .setpage .setrow.setschedule, .setpage .setpair .setrow { grid-template-columns: minmax(0, 1fr); }
+  .setpage .setrow:is(.setdirlevelrow, .setdirlayer) { grid-template-columns: minmax(0, 1fr); }  /* the Director card's level and layers (TD-3268) */
   .setpage .setpair .setrow > .note { grid-column: auto; }  /* **settle**, **keep ended sessions**: one column, the note under the field */
   .setpage .setage { grid-column: auto; margin-top: 0; }
   .setpage .setweight { grid-template-columns: repeat(4, minmax(0, 1fr)) 2em; }
@@ -1618,8 +1626,9 @@ details.qdots { display: inline-block; }
 .qdline { border-top: 1px solid var(--line2); }
 /* Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): the line at its foot, and a stand-in for a
    card past the thirty that the rest no longer holds open — one quiet line, a folded card's header high, no control */
-#qupnext button.qmore { display: block; width: 100%; padding: 8px 4px; background: transparent; border: 0; border-top: 1px solid var(--line2);
+#qupnext button.qmore, #qwaiting button.qmore, #qcompleted button.qmore { display: block; width: 100%; padding: 8px 4px; background: transparent; border: 0; border-top: 1px solid var(--line2);
   text-align: left; cursor: pointer; font: inherit; color: var(--muted); }
+#qcompleted button.qmore { padding: 8px 14px; }  /* level with the lines' own text (TD-3331) */
 .qcard.qstand > .qhead { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
 
 .qdline:first-child { border-top: 0; }
@@ -1672,6 +1681,12 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .qfind input { font: inherit; font-size: var(--t-small); padding: 4px 9px; width: 18em; }
 .qfindmiss { padding-left: 0; margin-top: 6px; }
 .qring { outline: 2px solid var(--needs-fg); outline-offset: 2px; border-radius: 4px; }
+/* the promote line (§4.5a *promote line*, TD-2406): at Recently completed's head, a keyed line, no card */
+.qpromotes { margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.qpromote { padding: 8px 14px; font-size: var(--t-small); align-items: baseline; }
+.qpromote + .qpromote { border-top: 1px solid var(--line); }
+.qpromote .qptext { min-width: 0; overflow-wrap: anywhere; }
+.qpromote .qpact[hidden] { display: none; }
 .qother { display: flex; gap: 10px; align-items: baseline; padding: 8px 14px 8px 17px; border-top: 1px solid var(--line); font-size: var(--t-small); }
 @media (max-width: 720px) {
   /* a card's head is one wrapping row at the card's padding: the grip, the place, the moves, the id and the priority;
@@ -1829,6 +1844,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .queuepage .qheldw { display: inline-block; visibility: hidden; margin: 0 4px; font-size: var(--t-mono-s); color: var(--muted); }
 .queuepage .qcard[data-waits] .qheldw { visibility: visible; }
 .qgone button, .qgone details.more, .qgone details.qdots, .qgone input, .qgone textarea, .qgone form { visibility: hidden; }
+/* a failed operation's line another page pressed, the home's, is drawn on no row the reading no longer holds; this
+   tab's own refusal stays, answered at once or by its operation (§4.4 *A press is an operation*, §4.5a, TD-3199) */
+.qgone .qpress.qp-err[data-held], .qgone .rowerr[data-held] { visibility: hidden; }
 .qgone { opacity: .7; }
 .qgonew { visibility: visible; margin-right: 8px; color: var(--muted); font-style: italic; }
 .qheaddone > .qmain > .qright button, .qheaddone > .qmain > .qright details.qdots, .qheaddone > .qmain > .qright details.more { visibility: hidden; }
@@ -2221,6 +2239,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setarea .teamtab, .setarea .setrail a { display: inline-flex; align-items: center; }
   .setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }  /* positioned: over the words beside it, which would take its press */
   .setarea .page .toollists a:not(.btn):not(.teamtab) { display: inline-block; padding-block: 0; line-height: 40px; }  /* links that wrap: lines 40 px apart, so none covers the next */
+  .setarea .page .cure a:not(.btn) { display: inline-block; padding-block: 0; line-height: 40px; }  /* a cure's links (*add a login*, *Tools*) the same: a line that holds one is as tall as its press, so it covers neither the line above nor the stop's − under it (TD-3221) */
+  .setarea .page .cure .btn.link { display: inline-block; height: auto; min-height: 0; padding-block: 0; line-height: 40px; vertical-align: baseline; }  /* and its presses (*Sign in*, *Clear pin*, *Check again*, *Add*), which a desk draws as words in the line (above): on a touch window at any width a press as tall as those links (TD-3271) */
   .setarea .page a.teampill:not(.btn):not(.teamtab) { padding-block: 1px; }  /* drawn as it is, its press an `::after` in the room between the rows */
   .setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }
   .setarea .page .teampills { gap: 22px 4px; margin-block: 14px 12px; }

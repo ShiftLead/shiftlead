@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import json
 import sys
 from collections.abc import AsyncIterator
@@ -31,6 +32,13 @@ class AgentUnavailable(AgentError):
     pass
 
 
+class HomeStopping(BaseException):  # noqa: N818 — a stop, as `KeyboardInterrupt` is, not an error
+    """The home's event loop has stopped, or closed, under a call made on it from another thread (the stage pass's,
+    TD-3116). A `BaseException`, as `asyncio.CancelledError` is, so that no `except Exception` that keeps one entry's,
+    one team's or one part's failure from stopping a pass swallows it: the whole pass ends where it is, and its thread
+    says so once."""
+
+
 class AgentStuck(AgentUnavailable):
     """The agent is **there and did not answer** — a call's bound ran out on a connection that
     never dropped (TD-063). A subclass, so every caller that handles *unavailable* keeps working,
@@ -54,6 +62,10 @@ last_mail: dict[str, Any] | None = None
 # Deduped, so a long-lived client (the UI) is bounded by the number of distinct parameter names.
 # The CLI's: a caller that must read one call's list reads `LocalClient.ignored` (TD-1660).
 last_ignored: list[str] = []
+# where the readings' counts a call that may write was answered with are put (design §4.4 *It is never behind a
+# press*, TD-3217): a box a caller sets in its context — the UI's, around one request — under `counts`; the last
+# such call's wins. The UI hands them to the page, whose re-read waits for rows at or past them
+counts_box: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("counts_box", default=None)
 
 
 # How long a call waits for its reply before it is an error with a method attached (TD-063).
@@ -135,6 +147,8 @@ class LocalClient:
         resp = json.loads(line)
         global last_mail, last_ignored
         last_mail = resp.get("mail") if isinstance(resp, dict) else None
+        if isinstance(resp, dict) and isinstance(resp.get("counts"), dict) and (box := counts_box.get()) is not None:
+            box["counts"] = resp["counts"]  # a write's counts, for the caller that waits on them (TD-3217)
         self.ignored = [str(n) for n in ((resp.get("ignored") or []) if isinstance(resp, dict) else [])]
         for name in self.ignored:
             if name not in last_ignored:

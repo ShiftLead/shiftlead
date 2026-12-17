@@ -145,6 +145,7 @@ const stage = (name, does, to) => ({ name, does, model: "opus", ...(does === "bu
 const mine = () => ({ format: 3, stages: [stage("Build", "build", "review"), stage("Review", "review", "merge")] });
 el("flowsdata").textContent = JSON.stringify({ flows: [row("one", { name: "one", ...mine() }), row("two", { name: "two", ...mine() })], models: ["opus"], briefs: {} });
 global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };  // helps.js (TD-3298): the page's sentences by key
 const posts = [];
 let held = null;
 global.fetch = async (path, o) => {
@@ -232,6 +233,7 @@ const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", h
 const doc = { format: 3, name: "one", stages: [{ name: "Build", does: "build", model: "opus", takes: "any", "work-pushed": "merge" }] };
 el("flowsdata").textContent = JSON.stringify({ in_use: process.argv[3] === "1", flows: [{ name: "one", place: "own", version: "v1", text: "t", problems: [], info: [], doc }], models: ["opus"], briefs: {} });
 global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };  // helps.js (TD-3298): the page's sentences by key
 global.fetch = async () => ({ ok: true, json: async () => ({ problems: [], info: [], text: "t" }) });
 eval(fs.readFileSync(process.argv[2], "utf8"));
 setTimeout(() => console.log((el("flmain").innerHTML.match(/class="fltag">([^<]*)</) || [])[1]), 260);
@@ -266,6 +268,7 @@ const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", h
   addEventListener(t, f) { this.on[t] = f; } });
 el("flowsdata").textContent = fs.readFileSync(process.argv[3], "utf8");
 global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };  // helps.js (TD-3298): the page's sentences by key
 global.fetch = async (path, o) => ({ ok: true, json: async () => ({ problems: [], info: [], text: "format: 3\nname: x\n" }) });
 eval(fs.readFileSync(process.argv[2], "utf8"));
 const page = el("flowspage"), main = el("flmain"), list = el("fllist");

@@ -822,6 +822,21 @@ def test_a_wind_down_names_a_brief_kill_and_a_refused_mark_apart(world, capsys, 
     assert [p["id"] for m, p in state["calls"] if m == "send"] == ["ao-shiftlead-grind-2", "ao-shiftlead-hunt"]
 
 
+def test_the_design_words_a_brief_kill_in_a_team_stop_as_it_reads():
+    """TD-2966: design 4.3 *No send until it is in* and 4.9a say alike what `ao team stop` names a member killed
+    because its brief was not in, which is what `_stop_one` returns; 4.3 lists it among no accepted mismatch."""
+    design = Path(__file__).resolve().parents[1] / "docs" / "design"
+    adapter = (design / "4.3-adapter-contract.md").read_text()
+    winding = (design / "4.9a-winding-down.md").read_text()
+    said = "*killed (brief not in)*, never *wrap-up sent*"
+    assert said in " ".join(adapter.split()) and said in " ".join(winding.split())
+    mismatches = " ".join(adapter.split("These words are left as they are, an accepted mismatch:")[1].split()[:150])
+    assert "ao team stop" not in mismatches.split("The help of")[0]
+    s = {"id": "ao-x-1", "name": "x-1", "state": "idle"}
+    entry = teamrun._stop_one(lambda method, **kw: {"brief_killed": True}, s, "member", now=False)
+    assert entry["action"] == "killed (brief not in)"
+
+
 @pytest.mark.parametrize("close", [False, True])
 def test_an_out_of_work_member_with_unread_mail_is_not_called_finished(world, capsys, monkeypatch, close):
     """§4.9, TD-1080: its mail is the doorbell's, and under `--close` the name's next start keeps it."""
@@ -2939,3 +2954,18 @@ def test_team_show_says_how_many_of_a_stopped_teams_sessions_are_still_finishing
     cli._team_show_prose({"team": "grind", "head": {**head, "finishing": 2}})
     cli._team_show_prose({"team": "grind", "head": head})
     assert capsys.readouterr().out.splitlines() == ["grind: stopped by you · 2 finishing", "grind: stopped by you"]
+
+
+def test_ao_builtins_show_json_leaves_out_the_tools_reads_it_carries_for_the_page(monkeypatch, capsys):
+    """TD-3228 (§4.9d *The built-in seats and their page*): `--json` is the `builtins_show` read less the home's `tools`
+    read and each node's report (`node_tools`, TD-2769), which only the page draws from."""
+    asked = []
+
+    def fake(method, **params):
+        asked.append((method, params))
+        return {"set": "default", "seats": [], "tools": {"tools": []}, "node_tools": {"laptop": {"tools": []}}}
+
+    monkeypatch.setattr(cli, "call_sync", fake)
+    assert cli.main(["--json", "builtins", "show"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"set": "default", "seats": []}
+    assert asked == [("builtins_show", {"set": "default"})]

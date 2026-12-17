@@ -363,7 +363,7 @@ def test_a_stopped_teams_row_and_card_on_the_pages(page):
     work["wt"] = mark(members={"g": ["TD-213"]}, stopped={"by": "other", "at": "2026-09-30T01:00:00+00:00"})
     html = c.get("/inbox").text
     assert re.search(r"wt · stopped <span class=\"localtime\" data-at=\"2026-09-30T01:00:00\+00:00\"", html)
-    assert 'data-act="work_start" data-id="person" data-team="wt" title=' in html and "finished" not in html
+    assert 'data-act="work_start" data-id="person" data-team="wt" data-tip=' in html and "finished" not in html
     assert c.get("/api/person/inbox").json()["needs"] == 1
     org = c.get("/").text
     assert '<span class="meta">stopped</span>' in org and "1 entry waiting since" in org

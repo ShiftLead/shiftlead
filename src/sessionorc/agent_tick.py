@@ -6013,6 +6013,28 @@ class TickMixin:
                 continue
         return out
 
+    def _merge_records(self, root: str | Path) -> list[Session]:
+        """The records the director's merge reads for a repo (§4.4 *The director's ready fields*, TD-3130):
+        `_repo_records`, and a record with no `repo` on the home's own host whose `dir` is in the checkout, matched
+        as the mail stamp matches it (`queue.record_repo`, `witness.repo_named`) against the checkouts the home reads,
+        so a checkout registered inside another keeps its own — a session started in a main checkout, or with `-d`
+        on a directory, has no `repo`. A record with no agent is neither author nor holder: a shell opened in a
+        worker's or an author's worktree shares its branch, and that branch is the agent's (§4.3 *A record with no
+        agent*)."""
+        here = Path(root).resolve()
+        roots = [*self._repos, str(root)]
+        out = [s for s in self._repo_records(root) if adapters.has_agent(s.adapter)]
+        for s in self._graph().values():
+            if s.repo or s.superseded_by or (s.host and s.host != self.host) or not adapters.has_agent(s.adapter):
+                continue
+            got = witness.repo_named(s.dir, roots)
+            try:
+                if got is not None and Path(got[0]).resolve() == here:
+                    out.append(s)
+            except (OSError, ValueError):
+                continue
+        return out
+
     @staticmethod
     def _drop_no_lane_roots(gone: list[str]) -> None:
         """A checkout the registry drops loses its key in `no_lane_noted.json` (§4.4 *The note to the taker*)."""
@@ -6219,7 +6241,7 @@ class TickMixin:
             known = bound is not None and "error" not in bound  # held: unknown: no PR of the repo reads ready
             bound = bound or {}
             # the PR's own repo's records: a PR number repeats across repos (§4.4 *The director's ready fields*)
-            records = self._repo_records(root) if on else []
+            records = self._merge_records(root) if on else []
             po = r.get("pr_orders") or {}
             reads = po.get("reads") or {}
             out, changed = [], False
@@ -6286,6 +6308,12 @@ class TickMixin:
             return True
         if getattr(self.person_store, "rev", None) != self._queue_rev:
             return True
+        # a count moved with its reading kept — a press's or a balance's mark laid over it — is a change too: the
+        # `queue` reading names the counts it was derived from (TD-3217)
+        if self._queue_counts is not None and any(
+            self._queue_counts["n"].get(r) != self._repos.n.get(r) for r in self._repos
+        ):
+            return True
         return queue_mod.claims_key(self._graph().values()) != self._queue_claims
 
     async def _queue_pass(self, now: datetime) -> None:
@@ -6297,6 +6325,7 @@ class TickMixin:
         # what this reading is derived from, taken before it is read: a change that lands while it is read is
         # still a change at the next tick
         from_ = dict(self._repos)
+        from_n = {r: self._repos.n.get(r) for r in from_}  # the counts it is derived from (TD-3217)
         rev = getattr(self.person_store, "rev", None)
         held = False
         try:
@@ -6339,10 +6368,17 @@ class TickMixin:
         self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = (
             (None, {}, None, frozenset()) if held else (now, from_, rev, claims)
         )
+        # the counts it names (TD-3217): none for a reading held back, which holds no re-read back
+        said = self._queue_counts
+        self._queue_counts = None if held else {"n": from_n, "rev": rev}
         old = self._queue or {}
         self._queue = got
-        if {k: v for k, v in got.items() if k != "at"} != {k: v for k, v in old.items() if k != "at"}:
-            await self._broadcast({"event": "queue"})
+        # told when the cards changed, and when the counts it was derived from moved, so a build that waits on them
+        # never waits on a tick that changed nothing it draws (§4.4 *It is never behind a press*, TD-3217)
+        if {k: v for k, v in got.items() if k != "at"} != {
+            k: v for k, v in old.items() if k != "at"
+        } or self._queue_counts != said:
+            await self._broadcast({"event": "queue", "counts": self._queue_said()})
 
     def _applied(self, root: str, v: dict[str, Any]) -> dict[str, Any]:
         """A reading with this home's press marks laid over its board items and ledger entries (`_applying`,
@@ -6359,6 +6395,7 @@ class TickMixin:
         if v is None:
             return None
         v = self._applied(root, v)  # a press landing, laid over (§4.4 *A press is drawn as it lands*, TD-1508)
+        v = {**v, "n": self._repos.n.get(root)}  # the reading's count (§4.4 *It is never behind a press*, TD-3217)
         marks = {
             team: rec["balance"]
             for team, rec in (self._host_rec.get("teams") or {}).items()
@@ -6431,6 +6468,8 @@ class TickMixin:
         except OSError:
             log.exception("writing the home's host record failed")
         for root in sorted(touched):
+            if root in self._repos:
+                self._repos.bump(root)  # the view's mark moved: its count with it (TD-3217)
             await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
 
     def _balance_tell(

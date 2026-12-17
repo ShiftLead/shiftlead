@@ -1,7 +1,7 @@
 """A press is an operation (design §4.4 *A press is an operation*, §4.5 *Responsiveness* rule 2; TD-3193).
 
 The host agent's one record of a press under way, **`ops`**, in memory: `{id, actor, kind, target, root, state,
-words, answer, error, sent, was, n, rev, at, ended}`. An RPC a press calls (`PRESS_RPCS`) runs its body as the
+words, answer, error, sent, was, n, rev, counts, at, ended}`. An RPC a press calls (`PRESS_RPCS`) runs its body as the
 operation's task (`OpsMixin._press_call`); the operation itself is opened where the body's checks that read nothing
 but the home's memory have passed — where it takes its first mark (`_applying_mark`) — so a press those checks
 refuse is answered at once and is no operation.
@@ -10,9 +10,15 @@ refuse is answered at once and is no operation.
 time answers as it always has, and otherwise the call answers `{op, state: "running", started}` and the task goes on
 whatever becomes of the connection. `ao` and a session name none and are answered at the end, as before.
 
-**How it ends.** After the write's re-read and the Queue's pass, which the mark's clearing runs: *done*, with the
-call's result; or *failed*, with the home's words and `sent` (whether anything may have been written: a refusal in
-the home's words wrote nothing, any other failure may have). Each move is an **`op`** event. A done operation is
+**What it moved** (§4.4 *It is never behind a press*, TD-3255). The readings' counts are taken when the operation
+opens (`_c0`, kept unread) and again at its end, and the end carries `counts`, `{n, rev, rank}`: the `n` of each repo
+reading that moved between the two, and the inbox `rev` and the rank's serial where they moved (None where not), so a
+page that hears the end re-reads with them (its `rows_at` counts) and waits on nothing its write did not move.
+
+**How it ends.** After the write's re-read and the Queue's pass, which the mark's clearing runs (and, for a page's
+press that moved the person inbox, `_op_settle`'s): *done*, with the call's result; or *failed*, with the home's
+words and `sent` (whether anything may have been written: a refusal in the home's words wrote nothing, any other
+failure may have). Each move is an **`op`** event. A done operation is
 kept `DONE_KEPT` seconds, for a page that asks after it; a failed one of a page's press (`page`) is the row's error
 line, kept `FAILED_KEPT` seconds or until its target's next operation; one of a call that named no wait keeps none.
 Nothing is written down: a restart of the home ends every operation, and a page that asks after one the home does
@@ -35,8 +41,10 @@ from .agent_common import RpcError
 log = logging.getLogger(__name__)
 
 # the RPCs a press calls that run as an operation (§4.4): a board line's Done, Snooze, Due, Decide, its Reply and
-# Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply
-PRESS_RPCS = frozenset({"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply"})
+# Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply; and an orphaned
+# question's answer — a Reply or a suggested answer (`msg`), or Go with it (`inbox_go_with_it`) — which opens one on
+# its mail entry alone (TD-3242): any other `msg` or Go with it opens none and is answered at its end, as before
+PRESS_RPCS = frozenset({"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply", "msg", "inbox_go_with_it"})
 WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms
 DONE_KEPT = 600.0  # seconds a done operation is kept, for a page that asks after it
 FAILED_KEPT = 86400.0  # …and a failed one of a page's press: the row's error line for a day at most
@@ -133,7 +141,7 @@ class OpsMixin:
         operation, as a refusal from memory does — else `{op, state: running, started}`, the task going on."""
         token = PRESS.set(press)
         try:
-            task = asyncio.ensure_future(method(**params))
+            task = asyncio.ensure_future(self._press_run(press, method, params))
         finally:
             PRESS.reset(token)
         task.add_done_callback(lambda t: self._press_ended(press, t))
@@ -159,7 +167,39 @@ class OpsMixin:
                     continue
         finally:
             opened.cancel()
-        return task.result()
+        if press.op is None or not press.page or task.cancelled() or task.exception() is None:
+            return task.result()
+        # failed within the wait, its operation opened: the refusal names it, so the page's line ends at the target's
+        # next operation as the home's does; one refused from memory opened none and names none (§4.4, TD-3199)
+        err = task.exception()
+        if isinstance(err, RpcError):
+            err.data = {**(err.data or {}), "op": press.op["id"]}  # a refusal in the home's words: nothing sent
+            raise err
+        log.error("press %s failed", press.kind, exc_info=err)
+        raise RpcError(f"{type(err).__name__}: {err}", op=press.op["id"], sent=True) from err
+
+    async def _press_run(self, press: Press, method: Any, params: dict[str, Any]) -> Any:
+        """The press's body, then, for a page's press whose operation is open, `_op_settle`: done, refused or
+        failed, so the counts its end carries are the Queue's too."""
+        try:
+            return await method(**params)
+        finally:
+            if press.page and press.op is not None:
+                await self._op_settle(press.op)
+
+    async def _op_settle(self, op: dict[str, Any]) -> None:
+        """Before a page's operation ends: where its write moved the person inbox and the Queue was derived from an
+        older `rev`, one pass of the Queue, as a call of the person's that moved it runs before it answers
+        (`_counts_answer`) — so a re-read that waits on the end's `rev` waits on no tick. A surprise is a log line:
+        the operation ends as its write did, and the re-read's two seconds bound the wait."""
+        rev = getattr(getattr(self, "person_store", None), "rev", None)
+        said = getattr(self, "_queue_counts", None)
+        if rev is None or rev == (op.get("_c0") or {}).get("rev") or said is None or said.get("rev") == rev:
+            return
+        try:
+            await self._queue_pass(datetime.now(UTC))
+        except Exception:  # noqa: BLE001
+            log.exception("the Queue's pass before operation %s ended failed", op.get("id"))
 
     def _press_ended(self, press: Press, task: asyncio.Future[Any]) -> None:
         """The press's task ended: its operation, if it opened one, ends with it."""
@@ -209,12 +249,14 @@ class OpsMixin:
             "error": "",
             "sent": False,
             "was": press.was,
-            "n": None,  # the repo reading's count: TD-3217's
+            "n": None,  # the repo reading's count, as it stands when the operation ends (TD-3242)
             "rev": None,
+            "counts": None,  # the readings' counts its write moved, at its end (TD-3255)
             "at": now,
             "ended": None,
             "page": press.page,
             "_t": time.monotonic(),
+            "_c0": self._op_counts_now(),  # the readings' counts as it opens, before its first mark
         }
         self._ops_of()[press.id] = op
         press.op = op
@@ -229,6 +271,8 @@ class OpsMixin:
         op["ended"] = datetime.now(UTC).isoformat()
         op["_t"] = time.monotonic()
         op["rev"] = getattr(getattr(self, "person_store", None), "rev", None)
+        op["n"] = self._op_count(op)
+        op["counts"] = self._op_moved(op)
         if err is None:
             op["state"] = "done"
             op["result"] = result if isinstance(result, dict) else {}
@@ -246,6 +290,42 @@ class OpsMixin:
             if not press.page:  # `ao` was answered its refusal: nothing is kept (§4.4)
                 self._ops_of().pop(op["id"], None)
         self._op_tell(op)
+
+    def _op_count(self, op: dict[str, Any]) -> int | None:
+        """The repo reading's count `n` of the operation's repo as it stands at the end (§4.4 *How it ends*, TD-3242):
+        after the write's re-read and the Queue's pass, so a page that hears *done* knows the reading that holds it.
+        None where the operation names no repo the home reads (an orphaned question's answer on no checkout)."""
+        repos = getattr(self, "_repos", None)
+        counts = getattr(repos, "n", None)
+        root = str(op.get("root") or "")
+        if not root or not isinstance(counts, dict):
+            return None
+        got = counts.get(root)
+        return got if isinstance(got, int) else None
+
+    def _op_counts_now(self) -> dict[str, Any] | None:
+        """The readings' counts now (the agent's `_counts`), None on a home that keeps none."""
+        now = getattr(self, "_counts", None)
+        if now is None:
+            return None
+        try:
+            return now()
+        except Exception:  # noqa: BLE001 — a mixin's test home without the readings
+            return None
+
+    def _op_moved(self, op: dict[str, Any]) -> dict[str, Any] | None:
+        """The counts the operation's write moved (module docstring *What it moved*): each repo reading's `n` that
+        moved since it opened, and the inbox `rev` and the rank's serial where they moved. None on a home that keeps
+        no counts."""
+        was, now = op.get("_c0"), self._op_counts_now()
+        if was is None or now is None:
+            return None
+        wn = was.get("n") or {}
+        return {
+            "n": {r: v for r, v in (now.get("n") or {}).items() if wn.get(r) != v},
+            "rev": now.get("rev") if now.get("rev") != was.get("rev") else None,
+            "rank": now.get("rank") if now.get("rank") != was.get("rank") else None,
+        }
 
     def _op_witness(self, press: Press) -> None:
         """The press witnessed once its operation ended done (§4.4: recorded after the act succeeds; a refused or

@@ -3,8 +3,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import gc
 import hashlib
+import logging
 import subprocess
+import threading
+import time
+import warnings
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +19,8 @@ from typing import Any
 
 import pytest
 
-from sessionorc.client import AgentError, AgentUnavailable
+from sessionorc import agent_stage
+from sessionorc.client import AgentError, AgentUnavailable, HomeStopping
 from sessionorc.models import ProgressEntry, Session
 from shiftlead import ending, stage_fetch, stage_pass, stage_size, stage_start
 from shiftlead.stage_acts import Act
@@ -1416,3 +1423,73 @@ def test_the_repo_pass_keeps_its_landing_memory_from_one_pass_to_the_next(store,
     assert len(tried) == 1, "a pass under the hour after a refused landing tries it again"
     assert refused == [] and len(loud(caplog)) == 1
     assert TID in state.tries
+
+
+class Home:
+    """The home's event loop, run in a thread of its own as the host agent's is, so the pass's thread calls it through
+    the real `_stage_call` (TD-3116)."""
+
+    def __init__(self) -> None:
+        self.served: list[str] = []
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+        self.thread.start()
+        while not self.loop.is_running():
+            time.sleep(0.01)
+        self.call = agent_stage.StageMixin._stage_call(SimpleNamespace(_dispatch_inner=self.dispatch), self.loop)
+
+    async def dispatch(self, req: dict[str, Any]) -> dict[str, Any]:
+        method = req["method"]
+        self.served.append(method)
+        got = {"verdict": "free"} if method == "name_check" else {"models": {}} if method == "seats" else {"id": "s9"}
+        return {"id": req["id"], "result": got}
+
+    def stop(self) -> None:
+        """The home stops: its loop ends and is closed, as the host agent's is at a restart."""
+        if self.loop.is_running():
+            self.loop.call_soon_threadsafe(self.loop.stop)
+        self.thread.join(5)
+        self.loop.close()
+
+
+def test_a_home_that_stops_partway_through_a_pass_ends_it_with_one_line_and_no_traceback(
+    store, read_as_given, monkeypatch, caplog
+):
+    """TD-3116: the home stops after the first entry's offer; the pass makes no call for the entries left and logs no
+    traceback for each of them, only the one line that it stopped."""
+    home = Home()
+
+    def call(method: str, **kw: Any) -> Any:
+        got = home.call(method, **kw)
+        if method == "progress":  # the first offer's claim is answered, then the home stops
+            home.stop()
+        return got
+
+    r = reach(monkeypatch, call)
+    repo = repo_facts(store, row("TD-1"), row("TD-2"), row("TD-3"))
+    module = SimpleNamespace(call=lambda **_: stage_pass.team_pass(store, repo, no_sessions(), r, local="home"))
+    caplog.set_level(logging.DEBUG)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a coroutine scheduled on no loop would warn that it was never awaited
+        got = agent_stage._stage_thread(module, "/c/r", {})
+        gc.collect()
+    assert got is agent_stage.STOPPED
+    assert store.entry("TD-1")["holder"] == "s9"
+    assert store.entry("TD-2") is None and store.entry("TD-3") is None
+    assert home.served.count("host") == 1, "no call is made for the entries left once the home has stopped"
+    assert not [x for x in caplog.records if x.exc_info or x.levelno >= logging.WARNING]
+    said = [x.getMessage() for x in caplog.records if "stopped" in x.getMessage() or "stopping" in x.getMessage()]
+    assert said == ["the stage pass of /c/r stopped: the home is stopping: host was not asked"]
+
+
+def test_an_offer_made_after_the_home_has_stopped_leaves_its_record_unchanged(store, monkeypatch):
+    """TD-3116: the offer's first call on the home finds its loop closed and nothing is scheduled or written."""
+    home = Home()
+    home.stop()
+    before = put(store, holder=None, offers=1)
+    tip = store.tip()
+    with pytest.raises(HomeStopping):
+        step(store, before, offerable(TID), reach(monkeypatch, home.call))
+    assert store.entry(TID) == before
+    assert home.served == []
+    assert store.tip() == tip

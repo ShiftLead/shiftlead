@@ -180,12 +180,45 @@ def global_config_file(profile: Profile) -> Path:
     return (d / ".claude.json") if d else Path("~/.claude.json").expanduser()
 
 
+def repository_root(cwd: Path) -> Path | None:
+    """The main worktree of the git repository `cwd` is in, read from the `.git` above it without running git
+    (`launch` runs on the host agent's loop): a `.git` directory's parent, or, for a linked worktree's `.git` file,
+    the parent of its `commondir`. None outside a repository, for a bare one, or where a file cannot be read."""
+    for d in (cwd, *cwd.parents):
+        dot = d / ".git"
+        try:
+            if dot.is_dir():
+                return d
+            if not dot.is_file():
+                continue
+            line = dot.read_text(encoding="utf-8").strip()
+            if not line.startswith("gitdir:"):
+                return None
+            gitdir = Path(line.removeprefix("gitdir:").strip())
+            gitdir = gitdir if gitdir.is_absolute() else d / gitdir
+            common = gitdir / "commondir"
+            if common.is_file():
+                gitdir = gitdir / common.read_text(encoding="utf-8").strip()
+            gitdir = Path(os.path.normpath(gitdir))
+            return gitdir.parent if gitdir.name == ".git" else None
+        except (OSError, ValueError):
+            return None
+    return None
+
+
 def pretrust(cwd: Path, profile: Profile) -> bool:
     """First-run quirk: mark `cwd` as trusted so the "trust this folder?" dialog never blocks a
-    launched session (no hook reports it). Read-modify-write of the tool's own file, atomic
-    replace, skipped when the flag is already set. Returns True when it wrote."""
+    launched session (no hook reports it), and the root of the git repository it is in: since 2.1.347
+    Claude Code keys a worktree's trust by that root, records an accepted dialog there, and asks again
+    where the root's entry, one it wrote itself, says false (TD-3366). The home folder is never written
+    as a root: the tool keeps no trust for it. Read-modify-write of the tool's own file, atomic replace,
+    skipped when every flag is already set. Returns True when it wrote."""
     path = global_config_file(profile)
     lock = path.with_name(path.name + ".shiftlead-lock")
+    folders = [str(cwd)]
+    root = repository_root(cwd)
+    if root is not None and str(root) not in folders and root != Path.home():
+        folders.append(str(root))
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with lock.open("a") as lk:
@@ -195,10 +228,14 @@ def pretrust(cwd: Path, profile: Profile) -> bool:
             fcntl.flock(lk, fcntl.LOCK_EX)
             data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
             projects = data.setdefault("projects", {})
-            entry = projects.setdefault(str(cwd), {})
-            if entry.get("hasTrustDialogAccepted") is True:
+            wrote = False
+            for folder in folders:
+                entry = projects.setdefault(folder, {})
+                if entry.get("hasTrustDialogAccepted") is not True:
+                    entry["hasTrustDialogAccepted"] = True
+                    wrote = True
+            if not wrote:
                 return False
-            entry["hasTrustDialogAccepted"] = True
             tmp = path.with_suffix(".json.shiftlead-tmp")
             tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
             tmp.chmod(0o600)
@@ -508,6 +545,12 @@ FAMILIES = ("fable", "opus", "sonnet", "haiku")
 # the families each plan offers, by `planDisplayName`, only where a host has run each (TD-1971: `Ultra` ran all four on
 # kmaster, 2026-11-19); a plan not here offers every family, unconfirmed
 PLAN_FAMILIES: dict[str, tuple[str, ...]] = {"Ultra": FAMILIES}
+
+
+def _record(home: Path) -> Path:
+    """The sign-in record a launch on `home` reads (§4.2b `identity`, `is_home`): `~/.claude.json` for `~/.claude`,
+    the folder's own `.claude.json` otherwise."""
+    return Path("~/.claude.json").expanduser() if same_home(home, "~/.claude") else home / ".claude.json"
 
 
 def model_family(model: object) -> str | None:
@@ -1106,10 +1149,11 @@ class ClaudeCodeAdapter:
         return [self.binary]
 
     def is_home(self, path: Path) -> bool:
-        """Whether `path` is a home of this tool, by what the tool writes there (§4.2b): its sign-in record or its
-        credentials — never a repo's `.claude/` of settings alone."""
+        """Whether `path` is a home of this tool, by what the tool writes there (§4.2b): its sign-in record — the
+        `.claude.json` a launch on it reads, `~/.claude.json` for `~/.claude` (TD-3000) — or its credentials; never a
+        repo's `.claude/` of settings alone."""
         p = Path(path).expanduser()
-        return any((p / mark).exists() for mark in HOME_MARKS)
+        return _record(p).exists() or any((p / mark).exists() for mark in HOME_MARKS)
 
     def new_home(self, name: str) -> Path:
         """A new login's suggested folder (§4.2b *How a login is found and made*): `~/.claude-<name>`, beside the
@@ -1125,10 +1169,8 @@ class ClaudeCodeAdapter:
         `~/.claude.json` for `~/.claude`, the folder's own otherwise. `match` is the salted `accountUuid`, which never
         leaves here; `display` is `displayName`, never an email; `plan` `planDisplayName`; `billing` read from
         `billingType`. None with no account recorded (signed out, or an API key alone)."""
-        h = Path(home).expanduser()
-        record = Path("~/.claude.json").expanduser() if same_home(h, "~/.claude") else h / ".claude.json"
         try:
-            account = json.loads(record.read_text(encoding="utf-8")).get("oauthAccount")
+            account = json.loads(_record(Path(home).expanduser()).read_text(encoding="utf-8")).get("oauthAccount")
         except (OSError, ValueError, AttributeError):
             return None
         key = account.get("accountUuid") if isinstance(account, dict) else None

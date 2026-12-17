@@ -2,7 +2,10 @@
 and a read that changes it redraws what was drawn from it — for the team definitions (every card, as a seat's *on
 call* is drawn from them), the lanes of a team with no record and the teams' spend (the headers). Each test lets a
 quiet fleet's readings fall past their time, changes what the home answers, pushes one delta that is drawn from the
-last reading, and waits for the change to reach the page with no further push."""
+last reading, and waits for the change to reach the page with no further push. The readings' times and the header
+throttle are patched to 0, and the stream changes what the home answers once the page has drawn the run's first
+delta — a `session` message, not merely its first message, as `/events` also carries the counts keeper's push — so no
+test waits on real time (TD-3146)."""
 
 from __future__ import annotations
 
@@ -10,7 +13,6 @@ import asyncio
 import contextlib
 import json
 import threading
-import time
 from collections.abc import Callable
 
 import pytest
@@ -21,8 +23,7 @@ from test_ui_work_row import lanes
 
 pytestmark = pytest.mark.unit
 
-QUIET = 1.5  # the fleet sits quiet this long: past every reading's time
-WAIT = 6.5  # the most the test waits for the redraw
+WAIT = 30.0  # a backstop on each wait that a passing run never reaches
 
 
 def org_yml(root: str, seat: bool = False) -> str:
@@ -40,12 +41,15 @@ def org_yml(root: str, seat: bool = False) -> str:
 
 
 def stream(tmp_path, monkeypatch, *, answer: Callable[[str], object], change: Callable[[], None], path: str, seen):
-    """A page on `path` over a fake home whose `call` is `answer(method)`: one delta, a quiet spell, `change()`,
-    and a second delta drawn from the last readings. True once an event the page receives satisfies `seen`.
+    """A page on `path` over a fake home whose `call` is `answer(method)`: one delta, the page's first drawing,
+    `change()`, and a second delta drawn from the last readings. True once an event the page receives satisfies `seen`.
     Every subscriber of the home runs `change()`, so it sets what it changes rather than adding to it."""
     root = str(tmp_path / "samscrape")
     g1, g2 = member("g1", root, state="closed"), member("g2", root)
     page_done = threading.Event()
+    # The page drew the run's first delta: the first readings were taken and drawn. Only a `session` message says so:
+    # the counts keeper's push comes on the same socket and can arrive before the run has drawn anything.
+    drawn = threading.Event()
 
     class Fake:
         def __init__(self, *a, **k):
@@ -65,25 +69,31 @@ def stream(tmp_path, monkeypatch, *, answer: Callable[[str], object], change: Ca
 
         async def subscribe(self, omit=None):
             yield {"event": "session", "session": {**g2, "tail": ["one"]}}
-            await asyncio.sleep(QUIET)
+            # Changed before the first drawing, the first readings already hold the change and nothing is redrawn.
+            assert await asyncio.to_thread(drawn.wait, WAIT), "the page never drew the first delta"
             change()
             yield {"event": "session", "session": {**g2, "tail": ["two"]}}  # drawn from the last reading
             await asyncio.to_thread(page_done.wait, WAIT)  # then the stream ends, and the page with it
 
     from shiftlead.ui import app as ui
+    from shiftlead.ui import fanout
 
-    monkeypatch.setattr(ui, "DEFS_TTL", 0.5)
-    monkeypatch.setattr(ui, "SPEND_TTL", 0.5)
+    monkeypatch.setattr(ui, "DEFS_TTL", 0)
+    monkeypatch.setattr(ui, "SPEND_TTL", 0)
+    monkeypatch.setattr(fanout, "HEADS_EVERY", 0)  # `fanout` imports the name: a patch on `org` changes nothing
     monkeypatch.setattr(ui, "LocalClient", Fake)
     got = False
     try:
         with TestClient(ui.create_app()) as c, c.websocket_connect(path) as ws:
-            end = time.monotonic() + WAIT
             with contextlib.suppress(WebSocketDisconnect):
-                while time.monotonic() < end and not got:
-                    got = seen(json.loads(ws.receive_text()))
+                while not got:
+                    ev = json.loads(ws.receive_text())
+                    got = seen(ev)
+                    if ev.get("event") == "session":
+                        drawn.set()
             page_done.set()
     finally:
+        drawn.set()
         page_done.set()
     return got
 

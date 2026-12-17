@@ -226,3 +226,17 @@ def test_ending_a_private_server_ends_a_tool_that_ignores_the_hangup():
         assert not os.path.exists(f"/tmp/tmux-{os.getuid()}/{sock}")
     finally:
         kill_private_server(Tmux(socket_name=sock))
+
+
+def test_long_waiting_adds_entries_that_wait_on_an_event(tmp_path):
+    """TD-3330: `--long-waiting N` adds N open entries, `TD-500` on, each gated on the fixture's event, so the Queue's
+    Waiting runs past its first ten cards; `--long-queue`'s entries stay ungated."""
+    pinned_script("nudge_user_attention.py")
+    from sessionorc import ledger
+
+    lh = _load()
+    repo = lh.write_fixtures(tmp_path, long_queue=2, long_waiting=3)
+    got = {e["id"]: e for e in ledger.reading(repo, datetime.now(UTC), with_history=False)["entries"]}
+    assert {"TD-100", "TD-101", "TD-500", "TD-501", "TD-502"} <= set(got)
+    assert all(got[f"TD-{i}"].get("blocked_by") for i in (500, 501, 502))
+    assert not any(got[f"TD-{i}"].get("blocked_by") for i in (100, 101))

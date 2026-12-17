@@ -2264,28 +2264,47 @@ async def test_a_reply_past_the_line_limit_is_refused_in_words_not_written(agent
 async def test_a_view_past_the_line_limit_is_dropped_from_the_stream_not_the_stream(agent, tmp_path, monkeypatch):
     """TD-066: a push is a line like a reply, and one past the limit would end every open
     subscription — every tab — over one card that grew. The card leaves the stream instead, and the
-    others keep arriving."""
+    others keep arriving.
+
+    The limit is set between the two cards' pushed sizes, measured on a first subscription, never a
+    constant: the thin card's size moves with every field the view gains and with `tmp_path`, which it
+    carries, and a constant once sat 1 KB above it and read red under a seat's longer TMPDIR (TD-3051).
+    Each wait is on the stream's next line, with no time bound of its own: a card that never comes is
+    the suite's timeout, with every thread's stack."""
     from sessionorc import link
 
-    async def next_event(sub: LocalClient, timeout: float) -> dict:
-        return json.loads(await asyncio.wait_for(sub._reader.readline(), timeout))
+    async def pushed(sub: LocalClient, ids: set[str]) -> dict[str, int]:
+        """Each of `ids`' first pushed line's size, in bytes as it crossed the stream, read until all have come."""
+        sizes: dict[str, int] = {}
+        while not ids <= sizes.keys():
+            line = await sub._reader.readline()
+            ev = json.loads(line)
+            if ev.get("event") == "session":
+                sizes.setdefault(ev["session"]["id"], len(line))
+        return sizes
 
-    async with LocalClient() as c, LocalClient() as sub:
+    async with LocalClient() as c:
         big = await c.call("create", name="wide", dir=str(tmp_path), adapter="shell")
         await c.call("progress", id=big["id"], ref="TD-1", status="claimed", why="x" * 4_000)
         small = await c.call("create", name="thin", dir=str(tmp_path), adapter="shell")
-        # between the two: the thin card is ~4 KB since the view carries the reap's fields (TD-979) and `git_end`
-        # (TD-3025), the wide ~7 KB
-        monkeypatch.setattr(link, "FRAME_LIMIT", 5_120)
-        await sub.call("subscribe")
-        seen = set()
-        while small["id"] not in seen:
-            ev = await next_event(sub, 5)
-            if ev.get("event") == "session":
-                seen.add(ev["session"]["id"])
+        both = {big["id"], small["id"]}
+        async with LocalClient() as measure:
+            await measure.call("subscribe")
+            sizes = await pushed(measure, both)
+        thin, wide = sizes[small["id"]], sizes[big["id"]]
+        assert wide - thin > 2_000, f"the wide card ({wide} B) is not clear of the thin ({thin} B)"
+        # a pushed line, its newline among it, is past the limit when its length is: half the gap either side
+        monkeypatch.setattr(link, "FRAME_LIMIT", (thin + wide) // 2)
+        async with LocalClient() as sub:
+            await sub.call("subscribe")  # a subscribe's push is whole: every card that fits, the thin one among them
+            seen = set()
+            while small["id"] not in seen:
+                ev = json.loads(await sub._reader.readline())
+                if ev.get("event") == "session":
+                    seen.add(ev["session"]["id"])
         assert big["id"] not in seen, "the oversize card is not pushed"
         monkeypatch.setattr(link, "FRAME_LIMIT", 8 * 1024 * 1024)
-        for sid in (big["id"], small["id"]):
+        for sid in both:
             await c.call("kill", id=sid)
 
 

@@ -3638,7 +3638,7 @@ def test_restart_is_on_the_restart_row_and_the_cards_menu_and_never_on_a_seat(tm
     restart = {r["sid"]: r for r in state_rows_of(records) if r["row"] == "restart"}
     member, seat = rows("needs", [restart["ao-m"]]), rows("needs", [restart["ao-s"]])
     assert member.index('data-act="restart" data-id="ao-m"') < member.index('data-act="resume" data-id="ao-m"')
-    assert 'data-act="restart" data-id="ao-s" title=' in seat and "data-confirm" not in seat
+    assert 'data-act="restart" data-id="ao-s" data-tip=' in seat and "data-confirm" not in seat
     assert 'data-act="resume" data-id="ao-s"' in seat and ">Dismiss<" in seat
     # the caption (§4.5a, TD-1422): a plain fill mark fills again after the hour; every other, held too, is yours
     assert ">fills again after the hour<" in seat and "yours now" not in seat
@@ -3663,7 +3663,7 @@ def test_restart_is_on_the_restart_row_and_the_cards_menu_and_never_on_a_seat(tm
         return html[html.index('class="menu"') :]
 
     by = {r["id"]: menu(r) for r in records}
-    assert 'data-act="restart" data-id="ao-m" title=' in by["ao-m"]  # a mark stands: the press is its answer
+    assert 'data-act="restart" data-id="ao-m" data-tip=' in by["ao-m"]  # a mark stands: the press is its answer
     assert 'data-act="restart" data-id="ao-i" data-confirm="Restart i? It is closed if still there' in by["ao-i"]
     for sid in ("ao-s", "ao-w", "ao-u", "ao-o"):  # a seat, a working one, one nothing supervises, a superseded one
         assert 'data-act="restart"' not in by[sid], sid
@@ -3744,11 +3744,11 @@ def test_every_inbox_control_has_its_verb_under_way():
     assert 'board_done: "checking off…"' in js
     row = (root / "templates/inbox_row.html").read_text()
     macro = row[row.index("{% macro row(e, section") :]
-    # each of the five row shapes: a board and a ledger row by `rowerr(e)`, which draws the line the home holds for a
-    # failed press (TD-3193), hidden where there is none
-    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 3
-    assert macro.count("{{ rowerr(e) }}") == 2
-    assert row.count('class="st rowerr"') == 5  # and nowhere else (the macro's two branches), so a row has one
+    # each of the five row shapes: a board, a ledger, a trail and a mail row by `rowerr(e)`, which draws the line the
+    # home holds for a failed press (TD-3193; a mail row's, TD-3242), hidden where there is none
+    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 1
+    assert macro.count("{{ rowerr(e) }}") == 4
+    assert row.count('class="st rowerr"') == 3  # and nowhere else (the macro's two branches), so a row has one
     # the frame of a press: marked before the request leaves, the row out first when the press takes it
     assert (
         'pressed(key === "board_decide" ? body.answer : undefined);\n'

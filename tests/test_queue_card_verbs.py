@@ -174,25 +174,30 @@ def test_a_rows_dots_hold_its_controls_in_order_and_the_headers_act_on_the_top_e
     assert dots(html) == ["Back to design…, Done…, Open"]
     # bare at every width: its names in its title and label, never drawn beside it on hover (TD-926)
     assert 'title="Back to design… · Done… · Open"' in html
-    assert 'aria-label="the team\'s controls: Back to design…, Done…, Open">⋯</summary>' in html
+    assert 'aria-label="the team\'s controls: Back to design…, Done…, Open" data-menu=' in html
     assert "qdotsnames" not in html
     assert "qdotsnames" not in (UI / "static" / "app.css").read_text(encoding="utf-8")
+    # sent as its mark alone, what it holds and acts on on the mark, its items the page's one template's (TD-3299)
+    assert 'data-menu="design,done,open" data-repo="s" data-ref="TD-5" data-quote="TD-5 t">⋯</summary>' in html
+    assert 'role="menuitem"' not in html
+    tpl = str(q.menu_template())
     acts = re.findall(
         r'<button role="menuitem" type="button" data-act="(\w+)"(?: data-id="person")?(?: data-road="(\w+)")?'
         r'|<a href="([^"]+)" role="menuitem"',
-        html,
+        tpl,
     )
     assert [(a, road) if a else c for a, road, c in acts] == [
         ("ledger", "design"),
         ("ledger", "done"),
-        "/repo/s#TD-5",
+        "/repo/#TD-0",
     ]
-    assert "btn sm ghost" not in html  # the menu's own items, not the inline buttons
+    assert "btn sm ghost" not in tpl  # the menu's own items, not the inline buttons
     # no Hold… and no Release (TD-1297): an entry held out of the lanes is a `decision (<person>)` row
     design = str(q.menu({**r, "page": "design"}))
-    assert dots(design) == ["Done…, Open"] and 'title="Done… · Open"' in design
+    assert dots(design) == ["Done…, Open"] and 'title="Done… · Open"' in design and 'data-menu="done,open"' in design
     assert 'aria-label="the team\'s controls: Done…, Open"' in design and "ledger_release" not in design
-    assert dots(str(q.menu({**r, "archived": True}))) == ["Open"]
+    archived = str(q.menu({**r, "archived": True}))
+    assert dots(archived) == ["Open"] and 'data-menu="open"' in archived and "data-quote" not in archived
     assert dots(str(q.menu({**r, "needs": "owner", "page": "for-you"}))) == ["Open"]  # its Done is an answer
 
 
@@ -204,7 +209,9 @@ def test_the_queue_page_draws_no_reply_word_and_the_headers_dots(tmp_path, monke
     assert not re.search(r"\bReply\b", body) and ">Snooze" not in body
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
     head = card20[: card20.index('class="qgap"')]
-    assert 'class="more qdots"' in head and 'href="/repo/s#TD-20" role="menuitem"' in head  # the top entry's
+    # the top entry's, its mark alone, and the items it is filled from sent once (TD-3299)
+    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head and 'role="menuitem"' not in head
+    assert html.count('<template id="qmenutpl">') == 1
     assert ">Answer…</button>" in card20
     inbox_page = c.get("/inbox").text
     assert "qdots" not in inbox_page

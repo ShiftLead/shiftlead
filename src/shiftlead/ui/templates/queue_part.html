@@ -1,7 +1,9 @@
 {% import "queue_card.html" as qc %}
 {% from "queue_row.html" import pbadge, holder %}
+{% from "promote_green.html" import promote_green %}
 {# The Queue page's lists (design §4.5 screen 12; TD-771), re-read whole with `?part=1` #}
 {% if agent_down %}<div class="warn">the host agent is not answering — nothing to draw</div>
+{% elif rows_loading %}<div class="note" data-rows-loading>{{ rows_loading_note }}</div>
 {% elif not q.served %}<div class="warn" id="noqueue">{{ why or 'the home serves no Queue yet: a node, or a home before its first tick' }}</div>
 {% else %}
 
@@ -23,19 +25,25 @@
     <span class="grow"></span>
     <span class="qwins" role="group" aria-label="the window">{% for w, label in labels.items() %}<button type="button" class="qwin" data-win="{{ w }}" aria-pressed="{{ 'true' if w == 'day' else 'false' }}">{{ label }} ({{ q.completed.counts[w] }})</button>{% endfor %}</span>
   </div>
+  {#- the promote lines (§4.5a *promote line*, TD-2406): one per repo whose promote reading carries `green`, at the
+      head of the panel above any kept card, whatever the picks and the find, in no count; keyed `promote-<repo>` #}
+  {% if q.promote %}<div class="qpromotes">{% for p in q.promote %}<div class="qpromote row gap wrap" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-sha="{{ p.green.sha }}"><span class="qptext">{{ p.text }}</span><span class="grow"></span><span class="qpact">{{ promote_green(p.repo, p.green) }}</span></div>{% endfor %}</div>{% endif %}
   {#- a kept card (TD-1468): a completed card an open item that needs the person is attached to, drawn as a card at
       the head of the group whatever the window, outside its count, until the item closes #}
   {% if q.kept %}<div class="qcards qkepts">{% for c in q.kept %}{{ qc.card(c) }}{% endfor %}</div>{% endif %}
-  <div class="rlist qdone">
+  {#- on a stubbed page the window's newest thirty lines the picks pass, a stub each past them (`data-dpast`, newest
+      first) and one line for the rest (*Only the window's newest thirty lines are sent*, TD-3331) #}
+  <div class="rlist qdone"{% if q.completed.past is not none and q.completed.past is defined %} data-dpast='{{ q.completed.past | tojson }}'{% endif %}>
   {% for ln in (q.completed.sent if q.completed.sent is defined else q.completed.lines) %}
     <div class="qdline{% if ln.entries %} opens{% endif %}{% if ln.off %} qoff{% endif %}" data-n="{{ ln.n }}" data-repo="{{ ln.repo }}" data-find="{{ ln.find }}" data-key="{{ ln.kind }}:{{ ln.show }}" data-ids="{{ (ln.ids or []) | join(' ') }}" data-w="{{ ln.wins | join(' ') }}"{% if 'day' not in ln.wins %} hidden{% endif %}>
       <div class="qdhead"{% if ln.entries %} role="button" tabindex="0" aria-expanded="false" title="what was done"{% endif %}>
         <span class="qsub qage">{{ ln.age }}</span><span class="qid mono strong">{{ ln.show }}</span>{{ pbadge(ln.priority) }}<span class="qtitle">{{ ln.title }}</span>
-        <span class="qright">{#- §4.5a *Queue page, Recently completed: live mark* (TD-904) #}{% if ln.live %}<span class="qlive{% if ln.live == 'not yet live' %} notlive{% endif %}" title="{{ help_title('live-mark') }}">{{ ln.live }}</span>{% endif %}{% if ln.kind == 'row' %}<a class="qsub" href="#{{ ln.on }}">on {{ ln.on }}'s card</a>{% elif ln.n > 1 %}<span class="qsub">{{ ln.n }} entries</span>{% endif %}</span>
+        <span class="qright">{#- §4.5a *Queue page, Recently completed: live mark* (TD-904) #}{% if ln.live %}<span class="qlive{% if ln.live == 'not yet live' %} notlive{% endif %}"{{ help_attr('live-mark') }}>{{ ln.live }}</span>{% endif %}{% if ln.kind == 'row' %}<a class="qsub" href="#{{ ln.on }}">on {{ ln.on }}'s card</a>{% elif ln.n > 1 %}<span class="qsub">{{ ln.n }} entries</span>{% endif %}</span>
       </div>
       {% if ln.entries %}<div class="qdbody" hidden>{% for e in ln.entries %}<div class="qdres"><span class="qid mono">{{ e.show }}</span>{% if e.pr %} <span class="mono">#{{ e.pr }}</span>{% endif %}{% if ln.entries | length > 1 %} <span class="qsub">{{ e.title }}</span>{% endif %}{% if e.resolved or not e.who %}<div class="qsub">{{ e.resolved or 'no Resolved line' }}</div>{% endif %}{% if e.who %}<div class="qsub qwho">{% for part in e.who %}{% if not loop.first %} <span class="qwsep">·</span> {% endif %}{% for s in part %}{% if s.w %}<span class="warnish">{{ s.t }}</span>{% else %}{{ s.t }}{% endif %}{% endfor %}{% endfor %}</div>{% endif %}</div>{% endfor %}</div>{% endif %}
     </div>
   {% endfor %}
+  {% if q.completed.past %}<button class="rrow meta mono more qmore{% if not q.completed.more %} qoff{% endif %}" type="button" id="qdmore" title="read the rest of Recently completed">+{{ q.completed.more }} more completed</button>{% endif %}
     <div class="rrow qsub qdnone"{% if q.completed.counts.day %} hidden{% endif %}>nothing closed{% for w in labels %}<span class="qwinword" data-wv="{{ w }}"{% if w != 'day' %} hidden{% endif %}> {{ words[w] }}</span>{% endfor %}</div>
   </div>
 </section>
@@ -54,13 +62,15 @@
 </section>
 
 {# Waiting — every open card whose `waits` holds (§4.5 screen 12 *Waiting*, TD-918): in key order, unnumbered and
-   unmoved, the wait column where Up next draws the number #}
-<section class="rsec qgroup" id="qwaiting" data-group="waiting">
+   unmoved, the wait column where Up next draws the number; on a stubbed page its first ten cards, a stub each past
+   them (`data-wpast`) and one line for the rest, `data-waiting` its whole order (*Only what is shown*, TD-3330) #}
+<section class="rsec qgroup" id="qwaiting" data-group="waiting" data-waiting='{{ (q.waits or []) | tojson }}'{% if q.wpast is not none %} data-wpast='{{ q.wpast | tojson }}'{% endif %}>
   <div class="row gap rsh"><span class="h2 qghead" role="button" tabindex="0" aria-expanded="true" title="fold or open the group">Waiting {{ share(q.shown_in.waiting if q.shown_in else q.n.waiting, q.n.waiting) }}</span> <span class="qsub qgfoldword">folded</span> <span class="qsub">nobody can pick these now: each waits on a date, an event, a build or a block</span></div>
-  {% if q.waiting %}
+  {% if q.waiting or q.wpast %}
   <div class="qcards qwaits{% if not q.one_repo %} multi{% endif %}">
   {% for c in q.waiting %}{{ qc.card(c) }}{% endfor %}
   </div>
+  {% if q.wpast %}<button class="rrow meta mono more qmore{% if not q.wmore %} qoff{% endif %}" type="button" id="qwmore" title="read the rest of Waiting">+{{ q.wmore }} more waiting</button>{% endif %}
   {% else %}<div class="rlist"><div class="rrow qsub">nothing is waiting</div></div>{% endif %}
 </section>
 

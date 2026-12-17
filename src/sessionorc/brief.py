@@ -23,7 +23,8 @@ from sessionorc.models import now_iso
 GIT_TIMEOUT = 10.0
 # origin's default branch as last fetched; the two usual names when `origin/HEAD` was never set
 DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master")
-# The package's placeholder shape (design §6 rule 7, §4.9c item 5): lower-case letters between braces.
+# The package's placeholder shape (design §6 rule 7; the first shape's item 5, §4.9c *What this replaces*): lower-case
+# letters between braces.
 PLACEHOLDER_RE = re.compile(r"\{[a-z]+\}")
 # Only a template fills it, so a record whose slots name it was built on a template.
 TEMPLATE_SLOT = "{repo}"

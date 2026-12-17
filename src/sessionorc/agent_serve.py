@@ -630,6 +630,27 @@ class ServeMixin:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
 
+    async def _counts_answer(self, req: dict[str, Any], resp: dict[str, Any], said: dict[str, Any]) -> None:
+        """A call's answer carries the readings' counts when its write moved one (§4.4 *It is never behind a press*,
+        TD-3217) — done, refused or failed: a press's mark laid and cleared moves its repo's count too — and a read,
+        which moves none, carries none, so a page's read never names counts to wait for. A call of the person's that
+        moved the person inbox derives the Queue in its own call before it answers, as a press's mark does
+        (`_applying_push`), so the counts it answers with are the Queue's as well and a re-read waits on no tick."""
+        now = self._counts()
+        if now == said:
+            return
+        queue = self._queue_counts
+        # a page's press that ended in its wait may have derived it already (`_op_settle`, TD-3255)
+        if (
+            mail.is_person(req.get("caller"))
+            and now.get("rev") != said.get("rev")
+            and queue is not None
+            and queue.get("rev") != now.get("rev")
+        ):
+            await self._queue_pass(datetime.now(UTC))
+            now = self._counts()
+        resp["counts"] = now
+
     async def _dispatch(
         self,
         req: dict[str, Any],
@@ -671,8 +692,15 @@ class ServeMixin:
                     refused = {"id": req.get("id"), "error": identity.CHECK_FAILED}
             if refused is not None:
                 return refused
+        said: dict[str, Any] | None = None
+        if self.mode == "home" and str(req.get("method") or "") not in identity.READS:
+            with contextlib.suppress(Exception):
+                said = self._counts()  # the readings' counts before the call (TD-3217)
         resp = await self._dispatch_inner(req, link_host=link_host)
         via_home = resp.pop("_via_home", False)
+        if said is not None:
+            with contextlib.suppress(Exception):
+                await self._counts_answer(req, resp, said)
         caller = req.get("caller")
         if not mail.is_person(caller) and self.mode == "node" and not via_home and "mail" not in resp:
             # A read this node served alone (§4.4a, step 4b.2): the inbox is at the home, and the

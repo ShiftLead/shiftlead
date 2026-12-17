@@ -635,14 +635,41 @@ def visibility(root: Path | str) -> str:
     return got.upper()
 
 
-# a code span (left as it is: an `@name` inside one notifies nobody), else an `@name` or `@org/team` outside one
-MENTION = re.compile(r"(`+)(?:.*?)\1|(?<![\w`])@([A-Za-z0-9][\w-]*(?:/[\w.-]+)?)", re.S)
+# A code span (left as it is: an `@name` inside one notifies nobody) is a run of backticks closed by the next run of
+# the same length (CommonMark), kept whole; else an `@name` or `@org/team` outside one. A run with no such partner
+# is plain text: it is escaped, so it can never pair with a span put round a name after it and leave that name
+# bare (TD-3078); a backtick escaped already is kept as it is, and so is an escaped backslash, so the backtick after
+# one is read as the real one it is. A wrap that would touch a span's backticks (`` ``x``@a `` or `` @a``x`` ``) is
+# kept apart from them by an empty HTML comment, which renders as nothing: run together they would be one longer
+# run, and the wrap's last backtick would be left to pair with a later span (review of #6177).
+MENTION = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)|\\[\\`]|(`+)|(?<!\w)@([A-Za-z0-9][\w-]*(?:/[\w.-]+)?)", re.S)
+
+
+APART = "<!-- -->"  # between a wrap and a span's backticks: renders as nothing, and keeps the two runs apart
 
 
 def unmention(text: str) -> str:
     """`text` with each `@name` (and `@org/team`) outside a code span put in one, so a PR body copying it notifies
-    nobody; a span already there is left as it is."""
-    return MENTION.sub(lambda m: m.group(0) if m.group(1) else f"`@{m.group(2)}`", str(text))
+    nobody; a span already there is left as it is, and a backtick run with no closing partner is escaped, which
+    renders it as the same plain text. A wrap straight after a span's closer, or straight before its opener, is kept
+    apart from it by `APART`."""
+    text = str(text)
+    span_end = -1  # where the last span matched ended
+
+    def one(m: re.Match[str]) -> str:
+        nonlocal span_end
+        if m.group(3):
+            nxt = MENTION.match(text, m.end())
+            before = APART if m.start() == span_end else ""
+            after = APART if nxt is not None and nxt.group(1) else ""
+            return f"{before}`@{m.group(3)}`{after}"
+        if m.group(1):
+            span_end = m.end()
+        if m.group(2):
+            return "\\`" * len(m.group(2))
+        return m.group(0)
+
+    return MENTION.sub(one, text)
 
 
 def _held_by_notices(there: Path | str, mark: re.Pattern[str], ctx: str, today_utc: date) -> int | None:
