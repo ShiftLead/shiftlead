@@ -2,17 +2,18 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3343",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T09:57:10Z",
+ "entered_at": "2026-12-17T09:59:46Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cda488ea4aa97c07b95dbd75873b5de93f81d065",
+   "head": "96d998fc0ef1e657c8e270dc5417bedc81974832",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -302,6 +303,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T09:57:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 96d998fc0ef1e657c8e270dc5417bedc81974832. Both findings of the read at cda488ea4 are dealt with: a cited id pairs and closes nothing (context opening, entry and equal answer labels, one test for the card and the tick), and from the press to the tick the answered ask counts nowhere with its line open or closed. The motivating pairs still join: 7ef8a5c3 opens \"Asked in the look m-54d16ffc3fbf.\" and offers Works | Not right: <what>, a look's own pair, and 6ed3ed63 is a case (d) line for TD-3217. 1 finding, not blocking. 1. A snoozed line makes the with-you item disappear with nothing drawn in its place. \u00a74.5 screen 12 *One question, one item* and TD-3370 Fix 1 give the item way on `lift_case_d`, and `lift_case_d_item` (src/sessionorc/queue.py:937) reads every open undecided decide item, one hidden by its `Hide until:` included, while no card draws a hidden line. So snoozing 6ed3ed63 would take TD-3217's with-you item (its answers, its Open session) off the card until the snooze ended, with no Lift, where the design rule it extends (TD-2026) keys on drawn lines (`asked`, from `placed`). The snooze rule added here covers only the ask fold, and the synopsis says of snoozing that \"nothing open is hidden\". TD-3370 should take the give-way only where the case (d) line is drawn (not snoozed), say so in \u00a74.5, and test it.",
+   "by": "ao-shiftlead-first-read-td-3343",
+   "to": "second-read",
+   "head": "96d998fc0ef1e657c8e270dc5417bedc81974832",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T09:58:03Z",
+    "ended": "2026-12-17T09:59:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 398185,
+      "cache_write": 83165,
+      "input": 12,
+      "output": 3101,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4434
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 50,
+      "output": 25942,
+      "cache_read": 2678559,
+      "cache_write": 269701,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.874
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T09:59:46Z"
   }
  ],
  "intent": null,
