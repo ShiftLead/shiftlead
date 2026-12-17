@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
+import sys
 import threading
 import time
 from datetime import UTC, datetime
@@ -110,10 +110,23 @@ def test_the_kept_rows_are_the_rows_a_request_derived(tmp_path, monkeypatch):
     assert mine["ledger"]["n"] >= 1 and set(kept) == {"board", "lists", "people", "counts", "whole"}
 
 
+def _fixed(monkeypatch, at: datetime) -> None:
+    """Every read of the clock in the UI's modules is `at`: pages drawn a moment apart say the same ages (TD-3397)."""
+
+    class Fixed(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return at.astimezone(tz) if tz else at.astimezone().replace(tzinfo=None)
+
+    for name, module in list(sys.modules.items()):
+        if name.startswith("shiftlead.ui") and getattr(module, "datetime", None) is datetime:
+            monkeypatch.setattr(module, "datetime", Fixed)
+
+
 def test_the_repo_pages_lists_from_the_kept_rows_are_the_lists_a_request_derived(tmp_path, monkeypatch):
     """The Repo page's lists, the kept part passed after the read, are the lists `ledger_lists` derives on the same
     reading, the motion and the lanes moving who holds a row and which teams take an order (TD-3244); and the page
-    drawn from the kept rows is the page drawn by a request that derives them."""
+    drawn from the kept rows is the page drawn by a request that derives them, both at one instant."""
     ui = _app(monkeypatch, tmp_path, [])
     root = str(tmp_path / "samscrape")
     r = _reading(root)
@@ -125,6 +138,8 @@ def test_the_repo_pages_lists_from_the_kept_rows_are_the_lists_a_request_derived
     assert passed == ui.ledger_lists(r, motion, lanes, now, {})
     assert [x["held"] for x in passed[0]["rows"] if x["id"] == "TD-301"] == ["grinder-1"]
 
+    _fixed(monkeypatch, now)
+
     def page(keep: bool) -> str:
         monkeypatch.setattr(rows, "KEEP", keep)
         with TestClient(ui.create_app()) as c:
@@ -135,11 +150,8 @@ def test_the_repo_pages_lists_from_the_kept_rows_are_the_lists_a_request_derived
 
     kept_page, derived_page = page(True), page(False)
     assert "TD-399" in kept_page and "TD-301" in kept_page
-
-    def unclocked(html: str) -> str:  # the two requests are a moment apart: *read 1s ago*
-        return re.sub(r"\d+s ago", "Ns ago", html)
-
-    assert unclocked(kept_page) == unclocked(derived_page)
+    assert " ago)" in kept_page  # the page says an age, so the fixed clock is what holds the two equal
+    assert kept_page == derived_page
 
 
 def test_a_build_derives_again_only_the_lists_of_the_repo_whose_reading_moved():
