@@ -7,10 +7,12 @@
   "reason": "TD-3374"
  },
  "filing": 6288,
- "filing_head": "6b478c65ea3dbfad8256293f0d66ed59b8910f78",
- "filing_merge": {
-  "since": "2026-12-17T03:41:57Z"
+ "filing_gate": {
+  "at": "2026-12-17T04:42:53Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "6b478c65ea3dbfad8256293f0d66ed59b8910f78",
  "fix_pr": 6286,
  "handed": [
   {
