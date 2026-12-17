@@ -2,22 +2,29 @@
  "id": "TD-3443",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3443",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3443",
  "pr": 6376,
- "entered_at": "2026-12-17T19:55:52Z",
+ "entered_at": "2026-12-17T20:00:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e96f80e33ce9df549447ec333dbc69ed25e91a1c",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T19:55:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e96f80e3. Two findings, both blocking, each reproduced at that head with a throwaway test. 1. **The usage gate types into a session whose reading failed.** `_unread` is checked by the stop times, the keep-running loop, the login moves, the first prompts and the doorbell, but not by `_enforce_usage_gate` (agent_tick.py:1516-1587), which `_submit`s `pause_prompt` (:1563) and `resume_prompt` (:1581). `NEEDS` doesn't stop it, since the READ step succeeded. Reproduced: an unattended agentshell record with a `pause_prompt`, `_observe` made to raise for it, the gate over its line; one `agent.tick()` left it in `_unread` and called `_submit(ao-a, \"please pause\")`. Its state is an older one, so `_on_a_dialog` can be False while a permission dialog is up, and the paste plus Enter would answer it. This contradicts \u00a74.4 as written in this PR (*until a tick reads it the tick neither ends nor closes it, runs no rule on it and types nothing into it*). Fix: skip a local `_unread` record in the gate's loop, and add the gate to `test_one_record_that_raises...`, which asserts only the stop time and a refused close today. Consider one check in `_policy_send` too: it reads the composer first but has no `_unread` check, and rule 9's line to a manager goes through it outside the guarded loop. 2. **A team's scheduled start is lost for a member whose adapter is missing.** `_replay` now returns silently when `_start_refused` sees the adapter gone (agent_tick.py:4960), but `_schedule_start` (:3529-3558) and rule 8's start (:3969-3991) ask only `_team_refused`, which doesn't look at adapters. So the schedule returns `started` and `schedule_fired` is written, and rule 8 appends to `work_started`, while nothing was started and no `restarts` entry exists. When the adapter comes back the reset has already fired, so nothing starts the member. Reproduced: a closed unattended record on `gone-tool` through `_schedule_start` returned `started` with `restarts == []` and the record unchanged. \u00a74.3 as written in this PR says *a restart, a fill or a scheduled start is left for the tick that finds the adapter back*; before the PR the failed replay at least left an entry with its error. Fix: have `_team_refused` (or both callers) hold the start while a non-held replay's adapter is missing, as for a link that is down, with a test for the schedule and rule 8. `test_nothing_is_started_or_typed_on_an_adapter_the_host_has_not` covers only the crash restart. The rest read as described: the step table, the per-record guard, `adapter_missing` on the card, Focus and `ao status`, the told-once note, and the two screenshots against the UI check's lines.",
+   "by": "ao-shiftlead-review-td-3443",
+   "to": "build",
+   "head": "e96f80e33ce9df549447ec333dbc69ed25e91a1c",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3443",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T19:57:10Z",
+    "ended": "2026-12-17T20:00:30Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1236939,
+      "cache_write": 155048,
+      "input": 22,
+      "output": 12625,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9939
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T20:00:30Z"
   }
  ],
  "intent": null,
