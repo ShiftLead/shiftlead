@@ -766,9 +766,11 @@ def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spe
     got = {}
     monkeypatch.setattr(sm, "browse", lambda base, bound, pause, retried, once: got.update(retried=retried) or 0)
     assert sm.main(args[1:]) == 0 and got["retried"] == {"/queue"}
-    # a run with no slow load hands an empty set, and the child reads it as none spent
+    # a run with no slow load hands an empty set, and the child reads it as none spent; at the live bound, so a page
+    # the loaded machine slows past half a second spends no retry (TD-3337)
     b.pop("/queue")
-    code, lines = _run(tmp_path, port, capsys, venv=v, bound=0.5)
+    b["/repo/shiftlead"] = [0.8]  # the machine's load, slower than the first run's bound
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=sm.PAGE_BOUND)
     assert code == 0, lines[-1]
     args = argv.read_text().splitlines()
     assert sm.main(args[1:]) == 0 and got["retried"] == set()
