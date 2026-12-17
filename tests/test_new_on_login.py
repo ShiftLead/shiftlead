@@ -144,6 +144,22 @@ def test_ao_new_in_a_team_takes_the_teams_first_login_its_host_holds(grind, argv
     assert (grind["login"], grind["adapter"]) == (login, login.partition(":")[0])
 
 
+@pytest.mark.parametrize(
+    ("order", "argv", "login"),
+    [
+        (["gemini:g", "claude-code:team"], [], "claude-code:main"),  # a list headed by another tool
+        (["claude-code:team"], [], "claude-code:main"),  # another login of the same tool
+        (["claude-code:team"], ["-a", "gemini"], "gemini:g"),
+        (["claude-code:team"], ["--login", "claude-code:team"], "claude-code:team"),  # named: taken
+    ],
+)
+def test_a_resume_in_a_team_takes_no_team_login(grind, monkeypatch, order, argv, login):
+    monkeypatch.setattr(cli.settings_mod, "load", lambda: {"teams": {"grind": {"repo": "r", "logins": order}}})
+    argv = ["new", "w", "-d", "/tmp", "--team", "grind", "--resume", "c0nv", *argv]
+    cli.cmd_new(cli.build_parser().parse_args(argv))
+    assert (grind["login"], grind["adapter"], grind["resume"]) == (login, login.partition(":")[0], "c0nv")
+
+
 def test_a_host_whose_logins_are_not_served_leaves_the_last_used(grind, monkeypatch):
     def call(method, **kw):
         if method == "tools":

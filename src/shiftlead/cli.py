@@ -834,7 +834,10 @@ def _last_login(tool: str, host: str | None) -> str | None:
 def _team_login(args: argparse.Namespace) -> str | None:
     """The login `ao new --team` takes with none named (§4.9e *A session the person starts*, TD-3418): the first of the
     team's list that the session's host holds, of the tool `--adapter` names where it names one. None with no team, a
-    team with no list, none of it held there, or a host whose logins are not served: the last used then stands."""
+    team with no list, none of it held there, or a host whose logins are not served: the last used then stands. None
+    for a resume too: its conversation is in the folder of the login it ran on, which the team's list does not know."""
+    if getattr(args, "resume", None):
+        return None
     order = teamstore.login_list(settings_mod.load(), getattr(args, "team", None) or "")
     if not order:
         return None
@@ -7292,7 +7295,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-p", "--profile", help="tool · account · model profile name (before the switch-over)")
     p.add_argument(
         "--login",
-        help="the login it runs on, <tool>:<name> (after the switch-over; else the team's, else the last used)",
+        help="its login, <tool>:<name> (after the switch-over; else the team's unless --resume, else the last used)",
     )
     p.add_argument("--model", help="the model family it runs (after the switch-over; else the login's pin)")
     p.add_argument("--repo", help="repo root when dir is a worktree")
