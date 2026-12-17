@@ -2,17 +2,17 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T02:30:31Z",
+ "entered_at": "2026-12-17T02:32:42Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ab05985e4387a2c25067c15cfc30dfe7bc0146e4",
+   "head": "4a6508beeb925248c59fa6921384fc9ebd283280",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T02:30:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6261 at 4a6508b against TD-3348's Done when, \u00a74.5 rule 4 and the code. The three causes are borne out by app.js, and TD-3364 covers the burst test. One thing must change. 1. BLOCKING: the unit-by-unit status patch removes the header's Decide/Do pill and leaves it gone. Rule 4 now says a card patched unit by unit takes its status \"the same way\" as a stub, and TD-3364 Fix 3 says to call AO.qStatusPatch there and drops no record on that path. AO.qStatusPatch (app.js:6599) removes every child of .qright that has class qstatus, except s-waits. The server's pill is class \"qstatus needsyou qwpill\" inside .qright (queue_row.html:140, drawn by queue_card.html:70). Failing case: an Up next card drawn \"ready\" gets a new ask. Its units differ, so diff.same is false. .qright is swapped from the reading, pill \"Decide 1\" included, and part:<id>:.qhead .qright records that copy. Then qStatusPatch(el, \"needs you\") sees a changed status, deletes the pill, and appends a bare \"Needs you\", because the unswapped card has no \"wants\" class. Every later reading equals the record, so the pill stays gone until Refresh. Today this path draws the pill correctly. The same call also turns a server-drawn stalled link (<a class=\"qstatus s-stalled\" href>) into a plain span. Wanted: on that path write only data-status, the st- class and the director flag, leaving the status word to the .qright swap. Or call it before the parts and drop the .qright record, and say what is drawn when .qright is not quiet. Add a Done-when case: a unit-by-unit re-read that brings a first Decide item draws its pill, and a second identical re-read keeps it. 2. Non-blocking: the compared form keeps qoff. patch() runs offIn(reading) before the compare, which writes qoff from the client's picks into the reading's cards, while the seeded records (the served page at boot, the reading at drawWhole) are taken without it or with the server's. After a find is typed or a pick is changed in the browser, the next re-read therefore replaces every card whose qoff flipped though nothing moved. AO.qCompared should leave qoff out, since patchCard keeps the drawn one anyway. 3. Non-blocking: rule 4's new text narrates history in the design (\"Before TD-3348 the record began empty at a load and at each whole draw...\", \"not dropped, as it was\"). This repo keeps the design in the present tense, and both facts are already in docs/history/TD-3348.md.",
+   "by": "ao-shiftlead-first-read-td-3348",
+   "to": "design",
+   "head": "4a6508beeb925248c59fa6921384fc9ebd283280",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T02:30:43Z",
+    "ended": "2026-12-17T02:32:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 633022,
+      "cache_write": 119890,
+      "input": 16,
+      "output": 10627,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7124
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 74,
+      "output": 28763,
+      "cache_read": 4208804,
+      "cache_write": 276307,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2348
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T02:32:42Z"
   }
  ],
  "intent": null,
