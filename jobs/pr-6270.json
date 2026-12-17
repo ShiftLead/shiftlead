@@ -10,13 +10,11 @@
  "branch": "lift/TD-1167/until-2026-12-17",
  "pr": 6270,
  "entered_at": "2026-12-17T00:37:32Z",
- "counts": {
-  "build:work-pushed": 1
- },
- "moves": 1,
+ "counts": {},
+ "moves": 0,
  "offers": 0,
- "waits": "person",
- "person_line": "ca91add1",
+ "waits": null,
+ "person_line": null,
  "verdicts": {},
  "history": [
   {
