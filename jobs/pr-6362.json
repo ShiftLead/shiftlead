@@ -5,18 +5,36 @@
  "object": "6362",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6362",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261217T152656Z",
  "pr": 6362,
- "entered_at": "2026-12-17T16:13:52Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-17T16:14:46Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "e97037616afa7ad7e13528eb6bb8d8b6c4d7df42",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at e97037616. Both added marks were true at the merge base (adf720a05) but are false on main: #6356 (5338a0abb, TD-3364, Resolved 2026-12-17) built both behaviours after this branch was cut. The branch merges cleanly (tree f8fe0811c), so merging would put both false sentences into docs/design/4.5-ui.md. 1. \u00a74.5 screen 12, Returning to the tab: 'the read that waits is designed, not built ... today a read asked while one is out is not sent'. On main, AO.readGate (app.js:6985-7023) queues a read asked while one is out as next and sends it when the out read ends. 2. \u00a74.5 screen 12, The person's own press is drawn at once: 'designed, not built ... today AO.qcardReapply renews the keep from the drawn card'. On main, AO.qcardReapply(root, reading, drew) (app.js:2316-2337) renews rec.was from the reading's card (was = AO.qcardRead(r)) and reapplies the keep over the drawn one. Neither is a finding the code must answer. Drop both hunks; they are the whole pull request, so nothing is left to merge and it can be closed.",
+   "by": "ao-shiftlead-fact-check-job-pr-6362",
+   "to": "build",
+   "head": "e97037616afa7ad7e13528eb6bb8d8b6c4d7df42",
+   "at": "2026-12-17T16:14:46Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
