@@ -5076,10 +5076,11 @@ def cmd_td_next(args: argparse.Namespace) -> int:
     registered name, or by its origin's `owner/repo` when checkouts of different origins share that name; an open PR
     the home could not read is said on standard error, and so are an id not reserved on origin's counter and each of
     the script's warnings (TD-970), the exit still 0. The branch of the directory it runs in goes with the call when
-    that directory is a checkout of the repo named (§4.4 *The branch*, TD-1089), and the take's `**Id take:**` line,
-    where the home gives one, is said on standard error, and so, last, is the script's filing question where the repo
-    sets `review-outcomes` on (TD-1282). `--out <file>` writes the `--json` reply whole to the file before anything is
-    printed, and `--show <take|last>` reads again the ids one call already gave, spending nothing (TD-1484)."""
+    that directory is a checkout of the repo named (§4.4 *The branch*, TD-1089), and the command that files an
+    entry (`FILE_NEXT`) is said on standard error where the home gives the take's `id_take_line`, and so, last, is the
+    script's filing question where the repo sets `review-outcomes` on (TD-1282). `--out <file>` writes the `--json`
+    reply whole to the file before anything is printed, and `--show <take|last>` reads again the ids one call already
+    gave, spending nothing (TD-1484)."""
     if args.show and args.count is not None:
         raise SystemExit("ao td reserve: --show reads a take again and spends nothing, so it takes no --count")
     if args.repo and re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo) and not pathlib.Path(args.repo).expanduser().exists():
@@ -5134,6 +5135,14 @@ def _td_out_kept(args: argparse.Namespace) -> None:
         print(f"--out {args.out} not written: the call was refused; any file there is not its reply", file=sys.stderr)
 
 
+# The next step after a take, said on standard error (§4.7 *Entries*, TD-3381): `new` writes the `Id take` line itself
+# and refuses one given again, so the line is never asked for; `--json` still carries it.
+FILE_NEXT = (
+    "file each id with `agent-cadence run ledger.py new --id TD-n` (`scripts/ledger.py` in a repo that pins no "
+    "agent-cadence); it writes the entry's `Id take` line itself"
+)
+
+
 def _td_show(args: argparse.Namespace, name: str) -> int:
     """`ao td reserve --show <take|last>`: the home's `td_take`, its ids one a line, and on standard error when and
     to whom they were given, and that nothing new was spent."""
@@ -5143,7 +5152,7 @@ def _td_show(args: argparse.Namespace, name: str) -> int:
     _td_out(args, out)
     print(f"given to {out['by']} at {out['at']}; read again, nothing new spent", file=sys.stderr)
     if out["id_take_line"]:
-        print(f"write `{out['id_take_line']}` in each entry's header", file=sys.stderr)
+        print(FILE_NEXT, file=sys.stderr)
     return emit(args, out, lambda: print("\n".join(out["ids"])))
 
 
@@ -5185,7 +5194,7 @@ def _td_next_send(args: argparse.Namespace, name: str, branch: str = "") -> int:
     for line in out["warnings"]:
         print(line, file=sys.stderr)
     if take_line:
-        print(f"write `{take_line}` in each entry's header", file=sys.stderr)
+        print(FILE_NEXT, file=sys.stderr)
     if getattr(args, "td_alias", False):  # the old name (TD-1200): its bare ids, and its new name said once
         code = emit(args, out, lambda: print("\n".join(out["ids"])))
         if out["ids"]:
