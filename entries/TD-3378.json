@@ -2,17 +2,17 @@
  "id": "TD-3378",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3378",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3378",
  "pr": 6353,
- "entered_at": "2026-12-17T16:59:11Z",
+ "entered_at": "2026-12-17T17:03:34Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "936c70d4da29291f8af3786435b90406a52bcc2f",
+   "head": "d85a650151d6c7254fb574e45e5d1ca1a0e982fc",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T16:59:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6353 at d85a6501. The eight findings of the two earlier reads are answered in the text, and the worked example passes ledgerboard's text rules (run here). Four new findings, one blocking. 1. BLOCKING. While the rewrite runs, the person cannot answer by either road the design names. - \u00a74.9c *The person may answer meanwhile* says Lift the hold or the entry's own row is applied by the old map and ends the session, and TD-3414's Done when tests \"a lift while the rewrite runs\". - The Not clear press leaves an open decided item. On the covering item, `board.lift_on_press` case (b) refuses the lift whenever such an item exists and the entry has a holder (\"is being acted on by <name>: lift the hold once it lands, or tell <name>\"; `_lift_on_press`, board.py). The rewriting session is that holder: it is unattended and the offer takes its claim (`stage_start.claim`, read by `queue.held_claims` in `_press_lift`). - The entry's own row is refused too: `rpc_ledger_decide` raises \"already decided on <repo>'s board: its session acts on it\" while an open decided line covers the entry (`_decided_covers`), and the Not clear line does, from the press until the rewrite lands. - So a press meant to get a clearer question locks the person out of answering until a session finishes or is lost twice. No item of TD-3414 changes either check, and its Location does not name agent_inbox.py. - Change: say in \u00a74.9c how each road takes an answer on a record marked `rewrite` (a Not clear line is not an answer to `_decided_covers`, and the rewriting holder is not case (b)'s holder), add it to TD-3414, and make the Done-when test run the real `ledger_decide` presses with the holder's claim live. 2. Non-blocking. A Not clear pressed on the entry's own row is a decided line whose Context is the bare id (`decided_file(title, id, ...)`), so it does not cover the gate and a lift does not close it. If the person then answers before the rewrite lands, nothing closes it (the landing that would close it *rewritten* lands nothing), and once the record stops waiting `board_objects` gives it to the board-answers job: a session is started to rewrite a question already answered. Say that applying the answer closes it, with a test in TD-3414. 3. Non-blocking. TD-3412 item 4 has the gate sweep write its own Recommended line for any entry whose Log holds an `asked by the stage record` mark. That Log line is never removed, so a later decision a session puts on the same entry, with its own Ask and Answers, would be filed as \"None: none was recommended when this was first asked.\" \u00a74.9c means only the sweep asking the home's question again after Not yet. Condition it on the standing question being the record's (the last mark, with its Ask unchanged). 4. Non-blocking. The design changes in \u00a74.4, \u00a74.7 and \u00a74.5a, and docs/history/TD-3378.md has sections for \u00a74.9c, \u00a74.10 and \u00a74.5 alone. AGENTS.md puts the dated fact under the same section, and `scripts/history.py 4.7` would not find `--question` or `rewritten`. Add the three sections.",
+   "by": "ao-shiftlead-first-read-td-3378",
+   "to": "design",
+   "head": "d85a650151d6c7254fb574e45e5d1ca1a0e982fc",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3378",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T17:00:13Z",
+    "ended": "2026-12-17T17:03:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2441289,
+      "cache_write": 176945,
+      "input": 36,
+      "output": 20210,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3982
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 62,
+      "output": 35033,
+      "cache_read": 3578586,
+      "cache_write": 307862,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2976
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T17:03:34Z"
   }
  ],
  "intent": null,
