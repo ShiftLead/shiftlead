@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3410",
+ "holder": null,
  "branch": "build-td-3410",
  "pr": 6363,
  "entered_at": "2026-12-17T16:34:23Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "b61708588a7edaee48c4d2811a69f90002ca4fb1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b61708588a7edaee48c4d2811a69f90002ca4fb1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T16:34:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b61708588a7edaee48c4d2811a69f90002ca4fb1. Each index answers as the scan it replaces and none is written by its callers; the omitted repos fields have no reader in the rows build; split_later's moved rows do not depend on the due lines. The three rows test files pass (63). Replayed main against the branch on a fresh capture of the live home: rows the same in both cases, own work 395 to 245 ms after the largest repo moved and 250 to 153 ms with nothing moved, at load average 30 on 16 cores, so above the cores and not a reading of the 200 ms bar; the ratio agrees with the pull request's figures, which were read at 12.",
+   "by": "ao-shiftlead-protected-read-td-3410",
+   "to": "merge",
+   "head": "b61708588a7edaee48c4d2811a69f90002ca4fb1",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3410",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T16:34:40Z",
+    "ended": "2026-12-17T16:38:21Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 613986,
+      "cache_write": 148640,
+      "input": 14,
+      "output": 7420,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4974
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T16:38:21Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3410": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b61708588a7edaee48c4d2811a69f90002ca4fb1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
