@@ -22,6 +22,12 @@ from test_ui_page_bytes import WAITING, _app, _home
 
 pytestmark = pytest.mark.integration
 
+# Every script's browser context holds the page's events stream open and silent (TD-3342): the seeded home's fake host
+# agent has no `subscribe`, so each stream the UI opens fails and closes, and a stream that comes back with anything but
+# its `error` (a counts push landing in the moment it is open, likelier under the suite's load) reloads the page, which
+# then reads stubbed under a script that had read it whole. The pages poll as a page with no stream does.
+HOLD = '    ctx.route_web_socket("**/events*", lambda ws: None)\n'
+
 READ = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
@@ -40,6 +46,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    # HOLD
     pg = ctx.new_page()
     reads = []
     pg.on("request", lambda r: reads.append(r.url) if "/queue?" in r.url and "part=1" in r.url else None)
@@ -116,7 +123,7 @@ with sync_playwright() as p:
         "[...document.querySelectorAll('#qcards > .qcard[data-card]')].map((c) => c.dataset.status)")
     b.close()
 print(json.dumps(out))
-"""
+""".replace("    # HOLD\n", HOLD)
 
 
 @pytest.fixture
@@ -190,6 +197,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    # HOLD
     ctx.add_init_script(SENT)
     pg = ctx.new_page()
     reads = []
@@ -261,8 +269,7 @@ with sync_playwright() as p:
     pg.eval_on_selector(far, "(c) => c.scrollIntoView({ block: 'center' })")
     card = pg.eval_on_selector(far, "(c) => c.dataset.card")
     top = pg.eval_on_selector(far, "(c) => c.getBoundingClientRect().top")
-    # the card's page as a still stand-in: the seeded home's fake host agent has no events stream, and the real page
-    # reloads itself under load, racing the Back below; only the Queue's return is read here
+    # the card's page as a still stand-in: only the Queue's return is read here
     pg.route("**/card/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>a card's page</p>"))
     with pg.expect_navigation(wait_until="load"):
         pg.click(far + " a[data-cardhref]")
@@ -280,11 +287,12 @@ with sync_playwright() as p:
         raise
     pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
     pg.wait_for_timeout(500)
+    pg.wait_for_selector(f'.qcard[data-card="{card}"]', timeout=20000)  # drawn before its place is read
     now = f"document.querySelector('.qcard[data-card=\"{card}\"]').getBoundingClientRect().top"
     out["place"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "top": top, "now": pg.evaluate(now)}
     b.close()
 print(json.dumps(out))
-""".replace("# SENT\n", SENT)
+""".replace("# SENT\n", SENT).replace("    # HOLD\n", HOLD)
 
 _ROADS: dict = {}
 
@@ -387,6 +395,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    # HOLD
     ctx.add_init_script(SENT)
     pg = ctx.new_page()
     reads = []
@@ -441,7 +450,7 @@ with sync_playwright() as p:
     out["failed"] = pg.evaluate(SEEN)
     b.close()
 print(json.dumps(out))
-""".replace("# SENT\n", SENT)
+""".replace("# SENT\n", SENT).replace("    # HOLD\n", HOLD)
 
 _CHIPS: dict = {}
 
@@ -503,6 +512,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    # HOLD
     pg = ctx.new_page()
     reads = []
     pg.on("request", lambda r: reads.append(r.url) if "/queue?" in r.url and "part=1" in r.url else None)
@@ -561,7 +571,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     b.close()
 print(json.dumps(out))
-"""
+""".replace("    # HOLD\n", HOLD)
 
 
 _WAITS: dict = {}
@@ -656,6 +666,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    # HOLD
     pg = ctx.new_page()
     reads = []
     pg.on("request", lambda r: reads.append(r.url) if "/queue?" in r.url and "part=1" in r.url else None)
@@ -704,7 +715,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     b.close()
 print(json.dumps(out))
-"""
+""".replace("    # HOLD\n", HOLD)
 
 
 _LINES: dict = {}
