@@ -22,9 +22,7 @@ from sessionorc import shape as shape_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_tick import _orders
-from sessionorc.models import Session
-
-DEAD = work_mod.DEAD
+from sessionorc.models import DEAD, Session, is_live
 
 
 class ShapeMixin:
@@ -103,13 +101,7 @@ class ShapeMixin:
             led = facts.get("ledger") or {}
             if "error" in led or not isinstance(led.get("entries"), list):
                 return False  # could not look is not *no work*: the minute is not sampled
-            held = {
-                p.ref
-                for r in graph
-                if r.repo == root and r.state not in DEAD and not r.superseded_by
-                for p in r.progress
-                if p.status == "claimed"
-            }
+            held = {p.ref for r in graph if r.repo == root and is_live(r) for p in r.progress if p.status == "claimed"}
             views = [
                 {"id": self._address(r), "name": r.name, "lane": list(r.lane), "team": r.team, "state": r.state}
                 | {"out_of_work": r.out_of_work}

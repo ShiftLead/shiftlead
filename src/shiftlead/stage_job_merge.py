@@ -26,6 +26,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from sessionorc.instants import instant
 from shiftlead import flow3, stage_job
 from shiftlead.stage_end import destination
 from shiftlead.stage_job_end import _stage, _where
@@ -101,10 +102,8 @@ def _no_reading(store: StageStore, key: str, head: str | None, why: str, line: L
             merging["unread_since"] = now.strftime(_STAMP)
             store.put_job({**record, "merging": merging}, f"merging: no reading yet ({why})")
             return Made(False, why)
-        try:
-            began = datetime.strptime(str(since), _STAMP).replace(tzinfo=UTC)
-        except ValueError:
-            began = now - NO_READING_FOR  # a stamp nobody can read must not keep the record here for good
+        # a stamp nobody can read must not keep the record here for good
+        began = instant(since) or now - NO_READING_FOR
         if now - began < NO_READING_FOR:
             return Made(False, why)
         return _to_person(store, record, f"the merge gate gave no reading for an hour: {why}", line)

@@ -44,6 +44,7 @@ from sessionorc.adapters import (
     same_home,
 )
 from sessionorc.identity import ProcReader
+from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.screen import Manifest, Match, painted_text
 from sessionorc.tmux import PaneInfo
@@ -532,14 +533,6 @@ def context_file(sid: str) -> Path:
     return paths.home() / "statusline" / "context" / f"{Path(sid).name}.json"
 
 
-def _instant(at: object) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else None  # a naive time cannot be compared with an aware one
-
-
 RULES_FILE = Path(__file__).with_name("screen_rules.toml")
 # the vendor's documented install line, the native installer (design §4.2b `install_command`, TD-1971)
 INSTALL_LINE = "curl -fsSL https://claude.ai/install.sh | bash"
@@ -678,6 +671,7 @@ class ClaudeCodeAdapter:
     permission_channel = True  # a pending permission is answered through the hook's decision (§4.3, §4.5a)
     asking_args = ASKING_ARGS  # added to an unattended launch under `permission_prompts: all` (§4.3, TD-823)
     skip_args = [SKIP_FLAG]  # an unattended launch's own, which skip its prompts (§4.3 `skip_args`, TD-2071)
+    instructions_file = "CLAUDE.md"  # in its home: what a login with its own folder does not load (§4.9e, TD-3418)
     cadence_hook_line = CADENCE_HOOK_LINE  # the repo's own SessionStart is compared with it (§5 *The seams*)
     cadence_hook_lines_past = CADENCE_HOOK_LINES_PAST  # the earlier seeds a repo may still carry (TD-1023)
     # the optional methods it has, tested by the conformance suite (design §4.3, TD-112); no `mail`: a
@@ -934,7 +928,7 @@ class ClaudeCodeAdapter:
         if reading is None:
             return {"tokens": tokens, "at": at, "window": rep["window"]} if isinstance(tokens, int) else None
         reading = {**reading, "window": rep["window"]}
-        mine, theirs = _instant(at), _instant(reading.get("at"))
+        mine, theirs = instant(at), instant(reading.get("at"))
         if isinstance(tokens, int) and tokens > 0 and mine and theirs and mine > theirs:
             reading.update(tokens=tokens, at=at)
         return reading

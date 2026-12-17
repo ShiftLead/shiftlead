@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from sessionorc import teamstore
 from sessionorc.client import AgentError
 from shiftlead.ui import app as uiapp
+from shiftlead.ui import uiconf
 
 pytestmark = pytest.mark.unit
 
@@ -23,8 +24,8 @@ READ = {
                 {"key": "acct-paul", "label": "Paul (Max)", "models": {"families": ["opus", "sonnet", "haiku"]}},
             ],
             "logins": [
-                {"name": "main", "account": "acct-paul", "pin": None},
-                {"name": "pinned", "account": "acct-paul", "pin": "sonnet"},
+                {"name": "main", "account": "acct-paul", "pin": None, "own_setup": None},
+                {"name": "pinned", "account": "acct-paul", "pin": "sonnet", "own_setup": {"instructions": "CLAUDE.md"}},
             ],
         },
         {
@@ -37,6 +38,7 @@ READ = {
 # `last_login` answers newest line first: grok's was the person's last create on a login
 LAST = {"grok": "grok:main", "claude-code": "claude-code:main"}
 
+OWN = 'data-own="this login has its own setup: your usual settings and CLAUDE.md are not loaded"'
 HERE = 'data-host="kmaster"'  # the name `page` gives its home's host, whose logins are listed while it is picked
 
 
@@ -103,7 +105,7 @@ def page(tmp_path, monkeypatch):
     monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
     (home / "hosts.yml").write_text("local:\n  name: kmaster\n  local: true\n")
     calls: list[tuple[str, dict]] = []
-    state = {"off": True, "refuse": set(), "last": LAST}
+    state = {"off": True, "refuse": set(), "last": LAST, "settings": {}}
     monkeypatch.setattr(teamstore, "first_shape_off", lambda: state["off"])
 
     class FakeClient:
@@ -123,6 +125,8 @@ def page(tmp_path, monkeypatch):
                 return READ
             if method == "last_login":
                 return state["last"]
+            if method == "settings":
+                return state["settings"]
             if method in ("list", "recent_dirs"):
                 return []
             if method == "host":
@@ -144,7 +148,7 @@ def test_after_the_cut_over_the_form_draws_a_login_pick_and_before_it_the_profil
     assert 'from <span class="mono">logins.yml</span>' in html and "profiles.yml" not in html
     # a record's profile is the login's name: Resume with changes… lands on that login
     assert (
-        f'<option value="claude-code:pinned" {HERE} data-models="sonnet" selected>'
+        f'<option value="claude-code:pinned" {HERE} data-models="sonnet" {OWN} selected>'
         in c.get("/new", params={"profile": "pinned"}).text
     )
     # a filled-in record of one tool never lands on another tool's login
@@ -196,7 +200,7 @@ def test_a_resumes_form_selects_its_tools_last_login_not_its_first(page):
     c, _calls, _tmp, state = page
     state["last"] = {"grok": "grok:main", "claude-code": "claude-code:pinned"}
     html = c.get("/new", params={"adapter": "claude-code", "prefilled": "1", "profile": "gone"}).text
-    assert f'<option value="claude-code:pinned" {HERE} data-models="sonnet" selected>' in html
+    assert f'<option value="claude-code:pinned" {HERE} data-models="sonnet" {OWN} selected>' in html
     assert f'<option value="claude-code:main" {HERE} data-models="opus,sonnet,haiku" selected>' not in html
     assert f'<option value="grok:main" {HERE} data-models="grok-4" selected>' not in html
 
@@ -241,3 +245,73 @@ def test_a_start_on_a_login_under_a_role_naming_a_profile_sends_no_profile(page)
     assert r.status_code == 303, r.text
     made = [p for m, p in calls if m == "create"][-1]
     assert (made["login"], made["profile"]) == ("claude-code:main", "")
+
+
+# -- a team's own login (§4.9e *A session the person starts*, TD-3418) ---
+
+
+@pytest.fixture
+def grind(page):
+    """A switched team `grind` whose list names a login this host does not hold first, then `claude-code:pinned`."""
+    page[3]["settings"] = {
+        "cut_over": "2026-11-28",
+        "switched_teams": {"grind": "r", "bare": "r"},
+        "switched_hosts": {"grind": "", "bare": ""},
+        "switched_logins": {"grind": ["claude-code:gone", "claude-code:pinned", "claude-code:main"], "bare": []},
+    }
+    uiconf.set_read(page[3]["settings"])
+    yield page
+    uiconf.set_read({})
+
+
+def _picked(html: str) -> str:
+    pick = html[html.index('id="login"') : html.index('id="loginnote"')]
+    got = [o.split('"')[0] for o in pick.split('<option value="')[1:] if " selected>" in o.split("</option>")[0]]
+    assert len(got) == 1, got
+    return got[0]
+
+
+def test_a_teams_card_opens_the_form_on_the_teams_first_login_held_here(grind):
+    c, _calls, _tmp, _state = grind  # the login last used anywhere is grok:main
+    html = c.get("/new", params={"team": "grind"}).text
+    assert _picked(html) == "claude-code:pinned" and "data-kept" not in html
+    assert """data-logins='["claude-code:gone", "claude-code:pinned", "claude-code:main"]'""" in html
+    assert _picked(c.get("/new").text) == "grok:main", "no team: the last used"
+    assert _picked(c.get("/new", params={"team": "bare"}).text) == "grok:main", "none of its list: the last used"
+    # **Start session** landing on the form is a start in the team, filled in as it is
+    start = {"team": "grind", "prefilled": "1", "press": "start", "name": "td-1"}
+    assert _picked(c.get("/new", params=start).text) == "claude-code:pinned"
+
+
+def test_start_sessions_landing_with_no_team_login_stays_with_the_tool_its_press_starts(grind):
+    """The login last used anywhere is grok's, and the press creates with claude-code: with no team, or none of its
+    list held here, the landing opens on claude-code's last used, as the page's script does (`data-open`)."""
+    c, _calls, _tmp, state = grind
+    state["last"] = {"grok": "grok:main", "claude-code": "claude-code:pinned"}
+    start = {"prefilled": "1", "press": "start", "name": "td-1"}
+    for team in ({}, {"team": "bare"}):
+        html = c.get("/new", params={**start, **team}).text
+        assert _picked(html) == "claude-code:pinned" and 'data-open="claude-code:pinned"' in html
+        assert "data-kept" not in html, "a Team pick still moves it"
+    assert "data-open" not in c.get("/new").text, "no press: the last used anywhere"
+
+
+def test_a_resume_and_a_named_login_keep_theirs_over_the_teams(grind):
+    c, _calls, _tmp, _state = grind
+    resume = {"team": "grind", "prefilled": "1", "adapter": "claude-code", "profile": "main"}
+    html = c.get("/new", params=resume).text
+    assert _picked(html) == "claude-code:main" and 'id="login" data-kept="1"' in html
+    html = c.get("/new", params={"team": "grind", "login": "grok:spare"}).text
+    assert _picked(html) == "grok:spare" and 'id="login" data-kept="1"' in html
+    assert 'id="login" data-kept="1"' in c.get("/new", params={"team": "grind", "adapter": "shell"}).text
+
+
+def test_a_login_with_its_own_setup_carries_the_note_and_the_default_one_none(page):
+    c, _calls, _tmp, _state = page
+    html = c.get("/new").text
+    assert html.count("data-own=") == 1, "claude-code:pinned's alone"
+    assert f'data-models="sonnet" {OWN}>claude-code:pinned' in html
+    assert uiapp.own_setup_note(None) == "" == uiapp.own_setup_note("x")
+    assert uiapp.own_setup_note({"instructions": None}) == (
+        "this login has its own setup: your usual settings are not loaded"
+    )

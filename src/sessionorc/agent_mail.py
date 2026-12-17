@@ -46,6 +46,7 @@ from sessionorc.agent_common import (
     _prune_tallies,
     _recent,
 )
+from sessionorc.instants import instant
 from sessionorc.models import (
     ASK_KINDS,
     CITES_ON_AN_ASK,
@@ -58,6 +59,7 @@ from sessionorc.models import (
     Session,
     Tally,
     has_work,
+    is_ended,
     now_iso,
 )
 
@@ -161,13 +163,7 @@ def _hhmmz(at: datetime) -> str:
 def _when(raw: Any) -> datetime | None:
     """A replica's ISO time, or None where it is missing, unreadable, or names no zone: an unknown reset (review of
     #3094), never a crash in the send that reads it."""
-    if not raw:
-        return None
-    try:
-        at = _parse(str(raw))
-    except ValueError:
-        return None
-    return at if at.tzinfo is not None else None
+    return instant(raw, no_offset="unreadable")
 
 
 def seat_unable(r: Session, now: datetime, unfillable: dict[str, str] | None = None) -> str | None:
@@ -193,7 +189,7 @@ def seat_unable(r: Session, now: datetime, unfillable: dict[str, str] | None = N
         nxt = _when(gated.get("next"))
         if nxt is None or nxt - now > wait:
             return "paused by the usage gate" + (f", until {_hhmmz(nxt)}" if nxt is not None else "")
-    if r.state in ("exited", "closed"):
+    if is_ended(r):
         if not (r.supervised and r.unattended):
             return "not supervised"
         why = (unfillable or {}).get(r.id)
@@ -2593,9 +2589,7 @@ class MailMixin:
         held = [
             r
             for r in extras
-            if r.state in ("closed", "exited")
-            and not r.scale.get("drop")
-            and (r.state == "closed" or not self._crashed(r, now))
+            if is_ended(r) and not r.scale.get("drop") and (r.state == "closed" or not self._crashed(r, now))
         ]
 
         # the seat's extras' fills together, a `FILL_CEILING` group of their own (§4.9 *The bounds*): churn among

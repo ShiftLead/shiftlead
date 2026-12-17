@@ -19,11 +19,11 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from sessionorc import cadence
+from sessionorc.instants import instant
 
 SCRIPT = "scripts/cadence_changes.py"
 PINNED_SCRIPT = "cadence_changes.py"  # as the pinned tree's `files/scripts/` holds it
@@ -94,17 +94,6 @@ def parse(text: str) -> dict[str, Any] | None:
     return {"ref": str(out.get("ref") or "origin/main"), "entries": entries}
 
 
-def _when(iso: Any) -> datetime | None:
-    """An instant from the script's `landed` or a record's `created`; a naive one is read as UTC."""
-    if not isinstance(iso, str) or not iso:
-        return None
-    try:
-        at = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def sort(
     entries: list[dict[str, Any]], seen: list[str] | None, created: str
 ) -> tuple[list[str], list[dict[str, Any]]] | None:
@@ -114,13 +103,13 @@ def sort(
     of them; an entry landed after `created` that `seen` does not hold is told and joins it; one
     whose `landed` the script could not read is left for the next reading. None when `created`
     cannot be read: nothing is written."""
-    born = _when(created)
+    born = instant(created)
     if born is None:
         return None
     held = list(seen or [])
     told: list[dict[str, Any]] = []
     for e in entries:
-        landed = _when(e.get("landed"))
+        landed = instant(e.get("landed"))
         if e["heading"] in held or landed is None:
             continue
         held.append(e["heading"])

@@ -18,14 +18,16 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from sessionorc import adapters, ledgerboard, naming
 from sessionorc import reading as reading_mod
+from sessionorc.instants import instant, must
 from sessionorc.models import (
     ALL_GRANTS,
+    DEAD,
     PERSON,
     SYSTEM,
     MailEntry,
@@ -682,7 +684,7 @@ def question_pr(e: Any) -> int | None:
 
 def _local_day(at: str) -> Any:
     """`at`'s day on the home's local calendar (§4.10: a `Resolved:` date is a local day, never read as UTC)."""
-    return datetime.fromisoformat(str(at).replace("Z", "+00:00")).astimezone().date()
+    return must(at).astimezone().date()
 
 
 def _resolved_day(line: Any) -> Any:
@@ -723,15 +725,15 @@ def work_settles(
     ledger = reading.get("ledger") or {}
     if any(str(x.get("id") or "").upper() == ref for x in ledger.get("entries") or () if isinstance(x, Mapping)):
         return None  # open again (reopened), whatever its history says
-    asked = datetime.fromisoformat(at.replace("Z", "+00:00"))
+    asked = must(at)
     closes = [
         c
         for c in reading.get("completed") or ()
         if isinstance(c, Mapping) and str(c.get("id") or "").upper() == ref and c.get("closed")
     ]
     if closes:  # the closing commit's time is read: it alone decides
-        c = max(closes, key=lambda c: datetime.fromisoformat(str(c["closed"])))
-        if datetime.fromisoformat(str(c["closed"])) > asked:
+        c = max(closes, key=lambda c: must(c["closed"]))
+        if must(c["closed"]) > asked:
             pr = c.get("pr")
             return ("settled", pr if isinstance(pr, int) and not isinstance(pr, bool) else None)
         return None
@@ -1173,29 +1175,18 @@ def mail_wakes(s: Session) -> bool:
 DOORBELL_HELD = 3
 
 
-def _instant(at: Any) -> datetime | None:
-    """An ISO time as an aware instant, or None where it does not parse (a `Z` read as UTC)."""
-    if isinstance(at, datetime):
-        return at if at.tzinfo else at.replace(tzinfo=UTC)
-    try:
-        got = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return got if got.tzinfo else got.replace(tzinfo=UTC)
-
-
 def after_read_and_refill(s: Session, at: Any) -> bool:
     """Whether the instant `at` is later than both the record's `last_read_at` and its `wake_refilled_at` (design
     §4.10 *What survives a restart and a dropped link*, TD-2592): against `last_read_at`, stamped in whole seconds,
     `at` is taken to its whole second, so a read in its own second counts as after it; against `wake_refilled_at`,
     stamped to the microsecond, at full precision. An `at` that does not parse is never later."""
-    when = _instant(at)
+    when = instant(at)
     if when is None:
         return False
-    read = _instant(s.last_read_at) if s.last_read_at else None
+    read = instant(s.last_read_at) if s.last_read_at else None
     if read is not None and when.replace(microsecond=0) <= read:
         return False
-    refilled = _instant(s.wake_refilled_at) if s.wake_refilled_at else None
+    refilled = instant(s.wake_refilled_at) if s.wake_refilled_at else None
     return refilled is None or when > refilled
 
 
@@ -1204,7 +1195,7 @@ def doorbell_run(s: Session) -> list[datetime]:
     wakes later than both `last_read_at` and `wake_refilled_at`, oldest first. `DOORBELL_HELD` of them hold the
     bell; one of them, with unread mail the watermark has passed, rings it again."""
     run = [w.get("at") for w in s.wakes if w.get("via") == "doorbell" and after_read_and_refill(s, w.get("at"))]
-    return sorted(t for t in map(_instant, run) if t is not None)
+    return sorted(t for t in map(instant, run) if t is not None)
 
 
 def ring_again_due(s: Session) -> bool:
@@ -1214,7 +1205,7 @@ def ring_again_due(s: Session) -> bool:
     fresh = {e.id for e in undecided_mail(s)}
     if not any(not e.read_at and e.id not in fresh for e in s.inbox):
         return False
-    rings = [t for t in map(_instant, (w.get("at") for w in s.wakes if w.get("via") == "doorbell")) if t]
+    rings = [t for t in map(instant, (w.get("at") for w in s.wakes if w.get("via") == "doorbell")) if t]
     return bool(rings) and after_read_and_refill(s, max(rings))
 
 
@@ -1284,12 +1275,10 @@ def unread_line(n: int) -> str:
 
 def _at_or_after(a: str, b: str | None) -> bool:
     """Whether the instant `a` is no earlier than `b` (an unreadable one: no)."""
-    try:
-        return not b or datetime.fromisoformat(a.replace("Z", "+00:00")) >= datetime.fromisoformat(
-            b.replace("Z", "+00:00")
-        )
-    except ValueError:
-        return False
+    if not b:
+        return True
+    x, y = instant(a), instant(b)
+    return x is not None and y is not None and x >= y
 
 
 def _hours(d: timedelta) -> str:
@@ -1330,11 +1319,8 @@ def _leases(
                 continue
             if (p.get("source") or "declared") != "declared":
                 continue
-            try:
-                at = datetime.fromisoformat(str(p.get("at") or "").replace("Z", "+00:00"))
-            except ValueError:
-                continue
-            if at.tzinfo is not None and now - at < LEASE_TTL and r not in (held := out.setdefault(p["ref"], [])):
+            at = instant(p.get("at"))
+            if at is not None and now - at < LEASE_TTL and r not in (held := out.setdefault(p["ref"], [])):
                 held.append(r)
     return out
 
@@ -1526,25 +1512,22 @@ def read_when(
             " and the seat is filled at its next Start"
         )
         return line + after + tail
-    on_call = (seat or (s is not None and bool(s.seat))) and state in ("exited", "closed")
+    on_call = (seat or (s is not None and bool(s.seat))) and state in DEAD
     if on_call:
         if ask or refills:
             return "fills this seat: a session starts on the next tick and reads it first" + tail
         return (
             "waits in the seat's mailbox: a note fills no seat, and is read at the next fill, which a question causes"
         )
-    if s is None or state in ("exited", "closed"):
+    if s is None or state in DEAD:
         return "read when this session is resumed, or started again under this name" + tail
     if state == "scheduled":
         # §6 *Start time* (TD-152): its mail moves to the session it becomes, which reads it first
         at = start_note({"state": state, "start_at": s.start_at}).removeprefix("starts ") or "its start time"
         return f"read when it starts, at {at}" + tail
     stop = s.wrapup_sent_at or s.wrapup_at
-    if not stop and s.run_until:
-        try:
-            stop = datetime.fromisoformat(s.run_until.replace("Z", "+00:00")) <= now
-        except ValueError:
-            stop = False
+    if not stop and (until := instant(s.run_until)) is not None:
+        stop = until <= now
     if stop or s.gated:
         why = "it is wrapping up" if stop else "it is paused for usage"
         return f"lands and waits: {why}, and mail never pushes a session past a stop" + tail

@@ -132,12 +132,13 @@ async def test_conversations_window_is_half_open_and_skips_a_conversation_with_n
         # `[since, until)`: `a` ends exactly at since and is kept; `b` starts exactly at until and is dropped
         got = await person.call("conversations", id=sid, since="2026-11-04T08:30:00Z", until="2026-11-04T09:00:00Z")
         assert [c["id"] for c in got["conversations"]] == ["a"]
-        # a conversation whose instants do not parse is skipped, window or none
+        # a conversation whose instants do not parse is skipped, window or none; one that names no offset is read as
+        # UTC, as every stamp is (design §4.4 *One reader of a stamp*, TD-3426)
         stubs.bare = (C("noat", "", "", 1), C("naive", "2026-11-04T09:00:00", "2026-11-04T09:30:00", 1))
         got = await person.call("conversations", id=sid)
-        assert [c["id"] for c in got["conversations"]] == ["old", "a", "b"]
+        assert [c["id"] for c in got["conversations"]] == ["old", "a", "b", "naive"]
         got = await person.call("conversations", id=sid, since="2026-11-04T00:00:00Z", until="2026-11-05T00:00:00Z")
-        assert [c["id"] for c in got["conversations"]] == ["a", "b"]
+        assert [c["id"] for c in got["conversations"]] == ["a", "b", "naive"]
         stubs.bare = ()
         # a malformed bound is refused, never read as unset
         for bound in ("since", "until"):

@@ -204,6 +204,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     WRAPUP_GRACE,  # noqa: F401
     LeadTyped,
     RpcError,  # noqa: F401
+    _absolute,  # noqa: F401
     _alarm_report,  # noqa: F401
     _alarm_since,  # noqa: F401
     _alarm_words,  # noqa: F401
@@ -322,6 +323,7 @@ from sessionorc.gitinfo import (
     weigh_branches,
     work_left,
 )
+from sessionorc.instants import instant
 from sessionorc.mail import ACTING_RPCS  # noqa: F401 — re-exported: callers read it from the agent
 from sessionorc.models import (
     ALL_GRANTS,
@@ -335,6 +337,8 @@ from sessionorc.models import (
     SendEntry,
     Session,
     State,
+    is_ended,
+    is_live,
     now_iso,
     turn_stamp,
 )
@@ -357,7 +361,7 @@ def _window_bound(value: Any, name: str) -> datetime | None:
     """A digest window's edge (design §4.7 *Feedback*): an RFC 3339 instant with its offset, or None when unset."""
     if value is None or value == "":
         return None
-    got = adapters.instant(value) if isinstance(value, str) else None
+    got = instant(value, no_offset="unreadable") if isinstance(value, str) else None
     if got is None:
         raise RpcError(f"{name} is an RFC 3339 instant with its offset, not {value!r}")
     return got
@@ -600,10 +604,8 @@ def _clock_words(iso: str | None) -> str:
     it does not parse, and *its deadline* with none."""
     if not iso:
         return "its deadline"
-    try:
-        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone().strftime("%H:%M")
-    except ValueError:
-        return iso
+    at = instant(iso)
+    return at.astimezone().strftime("%H:%M") if at else iso
 
 
 def _bound(path: Path) -> socket.socket:
@@ -1651,7 +1653,7 @@ class HostAgent(
         while True:
             prs = (self._repos.get(key) or {}).get("prs") or {}
             at = str(prs.get("at") or "")
-            taken = reports._when(at)
+            taken = instant(at)
             after = taken is not None and taken >= began
             got = next((p for p in prs.get("open") or [] if isinstance(p, dict) and p.get("number") == int(pr)), None)
             if got is not None:
@@ -2522,7 +2524,7 @@ class HostAgent(
             if starts:
                 return await self._schedule(locals(), holder, directory, repo, name, starts)
             if held:
-                if isinstance(holder, Session) and holder.state not in ("exited", "closed"):
+                if isinstance(holder, Session) and not is_ended(holder):
                     # the name's record is running (or scheduled): the seat is there already, and a
                     # record written over it would take its name and kill its pane (review of TD-386)
                     raise RpcError(f"{holder.id} is {holder.state}: the seat is already there, nothing to write")
@@ -3011,7 +3013,7 @@ class HostAgent(
             raise RpcError(f"no record {succeeds} on {self.host} to succeed {rule}")
         if old.superseded_by:
             raise RpcError(f"{old.name} was succeeded already, by {old.superseded_by} {rule}")
-        if old.state not in ("exited", "closed"):
+        if not is_ended(old):
             raise RpcError(f"{old.name} is {old.state}: a record is succeeded once it has ended {rule}")
         if old.name == name:
             raise RpcError(
@@ -3044,7 +3046,7 @@ class HostAgent(
             raise RpcError(f"{old} and {new} are not one built-in seat's record on two hosts {rule}")
         if a.superseded_by or b.superseded_by:
             raise RpcError(f"{old} or {new} is superseded already {rule}")
-        if a.state not in ("exited", "closed"):
+        if not is_ended(a):
             raise RpcError(f"{a.name} is {a.state}: a seat's live session finishes where it runs {rule}")
         if a.suspended or b.suspended:
             raise RpcError(f"{a.name} is suspended: a suspended record is never moved {rule}")
@@ -3170,7 +3172,7 @@ class HostAgent(
             out |= {"verdict": "supersede", "holder": base, "holder_state": "unrecorded"}
             out["message"] = f"replaces a leftover tmux pane called {name} — it has no record and no log"
             return out, base  # a dead pane nobody has a record of: nothing to keep from it
-        if holder.state not in ("exited", "closed"):
+        if not is_ended(holder):
             out |= {
                 "verdict": "live",
                 "holder": holder.id,
@@ -3502,7 +3504,7 @@ class HostAgent(
             return (
                 s.kind == "interactive"
                 and adapters.has_agent(s.adapter)
-                and s.state not in ("exited", "closed")
+                and not is_ended(s)
                 and Path(s.dir).resolve() == directory
             )
 
@@ -3559,11 +3561,7 @@ class HostAgent(
         ours, or a live session outside shiftlead whose tool id matches. Two panes on one
         conversation is the failure `resume` must not create; an exited record is superseded
         instead (`_supersede`)."""
-        out = [
-            f"{s.id} ({s.state})"
-            for s in self.sessions.values()
-            if s.adapter_id == adapter_id and s.state not in ("exited", "closed")
-        ]
+        out = [f"{s.id} ({s.state})" for s in self.sessions.values() if s.adapter_id == adapter_id and not is_ended(s)]
         ours = {s.adapter_id for s in self.sessions.values() if s.adapter_id}
         for ext in adapters.external_sessions()["items"]:
             if ext.tool_id == adapter_id and ext.tool_id not in ours:
@@ -4048,14 +4046,14 @@ class HostAgent(
         mine = list(self.sessions.values())
         ours = self._tool_ids()
         for r in mine:
-            if (s is None or r.id != s.id) and r.state not in ("exited", "closed") and _dir_inside(r.dir, wt):
+            if (s is None or r.id != s.id) and not is_ended(r) and _dir_inside(r.dir, wt):
                 return f"in use by {r.id}"
         if self.mode == "home" and self.remote:
             for host in containers.container_nodes():
                 if not (self.links.get(host) or {}).get("up"):
                     return f"{host} unreachable"
                 for r in list(self.remote.get(host, {}).values()):
-                    if r.state not in ("exited", "closed") and _dir_inside(r.dir, wt):
+                    if not is_ended(r) and _dir_inside(r.dir, wt):
                         return f"in use by {r.id}@{host}"
         seen = adapters.external_sessions()
         if seen["blind"]:
@@ -4355,13 +4353,13 @@ class HostAgent(
         if s.sit_out or work_mod.sat_out(s):
             return self._view(s)
         mark = {"at": now_iso(), **({"dropped": True} if dropped else {})}
-        if s.host == self.host and s.state not in ("exited", "closed") and self._brief_holds(s):
+        if s.host == self.host and not is_ended(s) and self._brief_holds(s):
             # its brief is not in: nothing is typed, the mark goes on first and the kill's own save keeps it
             # (§4.3 *No send until it is in*, TD-1637); a node's record keeps today's order, its own stop branch
             await self._stop_marked(s, "sit_out", mark, f"so it is not sat out {rule}", caller)
             log.info("%s sat out by the person's Apply: stopped, its brief not in", self._address(s))
             return self._view(s)
-        if s.state not in ("exited", "closed") and adapters.has_agent(s.adapter):
+        if not is_ended(s) and adapters.has_agent(s.adapter):
             try:  # a record with no agent is typed nothing: the sit-out's close stops it (§4.3)
                 if s.host == self.host:
                     await self.rpc_send(s.id, WRAPUP_PROMPT, wrapup=True, caller=caller)
@@ -4399,7 +4397,7 @@ class HostAgent(
             await self._stop_marked(s, "scale", {**s.scale, "drop": now_iso()}, f"so it is not dropped {rule}", caller)
             log.info("%s: an extra past its line's max — stopped, its brief not in", self._address(s))
             return self._view(s)
-        if s.state not in ("exited", "closed") and adapters.has_agent(s.adapter):
+        if not is_ended(s) and adapters.has_agent(s.adapter):
             try:
                 await self.rpc_send(s.id, WRAPUP_PROMPT, wrapup=True, caller=caller)
             except Exception as e:  # noqa: BLE001 — said to the person who pressed, nothing marked
@@ -4466,7 +4464,7 @@ class HostAgent(
             ) from None
         scope = s.repo or s.dir
         for r in self._graph().values():
-            live = r.state not in ("exited", "closed") and not r.superseded_by
+            live = is_live(r)
             if r is not s and live and r.host == s.host and r.name == s.name and (r.repo or r.dir) == scope:
                 raise RpcError(f"{s.name} is the name of {self._address(r)}, which is {r.state}: one of a name {rule}")
         if s.host == self.host:
@@ -4515,7 +4513,7 @@ class HostAgent(
         if s.state == "scheduled":
             await self._cancel_start(s)  # §6 *Start time*: Forget of a scheduled record is its Cancel
             return None
-        if s.state not in ("exited", "closed"):
+        if not is_ended(s):
             raise RpcError(f"{id} is {s.state}; kill it first")
         # **Forget is the other road out of a suspension** (design §4.8a, TD-077 a2), so it is a
         # person's, as the resume is. The acting gate lets a controller remove an unattended
@@ -4699,7 +4697,7 @@ class HostAgent(
         reads it, a `person` already there kept; on a record already marked `at` stays, since it moves only where a
         new wrap-up is sent. Only an unattended record is marked, never a seat."""
         s = self._get(id)
-        if s.state in ("closed", "exited"):
+        if is_ended(s):
             raise RpcError(f"{s.id} is {s.state}: a Wind down marks only a live member")
         if s.seat is not None:
             raise RpcError(f"{s.name} holds a seat: a Wind down marks a member, never a seat (design §4.9a)")
@@ -5479,7 +5477,7 @@ class HostAgent(
             seen.setdefault(c.id, (name, c))
         rows = []
         for name, c in seen.values():
-            first, last = adapters.instant(c.first_at), adapters.instant(c.last_at)
+            first, last = instant(c.first_at), instant(c.last_at)
             if first is None or last is None or (hi is not None and first >= hi) or (lo is not None and last < lo):
                 continue
             rows.append((name, c))
@@ -6174,7 +6172,7 @@ class HostAgent(
         acted on in one loop step, so two claims a moment apart get one grant and one refusal."""
         now = datetime.now(UTC)
         for o in self._graph().values():
-            if o.id == s.id or o.state in ("exited", "closed"):
+            if o.id == s.id or is_ended(o):
                 continue
             for e in o.progress:
                 if e.ref == entry.ref and e.status == "claimed" and e.source == "declared":

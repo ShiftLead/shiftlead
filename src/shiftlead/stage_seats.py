@@ -41,7 +41,7 @@ from typing import Any
 
 from sessionorc import brief as brief_mod
 from sessionorc import teamstore
-from sessionorc.models import Session
+from sessionorc.models import Session, is_ended
 from shiftlead import org as orgmod
 from shiftlead import prefs, repoconfig, stage_start, teamrun, teams
 
@@ -375,7 +375,7 @@ def _ended_director(s: Session) -> bool:
     return (
         (s.seat or {}).get("trigger") == orgmod.DIRECTOR_TRIGGER
         and not (s.team or s.builtin or s.superseded_by)
-        and str(s.state) in ("exited", "closed")
+        and is_ended(s)
         and not _persons(s.suspended, s.restart_ceiling, s.seat_filled)
     )
 
@@ -427,7 +427,7 @@ def write_director(
     with _DIRECTOR:
         if wanted:
             for r in (call("list") or ()) if want is not None or spec is not None else ():
-                if not teamrun.is_director(r) or r.get("state") not in ("exited", "closed"):
+                if not teamrun.is_director(r) or not is_ended(r):
                     continue
                 if _persons(r.get("suspended"), r.get("restart_ceiling"), r.get("seat_filled")):
                     continue
@@ -438,7 +438,7 @@ def write_director(
             return teamrun.write_director(call, org)
         gone = []
         for r in call("list") or ():
-            if not teamrun.is_director(r) or r.get("state") not in ("exited", "closed"):
+            if not teamrun.is_director(r) or not is_ended(r):
                 continue
             try:
                 call("remove", id=r["id"])
@@ -496,7 +496,7 @@ def _write_or_move(
     def address(s: Session) -> str:
         return s.id if at(s) == local else f"{s.id}@{at(s)}"
 
-    away = [s for s in currents if at(s) != host and s.state in ("exited", "closed") and not s.suspended]
+    away = [s for s in currents if at(s) != host and is_ended(s) and not s.suspended]
     if here := [s for s in currents if at(s) == host]:
         for s in away:
             _moved(call, address(s), address(here[0]), of, key, host)
@@ -531,7 +531,7 @@ def _rewrite(
     record cannot be read (`get`'s `launch_slots` None), and a launch that cannot be composed changes nothing this pass.
     A slot is compared as recorded, so an edit inside the same file is no difference: a fill reads the file afresh.
     Returns the id written, "" where nothing was."""
-    if s.state not in ("exited", "closed") or s.suspended or s.restart_ceiling:
+    if not is_ended(s) or s.suspended or s.restart_ceiling:
         return ""
     try:
         got = call("get", id=address)

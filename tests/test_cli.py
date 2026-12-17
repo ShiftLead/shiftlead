@@ -2598,7 +2598,9 @@ def test_ao_gate_says_how_old_each_reading_is():
     six = _iso(datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=6, minutes=1))
     assert _gate_read({"fetched": six}) == " · read 6h ago (asked)"
     assert _gate_read({"fetched": six, "source": "reported"}) == " · read 6h ago (reported)"
-    assert _gate_read({"fetched": "x"}) == _gate_read({"fetched": "2026-09-20T20:00:00"}) == _gate_read(None) == ""
+    assert _gate_read({"fetched": "x"}) == _gate_read({"fetched": ""}) == _gate_read(None) == ""
+    bare = six.replace("+00:00", "").removesuffix("Z")  # no offset: UTC, as everywhere (design §4.4, TD-3426)
+    assert _gate_read({"fetched": bare}) == " · read 6h ago (asked)"
     rows = [{"label": "5h", "reserve": 30, "line": 70, "pct": 12, "next": None}]
     got = _gate_line("grind", rows, _gate_read({"fetched": six}))
     assert got == "grind · 5h 30 → line 70%, now 12% · read 6h ago (asked)"

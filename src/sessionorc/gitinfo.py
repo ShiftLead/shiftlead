@@ -15,6 +15,7 @@ from typing import Any
 import yaml
 
 from sessionorc import cadence, paths, yamltext
+from sessionorc.instants import instant
 
 # a `git status` the host agent polls skips git's optional index refresh, so it never takes `index.lock`
 # beside a session's own `git add` in the same checkout, as an editor's polling status does (TD-1181)
@@ -578,12 +579,9 @@ def pushed_since(directory: Path | str, since_iso: str, timeout: float = 5.0) ->
     date (a rebase re-stamps the committer's, never the author's) is at or after `since_iso`. None on a
     detached HEAD, no such ref, a failed or timed-out read, a directory not a worktree, or no such commit.
     Read-only, under `read_only_env`; the caller runs it off the event loop."""
-    try:
-        since = datetime.fromisoformat(str(since_iso).replace("Z", "+00:00"))
-    except ValueError:
+    since = instant(since_iso)
+    if since is None:
         return None
-    if since.tzinfo is None:
-        since = since.replace(tzinfo=UTC)
     branch = _git(directory, "symbolic-ref", "-q", "--short", "HEAD", timeout=timeout)
     branch = (branch or "").strip()
     if not branch:
@@ -597,11 +595,8 @@ def pushed_since(directory: Path | str, since_iso: str, timeout: float = 5.0) ->
     out = _git(directory, "log", ref, "--not", "origin/HEAD", "--no-merges", "--format=%H %aI", timeout=timeout)
     for line in (out or "").splitlines():
         sha, _, when = line.strip().partition(" ")
-        try:
-            at = datetime.fromisoformat(when.strip())
-        except ValueError:
-            continue
-        if sha and at >= since:
+        at = instant(when.strip())
+        if sha and at is not None and at >= since:
             return sha
     return None
 

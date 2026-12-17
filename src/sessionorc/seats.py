@@ -34,6 +34,8 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import spend as spend_mod
+from sessionorc.instants import instant
+from sessionorc.models import is_ended
 from sessionorc.store import _atomic_write
 
 KINDS = spend_mod.KINDS
@@ -160,7 +162,7 @@ def owner_of(turn: dict[str, Any], records: list[Any], root: str | None) -> str 
     conv, source = str(turn.get("conversation") or ""), str(turn.get("source") or "")
 
     def best(rs: list[Any]) -> Any:
-        return sorted(rs, key=lambda r: (r.state in ("exited", "closed"), bool(r.superseded_by)))[0]
+        return sorted(rs, key=lambda r: (is_ended(r), bool(r.superseded_by)))[0]
 
     if conv and (by := [r for r in records if r.adapter_id == conv]):
         return best(by).id
@@ -183,7 +185,7 @@ def current_ref(record: Any) -> str:
     claims = [e for e in record.progress if e.status == "claimed"]
     if not claims:
         return BETWEEN
-    text = (record.doing or {}).get("text") if record.state not in ("exited", "closed") else None
+    text = (record.doing or {}).get("text") if not is_ended(record) else None
     if text:
         named = [
             e.ref for e in claims if re.search(rf"(?<![\w-]){re.escape(e.ref)}(?![\w-])", str(text), re.IGNORECASE)
@@ -240,7 +242,7 @@ def take(
         keep = spend_mod._fresh(cur, turns)
         back = backfill and not cur  # a transcript another profile's read already holds reads on as live
         if not cur:  # new to this host: never more than the fortnight, a backfill's or a copied-in file's
-            keep = [(t, k) for t, k in keep if (w := spend_mod._when(t.get("at"))) is not None and w >= oldest]
+            keep = [(t, k) for t, k in keep if (w := instant(t.get("at"))) is not None and w >= oldest]
         owner = cur.get("owner")
         root = cur.get("root")
         if keep and (owner is None or owner == OUTSIDE):
@@ -285,7 +287,7 @@ def _charge(
     now: datetime,
 ) -> None:
     """One turn into its day's row (the day its `at` carries in the home's zone) for record `rid`."""
-    when = spend_mod._when(turn.get("at"))
+    when = instant(turn.get("at"))
     day = (when.astimezone(now.tzinfo) if when else now).date().isoformat()
     row = ledger.setdefault("days", {}).setdefault(day, {}).get(rid)
     if row is None:
@@ -800,5 +802,5 @@ def _finished(figs: dict[str, float]) -> dict[str, Any]:
 
 def _local_day(stamp: str, resets: datetime) -> str:
     """An instant's day in the zone the window's reset is in (the home's), `""` for no instant."""
-    w = spend_mod._when(stamp)
+    w = instant(stamp)
     return w.astimezone(resets.tzinfo).date().isoformat() if w else ""

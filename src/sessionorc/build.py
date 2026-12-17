@@ -16,6 +16,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from sessionorc.instants import instant
+
 # What "moved on" is measured against: what is merged, as the checkout last fetched it. The promote
 # rule is *after a merge that should be live, with `main` clean and current* (CLAUDE.md).
 REF = "origin/main"
@@ -132,10 +134,9 @@ def pending(source: Any, live: Any, main: Any) -> tuple[list[dict[str, str]], in
 def stamp(at: str, now: datetime | None = None) -> str:
     """*10-10 15:41*: an ISO time in this process's zone, the year in front only when it is not
     this one — the server's print of the chip's time, which the page reprints in the browser's."""
-    try:
-        t = datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone()
-    except (TypeError, ValueError):
+    if (read := instant(at)) is None:
         return ""
+    t = read.astimezone()
     now = now or datetime.now().astimezone()
     return t.strftime("%m-%d %H:%M" if t.year == now.year else "%Y-%m-%d %H:%M")
 

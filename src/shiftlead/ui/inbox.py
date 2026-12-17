@@ -51,12 +51,9 @@ from sessionorc.agent_common import (
     restart_waits,
 )
 from sessionorc.client import call_sync
-from sessionorc.models import (
-    PERSON,
-    normalize_ref,
-    open_prompts,
-)
-from sessionorc.work import DEAD, manager_of, wound_down
+from sessionorc.instants import instant
+from sessionorc.models import DEAD, PERSON, is_ended, is_live, normalize_ref, open_prompts
+from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
 from shiftlead.ending import clock as ending_clock
@@ -68,8 +65,6 @@ from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_vie
 from .common import (
     _age,
     _countdown,
-    _instant,
-    _iso,
     _left,
     aged,
     clauses,
@@ -256,8 +251,8 @@ def unclosed_mark(v: dict[str, Any], now: datetime) -> tuple[str, str] | None:
     and could not close `WRAPUP_GRACE` later — never idle, `needs-you`, `limited`, or holding work
     — else None. Read from the record each time: nothing more is stored, and the row leaves when
     the manager is closed or a member at work takes the wind-down back."""
-    sent = _instant(v.get("finished_sent_at"))
-    if sent is None or v.get("superseded_by") or v.get("state") in ("exited", "closed"):
+    sent = instant(v.get("finished_sent_at"))
+    if sent is None or not is_live(v):
         return None
     if now - sent < WRAPUP_GRACE:
         return None
@@ -306,7 +301,7 @@ def held_mail_mark(v: dict[str, Any], names: Mapping[str, str], now: datetime) -
         return None
     if not (v.get("team") or v.get("controllers")) or not v.get("unread_unrung"):
         return None
-    start = _instant(v.get("held_mail_at"))
+    start = instant(v.get("held_mail_at"))
     if start is None or now - start < HELD_MAIL:
         return None
     held = "held since before this was recorded"
@@ -2335,7 +2330,7 @@ def work_started(members: Collection[Mapping[str, Any]], now: datetime | None = 
     marks = [
         e
         for m in members
-        if m.get("state") not in ("exited", "closed")
+        if not is_ended(m)
         for e in (m.get("restarts") or [])
         if isinstance(e, Mapping) and e.get("why") == "work" and e.get("at") and not e.get("error")
     ]
@@ -2359,7 +2354,7 @@ def work_started(members: Collection[Mapping[str, Any]], now: datetime | None = 
         ]
         # a failed replay's entry goes with the record's history onto whatever starts it later (a
         # crash restart, a person's Start), so a name that is live now did come up, whatever it carries
-        up = {str(m.get("name") or m.get("id") or "") for m in members if m.get("state") not in ("exited", "closed")}
+        up = {str(m.get("name") or m.get("id") or "") for m in members if not is_ended(m)}
         names = (str(m.get("name") or m.get("id") or "") for m, e in same if e.get("error"))
         failed = [n for n in dict.fromkeys(names) if n not in up]
         if failed:
@@ -3303,7 +3298,7 @@ def _owing(e: dict[str, Any], record: dict[str, Any] | None, now: datetime) -> N
     doing = (record or {}).get("doing")
     doing = doing if isinstance(doing, dict) else {}
     e["asker_doing"] = {"text": str(doing.get("text") or ""), **_said_at(doing, now)} if doing.get("text") else None
-    e["asker_gone_quiet"] = bool(e["owes"] and e["asker_state"] in ("exited", "closed"))
+    e["asker_gone_quiet"] = bool(e["owes"] and e["asker_state"] in DEAD)
     # the person's newest reply on it since the answer (`replied_at`, the home's stamp, TD-1843): an exited
     # asker's press line says *You replied <age> ago; <asker> reads it when it is resumed.*
     e["owed_replied_age"] = _age(e.get("replied_at"), now) if e["owes"] else ""
@@ -3417,7 +3412,7 @@ def _trail_rows(trail: Collection[dict[str, Any]], now: datetime) -> list[dict[s
         at = str(t.get("last") or t.get("resolved_at") or "")
         # *up for* is how long the row **stood**, which is its ending minus its start — not its
         # age now, which is a different number and the one a reader would misread it as
-        ended = _instant(at) or now
+        ended = instant(at) or now
         out.append({**t, "row": "trail", "at": at, "age": _age(at, now), "for_words": _age(t.get("since"), ended)})
     return out
 
@@ -3522,7 +3517,7 @@ def inbox_sections(
     for r in states:
         raw = snoozed_rows.get(f"{r.get('sid') or ''}|{r.get('row') or ''}")
         snoozable = r.get("auto_row") or r.get("by_hand") or r.get("retry")  # FYI rows with Snooze ▾ (TD-1559)
-        if r.get("fyi") and not (snoozable and _iso(raw) and _iso(raw) > at):
+        if r.get("fyi") and not (snoozable and instant(raw) and instant(raw) > at):
             # a promote in flight, or one `auto` will make (§4.5a *Inbox row: promote*): FYI, uncounted;
             # the `auto`, retry and installed-by-hand rows have Snooze ▾, so a snoozed one is set aside as any row is
             out["fyi"].append(r)
@@ -3537,7 +3532,7 @@ def inbox_sections(
             if raw == f"dismissed:{r.get('at') or ''}":
                 continue
             raw = None
-        until = _iso(raw)
+        until = instant(raw)
         if until and until > at:
             out["snoozed"].append({**r, "snoozed_until": str(raw), "until_words": _left(str(raw), at)})
         elif r.get("later"):
@@ -3559,7 +3554,7 @@ def inbox_sections(
         {str(w["by"]): e["id"] for e in entries if isinstance(w := _outcome_of(e).get("was"), dict) and w.get("by")}
     )
     for e in entries:
-        snoozed = _iso(e.get("snoozed_until"))
+        snoozed = instant(e.get("snoozed_until"))
         outcome = _outcome_of(e)
         question = e.get("kind") in (*PERSON_ASK_KINDS, "steer")
         if (snoozed and snoozed > at and (_entry_open(e) or not question)) or (e.get("snoozed_for") and _entry_open(e)):
@@ -4094,7 +4089,7 @@ def ledger_for_you(
     with its ages and its asker's state, and with none by their digest; the hand-offs, the holders' copies, which no
     write to the person inbox need follow, by a digest of what a row reads of them (`HANDED_READ`)."""
     now = now or datetime.now(UTC)
-    live = [s for s in fleet if s.get("state") not in ("exited", "closed") and s.get("repo")]
+    live = [s for s in fleet if not is_ended(s) and s.get("repo")]
     questions = [q for q in inbox or () if isinstance(q, Mapping)]
     handed = [h for h in handed or () if isinstance(h, Mapping)]
     states = {str(s.get("id")): str(s.get("state") or "") for s in fleet if s.get("id")}
@@ -4493,7 +4488,7 @@ def _ledger_beside(
     records = sorted(
         (
             {k: s.get(k) for k in ("id", "name", "repo", "dir", "host", "team", "unattended", "progress")}
-            | {"gone": s.get("state") in ("exited", "closed")}
+            | {"gone": is_ended(s)}
             for s in fleet
             if isinstance(s, Mapping)
         ),
@@ -4534,7 +4529,7 @@ def _hold_inputs(
     claims: dict[str, str] = {}
     alive: dict[str, str] = {}
     for s in sorted(fleet, key=lambda s: str(s.get("id") or "")):
-        if not s.get("id") or s.get("state") in ("exited", "closed"):
+        if not s.get("id") or is_ended(s):
             continue
         sid = str(s["id"])
         alive.setdefault(sid, sid)
@@ -4548,7 +4543,7 @@ def _hold_inputs(
         for p in s.get("progress") or ():
             if not isinstance(p, Mapping) or p.get("status") != "claimed":
                 continue
-            ref, at = str(p.get("ref") or ""), queue_mod._aware(p.get("at"))
+            ref, at = str(p.get("ref") or ""), instant(p.get("at"))
             if at is None or now - at >= mail_mod.LEASE_TTL:
                 continue
             if ref.startswith(workorders_mod.PREFIX):

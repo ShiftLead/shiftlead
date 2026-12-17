@@ -20,6 +20,7 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import stuck as stuck_mod
+from sessionorc.instants import instant, must
 from sessionorc.models import MailEntry, Session, now_iso
 
 
@@ -338,11 +339,8 @@ class PersonArchive:
 
 
 def _archived(d: dict[str, Any]) -> datetime:
-    """An archive line's `archived_at`, aware; raises on a line with none, which the reads skip."""
-    at = datetime.fromisoformat(str(d["archived_at"]).replace("Z", "+00:00"))
-    if at.tzinfo is None:
-        raise ValueError("an archive line's time names no zone")
-    return at
+    """An archive line's `archived_at`, aware; raises on a line with no readable one, which the reads skip."""
+    return must(d["archived_at"])
 
 
 def _month_of(path: Path) -> tuple[int, int] | None:
@@ -515,15 +513,6 @@ class HostStore:
             self.on_save()
 
 
-def _instant(at: Any) -> datetime | None:
-    """An entry's `at` as an aware instant, or None where it cannot be read as one."""
-    try:
-        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else None
-
-
 def kept(
     ring: list[dict[str, Any]], now: datetime, keep: int = 50, per_doer: int = 5, quiet_days: int = 30
 ) -> list[dict[str, Any]]:
@@ -537,7 +526,7 @@ def kept(
         by.setdefault(str(e.get("id") or ""), []).append(i)
     quiet = timedelta(days=quiet_days)
     for at in by.values():
-        newest = _instant(ring[at[-1]].get("at"))
+        newest = instant(ring[at[-1]].get("at"))
         if newest is not None and now - newest < quiet:
             keep_at.update(at[-per_doer:])
     return [ring[i] for i in sorted(keep_at)]

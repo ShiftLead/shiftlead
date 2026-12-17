@@ -31,6 +31,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
+from sessionorc.instants import instant
 from sessionorc.models import stop_note
 from sessionorc.settings import BOARD_SHOW_DEFAULT, ON_WORK, ON_WORK_DEFAULT, parse_board_show, parse_file_link
 
@@ -90,6 +91,7 @@ _read: dict[str, Any] = {
     "teams": {},
     "switched": {},
     "switched_hosts": {},
+    "switched_logins": {},
     "director_work": False,
 }
 
@@ -122,6 +124,9 @@ def set_read(answer: dict[str, Any] | None) -> None:
     _read["switched"] = {str(k): str(v) for k, v in held.items()} if isinstance(held, dict) else {}
     hosts = answer.get("switched_hosts") if answer.get("cut_over") else None
     _read["switched_hosts"] = {str(k): str(v or "") for k, v in hosts.items()} if isinstance(hosts, dict) else {}
+    lists = answer.get("switched_logins") if answer.get("cut_over") else None
+    lists = lists if isinstance(lists, dict) else {}
+    _read["switched_logins"] = {str(k): [str(x) for x in v] for k, v in lists.items() if isinstance(v, list)}
     director = answer.get("director")
     _read["director_work"] = isinstance(director, dict) and director.get("work") == "on"
     had, _had = _had, True
@@ -148,6 +153,12 @@ def switched_host(team: str) -> str:
     return str((_read.get("switched_hosts") or {}).get(team) or "")
 
 
+def switched_logins(team: str) -> list[str]:
+    """A switched team's login list in order (`teams.<team>.logins`), as last read: empty for a team not switched
+    (design §4.9e *A session the person starts*, TD-3418)."""
+    return list((_read.get("switched_logins") or {}).get(team) or [])
+
+
 def team_until(team: str) -> str:
     """A team's own stop time, `teams.<team>.until` (design §5, §6 *Team stop time*), as last read:
     the instant as written, or "" when it is absent, cleared or passed — the team header's **stops**
@@ -156,12 +167,8 @@ def team_until(team: str) -> str:
     until = t.get("until")
     if not isinstance(until, str) or not until or t.get("passed"):
         return ""
-    try:
-        at = datetime.fromisoformat(until.replace("Z", "+00:00"))
-    except ValueError:
-        return ""
-    at = at if at.tzinfo else at.replace(tzinfo=UTC)
-    return until if at > datetime.now(UTC) else ""
+    at = instant(until)
+    return until if at is not None and at > datetime.now(UTC) else ""
 
 
 def team_starts(team: str) -> str:

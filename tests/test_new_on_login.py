@@ -103,3 +103,68 @@ def test_a_shell_takes_no_login(after):
 def test_ao_new_parses_login_and_model():
     got = cli.build_parser().parse_args(["new", "w", "--login", "gemini:g", "--model", "flash"])
     assert (got.login, got.model) == ("gemini:g", "flash")
+
+
+# -- a team's own login (§4.9e *A session the person starts*, TD-3418) ---
+
+
+@pytest.fixture
+def grind(after, monkeypatch):
+    doc = {"teams": {"grind": {"repo": "r", "logins": ["claude-code:gone", "gemini:g", "claude-code:team"]}}}
+    monkeypatch.setattr(cli.settings_mod, "load", lambda: doc)
+    held = {"kmaster": {"claude-code": ["main", "team"], "gemini": ["g"]}, "node1": {"claude-code": ["team"]}}
+    sent = {}
+
+    def call(method, host="kmaster", **kw):
+        if method == "tools":
+            tools = [{"adapter": t, "logins": [{"name": n} for n in ns]} for t, ns in held[host].items()]
+            return {"tools": tools}
+        if method == "create":
+            sent.update(kw)
+            return {"id": "w", "name": "w", "adapter": kw["adapter"], "dir": kw["dir"], "state": "idle"}
+        return LAST if method == "last_login" else {}
+
+    monkeypatch.setattr(cli, "call_sync", call)
+    return sent
+
+
+@pytest.mark.parametrize(
+    ("argv", "login"),
+    [
+        (["--team", "grind"], "gemini:g"),  # the first of its list held here, whatever its tool
+        (["--team", "grind", "-a", "claude-code"], "claude-code:team"),  # …of the tool named
+        (["--team", "grind", "--host", "node1"], "claude-code:team"),  # …that the named host holds
+        (["--team", "grind", "--login", "claude-code:main"], "claude-code:main"),
+        (["--team", "other"], "claude-code:main"),  # a team with no list: the last used
+        ([], "claude-code:main"),
+    ],
+)
+def test_ao_new_in_a_team_takes_the_teams_first_login_its_host_holds(grind, argv, login):
+    cli.cmd_new(cli.build_parser().parse_args(["new", "w", "-d", "/tmp", *argv]))
+    assert (grind["login"], grind["adapter"]) == (login, login.partition(":")[0])
+
+
+@pytest.mark.parametrize(
+    ("order", "argv", "login"),
+    [
+        (["gemini:g", "claude-code:team"], [], "claude-code:main"),  # a list headed by another tool
+        (["claude-code:team"], [], "claude-code:main"),  # another login of the same tool
+        (["claude-code:team"], ["-a", "gemini"], "gemini:g"),
+        (["claude-code:team"], ["--login", "claude-code:team"], "claude-code:team"),  # named: taken
+    ],
+)
+def test_a_resume_in_a_team_takes_no_team_login(grind, monkeypatch, order, argv, login):
+    monkeypatch.setattr(cli.settings_mod, "load", lambda: {"teams": {"grind": {"repo": "r", "logins": order}}})
+    argv = ["new", "w", "-d", "/tmp", "--team", "grind", "--resume", "c0nv", *argv]
+    cli.cmd_new(cli.build_parser().parse_args(argv))
+    assert (grind["login"], grind["adapter"], grind["resume"]) == (login, login.partition(":")[0], "c0nv")
+
+
+def test_a_host_whose_logins_are_not_served_leaves_the_last_used(grind, monkeypatch):
+    def call(method, **kw):
+        if method == "tools":
+            raise AgentError("unknown method tools")
+        return LAST
+
+    monkeypatch.setattr(cli, "call_sync", call)
+    assert cli._new_login(_args(team="grind"), {}) == {"login": "claude-code:main"}

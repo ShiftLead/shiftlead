@@ -278,8 +278,9 @@ async def test_a_subscriber_with_an_omit_is_sent_repos_events_without_it_and_one
 
 
 def test_the_pages_one_subscriber_asks_for_its_events_and_its_seed_without_what_the_pages_omit(tmp_path, monkeypatch):
-    """The UI's fan-out keeps the reading the Org, the Repo page and a card draw, so its subscription,
-    its seed and the Inbox's counts keeper all ask for it with the page's omit (TD-754)."""
+    """The UI's fan-out keeps the reading the Org, the Repo page and a card draw, so its subscription and its seed
+    ask for it with the page's omit (TD-754); the keepers of the counts and the rows read none of a `repos` event but
+    its kind, so theirs leave out the facts (TD-3463)."""
     import asyncio
 
     from test_ui_events_light import received
@@ -317,7 +318,10 @@ def test_the_pages_one_subscriber_asks_for_its_events_and_its_seed_without_what_
     monkeypatch.setattr(ui, "LocalClient", Fake)
     received(TestClient(ui.create_app()), "/events")
     subs = [o for m, o in asked if m == "subscribe"]
-    assert subs and all(o == list(ui.REPOS_OMIT_PAGE) for o in subs)
+    assert list(ui.REPOS_OMIT_PAGE) in subs and all(
+        o in (list(ui.REPOS_OMIT_PAGE), list(ui.REPOS_OMIT_ASK)) for o in subs
+    )
+    assert list(ui.REPOS_OMIT_ASK) in subs  # the counts keeper's
     assert ("repos", list(ui.REPOS_OMIT_PAGE)) in asked  # the run's seed
     assert ("repos", None) not in asked  # nothing in the stream reads the reading whole
 

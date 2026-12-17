@@ -492,7 +492,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if section == 'needs' and not (e.stuck and not e.stuck.waiting_until) %}
   <span class="st">blocked on something only a person can move — {{ e.holder_name }}'s questions come as rows of their own</span>
-  {%- elif e.holder_state in ('exited', 'closed') %}
+  {%- elif e.holder_state in DEAD %}
   <span class="st">handed · {{ e.holder_name }} {{ e.holder_state }} before reporting — the seat is filled again to finish it</span>
   {%- else %}
   <span class="st">handed · waiting on {{ e.holder_name }} to {% if e.look %}read the look and report what it found{% else %}report the entry and its PR{% endif %}</span>
@@ -1180,7 +1180,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
       on the session and leaves the row standing**: a suspension is not an answer to the alarm.
       Offered only on a record's row and only while that session is live — the host's own list is
       about no record, and suspending what is already stopped would be a mark with no act. -#}
-  {%- if e.sid and e.row != 'alarm_host' and not e.suspended_note and e.state not in ('exited', 'closed') %}
+  {%- if e.sid and e.row != 'alarm_host' and not e.suspended_note and e is not ended %}
   <button class="btn sm" data-act="suspend" data-id="person" data-who="{{ e.sid }}" data-name="{{ e.name }}" data-confirm="Suspend {{ e.name }}? It is stopped at once, with no wrap-up — its worktree, conversation and run log are kept. No session can start it again under that name: only you lift it, by resuming it yourself or forgetting it.">Suspend</button>
   {%- endif %}
   {%- if e.sid %}{{ open_btn(e, 'Open') }}{% endif %}

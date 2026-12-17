@@ -804,9 +804,9 @@ def test_a_record_with_no_repo_on_the_branch_alone_is_the_prs_author_last():
     """TD-3130 protected read, finding 2: a session in a main checkout carries whatever branch the checkout has out,
     so checking out an ended worker's PR branch there does not make a newer interactive session the PR's author."""
 
-    def rec(name, at, repo, interactive, *progress):
+    def rec(name, at, repo, interactive, *progress, branch="docs-notes"):
         return Session(id=name, name=name, kind="interactive", dir="/x", repo=repo, adapter="agentshell", created=at,
-                       unattended=not interactive, state="idle", git={"branch": "docs-notes"},
+                       unattended=not interactive, state="idle", git={"branch": branch},
                        progress=list(progress))  # fmt: skip
 
     worker = rec("worker", "2026-12-10T09:00:00Z", "/x", False)
@@ -817,3 +817,12 @@ def test_a_record_with_no_repo_on_the_branch_alone_is_the_prs_author_last():
     assert director_merge.authors(5, "docs-notes", [person])[0] is person
     named = rec("person", "2026-12-10T10:00:00Z", None, True, ProgressEntry(ref="TD-7", pr=5))
     assert director_merge.authors(5, "docs-notes", [worker, named])[0] is named
+    # a record with no repo that names the PR by its work order is not demoted for holding the branch too (TD-3339 a)
+    taker = rec("taker", "2026-12-10T08:00:00Z", "/x", False, ProgressEntry(ref="pr:5"), branch="main")
+    holder = rec("holder", "2026-12-10T10:00:00Z", None, True, ProgressEntry(ref="pr:5"))
+    assert director_merge.authors(5, "docs-notes", [taker, holder])[0] is holder
+    # only a record of the repo that wrote the PR demotes one with no repo on the branch alone (TD-3339 b)
+    stranger = rec("stranger", "2026-12-10T11:00:00Z", "/x", False, branch="main")
+    alone = rec("alone", "2026-12-10T09:00:00Z", None, True)
+    order = rec("order", "2026-12-10T10:00:00Z", None, False, ProgressEntry(ref="pr:5"), branch="main")
+    assert director_merge.authors(5, "docs-notes", [stranger, order, alone])[0] is alone

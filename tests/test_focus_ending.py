@@ -101,4 +101,4 @@ def test_no_retry_line_for_a_pane_the_page_knows_is_gone_and_no_composer_once_en
     onclose = onclose[: onclose.index("retry = setTimeout(openTerm, delay)")]
     assert onclose.index('if (AO.paneIsGone(lastV)) { endTerm(""); return; }') < onclose.index("retrying in")
     assert "if (text) term.write(" in js, "an end with no words writes no line"
-    assert 'const noComposer = !!v.unattended || v.state === "exited" || v.state === "closed";' in js
+    assert "const noComposer = !!v.unattended || AO.ended(v);" in js

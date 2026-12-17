@@ -18,6 +18,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.tmux import PaneInfo
 
@@ -106,6 +107,10 @@ class Adapter(Protocol):
     #                                                      names no `unattended_args`: a login whose
     #                                                      `unattended_args` lack them leaves its prompts on
     #                                                      (§4.3, §4.9e, TD-2071); unset, it is not read
+    #   instructions_file: str                            the file the tool reads the person's own standing
+    #                                                      instructions from in its home, named in the New session
+    #                                                      form's note on a login with its own setup (design
+    #                                                      §4.9e, TD-3418); unset, the note names no file
     #   cadence_hook_line: str                            the SessionStart command the adapter's launch carries
     #                                                      for agent-cadence (design §5 *The seams*): a repo whose
     #                                                      `.claude/settings.json` lacks it is warned on the Repo
@@ -622,18 +627,6 @@ def handoff_of(adapter: object, transcript: Path | str | None) -> str:
         return handoff_text(method(Path(transcript)))
     except Exception:  # noqa: BLE001 — an adapter's failed read hands over nothing, never fails the move
         return ""
-
-
-def instant(at: str | None) -> datetime | None:
-    """An RFC 3339 instant as an aware datetime (a trailing `Z` read as UTC), None when it does not parse or
-    carries no offset."""
-    if not at:
-        return None
-    try:
-        got = datetime.fromisoformat(at.replace("Z", "+00:00") if at.endswith("Z") else at)
-    except ValueError:
-        return None
-    return got if got.tzinfo is not None else None
 
 
 def oldest_first(conversations: list[Conversation]) -> list[Conversation]:

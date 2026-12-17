@@ -15,10 +15,7 @@ from typing import Any
 
 from sessionorc import ledger, reports, teamstore
 from sessionorc import settle as settle_mod
-from sessionorc.models import (
-    has_control,
-    stop_note,
-)
+from sessionorc.models import has_control, is_ended, stop_note
 from shiftlead import doctor, repoconfig, review, teamrun, teams
 from shiftlead import org as orgmod
 
@@ -118,7 +115,7 @@ def entry_hand(servicing: list[dict[str, str]], records: Mapping[str, dict[str, 
         why = f"{lead}: the techlead seat has no checkout on its host" if lead else "this team has no techlead seat"
         return {"team": first["team"], "to": "", "name": "", "why": why, "line": ""}
     rec = records.get(first["seat"])
-    if not rec or rec.get("state") in ("exited", "closed"):
+    if not rec or is_ended(rec):
         line = "No techlead is running: one starts on the next tick and reads it first."
     else:
         rw = rec.get("read_when")
@@ -791,7 +788,7 @@ def who_for_what(roles: Collection[Mapping[str, Any]], views: Collection[Mapping
             continue
         if len(names) == 1:
             v = by_name.get(names[0])
-            empty = bool(r.get("seat")) and (v is None or v.get("seat") or v.get("state") in ("exited", "closed"))
+            empty = bool(r.get("seat")) and (v is None or v.get("seat") or is_ended(v))
             out.append(f"{line} → {names[0]}{' (on call)' if empty else ''}")
         else:
             label = next(

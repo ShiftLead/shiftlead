@@ -58,6 +58,7 @@ from sessionorc.models import (
     Session,
     apply_node,
     has_control,
+    is_ended,
     now_iso,
 )
 
@@ -352,7 +353,7 @@ class RemoteMixin:
         graph = self._graph() if graph is None else graph
         for c in self._ctl(s):
             other = graph.get(c)
-            if other is not None and other.state not in ("exited", "closed"):
+            if other is not None and not is_ended(other):
                 return {"id": self._address(other), "name": other.name}
         return None
 
@@ -651,7 +652,7 @@ class RemoteMixin:
         wt = Path(directory).resolve()
 
         def inside(r: Any) -> bool:
-            if r.state in ("exited", "closed") or not r.dir:
+            if is_ended(r) or not r.dir:
                 return False
             p = Path(r.dir).resolve()
             return p == wt or wt in p.parents

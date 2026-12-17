@@ -37,15 +37,16 @@ import re
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NamedTuple
 
 from sessionorc import board, gatesweep, held, ledger, ledgerboard, work, workorders
-from sessionorc.agent_common import OPEN_TOOL_CEILING, _parse, shells_live, subagents_live
+from sessionorc.agent_common import OPEN_TOOL_CEILING, shells_live, subagents_live
+from sessionorc.instants import instant
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
-from sessionorc.models import Session, normalize_ref, winding
+from sessionorc.models import Session, is_ended, normalize_ref, winding
 from shiftlead.flow3 import key_of
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
@@ -315,14 +316,6 @@ def held_on(prs: Iterable[dict[str, Any]], records: Iterable[Any]) -> frozenset[
     )
 
 
-def _instant(value: str | None) -> datetime | None:
-    try:
-        at = _parse(str(value)) if value else None
-    except ValueError:
-        return None
-    return at.replace(tzinfo=UTC) if at is not None and at.tzinfo is None else at
-
-
 def _same_ref(about: str | None, tid: str) -> bool:
     """Whether a message's `about` names `tid`, both read as `normalize_ref` writes a claim's reference."""
     try:
@@ -342,7 +335,7 @@ def _own_question(s: Session, tid: str) -> tuple[bool, datetime | None]:
             continue
         if e.open:
             is_open = True
-        elif (at := _instant(e.closed_at or e.expired_at)) is not None and (closed is None or at > closed):
+        elif (at := instant(e.closed_at or e.expired_at)) is not None and (closed is None or at > closed):
             closed = at
     return is_open, closed
 
@@ -357,14 +350,14 @@ def _lapsed(s: Session, tid: str, now: datetime) -> bool:
     is_open, closed = _own_question(s, tid)
     if is_open:
         return False
-    instants = [at for p in claims if (at := _instant(p.at)) is not None] + ([closed] if closed else [])
+    instants = [at for p in claims if (at := instant(p.at)) is not None] + ([closed] if closed else [])
     return not any(now - at < LEASE_TTL for at in instants)
 
 
 def _idle_for(s: Session, tid: str, now: datetime) -> timedelta:
     """How long since the session last took a turn or did work, or its own question about `tid` closed (design §4.9c
     *Lost*: the close counts as a turn for silent, TD-2898); never negative, since a node's clock may run ahead."""
-    seen = [at for v in (s.work_at, s.turn_at, s.created) if (at := _instant(v)) is not None]
+    seen = [at for v in (s.work_at, s.turn_at, s.created) if (at := instant(v)) is not None]
     if (closed := _own_question(s, tid)[1]) is not None:
         seen.append(closed)
     return max(now - max(seen), timedelta(0)) if seen else timedelta(0)
@@ -375,11 +368,11 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
     its own, which the caller reads from the mail."""
     if s is None:
         return Holder(ended=True)
-    ended = s.state in ("exited", "closed")
+    ended = is_ended(s)
     live_hold = bool(s.gated or s.stop_held or winding(s)) or s.state in ("limited", "unreachable")
     open_prompts = s.pendings or ([s.pending] if s.pending else [])
     permission = any(p.kind == "permission" for p in open_prompts)
-    tool_at = _instant(s.tool_open_at)  # a lost tool-end must not hold it from silent for good, as the tick reads it
+    tool_at = instant(s.tool_open_at)  # a lost tool-end must not hold it from silent for good, as the tick reads it
     stopped = ended and work._how_stopped(s) is not None
     busy = (tool_at is not None and now - tool_at <= OPEN_TOOL_CEILING) or subagents_live(s, now) or shells_live(s, now)
     return Holder(
@@ -393,7 +386,7 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
         permission=permission,
         never_took=_never_took(s),
         at_composer=s.state == "idle",
-        age=max(now - created, timedelta(0)) if (created := _instant(s.created)) is not None else timedelta(0),
+        age=max(now - created, timedelta(0)) if (created := instant(s.created)) is not None else timedelta(0),
         killed=ended and not stopped and machine_ended(s.ended),  # §4.9c act 4 *A kill counts no offer* (TD-2819)
     )
 
@@ -404,10 +397,10 @@ def _never_took(s: Session) -> bool:
     brief was never typed. Both stamps are the host agent's own clock. One no hook reaches cannot be read so."""
     if not s.hook_seen_at:
         return False
-    sent = _instant(s.first_prompt_sent_at)
+    sent = instant(s.first_prompt_sent_at)
     if sent is None:
         return True
-    work = _instant(s.work_at)
+    work = instant(s.work_at)
     return work is None or work <= sent
 
 

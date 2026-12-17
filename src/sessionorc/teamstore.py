@@ -19,6 +19,7 @@ from typing import Any
 
 from sessionorc import adapters, logins, reading
 from sessionorc import settings as settings_mod
+from sessionorc.instants import instant
 from sessionorc.store import HostStore
 
 STORE_KEYS = ("label", "repo", "host", "logins", "at_once", "most")
@@ -61,6 +62,19 @@ def _entry(doc: Mapping[str, Any], team: str) -> Mapping[str, Any]:
     teams = doc.get("teams")
     entry = teams.get(team) if isinstance(teams, Mapping) else None
     return entry if isinstance(entry, Mapping) else {}
+
+
+def login_list(doc: Mapping[str, Any], team: str) -> list[str]:
+    """A switched team's logins in order as its setting holds them (§4.9d); none for a team that is not switched."""
+    listed = _entry(doc, team).get("logins") if switched(doc, team) else None
+    return [lk for lk in listed if isinstance(lk, str)] if isinstance(listed, list) else []
+
+
+def own_login(order: Iterable[str], held: Iterable[str], tool: str = "") -> str | None:
+    """The login a session the person starts in a team defaults to (§4.9e *A session the person starts*, TD-3418): the
+    first of the team's list, of `tool` where one is named, that its host holds; None where there is none."""
+    here = set(held)
+    return next((lk for lk in order if lk in here and (not tool or logins.split(lk)[0] == tool)), None)
 
 
 def switched(doc: Mapping[str, Any], team: str) -> bool:
@@ -360,13 +374,8 @@ def stop_time_due(host_teams: Mapping[str, Any] | None, team: str, until: Any, n
     mark = rec.get("started") if isinstance(rec, Mapping) else None
     if not isinstance(mark, Mapping):
         return False
-    try:
-        inst = datetime.fromisoformat(str(until))
-        since = datetime.fromisoformat(str(mark.get("since")))
-    except (TypeError, ValueError):
-        return False
-    inst, since = (t if t.tzinfo else t.replace(tzinfo=UTC) for t in (inst, since))
-    return since < inst <= now
+    inst, since = instant(until), instant(mark.get("since"))
+    return inst is not None and since is not None and since < inst <= now
 
 
 def rekey(doc: dict[str, Any], flow: str, renames: Mapping[str, str]) -> list[str]:
@@ -603,7 +612,7 @@ def drop_cured_holds(doc: Mapping[str, Any], host: str, read: Mapping[str, Any],
     """End each hold on node `host` that its report cures (§4.9d *A team on a node*, TD-2769): `read`, stamped
     `passed_at`, came strictly after the hold's last refusal and a login of the owner's list offers the model in it.
     The owners whose holds went."""
-    at = _instant(passed_at)
+    at = instant(passed_at)
     held = NODE_HOLDS.on(host)
     if at is None or not held:
         return []
@@ -623,14 +632,6 @@ def drop_cured_holds(doc: Mapping[str, Any], host: str, read: Mapping[str, Any],
         if any(offers(rows.get(str(lk)) or {}, model) for lk in order) and NODE_HOLDS.clear(owner, host, model):
             gone.append(owner)
     return gone
-
-
-def _instant(value: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
 @dataclass
@@ -685,7 +686,7 @@ class HostLogins:
     def cures(self, at: Any, order: Iterable[str], model: str) -> bool:
         """Whether this report leaves a mark written `at` unread: it came strictly later, and a login of the list
         offers the mark's model in it."""
-        passed, marked = _instant(self.passed_at), _instant(at)
+        passed, marked = instant(self.passed_at), instant(at)
         if not self.held or passed is None or marked is None or passed <= marked:
             return False
         return any(offers(self.rows.get(lk) or {}, model) for lk in order)

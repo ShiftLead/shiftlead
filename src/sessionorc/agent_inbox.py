@@ -48,14 +48,7 @@ from sessionorc.agent_common import (
 from sessionorc.agent_mail import _builds as agent_mail_builds
 from sessionorc.agent_mail import kept_since, person_fyi_kept, seat_able
 from sessionorc.agent_ops import OpsMixin
-from sessionorc.models import (
-    ATTENTION_KINDS,
-    PERSON,
-    MailEntry,
-    Session,
-    normalize_ref,
-    now_iso,
-)
+from sessionorc.models import ATTENTION_KINDS, PERSON, MailEntry, Session, is_ended, normalize_ref, now_iso
 
 # A board reply's note quotes the item's head, clipped where the SessionStart line clips an item (§4.4).
 BOARD_HEAD_CHARS = 200
@@ -2243,7 +2236,7 @@ class InboxMixin(OpsMixin):
                 elif r.state == "closed" and r.seat is None and r.scale is None:
                     # a held extra is an empty seat as a seat is (§4.9 *Scaling with the work*): its mail waits
                     self._close_entry(e.id, "expired", stamp)
-                elif r.state in ("exited", "closed") and r.id not in e.pending:
+                elif is_ended(r) and r.id not in e.pending:
                     # a closed seat is an empty one (§6 rule 3): its question waits for the fill as
                     # an exited record's does, however long a ceiling, a gate or a down link holds it
                     self._mark(e.id, pending=r.id)
@@ -2272,7 +2265,7 @@ class InboxMixin(OpsMixin):
             self.person_store.save(kept)
         held = frozenset(e.id for e in self.person_inbox)
         for r in self._graph().values():
-            dead_since = r.since if r.state in ("exited", "closed") else None
+            dead_since = r.since if is_ended(r) else None
             mine = director_work.director_seat(r)
             inbox = [e for e in r.inbox if self._keep(e, now, inbox=True, dead_since=dead_since, director=mine)]
             outbox = [e for e in r.outbox if self._keep(e, now, inbox=False, held=held, director=mine)]

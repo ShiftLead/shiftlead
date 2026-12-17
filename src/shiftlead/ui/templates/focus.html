@@ -235,7 +235,7 @@
         (`AO.softKey`); `1–9` turns it to its digit page, `1`–`9` and `‹`, and on a phone `⌄` stands in `1–9`'s place
         while the keyboard is up for the terminal. Drawn by the media query in app.css; seeded hidden where the
         terminal takes no keys — an unattended record (read-only) or an ended one — and shown and hidden by `app.js` -#}
-    <div class="softkeys{% if s.unattended or s.state in ('exited', 'closed') %} hidden{% endif %}" id="softkeys" role="group" aria-label="terminal keys"{{ help_attr('soft-key-row') }}>
+    <div class="softkeys{% if s.unattended or s is ended %} hidden{% endif %}" id="softkeys" role="group" aria-label="terminal keys"{{ help_attr('soft-key-row') }}>
       {%- for key, label, cls in [('Esc', 'esc', ''), ('Tab', 'tab', ''), ('BackTab', '⇧tab', ' wide')] %}
       <button type="button" tabindex="-1" class="skm{{ cls }}" data-key="{{ key }}">{{ label }}</button>
       {%- endfor %}
@@ -253,7 +253,7 @@
         TD-3248); `render()` keeps them so -#}
     {%- set pinned = pinned if pinned is defined else [] %}
     {%- set pin_off = s.unattended or s.state in ('exited', 'closed', 'scheduled', 'limited', 'unreachable') %}
-    <div class="card composer{% if folded %} overlay folded{% endif %}{% if s.unattended or s.state in ('exited', 'closed') %} hidden{% endif %}" id="composer">
+    <div class="card composer{% if folded %} overlay folded{% endif %}{% if s.unattended or s is ended %} hidden{% endif %}" id="composer">
       {#- on a phone the composer is a sheet over the terminal (§4.5a *the input bar · ⌨*, TD-1299): its name and ✕,
           which closes it with its draft kept; not drawn on the desktop page -#}
       <div class="csheethead"><span class="h2 mono" id="csheettitle">{{ s.name }}</span><span class="grow"></span><button type="button" class="btn sm ghost" id="csheetx" aria-label="close the composer: the draft is kept" title="close: the draft is kept">✕</button></div>
@@ -287,7 +287,7 @@
     {#- the bar: the text opens the composer (also `c`, a paste on the bar, a file dropped on it or the
         terminal); its Attach is the composer's road, which then needs the box; its Send sends the draft.
         While folded, the reason nothing can be sent is the bar's text, and an upload in flight shows here -#}
-    <div class="card composerbar row gap{% if s.unattended or s.state in ('exited', 'closed') %} hidden{% endif %}" id="composerbar">
+    <div class="card composerbar row gap{% if s.unattended or s is ended %} hidden{% endif %}" id="composerbar">
       {%- set invite = '✎ ' ~ ('Compose a prompt…' if s.agent else 'Type a command…') ~ ' (c · or paste / drop a file)' %}
       <button type="button" class="cbtext grow" id="cbtext" data-invite="{{ invite }}" title="open the composer (c)">{{ invite }}</button>
       {#- the pinned prompts on the folded bar (§4.5a *Focus composer* **the bar**, TD-3248): at most four, then
@@ -311,7 +311,7 @@
     {#- design §4.5a **the Watching line** (§4.5 *Phone layout*, TD-1299): on a phone, an unattended record's
         read-only line with **Take over**, standing in the key bar's place — the key bar is not drawn on a
         read-only attach. Shown and hidden by the record's mode and its ending, as the key bar is -#}
-    {%- set ended = s.state in ('exited', 'closed') %}
+    {%- set ended = s is ended %}
     {% if s.agent %}<div class="fwatch{% if not s.unattended or ended %} hidden{% endif %}" id="fwatch"{{ help_attr('watching-line') }}>
       <span class="q">Watching. This session runs unattended.</span>
       <button type="button" class="btn" data-act="mode" data-via="focus" data-id="{{ s.id }}" data-unattended="1"{% if s.mode_confirm %} data-confirm="{{ s.mode_confirm }}"{% endif %} id="fwatchgo">Take over</button>

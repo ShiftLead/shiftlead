@@ -20,9 +20,10 @@ from typing import Any
 from sessionorc import agent_common, gitinfo, mail, naming
 from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
-from sessionorc.agent_common import RpcError, _parse, log
+from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_spend import seat_charged
-from sessionorc.models import Session
+from sessionorc.instants import instant
+from sessionorc.models import Session, is_ended
 
 # the holds the pass reads, in the view's order (§4.4 *What the card says*)
 HOLDS = ("stage", "seat", "close", "unread", "work", "git", "worktree")
@@ -48,13 +49,7 @@ class ForgetMixin:
     def _forget_candidate(self, s: Session, graph: Mapping[str, Session]) -> bool:
         """Whether the pass reads `s` at all: `exited` or `closed`, unattended, not the person's own, not suspended and
         not `moving`."""
-        return (
-            s.state in ("exited", "closed")
-            and bool(s.unattended)
-            and not mail.by_person(s, graph)
-            and not s.suspended
-            and not s.moving
-        )
+        return is_ended(s) and bool(s.unattended) and not mail.by_person(s, graph) and not s.suspended and not s.moving
 
     async def _forget_ended(self, now: datetime) -> None:
         """The pass (§4.4 *The keep is the home's, once it is cut over*): at the home alone, on a home cut over to
@@ -81,7 +76,7 @@ class ForgetMixin:
                 continue
             keep_until = end + work_mod.keep_of(s, doc)
             at = keep_until
-            closed = _when(s.closed_at) if s.state == "closed" else None
+            closed = instant(s.closed_at) if s.state == "closed" else None
             if closed is not None and not (_director(s) and not s.superseded_by):
                 at = min(at, closed + agent_common.CLOSED_KEEP)  # the reconcile's day caps all but the director's
             held = self._forget_hold(address, s, end, doc, graph)
@@ -139,7 +134,7 @@ class ForgetMixin:
         `unattended_keep` ago (the one loss, logged with the read's last reason). No await is made here."""
         if (
             self.sessions.get(s.id) is not s  # type: ignore[attr-defined]
-            or s.state not in ("exited", "closed")
+            or not is_ended(s)
             or not s.unattended
             or s.suspended
             or s.moving
@@ -224,19 +219,9 @@ class ForgetMixin:
         if self.mode != "home":  # type: ignore[attr-defined]
             return {}
         got = self._forget_seen.get(address)
-        if got is None or s.state not in ("exited", "closed"):
+        if got is None or not is_ended(s):
             return {}
         out: dict[str, Any] = {"forget_at": got["forget_at"]}
         if got.get("held"):
             out["held"] = got["held"]
         return out
-
-
-def _when(iso: Any) -> datetime | None:
-    try:
-        at = _parse(str(iso)) if iso else None
-    except ValueError:
-        return None
-    if at is None:
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)

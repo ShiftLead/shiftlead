@@ -27,7 +27,9 @@ from sessionorc import naming, witness, workorders
 from sessionorc import rank as rank_mod
 from sessionorc import reading as reading_mod
 from sessionorc import synopsis as synopsis_mod
+from sessionorc.instants import instant
 from sessionorc.mail import LEASE_TTL
+from sessionorc.models import DEAD, is_live
 from sessionorc.models import PERSON as PERSON_ADDRESS
 from sessionorc.reports import branch_ref
 
@@ -587,7 +589,6 @@ def mail_card(
 
 # an answered question's word holds after a `done` outcome no longer than this (§4.4 *The card's status*, TD-1316)
 ANSWERED_DONE_FOR = timedelta(days=1)
-_GONE = ("exited", "closed")
 
 
 def open_refs(qids: Iterable[str], origins: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -612,16 +613,10 @@ def _get(o: Any, name: str) -> Any:
 
 
 def _aware(v: Any) -> datetime | None:
-    """An aware UTC time from an ISO string (a `Z` read on 3.11+) or epoch seconds; None for anything else."""
+    """An aware UTC time from an instant or epoch seconds; None for anything else."""
     if isinstance(v, int | float) and not isinstance(v, bool):
         return datetime.fromtimestamp(v, UTC)
-    if not isinstance(v, str) or not v:
-        return None
-    try:
-        t = datetime.fromisoformat(v)
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
+    return instant(v)
 
 
 # a running press's verb under way by its mark's `act` (§4.5a *Inbox row*: the page's own verbs, without the dots), as
@@ -763,7 +758,7 @@ def _mail_hold(
     if blocked == "open":
         pass  # work stopped on something only the person can move: it holds, whatever its asker's state (TD-1695)
     elif not outcome or blocked == "replied":
-        if states.get(asker, "closed") in _GONE:
+        if states.get(asker, "closed") in DEAD:
             return None  # the asker is gone with the debt unpaid: the question is the person's again
     elif not isinstance(outcome, Mapping) or outcome.get("state") != "done":
         return None
@@ -1424,14 +1419,6 @@ def board_hold(
     return {"kind": "board", "asker": held, "closed_at": ln["decided"], "outcome": None, "line": line}
 
 
-def _when(value: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(value))
-    except (TypeError, ValueError):
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def _same_dir(a: Any, b: Any) -> bool:
     if not a or not b:
         return False
@@ -1480,7 +1467,7 @@ def claims_key(records: Iterable[Any]) -> frozenset[tuple[str, str, Any, Any]]:
     return frozenset(
         (str(r.id), str(p.ref or ""), p.pr, p.review_pr)
         for r in records
-        if getattr(r, "state", "") not in ("exited", "closed") and not getattr(r, "superseded_by", None)
+        if is_live(r)
         for p in getattr(r, "progress", ()) or ()
         if p.status == "claimed"
     )
@@ -1497,7 +1484,7 @@ def held_claims(records: Iterable[Any], repos: Mapping[str, Mapping[str, Any]], 
     rs = _Repos(repos)
     out: dict[str, str] = {}
     for rec in sorted(records, key=lambda r: str(r.id)):
-        if getattr(rec, "state", "") in ("exited", "closed") or getattr(rec, "superseded_by", None):
+        if not is_live(rec):
             continue
         if not getattr(rec, "unattended", False):
             continue
@@ -1571,7 +1558,7 @@ def _closed(fields: Mapping[str, str], close: Mapping[str, Any] | None) -> str:
 
 def _closed_order(closed: str) -> datetime:
     """A close as an instant to order by: a commit's time, else a `Resolved:` date as the end of its day."""
-    when = _when(closed if not DATE.fullmatch(closed) else f"{closed}T23:59:59+00:00")
+    when = instant(closed if not DATE.fullmatch(closed) else f"{closed}T23:59:59+00:00")
     return when or datetime.min.replace(tzinfo=UTC)
 
 
@@ -1713,7 +1700,7 @@ def reading(
     questions = list(questions)
     handed = [h for h in handed if isinstance(h, Mapping)]
     askers = asker_repos(questions, records, rs.roots, host)  # a bare `TD-n` is its asker's repo's (TD-1509, TD-1541)
-    recs = [r for r in records if getattr(r, "state", "") not in ("exited", "closed") and not r.superseded_by]
+    recs = [r for r in records if is_live(r)]
     open_: dict[str, dict[str, Any]] = {}
     for name, r in rs.by_name.items():
         for e in r["ledger"]["entries"]:
@@ -2416,7 +2403,7 @@ def _state_word(
     if own is None and any(_holder_stuck(rec, waiting, now) for rec, _ in claims):
         return "stalled"
     if red and not claims:
-        since = _when(pr.get("red_since"))
+        since = instant(pr.get("red_since"))
         if since and now - since >= QUEUE_STALL_AFTER and not any(workorders.holds_pr(r, dict(pr)) for r in recs):
             return "stalled"
     if red:
@@ -2754,9 +2741,9 @@ def _passed_over(
 
 
 def _first_doing(log: list[Mapping[str, Any]], rid: str, since: str) -> str:
-    start = _when(since)
+    start = instant(since)
     for e in log:
-        if e.get("id") == rid and (start is None or (_when(e.get("at")) or start) >= start):
+        if e.get("id") == rid and (start is None or (instant(e.get("at")) or start) >= start):
             return str(e.get("text") or "")
     return ""
 

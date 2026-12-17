@@ -14,10 +14,12 @@ from typing import Any, Literal
 
 from sessionorc import naming
 from sessionorc import reading as reading_mod
+from sessionorc.instants import instant
 
 # `scheduled` (design §6 *Start time*, TD-152): a record with a name, a directory, a launch record and
 # the directory's slot, but no pane yet — the home's tick creates the session at its `start_at`
 State = Literal["working", "needs-you", "limited", "stalled?", "idle", "exited", "closed", "unreachable", "scheduled"]
+DEAD = ("exited", "closed")  # the states of a session that has ended (design §4.2): written here alone (TD-3425)
 Kind = Literal["interactive", "command"]
 # `tick`: the host agent observed it — a pane dead or gone, a kill, a close, `stalled?` (design §4.2, TD-490);
 # `title`: the tool wrote its state into its terminal title (§4.2 *A title the tool writes its state into*, TD-785)
@@ -268,6 +270,19 @@ STATE_RANK: dict[str, int] = {
     "exited": 7,
     "closed": 8,
 }
+
+
+def is_ended(s: Any) -> bool:
+    """Whether a record, or its view, has ended: exited or closed, read off its state alone (TD-3425). A view whose
+    host is away reads `unreachable` and has not; ask `is_live` where a superseded record must not count either."""
+    return (s.get("state") if isinstance(s, Mapping) else getattr(s, "state", None)) in DEAD
+
+
+def is_live(s: Any) -> bool:
+    """Live as §6 *Balance* counts it: a record, or its view, neither ended nor superseded (TD-3425)."""
+    return not is_ended(s) and not (
+        s.get("superseded_by") if isinstance(s, Mapping) else getattr(s, "superseded_by", None)
+    )
 
 
 def winding(s: Any) -> bool:
@@ -1056,13 +1071,13 @@ def stop_note(session: dict[str, Any]) -> str:
     when = session.get("run_until")
     if not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         # A record is written through `_stop_time`'s validator, so this needs a hand-edited or
         # corrupted one — and then it is one card's note, not the whole grid: `view()` runs this for
         # every session on the page. The `since` field beside it is read the same way (`_age`).
         return ""
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"stops {day}{at:%H:%M}" + (" · wrap-up sent" if session.get("wrapup_sent_at") else "")
 
@@ -1074,10 +1089,10 @@ def start_note(session: Mapping[str, Any]) -> str:
     when = session.get("start_at")
     if session.get("state") != "scheduled" or not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         return ""  # one card's note, never the grid (see `stop_note`)
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"starts {day}{at:%H:%M}"
 
@@ -1973,7 +1988,7 @@ class Session:
         self.pending = pending
         if state != "limited":
             self.limited_reset = None  # the spell is over: the next one reads its own reset (§4.3, TD-1474)
-        if state not in ("exited", "closed"):
+        if state not in DEAD:
             self.ended = None  # a run that came back has not ended
         else:
             self.subagents, self.subagent_at = 0, None  # no subagent outlives its process (§4.2, TD-734)

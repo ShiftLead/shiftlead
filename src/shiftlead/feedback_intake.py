@@ -16,10 +16,10 @@ import json
 import re
 import subprocess
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from sessionorc.instants import instant
 from shiftlead import feedback_report as fr
 
 MAX_READ = 5  # reports one `--read` prints
@@ -208,11 +208,7 @@ def _login(author: Any) -> str | None:
 def _instant(v: Any) -> str | None:
     if not isinstance(v, str) or not _INSTANT_RE.fullmatch(v):
         return None
-    try:
-        datetime.fromisoformat(v.replace("z", "Z").replace("t", "T"))
-    except ValueError:
-        return None
-    return v
+    return v if instant(v.upper()) else None
 
 
 def intake(issues: str, root: str | Path, read: Sequence[int] = (), *, run: GitRun = fr.git) -> dict[str, Any]:

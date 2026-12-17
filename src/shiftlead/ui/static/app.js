@@ -9,6 +9,11 @@
     set(k, v) { try { localStorage.setItem("ao." + k, JSON.stringify(v)); } catch (e) {} },
   };
 
+  // The states of a session that has ended, as `sessionorc.models.DEAD` has them, written here alone (TD-3425): a test
+  // holds the two equal. `v` is a record as drawn; one that is missing has not ended.
+  AO.DEAD = ["exited", "closed"];
+  AO.ended = (v) => !!v && AO.DEAD.includes(v.state);
+
   // ---- theme (token swap; system default, manual toggle remembered) ----
   function applyTheme() {
     // the same read as `base.html`'s `<head>` makes before the first paint (TD-737): a stored value that
@@ -5187,7 +5192,7 @@
   };
   // ...and whether it is drawn: where the terminal takes keys — neither ended nor unattended, the page
   // with a terminal (`paneGone` false). Its own state: never read from `readOnly`, which an attach resets
-  AO.softShown = (v, paneGone) => !!v && !v.unattended && !["exited", "closed"].includes(v.state) && !paneGone;
+  AO.softShown = (v, paneGone) => !!v && !v.unattended && !AO.ended(v) && !paneGone;
   AO.termClose = function (code, opened, delay, reason) {
     if (code === 4404) return { retry: false, final: true, delay, why: "no terminal for this session" };
     if (code === 1006 && !opened) {
@@ -5357,7 +5362,7 @@
   // record as drawn; `at` when it was read. Null where the card is not drawn: a live record, or one with no agent.
   AO.END_TOP = 5;
   AO.endCard = function (reading, v, at, now) {
-    if (!v || !["exited", "closed"].includes(v.state) || v.agent === false) return null;
+    if (!v || !AO.ended(v) || v.agent === false) return null;
     now = typeof now === "number" ? now : Date.now();
     const asof = Number.isFinite(at) ? usageClock(at, now) : null;
     const days = reading && Array.isArray(reading.days) ? reading.days : [];
@@ -9428,7 +9433,18 @@
     // the **Login** pick on the picked host (§4.5a New session **the form**, TD-2068): that host's logins, a
     // node's from its last report (TD-2769), or a typed `<tool>:<name>` where there is none to pick; **Model** suggests the
     // families the picked login offers, and a shell or a member line takes neither
-    let loginLocked = false;
+    // it opens on the picked team's first login that host holds, else on the one `data-open` names (**Start session**'s
+    // landing: the last used of the tool its press starts), else on the first choice, the one last used; a login picked
+    // by hand, or a record's, stays until the host moves to one without it (§4.9e, TD-3418)
+    let loginLocked = false, loginKept = onLogin && !!profSel.dataset.kept;
+    const ownNote = $("#loginown");
+    function teamLogin(here) {
+      const t = teamSel && teamSel.selectedOptions[0];
+      let order = [];
+      if (t && t.value) { try { order = JSON.parse(t.dataset.logins || "[]"); } catch (e) { order = []; } }
+      for (const key of order) { const hit = here.find((x) => x.value === key); if (hit) return hit; }
+      return null;
+    }
     function applyLogin() {
       if (!onLogin) return;
       // two hosts may each hold a login of one key, so an option is picked by itself, never by its value
@@ -9439,14 +9455,23 @@
       for (const x of listed) { x.hidden = !here.includes(x); x.disabled = x.hidden; }
       if (typed) typed.hidden = here.length > 0;
       const cur = profSel.selectedOptions[0];
-      if (!cur || cur.hidden) { const to = here[0] || typed; if (to) to.selected = true; }
+      if (loginKept && (!cur || cur.hidden)) {  // the host moved: the same login there, where it holds one
+        const same = cur && here.find((x) => x.value === cur.value);
+        if (same) same.selected = true; else loginKept = false;
+      }
+      if (!loginKept) {
+        const open = profSel.dataset.open && here.find((x) => x.value === profSel.dataset.open);
+        const to = teamLogin(here) || open || here[0] || typed; if (to) to.selected = true;
+      }
       const o = profSel.selectedOptions[0], isTyped = !!(o && o.dataset.typed);
       profSel.disabled = loginLocked;
+      // nothing under a member line, whose login is its team's list's at launch and not the one drawn
+      if (ownNote) { ownNote.textContent = (!loginLocked && o && o.dataset.own) || ""; ownNote.hidden = !ownNote.textContent; }
       if (typedIn) { typedIn.parentElement.hidden = !isTyped; typedIn.disabled = !isTyped || loginLocked; typedIn.required = !typedIn.disabled; }
       if (modelIn) modelIn.disabled = isShell() || loginLocked;
       if (modelList) modelList.innerHTML = ((o && o.dataset.models) || "").split(",").filter(Boolean).map((m) => `<option value="${esc(m)}">`).join("");
     }
-    if (profSel) profSel.addEventListener("change", () => { applyShell(); check(); });
+    if (profSel) profSel.addEventListener("change", () => { loginKept = true; applyShell(); check(); });
     let seq = 0;
     async function check() {
       const v = dir.value.trim(); const my = ++seq;
@@ -9785,6 +9810,7 @@
         // a role a member line names starts a member (TD-1167); any other a person's own session in the team (§4.9)
         underMe = !memberLines().length; applyMode();
       } else { underMe = false; options(allDirs); narrowRepos(); applyMode(); }  // *none*: a role is presumed unattended again
+      applyLogin();  // the team's login, on the host the pick set
       teamRoles();
       teamLine();
     }
@@ -11115,7 +11141,7 @@
     };
     const drawEnd = (v) => {
       if (!endEl) return;
-      const ended = !!v && ["exited", "closed"].includes(v.state) && v.agent !== false;
+      const ended = !!v && AO.ended(v) && v.agent !== false;
       endShown = ended;
       endEl.classList.toggle("hidden", !ended || endAt === null);  // drawn once its one read has answered
       // in the pane's place when the pane is gone: nothing of the terminal is drawn under it
@@ -11661,7 +11687,7 @@
       const g = AO.boxGrid(), v = lastV || s, pane = [term.cols, term.rows];
       fitEl.textContent = fitWait ? "Cancel fit" : fitLabel;
       fitEl.title = AO.fitTitle(pane, g);
-      fitEl.classList.toggle("hidden", !fitWait && (paneGone || ["exited", "closed"].includes(v.state)
+      fitEl.classList.toggle("hidden", !fitWait && (paneGone || AO.ended(v)
         || (!phone.narrow() && (!g || AO.sameGrid(g, pane)))));
     }
     function fitEnd(note) {
@@ -12080,7 +12106,7 @@
         // design §4.4a: the hook still blocks on its node, and an answer from here cannot reach it
         head += ` <span class="meta">${esc(p.kind)}: ${esc(p.text)} — host unreachable: answer it at ${esc(v.host)}, in the tool's own dialog</span>`;
         compose.disabled = true; $("#composehint").textContent = "the host agent cannot be reached: nothing can be sent until it is back";
-      } else if (v.state === "exited" || v.state === "closed" || v.state === "unreachable") {
+      } else if (AO.ended(v) || v.state === "unreachable") {
         // There is no turn to start or steer: the pane is dead or out of reach. The composer used
         // to sit enabled here and say nothing, which was merely useless; saying "starts a new
         // turn" at a dead session would be a lie, so the state that made the hint necessary is
@@ -12092,7 +12118,7 @@
         // there is none (a `shell`, a command run).
         $("#composehint").textContent = v.state === "unreachable"
           ? "the host agent cannot be reached: nothing can be sent until it is back"
-          : (v.state === "exited" || v.state === "closed") && v.adapter_id
+          : AO.ended(v) && v.adapter_id
             ? "this session's process has ended: resume it under its own name, or start a new one, below"
             : "this session's process has ended: start a new session here, below";
       } else {
@@ -12169,7 +12195,7 @@
       const mm = $("#fmodemenu"); if (mm) mm.hidden = v.mode_place !== "menu";
       const fm = $("#fmode"); if (fm) fm.textContent = v.mode_line || (v.unattended ? "unattended" : "interactive");
       // no composer on an unattended session, nor on an ended one, which has nothing to send to (TD-964, TD-1405)
-      const noComposer = !!v.unattended || v.state === "exited" || v.state === "closed";
+      const noComposer = !!v.unattended || AO.ended(v);
       const cp = $("#composer"); if (cp) cp.classList.toggle("hidden", noComposer);
       // the bar goes with the composer on an unattended session, and says why nothing can be sent (TD-500)
       const cb = $("#composerbar");
@@ -12246,7 +12272,7 @@
       // cause only where the record does not name the ending (`ending_unnamed`) and the pane is gone; what was grey
       // text is in its **i** panel's paragraphs (`#help-exited`), and the transcript is the acts line's **Transcript**.
       const ex = $("#fexited");
-      if (v.state === "exited" || v.state === "closed") {
+      if (AO.ended(v)) {
         const q = `dir=${encodeURIComponent(v.dir || "")}&adapter=${encodeURIComponent(v.adapter || "claude-code")}`;
         const gone = AO.paneIsGone(v);
         const words = v.ending_text || v.state;
@@ -12285,7 +12311,7 @@
       if (softEl) softEl.classList.toggle("hidden", !AO.softShown(v, paneGone));
       // the phone's bars (TD-1299): the Watching line on an unattended record, the input bar on any live one, ⌨ where
       // the terminal takes keys; on an ended record neither bar
-      const ended = v.state === "exited" || v.state === "closed";
+      const ended = AO.ended(v);
       const fw = $("#fwatch"); if (fw) fw.classList.toggle("hidden", !v.unattended || ended);
       const fb = $("#fibar"); if (fb) fb.classList.toggle("hidden", ended);
       const fk = $("#fkbd"); if (fk) fk.classList.toggle("hidden", !!v.unattended);

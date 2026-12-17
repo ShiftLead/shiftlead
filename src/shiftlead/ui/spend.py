@@ -10,11 +10,12 @@ the reading does not hold beyond the names the page links to (a record's Focus, 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-from sessionorc.models import tokens_short
+from sessionorc.instants import instant
+from sessionorc.models import is_ended, tokens_short
 
 WINDOWS = ("day", "week", "month")
 WINDOW_LABEL = {"day": "Day", "week": "Week", "month": "Month"}
@@ -213,7 +214,7 @@ def _seat_link(seat: Mapping[str, Any], records: Mapping[str, Mapping[str, Any]]
         return ""
     newest = max(known, key=lambda r: str(r.get("created") or ""))
     rid = str(newest.get("id"))
-    return f"/transcript/{rid}" if newest.get("state") in ("exited", "closed") else f"/focus/{rid}"
+    return f"/transcript/{rid}" if is_ended(newest) else f"/focus/{rid}"
 
 
 def _seat_name(seat: Mapping[str, Any]) -> str:
@@ -255,10 +256,8 @@ def titles_of(reading: Any) -> dict[str, str]:
 
 def _held(e: Mapping[str, Any]) -> str:
     """How long an entry was held, first claim to done: *5h40m*, *50m*, *2d3h*."""
-    try:
-        a = datetime.fromisoformat(str(e.get("first_claimed")).replace("Z", "+00:00"))
-        b = datetime.fromisoformat(str(e.get("done_at")).replace("Z", "+00:00"))
-    except (TypeError, ValueError):  # a missing stamp, or a naive one beside an aware one
+    a, b = instant(e.get("first_claimed")), instant(e.get("done_at"))
+    if a is None or b is None:
         return ""
     m = max(0, int((b - a).total_seconds() // 60))
     if m >= 1440:

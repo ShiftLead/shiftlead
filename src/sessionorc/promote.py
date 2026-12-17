@@ -35,6 +35,7 @@ from typing import Any
 import yaml
 
 from sessionorc import balance, build, cadence, gitinfo, ledgerboard, ownscope, paths, reports, yamltext
+from sessionorc.instants import instant
 
 log = logging.getLogger(__name__)
 
@@ -1142,13 +1143,8 @@ def witness_main(
 
 def _age(at: Any, now: datetime) -> float | None:
     """Seconds since an ISO time, or None when it is not one."""
-    try:
-        t = datetime.fromisoformat(str(at))
-    except ValueError:
-        return None
-    if t.tzinfo is None:
-        t = t.replace(tzinfo=UTC)
-    return (now - t).total_seconds()
+    t = instant(at)
+    return (now - t).total_seconds() if t else None
 
 
 def settled(moved: Any, now: datetime) -> bool:
@@ -1363,10 +1359,7 @@ def _conclude(
                 return _smoke_failed(repo, r, intent, f"smoke failed on {sha7}: {e}", None, run)
             return None, None
         return None, _passed(repo, r, intent, now=now)
-    try:
-        at = datetime.fromisoformat(str(intent.get("at")))
-    except ValueError:
-        at = now
+    at = instant(intent.get("at")) or now
     past = (now - at).total_seconds() > PROMOTE_BOUND
     if ended and intent.get("read_at") and r.get("live_why"):  # read once: an unread pass waits for a reading
         if not past:
@@ -1442,7 +1435,7 @@ def _judge_smoke(
     _exits.pop(pid, None)
     code = res.get("exit")
     if code == 0:
-        took = _age(intent.get("smoke_at"), _when(res.get("at")) or now)
+        took = _age(intent.get("smoke_at"), instant(res.get("at")) or now)
         last = _said(intent, res, TOLD_CAP + len(SMOKE_TOLD))  # what it told: a page over budget, a reach refused
         told = last[len(SMOKE_TOLD) :] if last.startswith(SMOKE_TOLD) else ""
         return None, _passed(repo, r, intent, took if took is not None else 0.0, told, now)
@@ -1475,14 +1468,6 @@ def _smoke_failed(
         # the promote's own failure, blocking the commit the smoke failed on (its `sha`, the rollback's `from`)
         return fail(repo, intent, f"{why}; its rollback could not start: {e}", code, r.get("main")), None
     return None, None
-
-
-def _when(at: Any) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(at))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def _log_line(intent: dict[str, Any], line: str) -> None:

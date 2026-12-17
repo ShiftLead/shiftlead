@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from sessionorc.instants import instant
 from shiftlead.flow3 import EVERY
 from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder
 
@@ -58,7 +59,7 @@ def fix_branch(team: str, name: str, started_at: Any) -> str | None:
     """The run's fix branch, `audit-fix/<team>/<audit>/<start>`, its start the run record's `started_at` written
     `YYYYMMDDTHHMMSSZ` (§4.9c *An audit may fix the docs itself*, TD-3039): every run writes a start of its own, so no
     two runs share one. None where the start cannot be read."""
-    at = _at(started_at)
+    at = instant(started_at)
     return None if at is None else f"{FIX_PREFIX}{team}/{name}/{at.strftime('%Y%m%dT%H%M%SZ')}"
 
 
@@ -108,13 +109,6 @@ class AuditAct:
     counted: bool = True  # offer-again: whether this loss spends an offer
 
 
-def _at(value: Any) -> datetime | None:
-    try:
-        return datetime.strptime(str(value), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except ValueError:
-        return None
-
-
 def _stamp(now: datetime) -> str:
     return now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -124,7 +118,7 @@ def due(run: Mapping[str, Any], every: Clock, s: AuditReading, now: datetime) ->
     start cannot be read (a pass with no reading of the audit)."""
     if every.unit == "merged-pull-requests":
         return None if s.merged_since is None else s.merged_since >= every.n
-    start = _at(run.get("started_at"))
+    start = instant(run.get("started_at"))
     if start is None:
         return None
     span = timedelta(hours=every.n) if every.unit == "hours" else timedelta(days=every.n)
@@ -159,7 +153,7 @@ def next_round(run: Mapping[str, Any] | None, every: Clock | None, merged_since:
             return ""
         left = every.n - merged_since
         return f"{left} to go" if left > 0 else "due now"
-    start = _at(run.get("started_at"))
+    start = instant(run.get("started_at"))
     if start is None:
         return ""
     left = start + (timedelta(hours=every.n) if every.unit == "hours" else timedelta(days=every.n)) - now
@@ -213,9 +207,9 @@ def measure_act(run: Mapping[str, Any], s: AuditReading, now: datetime) -> Audit
     if s.agent_start and run.get("measure_by") != s.agent_start:
         return AuditAct("measure-again", "restart")
     if run.get("measure") == "queued":
-        start = _at(run.get("started_at"))
+        start = instant(run.get("started_at"))
         return AuditAct("measure-again", "queued") if start is None or now - start >= QUEUED_FOR else None
-    took = _at(run.get("slot_at"))
+    took = instant(run.get("slot_at"))
     if took is not None and now - took >= timedelta(seconds=s.measure_bound) + STALE_PAST:
         return AuditAct("measure-stale")
     return None
@@ -470,5 +464,5 @@ def filing_ended(run: Mapping[str, Any], outcome: str, reason: str, now: datetim
 
 def filing_unread_long(run: Mapping[str, Any], now: datetime) -> bool:
     """Whether the gate on the run's filing has read nothing past `FILING_UNREAD_FOR` since the end marked it."""
-    since = _at((run.get(FILING_MERGE) or {}).get("since"))
+    since = instant((run.get(FILING_MERGE) or {}).get("since"))
     return since is None or now - since >= FILING_UNREAD_FOR

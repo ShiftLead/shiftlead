@@ -43,6 +43,7 @@ from sessionorc.agent_common import (
     _reply_line,
     log,
 )
+from sessionorc.instants import instant
 from sessionorc.models import (
     Session,
     context_over_text,
@@ -52,11 +53,7 @@ from sessionorc.models import (
 
 def _instant_key(at: str) -> datetime:
     """An instant off a record, for ordering; an unreadable one sorts first, so it never moves a clock on."""
-    try:
-        got = agent_common._parse(str(at))
-    except (TypeError, ValueError):
-        return datetime.min.replace(tzinfo=UTC)
-    return got if got.tzinfo else got.replace(tzinfo=UTC)
+    return instant(at) or datetime.min.replace(tzinfo=UTC)
 
 
 def _peer_gone(writer: Any) -> bool:

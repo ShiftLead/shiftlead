@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from sessionorc.instants import instant
 from sessionorc.models import tokens_short, turn_stamp
 
 # the tick's closes (§6): rule 9's, rule 2's, rule 7's two (its brief, its team's flow, §4.9c), rule 3's and a
@@ -111,23 +112,12 @@ def worktree_words(s: Mapping[str, Any], card: bool = False) -> str:
 EXIT_REASON = {"prompt_input_exit": "the composer closed"}
 
 
-def _instant(iso: Any) -> datetime | None:
-    """An instant off a record, a naive one read as UTC; None for anything unreadable."""
-    if not isinstance(iso, str) or not iso:
-        return None
-    try:
-        at = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def shells_of(s: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The record's background shells (§4.2 *A background shell task*, TD-761), oldest `since` first and
     one with no readable `since` last, so the oldest named is one whose age can be said; a malformed
     entry is left out rather than costing the card."""
     got = [sh for sh in (s.get("shells") or []) if isinstance(sh, dict)] if isinstance(s.get("shells"), list) else []
-    return sorted(got, key=lambda sh: (_instant(sh.get("since")) is None, str(sh.get("since") or "")))
+    return sorted(got, key=lambda sh: (instant(sh.get("since")) is None, str(sh.get("since") or "")))
 
 
 def own_work(s: Mapping[str, Any]) -> tuple[list[str], list[str]] | None:
@@ -177,7 +167,7 @@ def pill_of(s: Mapping[str, Any], waiting: bool) -> str | None:
 def clock(iso: Any, now: datetime | None = None) -> str:
     """An instant as the host's local clock, *12:31*, with the day once it is not today (*Thu 12:31*) —
     the card's form. "" for anything unreadable."""
-    at = _instant(iso)
+    at = instant(iso)
     if at is None:
         return ""
     with contextlib.suppress(OverflowError, ValueError, OSError):  # a year off a hand-repaired file: UTC
@@ -226,7 +216,7 @@ def exit_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now
     else:
         words = "exited"
     mark = s.get("wind_down") if isinstance(s.get("wind_down"), dict) else {}
-    wrap, at = _instant(s.get("wrapup_at") or mark.get("at")), _instant(e.get("at"))  # a Wind down's mark too
+    wrap, at = instant(s.get("wrapup_at") or mark.get("at")), instant(e.get("at"))  # a Wind down's mark too
     if wrap is not None and at is not None and wrap < at:
         words += " · after wrap-up"
     return words
@@ -324,13 +314,9 @@ def waiting_words(questions: Any) -> str:
     if not qs:
         return ""
     until = ""
-    if bound := qs[0].get("bound"):
-        try:
-            at = datetime.fromisoformat(str(bound).replace("Z", "+00:00")).astimezone()
-        except ValueError:
-            at = None
-        if at is not None:
-            day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
-            until = f" until {day}{at:%H:%M}"
+    if bound := instant(qs[0].get("bound")):
+        at = bound.astimezone()
+        day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
+        until = f" until {day}{at:%H:%M}"
     more = f" and {len(qs) - 1} more" if len(qs) > 1 else ""
     return f"waiting on you: {qs[0]['ref']}{until}{more}"
