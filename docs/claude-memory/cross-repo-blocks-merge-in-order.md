@@ -1,6 +1,6 @@
 ---
 name: cross-repo-blocks-merge-in-order
-description: an entry blocked by a new entry in another repo is filed and merged after that repo's PR, or the ledger check fails
+description: an entry blocked by a new entry in another repo is filed and merged after that repo's PR, or `ledger.py --check` reports errors (the merge gate only notes it)
 metadata:
   type: feedback
 ---
