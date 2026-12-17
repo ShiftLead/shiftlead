@@ -189,6 +189,26 @@ def test_an_archived_blocker_in_another_repo_releases_as_a_local_one_does(tmp_pa
     assert ledger.Registry([str(other)])("other#TD-5")["successor"] == "TD-001"
 
 
+def test_the_first_of_two_archived_entries_with_one_id_decides_another_repos_block(tmp_path):
+    """TD-3305: ledgerboard reads the first archived entry of an id, and so does the registry: an entry archived
+    Dropped and again Resolved keeps the block and one archived the other way round releases it, as in a local
+    archive."""
+    archive = (
+        "# A\n\n"
+        "## TD-001: dropped first\n\n**Status:** Dropped\n\n"
+        "## TD-002: done first\n\n**Status:** Resolved\n\n"
+        "## TD-001: then done\n\n**Status:** Resolved\n\n"
+        "## TD-002: then dropped\n\n**Status:** Dropped\n"
+    )
+    other = _repo(tmp_path / "other", "# L\n", archive)
+    reg = ledger.Registry([str(other)])
+    assert [reg(f"other#TD-00{n}")["status"] for n in (1, 2)] == ["Dropped", "Resolved"]
+    text = "# L\n\n## TD-011: on 1\n\n**Blocked by:** {0}TD-001\n\n## TD-012: on 2\n\n**Blocked by:** {0}TD-002\n"
+    for repo, arch in (("other#", None), ("", archive)):
+        home = _home(text.format(repo), arch, [str(other)])
+        assert (home["TD-011"]["pickable"], home["TD-012"]["pickable"]) == ("no", "yes"), repo or "local"
+
+
 @pytest.mark.parametrize("zone", ["Etc/GMT+12", "Etc/GMT-14"])
 def test_an_until_is_read_as_the_utc_day_whatever_the_local_zone(tmp_path, monkeypatch, zone):
     """TD-1697: an `until` of today or tomorrow, UTC, read by both readers under a zone a day behind or
