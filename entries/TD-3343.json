@@ -2,17 +2,17 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3343",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T08:18:00Z",
+ "entered_at": "2026-12-17T08:21:17Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3a465872b2ceaf787246560a6e6744535c81a671",
+   "head": "cda488ea4aa97c07b95dbd75873b5de93f81d065",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -200,6 +200,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T08:18:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at cda488ea4aa97c07b95dbd75873b5de93f81d065. The two motivating pairs are caught (board 7ef8a5c3 covers TD-3313 and names m-54d16ffc3fbf; 6ed3ed63 is a case (d) line for TD-3217). The first read's five points are dealt with. 2 findings, 1 blocking. 1. BLOCKING. A mention of an ask's id is read as \"this line asks that ask's question\", and then the line's answer is delivered as the person's answer to the ask. \u00a74.5 screen 12 *One question, one item* folds on two facts only: the ask's `about` is an entry the line covers, and the line's file holds the m-id \"anywhere in its text\". \u00a74.10 *settled by its line* then closes the ask on ANY answer of the person's except Not clear and Have a session do it, and wakes the asker with \"answered by the person on board:<key>: <words>\". Board lines cite message ids for other questions. docs/user_attention/2026-11-25-266ba8dc.md is an end-of-rounds Go line for TD-2231 whose Caveats read \"Separately, steer m-58e160f5aba7 asks whether your phone is still told of such a question\". That citation is safe only because it happens to be a steer. Had it been an ask \"tell the phone, yes or no?\" about TD-2231, the card would hide its yes/no buttons (the fold draws answers as text), and the person's Go on the build question would close it and tell its asker the person answered \"Go\". The same holds for a sweep-filed Go | Not yet line whose copied Context cites an open \"A or B?\" ask: neither press chooses A or B. That breaks what the synopsis rules out (\"an ask closed without your answer\", \"join two different questions and hide one\") and the review record's Reach reason. What must change: pair on something that says the line asks this ask's question. For example a fixed lead or field the filer writes (*Asked in the look m-\u2026* / *Asked in m-\u2026*, as 7ef8a5c3 has it), and/or fold only where the ask's offered answers are the line's. An incidental citation then leaves the ask standing and open. Carry it into \u00a74.5, \u00a74.10, the \u00a74.5a row, the synopsis, and TD-3370/TD-3371, with a Done-when test: a line that cites a second open ask about its entry neither folds nor closes it. 2. Not blocking. \u00a74.5 *Counts follow the items* says \"Folding never takes an open ask out of a number\", but the bullet above it has an ask under a settling answer \"counted nowhere\" while it is still open, until the tick. And the fold is defined under an *open* line, while a lifting answer closes its line on the press (7ef8a5c3: Decided and `Closed: lifted` the same day), so in that window the answered ask is drawn again as its own counted item with its own Works button. Say which holds between the press and the tick (the fold covering a line closed with a settling answer would fix both) and give TD-3370 the case.",
+   "by": "ao-shiftlead-first-read-td-3343",
+   "to": "design",
+   "head": "cda488ea4aa97c07b95dbd75873b5de93f81d065",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T08:19:03Z",
+    "ended": "2026-12-17T08:21:17Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1055273,
+      "cache_write": 137737,
+      "input": 20,
+      "output": 12078,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8828
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 11149,
+      "cache_read": 1141395,
+      "cache_write": 123138,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8324
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T08:21:17Z"
   }
  ],
  "intent": null,
