@@ -2,18 +2,18 @@
  "id": "TD-3383",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3383",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3383",
  "pr": 6383,
- "entered_at": "2026-12-17T23:56:11Z",
+ "entered_at": "2026-12-17T23:57:36Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:changes-wanted": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "741950dde6105623531be08be4441173d5ec8c4f",
+   "head": "05d36a3e7088e1d9ff6f0c9a6ac2e253d8492e68",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -354,6 +354,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T23:56:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6383 at 05d36a3: design, history, synopsis, 4.5a row and four builds match the entry's Done when. One non-blocking nit: the ten-minute grace for waiting for disk space after a spell is shorter than nudges spaced a minute apart need on a host with over ten stopped holders.",
+   "by": "ao-shiftlead-first-read-td-3383",
+   "to": "second-read",
+   "head": "05d36a3e7088e1d9ff6f0c9a6ac2e253d8492e68",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3383",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T23:56:35Z",
+    "ended": "2026-12-17T23:57:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 363268,
+      "cache_write": 72692,
+      "input": 12,
+      "output": 3349,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3969
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 48,
+      "output": 25589,
+      "cache_read": 2423809,
+      "cache_write": 232084,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6691
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T23:57:36Z"
   }
  ],
  "intent": null,
