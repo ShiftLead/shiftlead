@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3385",
+ "holder": null,
  "branch": "build-td-3385",
  "pr": 6335,
  "entered_at": "2026-12-17T13:42:18Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "19b1d99915bb0b4ac10cc9c49b0140b24e56055a",
+   "head": "950ef31dc8989dc0366fc539ac8aca728edbb13f",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -249,6 +249,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T13:42:18Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 950ef31dc: an OSError now reads 'could not start' with the system's words, a timeout still reads 'did not finish within'; every caller of _run handles both, what the pass does is unchanged, and no design text names the wording. tests/test_cutshort.py passes (20), ruff is clean, and the branch merges cleanly with main.",
+   "by": "ao-shiftlead-protected-read-td-3385",
+   "to": "merge",
+   "head": "950ef31dc8989dc0366fc539ac8aca728edbb13f",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3385",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:43:01Z",
+    "ended": "2026-12-17T13:43:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 152498,
+      "cache_write": 52612,
+      "input": 6,
+      "output": 1809,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1809
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 12,
+      "output": 3194,
+      "cache_read": 390584,
+      "cache_write": 66079,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.579
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:43:53Z"
   }
  ],
  "intent": null,
@@ -296,5 +349,9 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "950ef31dc8989dc0366fc539ac8aca728edbb13f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
