@@ -2,17 +2,18 @@
  "id": "TD-3344",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3344",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3344",
  "pr": 6244,
- "entered_at": "2026-12-17T09:28:42Z",
+ "entered_at": "2026-12-17T09:31:08Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T09:28:42Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6244 at 6d755e0, design and both build entries against the code. Ready. Paul's two changes are in: <home>/bin holds only the three scripts' links, with a container-node test in TD-3345, and the tmux unit's PATH keeps <home>/bin first. Three findings, none blocking; TD-3345 and TD-3346 can settle them. 1. \u00a76's restore line contradicts itself when the promote tree is gone. The build record's source is the promote tree itself (pdm_build.py writes the build root; the live _build.json says ~/.shiftlead/promotes/shiftlead/tree). \u00a76 finds the repo as the one that 'holds as a worktree' that source, so once the tree is removed and pruned no repo matches and the person gets 'the pair by hand', not the 'with no tree' line that remakes it. TD-3346 should also match the source against each registered repo's promote tree path, and test the no-tree case, which its Done when leaves out. 2. The first read's finding stands: on a node, 'ao doctor' run in a pane finds ao through <home>/bin, so \u00a74.7's nodes row reads ok where the image has its own /usr/local/bin/ao, against \u00a74.4a's 'ao doctor on the node says so'. Word the row for that, or have the check skip <home>/bin. 3. TD-3345's Fix 4 gives the start hooks' run the same PATH as the pane, but its Done when tests only an agent session, a shell and a tools shell. Add a test that the hooks' run gets the launch's PATH.",
+   "by": "ao-shiftlead-second-read-td-3344",
+   "to": "fact-check",
+   "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3344",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T09:29:29Z",
+    "ended": "2026-12-17T09:31:08Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 230346,
+      "cache_write": 80489,
+      "input": 8,
+      "output": 2127,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7738
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T09:31:08Z"
   }
  ],
  "intent": null,
