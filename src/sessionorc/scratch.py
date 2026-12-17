@@ -18,6 +18,7 @@ import stat
 import subprocess
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -813,7 +814,7 @@ BUILD_QUIET_S = 86_400  # rule 3: nothing under a build leftover written for a d
 BUILD_LEFTOVERS = ("pdm-build-", "pdm-wheel-cache-")
 _PYTEST_RUN = re.compile(r"pytest-\d+")
 TEST_KEEP_S = 7200  # a live seat's ended test run stays readable this long (§4.6 *A live seat's rebuildable copies*)
-RELEASE_WALK_S = 60.0  # the hourly release's bound on one candidate's walk
+RELEASE_WALK_S = 60.0  # the bound on one candidate's walk: the hourly release's, and rule 1's on a test run (TD-3379)
 WALK_CUT = "walk cut short"
 TEST_RUNS_DIR = ".shiftlead-test-runs"  # in a seat: one file per hand-run suite with its own `--basetemp`
 RUN_LIST_MAX = 4096  # bytes read of a list file or a mark; a longer one is not ours
@@ -876,12 +877,25 @@ def _quiet_reading(
     walk_s: float | None = None,
     dirs_changed: bool = False,
 ) -> str:
-    """`quiet` where nothing under `path` was written for `quiet_s`, each time read by `_written_at`; `cut` where the
-    walk passed its bound (`walk_s`, else `diskbook.WALK_S`); `written` otherwise, an entry that cannot be read
-    included. `changed` also reads each entry's change time, which a copy or a move into the tree cannot set back
-    (§4.6 *tool temp*); `dirs_changed` reads only each directory's (part 4 of *A live seat's rebuildable copies*),
-    since a file's change time moves with its link count, which each `git clone` that hardlinks the same objects
-    bumps in every earlier clone (TD-2626)."""
+    """`_quiet_walk`'s reading alone."""
+    return _quiet_walk(path, now, quiet_s, changed, walk_s, dirs_changed)[0]
+
+
+def _quiet_walk(
+    path: Path,
+    now: float,
+    quiet_s: float,
+    changed: bool = False,
+    walk_s: float | None = None,
+    dirs_changed: bool = False,
+) -> tuple[str, str]:
+    """A reading of `path`, and for `written` the entry that decided it, in words (`_decided`): `quiet` where nothing
+    under `path` was written for `quiet_s`, each time read by `_written_at`; `cut` where the walk passed its bound
+    (`walk_s`, else `diskbook.WALK_S`); `written` otherwise, an entry that cannot be read included. `changed` also
+    reads each entry's change time, which a copy or a move into the tree cannot set back (§4.6 *tool temp*);
+    `dirs_changed` reads only each directory's (part 4 of *A live seat's rebuildable copies*), since a file's change
+    time moves with its link count, which each `git clone` that hardlinks the same objects bumps in every earlier
+    clone (TD-2626)."""
     cut = now - quiet_s
     limit = diskbook.deadline() if walk_s is None else time.monotonic() + walk_s
 
@@ -891,24 +905,50 @@ def _quiet_reading(
             return max(written, st.st_ctime)
         return written
 
+    here = path  # the entry being read, named where it decides the reading
     try:
-        if at(path.lstat()) > cut:
-            return "written"
+        if (t := at(path.lstat())) > cut:
+            return "written", _decided(path, here, t)
         todo = [path]
         while todo:
             if time.monotonic() > limit:
-                return "cut"
-            for e in list(os.scandir(todo.pop())):
+                return "cut", ""
+            here = todo.pop()
+            for e in list(os.scandir(here)):
                 try:
-                    if at(e.stat(follow_symlinks=False)) > cut:
-                        return "written"
+                    if (t := at(e.stat(follow_symlinks=False))) > cut:
+                        return "written", _decided(path, Path(e.path), t)
                     if e.is_dir(follow_symlinks=False):
                         todo.append(Path(e.path))
                 except FileNotFoundError:
                     continue
     except OSError:
-        return "written"
-    return "quiet"
+        return "written", _decided(path, here, None)
+    return "quiet", ""
+
+
+def _decided(root: Path, path: Path, at: float | None) -> str:
+    """`written: '<path under root>' dated <UTC>`, or `unreadable: '<path>'` with no time; the name by `repr`, since a
+    test may name a file with bytes no terminal or JSON reader takes."""
+    name = repr(os.path.relpath(path, root))
+    if at is None:
+        return f"unreadable: {name}"
+    return f"written: {name} dated {datetime.fromtimestamp(at, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}"
+
+
+def _past_keep(run: Path, now: float, keep_s: float) -> bool:
+    """Whether a finished test run still there is past its keep (§4.6 *A live seat's rebuildable copies*, part 3). Its
+    end is read as the newest of its own directory's modification time, which pytest moves as it removes its `.lock`,
+    and its `.lock`'s and mark's, a time past `now` left out. For a killed run that is its start, so it is named early
+    by at most the run's length. Nothing readable is past it; a run gone meanwhile is not."""
+    if not os.path.lexists(run):
+        return False
+    end = 0.0
+    for p in (run, run / ".lock", run / TEST_RUN_MARK):
+        with contextlib.suppress(OSError):
+            t = p.lstat().st_mtime
+            end = max(end, t if t <= now else 0.0)
+    return now - end > keep_s
 
 
 def _quiet(path: Path, now: float, quiet_s: float, changed: bool = False, walk_s: float | None = None) -> bool:
@@ -1068,7 +1108,8 @@ def release(
 ) -> list[tuple[str, str]]:
     """The hourly release of ended test runs from every directory `_seats` returns (§4.6 *A live seat's rebuildable
     copies*, part 3): each goes once nothing under it was written for `TEST_KEEP_S`, `pytest-current` unlinked while it
-    still names it. A path overlapping a transcript store is skipped, and past `deadline` (monotonic) the pass stops,
+    still names it. One a write or a cut walk keeps past that is kept with why and logged (`_past_keep`, TD-3379). A
+    path overlapping a transcript store is skipped, and past `deadline` (monotonic) the pass stops,
     its tally *partial*. A dry run counts what would go and removes nothing. Returns the runs kept, with why."""
     import logging
 
@@ -1084,11 +1125,13 @@ def release(
             if any(overlaps(run, t) for t in transcript_roots):
                 continue
             walk_s = RELEASE_WALK_S if left is None else min(RELEASE_WALK_S, left)
-            reading = _quiet_reading(run, now_s, TEST_KEEP_S, walk_s=walk_s)
+            reading, why = _quiet_walk(run, now_s, TEST_KEEP_S, walk_s=walk_s)
             if reading == "cut":
-                kept.append((str(run), WALK_CUT))
+                why = WALK_CUT
+            if reading == "cut" or (reading == "written" and _past_keep(run, now_s, TEST_KEEP_S)):
+                kept.append((str(run), why))  # the sweep logs each kept path with its why
                 if tally is not None:
-                    tally.keep(run, WALK_CUT)
+                    tally.keep(run, why)
             if reading != "quiet":
                 continue
             size = diskbook.size_of(run, diskbook.deadline()) if tally is not None else None
@@ -1455,7 +1498,8 @@ def reclaim(
     over `PRESSURE_CLEAR`. Rule 2 takes
     `sweep_lock` without waiting and is `skipped` if it is held. No rule removes a path that overlaps a transcript
     store (§9 invariant 16), and with `transcript_roots` None (an adapter that cannot name its stores, so one could
-    lie inside any candidate) nothing is removed. Returns the bytes `removed` and `skipped`."""
+    lie inside any candidate) nothing is removed. A test run kept past its ten minutes is logged with why.
+    Returns the bytes `removed` and `skipped`."""
     import logging
 
     log = logging.getLogger(__name__)
@@ -1468,13 +1512,16 @@ def reclaim(
         got = share()
         return got is None or got >= PRESSURE_CLEAR
 
-    def take(path: Path, quiet_s: float) -> None:
+    def take(path: Path, quiet_s: float, run: bool = False) -> None:
         nonlocal removed
         if any(overlaps(path, t) for t in transcript_roots):
             return
-        reading = _quiet_reading(path, now_s, quiet_s)
+        # a whole suite's tree is about 220,000 entries, past `diskbook.WALK_S` on a busy machine (TD-3379)
+        reading, why = _quiet_walk(path, now_s, quiet_s, walk_s=RELEASE_WALK_S if run else None)
         if reading == "cut":
             log.warning("reclaim kept %s: %s", path, WALK_CUT)
+        elif reading == "written" and run and _past_keep(path, now_s, quiet_s):
+            log.warning("reclaim kept %s: %s", path, why)
         if reading != "quiet":
             return
         try:
@@ -1490,7 +1537,7 @@ def reclaim(
         for run in _candidates(seat):
             if done():
                 return {"removed": removed, "skipped": False}
-            take(run, RUN_QUIET_S)
+            take(run, RUN_QUIET_S, run=True)
     if done():
         return {"removed": removed, "skipped": False}
     if sweep_lock.acquire(blocking=False):
