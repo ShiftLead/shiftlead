@@ -273,9 +273,49 @@
       if (!AO.opMine(el.dataset.opby) && el.dataset.opother) el.textContent = el.dataset.opother;
     });
   };
+  // the counts an operation's end carries (§4.4 *It is never behind a press*, TD-3255), written as the page's
+  // `rows_at` — the cookie a press's answer sets (`rows.COOKIE`, its ten seconds `rows.COOKIE_AGE`), packed as `_pack`
+  // packs it — so the re-read on the end, and a load after it, wait for rows at or past what the write moved. Merged
+  // into what the cookie already holds, the later of each count (`rows.later`), so one end never draws back the
+  // counts an earlier press is still waiting on; an end that names nothing writes nothing
+  AO.rowsAtHeld = function () {
+    if (typeof document === "undefined") return null;
+    const m = /(?:^|;\s*)rows_at=([^;]*)/.exec(document.cookie || "");
+    if (!m || !m[1]) return null;
+    try {
+      const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (m[1].length % 4)) % 4);
+      const got = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+      return got && typeof got === "object" ? got : null;
+    } catch (e) { return null; }
+  };
+  AO.rowsLater = function (a, b) {
+    const n = Object.assign({}, (a && a.n) || {});
+    Object.entries((b && b.n) || {}).forEach(([r, v]) => {
+      if (v === null || v === undefined) return;
+      n[r] = n[r] === null || n[r] === undefined ? v : Math.max(n[r], v);
+    });
+    const out = { n };
+    ["rev", "rank"].forEach((k) => {
+      const xs = [a && a[k], b && b[k]].filter((x) => x !== null && x !== undefined);
+      out[k] = xs.length ? Math.max(...xs) : null;
+    });
+    return out;
+  };
+  AO.rowsAt = function (counts) {
+    if (!counts || typeof counts !== "object" || typeof document === "undefined") return;
+    const names = Object.values(counts.n || {}).some((v) => v !== null && v !== undefined)
+      || ["rev", "rank"].some((k) => counts[k] !== null && counts[k] !== undefined);
+    if (!names) return;
+    try {
+      const raw = new TextEncoder().encode(JSON.stringify(AO.rowsLater(AO.rowsAtHeld(), counts)));
+      const b64 = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      document.cookie = `rows_at=${b64}; max-age=10; path=/; samesite=strict`;
+    } catch (e) { /* no cookie: the re-read draws what it finds, and the `rows` push puts it right */ }
+  };
   // the operation's end as its call's return would have been: done, its result; failed, a refusal in its words, sent
   // or not as the home says; unknown to the home, ended (its re-read says what landed), unless the home restarted
-  const opEnded = (op) => {
+  const opEnded = AO.opEnded = (op) => {
+    AO.rowsAt(op.counts);
     if (op.state === "done") return { ok: true, value: op.result || {} };
     const err = new Error(op.error || "it failed"); err.status = op.sent ? 503 : 409; err.op = op.id;
     return { ok: false, value: err };
@@ -340,6 +380,7 @@
     try { got = await AO.opsAsk(ids); } catch (e) { return; }
     if (!got) return;
     const known = Object.fromEntries((got.ops || []).map((o) => [o.id, o]));
+    let reread = false;
     ids.forEach((i) => {
       const o = known[i], rec = kept[i] || {};
       if (o && o.state === "running") {
@@ -348,6 +389,9 @@
         return;
       }
       opStore.drop(i);
+      // ended while the tab was between pages: its counts, and a re-read that waits on them, since this load's rows
+      // were read without them
+      if (o && o.counts) { AO.rowsAt(o.counts); reread = true; }
       if (!o && rec.started && got.started && rec.started !== got.started) {
         const words = AO.OP_RESTART, atSig = "";  // the press's own signature is gone with the page that made it
         if (rec.msg) AO.pressErrs[rec.msg] = AO.pressErr(words, true, atSig);
@@ -355,6 +399,7 @@
         if (row) AO.drawPressErr(row, AO.pressErrs[rec.msg]); else AO.toast(AO.OP_RESTART);
       }
     });
+    if (reread && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
   // §4.5 *Focus watches* (TD-2444): the mode fields of the view a Focus page last drew (`drawn`) stand against a view
   // whose mode is older — the events stream can run minutes behind the record, so a page loaded or pressed on meanwhile

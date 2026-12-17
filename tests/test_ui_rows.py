@@ -585,31 +585,35 @@ def test_a_build_that_keeps_failing_is_logged_and_the_page_derives(tmp_path, mon
         assert "TD-399" in json.dumps(got) and not [d for d in derived if not d.startswith("build:")], derived
 
 
-def test_an_operations_end_makes_a_read_wait_for_a_build_begun_after_it():
-    """An `op` event's end names no counts (TD-3255): the keeper takes it as a press it did not answer, so a read waits
-    for a build begun after it — here held at a gate — and draws what the operation wrote (TD-3193, TD-3217)."""
+def test_an_operations_end_holds_only_the_reread_that_names_its_counts():
+    """An operation's end carries the counts its write moved (TD-3255): the keeper hears the end as an input moved
+    and builds, the re-read that names the end's counts waits for rows at or past them — the build held at a gate —
+    and a read that names none (another page's) takes what is kept at once; no read waits on the end itself."""
 
     async def run():
-        state = {"v": 1}
+        home = {"row": "before", "n": 1}
         gate = asyncio.Event()
         gate.set()
 
         async def build():
-            v = state["v"]
+            row, n = home["row"], home["n"]
             await gate.wait()
-            return {"board": ([], str(v))}
+            return {"board": ([{"id": row}], ""), "counts": _counts(n), "whole": True}
 
         keeper = rows.RowsKeeper(build, client=_never)
         try:
-            assert (await keeper.get(wait=2))["board"][1] == "1"
+            assert (await keeper.get(wait=2))["board"][0][0]["id"] == "before"
             gate.clear()
-            state["v"] = 2  # the operation's write, which the next build reads
-            keeper.pressed()
-            reader = asyncio.ensure_future(keeper.get(wait=2))
+            home["row"], home["n"] = "after", 2  # the operation's write, its end saying n 2
+            assert not hasattr(keeper, "pressed")
+            end = {"n": {"r": 2}, "rev": None, "rank": None}
+            reread = asyncio.ensure_future(keeper.get(at=end, wait=2))
             await asyncio.sleep(0.1)
-            assert not reader.done()  # it waits for the build begun after the end
+            assert not reread.done()  # held: no build at or past the end's counts has ended
+            other = await asyncio.wait_for(keeper.get(wait=2), 0.5)  # another page's read: at once
+            assert other["board"][0][0]["id"] == "before"
             gate.set()
-            assert (await reader)["board"][1] == "2"
+            assert (await asyncio.wait_for(reread, 1))["board"][0][0]["id"] == "after"
         finally:
             await keeper.stop()
 
@@ -656,8 +660,7 @@ class _Feed:
 
 
 async def _following(feed: _Feed, build=None):
-    """A started keeper on `feed`, subscribed, its asks recorded from here on (`True` urgent, `False` gathered,
-    `"pressed"` a press's)."""
+    """A started keeper on `feed`, subscribed, its asks recorded from here on (`True` urgent, `False` gathered)."""
 
     async def constant():
         return {"board": ([], ""), "ledger": {"n": 0, "groups": []}}
@@ -666,17 +669,13 @@ async def _following(feed: _Feed, build=None):
     keeper.start()
     await asyncio.wait_for(feed.subscribed.wait(), 1)
     asks: list = []
-    ask, pressed = keeper._ask, keeper.pressed
+    ask = keeper._ask
 
     def record(urgent):
         asks.append(urgent)
         ask(urgent)
 
-    def press():
-        asks.append("pressed")
-        pressed()
-
-    keeper._ask, keeper.pressed = record, press
+    keeper._ask = record
     return keeper, asks
 
 
@@ -700,7 +699,7 @@ _S1 = {"id": "s1", "state": "idle", "name": "grinder-1"}
         ({"event": "queue"}, [True]),
         ({"event": "gone", "id": "s1"}, [True]),
         ({"event": "op", "op": {"state": "running"}}, []),
-        ({"event": "op", "op": {"state": "done"}}, ["pressed", True]),
+        ({"event": "op", "op": {"state": "done"}}, [True]),  # its counts are the page's to name (TD-3255)
         ({"event": "counts"}, []),
     ],
 )
@@ -915,7 +914,7 @@ def test_a_read_whose_wait_runs_out_answers_with_what_is_held():
         async def build():
             if held["on"]:
                 await gate.wait()
-            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}}
+            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}, "counts": _counts(1)}
 
         keeper = rows.RowsKeeper(build, client=_never)
         assert await asyncio.wait_for(keeper.get(wait=0.1), 1) is None  # the first build is held
@@ -923,8 +922,8 @@ def test_a_read_whose_wait_runs_out_answers_with_what_is_held():
         kept = await keeper.get()
         assert kept is not None
         held["on"], gate = True, asyncio.Event()
-        keeper.pressed()
-        assert await asyncio.wait_for(keeper.get(wait=0.1), 1) == kept  # the press's build is held: what is kept
+        # a press's re-read naming counts the held build has not reached: what is kept
+        assert await asyncio.wait_for(keeper.get(at=_counts(2), wait=0.1), 1) == kept
         gate.set()
         await keeper.stop()
 

@@ -114,6 +114,13 @@ async def test_a_pages_press_answers_running_and_ends_by_its_event(agent, repo, 
             await asyncio.sleep(0.01)
         end = [o for o in heard if o["id"] == "op-page-1"][-1]
         assert end["state"] == "done" and end["result"]["action"] == "decide" and end["result"]["answer"] == "Go"
+        # its end carries the counts its write moved (TD-3255): the repo's, past the running answer's, and the
+        # Queue's pass, which the mark's clearing ran, is at them; the inbox and the rank it did not move
+        assert end["counts"]["n"] == {str(repo): agent._repos.n[str(repo)]}
+        assert end["counts"]["n"][str(repo)] > box["counts"]["n"][str(repo)]
+        assert end["counts"]["rev"] is None and end["counts"]["rank"] is None
+        assert agent._queue_counts["n"][str(repo)] == end["counts"]["n"][str(repo)]
+        assert "_c0" not in end, "what the home keeps unread is never told"
         assert agent._applying == {}, "the mark ended with the write, before the operation"
         assert (await me.call("ops", ids=["op-page-1"]))["ops"][0]["state"] == "done", "kept, for a page that asks"
     assert [o["state"] for o in heard if o["id"] == "op-page-1"][0] == "running"

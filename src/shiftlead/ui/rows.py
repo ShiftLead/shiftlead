@@ -29,9 +29,10 @@ reads the kept rows more than once passes each read what its first wait left (`g
 request that names counts — a press's, which the home answered and this process handed the page (`COOKIE`), or a
 `queue` reading's the page read — waits, `WAIT` at most, for rows made from readings at or past them, so a re-read
 after a press, made here, by another process or by `ao`, never draws its row back (§4.5 *Responsiveness* rule 1).
-An operation's end (an `op` event, TD-3193), which no counts a page holds name, makes every read wait, `WAIT` at
-most, for a build begun after it (`pressed`, until TD-3255). While the last build to end failed, no read waits: the
-host agent cannot be read, and the rows last built, or none, are the answer.
+A press answered *running* is no different: its operation's end (an `op` event, TD-3193) carries the counts its
+write moved, which the page writes as its `rows_at` (`AO.opEnded`, TD-3255), so only its own re-read waits on them;
+the keeper takes the end as an input moved and builds at once. While the last build to end failed, no read waits:
+the host agent cannot be read, and the rows last built, or none, are the answer.
 
 **`rev`** moves when a whole build's rows differ from the last kept, or when a `queue` event came since the last
 build; a build that is not whole keeps its rows but leaves the move to the next whole one, so a page that re-reads on
@@ -158,8 +159,6 @@ class RowsKeeper:
         self._failed = False  # whether the last build to end failed
         self.error: str | None = None  # why the last build to end failed, None once one has kept a reading
         self._ends = 0  # builds ended, kept or failed
-        self._ended_ops = 0  # operations heard ended (`pressed`)
-        self._kept_ops = 0  # …as many as had been when the kept reading's build began
         self._wake = asyncio.Event()
         self._built = asyncio.Event()  # set, and replaced, at each build's end
         self._task: asyncio.Task[None] | None = None
@@ -192,7 +191,7 @@ class RowsKeeper:
 
     def ready(self, at: Mapping[str, Any] | None = None) -> bool:
         """Whether a reading is kept, made from readings at or past `at`."""
-        return self._blob is not None and self._kept_ops >= self._ended_ops and readcount.at_or_past(self.counts, at)
+        return self._blob is not None and readcount.at_or_past(self.counts, at)
 
     async def get(self, at: Mapping[str, Any] | None = None, wait: float | None = None) -> dict[str, Any] | None:
         """The kept reading, a copy of its own; None before a first build that has not come within `wait`. A read
@@ -218,13 +217,6 @@ class RowsKeeper:
                 await asyncio.wait_for(built.wait(), left)
         return pickle.loads(self._blob) if self._blob is not None else None
 
-    def pressed(self) -> None:
-        """A press's operation ended (TD-3193), whose end the counts its press was answered with do not name: a build
-        at once, and every read waits — `WAIT` at most — for one begun after it, so the page's re-read on the end
-        draws what it wrote or the failure's line."""
-        self._ended_ops += 1
-        self._ask(urgent=True)
-
     def stir(self) -> None:
         """An input moved that the keeper may not hear pushed — a press this process answered, the person's
         settings written through it: a build at once."""
@@ -240,7 +232,7 @@ class RowsKeeper:
 
     async def build_once(self) -> bool:
         """One build now; whether it kept a reading. A build that fails keeps the rows last built."""
-        queue_moved, ops = self._queue_moved, self._ended_ops
+        queue_moved = self._queue_moved
         self._queue_moved = False
         t0 = time.perf_counter()
         # in a context of its own: what the build sets for its reads (`_DERIVING`, its memo) never reaches this
@@ -267,7 +259,7 @@ class RowsKeeper:
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(self._keep, {"at": _now(), "control": "rows", "build_ms": round(took, 1)})
         moved = got != self._kept or queue_moved or self._unsaid
-        self._kept, self._blob, self.counts, self._kept_ops = got, pickle.dumps(got), counts, ops
+        self._kept, self._blob, self.counts = got, pickle.dumps(got), counts
         if self.error is not None:
             log.info("rows: a build kept a reading again, after %s", self.error)
             self.error = None
@@ -354,10 +346,10 @@ class RowsKeeper:
                         known[str(s.get("id"))] = shape
                         self._ask(urgent=False)
                 elif kind == "op":
-                    # a press's operation ended (TD-3193): the page that waits on it re-reads, and that re-read
-                    # waits for a build begun after it, as one after a press this process answered does
+                    # a press's operation ended (TD-3193): a failed one's line is laid over its row, and the page
+                    # that waits on it re-reads naming the counts its end carries (TD-3255), which this build meets
                     if (ev.get("op") or {}).get("state") != "running":
-                        self.pressed()
+                        self._ask(urgent=True)
                 elif kind in ("inbox", "repos", "queue", "gone"):
                     if kind == "gone":
                         known.pop(str(ev.get("id")), None)
