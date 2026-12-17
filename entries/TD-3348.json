@@ -2,19 +2,19 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3348",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T13:13:43Z",
+ "entered_at": "2026-12-17T13:41:50Z",
  "counts": {
-  "design:work-pushed": 6,
+  "design:work-pushed": 7,
   "first-read:changes-wanted": 3,
   "first-read:ship": 3,
   "second-read:changes-wanted": 3
  },
- "moves": 15,
- "offers": 1,
+ "moves": 16,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -815,6 +815,55 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T13:13:43Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Answers the second read at 73ef319: rebased on TD-3398 and extends its one compare, TD-3402 folded into TD-3364, a stub-anchored return is drawn whole once",
+   "by": "ao-shiftlead-design-td-3348",
+   "to": "first-read",
+   "head": "e5274929940686e179c5f30f38f74788c8700dbf",
+   "run": {
+    "session": "ao-shiftlead-design-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:30:44Z",
+    "ended": "2026-12-17T13:41:50Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2370460,
+      "cache_write": 165852,
+      "input": 2497,
+      "output": 17894,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1688
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 7867,
+      "output": 161338,
+      "cache_read": 25179398,
+      "cache_write": 922516,
+      "turns": 219,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 15.6742
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:41:50Z"
   }
  ],
  "intent": null,
