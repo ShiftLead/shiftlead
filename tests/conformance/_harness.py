@@ -224,8 +224,8 @@ class RecordedProc:
 
 
 def suite_bin(tmp: Path, monkeypatch: Any) -> Path:
-    """The suite's own `shiftlead-hook` and `ao`, first on `PATH` (the test's, so a launch's layer names this
-    hook, and the pane's, which the stub's wrapper exports): each runs this interpreter on the code under test."""
+    """The suite's own `shiftlead-hook` and `ao`, first on `PATH` (the test's, and the pane's, which the
+    stub's wrapper exports): each runs this interpreter on the code under test."""
     import shiftlead
 
     d = tmp / "suite-bin"
@@ -295,8 +295,12 @@ class ClaudeCodeHarness:
     skip_flags = ("--dangerously-skip-permissions",)
 
     def stub_setup(self, tmp: Path, monkeypatch: Any) -> None:
-        """Nothing for the layer, which is the `--settings` file the launch writes; the suite's hook on `PATH`."""
-        suite_bin(tmp, monkeypatch)
+        """Nothing for the layer, which is the `--settings` file the launch writes, but the suite's hook named in it
+        (`hook_command` patched: the real one is the interpreter's own `bin/`, design §4.1, TD-3345)."""
+        from shiftlead.adapters import claude_code
+
+        hook = suite_bin(tmp, monkeypatch) / "shiftlead-hook"
+        monkeypatch.setattr(claude_code, "hook_command", lambda: str(hook))
 
     # a home of the tool's, for §4.2b's reads (TD-1971): what a sign-in writes, what the tool writes there, and
     # what a folder that is no home may hold (a repo's own `.claude/` has settings alone)
