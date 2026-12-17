@@ -2,17 +2,18 @@
  "id": "TD-3418",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3418",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3418",
  "pr": 6370,
- "entered_at": "2026-12-17T19:26:08Z",
+ "entered_at": "2026-12-17T19:28:36Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b09a48770395b5dde24238ca28004eacb52d55d8",
+   "head": "36ed2f0b04dd081d5c418b96ed4dd6e86a30d826",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T19:26:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 36ed2f0b0. The form and ao new --team do what TD-3418's Done when asks; design, history and \u00a74.5a are in the PR; both screenshots match their lines and the UI check has its page_widths line. One non-blocking finding: ao new --team --resume takes no team default because the conversation is in its own login's folder, but the form has no such exemption. On /new?team=X with a Resume id typed under More and no login picked by hand, the Login pick stays on the team's first login (app.js applyLogin reads no resume field; app.py login_kept is false), which may be another folder or tool. Resume with changes\u2026 is not affected.",
+   "by": "ao-shiftlead-review-td-3418",
+   "to": "protected-read",
+   "head": "36ed2f0b04dd081d5c418b96ed4dd6e86a30d826",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T19:27:14Z",
+    "ended": "2026-12-17T19:28:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 506311,
+      "cache_write": 150502,
+      "input": 12,
+      "output": 2874,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.732
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 42,
+      "output": 19179,
+      "cache_read": 2146768,
+      "cache_write": 254336,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6386
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T19:28:36Z"
   }
  ],
  "intent": null,
