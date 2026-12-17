@@ -2,17 +2,17 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3343",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T08:21:17Z",
+ "entered_at": "2026-12-17T09:57:10Z",
  "counts": {
-  "design:work-pushed": 2,
+  "design:work-pushed": 3,
   "first-read:changes-wanted": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -253,6 +253,55 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T08:21:17Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Both findings of the read at cda488ea4 are answered at 96d998fc0: an ask pairs with a line only where the line's context opens with Asked in its id, about the same entry, with the same answers, so a cited id neither folds nor closes it; an ask answered on its line counts nowhere from the press to the tick, the line open or closed. Now marked far-reaching, as ao --skill gains a sentence.",
+   "by": "ao-shiftlead-design-td-3343",
+   "to": "first-read",
+   "head": "96d998fc0ef1e657c8e270dc5417bedc81974832",
+   "run": {
+    "session": "ao-shiftlead-design-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T09:26:55Z",
+    "ended": "2026-12-17T09:57:10Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 3015198,
+      "cache_write": 166963,
+      "input": 2969,
+      "output": 24618,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.443
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 2093,
+      "output": 76200,
+      "cache_read": 14277816,
+      "cache_write": 400230,
+      "turns": 117,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.5898
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T09:57:10Z"
   }
  ],
  "intent": null,
