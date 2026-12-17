@@ -2,19 +2,19 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3348",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T12:08:47Z",
+ "entered_at": "2026-12-17T12:13:02Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
+   "head": "9e348abbf0fbf9989f7082da688f211171d3a6d2",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -554,6 +554,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T12:08:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ship, read at 9e348ab. The design answers TD-3348's Done when, TD-3364 carries the build and its tests, and I found nothing I would hold it for. Three findings for the builder of TD-3364, none blocking: 1. The boot seed is not the served markup for a card this browser has folded. `AO.qcards` runs `applyFolds()` in its constructor (app.js:7860), which writes `folded` on the card and `aria-expanded=\"false\"` on its header. That is before `readingHtml = lists.innerHTML` (app.js:8822) takes the served page as the first reading. A `part=1` answer has neither, and the compared form leaves out only clock words, `.qplace` and `qoff`, so every remembered-folded card differs from its seed and is swapped at the first re-read after a load. TD-3364's \"replaces no card\" test and TD-3315's headless read both run with no stored folds, so neither would see it. Cure: take the seed before the folds are applied, or leave `folded` and the header's `aria-expanded` out of the compared form, and add a case with a stored `qfold`. 2. Rule 4's \"once more after, which is what puts an item back whose press never landed\" holds only for a row the press keeps drawn (a board decide or reply). After a press that removes its row (PRESS_LEAVES, a ledger decide, the \u22ef road, a taken hand-off), `AO.qDiff` reads the card as not `same`: an own key not drawn sets `shape = false`, and once lapsed it sets `inside`. The card is patched unit by unit, there is no drawn unit to swap, and the row comes back only at Refresh, counted as a new ask. Narrow the sentence to kept rows, or say how a removed row is put back. TD-3364's Done when tests only the decided line. 3. Rule 4 names three in-place writers, but there is a fourth. `AO.opEndsLines` (app.js:363) on an operation's end event calls `AO.clearPressErr`, which removes a home-held refusal line from a drawn Queue item and un-hides its press lines, through none of the helpers TD-3364 lists for `AO.qPressDrawn`. The card's record still equals a reading that holds the line, so an unchanged re-read will not draw it back (today a later markup change, an age among them, does). Mark the card there too.",
+   "by": "ao-shiftlead-first-read-td-3348",
+   "to": "second-read",
+   "head": "9e348abbf0fbf9989f7082da688f211171d3a6d2",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T12:09:36Z",
+    "ended": "2026-12-17T12:13:02Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1933638,
+      "cache_write": 173069,
+      "input": 32,
+      "output": 17835,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2574
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 122,
+      "output": 55833,
+      "cache_read": 6620801,
+      "cache_write": 558363,
+      "turns": 61,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1162
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T12:13:02Z"
   }
  ],
  "intent": null,
