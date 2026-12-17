@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3426",
+ "holder": null,
  "branch": "build-td-3426",
  "pr": 6387,
  "entered_at": "2026-12-17T22:57:11Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "edaab21293b35d074dd871b1d39679783d1b01f1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "edaab21293b35d074dd871b1d39679783d1b01f1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T22:57:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at edaab21293b35d074dd871b1d39679783d1b01f1, the whole diff against the entry's Done when and design \u00a74.4 \"One reader of a stamp\". One reader exists, the private copies are gone, the table test covers the odd inputs, and the guard fails when origin's old push.py is put back. Ten of the touched modules' test files pass at the head (423 tests), and ruff is clean. The branch merges cleanly with main. Two findings, neither blocking: 1. A plain day is taken from a UTC instant in three places: settings.parse_spend (`as_of`), settings.parse_scale (`migrated`) and settings_page.weights_body. A hand-written `2026-10-17T23:00:00-07:00` was read as 2026-10-17 and is now 2026-10-18 (run for parse_spend and parse_scale). So the PR body's \"each converts to local time first, or wants UTC\" does not hold for these. The home and the page write a day alone, which reads as before. 2. \"Changed for odd input only\" (PR body and docs/history/TD-3426.md) is not quite so. A ledger entry's `opened` and `closed` come from git's `%cI`, which carries -07:00 on this repo's commits; ledger._commit_line now gives them in UTC, so the stored strings change for ordinary input. The instant is the same and I found no wrong result: the hover title on a team's completed row shows UTC, and a completed entry with no `Resolved:` date takes its UTC day at the edge of the 30-day window.",
+   "by": "ao-shiftlead-protected-read-td-3426",
+   "to": "merge",
+   "head": "edaab21293b35d074dd871b1d39679783d1b01f1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3426",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T22:58:35Z",
+    "ended": "2026-12-17T23:03:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 776869,
+      "cache_write": 180073,
+      "input": 14,
+      "output": 7449,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1683
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T23:03:16Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3426": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "edaab21293b35d074dd871b1d39679783d1b01f1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
