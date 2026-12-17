@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3344",
+ "holder": null,
  "branch": "design-td-3344",
  "pr": 6244,
  "entered_at": "2026-12-17T09:31:08Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T09:31:08Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked #6244 at 6d755e0 against the code and kmaster: the units' PATH, pane_env and the pane starts, hook_command, the python3-by-name calls, the venv's bin, the build record's source and the doctor's node row are as the design says. Ready. Three findings, none blocking, the second read's three, each confirmed; TD-3345 and TD-3346 can settle them. 1. \u00a76's restore line: the record's source is the promote tree itself (pdm_build.py; the live _build.json says ~/.shiftlead/promotes/shiftlead/tree), so once that tree is removed and pruned no repo 'holds it as a worktree' and the person gets 'the pair by hand', never the 'with no tree' line. TD-3346 should also match the source against each registered repo's promote tree path, and test the no-tree case, which its Done when omits. 2. On a node whose image has its own /usr/local/bin/ao, 'ao doctor' run in a pane finds <home>/bin/ao, which resolves to the node venv's ao, so doctor._ao_on_path reads ok, against \u00a74.4a's 'ao doctor on the node says so'. Word the row for it or have the check skip <home>/bin. 3. TD-3345's Fix 4 gives the start hooks' run the launch's PATH, but its Done when tests only an agent session, a shell and a tools shell. Add a test for the hooks' run.",
+   "by": "ao-shiftlead-fact-check-td-3344",
+   "to": "merge",
+   "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3344",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T09:32:34Z",
+    "ended": "2026-12-17T09:34:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1500254,
+      "cache_write": 137449,
+      "input": 28,
+      "output": 11964,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9695
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T09:34:28Z"
   }
  ],
  "intent": null,
@@ -607,6 +653,10 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
