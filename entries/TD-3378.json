@@ -2,17 +2,17 @@
  "id": "TD-3378",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3378",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3378",
  "pr": 6353,
- "entered_at": "2026-12-17T15:54:30Z",
+ "entered_at": "2026-12-17T15:57:13Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "93f19f7230a018757d90d376dde76e3e5e50cecb",
+   "head": "936c70d4da29291f8af3786435b90406a52bcc2f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T15:54:30Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6353 at 936c70d4. The first read's five findings are answered in the text. Three findings, one blocking. 1. BLOCKING. A rewritten question loses `blocked`, so the main case stops working: a question at a limit or the cap, Not clear pressed, rewritten, then answered. - `StageStore.record_intent` sets `record[\"blocked\"] = blocked` with a default of None (stagerecord.py:788, :815). `_gate_again` passes `record.get(\"blocked\")` explicitly (stage_make.py:375). - \u00a74.9c *It is still the same question* and TD-3414 step 5 name only `after_merge` and `kept` as what the rewrite's intent and the put-again intent carry, and step 5 gives record_intent's defaults as the reason for those two alone. `blocked` is named nowhere. - Built as written, both landings leave `blocked` null while the replaced question's `carry-on` stays open. `_move` then answers a `{\"blocked\": True}` move with \"is a later slice's move\" (stage_make.py `_move`), so the person's lift is never applied and the record waits on every pass. *Something else* goes back to the stage that asked instead of the stopped move, and an answer naming a stage restarts no count, against the new text in *Limits*. - Change: say in \u00a74.9c that both landings keep the replaced question's `blocked`, add it to TD-3414 step 5's helper, and add Done-when tests: Not clear on a question at a limit, then carry-on on the rewritten one (and on one put again as it was), takes the stopped move and restarts both counts. 2. Non-blocking. The check does not tie the waiting-only labels to the `not-yet` move. An answer labelled `Keep waiting` or `Not yet` with move `carry-on` or a stage passes every listed rule, goes into Lifts, and ledgerboard then refuses the item (\"only keeps the gate waiting \u2014 it never lifts\", ledgerboard/__init__.py:3286-3288). That is a `QuestionRefused` at landing, after the end was taken, so the question never reaches the person and the intent retries hourly. The reverse (move `not-yet` with another label) is left out of Lifts but is not waiting-only, so its press neither closes the item nor logs *kept waiting*, and the 30-day re-ask does not follow. Add both to the check's list and to TD-3413's refusal tests. 3. Non-blocking. An answer with move `archive` now closes the open pull request and deletes its branch, but nothing makes the person's card say so. The closing is told to the session (\"The refusal says so beside the move\") and written on the fallback's *Archive the entry*; a session-written `leads` such as \"a session tidies this up\" passes the check, so the person can press a destructive answer without being told. Have the home append the closing to that answer's leads, or have the check require it.",
+   "by": "ao-shiftlead-first-read-td-3378",
+   "to": "design",
+   "head": "936c70d4da29291f8af3786435b90406a52bcc2f",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3378",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T15:55:05Z",
+    "ended": "2026-12-17T15:57:13Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1243651,
+      "cache_write": 132870,
+      "input": 24,
+      "output": 7917,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8594
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 30,
+      "output": 20877,
+      "cache_read": 1694788,
+      "cache_write": 158794,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.183
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T15:57:13Z"
   }
  ],
  "intent": null,
