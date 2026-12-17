@@ -2,19 +2,19 @@
  "id": "TD-3380",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3380",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3380",
  "pr": 6364,
- "entered_at": "2026-12-17T20:27:20Z",
+ "entered_at": "2026-12-17T20:30:06Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "56c23f11fc92e0de9543b50fab4dd7b12d2de9bb",
+   "head": "a2582edd8daea682732e598e6e75018ebcfef135",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T20:27:20Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted, read at a2582edd. Two findings, one blocking. 1. BLOCKING: reading the outbox alone drops a question to the person that a successor adopted, so the row would read *stalled* while that question is open. - \u00a74.4 *When a holder is stuck* says \"The outbox alone is read, never the person inbox or a reader's, which hold copies of the same questions\". TD-3421 step 2 deletes the `waiting` set on \"Every open question in it is in its asker's `outbox` too\". That is false for an adopted question. - A closed asker's ask about a reference stays open in the person inbox, orphaned (`agent_attention.py:222-236`). A plain create under the same name, with no resume or keep_mail, adopts it (`_adopt_orphans`, `agent_attention.py:254-269`; `tests/test_mail.py:1494`). Such a create does not move the old outbox: `_move_mail` runs only for a kept or resumed record (`agent.py:2729`, `2745`). So the successor's outbox does not hold the ask. - Case: run 1 asks the person about TD-n and is closed. Run 2, under the same name, claims TD-n and rests on that open question. Today it is not stalled, because `work.waiting_of(person_inbox)` keys the entry by `from` (`agent_tick.py:6507`). After TD-3421 it reads *stalled* at five minutes. `rest_from` also misses the person's answer (no outbox copy takes `closed_at`), so it reads *stalled* between the answer and the ring as well. That is one of the causes this design sets out to remove, and no Done-when test would catch it. - Wanted: rule (3) and `rest_from` also read the person-inbox entries whose `from` is the holder, deduped by id (or the adopted ones at least), the false sentence in \u00a74.4 and in TD-3421 corrected, and a TD-3421 test for an adopted ask about the row's entry, open and just answered. 2. Not blocking: a question a techlead has passed up to the person falls between rules (2) and (3). A pass to the person leaves `to` naming the techlead and leaves the ask's 24h bound running (`_apply_pass`, `_passed_copy` in `agent_mail.py`). Read by `to` it is \"one to another session whose bound is running\" and holds every row of its holder, although it now sits with the person, which is the case rule (3) narrows to the row it is about. The design and TD-3421 should say which rule takes it (`passed_to` tells them apart), with a test.",
+   "by": "ao-shiftlead-first-read-td-3380",
+   "to": "design",
+   "head": "a2582edd8daea682732e598e6e75018ebcfef135",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3380",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T20:28:22Z",
+    "ended": "2026-12-17T20:30:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 716326,
+      "cache_write": 111905,
+      "input": 18,
+      "output": 4381,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6347
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 58,
+      "output": 22547,
+      "cache_read": 3073559,
+      "cache_write": 241278,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8054
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T20:30:06Z"
   }
  ],
  "intent": null,
