@@ -10,7 +10,7 @@ is read, never changed.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -36,3 +36,14 @@ def one_reading() -> Iterator[dict[Any, Any]]:
 def memo() -> dict[Any, Any] | None:
     """The current reading's memo, or None outside one."""
     return _MEMO.get()
+
+
+def once[T](key: Any, make: Callable[[], T]) -> T:
+    """`make()`, kept in the current reading's memo under `key` and answered from it for the rest of the reading
+    (TD-3372); outside a reading, `make()` each time. A `make` that raises keeps nothing."""
+    memo = _MEMO.get()
+    if memo is None:
+        return make()
+    if key not in memo:
+        memo[key] = make()
+    return memo[key]
