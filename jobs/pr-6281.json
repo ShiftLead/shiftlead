@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6281",
+ "holder": null,
  "branch": "lift/TD-3218/live-td3347",
  "pr": 6281,
- "entered_at": "2026-12-17T02:55:53Z",
+ "entered_at": "2026-12-17T02:57:08Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "8946776aa5920a1206b9b59fd3b6507590fa5691",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8946776aa5920a1206b9b59fd3b6507590fa5691",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "8946776aa5920a1206b9b59fd3b6507590fa5691",
    "at": "2026-12-17T02:55:53Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8946776a. The diff removes only event (live-td3347) from TD-3218 and adds its Log line. Re-run: event_checks.py reads the check passed; TD-3347's archived entry holds **Resolved:** at the cited ba6d299e4, its build d47b940ab (#6266) is in that commit, and promote/live (221bcc8e8) holds both. No other gate is left on the entry. The Log's 2026-12-17 is the sweep's UTC date.",
+   "by": "ao-shiftlead-protected-read-job-pr-6281",
+   "to": "merge",
+   "head": "8946776aa5920a1206b9b59fd3b6507590fa5691",
+   "at": "2026-12-17T02:57:08Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "8946776aa5920a1206b9b59fd3b6507590fa5691",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
