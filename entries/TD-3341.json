@@ -2,22 +2,29 @@
  "id": "TD-3341",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3341",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3341",
  "pr": 6267,
- "entered_at": "2026-12-17T00:14:18Z",
+ "entered_at": "2026-12-17T00:15:51Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e0e34f8090725694188482d080d34c3ac59a9786",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T00:14:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at e0e34f809. asDrawn does what the entry asks, the browser test fails without it, design and history are in the PR, and the UI check and its screenshot match. Two non-blocking findings, from reading the code. (1) A body-only change is no longer picked up on a card page: LEDGER_SIG and BOARD_SIG (ui/ops.py) leave out `detail`, and a ledger or board-card row draws its detail only inside the lazy fold, so when only the detail is edited the reading now equals the drawn row, no swap happens, and fillFold returns early on the kept data-filled. The open fold shows the old body, also after closing and reopening, until the row changes otherwise or the page is reloaded (before this PR the swap made the next open read it again). This matches what the Queue already does; fillFold could re-read on a later open, or the sig could cover the detail. (2) The new comment in AO.asDrawn, and the PR body, say AO.reopenFolds keeps the person's open folds open on a copy a real change swaps in. On a card page that holds only for drawWhole (Refresh, back-forward): patch()'s swap() never calls AO.reopenFolds, so a unit swapped for a real change comes back with its context closed. The behaviour predates this PR; the comment overstates it.",
+   "by": "ao-shiftlead-review-td-3341",
+   "to": "protected-read",
+   "head": "e0e34f8090725694188482d080d34c3ac59a9786",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3341",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:14:43Z",
+    "ended": "2026-12-17T00:15:51Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 653840,
+      "cache_write": 74960,
+      "input": 18,
+      "output": 3414,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4648
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:15:51Z"
   }
  ],
  "intent": null,
