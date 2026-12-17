@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-job-pr-6259",
  "branch": "td3353-tests-audit-kept-rows",
  "pr": 6259,
  "entered_at": "2026-12-17T23:37:16Z",
@@ -15,7 +15,7 @@
   "review:ship": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
