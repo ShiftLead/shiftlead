@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3418",
+ "holder": null,
  "branch": "build-td-3418",
  "pr": 6370,
  "entered_at": "2026-12-17T20:27:13Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "36ed2f0b04dd081d5c418b96ed4dd6e86a30d826",
+   "head": "b097b27a44cb519f04abb2423372499882a20260",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -466,6 +466,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T20:27:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b097b27a. Ready. Since my stage's last read (36ed2f0b) the branch was rebased with its code commits unchanged, the TD-3342 conflict is gone (it merges cleanly with main now), and TD-3457 files the typed Resume id finding. The team's first held login on the form and in ao new --team, a hand pick surviving a team change, and the own-setup note do what the Done when and \u00a74.9e say; the design, \u00a74.5a row and history are in the PR, both screenshots match the UI check, and its page_widths line is there. The five changed test files pass here (70) and the precheck is green on this head. One finding, not blocking, and the same as the last review's: _team_login (src/shiftlead/cli.py) returns None on any AgentError from the tools read except an unavailable host agent, so ao new --team then starts on the login last used with nothing said, and \u00a74.9e does not name that fallback. It needs a host agent that answers but refuses or fails that one read, so it is rare; a stderr line saying the team's list could not be read would cover it, as a follow-up.",
+   "by": "ao-shiftlead-protected-read-td-3418",
+   "to": "merge",
+   "head": "b097b27a44cb519f04abb2423372499882a20260",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T20:27:25Z",
+    "ended": "2026-12-17T20:28:30Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 146987,
+      "cache_write": 120751,
+      "input": 6,
+      "output": 2654,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5845
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 20,
+      "output": 7509,
+      "cache_read": 1116082,
+      "cache_write": 134097,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3366
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T20:28:30Z"
   }
  ],
  "intent": null,
@@ -513,5 +566,9 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "b097b27a44cb519f04abb2423372499882a20260",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
