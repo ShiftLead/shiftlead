@@ -6,9 +6,11 @@ Focus, **Saved ▾** on New session, the one insert they share, and `ao org chec
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pytest
+import yaml
 from test_ui_send_key import PRELUDE, _probe
 
 from shiftlead import org as orgmod
@@ -125,7 +127,12 @@ def test_a_missing_folder_is_made_with_the_first_two_once(tmp_path):
     f = tmp_path / "prompts"
     close, example = rows(f)
     assert (close["file"], close["title"], close["pinned"]) == ("10-close-out.md", "Close out", True)
-    assert close["body"] == "Is there anything else we should do here before closing out this session?"
+    assert close["first"].startswith("Before closing out this session, run each of these checks.")
+    assert [ln[:3] for ln in close["body"].split("\n") if ln[:1].isdigit()] == [f"{n}. " for n in range(1, 10)]
+    assert "`Checked 1–9.`" in close["body"]  # the example names as many checks as the list has
+    assert not re.search(r"<[^\s<>][^<>\n]*>", close["body"])  # no placeholder: the chip sends it as it stands
+    head = yaml.safe_load((f / "10-close-out.md").read_text().split("\n---\n")[0].removeprefix("---\n"))
+    assert (head["default"], head["version"]) == ("close-out", 1)  # which default it is, read by nothing yet
     assert (example["file"], example["title"], example["pinned"]) == ("20-example.md", "Example: a template", False)
     assert example["body"].startswith("Review PR #<n>: read the diff") and "note:" not in example["body"]
     assert "note: This is a saved prompt" in (f / "20-example.md").read_text()  # a key no reader reads

@@ -11,6 +11,7 @@ import copy
 import functools
 import hashlib
 import json
+import pickle
 import re
 import subprocess
 import time
@@ -33,6 +34,7 @@ from sessionorc import mail as mail_mod
 from sessionorc import notify as notify_mod
 from sessionorc import promote as promote_mod
 from sessionorc import queue as queue_mod
+from sessionorc import reading as reading_mod
 from sessionorc import reports as reports_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
@@ -651,6 +653,16 @@ def origin_firsts(rows: Collection[Mapping[str, Any]]) -> set[str]:
 templates.env.globals.update(origin_note=origin_note, origin_firsts=origin_firsts)
 
 
+def kept_copy[T](rows: T) -> T:
+    """A copy of kept rows of their own for each build, which lays and stamps what it is given (TD-3217, TD-3245): the
+    rows are plain data, and a pickle's round trip copies them in about a third of `copy.deepcopy`'s time (TD-3372);
+    anything it cannot copy is copied as before."""
+    try:
+        return pickle.loads(pickle.dumps(rows, pickle.HIGHEST_PROTOCOL))  # noqa: S301 — our own bytes, made here
+    except Exception:  # noqa: BLE001 — a value pickle refuses: the copy it always was
+        return copy.deepcopy(rows)
+
+
 def board_reading(
     repos: Mapping[str, Any] | None,
     repos_of: Mapping[str, Mapping[str, Any]] | None = None,
@@ -676,13 +688,13 @@ def board_reading(
             continue
         sig = (r.get("n"), beside)
         if kept is not None and r.get("n") is not None and (got := kept.get(root)) is not None and got[0] == sig:
-            rows += copy.deepcopy(got[1])
+            rows += kept_copy(got[1])
             notes += got[2]
             continue
         n_rows, n_notes = len(rows), len(notes)
         _board_repo(root, r, repos_of, hands, rows, notes)
         if kept is not None:
-            kept[root] = (sig, copy.deepcopy(rows[n_rows:]), notes[n_notes:])
+            kept[root] = (sig, kept_copy(rows[n_rows:]), notes[n_notes:])
     return rows, "; ".join(notes)
 
 
@@ -748,7 +760,15 @@ def board_choices(roots: Collection[str | Path] | None = None) -> list[dict[str,
     if roots is None:
         if hosts.is_node():
             return []
-        roots = hosts.local_host().repos()
+        # read once per reading (TD-3372): the rows' build asks for it more than once
+        return [
+            dict(c)
+            for c in reading_mod.once(("inbox.board_choices",), lambda: _board_choices(hosts.local_host().repos()))
+        ]
+    return _board_choices(roots)
+
+
+def _board_choices(roots: Collection[str | Path]) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     for r in roots:
         root = Path(r).expanduser().resolve()
@@ -3995,11 +4015,11 @@ def ledger_for_you(
         got = rows_kept.get(root) if rows_kept is not None and r.get("n") is not None else None
         if got is not None and got[0] == sig:
             if got[1] is not None:
-                groups.append(copy.deepcopy(got[1]))
+                groups.append(kept_copy(got[1]))
             continue
         group = _ledger_group(root, r, c)
         if rows_kept is not None:
-            rows_kept[root] = (sig, copy.deepcopy(group))
+            rows_kept[root] = (sig, kept_copy(group))
         if group is not None:
             groups.append(group)
     entries_open = {q: {**v, "open_work": list(v["open_work"])} for q, v in cross["entries"].items()}

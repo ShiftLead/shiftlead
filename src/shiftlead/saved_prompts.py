@@ -23,19 +23,11 @@ MAX_FILES = 200  # past 200 the first 200 by name are read, the rest counted (§
 OPENING = 300  # a row's hover holds the body's first 300 characters (§4.5 *A row*)
 _ORDER = re.compile(r"^\d+[-_]")  # a leading order number, not drawn (§4.5 *The order*)
 
-# The first two (§4.5 *The first two*, Paul 2026-12-14: *seed both*): written once, where the folder is missing.
-_NOTE = "note: This is a saved prompt, a file in ~/.shiftlead/prompts/. Edit it, delete it, or add your own with + New."
+# The first two (§4.5 *The first two*, Paul 2026-12-14: *seed both*): the package's own files, written once, as they
+# stand, where the folder is missing.
 FIRST_TWO = {
-    "10-close-out.md": (
-        "---\ntitle: Close out\npinned: true\n"
-        + _NOTE
-        + "\n---\n\nIs there anything else we should do here before closing out this session?\n"
-    ),
-    "20-example.md": (
-        '---\ntitle: "Example: a template"\n'
-        + _NOTE
-        + "\n---\n\nReview PR #<n>: read the diff, run the tests, and tell me what you would change before it merges.\n"
-    ),
+    name: (Path(__file__).parent / "starter_prompts" / name).read_text(encoding="utf-8")
+    for name in ("10-close-out.md", "20-example.md")
 }
 NEW_FILE = "---\ntitle: Untitled\n---\n\n"  # what + New writes: an empty body, read as *empty* until filled
 

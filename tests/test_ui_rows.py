@@ -1240,3 +1240,85 @@ def test_a_hand_off_added_or_dismissed_derives_the_ledger_rows_again_with_the_in
         assert got is None and await whole() is None
 
     asyncio.run(run())
+
+
+def test_a_build_is_one_reading_whose_files_are_read_once(tmp_path, monkeypatch):
+    """The rows' build is one reading (`sessionorc.reading.one_reading`, TD-3372): this host's entry and each
+    checkout's board path, which it asks for for every row it links and lays, are read once a build, and again the
+    next build; outside a build nothing is kept."""
+    from sessionorc import hosts, reading, workorders
+
+    home, ui, _clock, _seen = _ledger_home(tmp_path, monkeypatch)
+    hosts_read: list[str] = []
+    boards_read: list[str] = []
+    real_host, real_board = hosts._local_host, workorders._board_path
+
+    def host_counted():
+        hosts_read.append("local")
+        return real_host()
+
+    def board_counted(root):
+        boards_read.append(str(root))
+        return real_board(root)
+
+    monkeypatch.setattr(hosts, "_local_host", host_counted)
+    monkeypatch.setattr(workorders, "_board_path", board_counted)
+
+    async def run():
+        rd = ui.Readings()
+        first = await rd.rows_build()
+        assert hosts_read == ["local"], hosts_read
+        assert len(boards_read) == len(set(boards_read)), boards_read
+        hosts_read.clear()
+        boards_read.clear()
+        again = await rd.rows_build()
+        assert hosts_read == ["local"], "a build read what the last one kept"
+        assert again["people"][ui.PERSON]["ledger"] == first["people"][ui.PERSON]["ledger"]
+        assert again["board"] == first["board"]
+
+    asyncio.run(run())
+    assert reading.memo() is None
+    hosts_read.clear()
+    hosts.local_host()
+    hosts.local_host()
+    assert hosts_read == ["local", "local"], "outside a reading each ask reads"
+
+
+def test_once_keeps_a_value_for_the_reading_and_nothing_that_raised():
+    """`reading.once` (TD-3372): outside a reading `make` runs each time; inside, once per key; a `make` that raises
+    keeps nothing, so the next ask runs it again."""
+    from sessionorc import reading
+
+    made: list[int] = []
+
+    def make():
+        made.append(1)
+        return len(made)
+
+    assert reading.once("k", make) == 1 and reading.once("k", make) == 2
+    with reading.one_reading():
+        assert reading.once("k", make) == 3 and reading.once("k", make) == 3
+        assert reading.once("other", make) == 4
+
+        def fails():
+            raise OSError("gone")
+
+        with pytest.raises(OSError):
+            reading.once("bad", fails)
+        assert reading.once("bad", make) == 5
+    assert reading.once("k", make) == 6
+
+
+def test_kept_copy_is_a_copy_of_its_own():
+    """The kept rows are copied for each build by a pickle's round trip (TD-3372): the copy equals what was kept, a
+    write into it reaches nothing kept, and a value pickle refuses is copied as before."""
+    from shiftlead.ui import inbox
+
+    kept = [{"row": "board", "at": datetime(2026, 12, 16, tzinfo=UTC), "answers": [{"label": "Go"}], "t": (1, 2)}]
+    got = inbox.kept_copy(kept)
+    assert got == kept and got is not kept
+    got[0]["answers"][0]["label"] = "Not yet"
+    got[0]["sig"] = "x"
+    assert kept[0]["answers"][0]["label"] == "Go" and "sig" not in kept[0]
+    odd = [{"f": lambda: 1}]  # no pickle takes a lambda
+    assert inbox.kept_copy(odd)[0]["f"] is odd[0]["f"]

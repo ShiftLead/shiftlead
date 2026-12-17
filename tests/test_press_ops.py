@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -239,7 +240,7 @@ async def test_an_operation_with_no_call_around_it_ends_with_its_mark(agent, rep
         async with agent._applying_mark(str(repo), f"board:{key}", "done"):
             raise RuntimeError("boom")
     assert all(o["state"] != "failed" for o in agent._ops_of().values()), "no page pressed: no line kept"
-    await asyncio.sleep(0.05)  # the events are sent by tasks of their own
+    await _until(lambda: len(heard) >= 4, "the four events, each sent by a task of its own")
     assert [o["state"] for o in heard] == ["running", "done", "running", "failed"]
 
 
@@ -296,6 +297,79 @@ def test_a_ledger_rows_signature_and_its_line():
     opsmod.lay([row], [op])
     assert row["op_err"]["words"] == "hold not lifted: no" and row["op_err"]["changed"] is False
     assert row["op_err"]["line"] == "Hold not lifted: no."
+
+
+def _failed(**kw: Any) -> dict[str, Any]:
+    """A failed operation on `_row()`, pressed when the row read otherwise (`was`)."""
+    return {"id": "op-f", "state": "failed", "root": "/r", "target": "board:abc", "words": "decide",
+            "error": "the line moved", "sent": False, "was": "another", "actor": "person",
+            "ended": "2026-12-14T10:00:00+00:00", **kw}  # fmt: skip
+
+
+def test_an_operation_and_a_row_with_no_root_meet_on_no_root(monkeypatch, tmp_path):
+    """No root is the empty root, however it is missing — never the directory the UI runs in, whose own row a
+    rootless operation's line would then be drawn on (TD-3285)."""
+    monkeypatch.chdir(tmp_path)
+    rows = [_row(root=None), _row(root=""), _row(root=str(tmp_path))]
+    opsmod.lay(rows, [_failed(root=None)])
+    assert [bool(r["op_err"]) for r in rows] == [True, True, False]
+    assert opsmod.board_target(rows[0]) == ("", "board:abc")
+
+
+def test_a_root_that_cannot_be_resolved_is_compared_as_it_is_written(monkeypatch, tmp_path):
+    """A root whose resolve raises `OSError` (a relative one, the working directory gone) is its own words: the rows
+    are still built, and the line is laid where the words agree (TD-3285)."""
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    rows = [_row(root="rel"), _row(root="other")]
+    with monkeypatch.context() as m:
+        m.chdir(gone)
+        gone.rmdir()
+        with pytest.raises(OSError):
+            Path("rel").resolve()
+        opsmod.lay(rows, [_failed(root="rel")])
+        assert opsmod.board_target(rows[0]) == ("rel", "board:abc")
+    assert rows[0]["op_err"]["op"] == "op-f" and rows[1]["op_err"] is None
+
+
+@pytest.mark.parametrize("more", [{"applying": {"act": "decide"}}, {"then_yours": ["TD-61"]}])
+@pytest.mark.parametrize("kind", ["board", "ledger"])
+def test_a_row_under_way_or_not_yet_the_readers_is_never_offered_a_press_again(kind, more):
+    """A row a press is under way on, or that is the reader's only once something else lands (`then_yours`), draws no
+    answer: its line says the row reads otherwise and never *press again* (§4.5 *Responsiveness* rule 2, TD-3285)."""
+    led = {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": ["Go"]}
+    target = "board:abc" if kind == "board" else f"ledger:{queue_mod.qid('r', 'TD-60')}"
+    plain, held = ({**(_row() if kind == "board" else led), **m} for m in ({}, more))
+    opsmod.lay([plain, held], [_failed(target=target)])
+    assert plain["op_err"]["line"].endswith("It now reads as above; press again to answer it.")
+    assert held["op_err"]["answers"] is False
+    assert held["op_err"]["line"].endswith("It now reads as above.")
+
+
+def test_a_failed_done_is_worded_by_its_row():
+    """A failed *done* reads *not done* on a ledger row and *not checked off* on a board line (TD-3285)."""
+    led = {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": ["Go"]}
+    brd = _row()
+    opsmod.lay([led, brd], [_failed(id="op-l", target=f"ledger:{queue_mod.qid('r', 'TD-60')}", words="done"),
+                            _failed(id="op-b", words="done")])  # fmt: skip
+    assert led["op_err"]["words"] == "not done: the line moved"
+    assert brd["op_err"]["words"] == "not checked off: the line moved"
+
+
+def test_the_newest_failure_on_a_target_is_the_one_drawn():
+    """Whatever order the home lists them in, the failure that ended last is drawn, and an operation that has not
+    failed — one running, one done since — is never drawn as a failure (TD-3285)."""
+    old = _failed(id="op-old", error="first", ended="2026-12-14T10:00:00+00:00")
+    new = _failed(id="op-new", error="second", ended="2026-12-14T10:05:00+00:00")
+    done = _failed(id="op-done", state="done", error=None, ended="2026-12-14T10:09:00+00:00")
+    running = _failed(id="op-run", state="running", error=None, ended=None)
+    for ops in ([old, new], [new, old], [done, new, old, running], [running, old, new, done]):
+        row = _row()
+        opsmod.lay([row], ops)
+        assert row["op_err"]["op"] == "op-new" and row["op_err"]["words"] == "not decided: second"
+    row = _row()
+    opsmod.lay([row], [running, done])
+    assert row["op_err"] is None
 
 
 def _witness_tasks(agent) -> list[asyncio.Task[Any]]:
@@ -623,3 +697,101 @@ def test_with_no_event_loop_an_operation_is_told_nobody_and_its_witness_is_let_g
     monkeypatch.setattr(agent_ops.asyncio, "ensure_future", no_task)
     home._op_end(press, None, {})
     assert op["state"] == "done" and home.witnessed == [] and home.told == [] and "_bg" not in home.__dict__
+
+
+def _aged(oid: str, state: str, age: float, target: str = "board:a") -> dict[str, Any]:
+    """An operation on the record whose last move was `age` seconds ago."""
+    return {"id": oid, "state": state, "root": "/r", "target": target, "_t": time.monotonic() - age}
+
+
+async def test_an_operation_past_its_bound_is_let_go():
+    """A done operation is kept ten minutes and a failed one a day (§4.4 *A press is an operation*); a running one is
+    kept however old. Both the `ops` read and the next operation's opening let the old ones go (TD-3284)."""
+    assert (agent_ops.DONE_KEPT, agent_ops.FAILED_KEPT) == (600.0, 86400.0)
+
+    def home() -> _WitnessHome:
+        h = _WitnessHome()
+        for op in (
+            _aged("done-old", "done", agent_ops.DONE_KEPT + 60),
+            _aged("done-new", "done", agent_ops.DONE_KEPT - 60),
+            _aged("failed-old", "failed", agent_ops.FAILED_KEPT + 60),
+            _aged("failed-new", "failed", agent_ops.FAILED_KEPT - 60),
+            _aged("running-old", "running", agent_ops.FAILED_KEPT + 60),
+        ):
+            h._ops_of()[op["id"]] = op
+        return h
+
+    kept = {"done-new", "failed-new", "running-old"}
+    read = home()
+    assert {o["id"] for o in (await read.rpc_ops(failed=True))["ops"]} == {"failed-new"}
+    assert set(read._ops_of()) == kept
+    pressed = home()
+    _press_, op = pressed._op_open("/r", "board:b", "done", "")
+    assert set(pressed._ops_of()) == kept | {op["id"]}
+
+
+async def test_ops_asked_with_neither_ids_nor_failed_lists_every_operation():
+    """`ops` with neither `ids` nor `failed` answers every operation the home knows, whatever its state, without the
+    fields it keeps unread; with `ids`, an empty list is none of them (TD-3284)."""
+    home = _WitnessHome()
+    home.started_at = "s0"
+    for oid, state in (("op-r", "running"), ("op-d", "done"), ("op-f", "failed")):
+        home._ops_of()[oid] = _aged(oid, state, 0)
+    got = await home.rpc_ops()
+    assert got["started"] == "s0"
+    assert [(o["id"], o["state"]) for o in got["ops"]] == [("op-r", "running"), ("op-d", "done"), ("op-f", "failed")]
+    assert all("_t" not in o for o in got["ops"])
+    assert (await home.rpc_ops(ids=[]))["ops"] == []
+
+
+@pytest.mark.parametrize(
+    ("sent", "passed"),
+    [
+        ({"op": "op-1"}, {"op": "op-1", "wait": 0.15, "was": ""}),
+        ({"op": "op-1", "wait": None, "was": "sig"}, {"op": "op-1", "wait": 0.15, "was": "sig"}),
+        ({"op": "op-1", "wait": 2}, {"op": "op-1", "wait": 2.0, "was": ""}),
+        ({"op": "op-1", "wait": 0}, {"op": "op-1", "wait": 0.0, "was": ""}),
+        ({"op": "op-1", "wait": -3}, {"op": "op-1", "wait": 0.0, "was": ""}),
+        ({"op": "op-1", "wait": 99}, {"op": "op-1", "wait": 5.0, "was": ""}),
+        ({"op": "op-1", "wait": "soon"}, {"op": "op-1", "wait": 0.15, "was": ""}),
+        ({"op": "op-1", "wait": [1]}, {"op": "op-1", "wait": 0.15, "was": ""}),
+        ({"op": "o" * 100, "was": "w" * 100}, {"op": "o" * 64, "wait": 0.15, "was": "w" * 64}),
+        ({"op": " ", "wait": 2, "was": "sig"}, {}),
+        ({"wait": 2, "was": "sig"}, {}),
+    ],
+)
+def test_a_press_posted_through_the_page_passes_its_operations_fields(monkeypatch, sent, passed):
+    """A press posted with an `op` reaches the home with its id, its wait — 150 ms where it names none or an unreadable
+    one, held to 0 to 5 s — and its row's signature, the id and the signature cut to 64 characters; one with no `op`
+    passes none of the three, so it is answered at the end (§4.4 *A press is an operation*, TD-3284)."""
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import app as app_mod
+
+    calls: list[dict] = []
+
+    async def call(m, **p):
+        if m == "board_reply":
+            calls.append(p)
+        return {}
+
+    monkeypatch.setattr(app_mod, "agent_call", call)
+    body = {"action": "reply", "board": "/r/b.md", "text": "the item", "reply": "yes", "key": "board:a", **sent}
+    with TestClient(app_mod.create_app()) as c:
+        r = c.post("/api/person/board", json=body)
+    assert r.status_code == 200, r.text
+    (got,) = calls
+    assert got["reply"] == "yes" and got["key"] == "board:a"
+    assert {k: got[k] for k in ("op", "wait", "was") if k in got} == passed
+
+
+def test_the_rows_lay_passes_over_a_row_of_another_reading():
+    """Only a board row or a ledger row takes a signature and a failed operation's line from `lay`: a row of another
+    reading, though it names the same entry, and a thing that is no row are left as they are (TD-3284)."""
+    named = {"name": "r", "id": "TD-60", "root": "/r", "title": "t"}
+    op = {"id": "op-l", "state": "failed", "root": "/r", "target": f"ledger:{queue_mod.qid('r', 'TD-60')}",
+          "words": "lift", "error": "no", "sent": True, "was": "", "actor": "person", "ended": "x"}  # fmt: skip
+    other, bare, ledger = {"row": "pr", **named}, dict(named), {"row": "ledger", **named}
+    opsmod.lay([other, bare, "no row", ledger], [op])
+    assert other == {"row": "pr", **named} and bare == named
+    assert ledger["op_err"]["op"] == "op-l", "the row after them still takes its line"

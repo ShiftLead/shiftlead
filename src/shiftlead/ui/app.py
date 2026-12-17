@@ -37,6 +37,7 @@ from sessionorc import client as client_mod
 from sessionorc import director_work as director_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
+from sessionorc import reading as reading_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc.agent_common import PATHS_RUN_CHARS, PATHS_RUNS_MAX
@@ -308,6 +309,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _answered_of,  # noqa: F401
     _blocked_words,  # noqa: F401
     _board_age,  # noqa: F401
+    _board_choices,  # noqa: F401
     _board_holder,  # noqa: F401
     _board_named,  # noqa: F401
     _board_order,  # noqa: F401
@@ -393,6 +395,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     idle_open_mark,  # noqa: F401
     in_place,  # noqa: F401
     inbox_sections,  # noqa: F401
+    kept_copy,  # noqa: F401
     killed_held,  # noqa: F401
     killed_rows,
     killed_title,  # noqa: F401
@@ -2277,7 +2280,14 @@ class Readings:
         view of it by name: the ledger's rows that wait on them, each repo's derived again only where its reading or
         what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
         loop. It answers the counts it was made from and whether its `queue` reading is under its repo readings
-        (`rows.made_from`). Run by the keeper in a context of its own, never a request's."""
+        (`rows.made_from`). Run by the keeper in a context of its own, never a request's.
+
+        The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
+        host's entry, a checkout's board path, the profiles and logins — is read once per build."""
+        with reading_mod.one_reading():
+            return await self._rows_build()
+
+    async def _rows_build(self) -> dict[str, Any]:
         _DERIVING.set(True)
         _REPOS_MEMO.set({"omit": ("ledger.recent",)})
         _BUILT.set({})

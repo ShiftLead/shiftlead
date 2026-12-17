@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import queue as queue_mod
+from sessionorc import reading as reading_mod
 
 # what a board row's and a ledger row's signature reads: its question, its state, its answers — for an entry, the
 # board line that covers it (`answered`) too
@@ -57,8 +58,13 @@ def ledger_target(row: Mapping[str, Any]) -> tuple[str, str] | None:
 
 
 def _root(r: Any) -> str:
+    """`r` as a resolved path, once per reading (TD-3372): a build lays every row, and its rows name a few roots."""
     if not r:
         return ""
+    return reading_mod.once(("ops.root", str(r)), lambda: _resolved(r))
+
+
+def _resolved(r: Any) -> str:
     try:
         return str(Path(str(r)).expanduser().resolve())
     except OSError:
