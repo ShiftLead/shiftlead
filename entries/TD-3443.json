@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3443",
+ "holder": null,
  "branch": "build-td-3443",
  "pr": 6376,
  "entered_at": "2026-12-17T21:22:10Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "8f1a4f025f045e0e4f787c2ed6a744fef76d86ee",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8f1a4f025f045e0e4f787c2ed6a744fef76d86ee",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T21:22:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8f1a4f02. The step table, the per-record guard, the missing-adapter reading, the held team starts and the told-once note do what the entry's Done when and design \u00a74.3/\u00a74.4 say; tests/test_tick_steps.py and test_pane_end.py pass here, and the four screenshots match their lines. Three findings, none blocking. 1. For whoever rebases: main's #6381 conflicts in src/sessionorc/agent_forget.py (imports only: keep both step_caught and is_ended). With that resolved in a trial merge, tests/test_ended_states.py::test_the_pair_is_written_once_in_python fails on src/shiftlead/ui/cards.py:968 (adapter_missing's `ended = s.get('state') in ('exited', 'closed')`): ask sessionorc.models.is_ended instead. test_tick_steps.py passes on the merged tree. 2. A node's session on an adapter only the node has is never rung: _bell_blocked (agent_wake.py:139) reads the home's own adapters for it and answers 'no composer', and the view's read_when does the same (agent_serve.py:147), though \u00a74.3 says the home draws a node's record by adapter_missing and never by its own adapters. Before this PR it raised, so it is no regression; a follow-up could leave the composer check to the node, whose _ring_here makes it. 3. step_caught in _shape_tick (agent_shape.py) and _version_notes (agent_tick.py) counts nothing lasting: both run once a minute or once an hour and return early in between, which reads as a clean step. Reproduced for the shape: a pass that always fails logs 'works again, after 1 failures' on the next tick and is never told to the person.",
+   "by": "ao-shiftlead-protected-read-td-3443",
+   "to": "merge",
+   "head": "8f1a4f025f045e0e4f787c2ed6a744fef76d86ee",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3443",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T21:22:28Z",
+    "ended": "2026-12-17T21:26:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1055919,
+      "cache_write": 195888,
+      "input": 18,
+      "output": 14445,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9042
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T21:26:13Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3443": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8f1a4f025f045e0e4f787c2ed6a744fef76d86ee",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
