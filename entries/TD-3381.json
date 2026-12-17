@@ -2,22 +2,29 @@
  "id": "TD-3381",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3381",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3381",
  "pr": 6333,
- "entered_at": "2026-12-17T12:29:01Z",
+ "entered_at": "2026-12-17T12:31:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "69db02310f181e9ae52a0bba06f631be2fa0999d",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T12:29:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready, read at 69db023. ao td reserve and --show both name `ledger.py new --id` and no longer ask for the Id take line; --json is unchanged; design \u00a74.4, \u00a74.7 and the history are in the PR. tests/test_td_next.py passes at the head (67), including the run that files a real entry by following the message. 1 finding, not blocking: in a repo whose ledger is still one file (v1, docs/technical_debt.md), `id_take_line` is not null (checked against the pinned scripts), so the new message is printed, but the `ledger.py new --id` it names refuses there (*not a v2 directory \u2014 a v1 ledger: `ledger.py --split` first*, exit 2). Before this PR that session was given the line to type; now it is in --json alone, and the PR removes \u00a74.4's sentence that kept the line for such a session. This repo's ledger is split, so the entry's Done when holds. Worth a follow-up if a registered repo still has a v1 ledger.",
+   "by": "ao-shiftlead-review-td-3381",
+   "to": "protected-read",
+   "head": "69db02310f181e9ae52a0bba06f631be2fa0999d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3381",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T12:29:37Z",
+    "ended": "2026-12-17T12:31:39Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 354253,
+      "cache_write": 103916,
+      "input": 10,
+      "output": 2456,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5111
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T12:31:39Z"
   }
  ],
  "intent": null,
