@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-6348",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-17T13:55:41.068230+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "TD-3402 was superseded on main by TD-3364 (design #6261); its build #6356 is open and covers this case, including the selection test and the ages TD-3409 named",
+   "by": "ao-shiftlead-job-pr-6348",
+   "to": "closed",
+   "head": "82b17b9dcaae183d71a899241e1558cc4fca9f22",
+   "at": "2026-12-17T14:57:26Z"
+  }
+ ],
+ "closed_at": "2026-12-17T14:57:26Z",
+ "closed_holder": "ao-shiftlead-job-pr-6348"
 }
