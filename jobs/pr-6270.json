@@ -5,17 +5,29 @@
  "object": "6270",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-6270",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-17T00:11:02.144179+00:00",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "lift/TD-1167/until-2026-12-17",
+ "pr": 6270,
+ "entered_at": "2026-12-17T00:36:22Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-6270",
+   "to": "review",
+   "head": "3af9d3e081bdec63830e6b61796e8ca6a29cf47b",
+   "at": "2026-12-17T00:36:22Z"
+  }
+ ],
  "closed_at": null
 }
