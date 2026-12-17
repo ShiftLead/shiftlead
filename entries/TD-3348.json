@@ -2,19 +2,19 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T13:11:21Z",
+ "entered_at": "2026-12-17T13:13:43Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 3,
   "first-read:ship": 3,
-  "second-read:changes-wanted": 2
+  "second-read:changes-wanted": 3
  },
- "moves": 14,
- "offers": 1,
+ "moves": 15,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "9e348abbf0fbf9989f7082da688f211171d3a6d2",
+   "head": "73ef3193814f9bcb6ee2cfeb71682b5be0bc4ba5",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -762,6 +762,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T13:11:21Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6261 at 73ef319 against TD-3348's Done when, \u00a74.5 rule 4, app.js, the templates and main at cc72c7be5. The answers to my last read hold: a hold that begins makes a read already asked a patch, one return is one read, rows a press took out, the stored-fold seed, and clearPressErr marking its card. One thing must change, because main moved under this design while the first read was ending. 1. BLOCKING: the pull request conflicts with main, in the sentence this design is about, and the conflict is one of substance. TD-3398 (#6339, merged 2026-12-17 13:10 UTC) rewrote the same sentences of *Page loads*, *What the browser adds is not a change*. It built `AO.sameDrawn` and `clockless` in app.js: an age, a time left and a local time are emptied on both sides, `data-shown` is dropped, and the instant stays compared. A card's page already compares through it, and so does the team page's head. This design still says the compared form is *designed, not built* on a card's page. TD-3364 tells its builder to write a second function for the same job, `AO.qCompared`, laid over `AO.asDrawn`, and never names the one that exists. `AO.asDrawn` itself now empties the clock words. Main also holds TD-3402, an open build entry for a grinder, to put `AO.sameDrawn`'s compare into the Queue's `swapIn`. That is part of TD-3364's Fix 1 and 2, so two builders could change the same function at once. Wanted: - Rebase, keeping TD-3398's sentences as built, and say only what this design adds: the Queue's records, `.qplace`, `qoff`, and the server's bare ages given elements. - Have TD-3364 extend `clockless` / `AO.sameDrawn`, or say plainly that `AO.qCompared` replaces them and that the team head's use moves too, so one list says what a clock word is. Correct its card's-page and `AO.asDrawn` text to match. - Settle TD-3402 against TD-3364: fold it in, with its selection test in TD-3364's Done when, or have one wait on the other. 2. Not blocking (the first read's 1, confirmed): the compared form as written leaves in `data-shown`, which `showLocalTimes` sets on each `.localtime`. `clockless` on main already drops it, so building on that cures it. If `AO.qCompared` stays a function over the markup string, it must drop the attribute too, with a card's-page test after a tick. 3. Not blocking (the first read's 2, confirmed in the code): a back-forward return whose anchor only a stub names can still draw whole twice. `visibilitychange` has sent its whole read before `pageshow` calls `readRest()`. If that read lands first, `drawWhole` runs with no anchor, and the rest is then drawn whole on the anchor. Rule 4 says the page is drawn once. Say that `pageshow`'s stub path makes the earlier read a patch or drops it, and have the test count whole draws in that case too.",
+   "by": "ao-shiftlead-second-read-td-3348",
+   "to": "design",
+   "head": "73ef3193814f9bcb6ee2cfeb71682b5be0bc4ba5",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:12:14Z",
+    "ended": "2026-12-17T13:13:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 453780,
+      "cache_write": 117139,
+      "input": 12,
+      "output": 3790,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6459
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 42,
+      "output": 35956,
+      "cache_read": 2497708,
+      "cache_write": 350745,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.4375
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:13:43Z"
   }
  ],
  "intent": null,
