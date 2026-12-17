@@ -287,15 +287,26 @@ def entries_work(
     the Offer act takes and the seat for pull requests nobody holds skips (design §4.9c *Ways in*, §4.9e *Work in
     flight*): `stage_work.entry_work`'s match, the one the Offer act reads. One whose files are not read at its head
     yet may be an entry's, so it is skipped on this reading too."""
+    return frozenset(entry_prs(pickable, entries, prs, held=held))
+
+
+def entry_prs(
+    pickable: Iterable[str],
+    entries: Mapping[str, Mapping[str, Any]],
+    prs: Iterable[Mapping[str, Any]],
+    *,
+    held: Collection[int] = (),
+) -> dict[int, str]:
+    """`entries_work`'s pull requests, each with the pickable entry it is the work of."""
     rows = list(prs)
-    out: set[int] = set()
+    out: dict[int, str] = {}
     for tid in pickable:
         if _open(entries.get(tid)):
             continue
         got = stage_work.entry_work(tid, rows, held=held)
         if got.pr is not None and isinstance(got.pr.get("number"), int):
-            out.add(got.pr["number"])
-    return frozenset(out)
+            out[got.pr["number"]] = tid
+    return out
 
 
 def pr_objects(

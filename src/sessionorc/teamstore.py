@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sessionorc import adapters, logins
+from sessionorc import adapters, logins, reading
 from sessionorc import settings as settings_mod
 from sessionorc.store import HostStore
 
@@ -47,7 +47,12 @@ def cut_over(doc: Mapping[str, Any]) -> str | None:
 
 def first_shape_off() -> bool:
     """Whether the first shape is off, for a reader outside the tick (§4.9e *What decides which shape runs*): the
-    marker in `settings.yml`, and where that file does not read, the home's last reading in `host.json`."""
+    marker in `settings.yml`, and where that file does not read, the home's last reading in `host.json`. Read once a
+    reading (`reading.once`, TD-3410)."""
+    return reading.once(("teamstore.first_shape_off",), _first_shape_off)
+
+
+def _first_shape_off() -> bool:
     doc = settings_mod.read()
     return cut_over(doc) is not None if doc is not None else HostStore().load().get("first_shape_off") is True
 

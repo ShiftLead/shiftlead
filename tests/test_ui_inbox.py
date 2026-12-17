@@ -19,7 +19,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import scratch_dir
+from conftest import plain_ages, scratch_dir
 from fastapi.testclient import TestClient
 
 UI = pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui"
@@ -1403,7 +1403,9 @@ def test_log_td_is_drawn_exactly_where_the_home_says_a_session_answers_for_the_r
     assert 'if (action === "identity_log") body = { id: b.dataset.who || "" };' in js
     assert "res.to.name || res.to.id" in js  # the RPC answers `to` as {id, name}, never a bare string
     # an answer, so the row goes (only Suspend and a board decide leave it standing), and a refusal names the control
-    assert "AO.handRing(row); row.remove(); left = true;" in js  # a state row leaves on the press (TD-340)
+    assert (
+        "AO.handRing(row); AO.qPressDrawn(row); row.remove(); left = true;" in js
+    )  # a state row leaves on the press (TD-340)
     assert 'identity_log: "Log TD"' in js and "${name} failed" in js  # a row's press: `named[action]` (TD-1997)
 
 
@@ -1807,7 +1809,7 @@ def test_an_answered_question_waits_on_them_and_is_in_neither_number():
     assert [x["id"] for x in got["waiting"]] == ["m-1"] and got["count"] == 0
     assert not got["needs"] and not got["fyi"]
     html = rows("waiting", got["waiting"])
-    assert "you answered &ldquo;merge it&rdquo;" in html and "1h 0m ago" in html
+    assert "you answered &ldquo;merge it&rdquo;" in html and "1h 0m ago" in plain_ages(html)
     assert "waiting on w1 to report the outcome" in html
     assert 'data-act="dismiss" data-id="person" data-msg="m-1"' in html
     # a question still open owes nothing yet, and a declined or lapsed one never will (§4.10)
@@ -1883,7 +1885,7 @@ def test_an_entry_handed_to_a_seat_waits_on_them_until_its_outcome_and_blocked_i
     assert "entry · debt" in html and "for shiftlead" in html and "the Inbox hides a board item" in html
     assert 'href="/focus/ao-shiftlead-techlead-ao-1"' in html and "ao-grind" in html
     assert "waiting on techlead-ao-1 to report the entry and its PR" in html
-    assert "doing: drafting TD-240 · says 10m ago" in html
+    assert "doing: drafting TD-240 · says 10m ago" in plain_ages(html)
     assert 'data-act="dismiss" data-id="person" data-msg="m-h1"' in html
     assert 'data-act="reply"' not in html and 'data-act="snooze"' not in html
     # its holder exited half way: still waiting, uncounted, and the row says so
@@ -2117,7 +2119,7 @@ def test_the_asker_doing_line_is_the_shape_every_other_surface_draws():
     got = sections_of([e], fleet=[{"id": "ao-w1", "state": "working",
                                    "doing": {"text": "rebasing #269", "at": "2026-09-19T11:30:00Z"}}])  # fmt: skip
     html = rows("waiting", got["waiting"])
-    assert "doing: rebasing #269 · says 30m ago" in html
+    assert "doing: rebasing #269 · says 30m ago" in plain_ages(html)
     # no `doing`, no line — and a malformed one costs the line, never the page
     assert "doing:" not in rows("waiting", sections_of([answered("m-2")], fleet=[{"id": "ao-w1"}])["waiting"])
     assert "doing:" not in rows(
@@ -2463,7 +2465,9 @@ def test_suspend_is_offered_only_where_there_is_something_to_stop_and_leaves_the
         'const keeps = ["suspend", "board_decide", "board_hand", "board_reply", "board_notright", "board_add"]'
         ".includes(key);" in js
     )
-    assert "AO.handRing(row); row.remove(); left = true;" in js  # a state row leaves on the press (TD-340)
+    assert (
+        "AO.handRing(row); AO.qPressDrawn(row); row.remove(); left = true;" in js
+    )  # a state row leaves on the press (TD-340)
     assert 'if (action === "suspend") body = { id: b.dataset.who || "" };' in js
     assert "why:" not in js.split('action === "suspend"')[1][:200]  # the agent composes the reason
 
@@ -3764,7 +3768,7 @@ def test_every_inbox_control_has_its_verb_under_way():
     handler = js[js.index('const b = ev.target.closest("[data-act], [data-copy]");') :]
     assert "say(" not in handler[: handler.index("const say = ")]
     # a poll's swap keeps a press in flight as it was: out, or pending (the review of #1144)
-    assert "if (f.leaves) r.remove(); else AO.markPending(r, f.verb);" in js
+    assert "if (f.leaves) { AO.qPressDrawn(r); r.remove(); } else AO.markPending(r, f.verb);" in js
 
 
 @pytest.mark.unit

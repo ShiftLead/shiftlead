@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from sessionorc import naming
+from sessionorc import reading as reading_mod
 
 # `scheduled` (design §6 *Start time*, TD-152): a record with a name, a directory, a launch record and
 # the directory's slot, but no pane yet — the home's tick creates the session at its `start_at`
@@ -1084,20 +1085,36 @@ def start_note(session: Mapping[str, Any]) -> str:
 PR_MARKS = ("merged", "closed")  # the words a PR that is no longer open carries (§4.5a **the PR's mark**)
 
 
+def repo_reading(repo: Any, repos: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """The reading of `repos` whose root is the checkout `repo`, both resolved, as `(root, reading)` — the first of
+    two that resolve alike — or None. Inside a reading the readings are indexed by resolved root once (TD-3410)."""
+
+    def index() -> dict[Path, tuple[str, dict[str, Any]]]:
+        out: dict[Path, tuple[str, dict[str, Any]]] = {}
+        for root, r in repos.items():
+            if isinstance(r, dict):
+                out.setdefault(reading_mod.resolved(root), (root, r))
+        return out
+
+    return reading_mod.once_of("models.repo_reading", (repos,), index).get(reading_mod.resolved(repo))
+
+
 def pr_marks(session: Mapping[str, Any], repos: Mapping[str, Any] | None) -> dict[int, str]:
     """The PRs of the record's repo that are no longer open, by number, as *merged* or *closed* — what
     **the PR's mark** reads (§4.5a card **report line**, TD-193). `repos` is the home's repo facts
     (§4.4 *Repo facts*, the `repos` read: a registered root to its reading, whose `prs` hold the open
     list and the month's `recent`); the record's `repo` — a worktree's main checkout — picks one. A
-    PR the readings do not hold is absent, so it is never guessed; no readings, no marks."""
+    PR the readings do not hold is absent, so it is never guessed; no readings, no marks. A repo's PRs are read
+    once a reading, however many of its records ask (TD-3410): the marks are read, never written."""
     if not repos or not session.get("repo"):
         return {}
-    want = str(Path(str(session["repo"])).resolve())
-    r = next(
-        (r for root, r in repos.items() if isinstance(r, dict) and str(Path(str(root)).resolve()) == want),
-        None,
-    )
-    prs = (r or {}).get("prs") or {}
+    got = repo_reading(session["repo"], repos)
+    return reading_mod.once_of("models.pr_marks", (got[1],), lambda: _pr_marks(got[1])) if got else {}
+
+
+def _pr_marks(r: Mapping[str, Any]) -> dict[int, str]:
+    """One repo reading's PRs no longer open, by number: `pr_marks`' one scan of them."""
+    prs = r.get("prs") or {}
     return {
         p["number"]: str(p.get("state"))
         for p in [*(prs.get("recent") or []), *(prs.get("open") or [])]

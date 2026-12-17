@@ -15,7 +15,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from datetime import date as date_cls
 from pathlib import Path
@@ -1491,6 +1491,21 @@ def editor_file_link(path: str, folder: bool = True, line: int = 1) -> dict[str,
     )
 
 
+def run_log_name(path: str, host: str, there: bool) -> dict[str, Any]:
+    """The run log's name on the Session card (design §4.5a *Focus side panel, Session card: run log*, TD-3185):
+    `{name, title, link}`. `link` is a file link, one launch since the file lies in no checkout, for a record on this
+    host whose file is `there` and an editor with a file form; else None, the name is text and the hover says why."""
+    got: dict[str, Any] = {"name": path.rsplit("/", 1)[-1], "title": path, "link": None}
+    if host != host_name():
+        got["title"] = f"{path} — on {host}: read it there"
+    elif not there:
+        got["title"] = f"{path} — removed from disk"
+    elif link := editor_file_link(path):
+        got["link"] = link
+        got["title"] = f"{path} — opens the pane's raw output in {link['label']}, control codes and all"
+    return got
+
+
 def ledger_link(path: str) -> dict[str, Any] | None:
     """**Open ledger**'s link (§4.5a, TD-1146): `editor_file_link` on a v1 file; on a v2 directory (§4.4 *Either
     layout*) the editor's folder form, with no line and no folder before it, and `dir` set — the button then
@@ -1602,6 +1617,47 @@ def age_now(iso: Any) -> str:
 
 templates.env.globals["folded"] = folded
 templates.env.globals["age_now"] = age_now
+
+
+def aged(iso: Any, now: datetime) -> dict[str, str]:
+    """An age inside a row's sentence (design §4.5 *Responsiveness* rule 4, TD-3364): its instant and its words now,
+    one part of the sentence's `parts`, which the template draws as `.age[data-since]`."""
+    return {"since": str(iso or ""), "age": _age(iso, now)}
+
+
+def ends_in(iso: Any, now: datetime, lead: str) -> dict[str, str]:
+    """A time left inside a row's sentence, as `aged` is an age: drawn as `.endsin[data-deadline]`, `lead` its words
+    before the time, and nothing at all once it is past."""
+    return {"until": str(iso or ""), "lead": lead, "left": _left(iso, now)}
+
+
+def said_text(parts: Iterable[str | Mapping[str, str]]) -> str:
+    """A sentence's `parts` as its plain words (`text`, which `ao card` and Find read): the strings, and each instant
+    in the words it was built with."""
+    out = []
+    for p in parts:
+        if isinstance(p, str):
+            out.append(p)
+        elif "until" in p:
+            out.append(p["lead"] + p["left"] if p.get("left") else "")
+        else:
+            out.append(p["age"])
+    return "".join(out)
+
+
+def clauses(*said: str | list[str | dict[str, str]]) -> list[str | dict[str, str]]:
+    """A sentence's `parts` from its clauses, the empty ones left out and *·* between the rest."""
+    out: list[str | dict[str, str]] = []
+    for c in said:
+        if c:
+            out += [*([" · "] if out else []), *([c] if isinstance(c, str) else c)]
+    return out
+
+
+def stood(word: str, iso: Any, now: datetime) -> list[str | dict[str, str]]:
+    """*red 3h 5m*, or the word alone where its instant cannot be read: a clause of a sentence's `parts`."""
+    got = aged(iso, now)
+    return [f"{word} ", got] if got["age"] else [word]
 
 
 def _left(iso: str | None, now: datetime) -> str:

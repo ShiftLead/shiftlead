@@ -14,7 +14,7 @@
 {% elif line %}
 <section class="qgroup" data-group="completed"><div class="rlist qdone">
   <div class="qdline opens" data-key="{{ line.kind }}:{{ line.show }}" data-ids="{{ line.ids | join(' ') }}">
-    <div class="qdhead"><span class="qsub qage">Recently completed · {{ line.age }}</span><span class="qid mono strong">{{ line.show }}</span><span class="qtitle">{{ line.title }}</span>{% if line.n > 1 %}<span class="qright"><span class="qsub">{{ line.n }} entries</span></span>{% endif %}</div>
+    <div class="qdhead"><span class="qsub qage">Recently completed · {% if line.since %}<span class="age" data-since="{{ line.since }}">{{ line.age }}</span>{% else %}{{ line.age }}{% endif %}</span><span class="qid mono strong">{{ line.show }}</span><span class="qtitle">{{ line.title }}</span>{% if line.n > 1 %}<span class="qright"><span class="qsub">{{ line.n }} entries</span></span>{% endif %}</div>
     <div class="qdbody">{% for e in line.entries %}<div class="qdres"><span class="qid mono">{{ e.show }}</span>{% if e.pr %} <span class="mono">#{{ e.pr }}</span>{% endif %}{% if line.entries | length > 1 %} <span class="qsub">{{ e.title }}</span>{% endif %}<div class="qsub">{{ e.resolved or 'no Resolved line' }}</div></div>{% else %}<div class="qsub">no Resolved line</div>{% endfor %}</div>
   </div>
 </div></section>

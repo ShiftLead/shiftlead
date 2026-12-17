@@ -81,6 +81,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     FLOW_WHATS,  # noqa: F401
     FLOWS,  # noqa: F401
     HOLD_WORDS,  # noqa: F401
+    LOG_STAYS,  # noqa: F401
     MEMBER_HOLD,  # noqa: F401
     MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
@@ -200,6 +201,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _usage_profiles,  # noqa: F401
     _who_ctx,
     age_now,  # noqa: F401
+    aged,  # noqa: F401
     asked_once_words,  # noqa: F401
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
@@ -208,10 +210,12 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     card_shape,  # noqa: F401
     card_whole,  # noqa: F401
     checkout_of,  # noqa: F401
+    clauses,  # noqa: F401
     close_state,  # noqa: F401
     editor_file,  # noqa: F401
     editor_file_link,  # noqa: F401
     editor_link,  # noqa: F401
+    ends_in,  # noqa: F401
     folded,  # noqa: F401
     form_person,
     go_now,  # noqa: F401
@@ -241,12 +245,15 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     role_review,
     routed_around,  # noqa: F401
     rpc,  # noqa: F401
+    run_log_name,
+    said_text,  # noqa: F401
     settled_by_work,  # noqa: F401
     shaped,  # noqa: F401
     short_date,  # noqa: F401
     start_fields,  # noqa: F401
     state_words,  # noqa: F401
     static_url,  # noqa: F401
+    stood,  # noqa: F401
     stop_fields,  # noqa: F401
     suggested_answers,  # noqa: F401
     suggested_heads,  # noqa: F401
@@ -331,26 +338,32 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _ledger_cross,  # noqa: F401
     _ledger_group,  # noqa: F401
     _ledger_stamp,  # noqa: F401
+    _live_named,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
     _order_teams,  # noqa: F401
     _orphan_held,  # noqa: F401
     _outcome_of,  # noqa: F401
     _owing,  # noqa: F401
+    _parts_of,  # noqa: F401
     _parts_text,  # noqa: F401
     _pr_parts,  # noqa: F401
     _rail_teams,  # noqa: F401
     _record_name,  # noqa: F401
     _resolved,  # noqa: F401
+    _said_at,  # noqa: F401
     _same_ref,  # noqa: F401
     _shot_host_down,  # noqa: F401
     _shot_on_host,  # noqa: F401
     _shot_on_origin,  # noqa: F401
     _shot_seen,  # noqa: F401
+    _stuck_cut,  # noqa: F401
+    _stuck_head,  # noqa: F401
     _stuck_job_words,  # noqa: F401
+    _stuck_queued,  # noqa: F401
     _stuck_reason,  # noqa: F401
+    _stuck_said,  # noqa: F401
     _stuck_team_words,  # noqa: F401
-    _stuck_text,  # noqa: F401
     _subject_of,  # noqa: F401
     _team_wound,  # noqa: F401
     _trail_rows,  # noqa: F401
@@ -393,6 +406,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     horizon_left,
     horizon_of,  # noqa: F401
     idle_open_mark,  # noqa: F401
+    idle_open_said,  # noqa: F401
     in_place,  # noqa: F401
     inbox_sections,  # noqa: F401
     kept_copy,  # noqa: F401
@@ -407,6 +421,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     left_behind_rows,
     live_look,  # noqa: F401
     login_pr_rows,
+    login_pr_said,  # noqa: F401
     login_pr_state,  # noqa: F401
     look_pair,  # noqa: F401
     look_review,  # noqa: F401
@@ -448,6 +463,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     with_standings,
     work_finished,  # noqa: F401
     work_held,  # noqa: F401
+    work_held_said,  # noqa: F401
     work_ids,  # noqa: F401
     work_note,  # noqa: F401
     work_questions,  # noqa: F401
@@ -1823,6 +1839,8 @@ _ROWS_DEADLINE: contextvars.ContextVar[dict[str, float] | None] = contextvars.Co
 _ROWS_DERIVE: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_derive", default=False)
 # inside the rows' build, what it has derived once already, which a second read in the same build takes (TD-3217)
 _BUILT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("rows_built", default=None)
+# …and how long it has waited for the host agent's answers (`Readings.call`, TD-3411), ms; none outside a build
+_READ_MS: contextvars.ContextVar[dict[str, float] | None] = contextvars.ContextVar("rows_read_ms", default=None)
 # the press serial a request sends back (`press=<n>`, TD-3262): the pressing page's own re-read, which alone waits for
 # a build begun after its press; 0 for none, and no read waits on a serial it does not send
 _ROWS_PRESS: contextvars.ContextVar[int] = contextvars.ContextVar("rows_press", default=0)
@@ -2184,7 +2202,7 @@ class Readings:
     `ao inbox --counts` makes its own, so both count with the one `counts_now`."""
 
     def __init__(self, call: Any = None) -> None:
-        self.call = call or agent_call
+        self._call = call or agent_call
         self.defs_cache: dict[str, Any] = {"at": 0.0, "org": None}
         self.identity_cache: dict[str, Any] = {"at": 0.0, "info": None}
         self.pull_cache: dict[str, Any] = {"at": float("-inf")}
@@ -2208,6 +2226,18 @@ class Readings:
         # whether any page's stream says it is visible (`CountsKeeper.watching`): the build reads the person inbox
         # with `watching` then, which the home keeps as Looking (§4.10 *When: once, after a minute*, TD-3262)
         self.watching: Callable[[], bool] = lambda: False
+
+    async def call(self, method: str, **params: Any) -> Any:
+        """One host-agent RPC of this reader's. A rows' build adds up its waits here (`_READ_MS`): it makes them in
+        turn, so their sum is the time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411)."""
+        box = _READ_MS.get()
+        if box is None:
+            return await self._call(method, **params)
+        t0 = time.perf_counter()
+        try:
+            return await self._call(method, **params)
+        finally:
+            box["ms"] += (time.perf_counter() - t0) * 1000
 
     async def kept(self) -> dict[str, Any] | None:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
@@ -2274,23 +2304,28 @@ class Readings:
         return {**mine["inbox"], "sections": mine["sections"], "down": self.rows.down if self.rows else None}
 
     async def rows_build(self) -> dict[str, Any]:
-        """The rows' one build (TD-3192, TD-3217), on the readings whole: the `repos` reading once, without the
-        ledger's history alone, the records, the person inbox and the `queue` reading, then what is true for
+        """The rows' one build (TD-3192, TD-3217): the `repos` reading once, without the parts no row of it reads
+        (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox and the `queue` reading, then what is true for
         everyone — every repo's board rows, derived again only for the repos whose reading moved — and a person's
         view of it by name: the ledger's rows that wait on them, each repo's derived again only where its reading or
         what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
         loop. It answers the counts it was made from and whether its `queue` reading is under its repo readings
-        (`rows.made_from`). Run by the keeper in a context of its own, never a request's.
+        (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and each repo reading's `n`
+        (`repos_n`), from which the keeper says how many moved (TD-3411). Run by the keeper in a context of its own,
+        never a request's.
 
         The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
-        host's entry, a checkout's board path, the profiles and logins — is read once per build."""
+        host's entry, a checkout's board path, the profiles and logins — is read once per build, and a scan its rows
+        share is an index made on its first ask and gone with the build (`reading.once_of`, TD-3410)."""
         with reading_mod.one_reading():
             return await self._rows_build()
 
     async def _rows_build(self) -> dict[str, Any]:
         _DERIVING.set(True)
-        _REPOS_MEMO.set({"omit": ("ledger.recent",)})
+        _REPOS_MEMO.set({"omit": REPOS_OMIT_INBOX})  # what no row of it reads stays at the home (TD-3410)
         _BUILT.set({})
+        waited = {"ms": 0.0}
+        _READ_MS.set(waited)
         with contextlib.suppress(Exception):  # display settings: a failed read keeps the last
             uiconf.set_read(await self.call("settings"))
         fleet = await self.call("list")
@@ -2311,7 +2346,9 @@ class Readings:
         counts, whole = rows_mod.made_from(
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
-        return {**everyone, "people": people, "counts": counts, "whole": whole}
+        repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
+        made = {"counts": counts, "whole": whole, "read_ms": waited["ms"], "repos_n": repos_n}
+        return {**everyone, "people": people, **made}
 
     async def person_rows(
         self, fleet: list[dict[str, Any]], inbox: dict[str, Any], queue: dict[str, Any] | None
@@ -2533,7 +2570,9 @@ class Readings:
         icons = await role_icons(fleet)
         seats = await self.seats_of(fleet)
         # what each waits on (§4.2 *Waiting*, TD-428), so a row's pill is the Org card's
-        waits, repos = await self.person_waits(), (await self.repo_facts())[0]
+        waits, repos = await self.person_waits(), {}
+        with contextlib.suppress(Exception):  # an older agent, a node's link down: no marks, no PR rows
+            repos = await self.repos()
         # every record's view off the loop (TD-670): ~2 ms a record with the live home's repo readings,
         # on every recount of the Inbox's counts as on the page's read
         views = await asyncio.to_thread(
@@ -3101,6 +3140,8 @@ def create_app() -> FastAPI:
         response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
         if rd.rows.took_ms is not None:  # the kept rows' last build, for a reader (TD-3192; told by TD-3217)
             response.headers["X-Rows-Build"] = f"{rd.rows.took_ms:.1f}"
+            if rd.rows.work_ms is not None:  # …less its wait for the host agent's answers (TD-3411)
+                response.headers["X-Rows-Work"] = f"{rd.rows.work_ms:.1f}"
         return response
 
     @app.post("/api/timing")
@@ -3890,6 +3931,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # level, the directory or above it — read here, where the links are drawn (a record on this host)
         here = v.get("editor") and v.get("host") == host_name() and v.get("dir")
         v["git_root"] = await asyncio.to_thread(gitinfo.toplevel, Path(str(v["dir"]))) if here else ""
+        # §4.5a *Focus side panel, Session card: run log* (TD-3185): the name's link, or its text's reason. The file is
+        # looked for here, as the page loads, and never in `view`, which every push runs
+        if log := v.get("run_log"):
+            there = v.get("host") == host_name() and await asyncio.to_thread(os.path.isfile, log)
+            v["run_log_name"] = run_log_name(log, str(v.get("host") or ""), there)
         # §4.5 *Saved prompts* (TD-3248): only the pinned rows' bodies go into the page, on an agent record alone
         pinned, saved_count = await asyncio.to_thread(saved_prompts.pinned) if v["agent"] else ([], 0)
         return templates.TemplateResponse(
@@ -6373,10 +6419,10 @@ async def inbox_reading(
         entries_open=lf.get("entries"),
         archived_week=inbox.get("archived_week") or 0,
     )
-    later = split_later(lf, hz["ahead"], index, hz["hidden"], entries=lf.get("entries"), waiting=hz["waiting"])[2]
     # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there (§4.5 screen 6
-    # *Where a row is drawn*, TD-771): *Later* keeps the rest
-    lf, ahead, _, unshown = split_later(
+    # *Where a row is drawn*, TD-771): *Later* keeps the rest. One split answers both: which rows a card takes does not
+    # depend on the due lines (TD-3410)
+    lf, ahead, later, unshown = split_later(
         lf, hz["ahead"], index, hz["hidden"], hz["due"], lf.get("entries"), hz["waiting"]
     )
     hz = horizon_left(hz, ahead, unshown)

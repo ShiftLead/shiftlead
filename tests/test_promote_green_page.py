@@ -58,7 +58,8 @@ def render(r: dict, section: str) -> str:
 def test_the_row_adds_the_green_commit_after_its_checks_part_on_every_form_that_draws_promote():
     r = row()  # `auto` off, counted
     assert r["text"] == "shiftlead · live 4444444 · main 9999999, 3 commits ahead · checks pending" + PASSED
-    assert r["green"] == {"sha": GREEN, "sha7": "7777777", "age": "5m", "behind": 2, "subject": "TD-1: a fix"}
+    assert r["green"] == {"sha": GREEN, "sha7": "7777777", "age": "5m", "behind": 2, "subject": "TD-1: a fix",
+                          "at": reading()["green"]["at"]}  # fmt: skip
     assert inbox_sections([], states=[r])["count"] == 1  # in no count of its own: the row's one
     # under `auto`, in FYI: the clause after the checks part, `auto`'s words after it
     r = row(auto=True, acts={"settles_in": 360})

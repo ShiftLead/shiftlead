@@ -38,8 +38,9 @@ the person is looking, which would leave what falls due untold for two minutes (
   presses over the last week have a median, press to answer, over `PRESS_BUDGET` is told on the last line, one line
   a control, and fails nothing. It presses nothing itself.
 - Beside it the home's rows timings (`rows-timings.jsonl`, the UI's builds of the rows a page draws, a `rows` line
-  each, §4.4 *The rows a page draws*, TD-3217): a median over the last week past `ROWS_BUDGET` is told after the
-  presses, and fails nothing.
+  each, §4.4 *The rows a page draws*, TD-3217): the last week's median of their own work (`work_ms`, the build less its
+  wait for the host agent's answers), over the builds that found one repo's reading moved (TD-3411), is told after the
+  presses when past `ROWS_BUDGET`, and fails nothing.
 - After a page's second load the browser half reads the document's width at each of `WIDTHS` (§4.5 *Widths*, TD-3170),
   with no load of its own: one wider than its window is told on the last line, one line a page, and fails nothing.
 
@@ -117,7 +118,7 @@ BUDGET = {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/sett
 WIRE_BUDGET = 150 * 1024
 PRESS_BUDGET = 1.0  # §4.5 *Responsiveness*: a press's answer, in seconds, its median over the week told (TD-3191)
 PRESS_WEEK = 7 * 86400.0
-ROWS_BUDGET = 200.0  # §4.5 *Responsiveness*: the UI's build of the rows a page draws, ms, its median over the week
+ROWS_BUDGET = 200.0  # §4.5 *Responsiveness*: a rows build's own work after one repo moved, ms, the week's median
 DOM_BUDGET = 1.0
 DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domContentLoadedEventEnd ?? null"
 # §4.5 *Widths* (TD-3170): each shape at a common width and at its narrowest, in px, and the height they are read at
@@ -345,11 +346,14 @@ def slow_presses(path: Path, now: datetime | None = None) -> list[str]:
 
 
 def slow_rows(path: Path, now: datetime | None = None) -> list[str]:
-    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, each a `rows` line of the rows file
-    with its `build_ms`, told when their median over the last `PRESS_WEEK` is past `ROWS_BUDGET` — one line, or none.
-    A file that is absent or unreadable, or a line that does not read, tells nothing."""
+    """§4.5 *Responsiveness* (TD-3217, TD-3411): the UI's builds of the rows a page draws, each a `rows` line of the
+    rows file. Judged is the median `work_ms`, the build less its wait for the host agent's answers, over the last
+    `PRESS_WEEK`'s builds that found one repo's reading moved (`moved` is 1): past `ROWS_BUDGET` it is told, with those
+    builds' whole and read medians beside it — one line, or none. A line without those fields, as an older one, or with
+    another `moved`, is not judged: a quicker build with nothing moved never hides one over the budget. A file that is
+    absent or unreadable, or a line that does not read, tells nothing."""
     now = now or datetime.now(UTC)
-    took: list[float] = []
+    took: list[tuple[float, float, float]] = []  # each build's own work, whole and reads
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeDecodeError):
@@ -357,18 +361,22 @@ def slow_rows(path: Path, now: datetime | None = None) -> list[str]:
     for line in lines:
         try:
             rec = json.loads(line)
-            if rec.get("control") != "rows":
+            if rec.get("control") != "rows" or rec["moved"] != 1:
                 continue
             at = datetime.fromisoformat(rec["at"])
-            ms = float(rec["build_ms"])
+            ms = (float(rec["work_ms"]), float(rec["build_ms"]), float(rec["read_ms"]))
         except (ValueError, KeyError, TypeError, AttributeError):
             continue
         if at.tzinfo is not None and (now - at).total_seconds() <= PRESS_WEEK:
             took.append(ms)
-    if not took or (median := statistics.median(took)) <= ROWS_BUDGET:
+    if not took:
         return []
-    n = len(took)
-    return [f"rows build over budget: median {median:.0f} ms over {n} build{'' if n == 1 else 's'}"]
+    work, whole, reads = (statistics.median(xs) for xs in zip(*took, strict=True))
+    if work <= ROWS_BUDGET:
+        return []
+    builds = f"{len(took)} build{'' if len(took) == 1 else 's'} after one repo moved"
+    over = f"median {work:.0f} ms of its own work over {builds} (whole {whole:.0f} ms, reads {reads:.0f} ms)"
+    return [f"rows build over budget: {over}"]
 
 
 def too_wide(row: dict[str, Any]) -> str | None:

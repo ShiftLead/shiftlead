@@ -1,11 +1,11 @@
 """§4.5 *Page loads*: *Each fixed text once a page* (TD-3294, built by TD-3298), in a browser on the seeded home of
-`test_ui_page_bytes`: a control carrying `data-tip` shows its help sentence as its `title` once hovered or focused,
-on a load and on a control a re-read drew; Settings' **Send a test** keeps *save first* while its card holds changes
-and takes its sentence back once clean; the Flows page's **+ New flow** and the Focus's ending banner's **Resume**
-carry theirs; on a card's page a header part whose control was hovered, and a mail row hovered (its paths asked and
-linked, TD-3312), and a mail row's *context* fold opened (filled, TD-3341), are left in place by an unchanged
-re-read, a minute turned on the page's clock among it (TD-3398); and the team page's head, its **Start** hovered, is
-left in place by its own unchanged re-read."""
+`test_ui_page_bytes`: a control carrying `data-tip` shows its help sentence as its `title` once hovered or focused, on
+a load and on a control a re-read drew; Settings' **Send a test** keeps *save first* while its card holds changes and
+takes its sentence back once clean; the Flows page's **+ New flow**, **Copy**, **Delete** and **Save** and each control
+of the Focus's ending banner carry theirs (TD-3321); on a card's page a header part whose control was hovered, and a
+mail row hovered (its paths asked and linked, TD-3312), and a mail row's *context* fold opened (filled, TD-3341), are
+left in place by an unchanged re-read, a minute turned on the page's clock among it (TD-3398); and the team page's
+head, its **Start** hovered, is left in place by its own unchanged re-read."""
 
 from __future__ import annotations
 
@@ -31,11 +31,27 @@ EXITED = {
     "adapter": "claude-code",
     "adapter_id": "0b7c-resume-me",
     "unattended": False,
+    "supervised": True,  # restartable, so the banner draws Restart
     "ending_text": "exited by itself",
     "created": "2026-12-15T09:00:00Z",
     "tail": [],
     "capabilities": [],
     "controllers": [],
+}
+
+# a flow of the person's, which the Flows page opens editable: Copy, Delete and Save in its head
+OWN_FLOW = {
+    "name": "mine",
+    "place": "own",
+    "version": "v1",
+    "text": "",
+    "problems": [],
+    "info": [],
+    "doc": {
+        "format": 3,
+        "name": "mine",
+        "stages": [{"name": "Build", "does": "build", "model": "opus", "takes": "any", "work-pushed": "merge"}],
+    },
 }
 
 
@@ -51,8 +67,8 @@ def served(tmp_path, monkeypatch):
         async def call(self, method, **kw):
             if method == "get":
                 return {**EXITED, "dir": str(tmp_path / "samscrape"), "repo": str(tmp_path / "samscrape")}
-            if method == "flows":  # no flow yet: the page draws its list, + New flow on it
-                return {"flows": [], "models": [], "briefs": {}, "max_moves": 25}
+            if method == "flows":
+                return {"flows": [OWN_FLOW], "models": ["opus"], "briefs": {}, "max_moves": 25}
             return await super().call(method, **kw)
 
     monkeypatch.setattr(ui, "LocalClient", Fake)
@@ -127,19 +143,23 @@ with sync_playwright() as p:
     test.dispatch_event("pointerover")
     out["clean"] = test.evaluate(TIP)
 
-    # the Flows page's + New flow, drawn by flows.js
+    # the Flows page's + New flow and an editable flow's Copy, Delete and Save, drawn by flows.js
     pg.goto(url + "/flows", wait_until="load")
     pg.wait_for_selector('[data-fl="new"]', state="attached")  # one in the phone's pick, hidden here
-    out["flows_new"] = pg.evaluate("[document.querySelector('[data-fl=\"new\"]').title, AO.help('flows-new')]")
+    SET = "([sel, key]) => [document.querySelector(sel)?.title, AO.help(key)]"
+    for name, act in (("flows_new", "new"), ("flows_copy", "copy"), ("flows_delete", "del"), ("flows_save", "save")):
+        out[name] = pg.evaluate(SET, [f'[data-fl="{act}"]', name.replace("_", "-")])
 
-    # the Focus's ending banner: Resume and Forget, their sentences by key
+    # the Focus's ending banner: each control's sentence by key
     pg.goto(url + "/focus/ended-1", wait_until="load")
     try:
         pg.wait_for_selector('#fexited [data-act="resume"]', state="attached", timeout=10000)
     except Exception:
         c = pg.content(); sys.exit("\n".join(errs[-8:]) + "\n" + c[c.find("fexited") - 300:][:1500])
-    out["resume"] = pg.evaluate("[document.querySelector('#fexited [data-act=\"resume\"]').title, AO.help('resume')]")
-    out["forget"] = pg.evaluate("[document.querySelector('#fexited [data-act=\"remove\"]').title, AO.help('forget')]")
+    for key in ("resume", "resume-form", "restart"):
+        out[key] = pg.evaluate(SET, [f'#fexited [data-act="{key}"]', key])
+    out["new-here"] = pg.evaluate(SET, ['#fexited a[href^="/new?"]', "new-here"])
+    out["forget"] = pg.evaluate(SET, ['#fexited [data-act="remove"]', "forget"])
 
     # a card's page: a control hovered (its title set), the pointer moved off, a text selection in its part;
     # an unchanged re-read leaves the part in place, the same element, the selection kept
@@ -177,7 +197,8 @@ def test_a_tip_becomes_its_title_and_a_title_the_script_set_wins(served, browser
         assert got[k]["title"] == got[k]["help"] and got[k]["help"], (k, got[k])
     assert got["dirty"]["title"] == "save first: a test sends the saved values", got["dirty"]
     assert got["clean"]["title"] == got["clean"]["help"] and got["clean"]["key"] == "telegram-test", got["clean"]
-    for k in ("flows_new", "resume"):
+    flows = ("flows_new", "flows_copy", "flows_delete", "flows_save")
+    for k in (*flows, "resume", "resume-form", "restart", "new-here"):
         assert got[k][0] == got[k][1] and got[k][1], (k, got[k])
     assert got["forget"][0].startswith(got["forget"][1]) and got["forget"][1], got["forget"]
     assert got["selected"] > 0 and got["card_after"] == {"kept": True, "connected": True}, got

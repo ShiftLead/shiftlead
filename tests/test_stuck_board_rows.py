@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import plain_ages
 from test_ui_queue import NOW, at, queue
 
 from shiftlead import cli
@@ -90,7 +91,7 @@ def test_a_stuck_decided_line_with_an_actor_opens_its_focus(tmp_path, monkeypatc
     assert r["stuck"]["text"].startswith("stuck 1h 30m: the Go on TD-21 — grinder-1 is at its usage cap")
     one = ui.templates.get_template("queue_mail.html")
     html = one.render(e={**r, "want": "do"}, section="needs", origin="", board_choices={})
-    assert 'href="/focus/g1"' in html and "stuck 1h 30m: the Go on TD-21" in html
+    assert 'href="/focus/g1"' in html and "stuck 1h 30m: the Go on TD-21" in plain_ages(html)
 
 
 @pytest.mark.unit

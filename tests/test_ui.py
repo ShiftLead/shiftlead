@@ -1540,7 +1540,7 @@ def test_the_card_shows_what_the_session_says_it_is_doing_before_the_tail(tmp_pa
     at = (datetime.now(UTC) - timedelta(minutes=11)).isoformat().replace("+00:00", "Z")
     text = "rebasing the branch onto main and re-running the suite"
     said = view({**base, "doing": {"text": text, "at": at}})
-    assert said["doing"] == {"text": text, "age": "11m"}
+    assert said["doing"] == {"text": text, "age": "11m", "at": at}
     html = card.render(s=said)
     assert text in html and "says · 11m ago" in html
     assert "bypass permissions on" not in html  # the tool's chrome gives way to the session's word
@@ -1558,7 +1558,7 @@ def test_the_card_shows_what_the_session_says_it_is_doing_before_the_tail(tmp_pa
         assert "bypass permissions on" in card.render(s=d)
     # an instant it cannot read is still a line: the age is empty, the words stand
     noage = view({**base, "doing": {"text": text, "at": "half six"}})
-    assert noage["doing"] == {"text": text, "age": ""}
+    assert noage["doing"] == {"text": text, "age": "", "at": "half six"}
     assert text in card.render(s=noage)
 
 

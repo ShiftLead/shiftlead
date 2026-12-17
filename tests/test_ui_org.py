@@ -1084,7 +1084,7 @@ def test_an_unattended_ended_card_says_when_its_record_goes_or_what_holds_it(tmp
     at = view(_card(**closed, forget_at=soon))
     assert at["closed_keep"] == f"forgotten by itself at {_clock(soon)}" and _clock(soon)
     assert at["slot"]["full"].startswith(f"closed at 2026-09-21T01:00:00Z · forgotten by itself at {_clock(soon)}")
-    tail = "; until then its run log stays readable."
+    tail = "; its run log stays on its host after that, until the disk sweep takes it."
     assert at["keep_line"] == f"This record is forgotten by itself at {_clock(soon)}{tail}"
     assert view(_card(**closed, forget_at=gone))["closed_keep"] == "forgotten by itself in a minute or two"
     # a hold: *kept while* and its words, and on a closed record the reconcile's day as the latest

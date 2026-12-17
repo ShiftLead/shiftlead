@@ -434,10 +434,10 @@ Q = Q[: Q.index("AO.REPO_WINDOWS")]
 
 
 def test_a_reread_patches_and_only_refresh_and_a_hidden_page_draw_whole():
-    read = Q[Q.index("async function reread()") :]
+    read = Q[Q.index("async function read(ask)") :]
     read = read[: read.index('document.addEventListener("visibilitychange"')]
     assert "lists.innerHTML" not in read
-    assert "if (document.hidden || whole) drawWhole({ keepOpen: true }); else patch();" in read
+    assert "if (document.hidden || ask.whole) drawWhole({ keepOpen: true, anchor: ask.anchor }); else patch();" in read
     # a reading that fails, or answers without a served Queue, is no reading
     assert 'if (!fresh || !$("#qcounts", fresh)) { notLive(); return; }' in read
     assert "if (sent < lastMove) return;" in read  # a read that left before the last move is dropped
@@ -448,7 +448,7 @@ def test_a_held_card_waits_and_its_gone_does_not():
     p = Q[Q.index("function patch()") : Q.index("function drawBar(")]
     assert p.index("if (holds(el))") < p.index("patchCard(el, r,")
     assert "AO.qGone(u," in p[p.index("if (holds(el))") :]  # marked after the hold, on every card
-    assert "AO.qcardReapply(lists);" in p  # the own press's keep reapplied over the patch
+    assert "AO.qcardReapply(lists, reading, drew);" in p  # the own press's keep reapplied over the patch
 
 
 def test_a_patch_never_remarks_the_picks():
@@ -519,7 +519,7 @@ def test_completed_and_other_work_lines_patch_by_key_and_count_nothing():
     assert "patchLines();" in p
     lines = Q[Q.index("function patchLines()") :]
     lines = lines[: lines.index("\n    }\n")]
-    assert '".qdline[data-key], .qother[data-key]"' in lines
+    assert 'const LINES = ".qdline[data-key], .qother[data-key]";' in Q and "$$(LINES, lists)" in lines
     assert 'n.hidden = hid; n.classList.toggle("qoff", off);' in lines and "if (open) openLine(n);" in lines
     assert "if (!r || !quiet(el)) return;" in lines  # a line gone from the reading stays as drawn
     t = Path(APP_JS).parents[1] / "templates" / "queue_part.html"

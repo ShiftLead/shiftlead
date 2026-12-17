@@ -38,7 +38,8 @@ COMMENT = (
     "nobody is waiting on (design §4.4 *What a cut-short write leaves*)."
 )
 
-# every body `_land` opens a pull request with; `CLEAR_BODY` carries a why, so it is matched by its two ends
+# every body `_land` opens a pull request with: these are matched whole, and one that carries words of its own
+# (a why, the checks it gated) by its two ends, in `_ENDS`
 _BODIES = frozenset(
     b.strip()
     for b in (
@@ -50,7 +51,13 @@ _BODIES = frozenset(
         board_mod.UNAPPLIED_BODY,
     )
 )
-_CLEAR_HEAD, _, _CLEAR_TAIL = board_mod.CLEAR_BODY.partition("{why}")
+_ENDS = tuple(
+    (head, tail)
+    for head, _, tail in (
+        board_mod.CLEAR_BODY.partition("{why}"),
+        board_mod.ARCHIVE_GATED_BODY.partition("{checks}"),
+    )
+)
 
 
 def write_back_body(body: str) -> bool:
@@ -58,7 +65,7 @@ def write_back_body(body: str) -> bool:
     body = (body or "").strip()
     if body in _BODIES:
         return True
-    return body.startswith(_CLEAR_HEAD) and body.endswith(_CLEAR_TAIL) and len(body) > len(_CLEAR_HEAD + _CLEAR_TAIL)
+    return any(body.startswith(h) and body.endswith(t) and len(body) > len(h + t) for h, t in _ENDS)
 
 
 def branch_time(branch: str, repo: str) -> datetime | None:

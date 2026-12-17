@@ -31,6 +31,7 @@ from sessionorc.models import (
     has_control,
     open_prompts,
     pr_marks,
+    repo_reading,
     report_head,
     report_line,
     report_ref,
@@ -192,10 +193,8 @@ def pr_repo(s: Mapping[str, Any], repos: Mapping[str, Any] | None) -> str:
     reading of it."""
     if not repos or not s.get("repo"):
         return ""
-    want = str(Path(str(s["repo"])).resolve())
-    return next(
-        (str(root) for root, r in repos.items() if isinstance(r, dict) and str(Path(str(root)).resolve()) == want), ""
-    )
+    got = repo_reading(s["repo"], repos)
+    return str(got[0]) if got else ""
 
 
 def repo_pr_marks(root: str, reading: Any) -> dict[str, str]:
@@ -635,7 +634,7 @@ def view(
     doing = s.get("doing")
     doing = doing if isinstance(doing, dict) else {}
     text = str(doing.get("text") or "").strip() if isinstance(doing.get("text"), str) else ""
-    d["doing"] = {"text": text, "age": _age(doing.get("at"), now)} if text else None
+    d["doing"] = {"text": text, "at": str(doing.get("at") or ""), "age": _age(doing.get("at"), now)} if text else None
     # design §4.5a card / Focus header **title** (§4.3 `title()`, TD-074): the session's name as its
     # tool holds it, observed from the pane and cleaned there. Display only and always shown when
     # there is one — it is a name, not a status, so it is not a fallback for the `doing` line. Empty
@@ -1592,12 +1591,16 @@ def keep_words(s: Mapping[str, Any], now: datetime) -> str:
     return closed_keep() if closed is not None else ""
 
 
+# what outlives the record (§4.5 *The Focus screen's anatomy* item 3, §4.6 *Run-log retention*; TD-3185)
+LOG_STAYS = "its run log stays on its host after that, until the disk sweep takes it."
+
+
 def keep_line(s: Mapping[str, Any], words: str) -> str:
     """The Details banner's **i** paragraph on how long the record stays (§4.5 *The Focus screen's anatomy* item 3,
     TD-964, TD-3026): the record's own words where its view carries them, else the closed record's day."""
     if words and (s.get("held") or s.get("forget_at")):
-        return f"This record is {words}; until then its run log stays readable."
-    return f"A closed record is {closed_keep()}; until then its run log stays readable."
+        return f"This record is {words}; {LOG_STAYS}"
+    return f"A closed record is {closed_keep()}; {LOG_STAYS}"
 
 
 def next_act(d: dict[str, Any]) -> str:

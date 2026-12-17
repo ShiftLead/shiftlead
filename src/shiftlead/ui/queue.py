@@ -22,6 +22,7 @@ from sessionorc import board as board_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
+from sessionorc import reading as reading_mod
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
@@ -52,7 +53,7 @@ from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
 from shiftlead.org import DIRECTOR_TRIGGER
 
-from .common import _age, _instant, card_path, close_state, editor_file_link, promote_reading
+from .common import _age, _instant, card_path, clauses, close_state, editor_file_link, promote_reading, said_text
 
 # Recently completed's window picker (§4.5 screen 12, §4.5a *Queue page, Recently completed*): its
 # words, in order, and how far back each reaches; *day* is drawn first (26–69 entries close in a day)
@@ -275,10 +276,13 @@ def _item_home(
     elif kind == "stuck":
         # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
         # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
-        # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card
+        # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card. A pull
+        # request's (TD-3152) is its stage record's entry, else the entry it names in its repo's rows
         w = e.get("work") if isinstance(e.get("work"), Mapping) else {}
         repo = str(w.get("repo") or "").strip() or None
         held, _ = held_refs(w.get("about"), " ".join(str(r) for r in w.get("refs") or ()), index, repo)
+        if not w.get("about") and (named_by := pr_entry(index, repo, w.get("pr"))) in index:
+            held = [str(named_by)]
         if not held:
             return inbox
         card, row = index[held[0]][:2]
@@ -607,12 +611,19 @@ def synopsis_view(syn: Any) -> dict[str, Any] | None:
     TD-1536): `{editor, web}` — `editor` the person's file link to the copy on this host's disk (`editor_file_link`,
     None under `open_in: none`, a template with no `{path}`, or no copy on the disk), `web` the file on GitHub,
     `<repo_web>/blob/<branch>/<path>`, the branch percent-encoded with its `/` kept ('' where the repo's origin is
-    no GitHub). `syn` is the reading's `{editor_path, branch, path, root}` (a mapping, or `card_index`'s tuple of
-    them in that order); None where there is neither link, or no synopsis."""
+    no GitHub; read once a reading for one synopsis, TD-3410). `syn` is the reading's `{editor_path, branch, path,
+    root}` (a mapping, or `card_index`'s tuple of them in that order); None where there is neither link, or no
+    synopsis."""
     if isinstance(syn, tuple):
         syn = dict(zip(("editor_path", "branch", "path", "root"), syn, strict=False))
     if not isinstance(syn, Mapping) or not syn.get("path"):
         return None
+    key = ("queue.synopsis_view", *(str(syn.get(k) or "") for k in ("editor_path", "branch", "path", "root")))
+    got = reading_mod.once(key, lambda: _synopsis_links(syn))
+    return dict(got) if got else None
+
+
+def _synopsis_links(syn: Mapping[str, Any]) -> dict[str, Any] | None:
     editor = editor_file_link(str(syn["editor_path"])) if syn.get("editor_path") else None
     base = review_mod.repo_web(str(syn.get("root") or "")) if syn.get("root") and syn.get("branch") else ""
     web = f"{base}/blob/{quote(str(syn['branch']), safe='/')}/{syn['path']}" if base else ""
@@ -902,6 +913,12 @@ def _aged(closed: Any, at: datetime | None, now: datetime) -> str:
         days = (now.date() - at.date()).days
         return "today" if days <= 0 else f"{days}d"
     return _age(at.isoformat(), now)
+
+
+def _aged_from(closed: Any, at: datetime | None) -> str:
+    """The instant `_aged`'s words count from, which the page's tick reads, or "" for a date alone, whose *today* or
+    *3d* moves once a day and is no clock word (§4.5 *Responsiveness* rule 4, TD-3364)."""
+    return at.isoformat() if at is not None and not DATE_ONLY.fullmatch(str(closed or "")) else ""
 
 
 def _wins(closed: Any, at: datetime | None, now: datetime) -> list[str]:
@@ -1829,17 +1846,24 @@ def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any
 
 
 def green_words(g: Mapping[str, Any], subject: bool = False) -> str:
+    """`green_said`'s words, plain."""
+    return said_text(green_said(g, subject))
+
+
+def green_said(g: Mapping[str, Any], subject: bool = False) -> list[str | dict[str, str]]:
     """The newest green commit's words (§4.5a *Inbox row: promote*, *promote line*; TD-2406): *passed precheck:
     `<sha7>` <age>, n behind main* on the Inbox row, and with `subject` the Queue line's *passed precheck: `<sha7>`
-    <subject> · <age>, m behind main*. `behind` is the reading's place of the commit in `pending`, from 0."""
+    <subject> · <age>, m behind main*. `behind` is the reading's place of the commit in `pending`, from 0.
+    As `parts` (TD-3364)."""
     head = f"passed precheck: {g.get('sha7') or str(g.get('sha') or '')[:7]}"
     if subject and g.get("subject"):
         head += f" {g['subject']}"
-    age, n = str(g.get("age") or ""), g.get("behind")
+    n = g.get("behind")
     tail = f"{n} behind main" if isinstance(n, int) else "behind main"
+    age = [{"since": str(g.get("at") or ""), "age": str(g["age"])}] if g.get("age") else []
     if subject:
-        return f"{head} · {age + ', ' if age else ''}{tail}"
-    return f"{head}{' ' + age if age else ''}, {tail}"
+        return [f"{head} · ", *age, f", {tail}" if age else tail]
+    return [head, *([" "] if age else []), *age, f", {tail}"]
 
 
 def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
@@ -1858,6 +1882,7 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
         green = {
             "sha": str(g["sha"]),
             "sha7": str(g["sha"])[:7],
+            "at": str(g.get("at") or ""),
             "age": _age(g.get("at"), now),
             "behind": g.get("behind"),
             "subject": str(g.get("subject") or ""),
@@ -1874,8 +1899,10 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
         ahead = r.get("ahead")
         main = f"main {main7 or 'unknown'}" + (f", {ahead} ahead" if isinstance(ahead, int) and ahead else "")
         live = str(r.get("live") or "")[:7] or "unknown"
-        text = " · ".join((str(repo), f"live {live}", main, part, green_words(green, subject=True)))
-        out.append({"repo": str(repo), "qid": f"promote-{repo}", "text": text, "green": green})
+        said = clauses(str(repo), f"live {live}", main, part, green_said(green, subject=True))
+        out.append(
+            {"repo": str(repo), "qid": f"promote-{repo}", "text": said_text(said), "parts": said, "green": green}
+        )
     return out
 
 
@@ -1987,6 +2014,7 @@ def queue_view(
                 "find": _line_find([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
                 "at": at,
                 "age": _aged(c.get("at") or c.get("closed"), at, now),
+                "since": _aged_from(c.get("at") or c.get("closed"), at),
                 "show": _show(str(c.get("id") or ""), one_repo),
                 "priority": str(top.get("priority") or "").lower(),
                 "title": str(top.get("title") or (c.get("titles") or {}).get(c.get("id")) or ""),
@@ -2023,6 +2051,7 @@ def queue_view(
                     "find": _line_find([r]),
                     "at": at,
                     "age": _aged(r.get("closed"), at, now),
+                    "since": _aged_from(r.get("closed"), at),
                     "show": r["show"],
                     "priority": r["priority"],
                     "title": r.get("title") or "",

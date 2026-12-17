@@ -1646,7 +1646,7 @@ is agent code and needs no grant; a session doing the same work does.
      home's tick, which no seat runs, so a stuck seat cannot stop it; a home that is down runs nothing,
      and is drawn by the page itself (§4.6: its banner, *agent down on <host>*) and by the sends that missed
      it (*A send that did not land*, below).
-     - **The work it reads**, three kinds (the third *designed, not built*, TD-3152), each with its **actors** — the
+     - **The work it reads**, three kinds (the third built by TD-3152), each with its **actors** — the
        records whose act moves it:
        - **An open question to a session**: an `ask` open in a session's mailbox (§4.10), a handed entry
          and a session's own ledger request among them; never a `steer`, which lapses to its default, and
@@ -1688,9 +1688,7 @@ is agent code and needs no grant; a session doing the same work does.
          which is acting, §4.2 *Working on its own*); after the cut-over a line with no lease holder is read
          through its job, whose review stage holds the record while its PR is read (§4.9e *Rule 13*). Wait:
          **`STUCK_ORDER_AFTER`**, sixty minutes.
-       - **An open pull request, after the cut-over** (TD-1572; *designed, not built*, TD-3152: until it lands no pull
-         request is read, before the cut-over or after it, and this bullet, *Its clock* and *Left to the person*,
-         and each mention of a pull request as this rule's work below, say what it builds; Paul, 2026-12-10:
+       - **An open pull request, after the cut-over** (TD-1572, built by TD-3152; Paul, 2026-12-10:
          since the switch-over each entry has one record and one holder, which is the simpler claim model his
          Hold on TD-1470 waited for). Before the cut-over no pull request is read (TD-1571). After it, every `open` row of a served
          repo's pull request reading is work, but a **draft** (parked on purpose: *no order while a draft*,
@@ -1794,7 +1792,7 @@ is agent code and needs no grant; a session doing the same work does.
 
          **Its clock.** Its open time is the latest of:
          - the pull request's **`updated`**: the forge's own, which a push, a comment and a review move —
-           GitHub's `updatedAt`, which `reports.OPEN_PR_FIELDS` gains, and GitLab's `updated_at`, which
+           GitHub's `updatedAt` (`reports.OPEN_PR_FIELDS`) and GitLab's `updated_at`, which
            `_gitlab_reading` copies;
          - the end of its last wait on the person or for a place, the one instant the home keeps for it (*Left to the
            person*, below);
@@ -1977,7 +1975,7 @@ is agent code and needs no grant; a session doing the same work does.
        answered, lapsed, withdrawn or any other close, or snoozed; a Pause is no close — that tick's
        instant its open time (below); a snooze's end counts the question again.
      - **The clock.** The work's **open time** is the ask's `at`, the first tick the home read the line
-       decided (below), or, for a pull request (*designed, not built*, TD-3152), what *Its clock* gives (above; its
+       decided (below), or, for a pull request, what *Its clock* gives (above; its
        `stuck_open` entry keeps only the end of its last wait on the person or for a place). The home keeps a board
        line's moving parts on `host.json` as **`stuck_open`** (below; shape-checked by
        `HostStore.load` as
@@ -2023,7 +2021,7 @@ is agent code and needs no grant; a session doing the same work does.
        printed it, and carried onto a fill's copy, so bounded below by that record's `created`) and that
        record's `created`, or, unread there, that record's `since`; for an order, the
        `stuck_open` entry's `at` (the claim, the release or the answer, which moves the clock for an
-       idle holder alone), and for a pull request (*designed, not built*, TD-3152) its open time, or the record's own
+       idle holder alone), and for a pull request its open time, or the record's own
        idle start where the pull request only waits behind it for a place — in every case the
        later of that and its `subagent_at` or `shells_at`, so one
        whose shell has just ended gets its grace; and a **`stalled`** actor, whose `since` (the start of
@@ -2036,7 +2034,7 @@ is agent code and needs no grant; a session doing the same work does.
        anything moved, never two. The home keeps **`stuck: {<key>: {since, reason, actor, repo?}}`** on its
        `host.json` for the work that is stuck (a key `HostStore.load` keeps beside `teams`, `last_tick`
        and `ci_spells`, shape-checked as `ci_spells` is; the key `ask:<id>`, `board:<key>` or
-       `pr:<repo>#<n>` (*designed, not built*, TD-3152), the last two with their `repo`), its `since`
+       `pr:<repo>#<n>`, the last two with their `repo`), its `since`
        the recomputed one (the row's age is drawn from it), dropped on the
        first tick an actor acts, the work closes or is no longer one of the three kinds as read that tick, or
        `since` is no longer older than the wait — the map recomputed whole each tick (an unread repo's works
@@ -2049,7 +2047,7 @@ is agent code and needs no grant; a session doing the same work does.
        it* as `{state: "no_lane"}`, and after the cut-over a line's job's reasons as `{state: "job", why}`
        (`no_team`, `review`, `cannot_run`, `merging`, `next`; §4.9e *Rule 13*, TD-2539), a pull request's the same
        with `stopped` and `parts` beside them, and one nobody carries or holds as
-       `{state: "pr", why: "nobody"}` (TD-1572; *designed, not built*, TD-3152); **`actor`** `{id, host,
+       `{state: "pr", why: "nobody"}` (TD-1572); **`actor`** `{id, host,
        name, more}` — the first not acting (an ask's in its `to` order, an order's by lane order then id),
        `more` the count of the rest, none
        for a team's. The sentence and the `+n` are made at render. Kept on
@@ -2072,7 +2070,7 @@ is agent code and needs no grant; a session doing the same work does.
        status*: it makes its card *needs you*), drawn once (§4.5 screen 6 *One place for each thing
        that needs the person*): on the card of the entry its work names — the question's first held
        ref (`item_home`), the board line's `Context:` (`item_home`'s home for it, a `Context:` naming a PR
-       included, TD-1538), for a pull request (*designed, not built*, TD-3152) its record's entry, else
+       included, TD-1538), for a pull request its record's entry, else
        the entry the pull request names in its repo's rows — as a **Do** item
        (screen 12 *Three wants*), else in the Inbox under *Needs you* (`item_home` gains a branch for a
        stuck row, whose refs are its work's; the home serves an `ask:` entry's work with it, `work: {from, from_name,
@@ -2081,7 +2079,7 @@ is agent code and needs no grant; a session doing the same work does.
        stored, since the page reads no session's mailbox, TD-1497). It reads *stuck <age>: <the
        work> — <reason>* (*stuck 1h 10m: grinder-ao-2's ask to techlead-ao-1 — techlead-ao-1 is at its
        usage cap: resets 08:00Z — it is rung after*; *stuck 1h: the One more round on TD-1437 — ao-grind
-       is held by its daily start cap: 3 idle starts today*; a pull request's work, *designed, not built*, TD-3152, is *<repo>'s PR #<n>*, with
+       is held by its daily start cap: 3 idle starts today*; a pull request's work is *<repo>'s PR #<n>*, with
        *(<TD-n>, <stage>)* after it where a stage record carries it: *stuck 1d 2h: shiftlead's PR #5163 — no
        session holds it and no flow carries it*). Where the person already sees the work as
        a row — a decided line, drawn under *Waiting on them* while it waits on its session — that row
@@ -3135,7 +3133,7 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): their median over the week past 200 ms is a line (*rows build over budget: median <ms> over <n> builds*) after the presses', and fails nothing.
+      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `work_ms`, the build less its wait for the host agent's answers, over the builds that found one repo's reading moved (`moved` is 1; §4.4 *What a build costs*, TD-3411), past 200 ms is a line after the presses', and fails nothing; it says those builds' whole and read medians beside it (*rows build over budget: median <ms> of its own work over <n> builds after one repo moved (whole <ms>, reads <ms>)*).
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.

@@ -5,6 +5,7 @@
 from datetime import UTC, datetime
 
 import pytest
+from conftest import plain_ages
 from markupsafe import Markup
 from test_queue_wants import NOW, item, queue
 from test_ui_inbox import answered, entry, handed_entry, rows, sections_of
@@ -51,7 +52,7 @@ def test_a_replied_blocked_outcome_is_fyi_uncounted_with_you_replied():
     got = sections_of([q, entry("m-9", "note")], fleet=LIVE, now=AT)
     assert [x["id"] for x in got["fyi"]] == ["m-1"] and got["count"] == 0 and not got["needs"]
     html = rows("fyi", got["fyi"])
-    assert "outcome · blocked" in html and "needs your token" in html and "you replied · 15m ago" in html
+    assert "outcome · blocked" in html and "needs your token" in html and "you replied · 15m ago" in plain_ages(html)
     # unreplied, the line is not drawn
     got = sections_of([answered("m-2", outcome=BLOCKED)], fleet=LIVE, now=AT)
     assert "you replied" not in rows("needs", got["needs"])
@@ -67,7 +68,7 @@ def test_an_asked_again_with_was_draws_was_blocked_and_hides_the_replaced_note()
     ids = [x["id"] for s in ("needs", "waiting", "fyi", "answered") for x in got[s]]
     assert "m-9" not in ids and "m-11" not in ids  # neither note is a row of its own
     html = rows("fyi", [x for x in got["fyi"] if x["id"] == "m-1"])
-    assert "was blocked: needs your token · you replied 15m ago" in html
+    assert "was blocked: needs your token · you replied 15m ago" in plain_ages(html)
     # after a newer `done`: the old blocked note is still not an FYI row of its own
     done = {"state": "done", "text": "merged as #9", "at": "2026-09-19T11:55:00Z", "by": "m-12", "was": BLOCKED}
     got = sections_of([answered("m-1", outcome=done), old_note, entry("m-12", "note")], fleet=LIVE, now=AT)

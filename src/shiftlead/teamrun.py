@@ -25,6 +25,7 @@ from typing import Any
 from sessionorc import balance as balance_mod
 from sessionorc import hosts, naming, teamstore
 from sessionorc import ledger as ledger_mod
+from sessionorc import reading as reading_mod
 from sessionorc import reports as reports_mod
 from sessionorc import seams as seams_mod
 from sessionorc import workorders as workorders_mod
@@ -1874,18 +1875,24 @@ def repo_lanes(
 
 
 def in_repo(sessions: Collection[Mapping[str, Any]], root: str | Path) -> list[Mapping[str, Any]]:
-    """The records of a repo — `repo` its checkout, never one resumed as another — live or ended."""
-    here = Path(root).resolve()
-    return [
-        s for s in sessions if s.get("repo") and Path(str(s["repo"])).resolve() == here and not s.get("superseded_by")
-    ]
+    """The records of a repo — `repo` its checkout, never one resumed as another — live or ended. Inside a reading
+    the records are sorted by their repo once, however many repos ask (TD-3410)."""
+
+    def index() -> dict[Path, list[Mapping[str, Any]]]:
+        out: dict[Path, list[Mapping[str, Any]]] = {}
+        for s in sessions:
+            if s.get("repo") and not s.get("superseded_by"):
+                out.setdefault(reading_mod.resolved(s["repo"]), []).append(s)
+        return out
+
+    return list(reading_mod.once_of("teamrun.in_repo", (sessions,), index).get(reading_mod.resolved(root), ()))
 
 
 def serviced(root: str | Path, sessions: Collection[Mapping[str, Any]]) -> bool:
     """Whether a team services the repo: one of its records here carries a team (§4.4 *In a team's
     lanes*, `repo_lanes`' teams). A repo none does has no lane for a red PR's order, which is then an
     Inbox row (§4.5a *Inbox row: red PR*, TD-613)."""
-    return any(s.get("team") for s in in_repo(sessions, root))
+    return workorders_mod.serviced(root, sessions)
 
 
 DRAFT_WHOSE = "no order while a draft"  # §4.4 *A draft is no work order*, TD-745
