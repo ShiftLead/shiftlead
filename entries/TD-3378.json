@@ -2,22 +2,29 @@
  "id": "TD-3378",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3378",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3378",
  "pr": 6353,
- "entered_at": "2026-12-17T14:50:34Z",
+ "entered_at": "2026-12-17T14:54:23Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "93f19f7230a018757d90d376dde76e3e5e50cecb",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T14:50:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6353 at 93f19f7230a018757d90d376dde76e3e5e50cecb (docs only), against TD-3378's Done when and the stage, board and ledgerboard code it builds on. Two findings block, three do not. Blocking 1. An `archive` answer on an entry whose pull request is open has no rule for that pull request. \u00a74.9c \"The stage's question\" opens `archive` \"on any outcome\" (4.9c at the head, the moves list), so First read at its limit may offer \"drop the design\". Today `_move` archives the entry, `_close` closes the record, and neither closes or marks the pull request. With no open record naming it, `stage_job.pr_objects` no longer skips it. Once it is red or conflicting (likely, since the archive moves the entry file the PR edits), the seat for pull requests nobody holds gets a job for it. So work the person chose to drop can be reworked and merged. \"Who archives the entry\" also still says the home archives only in cases with no such pull request. Cure: say what happens to the open pull request (the home closes it with the archive, or `archive` is not offered while one is open), update \"Who archives the entry\", and add the test to TD-3413's Done when. 2. A rewritten question loses `after_merge`, so its answer is discarded. A fallback question asked because the PR merged and left the entry open (`_merged_open`), or any question put with `asked.after_merge`, draws Not clear under this design. The rewrite (and the \"same question put again under a new mark\") lands through a new intent. Neither \u00a74.9c \"Not clear on a stage's question\" nor TD-3414 items 4-5 carries `after_merge` over, and `record_intent` defaults it to false. `stage_make._answer` then sees a merged PR and `not _knew_merge(record)`, takes `_unapplied` (the Log says the answer moved nothing) and the person is asked again. Their Archive press on the rewritten card does nothing. `_gate_again` already carries it for the same reason. Cure: state that both landings keep the replaced question's `after_merge` (and `kept`), and add to TD-3414's Done when that an answer to a rewritten merged-entry question is applied. Not blocking 3. \u00a74.9c \"A move to the person is the entry's decision\", line 277 at the head, still says the home sets \"the Answers, every one of them a lifting answer\". This PR adds *Not yet*, \"the one answer that lifts nothing\", and TD-3413 item 3 leaves it out of Lifts. The present-tense design says both. 4. The synopsis names Not yet but never says a choice may archive the entry, dropping the work, on any outcome. That is a choice the person would weigh (docs/synopses/README.md: it leaves out none). 5. \u00a74.5a \"Inbox board row: detail block\": the added sentence runs on with no full stop, \"...the session that picks the item up adding the block A nested bullet that opens **In full:**...\". Checked and holding: the design's worked example passes `ledgerboard.person_text_problems` on its ask and its three answers; Not yet closes kept waiting and the sweep asks again after its re-ask window; `board_objects` today leaves a waiting record's decided line to the home, as the history says.",
+   "by": "ao-shiftlead-first-read-td-3378",
+   "to": "design",
+   "head": "93f19f7230a018757d90d376dde76e3e5e50cecb",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3378",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T14:51:29Z",
+    "ended": "2026-12-17T14:54:23Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1518927,
+      "cache_write": 156668,
+      "input": 28,
+      "output": 20512,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1356
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T14:54:23Z"
   }
  ],
  "intent": null,
