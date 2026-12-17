@@ -2,22 +2,29 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3343",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T02:57:13Z",
+ "entered_at": "2026-12-17T02:59:08Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3a465872b2ceaf787246560a6e6744535c81a671",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T02:57:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6283 at 3a465872b. Changes wanted: two blocking, both in the new ask close. 1. BLOCKING. \u00a74.10 'settled by its line' (and TD-3371 Fix 1) closes a folded ask, a look included, on ANY Decided: line, reasoning 'the person answered the question there'. A Decided: line is not always the person's answer. Not clear on a decide or act line writes Decided: 'Not clear: rewrite this line \u2014 the person could not follow it.' (\u00a74.10 line 1672, board.NOT_CLEAR), and Have a session do it writes Decided: 'have a session do it' on an act line (board.HAVE_A_SESSION). A delegate's answer (TD-1939) or another person's (Decided: by someone else) is a Decided: line too. As written, pressing Not clear closes the session's question unanswered, and a director can settle a look. Say which Decided: lines settle (by the person, not Not clear, not Have a session do it, and whether a delegated one does), say what becomes of the fold under the others, and give TD-3371's Done when a test for Not clear. The review record's Reach line ('closes an ask only once the person has answered') rests on this. 2. BLOCKING. The fold takes away the ask's answer buttons, and the close 'sends no reply'. Nothing else in the design delivers mail to the asker: the merged and settled closes tell nobody, and \u00a74.10 'How the sender hears that one closed without a reply' says wakes are keyed on mail arriving and names the closes that get a system note, this one not among them. So an asker idle on its ask (a designer's mockup look, or any non-build-look ask) is never rung and never reads the reason on its sent copy. Today the same press on the ask's own row replies and wakes it. Specify a system note or reply at this close that wakes the asker with the decided words (and add it to that paragraph and TD-3371), or keep a path that does. 3. Non-blocking. 'The Queue's tab counts a folded ask with its line, once' is undefined where the line is not yet due: a Later board line is on the pill but not in queue_n, while the ask is counted. That is the motivating case (7ef8a5c3 was added 12-16 with Due 12-19). Say whether the pair counts 1 or 0 on the tab and the top bar; as worded, folding can drop an open ask from the number. TD-3370 wants a test for it. 4. Non-blocking. Present-tense text left contradicting the new give-way: \u00a74.5 screen 12 'One line is one item' still says a with-you item 'is no question and stands' except a design's; \u00a74.5a row 'Queue card: what needs the person' still says, after the new sentence's own row text, 'a with you or answered item standing beside the line keeps its Lift'; \u00a74.4 'Where Lift the hold is drawn' case (d) text (about line 4537) still says a with-you item beside a shared undecided line draws its Lift. Update all three, including whether a shared line's with-you item really loses its per-entry Lift. 5. Non-blocking. The synopsis says the home 'tells the asker the words you chose'; the design says no reply is sent and the words sit only on the asker's sent copy. Make it match whatever finding 2's fix says.",
+   "by": "ao-shiftlead-first-read-td-3343",
+   "to": "design",
+   "head": "3a465872b2ceaf787246560a6e6744535c81a671",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T02:57:25Z",
+    "ended": "2026-12-17T02:59:08Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 387628,
+      "cache_write": 77066,
+      "input": 12,
+      "output": 3569,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4215
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T02:59:08Z"
   }
  ],
  "intent": null,
