@@ -2,22 +2,29 @@
  "id": "TD-2406",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2406",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2406",
  "pr": 6278,
- "entered_at": "2026-12-17T02:13:21Z",
+ "entered_at": "2026-12-17T02:15:35Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "03badd269a33163530ecd9f8a250add72a1837ee",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T02:13:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 03badd269. The Inbox row, the Queue line's first draw, the press route, the help text and the screenshots match the entry. One thing must change. 1. (blocking) The Queue line's own-press state is kept per repo, not per commit, so after one accepted press the line never offers that repo's next green commit again until a full page load. `AO.qPromoted` is keyed `promote-<repo>` (src/shiftlead/ui/static/app.js, `AO.qPromotePressed`). It is deleted only in `AO.qPromoteReapply`, and only when a whole draw finds no line with that key. While it is set, `patchPromote` takes the `mine(k)` branch and `AO.qPromoteDiff` excludes the key, so the run's own leaving shows nothing in the bar and no Refresh is offered. When the run ends (or fails) and the reading offers a later green commit b0b0b0b for the same repo, the line reads \"promoting a11ce51 \u00b7 started \u2026\" with its button hidden, nothing is counted as new, and Refresh does not cure it. Run under node at the head with the test file's own DOM: qPromoted = {sha: a11ce51}, a reading whose line carries b0b0b0b \u2192 diff {new:0,done:0,gone:[]}; after AO.qPromoteReapply the key is kept, `.qpact` is hidden, and the words are \"promoting a11ce51 \u00b7 started\". \u00a74.5a keeps the press's drawing \"until the reading drops the line\", and \u00a76's case (merges outpacing the precheck) produces exactly a second green commit on an open page. Let the keep go once a reading has no line for the key, and never apply it to a line whose `data-sha` is not the pressed commit; add a test with a second green commit after an accepted press (today's reapply test uses the same sha and a key that is absent). 2. (non-blocking) A refusal drawn in place is erased by the next re-read. `AO.qPromoteRefused` appends `.qprefused` to the drawn node only, and `patchPromote` then calls `swapIn`, which replaces the node whenever `applied` has no `promote:<key>` entry yet (the first patch after a draw, even with an unchanged reading) or the words changed (the age ticks every minute). Run with the head's `swapIn`: the refusal is gone after one re-read of an identical reading. \u00a74.5a: \"a refusal draws its words in place\"; cards carry theirs across a patch with `AO.rowErrs` / `AO.restoreRowErrs`. No test re-reads after a refusal (the refusal test asserts source strings). 3. (non-blocking) docs/ledger/archive/TD-2406.md dates the Resolved status and the archive log line 2026-12-17; kmaster's local date is 2026-12-16 (as the history file and the screenshots say). Ledger dates here are local.",
+   "by": "ao-shiftlead-review-td-2406",
+   "to": "build",
+   "head": "03badd269a33163530ecd9f8a250add72a1837ee",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2406",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T02:14:09Z",
+    "ended": "2026-12-17T02:15:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 528056,
+      "cache_write": 101374,
+      "input": 14,
+      "output": 2127,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5324
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T02:15:35Z"
   }
  ],
  "intent": null,
