@@ -6,11 +6,13 @@
  "holder": null,
  "branch": "live-td-3080-r2",
  "pr": 6274,
- "entered_at": "2026-12-17T00:35:36Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
- "waits": "merging",
+ "entered_at": "2026-12-17T01:05:46Z",
+ "counts": {
+  "build:refused": 1
+ },
+ "moves": 1,
+ "offers": 0,
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -87,6 +89,15 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T01:05:03Z"
+  },
+  {
+   "from": "build",
+   "outcome": "refused",
+   "reason": "the merge gate failed on review",
+   "by": "home",
+   "to": "build",
+   "head": "6391e9bd3a0ef123b007495ef42f6c3400999e1f",
+   "at": "2026-12-17T01:05:46Z"
   }
  ],
  "intent": null,
@@ -119,9 +130,5 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": 6274,
- "merging": {
-  "head": "6391e9bd3a0ef123b007495ef42f6c3400999e1f",
-  "stage": "build",
-  "outcome": "check-waits"
- }
+ "merging": null
 }
