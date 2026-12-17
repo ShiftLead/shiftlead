@@ -332,7 +332,7 @@ is agent code and needs no grant; a session doing the same work does.
      after the gate, as a fill would have waited on it (fifteen since the asks that tripped
      the ceiling on 2026-11-05 came 7 to 18 minutes apart; an idle seat at the composer spends no
      tokens, so the linger costs a pane and the context it carries into the next ask, and a fill
-     it saves is one fewer under `FILL_CEILING`) — with nothing dirty or unpushed and **no live subagent and no live background shell** (§4.2 *Working on its own*,
+     it saves is one fewer under `FILL_CEILING`) — with its git known and nothing dirty or unpushed (a count missing or not a number is work left, as rule 2's, TD-3431) and **no live subagent and no live background shell** (§4.2 *Working on its own*,
      TD-734, TD-761: a seat that ended its turn on an Agent-tool reviewer or a background CI wait is working, as its card says; its
      grace — two minutes, or the linger — counts from the later of `since`, `subagent_at` and `shells_at`, as rule 4's do), is
      closed (a seat that left work is the board's) — **unless it waits on a PR of its own**: an open PR on the branch it has checked out, as the

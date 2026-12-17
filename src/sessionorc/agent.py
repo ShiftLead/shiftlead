@@ -312,6 +312,7 @@ from sessionorc.gitinfo import (
     TIMED_OUT,
     GitPickError,
     WorktreeError,
+    clean_and_pushed,
     ensure_worktree,
     git_info,
     main_checkout,
@@ -1987,8 +1988,7 @@ class HostAgent(
             return False
         if own_seat is not None and r.scale.get("line") == own_seat:
             return False  # two idle extras of one seat never trade places
-        git = r.git or {}
-        if not all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed")):
+        if not clean_and_pushed(r.git):
             return False
         if on_its_own(r, now) or r.unread():
             return False

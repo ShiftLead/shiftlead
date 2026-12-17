@@ -554,6 +554,13 @@ def work_left(git: Any) -> str | None:
     return None
 
 
+def clean_and_pushed(git: Any) -> bool:
+    """`work_left`'s yes-or-no form (TD-3431): True only for a reading whose two counts are known and both
+    nothing. A missing reading, a missing or empty count, or one that is not a number is work left, as there.
+    Every caller that asks *may this checkout go?* asks it here, so none can drift from the one test."""
+    return work_left(git) is None
+
+
 def _git(directory: Path | str, *args: str, timeout: float, input: str | None = None) -> str | None:
     """One read-only git command, `input` on its stdin, or None when it could not be run or failed. The host agent
     never fetches for any of this: it reads the refs it has (design §4.2)."""

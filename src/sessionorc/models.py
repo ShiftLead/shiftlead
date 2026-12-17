@@ -444,6 +444,8 @@ def attention_kind(s: Session) -> str:
     a launch branch tracking `origin/main` and pushed to its own ref is *ahead* for ever and is
     not stranded work (review of PR #269)."""
     from sessionorc import adapters  # models is imported by adapters
+    from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN  # gitinfo imports models, through cadence
+    from sessionorc.gitinfo import work_left
 
     pend = s.pending.to_dict() if s.pending else {}
     if s.state == "needs-you":
@@ -455,8 +457,10 @@ def attention_kind(s: Session) -> str:
         return "stalled"
     if s.state == "limited":
         return "limited"
-    git = s.git or {}
-    if s.state == "exited" and (git.get("dirty") or git.get("unpushed")):
+    # the row says work is left, a fact a person reads: only a known count draws it. A reading with a count missing
+    # or not a number is work left to every close (`gitinfo.clean_and_pushed`), but no row claims what it holds
+    # (TD-3431)
+    if s.state == "exited" and work_left(s.git) not in (None, GIT_UNKNOWN):
         return "unpushed"
     return ""
 
