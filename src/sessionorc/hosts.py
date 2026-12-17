@@ -63,7 +63,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import paths, yamltext
+from sessionorc import paths, reading, yamltext
 
 log = logging.getLogger(__name__)
 
@@ -311,7 +311,12 @@ def _copies_root(data: Mapping[str, Any]) -> str:
 
 def local_host() -> Host:
     """The host this process runs on, from the file's `local` entry; with no file, the machine's
-    short hostname stands in for both name fields."""
+    short hostname stands in for both name fields. Inside `reading.one_reading()` it is read once per reading
+    (TD-3372): the UI's rows' build asks for it for every row it links, and each ask resolves the home's path."""
+    return reading.once(("hosts.local_host", str(hosts_file())), _local_host)
+
+
+def _local_host() -> Host:
     data = _read_local(hosts_file())
     fallback = socket.gethostname().split(".")[0]
     name = str(data.get("name") or fallback)

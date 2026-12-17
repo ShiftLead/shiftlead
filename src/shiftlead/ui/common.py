@@ -28,6 +28,7 @@ from markupsafe import Markup
 
 from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
 from sessionorc import queue as queue_mod
+from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
 from sessionorc.client import AgentError
 from sessionorc.client import call_sync as _call_sync
@@ -1466,8 +1467,12 @@ def checkout_of(path: str) -> str:
     checkouts, the inner."""
     real = os.path.realpath(os.path.expanduser(path))
     best, depth = "", -1
-    for root in hosts.local_host().repos():
-        top = os.path.realpath(os.path.expanduser(root))
+    # the registry's checkouts and their real paths, read once per reading (TD-3372): a build links every row
+    tops = reading_mod.once(
+        ("common.checkout_tops",),
+        lambda: [(root, os.path.realpath(os.path.expanduser(root))) for root in hosts.local_host().repos()],
+    )
+    for root, top in tops:
         if (real == top or real.startswith(top.rstrip("/") + "/")) and len(top) > depth:
             best, depth = root, len(top)
     return best
