@@ -2,19 +2,19 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T12:13:02Z",
+ "entered_at": "2026-12-17T12:16:04Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 2
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
+   "head": "9e348abbf0fbf9989f7082da688f211171d3a6d2",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -607,6 +607,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T12:13:02Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6261 at 9e348ab against TD-3348's Done when, \u00a74.5 rule 4, app.js and the templates. The compared form, the per-node records and the press and keep answers to my last read hold. One thing must change, and since none of the first read's three findings is in TD-3364, which is what its builder reads, write those in too. 1. BLOCKING: \"a read carries how it is drawn\" undoes the hold after a return to the tab. Rule 4 now says whole or patched is the ask's own, \"so the read that was out is drawn as it was asked\", and TD-3364 Fix 5 puts {whole, anchor} \"in place of the Queue's page-wide `whole`\", \"used by that read's draw alone\". But the same file's *Returning to the tab* (4.5-ui.md:2441-2444) says that if a hold has begun before that reading arrives, it is an ordinary visible re-read instead. The code does that through the very variable Fix 5 removes: `release()` sets `whole = false` while any card holds (app.js, in AO.queue), during the read. Built as written: the person returns to the tab, moves the pointer onto a card while the read is out, and the reading is drawn whole. `drawWhole({keepOpen: true})` keeps only a card with a menu or a box open, so the card under the pointer is replaced and may move. A queued whole ask makes the gap longer. No test under tests/ covers this demotion, and TD-3364's Done when has none. The same sentence also contradicts *A page nobody can see draws whole* for a patched read that arrives once the page is hidden. Wanted: say how a read is drawn is the ask's, except that a hold begun before its reading arrives makes a whole one a patch, queued or out, and a page hidden when it arrives draws whole. Put both in Fix 5, with a Done-when test for the hold, and fix the synopsis's \"still gets one, even when it has to wait\". 2. Not blocking: a return from the back-forward cache fires both `visibilitychange` and `pageshow`, and each asks. Today the second is dropped by `busy` and the read that is out takes its anchor. With \"takes nothing from a later ask\" one return sends two reads and draws whole twice; where the anchored one is second it can scroll the person back after they have moved. Let the two asks of one return be one read, with the anchor. 3. Not blocking (first read's 2, worse than it said): \"once more after, which is what puts an item back whose press never landed\" is false for a row the press removed (board Done, a ledger decide, the \u22ef road). The card is not `same`, so it is patched unit by unit, and there is no drawn unit to swap. Nor is it counted as a new ask: `own(k)` tests only that AO.inflight[k] exists, and an expired entry is deleted only by restoreRowErrs meeting its row, which is not drawn. So the pill goes back to its old number with the item missing, and that item puts nothing in the bar, so no Refresh is offered for it. The gap is there today, but rule 4 and the synopsis (\"the item comes back after its minute\") now promise otherwise. Say how a removed row comes back, or narrow both sentences to kept rows and have an expired key stop counting as `own`, so the bar offers it. 4. Not blocking (first read's 1, confirmed): AO.qcards runs applyFolds() before `readingHtml = lists.innerHTML` is taken at boot, so the seed of each card this browser has folded holds `folded` and aria-expanded=\"false\", which a part=1 answer never has. Each is swapped at the first re-read after a load. Take both out of the compared form, or seed before the folds, and add a case with a stored fold. 5. Not blocking (first read's 3, confirmed): AO.opEndsLines clears a home-held refusal line in a drawn item through none of the helpers Fix 3 lists, so \"Three things do\" is four. Mark the card there too.",
+   "by": "ao-shiftlead-second-read-td-3348",
+   "to": "design",
+   "head": "9e348abbf0fbf9989f7082da688f211171d3a6d2",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T12:13:37Z",
+    "ended": "2026-12-17T12:16:04Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 555291,
+      "cache_write": 127670,
+      "input": 14,
+      "output": 8467,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1158
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 22227,
+      "cache_read": 1450876,
+      "cache_write": 190333,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2809
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T12:16:04Z"
   }
  ],
  "intent": null,
