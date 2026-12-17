@@ -11,7 +11,8 @@ local:
   local: false             # true → vscode://file/… links (the UI runs on the machine you sit at)
   volatile: false          # true → a laptop: an unreachable agent is expected (asleep), not an alert
   identity: observe        # off | observe | enforce: whether the host agent checks who is calling it, and whether it
-                           # refuses a call that fails the check; any other value is observe (§4.8a)
+                           # refuses a call that fails the check; a value YAML reads as false (an unquoted
+                           # off, false or no) is off, and any other value is observe (§4.8a)
   person: true             # false → a node that carries agents only: no call on it is taken as the person's; any
                            # value that is no true or false is false (§4.4a *A node that carries no person*)
   repos_registry: ~/my-repos.txt   # one main-checkout path per line, `#` comments, in place of both rosters;
@@ -62,7 +63,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import paths, yamltext
+from sessionorc import paths, reading, yamltext
 
 log = logging.getLogger(__name__)
 
@@ -310,7 +311,12 @@ def _copies_root(data: Mapping[str, Any]) -> str:
 
 def local_host() -> Host:
     """The host this process runs on, from the file's `local` entry; with no file, the machine's
-    short hostname stands in for both name fields."""
+    short hostname stands in for both name fields. Inside `reading.one_reading()` it is read once per reading
+    (TD-3372): the UI's rows' build asks for it for every row it links, and each ask resolves the home's path."""
+    return reading.once(("hosts.local_host", str(hosts_file())), _local_host)
+
+
+def _local_host() -> Host:
     data = _read_local(hosts_file())
     fallback = socket.gethostname().split(".")[0]
     name = str(data.get("name") or fallback)

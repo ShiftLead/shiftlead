@@ -5,10 +5,13 @@ Focus, **Saved ▾** on New session, the one insert they share, and `ao org chec
 
 from __future__ import annotations
 
+import errno
 import os
+import re
 from pathlib import Path
 
 import pytest
+import yaml
 from test_ui_send_key import PRELUDE, _probe
 
 from shiftlead import org as orgmod
@@ -125,7 +128,12 @@ def test_a_missing_folder_is_made_with_the_first_two_once(tmp_path):
     f = tmp_path / "prompts"
     close, example = rows(f)
     assert (close["file"], close["title"], close["pinned"]) == ("10-close-out.md", "Close out", True)
-    assert close["body"] == "Is there anything else we should do here before closing out this session?"
+    assert close["first"].startswith("Before closing out this session, run each of these checks.")
+    assert [ln[:3] for ln in close["body"].split("\n") if ln[:1].isdigit()] == [f"{n}. " for n in range(1, 10)]
+    assert "`Checked 1–9.`" in close["body"]  # the example names as many checks as the list has
+    assert not re.search(r"<[^\s<>][^<>\n]*>", close["body"])  # no placeholder: the chip sends it as it stands
+    head = yaml.safe_load((f / "10-close-out.md").read_text().split("\n---\n")[0].removeprefix("---\n"))
+    assert (head["default"], head["version"]) == ("close-out", 1)  # which default it is, read by nothing yet
     assert (example["file"], example["title"], example["pinned"]) == ("20-example.md", "Example: a template", False)
     assert example["body"].startswith("Review PR #<n>: read the diff") and "note:" not in example["body"]
     assert "note: This is a saved prompt" in (f / "20-example.md").read_text()  # a key no reader reads
@@ -162,6 +170,81 @@ def test_pinned_is_the_pinned_rows_that_read_and_the_count_of_all(tmp_path):
     write(tmp_path, "c.md", "---\npinned: true\n---\n")  # empty: never pinned
     got, n = saved_prompts.pinned(tmp_path)
     assert [r["file"] for r in got] == ["a.md"] and n == 3
+
+
+def refuse(monkeypatch, name: str, err: OSError) -> None:
+    """The module's `open` refuses the files of that name with `err`, and opens every other."""
+
+    def opened(p, *a, **kw):
+        if Path(p).name == name:
+            raise err
+        return open(p, *a, **kw)
+
+    monkeypatch.setattr(saved_prompts, "open", opened, raising=False)
+
+
+def test_a_folder_whose_path_cannot_be_looked_at_is_never_seeded(tmp_path, monkeypatch):
+    f, real = tmp_path / "prompts", os.lstat
+
+    def lstat(p, **kw):
+        if os.fspath(p) == str(f):
+            raise PermissionError(errno.EACCES, "denied", str(p))
+        return real(p, **kw)
+
+    monkeypatch.setattr(os, "lstat", lstat)
+    assert saved_prompts.read(f) == {"folder": str(f), "rows": [], "more": 0, "error": ""}
+    assert not f.exists()  # only a path known to be missing is made
+
+
+def test_a_folder_that_cannot_be_made_lists_nothing_and_says_nothing(tmp_path):
+    os.symlink(tmp_path / "gone", tmp_path / "home")  # the path is missing, and no folder can be made under it
+    f = tmp_path / "home" / "prompts"
+    assert saved_prompts.read(f) == {"folder": str(f), "rows": [], "more": 0, "error": ""}
+
+
+def test_a_first_file_another_read_wrote_meanwhile_is_kept_and_the_other_still_written(tmp_path, monkeypatch):
+    f, real = tmp_path / "prompts", os.makedirs
+
+    def makedirs(p, **kw):
+        real(p, **kw)
+        write(f, "10-close-out.md", "theirs")
+
+    monkeypatch.setattr(os, "makedirs", makedirs)
+    assert [(r["file"], r["title"]) for r in rows(f)] == [
+        ("10-close-out.md", "close out"),
+        ("20-example.md", "Example: a template"),
+    ]
+    assert (f / "10-close-out.md").read_text() == "theirs"
+
+
+def test_a_first_file_that_cannot_be_written_ends_the_seeding(tmp_path, monkeypatch):
+    f = tmp_path / "prompts"
+    refuse(monkeypatch, "10-close-out.md", OSError(errno.ENOSPC, "no space left"))
+    assert saved_prompts.read(f) == {"folder": str(f), "rows": [], "more": 0, "error": ""}
+    assert f.is_dir() and not list(f.iterdir())  # the second is not tried
+
+
+def test_a_file_that_cannot_be_opened_is_listed_as_such_beside_the_others(tmp_path, monkeypatch):
+    write(tmp_path, "a.md", "---\npinned: true\n---\ngo")
+    write(tmp_path, "b.md", "go")
+    refuse(monkeypatch, "a.md", PermissionError(errno.EACCES, "denied"))
+    a, b = rows(tmp_path)
+    assert (a["file"], a["error"], a["pinned"], a["body"]) == ("a.md", "cannot be read", False, "")
+    assert (b["file"], b["error"], b["body"]) == ("b.md", "", "go")
+
+
+def test_plus_new_gives_up_once_ten_thousand_untitled_names_are_taken(tmp_path, monkeypatch):
+    tried = []
+
+    def taken(p, *a, **kw):
+        tried.append(Path(p).name)
+        assert len(tried) <= 10000, "the search for a free name does not end"
+        raise FileExistsError(errno.EEXIST, "File exists", str(p))
+
+    monkeypatch.setattr(saved_prompts, "open", taken, raising=False)
+    with pytest.raises(FileExistsError):
+        saved_prompts.new_file(tmp_path)
+    assert (tried[0], tried[1], tried[-1], len(tried)) == ("untitled.md", "untitled-2.md", "untitled-10000.md", 10000)
 
 
 # -- the pages ------------------------------------------------------------------------------------------------------
@@ -233,6 +316,15 @@ def test_an_unattended_record_carries_them_hidden_and_a_shell_none(monkeypatch, 
     assert "pinchip" not in focus(monkeypatch, tmp_path, {}, [])
 
 
+def test_both_places_are_marked_empty_only_with_nothing_pinned(monkeypatch, tmp_path):
+    """TD-3304: `nopins` is what `app.css` hides the chips' place and the bar's by."""
+    for pinned in ([], pins(1)):
+        html = focus(monkeypatch, tmp_path, {}, pinned)
+        for place in ("promptchips", "pinbar"):
+            tag = re.search(rf'<span class="([^"]*)" id="{place}"', html)
+            assert tag and ("nopins" in tag[1].split()) is (not pinned), (place, len(pinned))
+
+
 def test_the_routes_read_the_folder_and_plus_new_writes(subprocess_agent, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
@@ -257,6 +349,31 @@ def test_the_routes_read_the_folder_and_plus_new_writes(subprocess_agent, tmp_pa
     os.symlink(tmp_path / "nowhere", tmp_path / "gone-link")
     with TestClient(create_app()) as c:
         assert "error" in c.post("/api/saved_prompts/new").json()
+
+
+@pytest.mark.parametrize(
+    ("person", "form"),
+    [
+        ({}, True),  # the default editor names a file
+        ({"open_in": "none"}, False),
+        ({"open_in": {"label": "Zed", "url": "zed://open"}}, False),  # a template without {path}
+    ],
+)
+def test_the_route_says_whether_the_editor_has_a_file_form(subprocess_agent, tmp_path, monkeypatch, person, form):
+    """TD-3302: what the Saved tab draws ✎, + New and Open folder by (§4.5 *The page edits no prompt*)."""
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import uiconf
+    from shiftlead.ui.app import create_app
+
+    monkeypatch.setattr(saved_prompts, "folder", lambda: tmp_path / "prompts")
+    with TestClient(create_app()) as c:
+        # the person's settings as this test has them, whatever the page's own reads of the child's answer
+        monkeypatch.setattr(uiconf, "_read", {**uiconf._read, "person": person})
+        monkeypatch.setattr(uiconf, "set_read", lambda answer: None)
+        got = c.get("/api/saved_prompts").json()
+    assert got["file_form"] is form
+    assert got["rows"] and all((r["file_link"] is not None) is form for r in got["rows"])
 
 
 # -- the one insert -------------------------------------------------------------------------------------------------

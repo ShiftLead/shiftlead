@@ -37,6 +37,9 @@ the person is looking, which would leave what falls due untold for two minutes (
 - It reads the home's press timings (`press-timings.jsonl`, the person's own presses, TD-3191): a control whose
   presses over the last week have a median, press to answer, over `PRESS_BUDGET` is told on the last line, one line
   a control, and fails nothing. It presses nothing itself.
+- Beside it the home's rows timings (`rows-timings.jsonl`, the UI's builds of the rows a page draws, a `rows` line
+  each, §4.4 *The rows a page draws*, TD-3217): a median over the last week past `ROWS_BUDGET` is told after the
+  presses, and fails nothing.
 - After a page's second load the browser half reads the document's width at each of `WIDTHS` (§4.5 *Widths*, TD-3170),
   with no load of its own: one wider than its window is told on the last line, one line a page, and fails nothing.
 
@@ -114,6 +117,7 @@ BUDGET = {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/sett
 WIRE_BUDGET = 150 * 1024
 PRESS_BUDGET = 1.0  # §4.5 *Responsiveness*: a press's answer, in seconds, its median over the week told (TD-3191)
 PRESS_WEEK = 7 * 86400.0
+ROWS_BUDGET = 200.0  # §4.5 *Responsiveness*: the UI's build of the rows a page draws, ms, its median over the week
 DOM_BUDGET = 1.0
 DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domContentLoadedEventEnd ?? null"
 # §4.5 *Widths* (TD-3170): each shape at a common width and at its narrowest, in px, and the height they are read at
@@ -306,6 +310,11 @@ def press_file() -> Path:
     return Path(os.environ.get("SHIFTLEAD_HOME") or "~/.shiftlead").expanduser() / "press-timings.jsonl"
 
 
+def rows_file(press: Path) -> Path:
+    """The home's rows timings (`shiftlead.ui.timing.ROWS_FILE`, TD-3217), beside its press timings."""
+    return press.with_name("rows-timings.jsonl")
+
+
 def slow_presses(path: Path, now: datetime | None = None) -> list[str]:
     """§4.5 *Responsiveness* (TD-3191): each control whose presses in the press file over the last `PRESS_WEEK`
     have a median, press to answer, over `PRESS_BUDGET` — a line each for the promote's note, slowest first. A file
@@ -333,6 +342,33 @@ def slow_presses(path: Path, now: datetime | None = None) -> list[str]:
         n = len(by[c])
         told.append(f"press {c} over budget: median {medians[c] / 1000:.1f} s over {n} press{'' if n == 1 else 'es'}")
     return told
+
+
+def slow_rows(path: Path, now: datetime | None = None) -> list[str]:
+    """§4.5 *Responsiveness* (TD-3217): the UI's builds of the rows a page draws, each a `rows` line of the rows file
+    with its `build_ms`, told when their median over the last `PRESS_WEEK` is past `ROWS_BUDGET` — one line, or none.
+    A file that is absent or unreadable, or a line that does not read, tells nothing."""
+    now = now or datetime.now(UTC)
+    took: list[float] = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+            if rec.get("control") != "rows":
+                continue
+            at = datetime.fromisoformat(rec["at"])
+            ms = float(rec["build_ms"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if at.tzinfo is not None and (now - at).total_seconds() <= PRESS_WEEK:
+            took.append(ms)
+    if not took or (median := statistics.median(took)) <= ROWS_BUDGET:
+        return []
+    n = len(took)
+    return [f"rows build over budget: median {median:.0f} ms over {n} build{'' if n == 1 else 's'}"]
 
 
 def too_wide(row: dict[str, Any]) -> str | None:
@@ -1058,6 +1094,7 @@ def smoke(
         loads_out()
         s.told[:0] = over  # a page over its budget is told first, and fails nothing
         presses = slow_presses(press_path or press_file())
+        presses += slow_rows(rows_file(press_path or press_file()))  # the rows' build, after the presses (TD-3217)
         for line in presses:
             print(line, flush=True)
         s.told[len(over) : len(over)] = presses  # a control whose presses are slow is told after them (TD-3191)

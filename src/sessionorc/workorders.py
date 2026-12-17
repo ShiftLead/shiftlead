@@ -34,6 +34,7 @@ from typing import Any
 import yaml
 
 from sessionorc import gitinfo, ledger, ledgerboard, paths, reports, yamltext
+from sessionorc import reading as reading_mod
 
 BOARD = Path("docs") / "user_attention.md"  # `board:`'s default (§5 *The seams*): a v3 board's stub, or a v2 file
 BOARD_DIR = Path(ledgerboard.BOARD_DIR)  # a v3 board's directory, the default where no stub names it (TD-1881)
@@ -346,9 +347,14 @@ def board_path(root: Path | str) -> tuple[str, Path | None]:
     does (ledgerboard v3.0, TD-1881); `("absent", None)` otherwise — the person's channel is the Inbox alone. A
     file that cannot be read, or a key that is not a non-empty string or is not a path inside the repo (absolute,
     or with a `..`: the write-back edits it in a tree of its own), is the key unset: the clients
-    (`shiftlead.repoconfig`) refuse such a file by name."""
+    (`shiftlead.repoconfig`) refuse such a file by name. Inside `reading.one_reading()` each checkout's is read once
+    per reading (TD-3372)."""
+    return reading_mod.once(("workorders.board_path", str(root)), lambda: _board_path(root))
+
+
+def _board_path(root: Path | str) -> tuple[str, Path | None]:
     try:
-        doc = yamltext.load(paths.repo_file(root).read_text(encoding="utf-8"))
+        doc = yamltext.load_file(paths.repo_file(root))  # parsed again only once the file changed (TD-3372)
     except (OSError, yaml.YAMLError):
         doc = None
     got = doc.get("board") if isinstance(doc, dict) else None

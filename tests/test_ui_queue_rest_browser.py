@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 import uvicorn
 from test_ui_doing_pick_browser import served  # noqa: F401 — the seeded home's UI on a port of its own
-from test_ui_page_bytes import _app, _home
+from test_ui_page_bytes import WAITING, _app, _home
 
 pytestmark = pytest.mark.integration
 
@@ -34,7 +34,8 @@ STATE = '''() => {
     bar: (document.querySelector("#qbar .qbarw") || {}).textContent || "", qrest: !!(history.state || {}).qrest,
     pend: document.documentElement.dataset.qpend !== undefined };
 }'''
-WHOLE = "() => !document.querySelector('#qcards').hasAttribute('data-past')"
+WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
+         " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
 out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
@@ -151,6 +152,24 @@ def test_a_remembered_pick_costs_one_bounded_read(got):
     assert set(got["restored_cards"]) == {"needs you"}  # the first thirty the switch passes, drawn whole
 
 
+# Each whole read a page sends, marked by whether Up next or Waiting was still stubbed when it left (TD-3335): one sent
+# stubbed reads the rest; one sent once the page is whole is its ordinary re-read, which carries `open=up_next` from
+# then on (the 30-second poll, an events nudge) and under load can land before a road is counted. Put into a script
+# at its `# SENT` line: `SENT` is the page's init script, `RESTS` reads how many reads of the rest it sent.
+SENT = r"""
+SENT = '''(() => { window.qWholeSent = []; const f = window.fetch;
+  window.fetch = function (u, ...more) {
+    const s = String((u && u.url) || u);
+    if (s.includes("/queue?") && s.includes("part=1") && s.includes("open=up_next")) {
+      const q = document.querySelector("#qcards"), w = document.querySelector("#qwaiting");
+      window.qWholeSent.push(!!(q && q.hasAttribute("data-past")) || !!(w && w.hasAttribute("data-wpast")));
+    }
+    return f.call(this, u, ...more);
+  }; })();'''
+RESTS = "() => window.qWholeSent.filter(Boolean).length"
+"""
+
+
 # What reads the rest and what does not (review of #6101 at 34edf2aa): an in-page `#id` press on a drawn card or an
 # id no card holds reads nothing whole; a remembered pick hiding a bare `/queue#<id>`'s drawn target is a drop that
 # reads the rest; a stubbed re-read that lands after the rest is dropped; a Back load with both `qrest` and a stored
@@ -159,7 +178,9 @@ ROADS = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 url = sys.argv[1]
-WHOLE = "() => { const q = document.querySelector('#qcards'); return !!q && !q.hasAttribute('data-past'); }"
+# SENT
+WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
+         " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
 CARDS = "() => document.querySelectorAll('#qcards .qcard[data-card]').length"
 # the card ringed, or the row in it an anchor names (its header, `id` the bare `TD-n`)
 RING = "(id) => !!document.querySelector(`.qcard[data-card='${id}'].qring, .qcard[data-card='${id}'] .qring`)"
@@ -169,6 +190,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_init_script(SENT)
     pg = ctx.new_page()
     reads = []
     part = lambda r: "/queue?" in r.url and "part=1" in r.url
@@ -194,11 +216,10 @@ with sync_playwright() as p:
     pg.go_back(); pg.wait_for_timeout(500); pg.go_back(); pg.wait_for_timeout(800)
     out["back_hash"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "hash": pg.evaluate("location.hash")}
 
-    # a bare /queue#<drawn card the switch hides (a Waiting one)>, the switch remembered: the drop reads the rest,
-    # never draws the restore's bounded read, and lands on the card with the picks gone
+    # a bare /queue#<a card the switch hides (a Waiting one past the ten, a stub, TD-3330)>, the switch remembered:
+    # the rest is read, never the restore's bounded read drawn, and the page lands on the card with the picks gone
     calm = pg.evaluate(
-        "[...document.querySelectorAll('.qgroup .qcard[data-card]')].find((c) => c.dataset.status !== 'needs you')"
-        ".dataset.card")
+        "JSON.parse(document.querySelector('#qwaiting').dataset.wpast).find((s) => s.status !== 'needs you').id")
     pg.evaluate("localStorage.setItem('ao.qpicks', JSON.stringify('?filter=needs-you'))")
     pg.goto("about:blank")  # from /queue the address below would be a fragment's move, no load
     reads.clear()
@@ -206,7 +227,8 @@ with sync_playwright() as p:
     pg.wait_for_function(WHOLE, timeout=20000)
     pg.wait_for_selector(f'.qcard[data-card="{calm}"] .qring, .qcard.qring[data-card="{calm}"]', timeout=20000)
     pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
-    out["dropped"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "search": pg.evaluate("location.search"),
+    out["dropped"] = {"rest": pg.evaluate(RESTS), "whole": whole(), "cards": pg.evaluate(CARDS),
+                      "search": pg.evaluate("location.search"),
                       "shown": pg.evaluate(f"!document.querySelector('.qcard[data-card=\"{calm}\"]').closest('.qoff')")}
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
 
@@ -262,8 +284,7 @@ with sync_playwright() as p:
     out["place"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "top": top, "now": pg.evaluate(now)}
     b.close()
 print(json.dumps(out))
-"""
-
+""".replace("# SENT\n", SENT)
 
 _ROADS: dict = {}
 
@@ -287,8 +308,9 @@ def test_a_hash_press_on_a_drawn_card_or_an_archive_id_reads_nothing_whole(roads
 
 
 def test_a_remembered_pick_hiding_a_bare_anchors_drawn_target_reads_the_rest_and_drops(roads):
+    # the drop's one read of the rest; a re-read the page sends once it is whole reads no rest (TD-3335)
     d = roads["dropped"]
-    assert d["whole"] == 1 and d["cards"] == 224 and d["search"] == "" and d["shown"], d
+    assert d["rest"] == 1 and d["whole"] >= 1 and d["cards"] == 224 and d["search"] == "" and d["shown"], d
 
 
 def test_a_stubbed_reread_landing_after_the_rest_is_dropped(roads):
@@ -353,7 +375,9 @@ CHIPS = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 url, chip = sys.argv[1], sys.argv[2]
-WHOLE = "() => { const q = document.querySelector('#qcards'); return !!q && !q.hasAttribute('data-past'); }"
+# SENT
+WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
+         " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
 CARDS = "() => document.querySelectorAll('#qcards .qcard[data-card]').length"
 SEEN = '''() => { const n = document.querySelector("#qnone"), m = document.querySelector("#qmore");
   return { none: n ? !n.hidden : null, line: m && !m.classList.contains("qoff") ? m.textContent : "",
@@ -363,6 +387,7 @@ out = {}
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
     ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    ctx.add_init_script(SENT)
     pg = ctx.new_page()
     reads = []
     part = lambda r: "/queue?" in r.url and "part=1" in r.url
@@ -389,7 +414,8 @@ with sync_playwright() as p:
         pass
     pg.wait_for_function("() => document.documentElement.dataset.qpend === undefined", timeout=20000)
     on = f'.qcard[data-card="{target}"]'
-    out["dropped"] = {"whole": whole(), "cards": pg.evaluate(CARDS), "search": pg.evaluate("location.search"),
+    out["dropped"] = {"rest": pg.evaluate(RESTS), "whole": whole(), "cards": pg.evaluate(CARDS),
+                      "search": pg.evaluate("location.search"),
                       "shown": pg.eval_on_selector(on, "(c) => !c.closest('.qoff')"),
                       "ring": pg.eval_on_selector(on, "(c) => c.matches('.qring') || !!c.querySelector('.qring')")}
 
@@ -415,8 +441,7 @@ with sync_playwright() as p:
     out["failed"] = pg.evaluate(SEEN)
     b.close()
 print(json.dumps(out))
-"""
-
+""".replace("# SENT\n", SENT)
 
 _CHIPS: dict = {}
 
@@ -437,7 +462,8 @@ def chips(served_two, browser_python):
 def test_a_chip_hiding_a_loads_drawn_target_reads_the_rest_then_drops_and_rings(chips):
     assert SECOND in chips["chips"], chips["chips"]
     d = chips["dropped"]
-    assert d == {"whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
+    assert d["whole"] >= 1, d  # a re-read the page sends once it is whole reads no rest (TD-3335)
+    assert {**d, "whole": 1} == {"rest": 1, "whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
 
 
 def test_stubs_the_chip_passes_keep_the_no_card_note_hidden_while_the_rest_is_out_and_after_it_fails(chips):
@@ -450,3 +476,288 @@ def test_stubs_the_chip_passes_keep_the_no_card_note_hidden_while_the_rest_is_ou
     failed = chips["failed"]
     assert failed["stubbed"] and failed["shown"] == 0 and failed["none"] is False, failed
     assert failed["line"] == "could not read — press again", failed
+
+
+# TD-3330 (design TD-3324): Waiting is cut as Up next is, on the seeded home with the live Queue's groups and 45
+# Waiting cards (`test_ui_page_bytes`' `waiting=`, every third with a Decide item): its first ten drawn and a stub
+# for each of the rest on `#qwaiting`. *+n more waiting* reads the page's one rest and draws Waiting
+# and Up next whole; an anchor to a card past the ten, a message page's ‹ Back to an item on one, and a pick each read
+# the rest first and land; the message page's walk puts a Waiting stub's items at its place in `data-waiting`.
+WAITS = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
+         " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
+STATE = '''() => {
+  const w = document.querySelector("#qwaiting"), m = document.querySelector("#qwmore");
+  return { waiting: w.querySelectorAll(".qcard[data-card]").length,
+    up: document.querySelectorAll("#qcards .qcard[data-card]").length,
+    wstubbed: w.dataset.wpast !== undefined, stubbed: document.querySelector("#qcards").dataset.past !== undefined,
+    line: m && !m.classList.contains("qoff") ? m.textContent : "", order: JSON.parse(w.dataset.waiting).length,
+    uporder: JSON.parse(document.querySelector("#qcards").dataset.upnext).length,
+    heading: w.querySelector(".qghead .qshare").textContent, qrest: !!(history.state || {}).qrest };
+}'''
+RING = "(id) => !!document.querySelector(`.qcard[data-card='${id}'].qring, .qcard[data-card='${id}'] .qring`)"
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
+    ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    pg = ctx.new_page()
+    reads = []
+    pg.on("request", lambda r: reads.append(r.url) if "/queue?" in r.url and "part=1" in r.url else None)
+    rest = lambda: sum("open=up_next" in u for u in reads)
+
+    # the load: Waiting's ten and its stubs, its line; the walk's order with a Waiting stub's items at its place
+    pg.goto(url + "/queue", wait_until="load")
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qwmore")
+    out["load"] = pg.evaluate(STATE)
+    wpast = pg.evaluate("JSON.parse(document.querySelector('#qwaiting').dataset.wpast)")
+    out["order_stubbed"] = pg.evaluate("AO.qEntryOrder()")
+    out["wmsgs"] = [m for s in wpast for m in s["msgs"]]
+    out["upmsgs"] = pg.evaluate(
+        "[...document.querySelectorAll('#qcards .mailrow[data-page]')].map((r) => r.dataset.msg)")
+
+    # *+n more waiting*: the one rest read, Waiting and Up next whole
+    reads.clear()
+    pg.click("#qwmore")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    out["rest"] = {**pg.evaluate(STATE), "reads": rest()}
+    out["order_whole"] = pg.evaluate("AO.qEntryOrder()")
+
+    # an anchor to a card past the ten: the rest first, then the card, ringed
+    far = wpast[-1]["id"]
+    pg.goto("about:blank")
+    reads.clear()
+    pg.goto(url + "/queue#" + far, wait_until="load")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    pg.wait_for_function(RING, arg=far, timeout=20000)
+    out["anchor"] = {**pg.evaluate(STATE), "reads": rest()}
+
+    # a message page's ‹ Back to an item on a card past the ten: the rest first, then the row, ringed
+    on = next(s for s in wpast if s["msgs"])
+    mid = on["msgs"][0]
+    pg.goto("about:blank")
+    pg.goto(url + "/queue#" + mid, wait_until="load")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    pg.wait_for_selector(f'.mailrow.qring[data-msg="{mid}"]', timeout=20000)
+    out["back_to"] = pg.evaluate(
+        f"() => {{ const r = document.querySelector('.mailrow.qring[data-msg=\"{mid}\"]');"
+        " return !!r && !!r.closest('#qwaiting') && r.getBoundingClientRect().height > 0; }")
+
+    # a pick on a stubbed page: the switch reads the rest, and Waiting's share counts every card it passes
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qwmore")
+    passing = sum(1 for s in wpast if s["status"] == "needs you") + pg.evaluate(
+        "document.querySelectorAll('#qwaiting .qcard[data-status=\"needs you\"]').length")
+    out["pick_before"] = pg.evaluate("document.querySelector('#qwaiting .qghead .qshare').textContent")
+    reads.clear()
+    pg.click('#qfilters a.qf[data-k="filter"]')
+    pg.wait_for_function(WHOLE, timeout=20000)
+    out["pick"] = {**pg.evaluate(STATE), "reads": rest(), "passing": passing,
+                   "shown": pg.evaluate("document.querySelectorAll('#qwaiting .qcard:not(.qoff)').length")}
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+    b.close()
+print(json.dumps(out))
+"""
+
+
+_WAITS: dict = {}
+
+
+@pytest.fixture
+def served_waits(tmp_path, monkeypatch):
+    """The seeded home with 45 Waiting cards, its UI on a free port of its own, for the length of the test."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = _app(tmp_path, monkeypatch, waiting=WAITING)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    t.join(10)
+
+
+@pytest.fixture
+def waits(served_waits, browser_python):
+    """The script's one run, shared by the tests below."""
+    if "out" not in _WAITS:
+        p = subprocess.run([browser_python, "-c", WAITS, served_waits], capture_output=True, text=True, timeout=300)
+        _WAITS["out"] = (p.returncode, p.stdout, p.stderr)
+    code, stdout, stderr = _WAITS["out"]
+    assert code == 0, stderr
+    return json.loads(stdout)
+
+
+def test_waiting_draws_ten_and_its_line_reads_the_rest_drawing_every_group_whole(waits):
+    load = waits["load"]
+    assert load["waiting"] == 10 and load["wstubbed"] and load["stubbed"] and load["order"] == WAITING, load
+    assert load["line"] == f"+{WAITING - 10} more waiting" and load["heading"] == f"({WAITING})", load
+    assert load["up"] == 30 and not load["qrest"], load
+    rest = waits["rest"]
+    assert rest["waiting"] == WAITING and rest["up"] == load["uporder"] and rest["reads"] == 1, rest
+    assert not rest["wstubbed"] and not rest["stubbed"] and rest["line"] == "" and rest["qrest"], rest
+
+
+def test_the_walk_puts_a_waiting_stubs_items_at_its_place(waits):
+    order, wm = waits["order_stubbed"], waits["wmsgs"]
+    assert wm and set(wm) <= set(order)
+    # Waiting's stubs' items before Up next's drawn items, as the page draws the groups
+    ups = [m for m in waits["upmsgs"] if m in order]
+    assert ups and max(order.index(m) for m in wm) < min(order.index(m) for m in ups)
+    assert order == waits["order_whole"]
+
+
+def test_an_anchor_and_a_back_to_an_item_past_the_ten_read_the_rest_and_land(waits):
+    a = waits["anchor"]
+    assert a["waiting"] == WAITING and a["reads"] >= 1 and not a["wstubbed"], a
+    assert waits["back_to"] is True
+
+
+def test_a_pick_on_a_stubbed_page_reads_the_rest_and_counts_waiting_whole(waits):
+    assert waits["pick_before"] == f"({WAITING})"
+    pk = waits["pick"]
+    assert pk["reads"] >= 1 and pk["waiting"] == WAITING and not pk["wstubbed"], pk
+    assert pk["shown"] == pk["passing"] and pk["heading"] == f"({pk['passing']} of {WAITING})", pk
+
+
+# TD-3331 (design TD-3324): Recently completed's day window is cut as Up next is, on the seeded home with the live
+# Queue's groups and the 98 day lines of 2026-12-16: its newest thirty lines drawn and a stub for each of the rest on
+# the group's list (`data-dpast`). *+n more completed* reads the page's one rest and draws every line; an anchor to an
+# entry of a line past the thirty reads the rest first, then rings the line; under the switch no line is drawn, nor
+# the line under them, and a pick of the switch on a stubbed page draws whole.
+DAY = 98
+LINES = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+WHOLE = ("() => { const d = document.querySelector('#qcompleted .qdone');"
+         " return !!d && !d.hasAttribute('data-dpast')"
+         " && !document.querySelector('#qcards').hasAttribute('data-past'); }")
+STATE = '''() => {
+  const d = document.querySelector("#qcompleted .qdone"), m = document.querySelector("#qdmore");
+  const vis = (el) => el.getBoundingClientRect().height > 0;
+  return { lines: d.querySelectorAll(".qdline").length, shown: [...d.querySelectorAll(".qdline")].filter(vis).length,
+    stubbed: d.dataset.dpast !== undefined, stubs: d.dataset.dpast ? JSON.parse(d.dataset.dpast).length : 0,
+    line: m && vis(m) ? m.textContent : "",
+    heading: document.querySelector('#qcompleted .qghead .qwinword[data-wv="day"] .qshare').textContent,
+    none: !document.querySelector("#qcompleted .qdnone").hidden };
+}'''
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--disable-features=BackForwardCache"])
+    ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    pg = ctx.new_page()
+    reads = []
+    pg.on("request", lambda r: reads.append(r.url) if "/queue?" in r.url and "part=1" in r.url else None)
+    rest = lambda: sum("open=up_next" in u for u in reads)
+
+    pg.goto(url + "/queue", wait_until="load")
+    pg.evaluate("localStorage.removeItem('ao.qpicks'); localStorage.removeItem('ao.qwin')")
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qdmore")
+    out["load"] = pg.evaluate(STATE)
+    dpast = pg.evaluate("JSON.parse(document.querySelector('#qcompleted .qdone').dataset.dpast)")
+    out["entries"] = pg.evaluate(
+        "[...document.querySelectorAll('#qcompleted .qdline')].reduce((n, l) => n + Number(l.dataset.n), 0)"
+    ) + sum(s["n"] for s in dpast)
+
+    # *+n more completed*: the one rest read, every line drawn
+    reads.clear()
+    pg.click("#qdmore")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    out["rest"] = {**pg.evaluate(STATE), "reads": rest()}
+
+    # an anchor to an entry of a line past the thirty: the rest first, then the line, opened and ringed
+    far = dpast[-1]["ids"][0].rpartition("#")[2]
+    pg.goto("about:blank")
+    reads.clear()
+    pg.goto(url + "/queue#" + far, wait_until="load")
+    pg.wait_for_function(WHOLE, timeout=20000)
+    ring = ("() => { const l = document.querySelector('.qdline.qring'); return !!l"
+            f" && l.dataset.ids.split(' ').some((x) => x.endsWith('#{far}'))"
+            " && l.getBoundingClientRect().height > 0; }")
+    pg.wait_for_function(ring, timeout=20000)
+    out["anchor"] = {**pg.evaluate(STATE), "reads": rest()}
+
+    # the switch in the address: every line a stub, none drawn, no line under them
+    pg.goto(url + "/queue?filter=needs-you", wait_until="load")
+    pg.wait_for_selector("#qcompleted .qdone[data-dpast]", state="attached")
+    out["switch"] = pg.evaluate(STATE)
+    # the switch pressed on a stubbed page: the rest read, the page whole, the lines hidden
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+    pg.goto(url + "/queue", wait_until="load")
+    pg.wait_for_selector("#qdmore")
+    reads.clear()
+    pg.click('#qfilters a.qf[data-k="filter"]')
+    pg.wait_for_function(WHOLE, timeout=20000)
+    out["pick"] = {**pg.evaluate(STATE), "reads": rest()}
+    pg.evaluate("localStorage.removeItem('ao.qpicks')")
+    b.close()
+print(json.dumps(out))
+"""
+
+
+_LINES: dict = {}
+
+
+@pytest.fixture
+def served_lines(tmp_path, monkeypatch):
+    """The seeded home with 45 Waiting cards and 98 day lines, its UI on a free port of its own."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = _app(tmp_path, monkeypatch, waiting=WAITING, day=DAY)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    t.join(10)
+
+
+@pytest.fixture
+def lines(served_lines, browser_python):
+    """The script's one run, shared by the tests below."""
+    if "out" not in _LINES:
+        p = subprocess.run([browser_python, "-c", LINES, served_lines], capture_output=True, text=True, timeout=300)
+        _LINES["out"] = (p.returncode, p.stdout, p.stderr)
+    code, stdout, stderr = _LINES["out"]
+    assert code == 0, stderr
+    return json.loads(stdout)
+
+
+def test_the_day_window_draws_thirty_lines_and_its_line_reads_the_rest(lines):
+    load = lines["load"]
+    assert load["lines"] == 30 and load["shown"] == 30 and load["stubbed"] and load["stubs"] == DAY - 30, load
+    assert load["line"] == f"+{DAY - 30} more completed" and load["heading"] == f"({lines['entries']})", load
+    assert not load["none"], load
+    rest = lines["rest"]
+    assert rest["lines"] == DAY and rest["shown"] == DAY and not rest["stubbed"] and rest["line"] == "", rest
+    assert rest["reads"] == 1 and rest["heading"] == load["heading"], rest
+
+
+def test_an_anchor_to_a_line_past_the_thirty_reads_the_rest_and_rings_it(lines):
+    a = lines["anchor"]
+    assert a["reads"] >= 1 and a["lines"] == DAY and not a["stubbed"], a
+
+
+def test_the_switch_draws_no_line_and_its_pick_reads_the_page_whole(lines):
+    sw = lines["switch"]
+    assert sw["lines"] == 0 and sw["stubs"] == DAY and sw["line"] == "" and not sw["none"], sw
+    pk = lines["pick"]
+    assert pk["reads"] >= 1 and pk["lines"] == DAY and pk["shown"] == 0 and pk["line"] == "", pk

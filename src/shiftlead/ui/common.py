@@ -27,6 +27,8 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
+from sessionorc import queue as queue_mod
+from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
 from sessionorc.client import AgentError
 from sessionorc.client import call_sync as _call_sync
@@ -137,6 +139,25 @@ def suggested_answers(e: Any) -> list[str]:
 
 
 templates.env.globals["suggested_answers"] = suggested_answers
+
+
+def op_by(mark: Any, rest: Any = "") -> Markup:
+    """The attributes a running press's words carry where the person pressed it (§4.4 *A press is an operation*,
+    TD-3242): its operation's id and the words a page that did not press it draws, *deciding — by you, on another
+    page*; the page that pressed it keeps the words as drawn (`AO.drawOpBy`). `rest`: what follows the words where
+    they lead a whole line (a Queue item's press line), the line then given whole, with a capital and a stop. A
+    session's press is named in its words already (`queue.applying_words`), and a mark with no operation carries
+    nothing."""
+    if not isinstance(mark, Mapping) or not mark.get("op") or str(mark.get("actor") or "person") != "person":
+        return Markup("")
+    other = queue_mod.applying_by(mark, "you, on another page")
+    if rest:
+        line = str(Markup(other + str(rest)).unescape())
+        other = line[:1].upper() + line[1:] + ("" if line.endswith((".", "?", "!")) else ".")
+    return Markup(' data-opby="{}" data-opother="{}"').format(str(mark["op"]), other)
+
+
+templates.env.globals["op_by"] = op_by
 
 
 def suggested_heads(e: Any) -> list[str]:
@@ -1343,8 +1364,8 @@ def team_reader(
         cfg = cfg or repoconfig.discover(directory or os.getcwd())
     except ValueError as e:
         return {"review": None, "line": f"⚠ {e}"}
-    # §4.9c items 2 and 3 (TD-309): under the team's current flow the flow says who reads, and
-    # `flow` tells the caller a role's own `review:` is set aside
+    # the first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309): under the team's current flow the flow says
+    # who reads, and `flow` tells the caller a role's own `review:` is set aside
     flowed, review = teams.flow_review(org, t, cfg, role)
     if flowed:
         if review is None:
@@ -1446,8 +1467,12 @@ def checkout_of(path: str) -> str:
     checkouts, the inner."""
     real = os.path.realpath(os.path.expanduser(path))
     best, depth = "", -1
-    for root in hosts.local_host().repos():
-        top = os.path.realpath(os.path.expanduser(root))
+    # the registry's checkouts and their real paths, read once per reading (TD-3372): a build links every row
+    tops = reading_mod.once(
+        ("common.checkout_tops",),
+        lambda: [(root, os.path.realpath(os.path.expanduser(root))) for root in hosts.local_host().repos()],
+    )
+    for root, top in tops:
         if (real == top or real.startswith(top.rstrip("/") + "/")) and len(top) > depth:
             best, depth = root, len(top)
     return best

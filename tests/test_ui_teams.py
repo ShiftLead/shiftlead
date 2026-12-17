@@ -907,9 +907,9 @@ def test_start_with_a_team_badges_the_session_and_fills_the_teams_reader(world, 
 
 
 def test_under_a_flow_the_form_gives_a_persons_session_the_flows_reader(world, client):
-    """§4.9c items 2 and 3 (TD-309 slice 3a): a team running `build-review` holds a person's session
-    on the repos' `held:`, not the union of its roles' own `review:`, and the line under the picker
-    says so."""
+    """The first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309 slice 3a): a team running `build-review`
+    holds a person's session on the repos' `held:`, not the union of its roles' own `review:`, and the line under the
+    picker says so."""
     tmp_path, fleet = world
     doc = org_doc(tmp_path)
     doc["teams"]["ao-grind"].update(techlead={"name": "tl-ao"}, flows=["build-review"])
@@ -944,8 +944,8 @@ def test_start_with_a_team_and_a_role_names_the_teams_seat_and_manager_in_the_br
 
 
 def test_start_with_a_team_that_lists_flows_composes_under_its_current_flow(world, client):
-    """TD-309 slice 2a (design §4.9c item 5): the form's Team pick hands the role's brief the team's
-    current flow — `{flow}` its line, `{stage}` its stage brief as a file slot."""
+    """TD-309 slice 2a (the first shape's item 5, design §4.9c *What this replaces*): the form's Team pick hands the
+    role's brief the team's current flow — `{flow}` its line, `{stage}` its stage brief as a file slot."""
     tmp_path, fleet = world
     doc = org_doc(tmp_path)
     doc["teams"]["ao-grind"]["techlead"] = {"name": "tl-ao"}
@@ -1477,6 +1477,10 @@ def test_a_second_switched_team_undeclared_in_its_ledger_draws_start_disabled(wo
     assert 'data-team-act="start"' not in head and "disabled" in head and ">Start</button>" in head
     assert "so its Start is refused" in page
     assert "<code>Team = solo | duo</code>" in page, "the switched teams alone, as Start's refusal counts them"
+    note = page.split('id="teamundeclared">')[1].split("</div>")[0]
+    assert note.startswith("<span>Undeclared") and note.endswith("</code></span>"), (
+        "TD-3181: the note's sentence is one child of its flex box, so it reads in order rather than as columns"
+    )
     declared.append("duo")
     page = client.get("/teams/duo").text
     head = page.split('id="teamhead"')[1].split("</div>")[0]
@@ -1916,6 +1920,39 @@ def test_org_cards_draw_every_key_the_file_holds_past_the_cut_over(tmp_path):
     f.write_text(yaml.safe_dump({"director": {"model": "sonnet"}}))
     (only,) = setmod.org_cards(orgmod.load(f), cut_over=True)
     assert [r["key"] for r in only["rows"]] == ["model"]  # a key the file does not set draws no row
+
+
+def test_a_role_overlays_list_is_joined_and_an_empty_one_reads_none(tmp_path):
+    """TD-3292: a `roles:` overlay's list draws as its items joined by a comma, and *none* where the file empties it."""
+    from shiftlead import org as orgmod
+
+    f = tmp_path / "org.yml"
+    f.write_text(yaml.safe_dump({"roles": {"grinder": {"lane": ["TD-1", "TD-2"], "grants": []}}}, sort_keys=False))
+    (roles,) = setmod.org_cards(orgmod.load(f), cut_over=True)
+    assert [(r["key"], r["value"]) for r in roles["rows"]] == [("grinder", "lane TD-1, TD-2 · grants none")]
+
+
+def test_an_org_teams_card_lists_its_seats_with_their_triggers(tmp_path):
+    """TD-3292: before the cut-over a team's card has a *seats* row, each seat by name with its trigger, and no such
+    row for a team without seats."""
+    from shiftlead import org as orgmod
+
+    doc = {"projects": ORG_PAST_CUT["projects"]}
+    doc["teams"] = {
+        "seated": {
+            "repo": "shiftlead",
+            "seats": [
+                {"name": "docs-audit", "role": "auditor", "trigger": {"prs": 10}},
+                {"role": "auditor", "trigger": {"every": "6h"}},
+            ],
+        },
+        "bare": {"repo": "guardians"},
+    }
+    f = tmp_path / "org.yml"
+    f.write_text(yaml.safe_dump(doc, sort_keys=False))
+    cards = {c["name"]: {r["key"]: r["value"] for r in c["rows"]} for c in setmod.org_cards(orgmod.load(f))}
+    assert cards["seated"]["seats"] == "docs-audit (prs), seated-auditor (every)"
+    assert "seats" not in cards["bare"]
 
 
 def test_the_org_section_draws_teams_before_the_cut_over_and_what_the_file_holds_after(world, client, monkeypatch):

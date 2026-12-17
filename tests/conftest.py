@@ -44,8 +44,18 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+import _install_check
 import pytest
 from _pytest.faulthandler import fault_handler_stderr_fd_key
+
+# Before either package is imported, so a name only the branch has reads as the wrong install, never as an ImportError
+# (TD-3377). An xdist worker runs in its controller's environment, which has passed.
+if not os.environ.get("PYTEST_XDIST_WORKER") and (
+    _foreign := _install_check.foreign(Path(__file__).resolve().parent.parent, sys.prefix)
+):
+    print(f"ERROR: {_foreign}", file=sys.__stderr__, flush=True)
+    raise SystemExit(int(pytest.ExitCode.USAGE_ERROR))
+
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import paths
@@ -511,8 +521,15 @@ def raise_oom_score(path: str = "/proc/self/oom_score_adj") -> bool:
 @pytest.hookimpl(tryfirst=True)  # in the controller before xdist starts its workers, and in each worker
 def pytest_configure(config: pytest.Config) -> None:
     """A test run's processes go before a session when the sessions' unit fills (TD-2625): the controller and each
-    xdist worker raise their own OOM score, whatever the run's size."""
+    xdist worker raise their own OOM score, whatever the run's size. Then, in the controller alone, a run whose
+    installed `shiftlead` declares other entry points than `pyproject.toml` stops before any test, naming them and
+    the cure (TD-3206)."""
     raise_oom_score()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    stale = _install_check.drift(HERE.parent / "pyproject.toml", _install_check.installed_shiftlead(), sys.prefix)
+    if stale:
+        pytest.exit(stale, returncode=pytest.ExitCode.USAGE_ERROR)
 
 
 SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
@@ -709,17 +726,54 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     session.config._release_base_temp = exitstatus == 0
 
 
+NEAR_FUTURE_S = 366 * 86_400  # the suite's deliberate far dates (2033, 2065) lie past it, and count as no write
+
+
+def redate_near_future(base: Path) -> list[str]:
+    """Set every path under a kept `base` dated between now and a year ahead back to now, and return them, relative
+    (TD-3379): such a date reads as a write until it has passed, so one file kept a failed run's whole tree out of the
+    sweeps for a day. Never through a link; what cannot be read or set is left."""
+    now = time.time()
+    redated: list[str] = []
+    todo = [str(base)]
+    while todo:
+        try:
+            entries = list(os.scandir(todo.pop()))
+        except OSError:
+            continue
+        for e in entries:
+            with contextlib.suppress(OSError):
+                if now < e.stat(follow_symlinks=False).st_mtime <= now + NEAR_FUTURE_S:
+                    os.utime(e.path, (now, now), follow_symlinks=False)
+                    redated.append(os.path.relpath(e.path, base))
+                if e.is_dir(follow_symlinks=False):
+                    todo.append(e.path)
+    with contextlib.suppress(OSError):
+        if now < base.lstat().st_mtime <= now + NEAR_FUTURE_S:
+            os.utime(base, (now, now))
+            redated.append(".")
+    return redated
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Remove the base temp of a run that passed, a caller's `--basetemp` included (TD-2098, design §4.6 *Temporary
     space is a pool of its own*): any other exit keeps its tree for reading. Once, in the xdist controller or a run
     without xdist, here because the workers have ended by now. `pytest-current` goes with it while it still names
-    this run; a concurrent run's tree and link are never touched."""
-    if os.environ.get("PYTEST_XDIST_WORKER") or not getattr(config, "_release_base_temp", False):
+    this run; a concurrent run's tree and link are never touched. A tree kept is left with no near-future date
+    (`redate_near_future`)."""
+    if os.environ.get("PYTEST_XDIST_WORKER"):
         return
     factory = getattr(config, "_tmp_path_factory", None)
     base = getattr(factory, "_basetemp", None)
     if base is None:
+        return
+    if not getattr(config, "_release_base_temp", False):
+        if redated := redate_near_future(base):
+            more = f" and {len(redated) - 3} more" if len(redated) > 3 else ""
+            print(f"\ndated ahead of now, set back to now (TD-3379): {', '.join(redated[:3])}{more}", file=sys.stderr)
+        with contextlib.suppress(OSError):  # the run's end, which the sweep reads as the mark's time (`_past_keep`)
+            os.utime(base / TEST_RUN_MARK)
         return
     current = base.parent / f"{base.name.rsplit('-', 1)[0]}-current"
     with contextlib.suppress(OSError):

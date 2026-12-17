@@ -180,12 +180,50 @@ def global_config_file(profile: Profile) -> Path:
     return (d / ".claude.json") if d else Path("~/.claude.json").expanduser()
 
 
+def repository_root(cwd: Path) -> Path | None:
+    """The main worktree of the git repository `cwd` is in, read from the `.git` above it without running git
+    (`launch` runs on the host agent's loop): a `.git` directory's parent, or, for a linked worktree's `.git` file,
+    the parent of its `commondir`. None outside a repository, for a bare one, or where a file cannot be read."""
+    for d in (cwd, *cwd.parents):
+        dot = d / ".git"
+        try:
+            if dot.is_dir():
+                return d
+            if not dot.is_file():
+                continue
+            line = dot.read_text(encoding="utf-8").strip()
+            if not line.startswith("gitdir:"):
+                return None
+            gitdir = Path(line.removeprefix("gitdir:").strip())
+            gitdir = gitdir if gitdir.is_absolute() else d / gitdir
+            common = gitdir / "commondir"
+            if common.is_file():
+                gitdir = gitdir / common.read_text(encoding="utf-8").strip()
+            gitdir = Path(os.path.normpath(gitdir))
+            return gitdir.parent if gitdir.name == ".git" else None
+        except (OSError, ValueError):
+            return None
+    return None
+
+
 def pretrust(cwd: Path, profile: Profile) -> bool:
     """First-run quirk: mark `cwd` as trusted so the "trust this folder?" dialog never blocks a
-    launched session (no hook reports it). Read-modify-write of the tool's own file, atomic
-    replace, skipped when the flag is already set. Returns True when it wrote."""
+    launched session (no hook reports it), and the root of the git repository it is in: since 2.1.347
+    Claude Code keys a worktree's trust by that root, records an accepted dialog there, and asks again
+    where the root's entry, one it wrote itself, says false (TD-3366). It reads both by the folder's real
+    path, so where a symlink is on the way the entry is written there as well as at the path given
+    (TD-3368). The home folder is never written as a root: the tool keeps no trust for it.
+    Read-modify-write of the tool's own file, atomic replace, skipped when every flag is already set.
+    Returns True when it wrote."""
     path = global_config_file(profile)
     lock = path.with_name(path.name + ".shiftlead-lock")
+    real = Path(os.path.realpath(cwd))
+    home = os.path.realpath(Path.home())
+    folders = [str(cwd), str(real)]
+    # the real path's root is looked up on its own: a link inside one repository can lead into another
+    for root in (repository_root(cwd), repository_root(real)):
+        if root is not None and os.path.realpath(root) != home:
+            folders += [str(root), os.path.realpath(root)]
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with lock.open("a") as lk:
@@ -195,10 +233,14 @@ def pretrust(cwd: Path, profile: Profile) -> bool:
             fcntl.flock(lk, fcntl.LOCK_EX)
             data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
             projects = data.setdefault("projects", {})
-            entry = projects.setdefault(str(cwd), {})
-            if entry.get("hasTrustDialogAccepted") is True:
+            wrote = False
+            for folder in folders:
+                entry = projects.setdefault(folder, {})
+                if entry.get("hasTrustDialogAccepted") is not True:
+                    entry["hasTrustDialogAccepted"] = True
+                    wrote = True
+            if not wrote:
                 return False
-            entry["hasTrustDialogAccepted"] = True
             tmp = path.with_suffix(".json.shiftlead-tmp")
             tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
             tmp.chmod(0o600)
@@ -334,14 +376,13 @@ def repo_wires_cadence(cwd: Path) -> bool:
 
 
 def hook_command() -> str | None:
-    """`shiftlead-hook` on PATH, else the one beside this interpreter: a container node's host agent
-    runs from `/shiftlead/venv` with that directory off its PATH (TD-301), and a venv's console
-    scripts sit next to its python."""
-    found = shutil.which("shiftlead-hook")
-    if found is not None:
-        return found
+    """The `shiftlead-hook` beside this interpreter, by absolute path, else the one on PATH (design §4.1 *The hook
+    needs no `PATH`*, TD-3345): a venv's console scripts sit next to its python, and that directory is on no
+    unit's PATH, nor on a container node's (TD-301)."""
     beside = Path(sys.executable).parent / "shiftlead-hook"
-    return str(beside) if beside.is_file() and os.access(beside, os.X_OK) else None
+    if beside.is_file() and os.access(beside, os.X_OK):
+        return str(beside)
+    return shutil.which("shiftlead-hook")
 
 
 def _resolves(command: str) -> bool:
@@ -393,7 +434,9 @@ def write_hooks_file(profile: Profile, cwd: Path | None = None, unattended: bool
         # A bare name that the launched session cannot resolve either means no state feed at
         # all for this adapter — say so, since nothing downstream can tell.
         log.warning(
-            "shiftlead-hook not on PATH (%s); hooks for profile %s may never fire", os.environ.get("PATH"), profile.name
+            "shiftlead-hook neither beside the interpreter nor on PATH (%s); hooks for profile %s may never fire",
+            os.environ.get("PATH"),
+            profile.name,
         )
         cmd = "shiftlead-hook"
     layer = hooks_settings(profile, cmd, cadence_line, unattended, padding)

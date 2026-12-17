@@ -138,7 +138,7 @@ def test_the_board_line_draws_its_press_line_and_open_alone():
     e = {**line(), "then_yours": ["r#TD-055"], "answers": ["Go", "Hold it back"], "default": "Go",
          "board": "docs/user_attention/", "start": START, "editor": None}  # fmt: skip
     html = card(e, "answered")
-    assert slots(html) == [RIGHT, "Open"] and 'href="/repo/r#waiting"' in html
+    assert slots(html) == [RIGHT, "Open"] and 'href="/repo/r#board:k1"' in html  # its row (TD-3362)
     assert press(html) == "Asked once TD-055 closes."
     assert 'k-decide">Decide</span>' in html, "it keeps its kind"
     for gone in ("Hold it back", "Answer…", "Not clear", "qdots"):

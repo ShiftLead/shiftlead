@@ -17,11 +17,14 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import queue as queue_mod
+from sessionorc import reading as reading_mod
 
 # what a board row's and a ledger row's signature reads: its question, its state, its answers — for an entry, the
 # board line that covers it (`answered`) too
 BOARD_SIG = ("text", "kind", "answers", "decided", "default")
 LEDGER_SIG = ("title", "ask", "answers", "default", "held", "answered", "lift_item", "open_work", "then_yours")
+# …and a mail row's, the person's view of the entry (TD-3242): what it says, whether it is still open, its answers
+MAIL_SIG = ("kind", "text", "closed_reason", "answers", "default", "orphaned")
 
 
 def _timeless(v: Any) -> Any:
@@ -37,7 +40,8 @@ def _timeless(v: Any) -> Any:
 def sig(row: Mapping[str, Any]) -> str:
     """A row's signature: 40 hex characters, under the home's 64. What a build derives from its time (an age) is left
     out, so the signature moves only when the row does."""
-    keys = BOARD_SIG if row.get("row") == "board" else LEDGER_SIG
+    kind = row.get("row")
+    keys = BOARD_SIG if kind == "board" else LEDGER_SIG if kind == "ledger" else MAIL_SIG
     blob = json.dumps({k: _timeless(row.get(k)) for k in keys}, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode(), usedforsecurity=False).hexdigest()
 
@@ -54,8 +58,13 @@ def ledger_target(row: Mapping[str, Any]) -> tuple[str, str] | None:
 
 
 def _root(r: Any) -> str:
+    """`r` as a resolved path, once per reading (TD-3372): a build lays every row, and its rows name a few roots."""
     if not r:
         return ""
+    return reading_mod.once(("ops.root", str(r)), lambda: _resolved(r))
+
+
+def _resolved(r: Any) -> str:
     try:
         return str(Path(str(r)).expanduser().resolve())
     except OSError:
@@ -68,6 +77,8 @@ def answers_drawn(row: Mapping[str, Any]) -> bool:
         return False
     if row.get("row") == "board":
         return not row.get("decided")
+    if row.get("row") not in ("ledger",):  # a mail row: an open question draws its answers
+        return not row.get("closed_reason") and row.get("kind") in ("ask", "steer")
     return bool(row.get("answers") or row.get("lift_item")) or not row.get("answered")
 
 
@@ -94,7 +105,7 @@ NOT = {
     "due": "not moved",
     "lift": "hold not lifted",
     "back to design": "not sent back to design",
-    "add": "not written",
+    "add": "not put on the board",  # Put on the board, on its mail row (TD-3242)
 }
 
 
@@ -135,6 +146,24 @@ def lay(rows: Iterable[dict[str, Any]], ops: Iterable[Mapping[str, Any]]) -> Non
         at = board_target(row) if row["row"] == "board" else ledger_target(row)
         op = failed.get(at) if at else None
         row["op_err"] = op_err(op, row) if op is not None else None
+
+
+def lay_mail(rows: Iterable[dict[str, Any]], ops: Iterable[Mapping[str, Any]]) -> None:
+    """A mail row's `sig`, and the line of a failed operation on its entry (`mail:<entry id>`: Put on the board, an
+    orphaned question's answer — §4.4 *A press is an operation*, TD-3242) laid over it as `op_err`, in place, the
+    newest on the entry drawn; an entry id is the person inbox's own, so the operation's repo is not compared. A mail
+    entry or a trail row: a row of a reading of its own (`row` set) is never one."""
+    failed: dict[str, Mapping[str, Any]] = {}
+    for op in sorted((o for o in ops if isinstance(o, Mapping)), key=lambda o: str(o.get("ended") or "")):
+        t = str(op.get("target") or "")
+        if op.get("state") == "failed" and t.startswith("mail:"):
+            failed[t[len("mail:") :]] = op
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("id"):
+            continue
+        row["sig"] = sig({**row, "row": None})
+        op = failed.get(str(row["id"]))
+        row["op_err"] = op_err(op, {**row, "row": None}) if op is not None else None
 
 
 def ledger_rows(lf: Mapping[str, Any]) -> list[dict[str, Any]]:

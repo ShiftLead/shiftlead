@@ -19,7 +19,7 @@
 - [Headless screenshots on kmaster](headless-screenshots-on-kmaster.md) — Playwright (`~/ao-shots/pwlib`, read) with Chromium; script and shots in `$SHIFTLEAD_SCRATCH/shots/`; read-only against the live UI
 - [Open the PR before writing its number](open-the-pr-before-writing-its-number.md) — cadence §2.8: a PR number is the forge's; `ao progress done --pr N` too
 - [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` lets bash run its backticks; use `--body-file`
-- [Dates are local, PR numbers are real](dates-and-pr-numbers-are-local-and-real.md) — `date` before a dated ledger edit (kmaster is local time); PR numbers: cadence §2.8
+- [Dates are local, but the ledger's are UTC](dates-and-pr-numbers-are-local-and-real.md) — `ledger.py` dates entries by the UTC day: never correct it; `date` before typing one in history or prose; PR numbers: cadence §2.8
 - [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a stage's session never merges; a session with no stage merges a protected change only after the person's read or Go (interim, TD-2869), never after an ask (AGENTS.md)
 - [Gate a merge on the check's exit code](gate-a-merge-on-the-checks-exit-code.md) — merge only through cadence step 5's line, whose `&&` is the gate; any other gate captures the check's own exit, never through `| head`
 - [Reviewer prompts keep out of the anchor](reviewer-prompts-keep-out-of-the-anchor.md) — cadence §4.8: refs or its own worktree; name the anchor path only for `git fetch`
@@ -64,7 +64,7 @@
 - [Mockup from a static copy](mockup-from-a-static-copy.md) — edit a script-free copy of the live page in Playwright; prefix the mockup's classes, never nest links
 - [Work open asks before idle](work-open-asks-before-idle.md) — never end a turn on a list of open asks; the doorbell never rings a read ask again (TD-1435, 2026-11-06)
 - [Decided in the filing PR](decided-in-the-filing-pr.md) — a decide answered before the filing PR merges: `board_edit.py decide --id <id>`, then remove each entry's Ask and drop the board item's file; ledger.py refuses bold paragraph openers
-- [A merge outside the flow leaves its ask](a-merge-outside-the-flow-leaves-its-ask.md) — a stage PR merged by hand leaves its "what next?" decide on the Queue; Paul answers it, recorded by `board_edit.py decide` (`--board-only` once archived), in a PR titled `board: …`
+- [A merge outside the flow leaves its ask](a-merge-outside-the-flow-leaves-its-ask.md) — a stage PR merged by hand leaves its "what next?" decide on the Queue; Paul answers it, recorded by `board_edit.py decide` (full item id; in the stage's own PR before its archive, else `--board-only` in a PR titled `board: …`)
 - [Board changes: close and add](board-changes-close-and-add.md) — a changed decide item is `done` then `add`, by `--id`; never restore an item's file (#3447, 2026-11-11)
 - [Review rounds count once the design holds](review-rounds-count-once-the-design-holds.md) — reads while Paul still reshapes a design are not the capped rounds; round 1 starts when he says it is settled (TD-1953, 2026-11-18)
 - [Review what is written after the last round](review-what-is-written-after-the-last-round.md) — fixes, build entries and board questions written after a READY round get a round of their own (TD-1954 rounds 7–9, 2026-11-21)

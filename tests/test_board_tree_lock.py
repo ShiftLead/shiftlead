@@ -4,13 +4,13 @@ the lock of the tree they write, so one repo's write never waits on another's, a
 from __future__ import annotations
 
 import threading
-import time
 
 import pytest
 
 from sessionorc import board
 
-HOLD = 2.0  # seconds a held write keeps its tree
+HOLD = 2.0  # seconds a test waits on a thread it expects to finish or start
+HELD_AT_MOST = 30.0  # a held write's cap, only so a failing test cannot hang; each test sets `go` to release it
 
 
 def _held(monkeypatch) -> tuple[threading.Event, threading.Event, list[str]]:
@@ -22,7 +22,7 @@ def _held(monkeypatch) -> tuple[threading.Event, threading.Event, list[str]]:
         log.append(f"in {root.name}")
         if root.name == "slow":
             entered.set()
-            go.wait(HOLD)
+            go.wait(HELD_AT_MOST)
         log.append(f"out {root.name}")
         return {"commit": root.name}
 
@@ -48,12 +48,23 @@ def test_a_write_on_another_repo_s_board_lands_while_one_tree_s_write_is_held(tm
     out: list = []
     slow = _press(str(tmp_path / "slow"), out)
     assert entered.wait(HOLD)
-    t0 = time.monotonic()
-    assert board.write_back(str(tmp_path / "quick"), None, "x", "done") == {"commit": "quick"}
-    assert board.land_rank(str(tmp_path / "other"), "docs/queue.md", {}, "m") == {"commit": "other"}
-    assert time.monotonic() - t0 < HOLD / 2  # neither waited on the held tree
-    assert log[-4:] == ["in quick", "out quick", "in rank other", "out rank other"] and "out slow" not in log
-    go.set()
+    quick_out: list = []
+
+    def quick():
+        quick_out.append(board.write_back(str(tmp_path / "quick"), None, "x", "done"))
+        quick_out.append(board.land_rank(str(tmp_path / "other"), "docs/queue.md", {}, "m"))
+
+    try:
+        other = threading.Thread(target=quick, daemon=True)
+        other.start()
+        other.join(HOLD)
+        # Both landed while the slow write still held its tree: neither waited on it. No clock is read; a lock for
+        # every repo leaves `other` blocked until `go` is set, so it is still alive here.
+        assert not other.is_alive() and "out slow" not in log
+        assert quick_out == [{"commit": "quick"}, {"commit": "other"}]
+        assert log[-4:] == ["in quick", "out quick", "in rank other", "out rank other"]
+    finally:
+        go.set()
     slow.join(HOLD)
     assert out == [{"commit": "slow"}]
 
@@ -68,9 +79,11 @@ def test_two_writes_on_one_tree_run_one_after_the_other(tmp_path, monkeypatch):
         target=lambda: out.append(board.land_rank(str(tmp_path / "slow"), "docs/queue.md", {}, "m")), daemon=True
     )
     rank.start()
-    rank.join(0.3)
-    assert rank.is_alive() and "in rank slow" not in log  # waits on the tree's lock
-    go.set()
+    try:
+        rank.join(0.3)
+        assert rank.is_alive() and "in rank slow" not in log  # waits on the tree's lock
+    finally:
+        go.set()
     first.join(HOLD)
     rank.join(HOLD)
     assert log == ["in slow", "out slow", "in rank slow", "out rank slow"]

@@ -4,6 +4,7 @@
    completed card's line opened; or, where the view holds no card with the page's id, where the page opens at load
    (`data-goto`) #}
 {% if agent_down %}<div class="warn">the host agent is not answering — nothing to draw</div>
+{% elif rows_loading %}<div class="note" data-rows-loading>{{ rows_loading_note }}</div>
 {% elif not served %}<div class="warn" id="noqueue">{{ why or 'the home serves no Queue yet: a node, or a home before its first tick' }}</div>
 {% else %}
 <span id="qcounts" hidden></span>

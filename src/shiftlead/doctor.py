@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, containers
+from sessionorc import adapters, containers, installread
 from sessionorc import seams as seams_mod
 from sessionorc import suites as suites_mod
 from sessionorc.models import TOLD
@@ -74,14 +74,24 @@ def agent(
     ahead: dict[str, Any],
     node: bool,
     watch: dict[str, Any] | None = None,
+    install: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """The host agent answers (it did, or nothing below was read), its version, and this repo's live
     build against `main`: the promote's reading when the repo carries one (`host.promotes`, §6
     *Promote*), else the running build against `origin/main` in its source (`build.ahead`). Behind
     is a warning: the policy may hold on purpose (§6 *A rollback*). At the home the line also says
     whether the watch stands (§4.10 *When the home itself is down*, TD-497): its timer and last run
-    on the line, or a warning of its own naming the press that installs it."""
-    rows = _build(version, promote, ahead, node)
+    on the line, or a warning of its own naming the press that installs it. `install` is the home's reading of
+    its own venv (`host.install`, §6 *The live copy is read as installed*): a lack ahead of the build where it is
+    *not as built*, the restore line its cure."""
+    rows = _watched(_build(version, promote, ahead, node), node, watch)
+    if not installread.broken(install):
+        return rows
+    text = f"agent — the live copy is not as built: {install['why']} ({installread.cure(install)})"
+    return [_row("agent", LACKING, text, install=install), *rows]
+
+
+def _watched(rows: list[dict[str, Any]], node: bool, watch: dict[str, Any] | None) -> list[dict[str, Any]]:
     if node or watch is None:
         return rows
     if watch.get("loaded") and watch.get("active") == "active":
@@ -541,13 +551,15 @@ def ledgerboard_warning(lbr: dict[str, Any] | None) -> str | None:
 def repos(readings: dict[str, Any]) -> list[dict[str, Any]]:
     """One line per registered repo (§4.7 **repos**), from the repo facts' `seams` and nothing read
     here: each lack that leaves the repo unserved is a lack, naming its cure (§5 *The seams*, TD-1011);
-    a warning is a warning, since a repo may mean it."""
+    a warning is a warning, since a repo may mean it. After the repo's line, a lack for each worktree whose
+    `.pdm-python` names the live copy's Python (`pdm_live`, TD-3346)."""
     out: list[dict[str, Any]] = []
     for r in sorted(readings.values(), key=lambda v: str(v.get("name") or v.get("root") or "")):
         name, seams = r.get("name") or Path(str(r.get("root") or "")).name, r.get("seams")
         if not isinstance(seams, dict):
             text = f"repo {name} — seams not read yet"  # the host agent's first pass, or an older build
             out.append(_row("repos", WARNING, text, repo=name, seams=None))
+            out += _pdm_live(name, r)
             continue
         unserved, missing = lacks(seams, r.get("root") or name), missing_seams(seams, r.get("root") or name)
         if unserved:
@@ -560,7 +572,19 @@ def repos(readings: dict[str, Any]) -> list[dict[str, Any]]:
             entries = f"ledger {n} entr{'y' if n == 1 else 'ies'}"
             text = f"repo {name} — {entries} · board · gate check_cadence.py · worktree setup"
             out.append(_row("repos", OK, text, repo=name, seams=seams))
+        out += _pdm_live(name, r)
     return out or [_row("repos", OK, "repos — none registered")]
+
+
+def _pdm_live(name: str, r: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    for wt in r.get("pdm_live") or []:
+        text = (
+            f"repo {name} — worktree {Path(wt).name}'s .pdm-python names the live copy's Python: a `pdm sync` there "
+            f"installs into it (remove {wt}/.pdm-python, then `pdm install` there)"
+        )
+        rows.append(_row("repos", LACKING, text, repo=name, worktree=wt))
+    return rows
 
 
 def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:

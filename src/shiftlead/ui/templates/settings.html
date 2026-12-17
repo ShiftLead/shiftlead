@@ -55,7 +55,7 @@
   {% from "settings_head.html" import page_head %}{{ page_head("Settings", "What you set for this install, and what it reads from files.") }}
   <nav class="setchips" aria-label="Sections of this page">{% for group in setsections %}{% for id, name in group %}<a href="#sec-{{ id }}" data-sec="sec-{{ id }}">{{ name }}</a>{% endfor %}{% endfor %}</nav>
   {% if set_at %}<div class="row gap"><span class="badge setat" title="{{ seth }}">set at {{ set_at }}</span></div>{% endif %}
-  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — the settings cannot be read or written until it is back <span class="grow"></span><a class="btn sm ghost" href="/settings">Retry</a></div>
+  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown"><span>⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — the settings cannot be read or written until it is back</span> <span class="grow"></span><a class="btn sm ghost" href="/settings">Retry</a></div>
   {% for n in notes %}<div class="note warn">{{ n }}</div>{% endfor %}
   {% for m in migrate %}<div class="note warn" id="migratenote">migrate: {{ m }}</div>{% endfor %}
   {% if editor_note %}<div class="note warn">{{ editor_note }}</div>{% endif %}
@@ -284,7 +284,7 @@
     <div class="row gap sechead"><h2 class="h2">Director</h2></div>
     <form class="card pad setcard" data-section="director" id="setdirector">
       <div class="note">answers what techleads pass up, from your preferences, at the level you set</div>
-      <label class="setrow"><span class="setlabel">level</span>
+      <label class="setrow setdirlevelrow"><span class="setlabel">level</span>
         <select class="input setin" name="director_level">
           {% for l in director.levels %}<option value="{{ l.name }}"{% if l.name == director.level %} selected{% endif %}>{{ l.name }} — {{ l.means }}</option>{% endfor %}
         </select>

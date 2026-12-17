@@ -389,8 +389,8 @@ def _reading_of(m: Mapping[str, Any], repos: Mapping[str, Any] | None) -> Mappin
     )
 
 
-GREY_YOU = "you"  # the chip of a claim the person has (§4.9c rule 2), grey, sorted last
-NO_ROLE = "session"  # the chip of a holder with no role (§4.9c rule 5)
+GREY_YOU = "you"  # the chip of a claim the person has (§4.9c *A claim's chip is its stage*), grey, sorted last
+NO_ROLE = "session"  # the chip of a holder with no role (§4.9c *A claim's chip is its stage*)
 
 
 def _stage_named(m: Mapping[str, Any] | None, stages: Any, whats: Mapping[str, Collection[str]]) -> bool:
@@ -410,7 +410,7 @@ def _stage_named(m: Mapping[str, Any] | None, stages: Any, whats: Mapping[str, C
 
 def _chip_of_role(role: str, stages: Any, review: bool, named: bool, colors: Mapping[str, str]) -> tuple[str, str]:
     """(word, palette name) for a role: the stage of its kind whose `role` it is where its name is read, else
-    the role's own word in grey (§4.9c rules 3–5)."""
+    the role's own word in grey (§4.9c *A claim's chip is its stage*)."""
     if named:
         for st in stages or ():
             if st.review == review and st.role == role:
@@ -484,7 +484,8 @@ def motion_rows(
     rows: dict[tuple[str, str], dict[str, Any]] = {}
     for m in members:
         named = _stage_named(m, stages, whats)
-        # the claim's PR, its state and its reads are its own record's repo's (§4.9c rule 2), the team's where unread
+        # the claim's PR, its state and its reads are its own record's repo's (§4.9c *A claim's chip is its stage*), the
+        # team's where unread
         mr = _reading_of(m, repos) or r
         reads = ((mr or {}).get("pr_orders") or {}).get("reads") or {}
         m_prs, by_branch = (prs, branches(r)) if mr is r else (_pr_states(mr), branches(mr))

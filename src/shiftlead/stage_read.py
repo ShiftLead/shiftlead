@@ -45,7 +45,7 @@ from sessionorc import board, gatesweep, held, ledger, ledgerboard, work, workor
 from sessionorc.agent_common import OPEN_TOOL_CEILING, _parse, shells_live, subagents_live
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
-from sessionorc.models import Session, normalize_ref
+from sessionorc.models import Session, normalize_ref, winding
 from shiftlead.flow3 import key_of
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
@@ -376,7 +376,7 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
     if s is None:
         return Holder(ended=True)
     ended = s.state in ("exited", "closed")
-    live_hold = bool(s.gated or s.stop_held or s.wind_down or s.wrapup_at) or s.state in ("limited", "unreachable")
+    live_hold = bool(s.gated or s.stop_held or winding(s)) or s.state in ("limited", "unreachable")
     open_prompts = s.pendings or ([s.pending] if s.pending else [])
     permission = any(p.kind == "permission" for p in open_prompts)
     tool_at = _instant(s.tool_open_at)  # a lost tool-end must not hold it from silent for good, as the tick reads it

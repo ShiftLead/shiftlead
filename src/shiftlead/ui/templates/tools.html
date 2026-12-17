@@ -176,7 +176,7 @@
   {%- if max_age is not none %}
   <div class="note toolsmaxsaid" id="toolsmaxsaid" data-hint="trust a reading for: an age, 90m or 2h · off never projects · empty for the hour · past it, the gate projects each account's reading while unattended sessions work · applies on the next tick" hidden></div>
   {%- endif %}
-  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown">⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — this host's tools cannot be read until it is back <span class="grow"></span><a class="btn sm ghost" href="/tools">Retry</a></div>
+  <div class="warn{% if not agent_down %} hidden{% endif %}" id="agentdown"><span>⚠ <b>{{ host }}</b>: host agent unreachable{% if volatile %} (a volatile host: asleep?){% endif %} — this host's tools cannot be read until it is back</span> <span class="grow"></span><a class="btn sm ghost" href="/tools">Retry</a></div>
   {% if why %}<div class="note warn">{{ why }}</div>{% endif %}
   <div class="note toolssaid" id="toolssaid" hidden></div>
   {% if t %}

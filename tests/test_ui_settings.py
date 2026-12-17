@@ -654,6 +654,9 @@ def test_a_save_writes_settings_yml_through_set_settings(client, subprocess_agen
         assert (
             'name="board_show" value="next" checked' in page and 'name="board_next"' in page and "due this week" in page
         )
+        # the count is each repo's, not a team's (TD-3306): the words the pick's label draws around its number
+        pick = re.search(r'<label><input type="radio" name="board_show" value="next".*?</label>', page, re.S).group()
+        assert " ".join(re.sub(r"<[^>]+>", "", pick).split()) == "the next per repo"
         assert client.post("/api/settings/you", json={"inbox": {"board_show": "14d"}}).json()["ok"]
         assert call_sync("settings")["person"]["inbox"] == {"board_show": "14d"}
         page = client.get("/settings").text
@@ -1380,3 +1383,26 @@ def test_teams_opens_the_first_tab_and_an_undefined_team_is_no_page(client, subp
     assert client.get("/teams/no-such-team").status_code == 404
     got = client.get("/teams", follow_redirects=False)
     assert got.status_code == 303 and got.headers["location"].startswith("/teams/")
+
+
+@pytest.mark.unit
+def test_the_built_in_pages_add_a_login_offers_a_nodes_logins_after_the_homes():
+    """TD-3228 (§4.9d *The page*, TD-2769): **Add a login** lists the home's logins, then each one only a node the set
+    is read on reports, named by that node, a login offered once wherever it is first held."""
+
+    def card(*names):
+        return {"tools": [{"adapter": "t", "accounts": [], "logins": [{"name": n, "label": n.title()} for n in names]}]}
+
+    show = {
+        "set": "default",
+        "tools": card("home", "shared"),
+        "node_tools": {"laptop": card("shared", "spare"), "box": card("spare", "boxed")},
+    }
+    page = setmod.builtins_page(show)
+    assert [(o["key"], o["shown"]) for o in page["can_add"]] == [
+        ("t:home", "Home (t)"),
+        ("t:shared", "Shared (t)"),
+        ("t:spare", "Spare (t, laptop)"),
+        ("t:boxed", "Boxed (t, box)"),
+    ]
+    assert "node_tools" not in page and "tools" not in page

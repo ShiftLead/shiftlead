@@ -443,7 +443,7 @@ class RepoStore:
 class HostStore:
     """The home's own `host` record (design §6 *Balance*, TD-239), `{teams: {<team>: {...}},
     last_tick?, first_shape_off?, ci_spells?, disk_low?, memory_low?, left_behind?, ended_runs?, seats_told?, stuck?,
-    stuck_open?, builtins?, room_waits?}` — `last_tick` the
+    stuck_open?, builtins?, room_waits?, install_told?}` — `last_tick` the
     agent's newest tick (§4.5 row 5 (b), TD-490), `first_shape_off` the last readable reading of the cut-over's
     marker (§4.9e, TD-2076), `ci_spells` the *CI not starting* rows' spells by owner (§4.4, TD-687), `disk_low`
     the *temporary space low* rows' spells by `<host>:<pool>` (§4.6, TD-2083), `memory_low` the *memory low* rows'
@@ -452,7 +452,8 @@ class HostStore:
     seat budget's notes sent, by the seat's address (§4.6, TD-2133), `stuck` and `stuck_open` rule 13's stuck work
     and its board lines' clocks (§6 *Stuck work*, TD-1496), `builtins` each built-in set's `node_cannot_run` by set
     (§4.9d *Where a seat's session launches*, §5, TD-2276), `room_waits` what waits for room by host (§4.9
-    *What waits is said*, TD-2887, `sessionorc.roomwait`), each shape-checked — written whole each
+    *What waits is said*, TD-2887, `sessionorc.roomwait`), `install_told` the `{why, url}` the person was last told of
+    the live copy's install (§6 *The live copy is read as installed*, TD-3346), each shape-checked — written whole each
     time it changes. A missing or unreadable file is an empty record, never a crash: the
     next tick writes what stands."""
 
@@ -495,6 +496,9 @@ class HostStore:
             spells = raw.get(name) if isinstance(raw, dict) else None
             if isinstance(spells, dict) and (kept := {str(k): v for k, v in spells.items() if isinstance(v, dict)}):
                 rec[name] = kept
+        told = raw.get("install_told") if isinstance(raw, dict) else None
+        if isinstance(told, dict) and isinstance(told.get("why"), str):
+            rec["install_told"] = {"why": told["why"], "url": told.get("url")}
         # rule 13's stuck work and its board lines' clocks (§6 *Stuck work*, TD-1496): an entry that fails its
         # shape is dropped, never a crash
         for name, ok in (("stuck", stuck_mod.shape_ok), ("stuck_open", stuck_mod.open_shape_ok)):

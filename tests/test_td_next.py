@@ -779,7 +779,7 @@ async def test_no_id_take_is_no_line(home, gh, tmp_path):
 
 
 @pytest.mark.unit
-def test_the_cli_says_the_id_take_line_on_stderr_and_an_older_home_gives_both_null(tmp_path, monkeypatch, capsys):
+def test_the_cli_names_the_filing_command_on_stderr_and_an_older_home_gives_both_null(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     _register()
     monkeypatch.chdir(tmp_path)
@@ -789,7 +789,8 @@ def test_the_cli_says_the_id_take_line_on_stderr_and_an_older_home_gives_both_nu
     for json_flag in ([], ["--json"]):
         assert cli.main([*json_flag, "td", "reserve", "--repo", "ShiftLead/shiftlead"]) == 0
         out, err = capsys.readouterr()
-        assert f"write `{line}` in each entry's header\n" in err and "Taken by" not in err
+        assert err == f"{cli.FILE_NEXT}\n" and "`agent-cadence run ledger.py new --id TD-n`" in err
+        assert NONCE not in err, "the line is `new`'s to write, never asked for (TD-3381)"
         if json_flag:
             got = json.loads(out)
             assert (got["id_take"], got["id_take_line"]) == (NONCE, line)
@@ -799,7 +800,40 @@ def test_the_cli_says_the_id_take_line_on_stderr_and_an_older_home_gives_both_nu
     assert cli.main(["--json", "td", "reserve", "--repo", "ShiftLead/shiftlead"]) == 0
     out, err = capsys.readouterr()
     got = json.loads(out)
-    assert (got["id_take"], got["id_take_line"]) == (None, None) and "Id take" not in err
+    assert (got["id_take"], got["id_take_line"]) == (None, None) and err == ""
+    for shown in ([], ["--show", "last"]):  # a take whose ledger does not accept the field: no next step is said
+        monkeypatch.setattr(cli, "call_sync", lambda m, **p: {**reply, "by": "ao-w", "at": "t", "id_take_line": None})
+        assert cli.main(["td", "reserve", "--repo", "ShiftLead/shiftlead", *shown]) == 0
+        assert "ledger.py" not in capsys.readouterr().err
+
+
+@pytest.mark.integration
+async def test_following_the_reserve_message_files_the_entry(home, gh, tmp_path, monkeypatch, capsys):
+    """TD-3381: the command the message names, run as it says over the pinned tree's own scripts and a real counter,
+    files the entry with the take's line, and is refused nothing."""
+    scripts = pinned_script("ledger.py").parent
+    files = {
+        f"scripts/{p.relative_to(scripts)}": p.read_text()
+        for p in [*scripts.glob("*.py"), *scripts.glob("*.json"), *(scripts / "ledgerboard").glob("*.py")]
+    }
+    root = _one(tmp_path, gh, files={**files, **_v2()})
+    reply = await home.rpc_td_next(repo="shiftlead", caller="ao-w")
+    shown = await home.rpc_td_take(repo="shiftlead", take="last", caller="ao-w")
+    monkeypatch.setattr(cli, "call_sync", lambda m, **p: {"td_next": reply, "td_take": shown}[m])
+    for flags in ([], ["--show", "last"]):
+        assert cli.main(["td", "reserve", "--repo", "ShiftLead/shiftlead", *flags]) == 0
+        err = capsys.readouterr().err
+        assert cli.FILE_NEXT in err and reply["id_take"] not in err
+    assert "`scripts/ledger.py` in a repo that pins no agent-cadence" in err  # this repo is one
+    tid = reply["ids"][0]
+    (tmp_path / "why.md").write_text("It is wrong.\n")
+    argv = [sys.executable, "scripts/ledger.py", "new", "--id", tid, "--title", "A thing is wrong", "--priority", "Low",
+            "--why", str(tmp_path / "why.md")]  # fmt: skip
+    cp = await asyncio.to_thread(subprocess.run, argv, cwd=root, capture_output=True, text=True, timeout=60,
+                                 env={**os.environ, **GIT_ENV})  # fmt: skip
+    assert cp.returncode == 0, cp.stderr
+    entry = (root / "docs" / "ledger" / f"{tid}.md").read_text()
+    assert entry.count(f"**Id take:** {reply['id_take']}\n") == 1
 
 
 def _checkout(tmp_path: Path, name: str, url: str) -> Path:
@@ -1090,7 +1124,8 @@ def test_out_writes_the_whole_reply_before_printing_and_show_reads_a_take(tmp_pa
     assert cli.main(["td", "reserve", "--repo", "ShiftLead/shiftlead", "--show", "n1"]) == 0
     out, err = capsys.readouterr()
     assert out == "TD-001\nTD-002\n" and sent[-1] == ("td_take", {"repo": "ShiftLead/shiftlead", "take": "n1"})
-    assert "given to ao-w at 2026-11-07T01:00:00Z; read again, nothing new spent" in err and "**Id take:** n1" in err
+    assert "given to ao-w at 2026-11-07T01:00:00Z; read again, nothing new spent" in err
+    assert cli.FILE_NEXT in err and "**Id take:**" not in err
     assert cli.main(["td", "reserve", "--repo", "ShiftLead/shiftlead", "--show", "last", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == {k: v for k, v in shown.items() if k != "origin"}
     with pytest.raises(SystemExit, match="takes no --count"):

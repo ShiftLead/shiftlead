@@ -2473,8 +2473,8 @@ is agent code and needs no grant; a session doing the same work does.
   snoozable through the row's own Snooze ▾, as any counted row is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
-  **The newest green commit** (TD-2400; Paul, 2026-11-28; *designed, not built*: TD-2405, the page side TD-2406 —
-  today no file is kept, the reading carries no `green` and `promote` takes no `green`). Where the repo sets `precheck`, `auto` promotes
+  **The newest green commit** (TD-2400; Paul, 2026-11-28; the home's side and `ao promote --green` built by TD-2405,
+  the page side, the Inbox promote row's and the Queue's promote line's **Promote `<sha7>`**, by TD-2406). Where the repo sets `precheck`, `auto` promotes
   main's head only once the home's own precheck on that head is green, and a run takes minutes: while merges
   land faster than that, each green verdict lands on a commit main has already moved past (on 2026-11-28 the
   precheck on main took 335–423 s a commit, the team merged every one to ten minutes, and `auto` did not
@@ -2501,7 +2501,7 @@ is agent code and needs no grant; a session doing the same work does.
     that was never made — `read_checks`' fourth part `unread`, a `gh` call that failed — writes none, and
     so does a `precheck` of `absent` for a run whose `exit` is 0 or unknown (None: not this home's child),
     since its status may not yet show, and the next pass reads it again (one `gh` read a pass), until a new
-    run replaces `precheck.json` or an hour has passed since the run's `at`, when what the last read found is
+    run replaces `precheck.json` or an hour has passed since the run's `at` (an absent read kept meanwhile as `read`), when what the last read found is
     written as its `verdict` (`unread` where no read was made, which is read and not passed): a run's verdict a failed `gh` kept
     unread past that is lost (accepted: the newer run's commit, if it passes, is the newer green). The read is
     made before a new run's start replaces `precheck.json`, on the same pass, and never holds that start back:
@@ -2681,6 +2681,71 @@ is agent code and needs no grant; a session doing the same work does.
   ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lift PR is
   written from the clone as last fetched. GitHub and GitLab both answer `file-contains` at a tag (the
   forge reader resolves a ref by name).
+  **The live copy is read as installed** (TD-3344). `check` reads which commit is live, not whether the venv
+  still holds what was installed: a `pdm sync` or `pip install -e` aimed at the live venv makes it an editable
+  install of a worktree, the running units keep the modules they have imported, and the pages fail one by one as
+  each loads a template it has not loaded yet, with nothing saying why. So the host agent reads **its own
+  install** — the venv its
+  interpreter is in — at its start and on the reports' cadence with the promote readings, and keeps it on `host`
+  as **`install`**: `{state, why, url, pending, restore}`, `pending` the unconfirmed reading below or null, `state`
+  null until a first reading stands, and `restore` the restore line, there only while `state` is *not as built*.
+  - **What it is read against: the install record.** `ao service install` writes `<home>/installed.json`,
+    `{prefix, commit, source, at}` — `prefix` its own `sys.prefix` with symlinks resolved, `commit` and `source`
+    its build record's (§4.4 *Version skew is survivable*) — whenever that build record holds a commit, before
+    it restarts the units; an `ao service install` from an install with no build record (an editable one, a
+    wheel built outside a checkout) leaves the file as it stands and never removes it. The host agent reads
+    `install` only where that file names its own `sys.prefix`, resolved the same way. The gate is the record in
+    the home, not the agent's own build record, because an editable install has none (the same record says
+    which agent may write the sessions' bin, §4.1 *Who writes it*): a host agent the units
+    restart over a live venv a session made editable (a reboot, `Restart=on-failure`, a restart because the
+    pages answer 500) runs the worktree's code with `build.info()` empty, and it is the agent that must say so.
+    A dev run (`pdm run shiftlead-agent serve`, its prefix the checkout's `.venv`) and a scratch home's agent
+    (its home's own, with no record) read nothing, and `install` is absent; so does a home whose last
+    `ao service install` predates this build, until the next promote writes the record.
+  - **What makes it not as built.** `state` is **`as built`**, or **`not as built`** when either reading of the
+    venv's `purelib` (`sysconfig`'s, of the agent's own interpreter) says so: the `shiftlead` distribution's
+    `direct_url.json` there carries `dir_info.editable: true` (*an editable install of `<url>`*, the `url` its
+    `file://` path), or a package the build installed, `shiftlead` or `sessionorc`, has no directory there
+    (*`<package>` is gone from the live venv*). A read that fails keeps the last `install` as it stands and is
+    logged.
+  - **A promote passes through it, so one reading is not enough.** `pip install --upgrade` uninstalls the old
+    `shiftlead` before it installs the new one, so every healthy promote leaves `shiftlead` with no directory in
+    `purelib` for a moment, and a reading that lands there would note a broken copy and print a restore line that
+    reinstalls over the running promote. So no reading is taken while any repo's promote or rollback is in flight
+    (an `inflight` intent, *The promote is in flight until the smoke ends* below), and one taken then is thrown
+    away, the next tick reading again; and a reading of *not as built* is first kept as `pending`, shown nowhere and noted to nobody, and
+    becomes `state` only when the next reading, on the reports' cadence (five minutes on), says it in the same
+    words. A reading of *as built* stands at once and clears a `pending`. The pair by hand, which the home does not
+    see in flight, takes seconds, so the second reading finds it done; a lasting breakage is told within one
+    cadence of its first reading. A non-editable install of another commit is not this reading's: `check` reads its commit
+    as live, and the promote readings tell it (*A copy installed by hand*).
+
+  It is shown where the promote is read:
+  - `ao promote status` prints it first, above the repos' lines: *the live copy is not as built: an editable
+    install of /home/…/worktrees/build-td-3318 — put it back: `<the restore line>`*, and `--json` carries the
+    reading as a `host.install` key beside the repos';
+  - `ao doctor`'s **agent** line is a lack with the same words and the line as its cure (§4.7);
+  - the person gets **one system note** with the same words, once per `url` and reading, so a state that
+    stands notes once, across a restart of the home too (what was told is in the host record, `install_told`,
+    until a reading of *as built*), and a second breakage notes again; a note is all the page draws, since the Inbox's
+    promote rows are per repo and this is the home's own install.
+
+  The **restore line** puts back the commit the record names, without a press, since the press needs a host
+  agent that may be what broke. It is printed with absolute paths, `<prefix>` the record's `prefix`, `<root>`
+  the checkout of the registry's repo whose checkout is, or holds as a worktree, the record's `source` (its promote
+  tree is its worktree, git's entry for it gone or not), and
+  `<tree>` that repo's promote tree (`~/.shiftlead/promotes/<repo>/tree`). The tree is at the commit the
+  repo's last run *started* at, not the one it made live (`start` makes it before `run`, and nothing moves it
+  back when the run fails), so the host agent reads the tree's `HEAD` with each reading:
+  - at the record's `commit`: `<prefix>/bin/pip install --upgrade '<tree>[ui]' && <prefix>/bin/ao service install`;
+  - anywhere else, or with no tree: the same line led by `git -C <root> worktree remove --force <tree>;
+    git -C <root> worktree add --detach <tree> <commit> && `, as AGENTS.md's going back by hand is;
+  - with no such repo: *the pair by hand (AGENTS.md), at `<commit7>`*.
+
+  The person's or the anchor's to run, as *Who runs the pair by hand* says. A **Promote** press cures it too, and
+  `auto` goes on as it would: the reading blocks nothing, since a promote's `pip install` replaces an editable
+  install with the wheel. Until the units restart they run what they imported, so the reading is the warning
+  before a restart runs a worktree's code; after one it is the reading that still names it.
   **A rollback** is a person's press with a commit: `ao promote --sha <commit>` or `--back` (§4.7),
   never the page's, since the page may be what broke, and the policy's only after a failed smoke
   (*The smoke* below). A press of one while main cannot be read is refused in `unmet`'s words, *main
@@ -3070,7 +3135,7 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. (TD-3217, *designed, not built*: it also reads the rows' build's time, and tells a build over its budget the same way.)
+      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): their median over the week past 200 ms is a line (*rows build over budget: median <ms> over <n> builds*) after the presses', and fails nothing.
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
@@ -3288,8 +3353,7 @@ is agent code and needs no grant; a session doing the same work does.
     run's verdict is read once on the commit it ran on, and only a person's press promotes a commit behind
     main's head (*The newest green commit*) — and never cuts `PROMOTE_MAX_WAIT` short: while merges land faster than a run takes, the head
     never carries a status, the row says *prechecking*, and the person's press is the way through — of main's
-    head, or of the newest commit a run passed (*The newest green commit*, TD-2400; that press is designed, not built:
-    TD-2405).
+    head, or of the newest commit a run passed (*The newest green commit*, TD-2400, TD-2405).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone

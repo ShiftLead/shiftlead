@@ -89,6 +89,42 @@ out.status = { status: z.dataset.status, cls: z.className, director: z.dataset.d
 AO.qStatusPatch(z, "needs you", false);
 out.status_back = { words: right.children.map((x) => [x.className, x.textContent]),
   director: z.dataset.director !== undefined };
+
+// ---- Waiting's stubs (TD-3330): on `#qwaiting`, `data-wpast` and `data-waiting`, placed in Waiting by its order ----
+const wsec = (order, past, cards) => h("section", "qgroup", { id: "qwaiting", "data-group": "waiting",
+  "data-waiting": JSON.stringify(order), ...(past ? { "data-wpast": JSON.stringify(past) } : {}) },
+  [h("div", "qcards", {}, cards)]);
+const usec = (upnext, past, cards) => h("section", "qgroup", { id: "qupnext", "data-group": "up_next" },
+  [h("div", "qcards", { id: "qcards", "data-upnext": JSON.stringify(upnext),
+    ...(past ? { "data-past": JSON.stringify(past) } : {}) }, cards)]);
+const both = (w, u) => h("div", "", {}, [group("in_progress", [card("A", {})]), w, u]);
+const W = (id) => card(id, {});
+// both groups stubbed: each stub in its own group at its place in its own order, Waiting before Up next
+const bm = AO.qModel(both(wsec(["P", "Q", "R"], [stub("Q", {})], [W("P"), W("R")]),
+  usec(["B", "X"], [stub("X", {})], [B()])));
+out.wmodel = { order: bm.order, q: bm.cards.get("Q").group, x: bm.cards.get("X").group, waiting: bm.waiting,
+  past: AO.qPast(both(wsec(["P", "Q"], [stub("Q", {})], [W("P")]), usec(["B"], null, [B()])))
+    .map((x) => [x.id, x.group]) };
+// a page whose only stubs are Waiting's is stubbed; one with neither is whole
+out.wstubbed = AO.qPast(both(wsec(["P"], [], [W("P")]), usec(["B"], null, [B()]))) !== null;
+out.wwhole = AO.qPast(both(wsec(["P"], null, [W("P")]), usec(["B"], null, [B()])));
+// with no Up next card: Waiting's stubs alone, and no `#qcards`
+out.wonly = AO.qModel(h("div", "", {}, [wsec(["P", "Q"], [stub("Q", {})], [W("P")])])).order;
+const wdrawn = () => both(wsec(["P", "Q"], [stub("Q", { keys: ["m5"] })], [W("P")]), usec(["B"], null, [B()]));
+out.wsame = sdiff(wdrawn(), wdrawn());
+// a Waiting stub's card that completes: done; that ends its wait and is drawn in Up next: moved; that is an Up next
+// stub in the reading: moved
+out.wdone = sdiff(wdrawn(), both(wsec(["P"], [], [W("P")]), usec(["B"], null, [B()])));
+const onlyP = () => wsec(["P"], [], [W("P")]);
+out.wto_up = sdiff(wdrawn(), both(onlyP(), usec(["B", "Q"], null, [B(), card("Q", { up: 1, decide: ["m5"] })])));
+out.wto_up_stub = sdiff(wdrawn(), both(onlyP(), usec(["B", "Q"], [stub("Q", { keys: ["m5"] })], [B()])));
+// a new ask on a Waiting stub nowhere drawn: counted
+out.wask = sdiff(wdrawn(),
+  both(wsec(["P", "Q"], [stub("Q", { keys: ["m5", "m9"] })], [W("P")]), usec(["B"], null, [B()])));
+// a re-top rewrites the card's place in `data-waiting`
+const rt = both(wsec(["P", "Q"], null, [W("P")]), usec(["B"], null, [B()]));
+AO.qRetop(rt.querySelector("#qwaiting .qcard"), card("p1", {}), rt);
+out.wretop = JSON.parse(rt.querySelector("#qwaiting").dataset.waiting);
 console.log(JSON.stringify(out));
 """
 
@@ -178,7 +214,7 @@ def test_the_rest_is_read_once_by_part_1_with_open_up_next():
     rest = rest[: rest.index("\n    }\n")]
     assert 'q.set("open", "up_next")' in rest and "if (restRead) return restRead;" in rest
     assert "askedRest = true;" in rest
-    assert "AO.qPast(fresh) === null" in rest  # only a whole reading is the rest
+    assert "!AO.qStubbed(fresh)" in rest  # only a whole reading is the rest: no group cut, the lines among them
     # every later re-read of a page that asked for it, or draws Up next whole, reads it whole
     assert 'if (askedRest || !stubbed()) q.set("open", "up_next");' in q
     # a stubbed reading on a whole page is dropped, a whole one on a stubbed page is the rest
@@ -187,8 +223,10 @@ def test_the_rest_is_read_once_by_part_1_with_open_up_next():
 
 def test_the_line_reads_its_states_and_counts_the_stubs_the_picks_pass():
     q = _queue_js()
-    assert '"reading…"' in q and '"could not read — press again"' in q and "`+${n} more up next`" in q
-    assert 'if (e.target.closest("#qmore")) { restFailed = false; readRest(); return; }' in q
+    assert '"reading…"' in q and '"could not read — press again"' in q and "`+${n} more ${word}`" in q
+    assert '["#qwmore", "waiting", "waiting"]' in q
+    assert '["#qdmore", "completed", "completed"]' in q  # TD-3331
+    assert 'if (e.target.closest("#qmore, #qwmore, #qdmore")) { restFailed = false; readRest(); return; }' in q
     assert "!pastOf().some((st) => !stubOff(st))" in q  # #qnone: no drawn card and no stub the picks pass
 
 
@@ -230,12 +268,40 @@ def test_the_heads_restore_is_one_bounded_read_drawn_whole_or_dropped():
 
 def test_a_kept_card_the_reading_holds_as_a_stub_keeps_its_node_at_the_foot():
     q = _queue_js()
-    assert "upq().appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));" in q
+    assert "into.appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));" in q
+    assert "into = was && boxIn(lists, was.group)" in q  # at its own group's foot, Waiting's too (TD-3330)
 
 
 def test_the_message_pages_order_puts_each_stubs_items_at_its_place():
     q = _queue_js()
     order = q[q.index("    AO.qEntryOrder = () => {") :]
     order = order[: order.index("\n    };\n")]
-    assert "picks.find ? []" in order and "out.push(...(st.msgs || []))" in order and "upOrder().forEach" in order
+    assert "picks.find ? []" in order and "out.push(...(st.msgs || []))" in order
+    # each stubbed group's stubs at their places in its own order, Waiting's by `data-waiting` (TD-3330)
+    assert "AO.qOrderOf(lists, g).forEach" in order and "st.group === g" in order
+    assert '[["waiting", $("#qwaiting", lists)], ["up_next", $("#qupnext", lists)]]' in order
     assert re.search(r"queue && !card && AO\.qEntryOrder \? AO\.qEntryOrder\(\)", JS.read_text())
+
+
+# ---- Waiting's stubs (§4.5 screen 12 *Waiting*: *Only what is shown*, TD-3330) ----
+
+
+def test_a_waiting_stub_is_an_undrawn_waiting_card_at_its_place_in_data_waiting(got):
+    w = got["wmodel"]
+    assert w["order"] == ["A", "P", "Q", "R", "B", "X"]  # each stub in its own group, Waiting before Up next
+    assert (w["q"], w["x"], w["waiting"]) == ("waiting", "up_next", ["P", "Q", "R"])
+    assert w["past"] == [["Q", "waiting"]]  # each stub marked with its group
+    assert got["wstubbed"] is True and got["wwhole"] is None
+    assert got["wonly"] == ["P", "Q"]  # no Up next card: Waiting's stubs on its own group
+
+
+def test_a_waiting_stub_counts_as_up_nexts_do(got):
+    assert _counts(got["wsame"]) == (0, 0, 0, 0)
+    assert _counts(got["wdone"]) == (0, 1, 0, 0)  # its card completed
+    assert _counts(got["wto_up"]) == (0, 0, 1, 0)  # its wait ended, drawn in Up next: moved, its ask not new
+    assert _counts(got["wto_up_stub"]) == (0, 0, 1, 0)  # a stub in both, in another group: moved
+    assert _counts(got["wask"]) == (1, 0, 0, 0)
+
+
+def test_a_retop_rewrites_data_waiting(got):
+    assert got["wretop"] == ["p1", "Q"]

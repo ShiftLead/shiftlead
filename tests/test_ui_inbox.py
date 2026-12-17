@@ -3744,11 +3744,11 @@ def test_every_inbox_control_has_its_verb_under_way():
     assert 'board_done: "checking off…"' in js
     row = (root / "templates/inbox_row.html").read_text()
     macro = row[row.index("{% macro row(e, section") :]
-    # each of the five row shapes: a board and a ledger row by `rowerr(e)`, which draws the line the home holds for a
-    # failed press (TD-3193), hidden where there is none
-    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 3
-    assert macro.count("{{ rowerr(e) }}") == 2
-    assert row.count('class="st rowerr"') == 5  # and nowhere else (the macro's two branches), so a row has one
+    # each of the five row shapes: a board, a ledger, a trail and a mail row by `rowerr(e)`, which draws the line the
+    # home holds for a failed press (TD-3193; a mail row's, TD-3242), hidden where there is none
+    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 1
+    assert macro.count("{{ rowerr(e) }}") == 4
+    assert row.count('class="st rowerr"') == 3  # and nowhere else (the macro's two branches), so a row has one
     # the frame of a press: marked before the request leaves, the row out first when the press takes it
     assert (
         'pressed(key === "board_decide" ? body.answer : undefined);\n'

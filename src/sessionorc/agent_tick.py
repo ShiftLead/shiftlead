@@ -37,6 +37,7 @@ from sessionorc import (
     gitinfo,
     homesweep,
     hosts,
+    installread,
     link,
     logins,
     mail,
@@ -6308,6 +6309,12 @@ class TickMixin:
             return True
         if getattr(self.person_store, "rev", None) != self._queue_rev:
             return True
+        # a count moved with its reading kept — a press's or a balance's mark laid over it — is a change too: the
+        # `queue` reading names the counts it was derived from (TD-3217)
+        if self._queue_counts is not None and any(
+            self._queue_counts["n"].get(r) != self._repos.n.get(r) for r in self._repos
+        ):
+            return True
         return queue_mod.claims_key(self._graph().values()) != self._queue_claims
 
     async def _queue_pass(self, now: datetime) -> None:
@@ -6319,6 +6326,7 @@ class TickMixin:
         # what this reading is derived from, taken before it is read: a change that lands while it is read is
         # still a change at the next tick
         from_ = dict(self._repos)
+        from_n = {r: self._repos.n.get(r) for r in from_}  # the counts it is derived from (TD-3217)
         rev = getattr(self.person_store, "rev", None)
         held = False
         try:
@@ -6361,10 +6369,17 @@ class TickMixin:
         self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = (
             (None, {}, None, frozenset()) if held else (now, from_, rev, claims)
         )
+        # the counts it names (TD-3217): none for a reading held back, which holds no re-read back
+        said = self._queue_counts
+        self._queue_counts = None if held else {"n": from_n, "rev": rev}
         old = self._queue or {}
         self._queue = got
-        if {k: v for k, v in got.items() if k != "at"} != {k: v for k, v in old.items() if k != "at"}:
-            await self._broadcast({"event": "queue"})
+        # told when the cards changed, and when the counts it was derived from moved, so a build that waits on them
+        # never waits on a tick that changed nothing it draws (§4.4 *It is never behind a press*, TD-3217)
+        if {k: v for k, v in got.items() if k != "at"} != {
+            k: v for k, v in old.items() if k != "at"
+        } or self._queue_counts != said:
+            await self._broadcast({"event": "queue", "counts": self._queue_said()})
 
     def _applied(self, root: str, v: dict[str, Any]) -> dict[str, Any]:
         """A reading with this home's press marks laid over its board items and ledger entries (`_applying`,
@@ -6381,6 +6396,7 @@ class TickMixin:
         if v is None:
             return None
         v = self._applied(root, v)  # a press landing, laid over (§4.4 *A press is drawn as it lands*, TD-1508)
+        v = {**v, "n": self._repos.n.get(root)}  # the reading's count (§4.4 *It is never behind a press*, TD-3217)
         marks = {
             team: rec["balance"]
             for team, rec in (self._host_rec.get("teams") or {}).items()
@@ -6453,6 +6469,8 @@ class TickMixin:
         except OSError:
             log.exception("writing the home's host record failed")
         for root in sorted(touched):
+            if root in self._repos:
+                self._repos.bump(root)  # the view's mark moved: its count with it (TD-3217)
             await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
 
     def _balance_tell(
@@ -6655,6 +6673,7 @@ class TickMixin:
                     "prs": {**(old.get("prs") or {}), "error": why, "failed_at": stamp},
                     **({"seams": old["seams"]} if old.get("seams") is not None else {}),
                     **({"synopses": old["synopses"]} if old.get("synopses") is not None else {}),
+                    **({"pdm_live": old["pdm_live"]} if old.get("pdm_live") is not None else {}),
                     "at": str(old.get("at") or stamp),
                 }
         return out
@@ -6768,6 +6787,7 @@ class TickMixin:
         merge_bound = old.get("merge_bound")
         if due:  # `director.merge_paths` read against this repo's own globs (§4.9b, §5, TD-1936)
             merge_bound = TickMixin._merge_bound(root)
+        pdm_live = installread.pdm_live(root) if due else old.get("pdm_live")
         reading = {
             "name": Path(root).name,
             "root": root,
@@ -6779,6 +6799,8 @@ class TickMixin:
             "seams": seams,
             "synopses": synopses,  # where each design's synopsis is (TD-1536)
             **({"merge_bound": merge_bound} if merge_bound else {}),
+            # the worktrees whose `.pdm-python` names the live copy's Python (§4.7 **repos**, TD-3346)
+            **({"pdm_live": pdm_live} if pdm_live is not None else {}),
             # what closed, and by which PR (§4.4 *Repo facts*, TD-604): the history's and the PRs' join
             "completed": ledger_mod.completed(led.get("recent"), (prs or {}).get("recent")),
             "at": at if due else str(old.get("at") or at),

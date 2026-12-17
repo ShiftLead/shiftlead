@@ -1284,13 +1284,13 @@ def profile_cards(profiles: Mapping[str, profiles_mod.Profile], default: str) ->
 
 def _set_text(key: str, v: Any) -> list[tuple[str, str]]:
     """A role overlay's value as rows of *key, text* (§4.5 screen 8 *Org*): a mapping by its dotted keys
-    (`context.bound 300k`), a token bound as a reading says it, a prompt by its label, a list joined."""
+    (`context.bound 300k`), a token bound as a reading says it, a list joined."""
     if isinstance(v, Mapping):
         return [row for k, x in v.items() for row in _set_text(f"{key}.{k}", x)]
     if key == "context.bound" and isinstance(v, int):
         return [(key, tokens_short(v))]
     if isinstance(v, list | tuple):
-        return [(key, ", ".join(str(x.get("label") or x) if isinstance(x, Mapping) else str(x) for x in v) or "none")]
+        return [(key, ", ".join(str(x) for x in v) or "none")]
     return [(key, "none" if v is None or v == "" else str(v))]
 
 

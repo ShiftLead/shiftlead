@@ -242,21 +242,41 @@ def start_claims(call_sync, repo: Path) -> None:
         call_sync("doing", caller=sid, id=sid, text=f"{ref}: running the suite, then the precheck")  # the facet Doing
 
 
-def long_ledger(n: int, ledger: str = LEDGER) -> str:
+def long_ledger(n: int, ledger: str = LEDGER, waiting: int = 0) -> str:
     """`--long-queue N` (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): the fixture ledger with `N` more open
     build entries, `TD-100` on, so the Queue's Up next runs past its first thirty cards and draws its stubs and the
-    *+n more up next* line."""
-    ids = range(100, 100 + n)
-    title = "A fixture entry of a long Up next, number {}, its title as long as the live ones run"
-    rows = "".join(f"| TD-{i} | {title.format(i)} | {('High', 'Medium', 'Low')[i % 3]} | Open |\n" for i in ids)
+    *+n more up next* line. `--long-waiting N` (screen 12 *Waiting*: *Only what is shown*, TD-3330): `N` more, `TD-500`
+    on, each waiting on an event, so Waiting runs past its first ten cards."""
+    ids = [*range(100, 100 + n), *range(500, 500 + waiting)]
+    title = "A fixture entry of a long {}, number {}, its title as long as the live ones run"
+    group = lambda i: "Waiting" if i >= 500 else "Up next"  # noqa: E731
+    rows = "".join(
+        f"| TD-{i} | {title.format(group(i), i)} | {('High', 'Medium', 'Low')[i % 3]} | Open |\n" for i in ids
+    )
     secs = "".join(
-        f"\n## TD-{i}: {title.format(i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n**Type:** debt\n"
-        "**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Location:** nowhere\n\n"
-        "**Why:** one of many, so Up next is longer than its first thirty cards.\n\n**Done when:** never.\n"
+        f"\n## TD-{i}: {title.format(group(i), i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n"
+        "**Type:** debt\n**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n"
+        + ("**Blocked by:** event (fixture-event)\n" if i >= 500 else "")
+        + f"**Location:** nowhere\n\n**Why:** one of many, so {group(i)} is longer than its first cards.\n\n"
+        "**Done when:** never.\n"
         for i in ids
     )
     head, sep, rest = ledger.partition("| TD-004 | A fixture entry held for the person | Low | Open |\n")
     return head + sep + rows + rest + secs
+
+
+def long_completed(n: int, today: str) -> dict[str, str]:
+    """`--long-completed N` (§4.5 screen 12 *Recently completed*: *Only the window's newest thirty lines are sent*,
+    TD-3331): `N` archived entries, `TD-800` on, each resolved today, as files of a split ledger's `archive/`, so the
+    Queue's day window runs past its newest thirty lines and draws its stubs and the *+n more completed* line."""
+    title = "A fixture entry closed today, number {}, its title as long as the live ones run"
+    return {
+        f"archive/TD-{i}.md": f"## TD-{i}: {title.format(i)}\n\n**Priority:** {('High', 'Medium', 'Low')[i % 3]}\n"
+        "**Type:** debt\n**Added:** 2026-12-01\n**Owner:** grinder\n**Kind:** build\n**Status:** Resolved\n"
+        f"**Resolved:** {today} (look, #{9000 + i}) — built: one of many closed today.\n**Location:** nowhere\n\n"
+        "**Why:** one of many, so the day window is longer than its newest lines.\n\n**Done when:** never.\n"
+        for i in range(800, 800 + n)
+    }
 
 
 def refuse_live(home: Path) -> str | None:
@@ -292,13 +312,36 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
     return env
 
 
+def long_board_lines(n: int, today: str) -> str:
+    """`n` more due board lines and, with any, three not yet due, none naming an entry, so the Repo page's Waiting on
+    you runs past its first ten rows and its *not shown* fold holds lines (TD-3362)."""
+    due = [
+        f"- [ ] act {today} (session `look` on look) — **Fixture board line {i}.** Do a thing. Due: {today}."
+        for i in range(n)
+    ]
+    later = [
+        f"- [ ] watch {today} (session `look` on look) — **Fixture later line {i}.** Due: 2099-0{i + 1}-01."
+        for i in range(3)
+    ]
+    return "".join("\n" + line for line in [*due, *later]) if n else ""
+
+
 def write_fixtures(
-    home: Path, v2: bool = False, scratch_root: Path | None = None, claims: bool = False, long_queue: int = 0
+    home: Path,
+    v2: bool = False,
+    scratch_root: Path | None = None,
+    claims: bool = False,
+    long_queue: int = 0,
+    long_waiting: int = 0,
+    long_done: int = 0,
+    long_board: int = 0,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
     `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
-    entries too. `long_queue`: that many more open entries (`long_ledger`)."""
+    entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`).
+    `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`).
+    `long_board`: that many more due board lines and three not yet due, covering no entry (`long_board`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -308,17 +351,17 @@ def write_fixtures(
 
     # a v3 board (ledgerboard v3.0, TD-1881): the fixture's v2 text split as `board.py split` leaves it — the
     # directory `docs/user_attention/` and the stub naming it
-    for rel, text in lb.split_board(BOARD.format(today=today), "").items():
+    for rel, text in lb.split_board(BOARD.format(today=today) + long_board_lines(long_board, today), "").items():
         (repo / "docs" / "user_attention" / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / "docs" / "user_attention" / rel).write_text(text, encoding="utf-8")
     stub = lb.board_stub("User attention", "user_attention")
     (repo / "docs" / "user_attention.md").write_text(stub, encoding="utf-8")
 
     ledger = claims_ledger(LEDGER) if claims else LEDGER
-    if long_queue:
-        ledger = long_ledger(long_queue, ledger)
+    if long_queue or long_waiting:
+        ledger = long_ledger(long_queue, ledger, long_waiting)
     if v2:
-        for rel, text in lb.split(ledger, "").items():
+        for rel, text in {**lb.split(ledger, ""), **long_completed(long_done, today)}.items():
             (repo / "docs" / "ledger" / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / "docs" / "ledger" / rel).write_text(text, encoding="utf-8")
     else:
@@ -413,6 +456,12 @@ def write_folded_note(home: Path) -> None:
     (home / "person_inbox.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
 
 
+def write_director(home: Path) -> None:
+    """`--director` (§4.5a *Settings page*, TD-3268): the home's `org.yml` defines the director seat, as `director: {}`,
+    so the Settings page draws its Director section, its rail entry and its section chip."""
+    (home / "org.yml").write_text("director: {}\n", encoding="utf-8")
+
+
 def write_wide_spend(home: Path) -> None:
     """`--wide-spend` (§4.5 screen 13, TD-3264): the seat ledger holds 31 days of one grinder of `ao-grind`, each day
     weighed at about $317 with 11.7M tokens unweighed, so a day's figure is as wide as the live ones
@@ -437,12 +486,79 @@ def write_wide_spend(home: Path) -> None:
     (home / "seat_spend.json").write_text(json.dumps({"began": began, "days": days, "refs": {}, "hosts": {}}))
 
 
+GREEN_ENV = "LOOK_GREEN_PROMOTE"
+LATER_GREEN_S = 45  # an accepted green press: the later green commit offered this long after
+
+
+def green_readings(repo: str) -> dict[str, dict]:
+    """`--green-promote` (TD-2406): two promote readings carrying `green` (§6 *The newest green commit*) — the fixture
+    repo's, `auto` off and main's head prechecking, and a second repo's under `auto` with its checks pending — so the
+    Inbox promote row and the Queue's promote line draw **Promote `<sha7>`**."""
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC)
+    ago = lambda m: (now - timedelta(minutes=m)).isoformat()  # noqa: E731
+    main, live, green = "c0ffee1" + "0" * 33, "dec0de1" + "0" * 33, "a11ce51" + "0" * 33
+    pending = [{"sha": main, "subject": "TD-9: the newest merge"}, {"sha": "b" * 40, "subject": "TD-8: a merge"},
+               {"sha": green, "subject": "TD-7: the fix you want live"}]  # fmt: skip
+    base = {"live": live, "main": main, "ahead": 3, "pending": pending, "moved": ago(12), "unmet": None}
+    g = {"sha": green, "subject": "TD-7: the fix you want live", "at": ago(25), "behind": 2}
+    return {
+        repo: {**base, "checks": "pending", "prechecking": main, "auto": False, "green": g},
+        "zz-other": {**base, "checks": "pending", "auto": True, "acts": {"settles_in": 900}, "green": g},
+    }
+
+
+def _green_fixture(HostAgent) -> None:  # noqa: N803 — the class, patched in the child alone
+    """The agent child's promote reading under `--green-promote`: the fixture readings every pass, and the green press
+    answered at once — started on the fixture repo, so its reading drops `green` and shows the run in flight; refused on
+    the second in §6's words, so a refusal is drawn in place; 45 s after an accepted press the run ends and a later
+    commit is offered, so a second green commit after a press can be read."""
+    repo = os.environ[GREEN_ENV]
+    readings = green_readings(repo)
+
+    async def refresh(self) -> None:
+        for name, r in readings.items():
+            self._promotes.setdefault(name, dict(r))
+        self._promotes_read = True
+
+    async def press(self, repo: str = "", sha: str = "", back: bool = False, green: bool = False, caller=None):
+        from sessionorc.agent_common import RpcError
+
+        name = Path(repo).name if repo else ""
+        r = self._promotes.get(name)
+        if not green or r is None:
+            raise RpcError(f"promote {name} refused — a look home presses nothing but Promote <sha7>")
+        if name != os.environ[GREEN_ENV]:
+            raise RpcError(f"promote {name} --green refused — {sha[:7]} is not ahead of live")
+        from datetime import UTC, datetime
+
+        at = datetime.now(UTC).isoformat()
+        r["inflight"] = {"sha": sha, "at": at, "by": "person", "log": "/dev/null", "green": True}
+        r["green"] = None
+
+        def later() -> None:  # the run ends and a later commit passes (§6's case: merges outpacing the precheck)
+            r["inflight"], r["live"] = None, sha
+            r["green"] = {"sha": "b0b0b0b" + "0" * 33, "subject": "TD-10: a later fix", "at": at, "behind": 1}
+
+        import asyncio
+
+        asyncio.get_running_loop().call_later(LATER_GREEN_S, later)
+        return {"repo": name, "sha": sha, "kind": "promote", "from": r["live"], "started": at, "log": "/dev/null",
+                "checks": "green", "checks_why": None, "green": True, "behind": 2}  # fmt: skip
+
+    HostAgent._refresh_promotes = refresh
+    HostAgent.rpc_promote = press
+
+
 async def _agent(sock: str) -> None:
     from sessionorc import adapters
     from sessionorc.agent import HostAgent, serve_until_signal
     from sessionorc.tmux import Tmux
 
     adapters.load_all()
+    if os.environ.get(GREEN_ENV):
+        _green_fixture(HostAgent)
     await serve_until_signal(HostAgent(tmux=Tmux(socket_name=sock)))
 
 
@@ -578,11 +694,46 @@ def main(argv: list[str] | None = None) -> int:
         "a merged PR (TD-3265)",
     )
     ap.add_argument(
+        "--director",
+        action="store_true",
+        help="the home's org.yml defines the director seat (`director: {}`), so Settings draws its Director section "
+        "(TD-3268)",
+    )
+    ap.add_argument(
         "--long-queue",
         type=int,
         default=0,
         metavar="N",
         help="N more open entries in the fixture ledger, so Up next runs past its first thirty cards (TD-3246)",
+    )
+    ap.add_argument(
+        "--long-waiting",
+        type=int,
+        default=0,
+        metavar="N",
+        help="N more open entries waiting on an event, so Waiting runs past its first ten cards (TD-3330)",
+    )
+    ap.add_argument(
+        "--long-completed",
+        type=int,
+        default=0,
+        metavar="N",
+        help="with --v2: N archived entries resolved today, so Recently completed's day window runs past its newest "
+        "thirty lines (TD-3331)",
+    )
+    ap.add_argument(
+        "--green-promote",
+        action="store_true",
+        help="promote readings carrying `green` for the fixture repo and a second, so the Inbox row and the Queue's "
+        "promote line draw Promote <sha7>; its press is answered at once, the second's refused; 45 s after an accepted "
+        "press its run ends and a later commit b0b0b0b is offered (TD-2406)",
+    )
+    ap.add_argument(
+        "--long-board",
+        type=int,
+        default=0,
+        metavar="N",
+        help="N more due board lines and three not yet due, so Waiting on you runs past its first ten rows (TD-3362)",
     )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
@@ -616,7 +767,16 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, on_signal)
     try:
-        repo = write_fixtures(home, v2=args.v2, scratch_root=sroot, claims=args.team_claims, long_queue=args.long_queue)
+        repo = write_fixtures(
+            home,
+            v2=args.v2,
+            scratch_root=sroot,
+            claims=args.team_claims,
+            long_queue=args.long_queue,
+            long_waiting=args.long_waiting,
+            long_done=args.long_completed,
+            long_board=args.long_board,
+        )
         if args.team_claims:
             write_claim_prs(home, repo)
         if args.room_wait:
@@ -625,6 +785,10 @@ def main(argv: list[str] | None = None) -> int:
             write_folded_note(home)
         if args.wide_spend:
             write_wide_spend(home)
+        if args.director:
+            write_director(home)
+        if args.green_promote:
+            env[GREEN_ENV] = Path(repo).name
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):

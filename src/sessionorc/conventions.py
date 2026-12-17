@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -53,7 +54,7 @@ def read(root: Path | str, timeout: float | None = None) -> tuple[dict[str, Any]
     if pinned := cadence.pinned(root):  # the pinned tree's script, through the resolver (TD-1014)
         argv, env = cadence.command(root, "run", PINNED_SCRIPT, "--json")
     else:
-        argv, env = ["python3", SOURCE_SCRIPT if cadence.is_source(root) else SCRIPT, "--json"], None
+        argv, env = [sys.executable, SOURCE_SCRIPT if cadence.is_source(root) else SCRIPT, "--json"], None
     if timeout is None:
         timeout = cadence.TREE_TIMEOUT if pinned else TIMEOUT
     try:

@@ -221,22 +221,49 @@
   // page's wait (150 ms) and `was` — and a press answered *running* is answered here when its operation ends, so what
   // the press draws is what its call's return drew before (rule 0)
   async function act(id, action, body, press) {
-    const asOp = !!press && id === "person" && (action === "board" || action === "ledger");
+    // an orphaned question's answer — a Reply, a suggested answer, Go with it — is one too (TD-3242)
+    const asOp = !!press && id === "person" && (action === "board" || action === "ledger"
+      || (!!press.orphan && (action === "reply" || action === "gowithit")));
     const op = asOp ? AO.mintKey() : "";
     if (asOp) { body = { ...(body || {}), op, wait: AO.OP_WAIT, was: press.was || "" }; AO.opMineAdd(op); }
     // the top bar's person inbox is no session: its Reply and delete have their own routes (§4.5a)
     const r = await fetch(id === "person" ? `/api/person/${action}` : `/api/sessions/${id}/${action}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}),
     });
+    AO.pressKeep(r.headers && r.headers.get ? r.headers.get("X-Rows-Press") : null);  // done, refused or failed: the serial this page's re-read sends
     if (!r.ok) {
       let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
-      const err = new Error(t); err.status = r.status; throw err;  // a 503 is a verdict unknown (TD-806)
+      const err = new Error(t); err.status = r.status;  // a 503 is a verdict unknown (TD-806)
+      // a press whose operation opened and failed within the wait: the refusal names it, so its line ends at the
+      // target's next operation, as an operation's end does (§4.4, TD-3199); a refusal from memory names none
+      const named = asOp ? r.headers.get("x-ao-op") || "" : "";
+      if (named) { err.op = named; AO.opMineAdd(named); }
+      throw err;
     }
     const res = await r.json();
-    if (asOp && res && res.state === "running" && res.op) return AO.opWait(res.op, res.started, press.msg || "");
+    if (asOp && res && res.state === "running" && res.op) {
+      AO.pressRunning(press.clock);  // the verb under way is the press's answer; its end is the third figure (TD-3242)
+      return AO.opWait(res.op, res.started, press.msg || "");
+    }
     return res;
   }
   AO.act = act;
+  // §4.5 *A press asks a build; only its own page's re-read waits* (TD-3262): the last press serial this tab was
+  // answered with (`X-Rows-Press`) and when, kept `AO.PRESS_AGE` (the server's `COOKIE_AGE`) in the tab's session
+  // storage, so the message page's reload after its own press carries it too. `AO.pressNow()` is it, or 0 past its age.
+  AO.PRESS_AGE = 10000;
+  AO.pressKeep = (raw) => {
+    const n = parseInt(raw || "", 10);
+    if (!(n > 0)) return;
+    try { sessionStorage.setItem("ao.press", JSON.stringify({ n, at: Date.now() })); } catch (e) { /* no storage */ }
+  };
+  AO.pressNow = (now) => {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem("ao.press") || "null"); } catch (e) { p = null; }
+    return p && p.n > 0 && (now === undefined ? Date.now() : now) - p.at < AO.PRESS_AGE ? p.n : 0;
+  };
+  // …a re-read's query with it: `press=<n>` where a press of this page's is within its age
+  AO.withPress = (q) => { const n = AO.pressNow(); if (n) q.set("press", String(n)); return q; };
 
   // §4.4 *A press is an operation* (TD-3193): the operations this page waits on, by id. Kept in the tab's session
   // storage with the home's start time and the row's entry id, so a load asks after them (`AO.opsResume`); ended by
@@ -259,9 +286,58 @@
       sessionStorage.setItem("ao.opsMine", [...was, id].join(","));
     } catch (e) { /* no storage */ }
   };
+  // a running press the person made on another page reads its verb with their name, *deciding — by you, on another
+  // page* (§4.4 *A press is an operation*, TD-3242): the rows give the words (`data-opother`), and a page draws them
+  // where the operation is not one it made; a session's press carries its name in the rows' own words
+  AO.drawOpBy = function (root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll("[data-opby]").forEach((el) => {
+      if (!AO.opMine(el.dataset.opby) && el.dataset.opother) el.textContent = el.dataset.opother;
+    });
+  };
+  // the counts an operation's end carries (§4.4 *It is never behind a press*, TD-3255), written as the page's
+  // `rows_at` — the cookie a press's answer sets (`rows.COOKIE`, its ten seconds `rows.COOKIE_AGE`), packed as `_pack`
+  // packs it — so the re-read on the end, and a load after it, wait for rows at or past what the write moved. Merged
+  // into what the cookie already holds, the later of each count (`rows.later`), so one end never draws back the
+  // counts an earlier press is still waiting on; an end that names nothing writes nothing
+  AO.rowsAtHeld = function () {
+    if (typeof document === "undefined") return null;
+    const m = /(?:^|;\s*)rows_at=([^;]*)/.exec(document.cookie || "");
+    if (!m || !m[1]) return null;
+    try {
+      const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (m[1].length % 4)) % 4);
+      const got = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+      return got && typeof got === "object" ? got : null;
+    } catch (e) { return null; }
+  };
+  AO.rowsLater = function (a, b) {
+    const n = Object.assign({}, (a && a.n) || {});
+    Object.entries((b && b.n) || {}).forEach(([r, v]) => {
+      if (v === null || v === undefined) return;
+      n[r] = n[r] === null || n[r] === undefined ? v : Math.max(n[r], v);
+    });
+    const out = { n };
+    ["rev", "rank"].forEach((k) => {
+      const xs = [a && a[k], b && b[k]].filter((x) => x !== null && x !== undefined);
+      out[k] = xs.length ? Math.max(...xs) : null;
+    });
+    return out;
+  };
+  AO.rowsAt = function (counts) {
+    if (!counts || typeof counts !== "object" || typeof document === "undefined") return;
+    const names = Object.values(counts.n || {}).some((v) => v !== null && v !== undefined)
+      || ["rev", "rank"].some((k) => counts[k] !== null && counts[k] !== undefined);
+    if (!names) return;
+    try {
+      const raw = new TextEncoder().encode(JSON.stringify(AO.rowsLater(AO.rowsAtHeld(), counts)));
+      const b64 = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      document.cookie = `rows_at=${b64}; max-age=10; path=/; samesite=strict`;
+    } catch (e) { /* no cookie: the re-read draws what it finds, and the `rows` push puts it right */ }
+  };
   // the operation's end as its call's return would have been: done, its result; failed, a refusal in its words, sent
   // or not as the home says; unknown to the home, ended (its re-read says what landed), unless the home restarted
-  const opEnded = (op) => {
+  const opEnded = AO.opEnded = (op) => {
+    AO.rowsAt(op.counts);
     if (op.state === "done") return { ok: true, value: op.result || {} };
     const err = new Error(op.error || "it failed"); err.status = op.sent ? 503 : 409; err.op = op.id;
     return { ok: false, value: err };
@@ -275,9 +351,32 @@
     });
   };
   AO.opHeard = function (op) {
+    if (op && op.id && op.state === "running") AO.opEndsLines(op);
     if (!op || !op.id || op.state === "running") return;
     const w = opWaiters[op.id];
     if (w) w(opEnded(op));
+  };
+  // an operation's failed line ends at its target's next operation, as the home ends it (§4.4, TD-3199): on every
+  // page, a row the reading no longer holds among them, whose node is kept as drawn; this tab's own failed operation's
+  // line too, which a gone row keeps till then. A refusal the page holds with no operation (answered at once) is left
+  // until the item's next press here or a reload
+  AO.opEndsLines = function (op) {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    const ts = [op.target, ...(op.also || [])].filter(Boolean);
+    document.querySelectorAll(".mailrow[data-msg]").forEach((r) => {
+      // a board row's `data-msg` ends with its target; a ledger row names its own in `data-target` (its `data-msg`,
+      // `ledger:<repo>:TD-n`, is not the operation's `ledger:<repo>#TD-n`), and a mail row its `mail:<entry id>`, with
+      // its entry's `ledger:<repo>#TD-n` where it draws a blocked outcome's Lift the hold — space-separated
+      const m = r.dataset.msg, own = (r.dataset.target || "").split(" ").filter(Boolean);
+      if (!ts.some((t) => own.includes(t) || m === t || m.endsWith(`:${t}`))) return;
+      // the home's line: marked held, or this tab's own drawn from the rows after a load (`.rowerr[data-op]`)
+      const mine = AO.pressErrs[m], held = r.querySelector(".qpress.qp-err[data-held], .rowerr[data-held]")
+        || [...r.querySelectorAll(".rowerr[data-op]")].some((e) => e.dataset.op !== op.id);
+      if (mine ? !(mine.op && mine.op !== op.id) : !held) return;
+      delete AO.pressErrs[m];
+      AO.clearPressErr(r);
+      r.querySelectorAll(".rowerr[data-op]").forEach((e) => { if (e.dataset.op !== op.id) delete e.dataset.op; });
+    });
   };
   // asks the home after the operations this page waits on: one it no longer knows is ended — with the restart's words
   // where its start time moved
@@ -317,6 +416,7 @@
   // and the page re-reads when it ends; failed, the rows carry its line; unknown, ended — the restart's words on its
   // row where the home's start time moved
   AO.opsResume = async function () {
+    if (typeof document !== "undefined") AO.drawOpBy(document);
     // the lines the home holds, as the page drew them from the rows (a Queue card's as its press line)
     if (document.querySelectorAll) document.querySelectorAll(".mailrow[data-msg] .rowerr[data-op]").forEach((el) => AO.drawHeldErr(el.closest(".mailrow"), el));
     const kept = opStore.read(), ids = Object.keys(kept);
@@ -325,6 +425,7 @@
     try { got = await AO.opsAsk(ids); } catch (e) { return; }
     if (!got) return;
     const known = Object.fromEntries((got.ops || []).map((o) => [o.id, o]));
+    let reread = false;
     ids.forEach((i) => {
       const o = known[i], rec = kept[i] || {};
       if (o && o.state === "running") {
@@ -333,6 +434,9 @@
         return;
       }
       opStore.drop(i);
+      // ended while the tab was between pages: its counts, and a re-read that waits on them, since this load's rows
+      // were read without them
+      if (o && o.counts) { AO.rowsAt(o.counts); reread = true; }
       if (!o && rec.started && got.started && rec.started !== got.started) {
         const words = AO.OP_RESTART, atSig = "";  // the press's own signature is gone with the page that made it
         if (rec.msg) AO.pressErrs[rec.msg] = AO.pressErr(words, true, atSig);
@@ -340,6 +444,7 @@
         if (row) AO.drawPressErr(row, AO.pressErrs[rec.msg]); else AO.toast(AO.OP_RESTART);
       }
     });
+    if (reread && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
   // §4.5 *Focus watches* (TD-2444): the mode fields of the view a Focus page last drew (`drawn`) stand against a view
   // whose mode is older — the events stream can run minutes behind the record, so a page loaded or pressed on meanwhile
@@ -882,8 +987,10 @@
   // §4.2 *Unseen* (TD-1228): the look is a Focus the person can see — never the page's load, never a
   // background tab. The returned function takes each record the page renders, and `send` (the `seen`
   // action) goes when the record is unseen and `doc` is visible, and on every switch back to it while the
-  // last record rendered is unseen.
-  AO.unseenLook = function (doc, send) {
+  // last record rendered is unseen. A page under automation (`nav.webdriver`: headless Chromium under Playwright,
+  // a live check's read, the smoke) is never the person: it sends nothing (TD-3314)
+  AO.unseenLook = function (doc, send, nav = typeof navigator === "undefined" ? null : navigator) {
+    if (nav && nav.webdriver) return () => {};
     let last = null;
     const look = () => { if (last && last.unseen && doc.visibilityState === "visible") send(); };
     doc.addEventListener("visibilitychange", look);
@@ -1194,6 +1301,17 @@
     // the `title` that `helps.js`' listener set on a control carrying `data-tip` (TD-3298): a control hovered once is
     // not taken for a changed one
     [c, ...c.querySelectorAll("[data-tip][title]")].filter((x) => x.matches("[data-tip][title]")).forEach((x) => x.removeAttribute("title"));
+    // a mail row's first hover (`AO.askItem`, TD-3312): its mark, and each path run it linked back to the text it was
+    [c, ...c.querySelectorAll("[data-paths-asked]")].filter((x) => x.matches("[data-paths-asked]")).forEach((x) => x.removeAttribute("data-paths-asked"));
+    c.querySelectorAll("a.editor.tpath").forEach((a) => a.replaceWith(a.ownerDocument.createTextNode(a.textContent)));
+    // a lazy fold the person opened (`AO.fillFold`, TD-3341): the server draws it closed, its summary alone, so its
+    // fill's record, the body the fill put after its summary and its `open` are left out (`AO.reopenFolds` keeps
+    // the person's open folds open on a copy a real change swaps in)
+    [c, ...c.querySelectorAll("details.fold[data-lazy]")].filter((d) => d.matches("details.fold[data-lazy]")).forEach((d) => {
+      d.removeAttribute("data-filled");
+      d.removeAttribute("open");
+      [...d.childNodes].forEach((x) => { if (x.nodeName !== "SUMMARY") x.remove(); });
+    });
     [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
       s.removeAttribute("data-filled");
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
@@ -1548,7 +1666,7 @@
   // pick another board or fix the date rather than start again from the row.
   // a board row's line text, written once on the row rather than on each of its buttons (TD-738)
   const lineText = (b) => (b.closest(".mailrow") || b).dataset.text || "";
-  AO.boardAdd = function (b, onSend, onRefused) {
+  AO.boardAdd = function (b, onSend, onRefused, clock) {
     const dlg = $("#boardadd");
     if (!dlg) { AO.toast("Put on the board: this page has no form for it"); return Promise.resolve(null); }
     const sel = $("#baboard"), text = $("#batext"), due = $("#badue"), err = $("#baerr"), go = $("#bago");
@@ -1582,7 +1700,9 @@
         go.disabled = true;
         if (onSend) onSend();  // the row is marked once the form sends (§4.5 screen 6, TD-340)
         try {
-          done = await act("person", "board", body, { was: "", msg: b.dataset.msg || "" });
+          // the row's signature as the rows carry it (TD-3242): a failed write's line on the row says when it moved
+          const r0 = b.closest(".mailrow");
+          done = await act("person", "board", body, { was: (r0 && r0.dataset.sig) || "", msg: b.dataset.msg || "", clock });
           dlg.close("done");
         } catch (e) {
           err.textContent = `not put on the board: ${e.message}`; err.hidden = false;
@@ -1866,11 +1986,15 @@
     answers: el.dataset.answers === "1", op: el.dataset.op,
     by: AO.opMine(el.dataset.op) ? "" : el.dataset.actor === "person" ? "you, on another page" : el.dataset.actor || "" });
   // a refusal on its row: on a Queue card's item with a bar, its press line (red, replacing the item's other press
-  // line while it stands); anywhere else, the row's error line as before
+  // line while it stands); anywhere else, the row's error line as before. A failed operation's line another page
+  // pressed (`op`, not this tab's), the one the home holds, is marked `data-held`: drawn on no row the reading no longer
+  // holds (*gone* hides it, as the CSS says). A refusal of this tab's own press, answered at once or by its operation's
+  // end, is the page's and stays on a gone row; either ends at its target's next operation (`AO.opEndsLines`, TD-3199)
   AO.drawPressErr = function (row, err) {
     if (!row || !err) return;
     const er = row.querySelector(".rowerr"), bar = row.querySelector(".qabar");
-    if (!bar || !row.closest(".qcard")) { if (er) { er.textContent = err.words; er.hidden = false; } return; }
+    const mark = (el) => { if (err.op && !AO.opMine(err.op)) el.dataset.held = "1"; else delete el.dataset.held; };
+    if (!bar || !row.closest(".qcard")) { if (er) { er.textContent = err.words; er.hidden = false; mark(er); } return; }
     if (er) { er.textContent = ""; er.hidden = true; }
     let line = row.querySelector(".qpress.qp-err");
     if (!line) {
@@ -1879,7 +2003,7 @@
       at.parentNode.insertBefore(line, at);
     }
     row.querySelectorAll(".qpress:not(.qp-err)").forEach((p) => { p.hidden = true; });
-    line.dataset.words = err.words; line.dataset.sent = err.sent ? "1" : "";
+    line.dataset.words = err.words; line.dataset.sent = err.sent ? "1" : ""; mark(line);
     line.textContent = AO.pressErrLine(err);
   };
   // a line the home holds, drawn: on a Queue card's item as its red press line; elsewhere the rows' words stand, with
@@ -1887,7 +2011,8 @@
   AO.drawHeldErr = function (row, el) {
     const err = AO.heldErr(el);
     if (row.querySelector(".qabar") && row.closest(".qcard")) { AO.drawPressErr(row, err); return; }
-    el.hidden = false; el.textContent = AO.pressErrLine(err);
+    el.hidden = false; if (AO.opMine(err.op)) delete el.dataset.held; else el.dataset.held = "1";
+    el.textContent = AO.pressErrLine(err);
   };
   // a load asks after its operations once the page is drawn (TD-3193): no timer, and nothing asked with none kept
   if (typeof document !== "undefined" && document.addEventListener) {
@@ -2155,7 +2280,8 @@
       }
     } catch (e) { /* the figures fail nothing */ }
   };
-  AO.pressClock = () => ({ control: "", t0: 0, mark: null, refused: false, moving: false, hidden: false, drawn: false, seen: null });
+  AO.pressClock = () => ({ control: "", t0: 0, mark: null, refused: false, moving: false, hidden: false, drawn: false, seen: null,
+    running: null, gone: null });
   const pressEnd = (clock) => {
     if (clock.seen && typeof document !== "undefined" && document.removeEventListener) document.removeEventListener("visibilitychange", clock.seen);
     clock.seen = null;
@@ -2164,7 +2290,8 @@
     if (!clock) return;
     if (clock.control && !clock.drawn) return;  // a re-mark before the answer is the same press
     pressEnd(clock);
-    Object.assign(clock, { control, t0: performance.now(), mark: null, refused: false, hidden: hiddenNow(), drawn: false });
+    Object.assign(clock, { control, t0: performance.now(), mark: null, refused: false, hidden: hiddenNow(), drawn: false,
+      running: null, gone: null });
     clock.seen = () => { if (hiddenNow()) clock.hidden = true; };
     if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", clock.seen);
     const t0 = clock.t0;
@@ -2179,11 +2306,16 @@
     if (refused !== undefined) clock.refused = !!refused;
     if (moving !== undefined) clock.moving = !!moving;
     const { control, t0, refused: no } = clock;
+    // a press answered *running* (TD-3242): its answer was the frame that drew its verb under way, and this one, its
+    // operation's end, is the third figure
+    const ran = clock.running;
+    if (clock.gone) { unsent.delete(clock.gone); clock.gone = null; }
     const send = () => {
       if (clock.t0 === t0) pressEnd(clock);
       if (clock.hidden || hiddenNow()) return;
+      const now = performance.now() - t0;
       AO.pressBeacon({ control, page: typeof location !== "undefined" ? location.pathname : "", ok: !no,
-        mark_ms: clock.t0 === t0 ? clock.mark : null, answer_ms: performance.now() - t0, end_ms: null });
+        mark_ms: clock.t0 === t0 ? clock.mark : null, answer_ms: ran !== null ? ran : now, end_ms: ran !== null ? now : null });
     };
     if (clock.moving) return send();
     // a page that goes before the frame (a reload, a link the answer follows) sends the figure as it goes
@@ -2195,6 +2327,24 @@
     window.addEventListener("pagehide", () => { [...unsent].forEach((f) => { unsent.delete(f); f(); }); });
   }
   AO.pressTimed = (clock) => AO.pressDrawn(clock);
+  // the press was answered *running* (§4.4 *A press is an operation*, TD-3242): the frame that draws it so — the row
+  // marked at the press, its verb under way — is its answer, what the budget counts; the operation's end is drawn
+  // later, by `AO.pressDrawn`, and timed as `end_ms`. A page that goes before the end sends the answer alone.
+  AO.pressRunning = (clock) => {
+    if (!clock || !clock.control || clock.drawn || clock.running !== null) return;
+    const t0 = clock.t0;
+    frame(() => {
+      if (clock.t0 !== t0 || clock.drawn || clock.running !== null) return;
+      clock.running = performance.now() - t0;
+      const { control, refused: no } = clock;
+      clock.gone = () => {
+        if (clock.hidden || hiddenNow()) return;
+        AO.pressBeacon({ control, page: typeof location !== "undefined" ? location.pathname : "", ok: !no,
+          mark_ms: clock.mark, answer_ms: clock.running, end_ms: null });
+      };
+      unsent.add(clock.gone);
+    });
+  };
   // a press outside the click handler (§4.5 *Responsiveness*): `run(clock)` sends through `clock.fetch` or
   // `clock.sent(() => <a request>)` — the first send starts the clock, after any ask — and its answer is drawn when it returns;
   // a request answered with an error, or one that throws, is a refused press. `clock.moving` before a page move.
@@ -2234,6 +2384,8 @@
     const at = { ...b.dataset }, atLine = lineText(b), atItem = AO.answerItem(b);
     // the Queue card the press was on, read now: a refusal ends any hold on it (§4.5 screen 12, TD-1761)
     const atCard = (b.closest(".qcard[data-card]") || { dataset: {} }).dataset.card || "";
+    // the Queue's promote line the press was on (TD-2406), by its key: a re-read may have replaced the node
+    const atPromote = (b.closest(".qpromote[data-qid]") || { dataset: {} }).dataset.qid || "";
     // the control's own label, read now: a refusal names it by it (TD-1997), never by its wire name
     const atLabel = String(b.textContent || "").trim();
     let markKey = "", moving = false;  // a no-row press's in-flight key; a press whose answer moves the page
@@ -2273,7 +2425,8 @@
     const atSig = AO.itemSig(atRow);
     // a board's or a ledger's press is an operation (§4.4, TD-3193): it carries the row's signature as the rows
     // build made it (`data-sig`), never one of the page's making, and its entry id for a load to find it by
-    const opPress = { was: (atRow && atRow.dataset.sig) || "", msg: msgOf || qled || "" };
+    const opPress = { was: (atRow && atRow.dataset.sig) || "", msg: msgOf || qled || "", clock,
+      orphan: !!(atRow && atRow.hasAttribute && atRow.hasAttribute("data-orphaned")) };
     const say = (text, ok, href) => {
       if (!waiting) return AO.toast(text, ok, href);
       const w = waiting; waiting = null;
@@ -2451,6 +2604,8 @@
       // design §4.5a **Inbox row: promote** (TD-132 slice 3, TD-226 slice 3): **Promote** and a failure
       // or held row's **Dismiss**, the person's own, to `/api/person/<action>` with the repo alone
       if (action === "promote") body = { repo: b.dataset.repo };
+      // **Promote `<sha7>`** (§6 *The newest green commit*, TD-2406): `green` and the commit the button shows
+      if (action === "promote" && b.dataset.green) body = { repo: b.dataset.repo, green: true, sha: b.dataset.sha || "" };
       // design §4.5a **Inbox row: CI not starting** (TD-687): **Re-run**, the person's own, with the account alone
       if (action === "ci_rerun") body = { owner: b.dataset.owner };
       // design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** is `clear_work` with the
@@ -2707,7 +2862,7 @@
       }
       if (action === "board_add") {
         // a refused send leaves the dialog open: its refusal is that send's answer, and a send again a press of its own
-        const res = await AO.boardAdd(b, pressed, () => AO.pressDrawn(clock, { refused: true }));
+        const res = await AO.boardAdd(b, pressed, () => AO.pressDrawn(clock, { refused: true }), clock);
         if (!res) return;
         say(res.dismiss_refused
           ? `on the board, committed — but the entry stayed: ${res.dismiss_refused}`
@@ -2849,7 +3004,10 @@
       // the wire name stays `identity_ack`; the control is **Dismiss** (§4.5a, renamed 2026-09-20)
       if (action === "identity_ack") say("dismissed — the agent's log keeps every alarm, a line each", true);
       if (action === "identity_log") say(`logged → ${(res.to && (res.to.name || res.to.id)) || b.dataset.to || "its controller"}: it owes you an outcome on them`, true);  // `to` is {id, name}
-      if (action === "promote") say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}${res.checks && res.checks !== "green" ? ` — checks read ${res.checks}, pressed through` : ""}: a note says when it is live`, true);
+      if (action === "promote" && res.green) say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}, ${res.behind} behind main — no hold, auto goes on: a note says when it is live`, true);
+      else if (action === "promote") say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}${res.checks && res.checks !== "green" ? ` — checks read ${res.checks}, pressed through` : ""}: a note says when it is live`, true);
+      // the Queue's promote line (TD-2406): its own accepted press hides the button and draws what it started
+      if (action === "promote" && atPromote) AO.qPromotePressed(atPromote, String(res.sha || b.dataset.sha || ""), String(res.started || ""));
       if (action === "ci_rerun") say(`re-run asked of ${res.asked} run${res.asked === 1 ? "" : "s"} in ${res.owner || b.dataset.owner}${res.refused ? ` — GitHub refused ${res.refused}${res.why ? `: ${res.why}` : ""}` : ""}; the row stays while they run`, !res.refused);
       if (action === "ci_rerun" && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
@@ -2930,6 +3088,8 @@
       const writes = ["reply", "answer", "gowithit", "ledger", "ledger_reply"].includes(action);
       const err = AO.pressErr(writes ? `not written: ${e.message}` : `not ${PRESS_NOT[key] || AO.pressVerb(key).replace(/…$/, "")}: ${e.message}`, AO.maySent(e), atSig, e && e.op);
       if (writes) AO.drawPressErr(b.closest(".mailrow"), err);
+      // the Queue's promote line (TD-2406): a refusal draws its words in place, the button kept
+      if (action === "promote" && atPromote) AO.qPromoteRefused(atPromote, `not promoted: ${e.message}`);
       // a row the press took away comes back with the next refresh, carrying the refusal on its error
       // line until its next press or a reload — the page holds it, nothing at the home does (TD-340)
       if (row && row.dataset.msg && (left || writes)) AO.pressErrs[row.dataset.msg] = err;
@@ -3151,6 +3311,7 @@
       const q = [
         full ? "" : "counts=1", !full && countsRev !== null ? `since=${countsRev}` : "",
         document.visibilityState === "visible" ? "watching=1" : "",
+        full && AO.pressNow() ? `press=${AO.pressNow()}` : "",  // the pressing page's re-read alone waits (TD-3262)
       ].filter(Boolean);
       const r = await fetch("/api/person/inbox" + (q.length ? `?${q.join("&")}` : ""));
       if (!r.ok) return null;
@@ -3239,6 +3400,12 @@
     if (location.pathname !== "/inbox") AO.refreshInboxCount();
     setInterval(() => { if (AO.refreshInboxPage) AO.refreshInboxPage(); else if (!streamsUp) AO.refreshInboxCount(); }, 20000);
   }
+  // a page drawn before the UI's first build of its rows says they are still loading (§4.4 *The rows a page draws*,
+  // TD-3217): read again every two seconds while it says so, whatever stream the page has
+  setInterval(() => {
+    if (document.hidden || !$("[data-rows-loading]")) return;
+    if (AO.refreshInboxPage) AO.refreshInboxPage(); else location.reload();
+  }, 2000);
 
   $("#theme") && $("#theme").addEventListener("click", () => {
     const cur = document.documentElement.dataset.theme;
@@ -3402,8 +3569,8 @@
     try { return new URL(document.currentScript.src, location.href).searchParams.get("v") || ""; } catch (e) { return ""; }
   })();
   let errorToasted = false;  // an `error` event is toasted once per page load
-  // `query` asks for a light stream (TD-572): `light=1` on the Focus and Inbox pages, which draw no
-  // cards and no team groups, and hear of another record only when it moves (its state, team or
+  // `query` asks for a light stream (TD-572): `light=1` on the Focus and Inbox pages, the Queue and a
+  // card's page (TD-3329), which draw no cards and no team groups, and hear of another record only when it moves (its state, team or
   // controllers); `focus=<id>` keeps that one record's deltas whole.
   function connectEvents(onEvent, query) {
     let delay = 500, reconnected = false, leaving = false;
@@ -3452,6 +3619,18 @@
     window.addEventListener("online", revive);
   }
   AO.connectEvents = connectEvents;  // node's probes (tests) drive it with a fake socket
+  // A `rows` event's test (§4.5 *Two revisions*, TD-3262): whether the revision `key` names (`rev` or `inbox`) moved
+  // since the last event this page heard — never on the first, which says what the page drew from, unless the page
+  // drew its own revision (`from`): then the first moves it where the revision passed it before the stream joined
+  AO.rowsMoved = (key, from) => {
+    let held = typeof from === "number" && Number.isFinite(from) ? from : null;
+    return (ev) => {
+      if (!ev || ev.event !== "rows" || typeof ev[key] !== "number") return false;
+      const moved = held !== null && ev[key] !== held;
+      held = ev[key];
+      return moved;
+    };
+  };
   // ---- usage chip: one span per account, its **worst** window, the rest on hover (TD-001, TD-073, TD-122) ----
   // The windows and their labels are the adapter's — this file names no window of any one tool, so a
   // tool with one daily window or three windows prints what it has. The server regroups each pushed
@@ -3776,7 +3955,7 @@
   };
   AO.hostDownHtml = function (rows) {
     const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    return rows.map((r) => `<div class="warn" data-host="${e(r.host)}">⚠ <b>${e(r.host)}</b>${e(r.rest)}</div>`).join("");
+    return rows.map((r) => `<div class="warn" data-host="${e(r.host)}"><span>⚠ <b>${e(r.host)}</b>${e(r.rest)}</span></div>`).join("");
   };
   function drawHostDown() {
     const box = $("#hostdown"); if (!box) return;
@@ -4664,6 +4843,9 @@
     if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
     if (landing) landOn(landing);
     refreshInbox();
+    // the kept rows' Inbox part moved (§4.5 *Two revisions*, TD-3262): read again on `inbox`, never on `rev` alone
+    const onRows = AO.rowsMoved("inbox");
+    connectEvents((ev) => { if (onRows(ev)) refreshInbox(); }, "light=1");
   };
 
   // design §4.5 *no silent failure path* / TD-029: **the terminal's two client rules, kept pure**,
@@ -5183,12 +5365,14 @@
     const kept = {};
     if (root) root.querySelectorAll(".rowerr:not([hidden]), .qpress.qp-err").forEach((el) => {
       const row = el.closest(".mailrow"), m = row && row.dataset.msg;
-      if (el.dataset.op || (row && row.querySelector(".rowerr[data-op]"))) return;  // the home's: the rows draw it again
+      // the home's: the rows draw it again, and a line drawn from it (`data-held`) is never kept as the page's own
+      if (el.dataset.op || el.dataset.held || (row && row.querySelector(".rowerr[data-op]"))) return;
       if (m) kept[m] = AO.pressErrs[m] || AO.pressErr(el.dataset.words || el.textContent, el.dataset.sent === "1", "");
     });
     return kept;
   };
   AO.restoreRowErrs = function (root, kept) {
+    AO.drawOpBy(root);
     // a press still in flight: its row stays out, or stays pending, whatever the swap drew (TD-340)
     // a rule 4 press (TD-1321): drawn again on the fresh row while it is out and for a minute after its answer,
     // until a row draws the result from the board; an expired entry is let go
@@ -5283,7 +5467,7 @@
     if (!got || got.agent_down || !got.html) return;
     // the board reader's note (TD-069 step 3): a board that could not be read is said, not blank
     const bn = $("#boardnote");
-    if (bn) { bn.textContent = got.board_note || ""; bn.classList.toggle("hidden", !got.board_note); }
+    if (bn) { bn.textContent = got.board_note || ""; bn.classList.toggle("hidden", !got.board_note); bn.toggleAttribute("data-rows-loading", !!got.rows_loading); }
     IN_SECS.forEach((k) => {
       const el = $("#rows-" + k);
       // A row that is merely ringed (TD-124) — the focus on the row, not on a control inside it —
@@ -5602,8 +5786,10 @@
       sec.classList.toggle("railout", rail.sec.length > 0 && !rail.sec.includes(k));
       const h = c.heads[k];
       $("#n-" + k).textContent = c.filtered ? num(h, true) : h.all ? `${h.all}` : "";
-      // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing
-      const empty = $(".note.empty", sec); if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered);
+      // *Later* says it is empty only when a pick emptied it: unfiltered, a fold and a line are not nothing; and
+      // before the first build of the rows no section is empty, only still loading (§4.4 *The rows a page draws*)
+      const empty = $(".note.empty", sec);
+      if (empty) empty.hidden = h.shown > 0 || (k === "later" && !c.filtered) || !!$("[data-rows-loading]");
     });
     const sz = $("#snoozedbox"); if (sz) sz.classList.toggle("railout", rail.sec.length > 0);
     // the find's own count, and the folds it opens (§4.5 screen 6 *Find*): a match inside FYI or
@@ -5663,14 +5849,37 @@
     const sec = $(".msgentry .mailrow") && $(".msgentry .mailrow").dataset.section;
     let answered = false;
     document.addEventListener("click", (e) => { if (e.target.closest(".msgentry [data-act]")) answered = true; }, true);
+    // the reload carries this page's press serial (TD-3262): it waits for a build begun after the press, so a press
+    // that leaves the entry standing, changed — Pause, Resume, Send to reviewer — is drawn as it left it
+    const reload = () => {
+      const u = new URL(location.href), n = AO.pressNow();
+      if (n) u.searchParams.set("press", String(n)); else u.searchParams.delete("press");
+      location.replace(u.toString());
+    };
     AO.refreshInboxPage = async () => {
       const got = await AO.refreshInboxCount(true);
       if (!answered || document.querySelector("dialog[open]")) return;
       answered = false;
       const still = got && got.sections && (got.sections[sec] || []).includes(page.dataset.msg);
-      if (got && !got.agent_down && !still) location.href = page.dataset.back; else location.reload();
+      if (got && !got.agent_down && !still) location.href = page.dataset.back; else reload();
     };
+    // drawn before the press's build (`data-rows-after="0"`): reloaded once more, with the same serial, on each
+    // `rows` event whose `inbox` moved, until a draw is past the press or the serial's age ends — never while its
+    // reply box holds text, which a reload would drop; with no press of its own under way it re-reads on no event
+    if (page.dataset.rowsAfter === "0" && AO.pressNow()) {
+      // from the `inbox` revision the page was drawn at: a build that ended before the stream joined is seen on the
+      // join's own event (review of #6262)
+      const drawn = page.dataset.inboxRev === undefined ? NaN : Number(page.dataset.inboxRev);
+      const onRows = AO.rowsMoved("inbox", drawn);
+      connectEvents((ev) => {
+        if (!onRows(ev) || !AO.pressNow()) return;
+        if (AO.entryTyping()) return;
+        reload();
+      }, "light=1");
+    }
   };
+  // whether the message page's reply box holds text (a reload would drop it)
+  AO.entryTyping = () => $$(".msgpage textarea, .msgpage input[type=text]").some((t) => (t.value || "").trim());
 
   // design §4.5a *team card: Members…* and the *Members dialog* (§4.9, TD-163, built by TD-172). The
   // listing is the definition as `org.yml` writes it, with the sessions holding each entry; Add and
@@ -6118,13 +6327,42 @@
   const Q_UNITS = ".mailrow[data-msg], .qrow[data-qid]";
   // a copy read as cards: each card by its id — its group, whether the picks hide it, its units by block in order —
   // the cards' order down the page, and Up next's order (`data-upnext`)
-  // Up next's stubs on a copy (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): `#qcards`' `data-past`, one per
-  // card past the thirtieth — `{id, ids, done, msgs, repos, status, director, keys}` — or null where Up next is whole
+  // the stubs on a copy (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*, TD-3246, TD-3330): Waiting's on
+  // `#qwaiting`' `data-wpast`, one per card past its tenth, then Up next's on `#qcards`' `data-past`, one per card past
+  // its thirtieth — `{id, ids, done, msgs, repos, status, director, keys}`, each marked with its `group` — or null where
+  // the copy carries neither, a whole page
+  AO.Q_STUBS = [["waiting", "#qwaiting", "wpast", "waiting"], ["up_next", "#qcards", "past", "upnext"]];
   AO.qPast = (root) => {
-    const q = root && root.querySelector("#qcards");
-    if (!q || q.dataset.past === undefined) return null;
-    try { const p = JSON.parse(q.dataset.past || "[]"); return Array.isArray(p) ? p.filter((x) => x && x.id) : []; } catch (e) { return []; }
+    let any = false;
+    const out = [];
+    AO.Q_STUBS.forEach(([group, sel, attr]) => {
+      const q = root && root.querySelector(sel);
+      if (!q || q.dataset[attr] === undefined) return;
+      any = true;
+      let p = [];
+      try { p = JSON.parse(q.dataset[attr] || "[]"); } catch (e) { p = []; }
+      if (Array.isArray(p)) p.filter((x) => x && x.id).forEach((x) => out.push({ ...x, group }));
+    });
+    return any ? out : null;
   };
+  // a stubbed group's whole order on a copy: `data-waiting` or `data-upnext`
+  AO.qOrderOf = (root, group) => {
+    const [, sel, , attr] = AO.Q_STUBS.find((x) => x[0] === group) || [];
+    const q = sel && root && root.querySelector(sel);
+    try { return JSON.parse((q && q.dataset[attr]) || "[]"); } catch (e) { return []; }
+  };
+  // Recently completed's line stubs on a copy (§4.5 screen 12 *Recently completed*, TD-3331): `.qdone`'s `data-dpast`,
+  // one per line of the window past its newest thirty — `{key, ids, n, repos, w}`, newest first — or null where the
+  // copy draws the window whole. A line stub is no card: no model, comparison or order holds it
+  AO.qLinePast = (root) => {
+    const q = root && root.querySelector("#qcompleted .qdone");
+    if (!q || q.dataset.dpast === undefined) return null;
+    let p = [];
+    try { p = JSON.parse(q.dataset.dpast || "[]"); } catch (e) { p = []; }
+    return Array.isArray(p) ? p.filter((x) => x && x.key) : [];
+  };
+  // a stubbed copy: any group cut, Up next, Waiting or the completed lines (*A page is cut or whole as one*)
+  AO.qStubbed = (root) => AO.qPast(root) !== null || AO.qLinePast(root) !== null;
   // `stubOff(stub)`: whether the picks hide a stub (TD-3246), which only the Queue's own closure can judge
   AO.qModel = function (root, stubOff) {
     const cards = new Map();
@@ -6148,23 +6386,27 @@
         newTop: c.dataset.newtop || "" });
       order.push(id);
     });
-    let upnext = [];
-    try { upnext = JSON.parse(((root && root.querySelector("#qcards")) || { dataset: {} }).dataset.upnext || "[]"); } catch (e) { upnext = []; }
-    // a stub is an undrawn card of its copy, in Up next at its place in `data-upnext` (TD-3246): its values its
-    // status and director flag, its archived rows its `done`, its open members and those rows what a re-top matches by
+    const upnext = AO.qOrderOf(root, "up_next"), waiting = AO.qOrderOf(root, "waiting");
+    // a stub is an undrawn card of its copy, in its group at its place in that group's order (`data-upnext`,
+    // `data-waiting`; TD-3246, TD-3330): its values its status and director flag, its archived rows its `done`, its
+    // open members and those rows what a re-top matches by
     const past = AO.qPast(root) || [];
     past.forEach((s) => {
       if (cards.has(s.id)) return;
       const ids = (s.ids || []).length ? [...s.ids] : [s.id];
-      cards.set(s.id, { id: s.id, group: "up_next", off: !!(stubOff && stubOff(s)), units: {}, done: new Set((s.done || []).map((x) => "r:" + x)),
+      cards.set(s.id, { id: s.id, group: s.group || "up_next", off: !!(stubOff && stubOff(s)), units: {}, done: new Set((s.done || []).map((x) => "r:" + x)),
         headDone: false, ids, holds: new Set([s.id, ...ids, ...(s.done || [])]), newTop: "", stub: s });
     });
-    if (past.length) {  // Up next is the page's last group: its cards and stubs in `data-upnext`'s order
-      const rank = new Map(upnext.map((id, i) => [id, i])), up = (id) => cards.get(id).group === "up_next";
-      order = [...order.filter((id) => !up(id)), ...upnext.filter((id) => cards.has(id) && up(id)),
-        ...order.filter((id) => up(id) && !rank.has(id))];
+    if (past.length) {  // Waiting and Up next are the page's last groups: a stubbed one's cards and stubs in its order
+      const inG = (g) => (id) => cards.get(id).group === g, late = (id) => inG("waiting")(id) || inG("up_next")(id);
+      const seg = (g, whole) => {
+        if (!past.some((x) => (x.group || "up_next") === g)) return order.filter(inG(g));
+        const rank = new Set(whole);
+        return [...whole.filter((id) => cards.has(id) && inG(g)(id)), ...order.filter((id) => inG(g)(id) && !rank.has(id))];
+      };
+      order = [...order.filter((id) => !late(id)), ...seg("waiting", waiting), ...seg("up_next", upnext)];
     }
-    return { cards, order, upnext };
+    return { cards, order, upnext, waiting };
   };
   // A card is the same card across the copies by its id, or by **a re-top** (§4.5 screen 12 *The page holds still*):
   // a drawn card whose id is no card's in the reading is the reading's card holding any of its open members as its
@@ -6255,7 +6497,8 @@
       // a stub (TD-3246): *done* where its card left, *moved* where the reading draws it, nothing while a stub in both
       if (d.stub) {
         if (left) { if (!hidden(d) && !askCards.has(id)) out.done++; return; }
-        if (!r.stub && !(hidden(d) && hidden(r)) && !askCards.has(id)) out.moved++;
+        // (a stub in both that changed group, Waiting's to Up next's, has moved too; TD-3330)
+        if ((!r.stub || r.group !== d.group) && !(hidden(d) && hidden(r)) && !askCards.has(id)) out.moved++;
         return;
       }
       // a drawn card the reading has as a stub has moved: its values are the stub's — its archived rows *done*, a
@@ -6365,6 +6608,101 @@
     }
     if (!on && w) w.remove();
   };
+  // ---- The Queue's promote line (§4.5a *Queue page, Recently completed: promote line*, TD-2406) ----
+  // A keyed line (`.qpromote[data-qid="promote-<repo>"]`), no card: its words and its button's commit are values,
+  // patched by key and held while the pointer, the focus or an open menu is on it; its arrival is *new* in the bar
+  // and its leaving *done*, the line drawn *gone — refresh* until Refresh — never a leaving its own press caused,
+  // which keeps the press's drawing until Refresh draws the reading without it. Nothing is counted while Recently
+  // completed is folded. A press is kept by key and commit (`AO.qPromoted`): only on a line whose `data-sha` is the
+  // pressed commit, and let go once a reading no longer offers that commit — the reading drops the line (its own
+  // leaving: the drawn line keeps the press's drawing, marked `data-qpleft`, and is never counted) or offers another
+  // commit, whose line is patched in as a value. A refusal is kept the same way (`AO.qPromoteRefusals`), by key and
+  // commit, and drawn again on the line a re-read puts in, until a press on it is accepted or it offers another commit.
+  AO.qPromoted = {};
+  AO.qPromoteRefusals = {};
+  const promoteIn = (root, k) => (root ? root.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`) : null);
+  const promoteSha = (el) => (el && el.dataset.sha) || "";
+  // before a patch: each kept press against the reading — kept where the reading still offers its commit, else let
+  // go, its drawn line marked as its own leaving where the reading has no line for it; returns the keys whose leaving
+  // its own press caused, for `AO.qPromoteDiff`
+  AO.qPromoteSettle = function (drawn, reading) {
+    Object.keys(AO.qPromoted).forEach((k) => {
+      const r = promoteIn(reading, k), el = promoteIn(drawn, k);
+      if (r && promoteSha(r) === AO.qPromoted[k].sha) return;
+      if (!r && el) el.dataset.qpleft = "1";
+      delete AO.qPromoted[k];
+    });
+    return (k) => { const el = promoteIn(drawn, k); return !!el && el.dataset.qpleft === "1"; };
+  };
+  AO.qPromoteDiff = function (drawn, reading, folded, own) {
+    own = own || (() => false);
+    const keys = (root) => (root ? [...root.querySelectorAll(".qpromote[data-qid]")].map((x) => x.dataset.qid) : []);
+    const a = keys(drawn), b = new Set(keys(reading));
+    const gone = a.filter((k) => !b.has(k) && !own(k));
+    const out = { new: 0, done: 0, gone };
+    if (folded) return out;
+    out.new = [...b].filter((k) => !a.includes(k)).length;
+    out.done = gone.length;
+    return out;
+  };
+  const promoteLine = (k) => document.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`);
+  // *gone — refresh* on a line the reading dropped (a gone row's words and look, §4.5a *Queue card: gone — refresh*):
+  // its button hidden in its place, its height kept; taken off again where a later reading holds it
+  AO.qPromoteGone = function (el, on) {
+    if (!el) return;
+    el.classList.toggle("qgone", on);
+    let w = [...el.children].find((x) => x.classList.contains("qgonew"));
+    if (on && !w) {
+      w = document.createElement("span"); w.className = "qgonew"; w.textContent = "gone — refresh";
+      w.setAttribute("title", "The home no longer offers this commit; Refresh takes the line away.");
+      el.appendChild(w);
+    }
+    if (!on && w) w.remove();
+  };
+  // its own press, drawn at once: the button hidden, *promoting `<sha7>` · started <t>* in its place
+  AO.qPromoteDraw = function (el, f) {
+    if (!el || !f) return;
+    const act = el.querySelector(".qpact");
+    if (act) act.hidden = true;
+    let w = el.querySelector(".qppress");
+    if (!w) { w = document.createElement("span"); w.className = "qsub qppress"; el.appendChild(w); }
+    w.textContent = `promoting ${f.sha.slice(0, 7)} · started `;
+    const t = document.createElement("span"); t.className = "localtime"; t.dataset.at = f.at; t.textContent = f.at;
+    try { if (f.at) t.textContent = new Date(f.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (e) { /* the instant as sent */ }
+    w.appendChild(t);
+    const r = el.querySelector(".qprefused"); if (r) r.remove();
+    AO.qPromoteGone(el, false);
+  };
+  AO.qPromotePressed = function (k, sha, at) {
+    delete AO.qPromoteRefusals[k];
+    AO.qPromoted[k] = { sha, at };
+    AO.qPromoteDraw(promoteLine(k), AO.qPromoted[k]);
+  };
+  const drawRefusal = (el, words) => {
+    let w = el.querySelector(".qprefused");
+    if (!w) { w = document.createElement("span"); w.className = "qprefused warnish"; el.appendChild(w); }
+    w.textContent = words;
+  };
+  AO.qPromoteRefused = function (k, words) {
+    const el = promoteLine(k); if (!el) return;
+    AO.qPromoteRefusals[k] = { sha: promoteSha(el), words };
+    drawRefusal(el, words);
+  };
+  // a line a re-read put in: its kept refusal drawn again where it still offers the refused commit, else let go
+  AO.qPromoteRestore = function (el) {
+    const k = el && el.dataset.qid, f = k && AO.qPromoteRefusals[k];
+    if (!f) return;
+    if (promoteSha(el) === f.sha) drawRefusal(el, f.words); else delete AO.qPromoteRefusals[k];
+  };
+  // after a whole draw: a press still kept draws on its line where the reading still offers its commit, and is let
+  // go where not; each line's kept refusal is drawn again
+  AO.qPromoteReapply = function (root) {
+    Object.keys(AO.qPromoted).forEach((k) => {
+      const el = promoteIn(root, k);
+      if (el && promoteSha(el) === AO.qPromoted[k].sha) AO.qPromoteDraw(el, AO.qPromoted[k]); else delete AO.qPromoted[k];
+    });
+    if (root) root.querySelectorAll(".qpromote[data-qid]").forEach((el) => { if (!AO.qPromoted[el.dataset.qid]) AO.qPromoteRestore(el); });
+  };
   // a card's header whose top entry was archived while the card keeps it as its top: *done*, its controls hidden,
   // **Its own page** (a link) staying
   // (`word` *gone* on a card's page whose id left, TD-1762)
@@ -6406,12 +6744,14 @@
     });
     const folded = store.get("qfold", []);
     if (folded.includes(from)) store.set("qfold", [...new Set(folded.map((x) => (x === from ? to : x)))]);
-    const q = root && root.querySelector("#qcards");
-    if (q) {
+    // its place in its group's whole order, Up next's or Waiting's (TD-3330)
+    [["#qcards", "upnext"], ["#qwaiting", "waiting"]].forEach(([sel, attr]) => {
+      const q = root && root.querySelector(sel);
+      if (!q || q.dataset[attr] === undefined) return;
       let up = [];
-      try { up = JSON.parse(q.dataset.upnext || "[]"); } catch (e) { up = []; }
-      if (up.includes(from)) q.dataset.upnext = JSON.stringify(up.map((x) => (x === from ? to : x)));
-    }
+      try { up = JSON.parse(q.dataset[attr] || "[]"); } catch (e) { up = []; }
+      if (up.includes(from)) q.dataset[attr] = JSON.stringify(up.map((x) => (x === from ? to : x)));
+    });
   };
   // a drawn card's status and director flag patched from its stub (§4.5 screen 12 *Up next*: *Only what is shown*,
   // TD-3246): its `data-status` and status class, and the status word as the header draws it — *Needs you* where it
@@ -6811,7 +7151,7 @@
     async function reread(whole) {
       if (busy) return; busy = true;
       try {
-        const q = new URLSearchParams(location.search); q.set("part", "1");
+        const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1");
         // the units drawn, so the reading says which another card draws now (*gone — now on <card>*)
         unitsOf(drawnCard()).slice(0, 400).forEach((u) => q.append("u", AO.qUnitKey(u)));  // the server reads 400
         const res = await fetch(`${location.pathname}?${q}`);
@@ -6861,7 +7201,7 @@
     // the page as served is the first reading, but where it drew no card: its first client read opens the address
     if (drawnCard() || $(".qdline", lists)) { opened = true; readingHtml = lists.innerHTML; reading = parse(readingHtml); }
     reread();
-    setInterval(() => reread(), 30000);
+    setInterval(() => { if (!streamsUp) reread(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     let soon = null;
     // the kept rows moved (§4.4 *The rows a page draws*, TD-3192): read again once, after the build, never on an
     // event alone — a `queue` event is a build first, and its `rows` follows
@@ -6870,7 +7210,7 @@
       if (ev.event !== "rows") return;
       if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
       rowsRev = ev.rev;
-    });
+    }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     let rev = null;
     document.addEventListener("ao:counts", (e) => {
       const r = e.detail && e.detail.rev;
@@ -6978,8 +7318,8 @@
   // cards shown and those among them that need the person; `k` the cards the chips and the find pass that need
   // the person, whatever the switch is. With no `#qcounts` in the lists (the Queue not served) nothing is
   // recounted, so the hidden parts keep their last numbers; else it returns what it drew from
-  // Up next's stubs count as its cards (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): `stubs` the drawn
-  // copy's, `passStub(stub, picks)` whether the picks pass one
+  // a group's stubs count as its cards (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*, TD-3246,
+  // TD-3330): `stubs` the drawn copy's, each with its `group`, `passStub(stub, picks)` whether the picks pass one
   AO.qDrawSummary = (top, lists, picks, filtered, pass, stubs, passStub) => {
     if (!$("#qcounts", lists)) return null;
     stubs = stubs || [];
@@ -6988,7 +7328,7 @@
     AO.Q_SUMMARY_GROUPS.forEach(([key, word, color]) => {
       const g = $(`.qgroup[data-group="${key}"]`, lists);
       const on = [...(g ? $$(".qcard:not(.qoff)", g) : []).map((el) => el.dataset.status),
-        ...(key === "up_next" ? stubs.filter((s) => passStub(s, picks)).map((s) => s.status) : [])];
+        ...stubs.filter((s) => (s.group || "up_next") === key && passStub(s, picks)).map((s) => s.status)];
       if (on.length) bar.push({ key, word, color, n: on.length, needs: on.filter((st) => st === "needs you").length });
       shown += on.length;
     });
@@ -7574,14 +7914,28 @@
     const cardFind = (el) => { if (!finds.has(el)) finds.set(el, AO.qFindText(AO.qCardRows(el))); return finds.get(el); };
     const card = (el) => ({ kind: "card", status: el.dataset.status || "", director: el.dataset.director !== undefined,
       repos: (el.dataset.repos || "").split(" ").filter(Boolean), find: cardFind(el) });
-    // ---- Up next's first thirty and its stubs (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
-    // a stubbed page draws Up next's first thirty cards and holds a stub for each of the rest (`#qcards`' `data-past`);
-    // every count counts them, and the rest is read once, by `part=1&open=up_next`, on the line or on what needs it
+    // ---- Up next's first thirty, Waiting's first ten and their stubs (§4.5 screen 12 *Up next* and *Waiting*: *Only
+    // what is shown*, TD-3246, TD-3330) ----
+    // a stubbed page draws each cut group's first cards and holds a stub for each of the rest (`#qcards`' `data-past`,
+    // `#qwaiting`'s `data-wpast`); every count counts them, and the rest — every group's — is read once, by
+    // `part=1&open=up_next`, on either line or on what needs it
     const upq = () => $("#qcards", lists);
-    const stubbed = () => AO.qPast(lists) !== null;
+    const stubbed = () => AO.qStubbed(lists);
     const pastOf = () => AO.qPast(lists) || [];
-    const setPast = (arr) => { const q = upq(); if (q) q.dataset.past = JSON.stringify(arr); };
-    const upOrder = () => { try { return JSON.parse((upq() || { dataset: {} }).dataset.upnext || "[]"); } catch (e) { return []; } };
+    // the stubs written back, each group's on its own element (`group` marks which)
+    const setPast = (arr) => AO.Q_STUBS.forEach(([g, sel, attr]) => {
+      const q = $(sel, lists); if (!q) return;
+      const mine = arr.filter((x) => (x.group || "up_next") === g);
+      if (q.dataset[attr] !== undefined || mine.length) q.dataset[attr] = JSON.stringify(mine);
+    });
+    const upOrder = () => AO.qOrderOf(lists, "up_next");
+    // a group's whole order rewritten: `data-upnext` or `data-waiting`
+    const setOrder = (g, order) => {
+      const [, sel, , attr] = AO.Q_STUBS.find((x) => x[0] === g) || [];
+      const q = sel && $(sel, lists); if (q) q.dataset[attr] = JSON.stringify(order);
+    };
+    // the box a group's cards are drawn in: Up next's `#qcards`, Waiting's `.qcards`
+    const boxIn = (root, g) => (g === "waiting" ? $("#qwaiting .qcards", root) : $("#qcards", root));
     // a stub passes by its repos and flags: it holds no words, so a find leaves every stub
     const stubPass = (st, p) => AO.qPass({ kind: "card", status: st.status || "", director: !!st.director, repos: st.repos || [], find: "" },
       { ...p, find: "" }, teams);
@@ -7589,12 +7943,24 @@
     // whether a stub names an id: as its card, as one of its open members, or (`msgs`) as one of its mail items
     const stubNames = (id, msgs) => !!id && pastOf().some((st) => [st.id, ...(st.ids || []), ...(msgs ? st.msgs || [] : [])]
       .some((x) => x === id || AO.qIdsHave(x, id)));
+    // Recently completed's line stubs (TD-3331): a line stub passes by its repo, never under the switch (no line does),
+    // and a find leaves it, as it leaves a card stub; `inWin` whether it is in a window
+    const linesPast = () => AO.qLinePast(lists) || [];
+    const lineStubOff = (st) => !AO.qPass({ kind: "line", repos: st.repos || [], find: "" }, { ...picks, find: "" }, teams);
+    const inWin = (st, w) => (st.w || []).includes(w);
+    const lineStubNames = (id) => !!id && linesPast().some((st) => (st.ids || []).some((x) => x === id || AO.qIdsHave(x, id)));
     let askedRest = false, restRead = null, restFailed = false, restoreRead = null;
+    // each group's *+n more* line: *+n more up next*, *+n more waiting* (TD-3330), *+n more completed* — the line
+    // stubs the picks pass in the window shown (TD-3331)
     function moreLine() {
-      const b = $("#qmore", lists); if (!b) return;
-      const n = pastOf().filter((st) => !stubOff(st)).length;
-      b.textContent = restRead ? "reading…" : restFailed ? "could not read — press again" : `+${n} more up next`;
-      b.classList.toggle("qoff", !stubbed() || !n);
+      [["#qmore", "up_next", "up next"], ["#qwmore", "waiting", "waiting"], ["#qdmore", "completed", "completed"]].forEach(([sel, g, word]) => {
+        const b = $(sel, lists); if (!b) return;
+        const win = winOnce || store.get("qwin", "day");
+        const n = g === "completed" ? linesPast().filter((st) => inWin(st, win) && !lineStubOff(st)).length
+          : pastOf().filter((st) => st.group === g && !stubOff(st)).length;
+        b.textContent = restRead ? "reading…" : restFailed ? "could not read — press again" : `+${n} more ${word}`;
+        b.classList.toggle("qoff", !stubbed() || !n);
+      });
     }
     // a press's recount (TD-1461): the summary bar, the legend and the switch's number alone, never the picks' pass —
     // the card stays shown until the next apply
@@ -7611,12 +7977,14 @@
         if (g.dataset.group === "completed") {
           $$(".qghead .qwinword", g).forEach((w) => {
             const s = $(".qshare", w); if (!s) return;
+            // the line stubs the picks pass count as its lines (TD-3331)
             share(s, $$(".qdline:not(.qoff)", g).filter((ln) => (ln.dataset.w || "").split(" ").includes(w.dataset.wv))
-              .reduce((n, ln) => n + Number(ln.dataset.n || 1), 0));
+              .reduce((n, ln) => n + Number(ln.dataset.n || 1), 0)
+              + linesPast().filter((st) => inWin(st, w.dataset.wv) && !lineStubOff(st)).reduce((n, st) => n + Number(st.n || 1), 0));
           });
         } else {
-          // Up next's stubs the picks pass count as its cards (TD-3246)
-          const more = g.dataset.group === "up_next" ? pastOf().filter((st) => !stubOff(st)).length : 0;
+          // a group's stubs the picks pass count as its cards (TD-3246, TD-3330)
+          const more = pastOf().filter((st) => st.group === g.dataset.group && !stubOff(st)).length;
           const s = $(".qghead .qshare", g); if (s) share(s, $$(".qcard:not(.qoff)", g).length + more);
         }
       });
@@ -7670,6 +8038,8 @@
       $$(".qwinword", box).forEach((el) => (el.hidden = el.dataset.wv !== win));
       let shown = 0;
       $$(".qdline", box).forEach((el) => { el.hidden = !(el.dataset.w || "").split(" ").includes(win); if (!el.hidden) shown++; });
+      shown += linesPast().filter((st) => inWin(st, win)).length;  // a window's line stubs are its lines (TD-3331)
+      moreLine();  // the window's own line stubs (TD-3331)
       const none = $(".qdnone", box); if (none) none.hidden = shown > 0;
       applyGroups();  // after the window hides its lines, so a find opens only a group it found something in
       // a window wider than the lines sent is read once, by the lists' read (TD-882); `base.html`'s head held
@@ -7782,6 +8152,11 @@
       }
       const ln = lineFor(lists, id);
       if (ln) { showLine(ln); return; }
+      // an entry a line stub names: the rest first, then the completed line's road (TD-3331)
+      if (stubbed() && lineStubNames(id)) {
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        return;
+      }
       findHash(id);
     }
     box.addEventListener("click", (e) => {
@@ -7799,8 +8174,9 @@
         }
         if (!at || at.closest(".qoff")) { e.preventDefault(); location.href = hl.dataset.repoHref; return; }
       }
-      // *+n more up next*: Up next's rest (TD-3246)
-      if (e.target.closest("#qmore")) { restFailed = false; readRest(); return; }
+      // *+n more up next*, *+n more waiting*: the page's rest, every group's (TD-3246, TD-3330)
+      // …and *+n more completed* (TD-3331)
+      if (e.target.closest("#qmore, #qwmore, #qdmore")) { restFailed = false; readRest(); return; }
       const f = e.target.closest("#qfilters a.qf[data-k]");
       if (f && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
         e.preventDefault();
@@ -7983,11 +8359,12 @@
       // a re-top's keys first, even on a held card: the card is the reading's from here on
       diff.retop.forEach(([from, to]) => {
         const el = $(`.qgroup .qcard[data-card="${CSS.escape(from)}"]`, lists);
-        // a drawn stub's id, open members and place in `data-upnext` are rewritten at once, its place kept (TD-3246)
+        // a drawn stub's id, open members and place in its group's order are rewritten at once, its place kept
+        // (TD-3246, TD-3330)
         const st = !el && past && past.find((x) => x.id === from), r = rm.cards.get(to);
         if (st && r) {
           st.id = to; st.ids = r.stub ? [...(r.stub.ids || [])] : [...r.ids];
-          const q = upq(); if (q) q.dataset.upnext = JSON.stringify(upOrder().map((x) => (x === from ? to : x)));
+          setOrder(st.group, AO.qOrderOf(lists, st.group).map((x) => (x === from ? to : x)));
           return;
         }
         if (!el || !byId.has(to)) return;
@@ -8031,6 +8408,7 @@
         if (head) AO.qHeadDone(head, heads.has(c.dataset.card));
       });
       patchLines();
+      patchPromote(diff, folded);
       qc.applyFolds();
       if (AO.qRecount) AO.qRecount();
       wire();
@@ -8052,6 +8430,27 @@
         if (n === el) return;
         n.hidden = hid; n.classList.toggle("qoff", off);
         if (open) openLine(n);
+      });
+    }
+    // the promote lines (TD-2406): values by key where quiet, *gone — refresh* where the reading dropped one — never
+    // one its own press took off, which stays drawn as pressed — and the arrivals and leavings counted in the bar; a
+    // press is kept only while the reading offers its commit (`AO.qPromoteSettle`), so a later green commit is patched
+    // in as the line's value, and a kept refusal is drawn again on the line put in
+    function patchPromote(diff, folded) {
+      const own = AO.qPromoteSettle(lists, reading);
+      const pd = AO.qPromoteDiff(lists, reading, folded.has("completed"), own);
+      diff.new += pd.new; diff.done += pd.done;
+      const got = new Map();
+      $$(".qpromote[data-qid]", reading).forEach((r) => { if (!got.has(r.dataset.qid)) got.set(r.dataset.qid, r); });
+      $$(".qpromote[data-qid]", lists).forEach((el) => {
+        const k = el.dataset.qid, r = got.get(k);
+        if (AO.qPromoted[k]) { AO.qPromoteDraw(el, AO.qPromoted[k]); return; }
+        if (!r && own(k)) return;  // its own leaving: the press's drawing stays until Refresh
+        AO.qPromoteGone(el, pd.gone.includes(k));
+        if (!r || !quiet(el) || el.matches(":hover")) return;  // held: its words and its commit wait
+        if (el.querySelector(".qppress")) applied.delete("promote:" + k);  // a press's drawing is never the reading's
+        const n = swapIn(el, r, "promote:" + k);
+        if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); }
       });
     }
     function drawBar(diff) {
@@ -8122,11 +8521,11 @@
       kept.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
         if (there) { there.replaceWith(k.node); return; }
-        // a kept card the reading holds only as a stub keeps its node at Up next's foot, its stub dropped, so it is
-        // counted once and the rest never draws it again (TD-3246)
-        const past = AO.qPast(lists);
-        if (past && past.some((x) => x.id === k.node.dataset.card) && upq()) {
-          upq().appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));
+        // a kept card the reading holds only as a stub keeps its node at its group's foot, its stub dropped, so it is
+        // counted once and the rest never draws it again (TD-3246, TD-3330)
+        const past = AO.qPast(lists), was = past && past.find((x) => x.id === k.node.dataset.card), into = was && boxIn(lists, was.group);
+        if (into) {
+          into.appendChild(k.node); setPast(past.filter((x) => x.id !== k.node.dataset.card));
           return;
         }
         const prev = k.prev && $(`.qgroup .qcard[data-card="${CSS.escape(k.prev)}"]`, lists);
@@ -8145,6 +8544,7 @@
       opened.forEach((k) => { const ln = k && $(`.qdline[data-key="${CSS.escape(k)}"]`, lists); if (ln) openLine(ln); });
       AO.reopenFolds(lists);  // a row's *details* the person opened, filled from what was kept (TD-891)
       AO.reopenMenus(lists, menus);
+      AO.qPromoteReapply(lists);  // the promote line's own press (TD-2406)
       apply();
       wire();
       if (!stubbed()) history.replaceState(restMark(history.state), "");
@@ -8224,7 +8624,7 @@
       // the lines of the window held, or of the picked one where it is wider (TD-882)
       const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();
       try {
-        const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", win);
+        const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1"); q.set("win", win);
         // a page that draws Up next whole, or has asked for its rest, reads it whole (TD-3246)
         if (askedRest || !stubbed()) q.set("open", "up_next");
         const res = await fetch(`/queue?${q}`);
@@ -8237,7 +8637,7 @@
         if (sent < lastMove) return;  // it left before the last rank move: a stale order never replaces the moved one
         // a reading's shape is its own (TD-3246): a stubbed one on a page drawing Up next whole is dropped, and a whole
         // one on a stubbed page is the rest
-        const shaped = AO.qPast(fresh) !== null;
+        const shaped = AO.qStubbed(fresh);
         if (shaped && !stubbed()) return;
         if (!shaped && stubbed()) { if (win !== loaded()) drawWindow(fresh); drawFindMiss(fresh); restIn(fresh, html); return; }
         reading = fresh; readingHtml = html; readAt = Date.now();
@@ -8299,7 +8699,7 @@
     // control; a pick judges it by its stub's repos and flags, and a find by its id alone
     function standIn(st) {
       const n = document.createElement("div");
-      n.className = "qcard qstand g-up_next";
+      n.className = "qcard qstand g-" + (st.group || "up_next");
       n.dataset.card = st.id; n.dataset.ids = (st.ids || []).join(" "); n.dataset.status = st.status || "";
       n.dataset.repos = (st.repos || []).join(" ");
       if (st.director) n.dataset.director = "";
@@ -8314,26 +8714,32 @@
     // waits is released
     function restIn(fresh, html) {
       reading = fresh; readingHtml = html; readAt = Date.now();
-      const q = upq(), stubs = pastOf();
-      if (q) {
-        offIn(reading);
-        const rm = AO.qModel(reading), m = AO.qMatch(AO.qModel(lists, stubOff), rm), nodes = new Map();
-        $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
-        const byStub = new Map(stubs.map((st) => [st.id, st])), order = upOrder(), drawn = new Map();
-        [...q.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
-        let prev = null;
-        order.forEach((id, i) => {
-          if (drawn.has(id)) { prev = drawn.get(id); return; }
-          const st = byStub.get(id); if (!st) return;
-          const rid = m.retop.get(id) || id, r = rm.cards.get(rid), src = r && r.group !== "completed" ? nodes.get(rid) : null;
-          if (src && rid !== id) order[i] = rid;  // under the reading's id, at its place
-          const n = src ? src.cloneNode(true) : standIn(st);
-          if (prev) prev.after(n); else q.prepend(n);
-          prev = n;
-        });
-        q.dataset.upnext = JSON.stringify(order);
-        delete q.dataset.past;
-      }
+      if (AO.qLinePast(lists) !== null) drawWindow(fresh);  // the window's lines whole, in place of the stubs (TD-3331)
+      const stubs = pastOf();
+      offIn(reading);
+      const rm = AO.qModel(reading), m = AO.qMatch(AO.qModel(lists, stubOff), rm), nodes = new Map();
+      $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
+      // each cut group's stubs at their places in its own order, Waiting's by `data-waiting` (TD-3330)
+      AO.Q_STUBS.forEach(([g, sel, attr]) => {
+        const sec = $(sel, lists), q = boxIn(lists, g);
+        if (q) {
+          const byStub = new Map(stubs.filter((st) => st.group === g).map((st) => [st.id, st]));
+          const order = AO.qOrderOf(lists, g), drawn = new Map();
+          [...q.children].forEach((c) => { if (c.dataset && c.dataset.card && !drawn.has(c.dataset.card)) drawn.set(c.dataset.card, c); });
+          let prev = null;
+          order.forEach((id, i) => {
+            if (drawn.has(id)) { prev = drawn.get(id); return; }
+            const st = byStub.get(id); if (!st) return;
+            const rid = m.retop.get(id) || id, r = rm.cards.get(rid), src = r && r.group !== "completed" ? nodes.get(rid) : null;
+            if (src && rid !== id) order[i] = rid;  // under the reading's id, at its place
+            const n = src ? src.cloneNode(true) : standIn(st);
+            if (prev) prev.after(n); else q.prepend(n);
+            prev = n;
+          });
+          setOrder(g, order);
+        }
+        if (sec) delete sec.dataset[attr];
+      });
       keepRest = false;
       history.replaceState(restMark(history.state), "");
       apply();
@@ -8354,7 +8760,7 @@
           const res = await fetch(`/queue?${q}`);
           const html = res.ok ? await res.text() : null;
           const fresh = html === null ? null : parse(html);
-          if (fresh && $("#qcounts", fresh) && AO.qPast(fresh) === null) { ok = true; restRead = null; if (stubbed()) restIn(fresh, html); }
+          if (fresh && $("#qcounts", fresh) && !AO.qStubbed(fresh)) { ok = true; restRead = null; if (stubbed()) restIn(fresh, html); }
         } catch (err) { ok = false; }
         restRead = null;
         restFailed = !ok && stubbed();
@@ -8365,21 +8771,25 @@
       moreLine();
       return restRead;
     }
-    // the message page's j / k walk this order: the drawn cards' items the picks pass, and on a stubbed Up next each
-    // stub's items the picks pass at its place in `data-upnext` (under a find, none)
+    // the message page's j / k walk this order: the drawn cards' items the picks pass, and on a stubbed page each
+    // stub's items the picks pass at its place in its group's order, `data-waiting` or `data-upnext` (under a find,
+    // none; TD-3246, TD-3330)
     AO.qEntryOrder = () => {
       const rows = (c) => $$(".mailrow[data-page]", c).filter((r) => !r.hidden).map((r) => r.dataset.msg);
-      const up = $("#qupnext", lists), out = [];
-      $$(".qgroup .qcard:not(.qoff)", lists).filter((c) => !(up && up.contains(c))).forEach((c) => out.push(...rows(c)));
-      if (!up) return out;
-      const nodes = new Map();
-      $$(".qcard[data-card]", up).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
-      const stubs = new Map(picks.find ? [] : pastOf().map((st) => [st.id, st])), seen = new Set();
-      upOrder().forEach((id) => {
-        const c = nodes.get(id), st = stubs.get(id);
-        if (c) { seen.add(id); if (!c.classList.contains("qoff")) out.push(...rows(c)); } else if (st && !stubOff(st)) out.push(...(st.msgs || []));
+      const secs = [["waiting", $("#qwaiting", lists)], ["up_next", $("#qupnext", lists)]].filter(([, sec]) => sec), out = [];
+      const stubs = new Map(picks.find ? [] : pastOf().map((st) => [st.id, st]));
+      const inSec = (c) => secs.some(([, sec]) => sec.contains(c));
+      $$(".qgroup .qcard:not(.qoff)", lists).filter((c) => !inSec(c)).forEach((c) => out.push(...rows(c)));
+      secs.forEach(([g, sec]) => {
+        const nodes = new Map(), seen = new Set();
+        $$(".qcard[data-card]", sec).forEach((c) => { if (!nodes.has(c.dataset.card)) nodes.set(c.dataset.card, c); });
+        AO.qOrderOf(lists, g).forEach((id) => {
+          const c = nodes.get(id), st = stubs.get(id);
+          if (c) { seen.add(id); if (!c.classList.contains("qoff")) out.push(...rows(c)); }
+          else if (st && st.group === g && !stubOff(st)) out.push(...(st.msgs || []));
+        });
+        nodes.forEach((c, id) => { if (!seen.has(id) && !c.classList.contains("qoff")) out.push(...rows(c)); });
       });
-      nodes.forEach((c, id) => { if (!seen.has(id) && !c.classList.contains("qoff")) out.push(...rows(c)); });
       return out;
     };
     const navType = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).type || "";
@@ -8423,7 +8833,7 @@
     apply();
     wire();
     showHash();
-    setInterval(reread, 30000);
+    setInterval(() => { if (!streamsUp) reread(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // an Inbox item drawn on a card opens its message page as the Inbox's does: Back returns here, and j / k
     // step through the items this page draws (§4.5 screen 6 *Where a row is drawn*)
     box.addEventListener("click", (e) => {
@@ -8444,7 +8854,7 @@
       if (ev.event !== "rows") return;
       if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
       rowsRev = ev.rev;
-    });
+    }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     // …and on the mail a card carries (§4.5 screen 12, TD-771): the Inbox's counts moved, so a question
     // was asked or answered — read again, as the Inbox does
     let rev = null;
@@ -8492,6 +8902,7 @@
     const opened = new Set();
     const sought = new Set();  // an anchor's id is asked for once: one in no list is not asked again
     let want = "", short = "", again = false;
+    let boardWant = "";  // a `#board:<key>` not sent, landed on once the panel's whole read answers (TD-3362)
     const loaded = () => ($("#completed", lists) || { dataset: {} }).dataset.loaded || "day";
     const wider = (a, b) => (AO.REPO_WINDOWS.indexOf(b) > AO.REPO_WINDOWS.indexOf(a) ? b : a);
     // the wider window picked, if any; one a read answered without (an older UI) is the poll's to ask again
@@ -8500,7 +8911,7 @@
     let inflight = "";
     async function reread() {
       const win = wider(loaded(), store.get("win", "day")), asked = want;
-      const q = new URLSearchParams({ part: "1", win });
+      const q = AO.withPress(new URLSearchParams({ part: "1", win }));
       const ask = [...opened, ...(asked ? [asked] : [])];
       if (ask.length) q.set("open", ask.join(","));
       // a read already out for the same rows answers this one too; one for other rows is read after it
@@ -8524,13 +8935,36 @@
           opened.forEach((k) => unfold(k, true));
           apply();
           if (asked && want === asked) { want = ""; showHash(); }  // the anchor's row, now sent
+          if (boardWant && ask.includes("waiting")) { boardWant = ""; showHash(); }  // the board line's, read whole
         }
       } catch (err) { /* the next poll tries again */ } finally {
         busy = false; inflight = "";
         if (!read) $$("[data-unsent][disabled]", lists).forEach((b) => (b.disabled = false));  // press again
+        // Waiting on you not yet read whole, after a failed read (§4.5a *Repo page, Waiting on you*, TD-3362): its
+        // line, and the *not shown* fold shut again with the same words on its summary, are pressed again to read it
+        if (!read && opened.has("waiting") && $("[data-waitmore], details.boardfold[data-unsent]", lists)) waitFailed();
         if (read && loaded() !== win) short = win;
         if (again) { again = false; setTimeout(reread, 0); }
       }
+    }
+    // Waiting on you whole (§4.5 screen 11 *Waiting on you*, TD-3362): its line's press, the *not shown* fold's
+    // opening and **show** read the panel — due, coming and the fold — by `open=waiting`, which every later re-read
+    // carries until the page is loaded again
+    function readWaiting() {
+      opened.add("waiting");
+      $$("[data-waitmore]", lists).forEach((b) => { b.disabled = true; b.textContent = "reading…"; });
+      reread();
+    }
+    function waitFailed() {
+      opened.delete("waiting");  // a press again reads it; the polls meanwhile read the panel as the load sent it
+      if (boardWant) { boardWant = ""; const w = $("#waiting", lists); if (w) w.scrollIntoView({ block: "start" }); }
+      $$("[data-waitmore]", lists).forEach((b) => { b.disabled = false; b.textContent = "could not read — press again"; });
+      $$("details.boardfold[data-unsent]", lists).forEach((d) => {
+        const sum = $("summary", d);
+        if (!sum) return;
+        if (d.open) sum.click();  // shut as the person's own press shuts it, so the polls keep it shut
+        if (!$("[data-waiterr]", sum)) sum.insertAdjacentHTML("beforeend", '<span class="st err" data-waiterr> · could not read — press again</span>');
+      });
     }
     function unfold(key, read) {
       opened.add(key);
@@ -8549,6 +8983,18 @@
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     function showHash() {
       const id = AO.hashId(location.hash), row = id && document.getElementById(id);
+      // a board line's row (`#board:<key>`, §4.5 screen 11 *Waiting on you*, TD-3362): one not sent reads the panel
+      // whole once, then lands on its row, the fold opened where it sits there; one drawn nowhere, on its work
+      // order's row in the board's column (`order-board:<key>`) where it is one, else on the heading
+      if (/^board:[0-9a-f]{8}$/.test(id)) {
+        if (!row && !sought.has(id)) { sought.add(id); boardWant = id; readWaiting(); return; }
+        const order = !row && document.getElementById("order-" + id);
+        const at = row && lists.contains(row) ? row : order && lists.contains(order) ? order : $("#waiting", lists);
+        const fold = at && at !== $("#waiting", lists) && at.closest("details.boardfold, details.bfold");
+        if (fold && !fold.open) $("summary", fold).click();  // the person's own opening: the re-reads keep it
+        if (at) at.scrollIntoView({ block: at.id === "waiting" ? "start" : "center" });
+        return;
+      }
       // a row past its list's fold was not sent: the lists' read fetches its list, then lands on it (TD-882)
       if (!row && AO.TD_ID.test(id) && $("#board", lists) && !sought.has(id)) {
         sought.add(id); want = id; return reread();
@@ -8578,12 +9024,18 @@
       if (chip) { store.set(whoKey, chip.dataset.who); if (!chip.dataset.who) store.set(teamKey, ""); return apply(); }
       const more = e.target.closest("[data-unfold]");
       if (more) return unfold(more.dataset.unfold);
+      if (e.target.closest("[data-waitmore]")) return readWaiting();
       // a board row's team badge: here it opens the Org filtered to that team (in the Inbox it picks the rail)
       const badge = e.target.closest(".mailrow .badge.team[data-team]");
       if (badge && badge.dataset.team) { location.href = "/?team=" + encodeURIComponent(badge.dataset.team); return; }
       const i = e.target.closest(".rsec .imark");
       if (i) { const panel = document.getElementById(i.getAttribute("aria-controls")); if (panel) { panel.hidden = !panel.hidden; i.setAttribute("aria-expanded", panel.hidden ? "false" : "true"); } }
     });
+    // the *not shown* fold sent closed with no rows: its opening (a press on it, or **show**) reads them (TD-3362)
+    box.addEventListener("toggle", (e) => {
+      const d = e.target;
+      if (d.matches && d.matches("details.boardfold[data-unsent]") && d.open && !opened.has("waiting")) readWaiting();
+    }, true);
     layout();  // the cards' order, the folds and the facets' faces, as the Org draws them
     apply(true);
     showHash();
@@ -8598,9 +9050,13 @@
     // page — the full stream carries every repo's — and a burst waits at most five seconds (`first`)
     let soon = null, first = 0;
     const root = box.dataset.root || "";
-    const mine = (ev) => (ev.event === "repos" ? String(ev.root || "") === root
-      : ev.event === "doing" || ev.event === "queue" ? true
-      : (ev.event === "session" || ev.event === "gone") && !!$(`#card-${CSS.escape(String(ev.id || ""))}`));
+    // the repo's reading and the Queue's are drawn from the UI's kept rows: read again on their `rows`, after the
+    // build, never on the `repos` or `queue` event before it (§4.4 *The rows a page draws*, TD-3217)
+    let rowsRev = null;
+    const mine = (ev) => {
+      if (ev.event === "rows") { const moved = rowsRev !== null && ev.rev !== rowsRev; rowsRev = ev.rev; return moved; }
+      return ev.event === "doing" || ((ev.event === "session" || ev.event === "gone") && !!$(`#card-${CSS.escape(String(ev.id || ""))}`));
+    };
     connectEvents((ev) => {
       const ours = mine(ev);  // before the delta: a card that leaves is still on the page
       groupsEvent(ev, repo);

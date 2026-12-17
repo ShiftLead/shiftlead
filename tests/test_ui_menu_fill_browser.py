@@ -146,18 +146,26 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: out["console"].append(str(e)))
     # the fake host agent's events stream fails, and a stream that comes back reloads the page: held open and silent
     pg.route_web_socket("**/events*", lambda ws: None)
-    pg.goto(url + "/card/" + "samscrape%23" + head, wait_until="load")
+    # the page's own first read answered before the return is pressed (TD-3319: on the condition, not a time)
+    with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=60000):
+        pg.goto(url + "/card/" + "samscrape%23" + head, wait_until="load")
     pg.wait_for_selector(".qhead details.qdots > summary[data-menu]")
-    pg.wait_for_timeout(1500)  # the page's own first read, so the return's is not dropped behind it
     out["card"] = pg.evaluate(LOADED)
     pg.focus(".qhead details.qdots > summary[data-menu]")
     pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowDown")
     before = pg.evaluate(OPEN, ".qhead details.qdots > summary[data-menu]")
     pg.evaluate("document.querySelector('#cardlists .qhead').__probe = 1")
-    pg.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
-    pg.wait_for_timeout(2500)
-    redrawn = "() => { const h = document.querySelector('#cardlists .qhead'); return !!h && !h.__probe; }"
-    out["redrawn"] = pg.evaluate(redrawn)
+    # the return, pressed again on each poll until the head is replaced: one pressed while a read is still under way
+    # is dropped by the page (its `busy`), and once the redraw lands the next poll sees it and presses no more
+    # (TD-3319: a fixed 2500 ms read the old head under the suite's load)
+    redrawn = '''() => { const h = document.querySelector('#cardlists .qhead');
+      if (h && !h.__probe) return true;
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); return false; }'''
+    try:
+        pg.wait_for_function(redrawn, polling=250, timeout=60000)
+        out["redrawn"] = True
+    except Exception:
+        out["redrawn"] = False
     out["reopen"] = {"before": before, "after": pg.evaluate(OPEN, ".qhead details.qdots > summary[data-menu]")}
     pg.evaluate(CLOSE)
 
@@ -238,7 +246,8 @@ def got(tmp_path, monkeypatch, browser_python):
 def test_a_closed_menu_is_sent_as_its_mark_alone_on_every_page(got):
     for page in ("queue", "card", "repo"):
         assert got[page]["tpl"] == 1 and got[page]["items"] == 0, (page, got[page])
-    assert got["queue"]["marks"] > 100 and got["card"]["marks"] >= 4
+    # every drawn card's: Up next's thirty and Waiting's ten (TD-3330), their headers and rows
+    assert got["queue"]["marks"] > 60 and got["card"]["marks"] >= 4
     # a ⋯ sent whole is an item's (or one holding Lift the hold or Go now): never a header's or a row's plain one
     assert set(got["queue"]["whole"]) <= {"item", "lift"}
     assert got["console"] == []

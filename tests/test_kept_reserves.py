@@ -181,16 +181,23 @@ def _on(logins_=(), nodes=(), unsaid=()) -> dict:
             "unsaid": list(unsaid)}  # fmt: skip
 
 
-def _page(monkeypatch, accounts: dict, nodes: dict, home_read=None, at_node: bool = False) -> str:
+def _page(monkeypatch, accounts: dict | None, nodes: dict, home_read=None, at_node: bool = False) -> str:
+    """The Tools page as drawn; `accounts` None is a `gate` call that fails."""
+    from fastapi import HTTPException
     from fastapi.testclient import TestClient
 
     from sessionorc import hosts
     from shiftlead.ui import app as app_mod
 
+    asked: list[str] = []
+
     async def call(method, **params):
         if method == "tools":
             return nodes[params["host"]] if params.get("host") else (home_read or tree_read())
         if method == "gate":
+            asked.append(method)
+            if accounts is None:
+                raise HTTPException(503, "the host agent is not answering")
             return {"accounts": accounts}
         return {}
 
@@ -200,6 +207,7 @@ def _page(monkeypatch, accounts: dict, nodes: dict, home_read=None, at_node: boo
     with TestClient(app_mod.create_app()) as c:
         r = c.get("/tools")
     assert r.status_code == 200
+    assert asked or accounts is not None  # a failing `gate` was asked, so the page drew past it
     return r.text
 
 
@@ -305,6 +313,24 @@ def test_a_node_not_switched_or_too_large_withholds_nothing_and_is_named(monkeyp
 
 
 @pytest.mark.unit
+def test_a_node_that_reported_cleanly_is_passed_over_for_the_one_whose_read_says_less(monkeypatch):
+    """The aside names the first node, by name, whose read is too large or not switched: one before it that reported
+    cleanly does not end the search, and where every node reported cleanly there is no aside."""
+    clean = {"alpha": _node("alpha")}
+    off = {"host": "off", "reported": False, "switched": False, "link": UP}
+    big = {"host": "big", "too_large": True, "link": UP}
+    accounts = {"claude-code:none": _acct(_on())}
+    off_said, big_said = "off is not switched, so its logins are not read here", "big&#39;s read is too large to report"
+    row = _row(_page(monkeypatch, accounts, {**clean, "off": off}), "claude-code:none")
+    assert off_said in row and ">Clear</button>" in row
+    row = _row(_page(monkeypatch, accounts, {**clean, "off": off, "big": big}), "claude-code:none")
+    assert big_said in row and off_said not in row
+    row = _row(_page(monkeypatch, accounts, clean), "claude-code:none")
+    assert "no login is on it" in row and ">Clear</button>" in row
+    assert off_said not in row and big_said not in row
+
+
+@pytest.mark.unit
 def test_a_host_not_switched_draws_no_kept_reserves(monkeypatch):
     unswitched = {**tree_read(), "switched": False}
     text = _page(monkeypatch, {"claude-code:none": _acct(None)}, {}, home_read=unswitched)
@@ -322,6 +348,50 @@ def test_a_nodes_own_page_draws_no_kept_reserves(monkeypatch):
     text = _page(monkeypatch, accounts, {}, at_node=True)
     assert 'id="toolskept"' not in text and "Kept reserves" not in text and "toolkeptclear" not in text
     assert 'id="toolskept"' in _page(monkeypatch, accounts, {})  # the same reply at the home: rows
+
+
+@pytest.mark.unit
+def test_a_gate_call_that_fails_leaves_the_page_drawn_without_kept_reserves(monkeypatch):
+    text = _page(monkeypatch, None, {"alpha": _node("alpha")})
+    assert 'id="toolskept"' not in text and "Kept reserves" not in text
+    assert 'data-adapter="claude-code"' in text and "alpha" in text  # the cards and the node's part are drawn
+
+
+@pytest.mark.unit
+def test_no_row_is_made_before_the_switch_whatever_the_reply_holds():
+    from shiftlead.ui import settings_page
+
+    accounts = {"claude-code:none": _acct(_on())}
+    on_home = {"switched": True, "tools": []}
+    assert [r["key"] for r in settings_page.kept_reserves(accounts, set(), on_home)] == ["claude-code:none"]
+    assert settings_page.kept_reserves(accounts, set(), {"switched": False, "tools": []}) == []
+    assert settings_page.kept_reserves(accounts, set(), None) == []  # no read served
+    assert settings_page.kept_reserves(accounts, None, on_home) == []  # no set of drawn accounts
+
+
+@pytest.mark.unit
+def test_a_host_agent_that_says_nothing_of_what_is_on_it_withholds_clear(monkeypatch):
+    row = _row(_page(monkeypatch, {"claude-code:none": _acct(None)}, {}), "claude-code:none")
+    assert "the host agent does not say which logins are on it" in row and "change it with ao gate" in row
+    assert "week 5%" in row and "Clear" not in row
+
+
+@pytest.mark.unit
+def test_a_reserve_used_on_a_node_names_the_node_and_why_its_read_says_no_more(monkeypatch):
+    """A node whose read is too large to report says so; one that reported and names no login on the key is *used on*
+    it and no more. Neither has **Clear**."""
+    nodes = {"alpha": _node("alpha"), "big": {"host": "big", "too_large": True, "link": UP}}
+    accounts = {
+        "claude-code:large": _acct(_on(nodes=[("big", [])])),
+        "claude-code:plain": _acct(_on(nodes=[("alpha", [])])),
+    }
+    text = _page(monkeypatch, accounts, nodes)
+    large = _row(text, "claude-code:large")
+    assert "used on big, whose read is too large to report" in large
+    plain = _row(text, "claude-code:plain")
+    assert "used on alpha" in plain and "used on alpha," not in plain
+    for row in (large, plain):
+        assert "change it with ao gate" in row and "Clear" not in row
 
 
 # -- Clear, as the page sends it -----------------------------------------------------------------------------------

@@ -56,8 +56,10 @@ from sessionorc import (
     naming,
     ownscope,
     paths,
+    readcount,
     reports,
     roomwait,
+    sessionbin,
     stall,
     start_hooks,
     witness,
@@ -696,6 +698,31 @@ class HostAgent(
     ForgetMixin,
     DirectorMixin,
 ):
+    # the repo readings by root (§4.4 *Repo facts*), each replacement counted (`readcount.Counted`, TD-3217):
+    # whatever is assigned is wrapped, so every writer moves the counts
+    @property
+    def _repos(self) -> readcount.Counted:
+        return self.__dict__["_repos_counted"]
+
+    @_repos.setter
+    def _repos(self, v: Any) -> None:
+        old = self.__dict__.get("_repos_counted")
+        got = v if isinstance(v, readcount.Counted) else readcount.Counted(v)
+        if isinstance(old, readcount.Counted) and got is not old:  # one serial for the process: counts only move on
+            got._serial = max(got._serial, old._serial)
+            for root in got:
+                got.bump(root)
+        self.__dict__["_repos_counted"] = got
+
+    def _counts(self) -> dict[str, Any]:
+        """The readings' counts now (§4.4 *It is never behind a press*, TD-3217): each repo reading's `n`, the
+        person inbox's `rev` and the rank's serial — what a call that writes answers with (`counts`)."""
+        return {
+            "n": dict(self._repos.n),
+            "rev": getattr(self.person_store, "rev", None),
+            "rank": self._rank_serial,
+        }
+
     def __init__(
         self,
         *,
@@ -1170,7 +1197,7 @@ class HostAgent(
         # The repo facts per registered checkout (design §4.4 *Repo facts*, TD-176), kept across a
         # restart in `repos.json`; the home's alone — a node reads none of this (§4.4a).
         self.repos_store = RepoStore()
-        self._repos: dict[str, dict[str, Any]] = self.repos_store.load()
+        self._repos = self.repos_store.load()  # counted (`readcount.Counted`, TD-3217)
         self._repos_read_at = float("-inf")  # monotonic: the first tick reads
         self._repos_fresh = False  # `pr_wait --fresh` asked for the next tick's PR pass (TD-940)
         self._boards_read_at = float("-inf")  # monotonic: the boards' own clock, `BOARD_EVERY`
@@ -1213,6 +1240,9 @@ class HostAgent(
         self._queue_from: dict[str, Any] = {}
         self._queue_rev: int | None = None
         self._queue_claims: frozenset[Any] = frozenset()
+        # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
+        # reading held back, which names none
+        self._queue_counts: dict[str, Any] | None = None
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
@@ -1273,6 +1303,10 @@ class HostAgent(
         # the `.part`, the name and the file's `total`. In memory: a restart drops it, and the hour's
         # sweep the `.part` it leaves.
         self._uploads: dict[str, dict[str, Any]] = {}
+        # the home's own install (§6 *The live copy is read as installed*, TD-3346): None where it is not read
+        self._install: dict[str, Any] | None = None
+        self._install_bad = ""  # the last read's failure, logged once
+        self._install_read_at = float("-inf")
         self._promote_read_at = float("-inf")  # monotonic: the first tick reads
         self._promote_watch_at = float("-inf")
         self._promote_bad: dict[str, str] = {}
@@ -1377,6 +1411,7 @@ class HostAgent(
         sock.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
             sock.unlink()
+        await asyncio.to_thread(self._write_session_bin)
         try:
             self._ensure_server()
         except ServerRefused as e:  # the agent serves all the same; each create is refused with the reason
@@ -1671,7 +1706,17 @@ class HostAgent(
             applied = {r: self._applied(r, v) for r, v in self._repos.items()}
             got = queue_mod.lay_held(got, applied)
         got = self._queue_ranked(got)
+        # what it was derived from, and the rank's serial its moves are applied at (§4.4 *It is never behind a
+        # press*, TD-3217); a reading held back names none
+        got = {**got, "counts": self._queue_said()}
         return reports.omitted(got, omit) if omit else got
+
+    def _queue_said(self) -> dict[str, Any] | None:
+        """The `queue` reading's counts, as its RPC and event say them (TD-3217): the `n` of each repo reading and
+        the inbox `rev` it was derived from, and the rank's serial now; None for a reading that names none."""
+        if self._queue_counts is None:
+            return None
+        return {**self._queue_counts, "rank": self._rank_serial}
 
     def _witness_begin(self) -> None:
         """At the home's start: where the witness log begins (`witnessed/start`, TD-1386), then its host file,
@@ -1808,7 +1853,8 @@ class HostAgent(
         whether the home can be reached — which a client on a node needs before it labels what it
         shows *offline*; which build it runs and since when (§4.4, TD-062); and, at the home, the
         promote's readings per repo (`promotes`, §6 *Promote*, with `promotes_read` false until its
-        first pass since start has read them), the pull's (`pulls`, §6 *Pull*) and
+        first pass since start has read them), its own install where it is read (`install`, §6 *The live copy is
+        read as installed*), the pull's (`pulls`, §6 *Pull*) and
         each wound-down team's `work_waiting` as the `host` record holds it (`work: {<team>: mark}`,
         §6 rule 8), which is what draws the Inbox's team start row and the card's note; each team's
         balance mark (`balance: {<team>: mark}`, §6 *Balance*), every one, a mark with no `repo` included,
@@ -1828,6 +1874,8 @@ class HostAgent(
             out["links"] = {h: dict(v) for h, v in sorted(self.links.items())}
             out["promotes"] = self._promotes_view()
             out["promotes_read"] = self._promotes_read  # False until the first pass reads the repos (TD-1032)
+            if self._install is not None:  # only where the install record names this agent (TD-3346)
+                out["install"] = dict(self._install)
             out["pulls"] = self._pulls_view()
             out["waiting"] = work.waiting_of(self.person_inbox)
             out["notify"] = self._notify_view()
@@ -3534,7 +3582,7 @@ class HostAgent(
             "source": "resume" if resumed else "startup",
         }
         try:
-            run_env = start_hooks.pane_env(self.tmux, os.environ, env)
+            run_env = sessionbin.pane_env(self.tmux, os.environ, env)
             return start_hooks.start_hooks(
                 payload,
                 project=directory,
@@ -3545,6 +3593,15 @@ class HostAgent(
         except Exception as e:  # noqa: BLE001 — the launch goes on whatever the run does
             log.warning("create %s: start hooks: %s", name, e)
             return ""
+
+    def _write_session_bin(self) -> None:
+        """`<home>/bin`, the links each pane finds `ao` by, where this agent is the one to write them (§4.1 *Who
+        writes it*, TD-3345). A write that fails stops nothing: the panes keep this interpreter's directory."""
+        try:
+            if sessionbin.agent_writes():
+                sessionbin.write()
+        except OSError as e:
+            log.warning("the sessions' bin %s could not be written: %s", sessionbin.bin_dir(), e)
 
     def _ensure_server(self) -> bool:
         """The tmux server a start runs in (design §4.1). Where the home's tmux unit is installed, the unit's alone:
@@ -3563,8 +3620,10 @@ class HostAgent(
     def _new_session(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], **kw: Any) -> None:
         """`_ensure_server`, then the session: where the unit is installed `new-session` runs under `tmux -N`, so a
         unit's server gone between the two makes no server outside it, and the start is refused in the refusal's
-        words (§4.1, TD-2514)."""
+        words (§4.1, TD-2514). The one road to a pane, so its `PATH` is set here, whatever the server's own says:
+        `<home>/bin` first and not this agent's interpreter's directory (§4.1 *The launch's `PATH`*, TD-3345)."""
         installed = self._ensure_server()
+        env = {**env, "PATH": sessionbin.pane_env(self.tmux, os.environ, env)["PATH"]}
         try:
             self.tmux.new_session(sid, cwd, argv, env, no_start=installed, **kw)
         except ServerRefused as e:

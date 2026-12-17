@@ -24,10 +24,23 @@ from typing import Any
 import yaml
 
 from sessionorc import agent_ids as ids_mod
+from sessionorc import (
+    balance,
+    hosts,
+    installread,
+    ledgerboard,
+    logins,
+    naming,
+    paths,
+    promote,
+    reports,
+    roomwait,
+    teamstore,
+    workorders,
+)
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
 from sessionorc import director_work as director_mod
-from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
@@ -788,7 +801,8 @@ def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> str:
                 print(f"under {held.get('name') or mid} · on call: whoever fills the seat may act on it")
     flowed, reader = teams.flow_review(org, team, cfg, role)
     if flowed:
-        # §4.9c items 2 and 3: under the team's flow its reader, whatever the role's own `review:`
+        # the first shape's items 2 and 3 (§4.9c *What this replaces*): under the team's flow its reader, whatever the
+        # role's own `review:`
         defaults["review"] = reader
         if reader is None:
             return f"no reader: team {name}'s flow {teams.current_flow(team)} holds nothing for this role"
@@ -2792,7 +2806,8 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
     9c1e0f2, 3 ahead · checks green · auto off*, under `auto` what the home will do (*auto on · settles
     in 6 min*, TD-581), then a run in flight — *checking `<sha7>` live* while its smoke runs (TD-811) —
     a failure and the commit it blocks (TD-1554), *installed by hand* for a copy at main's head no run
-    finished at, or the first precondition that stands."""
+    finished at, or the first precondition that stands. While the reading carries `green`, the checks part gains
+    *· passed precheck: `<sha7>` <age>, m behind main* (§6 *The newest green commit*, TD-2405)."""
     live = str(r.get("live") or "")[:7] or f"unknown ({r.get('live_why') or 'not read'})"
     main = str(r.get("main") or "")[:7] or f"unknown ({r.get('main_why') or 'not read'})"
     ahead = r.get("ahead")
@@ -2800,6 +2815,10 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
         f", {ahead} ahead" if isinstance(ahead, int) and ahead else (", live" if r.get("live") == r.get("main") else "")
     )
     checks = str(r.get("checks") or "unknown") + (f" ({r['checks_why']})" if r.get("checks_why") else "")
+    if (g := r.get("green")) and isinstance(g, dict):  # §6 *The newest green commit* (TD-2405): never under a hold
+        age = promote._age(g.get("at"), datetime.now(UTC))
+        when = f" {balance.duration(age)}" if age is not None else ""
+        checks += f" · passed precheck: {str(g.get('sha') or '')[:7]}{when}, {g.get('behind')} behind main"
     if h := r.get("held"):  # §6 *The hold*: live is older than main because a person (or a failed smoke) put it there
         by = " by the smoke" if h.get("by") == "smoke" else ""
         live += f", rolled back{by} from {str(h.get('from') or '')[:7] or 'unknown'}"
@@ -2836,15 +2855,18 @@ def cmd_promote(args: argparse.Namespace) -> int:
     press from a terminal, through the home's `promote` RPC — a person's own, refused to a session —
     or the readings it keeps (`promotes` on `host`). The press returns once the run is started: the
     outcome is `check`'s on a later tick, and for this repo the host agent goes away under it.
-    `--sha <commit>` and `--back` are the rollback (§6 *A rollback*, TD-226). There is no `ao promote
+    `--sha <commit>` and `--back` are the rollback (§6 *A rollback*, TD-226); `--green` the newest commit of main
+    the home's precheck passed, a forward promote (§6 *The newest green commit*, TD-2405). There is no `ao promote
     clear` (TD-1554): a press clears a failure as it starts, and one that concludes ends a hold."""
     if args.repo == "status":
         got = call_sync("host")
         if "promotes" not in got:
             raise AgentError(f"the promote runs at the home ({got.get('home')}): run ao promote status there")
-        promotes = got["promotes"]
+        promotes, install = got["promotes"], got.get("install")
 
         def status() -> None:
+            if installread.broken(install):  # the home's own install, above the repos' (§4.7, TD-3346)
+                print(installread.line(install))
             for name, r in promotes.items():
                 print(_promote_line(name, r))
             if not promotes and got.get("promotes_read") is False:  # an older agent sends no field
@@ -2852,17 +2874,21 @@ def cmd_promote(args: argparse.Namespace) -> int:
             elif not promotes:
                 print("no registered repo carries a promote: block (design §5) — nothing promotes")
 
-        return emit(args, promotes, status)
+        return emit(args, promotes if install is None else {"host.install": install, **promotes}, status)
     repo = args.repo or _main_checkout(os.getcwd())
     if not repo:
         raise AgentError("this directory is not in a git checkout; name the repo: ao promote <repo>")
-    if args.sha and args.back:
-        raise AgentError("ao promote takes --sha or --back, not both")
+    if sum(map(bool, (args.sha, args.back, args.green))) > 1:
+        raise AgentError("ao promote takes one of --sha, --back and --green")
     extra: dict[str, Any] = {"sha": args.sha} if args.sha else ({"back": True} if args.back else {})
+    if args.green:
+        extra = {"green": True}
     got = call_sync("promote", repo=repo, **extra)
 
     def prose() -> None:
-        if got.get("kind") == "rollback":
+        if got.get("green"):
+            print(f"promoting {got['repo']} {got['sha'][:7]}, {got.get('behind')} behind main — log: {got['log']}")
+        elif got.get("kind") == "rollback":
             frm = str(got.get("from") or "")[:7] or "an unread live"
             print(f"rolling back {got['repo']} to {got['sha'][:7]} from {frm} — log: {got['log']}")
         else:
@@ -4420,7 +4446,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     for check in [c for c in doctor.CHECKS if c in wanted]:
         if check == "agent":
             watch = None if node else service.watch_reading()  # the watch stands (§4.10, TD-497)
-            rows += doctor.agent(_version(), _this_promote(host), _build_ahead(host), node, watch)
+            rows += doctor.agent(_version(), _this_promote(host), _build_ahead(host), node, watch, host.get("install"))
         elif check == "tmux":
             rows += doctor.tmux(reading["tmux"])
         elif check == "hooks":
@@ -5050,10 +5076,11 @@ def cmd_td_next(args: argparse.Namespace) -> int:
     registered name, or by its origin's `owner/repo` when checkouts of different origins share that name; an open PR
     the home could not read is said on standard error, and so are an id not reserved on origin's counter and each of
     the script's warnings (TD-970), the exit still 0. The branch of the directory it runs in goes with the call when
-    that directory is a checkout of the repo named (§4.4 *The branch*, TD-1089), and the take's `**Id take:**` line,
-    where the home gives one, is said on standard error, and so, last, is the script's filing question where the repo
-    sets `review-outcomes` on (TD-1282). `--out <file>` writes the `--json` reply whole to the file before anything is
-    printed, and `--show <take|last>` reads again the ids one call already gave, spending nothing (TD-1484)."""
+    that directory is a checkout of the repo named (§4.4 *The branch*, TD-1089), and the command that files an
+    entry (`FILE_NEXT`) is said on standard error where the home gives the take's `id_take_line`, and so, last, is the
+    script's filing question where the repo sets `review-outcomes` on (TD-1282). `--out <file>` writes the `--json`
+    reply whole to the file before anything is printed, and `--show <take|last>` reads again the ids one call already
+    gave, spending nothing (TD-1484)."""
     if args.show and args.count is not None:
         raise SystemExit("ao td reserve: --show reads a take again and spends nothing, so it takes no --count")
     if args.repo and re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo) and not pathlib.Path(args.repo).expanduser().exists():
@@ -5108,6 +5135,14 @@ def _td_out_kept(args: argparse.Namespace) -> None:
         print(f"--out {args.out} not written: the call was refused; any file there is not its reply", file=sys.stderr)
 
 
+# The next step after a take, said on standard error (§4.7 *Entries*, TD-3381): `new` writes the `Id take` line itself
+# and refuses one given again, so the line is never asked for; `--json` still carries it.
+FILE_NEXT = (
+    "file each id with `agent-cadence run ledger.py new --id TD-n` (`scripts/ledger.py` in a repo that pins no "
+    "agent-cadence); it writes the entry's `Id take` line itself"
+)
+
+
 def _td_show(args: argparse.Namespace, name: str) -> int:
     """`ao td reserve --show <take|last>`: the home's `td_take`, its ids one a line, and on standard error when and
     to whom they were given, and that nothing new was spent."""
@@ -5117,7 +5152,7 @@ def _td_show(args: argparse.Namespace, name: str) -> int:
     _td_out(args, out)
     print(f"given to {out['by']} at {out['at']}; read again, nothing new spent", file=sys.stderr)
     if out["id_take_line"]:
-        print(f"write `{out['id_take_line']}` in each entry's header", file=sys.stderr)
+        print(FILE_NEXT, file=sys.stderr)
     return emit(args, out, lambda: print("\n".join(out["ids"])))
 
 
@@ -5159,7 +5194,7 @@ def _td_next_send(args: argparse.Namespace, name: str, branch: str = "") -> int:
     for line in out["warnings"]:
         print(line, file=sys.stderr)
     if take_line:
-        print(f"write `{take_line}` in each entry's header", file=sys.stderr)
+        print(FILE_NEXT, file=sys.stderr)
     if getattr(args, "td_alias", False):  # the old name (TD-1200): its bare ids, and its new name said once
         code = emit(args, out, lambda: print("\n".join(out["ids"])))
         if out["ids"]:
@@ -7751,6 +7786,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--sha", help="roll back to this commit of main: its hex, seven or more (design §6 A rollback)")
     p.add_argument("--back", action="store_true", help="roll back to what was live before the last promote")
+    p.add_argument(
+        "--green",
+        action="store_true",
+        help="promote the newest commit of main the home's precheck passed, while main's head is still checked",
+    )
     p.set_defaults(fn=cmd_promote)
 
     p = add("director", help="the director's verbs for the person: brief (§4.9b Brief me)")

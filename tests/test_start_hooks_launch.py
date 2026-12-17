@@ -12,7 +12,7 @@ import pytest
 from _stubs import ComposerStub
 from conftest import wait_for
 
-from sessionorc import adapters, mail, start_hooks
+from sessionorc import adapters, mail, paths, start_hooks
 from sessionorc.adapters import LaunchSpec
 from sessionorc.client import LocalClient
 
@@ -66,6 +66,11 @@ def _launcher(tmp_path):
     return bin_
 
 
+def _no_link() -> None:
+    """No `agent-cadence` in the home's own bin, which is first on every pane's PATH (design §4.1, TD-3345)."""
+    (paths.home() / "bin" / "agent-cadence").unlink()
+
+
 async def _create(agent, c, repo, **kw) -> str:
     sid = (await c.call("create", name="w", dir=str(repo), adapter="nocontext0", unattended=True, **kw))["id"]
 
@@ -79,7 +84,7 @@ async def _create(agent, c, repo, **kw) -> str:
 async def test_the_hooks_output_follows_the_brief_in_the_pane_s_environment(agent, nocontext, tmp_path, monkeypatch):
     repo = _repo(tmp_path)
     bin_ = _launcher(tmp_path)
-    # the launcher is on the tmux server's PATH alone, as on a machine whose host agent runs under systemd
+    _no_link()  # the launcher is on the tmux server's PATH alone
     agent.tmux.run("set-environment", "-g", "PATH", f"{bin_}:/usr/bin:/bin")
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/nowhere")  # the host agent's own: never handed on
     async with LocalClient() as c:
@@ -97,6 +102,20 @@ async def test_the_hooks_output_follows_the_brief_in_the_pane_s_environment(agen
     }
 
 
+async def test_the_hooks_run_with_the_launch_s_path(agent, nocontext, tmp_path):
+    """The run takes the pane's environment: `<home>/bin` first, so its launcher answers (§4.1, TD-3345)."""
+    repo = _repo(tmp_path)
+    stub = _launcher(tmp_path) / "agent-cadence"
+    _no_link()
+    (paths.home() / "bin" / "agent-cadence").symlink_to(stub)
+    agent.tmux.run("set-environment", "-g", "PATH", "/usr/bin:/bin")
+    async with LocalClient() as c:
+        sid = await _create(agent, c, repo, prompt=BRIEF)
+    assert agent.sessions[sid].first_prompt.endswith("\nhooked")
+    env = (paths.home() / "bin" / "env").read_text()  # the stub writes beside the name it was run by
+    assert f"PATH={paths.home() / 'bin'}:/usr/bin:/bin" in env.splitlines()
+
+
 async def test_a_launch_with_no_first_prompt_runs_no_hooks(agent, nocontext, tmp_path):
     repo = _repo(tmp_path)
     bin_ = _launcher(tmp_path)
@@ -108,7 +127,8 @@ async def test_a_launch_with_no_first_prompt_runs_no_hooks(agent, nocontext, tmp
 
 
 async def test_a_pinned_repo_with_no_launcher_says_so_and_an_unhooked_one_adds_nothing(agent, nocontext, tmp_path):
-    repo = _repo(tmp_path)  # pinned, no launcher on the server's PATH: the install notice is the text
+    repo = _repo(tmp_path)  # pinned, no launcher on the pane's PATH: the install notice is the text
+    _no_link()
     agent.tmux.run("set-environment", "-g", "PATH", "/usr/bin:/bin")
     async with LocalClient() as c:
         sid = await _create(agent, c, repo, prompt=BRIEF)
