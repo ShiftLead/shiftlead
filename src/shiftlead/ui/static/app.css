@@ -1681,6 +1681,12 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .qfind input { font: inherit; font-size: var(--t-small); padding: 4px 9px; width: 18em; }
 .qfindmiss { padding-left: 0; margin-top: 6px; }
 .qring { outline: 2px solid var(--needs-fg); outline-offset: 2px; border-radius: 4px; }
+/* the promote line (§4.5a *promote line*, TD-2406): at Recently completed's head, a keyed line, no card */
+.qpromotes { margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.qpromote { padding: 8px 14px; font-size: var(--t-small); align-items: baseline; }
+.qpromote + .qpromote { border-top: 1px solid var(--line); }
+.qpromote .qptext { min-width: 0; overflow-wrap: anywhere; }
+.qpromote .qpact[hidden] { display: none; }
 .qother { display: flex; gap: 10px; align-items: baseline; padding: 8px 14px 8px 17px; border-top: 1px solid var(--line); font-size: var(--t-small); }
 @media (max-width: 720px) {
   /* a card's head is one wrapping row at the card's padding: the grip, the place, the moves, the id and the priority;

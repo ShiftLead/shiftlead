@@ -1828,6 +1828,57 @@ def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any
     return out
 
 
+def green_words(g: Mapping[str, Any], subject: bool = False) -> str:
+    """The newest green commit's words (§4.5a *Inbox row: promote*, *promote line*; TD-2406): *passed precheck:
+    `<sha7>` <age>, n behind main* on the Inbox row, and with `subject` the Queue line's *passed precheck: `<sha7>`
+    <subject> · <age>, m behind main*. `behind` is the reading's place of the commit in `pending`, from 0."""
+    head = f"passed precheck: {g.get('sha7') or str(g.get('sha') or '')[:7]}"
+    if subject and g.get("subject"):
+        head += f" {g['subject']}"
+    age, n = str(g.get("age") or ""), g.get("behind")
+    tail = f"{n} behind main" if isinstance(n, int) else "behind main"
+    if subject:
+        return f"{head} · {age + ', ' if age else ''}{tail}"
+    return f"{head}{' ' + age if age else ''}, {tail}"
+
+
+def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
+    """Recently completed's promote lines (§4.5a *Queue page, Recently completed: promote line*, §6 *The newest
+    green commit*; TD-2406): one per repo whose promote reading carries `green`, in repo-name order — *`<repo>` · live
+    `<sha7>` · main `<sha7>`, n ahead · <main's checks part> · passed precheck: `<sha7>` <subject> · <age>, m behind
+    main* — the checks part the reading's `checks` alone in the Inbox row's words, never a failure's, a standing wait's
+    or `auto`'s clause. In no count; keyed `promote-<repo>` (`qid`); its press is the Inbox row's
+    **Promote `<sha7>`**."""
+    out: list[dict[str, Any]] = []
+    for repo, r in sorted((promotes or {}).items()) if isinstance(promotes, Mapping) else ():
+        if not isinstance(r, Mapping) or not isinstance(r.get("green"), Mapping) or not r["green"].get("sha"):
+            continue
+        g = r["green"]
+        main7 = str(r.get("main") or "")[:7]
+        green = {
+            "sha": str(g["sha"]),
+            "sha7": str(g["sha"])[:7],
+            "age": _age(g.get("at"), now),
+            "behind": g.get("behind"),
+            "subject": str(g.get("subject") or ""),
+        }
+        checks = str(r.get("checks") or "unknown")
+        if r.get("prechecking") and r.get("prechecking") == r.get("main"):
+            part = f"prechecking {main7}"
+        elif checks == "failed":
+            part = f"checks failed on {main7}"
+        elif checks == "unknown" and r.get("checks_why"):
+            part = f"checks unknown — {r['checks_why']}"
+        else:
+            part = f"checks {checks}"
+        ahead = r.get("ahead")
+        main = f"main {main7 or 'unknown'}" + (f", {ahead} ahead" if isinstance(ahead, int) and ahead else "")
+        live = str(r.get("live") or "")[:7] or "unknown"
+        text = " · ".join((str(repo), f"live {live}", main, part, green_words(green, subject=True)))
+        out.append({"repo": str(repo), "qid": f"promote-{repo}", "text": text, "green": green})
+    return out
+
+
 def queue_view(
     queue: Mapping[str, Any] | None,
     now: datetime,
@@ -1845,6 +1896,7 @@ def queue_view(
       partials, and `chips` on each where the home reads more than one repo: its `places` (a Waiting card's
       `would_be`, TD-918) are drawn each with its repo;
     - `other`: the *other work* lines, each hold that names no open entry, with its holder;
+    - `promote`: Recently completed's promote lines (`promote_lines`, TD-2406), in no count;
     - `upnext`: the whole Up next order, each card's id (a move's neighbours, §4.4 *A move lands*);
     - `waits`: the whole Waiting order, each card's id (`#qwaiting`'s `data-waiting`, where a stub is placed);
     - `n`: the counts — cards (the whole Queue, the summary's *of m*), in progress, waiting and up next (the
@@ -2013,6 +2065,8 @@ def queue_view(
     }
     return {
         "completed": {"lines": lines, "counts": counts},
+        # the promote lines (TD-2406): at the group's head, above any kept card, in no count
+        "promote": promote_lines(promotes, now),
         "kept": kept,
         "loose": loose,
         "in_progress": in_progress,

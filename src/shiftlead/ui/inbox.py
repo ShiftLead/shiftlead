@@ -75,6 +75,7 @@ from .queue import (
     director_joins,
     director_needs,
     director_senders,
+    green_words,
     item_home,
     mark_director,
     same_td,
@@ -792,7 +793,12 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
     **A wait that stands** (§6 *A wait that stands is told*, TD-2314): under `auto`, a reading carrying
     `stale` moves the row under *Needs you*, counted (`stale` on the row, `fyi` off), reading *· auto has
     not promoted for <age> — <why>*, with **Promote now**; it wins over the FYI retry row of a failure at
-    an older commit, and a counted row's Snooze is the generic one."""
+    an older commit, and a counted row's Snooze is the generic one.
+
+    **The newest green commit** (§6, TD-2406): where the reading carries `green`, on every form that draws Promote
+    or Promote now — none in flight, held or installed by hand — the row's `green` (`sha`, `sha7`, `age`, `behind`,
+    `subject`) and *· passed precheck: `<sha7>` <age>, n behind main* after its checks part (`green_words`), for its
+    **Promote `<sha7>`**; it moves the row to no other heading."""
     at = now or datetime.now(UTC)
     out: list[dict[str, Any]] = []
     for repo, r in sorted((promotes or {}).items()):
@@ -817,6 +823,20 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
         # a precheck failed on main's head stays under *Needs you* whatever else stands (§4.5a)
         retry = bool(failed) and bool(r.get("auto")) and not held and not pre and blocks != r.get("main")
         retry = retry and not stale
+        # the newest commit the home's precheck passed (§6 *The newest green commit*, TD-2406): on every form of the
+        # row that draws Promote or Promote now, none that `green` cannot be read beside (in flight, held, by hand)
+        g = r.get("green") if isinstance(r.get("green"), dict) else None
+        green = (
+            {
+                "sha": str(g["sha"]),
+                "sha7": str(g["sha"])[:7],
+                "age": _age(g.get("at"), at),
+                "behind": g.get("behind"),
+                "subject": str(g.get("subject") or ""),
+            }
+            if g and g.get("sha") and not (flight or held or by_hand)
+            else None
+        )
         if (
             not failed
             and not held
@@ -844,6 +864,8 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
             if isinstance(ahead, int) and ahead:
                 text += f", {ahead} commit{'' if ahead == 1 else 's'} ahead"
             text += f" · checks failed on {str(pre['sha'])[:7]}" if pre else f" · checks {checks}"
+            if green:
+                text += " · " + green_words(green)
         if held:
             text += f" · auto {'on' if r.get('auto') else 'off'} · held"
         elif stale:
@@ -886,6 +908,7 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 "held": held,
                 "precheck_failed": pre,
                 "inflight": flight,
+                "green": green,
                 "fyi": not stale and ((bool(flight) and not failed and not pre) or auto_row or by_hand or retry),
                 "find": " ".join(x for x in (repo, "promote", text, (failed or {}).get("why") or "") if x),
             }

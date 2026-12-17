@@ -2473,8 +2473,8 @@ is agent code and needs no grant; a session doing the same work does.
   snoozable through the row's own Snooze ▾, as any counted row is. The note is sent whatever the
   snooze, since it is the one word that outlives the row. With `auto: false` the row
   is under *Needs you* already, and nothing is added.
-  **The newest green commit** (TD-2400; Paul, 2026-11-28; the home's side and `ao promote --green` built by TD-2405;
-  *designed, not built*: the page side, TD-2406 — today no page draws the reading's `green` or presses it). Where the repo sets `precheck`, `auto` promotes
+  **The newest green commit** (TD-2400; Paul, 2026-11-28; the home's side and `ao promote --green` built by TD-2405,
+  the page side, the Inbox promote row's and the Queue's promote line's **Promote `<sha7>`**, by TD-2406). Where the repo sets `precheck`, `auto` promotes
   main's head only once the home's own precheck on that head is green, and a run takes minutes: while merges
   land faster than that, each green verdict lands on a commit main has already moved past (on 2026-11-28 the
   precheck on main took 335–423 s a commit, the team merged every one to ten minutes, and `auto` did not

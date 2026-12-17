@@ -1,5 +1,6 @@
 {% import "queue_card.html" as qc %}
 {% from "queue_row.html" import pbadge, holder %}
+{% from "promote_green.html" import promote_green %}
 {# The Queue page's lists (design §4.5 screen 12; TD-771), re-read whole with `?part=1` #}
 {% if agent_down %}<div class="warn">the host agent is not answering — nothing to draw</div>
 {% elif rows_loading %}<div class="note" data-rows-loading>{{ rows_loading_note }}</div>
@@ -24,6 +25,9 @@
     <span class="grow"></span>
     <span class="qwins" role="group" aria-label="the window">{% for w, label in labels.items() %}<button type="button" class="qwin" data-win="{{ w }}" aria-pressed="{{ 'true' if w == 'day' else 'false' }}">{{ label }} ({{ q.completed.counts[w] }})</button>{% endfor %}</span>
   </div>
+  {#- the promote lines (§4.5a *promote line*, TD-2406): one per repo whose promote reading carries `green`, at the
+      head of the panel above any kept card, whatever the picks and the find, in no count; keyed `promote-<repo>` #}
+  {% if q.promote %}<div class="qpromotes">{% for p in q.promote %}<div class="qpromote row gap wrap" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-sha="{{ p.green.sha }}"><span class="qptext">{{ p.text }}</span><span class="grow"></span><span class="qpact">{{ promote_green(p.repo, p.green) }}</span></div>{% endfor %}</div>{% endif %}
   {#- a kept card (TD-1468): a completed card an open item that needs the person is attached to, drawn as a card at
       the head of the group whatever the window, outside its count, until the item closes #}
   {% if q.kept %}<div class="qcards qkepts">{% for c in q.kept %}{{ qc.card(c) }}{% endfor %}</div>{% endif %}

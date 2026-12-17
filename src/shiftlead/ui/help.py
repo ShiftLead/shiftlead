@@ -502,6 +502,17 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "promote-green",
+        "Promote `<sha7>`",
+        "Inbox row: promote, the Queue's promote line",
+        (
+            "Makes live the newest commit of main whose precheck passed, while main's newest commit is still "
+            "being checked. Use it when merges land faster than a precheck runs and the live copy falls hours "
+            "behind. It is not a rollback and never stops auto, which still promotes main's newest commit once "
+            "it passes."
+        ),
+    ),
+    Help(
         "promote-snooze",
         "Snooze ▾",
         "Inbox row: promote",
@@ -1250,6 +1261,7 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         (
             "promote",
             "promote-now",
+            "promote-green",
             "promote-snooze",
             "work-start",
             "work-snooze",

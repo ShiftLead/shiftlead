@@ -10,6 +10,7 @@
    ring, and `tabindex="0"` so the row itself is a tab stop and its controls follow it in tab order
    — where one thing ends and the next begins is never in doubt. #}
 {% import "queue_row.html" as qrow %}
+{% from "promote_green.html" import promote_green %}
 
 {#- §4.5 screen 12 *The Queue's words* (TD-1801, built by TD-1809): in `card` mode alone a kind mark and a button's
     label start with a capital, the rest as written; a ledger item's kind line says where it comes from, *Decide ·
@@ -1470,6 +1471,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <button class="btn sm primary" data-act="promote" data-id="person" data-repo="{{ e.repo }}"{% if e.inflight %} disabled title="a promote is in flight"{% else %}{{ help_attr('promote') }}{% endif %}>Promote</button>
   {%- if e.inflight %}<span class="offwhy">a promote is in flight</span>{% endif %}
   {%- endif %}
+  {#- **Promote `<sha7>`** (§6 *The newest green commit*, TD-2406): the newest commit the home's precheck passed,
+      after Promote or Promote now; `promote` with `green` and the commit drawn, never main's head #}
+  {%- if e.green %}{{ promote_green(e.repo, e.green) }}{% endif %}
   {%- if not e.inflight %}
   {%- if not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('promote-snooze') }}>Snooze ▾</summary>

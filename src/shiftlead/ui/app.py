@@ -8528,10 +8528,18 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # the `promote` RPC with main's head, the person's own, which the agent refuses to a session;
             # a refusal — the tree, a run in flight — comes back in its words and is drawn in place. There
             # is no Dismiss (TD-1554): a failure never refuses the press, which clears it as it starts.
+            # **Promote `<sha7>`** (§6 *The newest green commit*, TD-2406) sends `green` and the commit it showed: a
+            # forward promote of that commit, refused in §6's words where it is no longer the one to make live
             repo = str(body.get("repo") or "").strip()
             if not repo:
                 raise HTTPException(400, f"{action} names the repo")
-            got = await call(action, repo=repo)
+            if body.get("green"):
+                sha = str(body.get("sha") or "").strip().lower()
+                if not sha:
+                    raise HTTPException(400, "Promote <sha7> names the commit it shows")
+                got = await call(action, repo=repo, green=True, sha=sha)
+            else:
+                got = await call(action, repo=repo)
             return JSONResponse({"ok": True, **got})
         if action == "ci_rerun":
             # design §4.5a **Inbox row: CI not starting** (TD-687): **Re-run** is the person's own, served
