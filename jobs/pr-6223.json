@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6223",
+ "holder": null,
  "branch": "td3338-tests-audit-merge-records",
  "pr": 6223,
- "entered_at": "2026-12-17T17:33:41Z",
+ "entered_at": "2026-12-17T17:36:29Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "9d443aa2808fbee9440083ef9938f52439f343e2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9d443aa2808fbee9440083ef9938f52439f343e2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "9d443aa2808fbee9440083ef9938f52439f343e2",
    "at": "2026-12-17T17:33:41Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9d443aa28: three new ledger files, nothing else. Line numbers match bc787036. Each non-except finding re-broken alone on current main still passes its test file (30/30, 10/10); neither except branch runs. TD-3339's Fix scenarios (a) and (b) each tell the broken line from the right one.",
+   "by": "ao-shiftlead-protected-read-job-pr-6223",
+   "to": "merge",
+   "head": "9d443aa2808fbee9440083ef9938f52439f343e2",
+   "at": "2026-12-17T17:36:29Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "9d443aa2808fbee9440083ef9938f52439f343e2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
