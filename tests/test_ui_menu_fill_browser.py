@@ -1,7 +1,8 @@
 """TD-3299, design §4.5 *Page loads*: *Each fixed text once a page* (TD-3294), §4.5a *Queue card: ⋯*: a header's or a
 row's ⋯ is sent as its mark alone (`data-menu`, `data-repo`, `data-ref`, `data-quote`) unless it holds **Lift the
 hold** or **Go now**, and the page fills it from its one `<template>` on every road to an open menu — a press,
-`Enter`, the arrows, a reopen after a whole redraw — placed at its filled size; a filled menu acts on what its mark
+`Enter`, the arrows, a reopen after a whole redraw — placed at its filled size, each listener alone filling an
+unfilled mark and a mark turned off filling its items turned off (TD-3322); a filled menu acts on what its mark
 says now, and a card's page reads a menu opened and closed as no change. Run in a browser on the seeded home of
 `test_ui_page_bytes`, served on a port of its own."""
 
@@ -48,6 +49,32 @@ OPEN = '''(sel) => {
 }'''
 RESET = '''(sel) => { const s = document.querySelector(sel), m = s.parentElement.querySelector(".menu");
   s.removeAttribute("data-filled"); m.replaceChildren(); m.removeAttribute("style"); }'''
+# each road alone on an unfilled mark: focus elsewhere and the menu closed, then one listener's own event and no other
+# (TD-3322: a click fires several at once, so any one of them could go and the menu still fill)
+ALONE = '''async ([sel, road]) => {
+  const s = document.querySelector(sel), d = s.parentElement, m = d.querySelector(".menu");
+  if (document.activeElement) document.activeElement.blur();
+  d.open = false;
+  await new Promise((r) => setTimeout(r, 50));  // the close's own `toggle` is past
+  s.removeAttribute("data-filled"); m.replaceChildren(); m.removeAttribute("style");
+  if (road === "off") s.setAttribute("aria-disabled", "true");
+  const seen = [], note = (e) => seen.push(e.type), kinds = ["pointerdown", "focusin", "keydown", "toggle"];
+  kinds.forEach((k) => document.addEventListener(k, note, true));
+  if (road === "script") {
+    const toggled = new Promise((r) => d.addEventListener("toggle", r, { once: true }));
+    d.open = true;
+    await toggled;
+  } else if (road === "pointerdown") {
+    s.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  } else s.focus();
+  kinds.forEach((k) => document.removeEventListener(k, note, true));
+  const items = [...m.querySelectorAll('[role="menuitem"]')];
+  const got = { seen, open: d.open, words: items.map((x) => x.textContent), fitted: m.style.top !== "",
+    h: Math.round(m.getBoundingClientRect().height), aria: items.map((x) => x.getAttribute("aria-disabled")),
+    disabled: items.map((x) => x.tagName === "BUTTON" ? x.disabled : null) };
+  s.removeAttribute("aria-disabled"); s.removeAttribute("data-filled"); m.replaceChildren(); s.blur(); d.open = false;
+  return got;
+}'''
 CLOSE = "() => document.querySelectorAll('details.more[open]').forEach((d) => { d.open = false; })"
 
 
@@ -98,6 +125,8 @@ with sync_playwright() as p:
         out[name] = {}
         pg.evaluate(f"document.getElementById('{name}').scrollIntoView({{ block: 'center' }})")
         roads(pg, "#" + name, out[name])
+        each = ("script", "pointerdown", "focusin", "off")
+        out[name]["alone"] = {r: pg.evaluate(ALONE, ["#" + name, r]) for r in each}
 
     # a changed `data-menu` refills: the header's mark says Open alone now
     pg.evaluate("document.getElementById('probehead').dataset.menu = 'open'")
@@ -270,6 +299,28 @@ def test_every_road_opens_a_filled_menu_placed_at_its_filled_size(got, mark, roa
     # placed from its filled size, within the window; focus on the first name, or the last by ArrowUp
     assert o["fitted"] and o["inside"] and o["h"] >= 30 * len(want)
     assert o["focus"] == (len(want) - 1 if road == "ArrowUp" else 0)
+
+
+@pytest.mark.parametrize("mark", ["probehead", "proberow"])
+@pytest.mark.parametrize("road", ["script", "pointerdown", "focusin"])
+def test_each_road_alone_fills_an_unfilled_menu(got, mark, road):
+    o = got[mark]["alone"][road]
+    want = HEAD if mark == "probehead" else HEAD[1:]
+    # the one event and no other, so no other road can have filled it
+    assert o["seen"] == ["toggle" if road == "script" else road], o
+    assert o["words"] == want and o["aria"] == [None] * len(want), o
+    assert o["disabled"] == [False] * (len(want) - 1) + [None], o
+    # opened by script, it is measured filled; the other two fill it closed, before the press opens it
+    assert o["open"] == (road == "script") and o["fitted"] == (road == "script"), o
+    assert road != "script" or o["h"] >= 30 * len(want), o
+
+
+@pytest.mark.parametrize("mark", ["probehead", "proberow"])
+def test_a_mark_turned_off_fills_its_items_turned_off(got, mark):
+    o = got[mark]["alone"]["off"]
+    want = HEAD if mark == "probehead" else HEAD[1:]
+    assert o["words"] == want and o["aria"] == ["true"] * len(want), o
+    assert o["disabled"] == [True] * (len(want) - 1) + [None], o  # Open is a link, off by its `aria-disabled` alone
 
 
 def test_a_changed_mark_refills_and_done_and_back_to_design_press_as_before(got):
