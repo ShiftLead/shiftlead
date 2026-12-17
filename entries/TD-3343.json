@@ -2,19 +2,19 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3343",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T12:43:27Z",
+ "entered_at": "2026-12-17T12:45:48Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 2,
   "second-read:changes-wanted": 2
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5363eea59c5b7160566c9d8524bff787a98c2c43",
+   "head": "b90bdf44e44cd549838205656e30eb278d861050",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "5363eea59c5b7160566c9d8524bff787a98c2c43",
@@ -607,6 +607,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T12:43:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6283 at b90bdf44e. The five answers from the last read hold. Two cases the fold creates are left out, and each loses something the person's press does today. 1. (blocking) An `ask --lift` folded under a line that does not lift on the same answer. The pairing test (\u00a74.5 screen 12 One question, one item; TD-3371 Fix 1) asks only for the entry, the \"Asked in\" opening and equal answer labels. It never asks whether the line's Go lifts the ask's hold. \u00a74.4 Board write-back: a line whose `Context:` names no gate is \"answered on the board alone\", and a gated line lifts only on its own `Lifts:` (Go by default), which need not match the ask's `--lift` labels. Example: `ask --lift Go` about TD-n, then a line with `Context: TD-n` (no gate) opening \"Asked in m-X.\" with the same Go | Not yet. The unmarked line folds the ask, the person presses the one drawn Go, the line lifts nothing, and the tick closes the ask `settled` and tells the asker it was answered. Today that Go on the ask lifts the hold; here TD-n stays held and the ask's lift can no longer be pressed. \u00a74.10's \"Nothing lifts at this close: the line's own `Lifts:` lifted on the line's press\" assumes a lift that need not exist. Pair an `ask --lift` only where the line lifts that entry on each of the ask's `lift` labels (else it stands beside the line), and put the case in both builds' Done when. 2. (blocking) The person's typed words on a folded pair do not answer the ask. On the card the line's answer bar is the only one, and its Answer... is a board Reply unless the words fill a form (\u00a74.5a Queue card: answers, Answer...; \u00a74.4 Board write-back). A Reply writes no `Decided:` and is mailed only to live lease holders on the line's refs (`agent_inbox.py:1068-1092`). So it settles nothing, the ask stays open and folded, and an asker that holds no lease on the entry (a seat, say) is never told. Today Answer... on the ask's own item replies to the asker and closes the ask. An ask and a line that both offer no answers pair and have no other road on the card. The message page's \"an answer there answers both\" and the synopsis's \"When you answer the board item yourself, the message stops asking\" do not hold for this press. The design needs to say what Answer... on a line with a folded ask does (reach the asker on the ask's thread, say, or keep the ask's own Answer... in the fold), and TD-3370 or TD-3371 needs a test for it. 3. (not blocking) \u00a74.5a's Queue card: what needs the person row gains the give-way and the fold in the present tense with no \"designed, not built\" mark, while the Inbox message page row in the same diff carries \"designed, not built, TD-3370\". Mark it for TD-3370 (and TD-3371 for the close).",
+   "by": "ao-shiftlead-first-read-td-3343",
+   "to": "design",
+   "head": "b90bdf44e44cd549838205656e30eb278d861050",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T12:43:43Z",
+    "ended": "2026-12-17T12:45:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1204071,
+      "cache_write": 125966,
+      "input": 24,
+      "output": 11487,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8596
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 116,
+      "output": 57017,
+      "cache_read": 6360132,
+      "cache_write": 542208,
+      "turns": 58,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0113
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T12:45:48Z"
   }
  ],
  "intent": null,
