@@ -298,6 +298,11 @@ def test_a_ledger_rows_signature_and_its_line():
     assert row["op_err"]["line"] == "Hold not lifted: no."
 
 
+def _witness_tasks(agent) -> list[asyncio.Task[Any]]:
+    """The home's witness tasks still running (`OpsMixin._op_witness`'s own)."""
+    return [t for t in list(agent.__dict__.get("_bg", ())) if "_op_witness" in t.get_coro().__qualname__]
+
+
 async def test_a_pages_not_clear_is_witnessed_only_once_its_operation_ends_done(agent, repo, tmp_path, monkeypatch):  # noqa: F811
     """A page's **Not clear** names its witness with the press: the home records it once the operation ends done,
     never when the call is answered *running*, and a write that then fails records nothing (§4.4 *The home keeps a
@@ -318,7 +323,8 @@ async def test_a_pages_not_clear_is_witnessed_only_once_its_operation_ends_done(
     async def ended(oid: str) -> dict:
         for _ in range(3000):
             if ends := [o for o in heard if o["id"] == oid and o["state"] != "running"]:
-                await asyncio.sleep(0.05)  # the witness runs in a task of its own
+                # the witness runs in a task of its own, made before the end's event is sent: wait for it to finish
+                await asyncio.wait_for(asyncio.gather(*_witness_tasks(agent)), 5)
                 return ends[-1]
             await asyncio.sleep(0.01)
         raise AssertionError(f"{oid} never ended")
@@ -329,7 +335,7 @@ async def test_a_pages_not_clear_is_witnessed_only_once_its_operation_ends_done(
         assert got["state"] == "running" and seen == [], "answered running: nothing witnessed yet"
         gate.open()
         assert (await ended("op-nc-1"))["state"] == "failed"
-        assert seen == [], "a failed act sends nothing"
+        assert seen == [] and not _witness_tasks(agent), "a failed act sends nothing"
         gate.hold_again()  # the same gate, held again, the write going through this time
         got = await me.call("board_edit", **_press(repo, key, op="op-nc-2", wait=0.15, witness=wit))
         assert got["state"] == "running" and seen == []
@@ -338,6 +344,81 @@ async def test_a_pages_not_clear_is_witnessed_only_once_its_operation_ends_done(
         assert seen == [("not-clear", f"decide r:{key} -")]
     with pytest.raises(agent_ops.RpcError):
         agent_ops.Press.take({"witness": {"word": "nope", "target": "x"}}, "board_edit", None)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "not-clear decide r:k -",
+        ["not-clear", "decide r:k -"],
+        {"target": "decide r:k -"},
+        {"word": "not-clear"},
+        {"word": " ", "target": "decide r:k -"},
+        {"word": "not-clear", "target": ""},
+    ],  # fmt: skip
+)
+def test_a_witness_that_names_no_word_or_no_target_is_refused(raw):
+    """A witness is a mapping naming its word and its target; any other is refused at once (§4.4)."""
+    with pytest.raises(agent_ops.RpcError, match="names its word and its target"):
+        agent_ops.Press.take({"witness": raw}, "board_edit", None)
+
+
+class _WitnessHome(agent_ops.OpsMixin):
+    """The mixin alone: a home whose witness call is the test's."""
+
+    def __init__(self, of: Any = None, mode: str = "home") -> None:
+        self.mode = mode
+        if of is not None:
+            self._witness_press_of = of
+
+
+def _witnessed_press(actor: str = "person") -> agent_ops.Press:
+    return agent_ops.Press(id="op-w", kind="board_edit", actor=actor, wait=1.0,
+                           witness=("not-clear", "decide r:k -"))  # fmt: skip
+
+
+@pytest.mark.parametrize(("actor", "mode"), [("person", "home"), ("ao-s1", "home"), ("person", "node")])
+async def test_only_the_persons_press_at_the_home_is_witnessed(actor, mode):
+    """The person's press at the home is witnessed; a session's press, or the person's on a node, is not (§4.4)."""
+    seen: list[tuple[str, str, Any]] = []
+
+    async def of(word: str, target: str, dir: Any) -> dict:
+        seen.append((word, target, dir))
+        return {}
+
+    home = _WitnessHome(of, mode=mode)
+    home._op_witness(_witnessed_press(actor))
+    await asyncio.wait_for(asyncio.gather(*_witness_tasks(home)), 5)
+    want = [("not-clear", "decide r:k -", None)] if (actor, mode) == ("person", "home") else []
+    assert seen == want
+    if not want:
+        assert not home.__dict__.get("_bg"), "nothing is started for a press that is not witnessed"
+
+
+async def test_a_home_with_no_witness_call_starts_nothing(caplog):
+    """A home with no `_witness_press_of` ends the press without a witness task, and logs no failed witness."""
+    home = _WitnessHome()
+    with caplog.at_level("INFO", logger="sessionorc.agent_ops"):
+        home._op_witness(_witnessed_press())
+        await asyncio.sleep(0)
+    assert not home.__dict__.get("_bg")
+    assert "not witnessed" not in caplog.text
+
+
+async def test_a_witness_that_raises_is_swallowed_since_the_act_stands(caplog):
+    """The witness call's refusal is logged and swallowed: its task ends without an exception (§4.4)."""
+
+    async def of(word: str, target: str, dir: Any) -> dict:
+        raise RuntimeError("the log refused it")
+
+    home = _WitnessHome(of)
+    with caplog.at_level("INFO", logger="sessionorc.agent_ops"):
+        home._op_witness(_witnessed_press())
+        tasks = _witness_tasks(home)
+        assert len(tasks) == 1
+        await asyncio.wait_for(asyncio.gather(*tasks), 5)  # raises here were the refusal not swallowed
+    assert tasks[0].exception() is None
+    assert "not-clear decide r:k -: the press was not witnessed" in caplog.text
 
 
 def test_an_unchanged_ledger_row_signs_the_same_at_two_builds():
