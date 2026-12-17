@@ -74,7 +74,8 @@ ROUTE_AROUND_AFTER = timedelta(minutes=30)
 # *Stuck work*, TD-1496): an open `ask` to a session (twice `ROUTE_AROUND_AFTER`, so routing went first), and a
 # decided board line waiting on a session
 STUCK_ASK_AFTER = timedelta(minutes=60)
-STUCK_ORDER_AFTER = timedelta(minutes=60)
+STUCK_ORDER_AFTER = timedelta(minutes=60)  # …and an open pull request a record of the flow carries (TD-3152)
+STUCK_PR_AFTER = timedelta(days=1)  # an open pull request no record carries: it may rest overnight (TD-3152)
 DEFAULT_CAP = 200  # characters of a `steer`'s `default`, cleaned and capped as a `doing` line is (§4.8)
 RULES = "rules"  # the answerer of an *Answered for you* FYI the person's `permissions:` rules filed (§4.9b, TD-641)
 SOURCE_CAP = 200  # characters of a reply's `source` (§4.9b): one line, where the answer is written down

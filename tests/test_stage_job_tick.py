@@ -459,3 +459,190 @@ def test_a_set_with_an_empty_list_says_so_for_a_job_on_a_node_too(monkeypatch):
     monkeypatch.setattr(stage_tick.settings_mod, "read", lambda: doc)
     said = stage_tick.board_cannot_run(lambda *_a, **_k: shown, "r", "box", "home")
     assert said == "default cannot run board answers: its login list is empty"
+
+
+# -- what each open pull request's work waits on (§6 rule 13, TD-3152) -----------------------------------------------
+
+AT = "2026-11-25T08:00:00Z"
+TWO = {**FLOW, "audits": [{"name": "docs", "fixes": {"paths": ["docs/*"], "to": "build"}}]}
+
+
+def staged(tid: str = "TD-7", pr: int | None = 5, **over: Any) -> dict[str, Any]:
+    base = {"id": tid, "team": "t", "stage": "build", "pr": pr, "waits": None, "holder": None, "entered_at": AT}
+    return {**base, "history": [], **over}
+
+
+def red_job(n: int = 5, **over: Any) -> dict[str, Any]:
+    return {**stage_job.new_job("unheld-pull-requests", n, "t", AT), **over}
+
+
+def pr_waits(
+    records: Any = (), jobs: Any = (), audits: Any = None, f: Any = None, limits: Any = None, **over: Any
+) -> dict[str, Any]:
+    from shiftlead import stage_size
+
+    return stage_job_tick.pr_waits(
+        {r["id"]: r for r in records},
+        {r["id"]: r for r in jobs},
+        audits or {},
+        f or facts(docs={"t": TWO}),
+        **{
+            "limits": {"t": stage_size.limits(limits)},
+            "local": "h",
+            "cannot": lambda: None,
+            "team_cannot": lambda _team: None,
+            **over,
+        },
+    )
+
+
+def why(got: dict[str, Any], n: int = 5) -> Any:
+    return got[str(n)]["why"]
+
+
+def held_start(ref: str, scope: str = "team:t") -> dict[str, Any]:
+    return {"ref": ref, "scope": scope, "room": {"host": "h"}}
+
+
+def red_order(n: int = 5) -> dict[str, Any]:
+    return {"id": f"pr:{n}", "pr": n, "pr_order": True, "red_since": "2026-11-20"}
+
+
+@pytest.mark.parametrize(
+    ("over", "expected"),
+    [
+        ({"waits": "person"}, {"why": "person"}),
+        ({"holder": "ao-x@h"}, {"why": "held", "holder": "ao-x", "ref": "TD-7"}),
+        ({"holder": "ao-x@node"}, {"why": "held", "holder": "ao-x@node", "ref": "TD-7"}),
+        ({"waits": "merging"}, {"why": "merging"}),
+        ({"waits": "parts"}, {"why": "parts"}),
+        ({}, {"why": "next"}),
+        ({"team": "other"}, {"why": "stopped", "team": "other"}),
+    ],
+    ids=["person", "held here", "held on a node", "merging", "parts", "nothing", "team not started"],
+)
+def test_a_stage_records_pull_request_says_what_it_waits_on(over, expected):
+    history = [{"at": "2026-11-25T09:00:00Z"}, {"at": "2026-11-25T10:00:00Z"}]
+    got = pr_waits([staged(history=history, **over)])
+    base = {"by": "stage", "entry": "TD-7", "stage": "build", "at": [AT, "2026-11-25T10:00:00Z"]}
+    assert got == {"5": {**base, **expected}}
+    assert pr_waits([staged(closed_at=AT, **over)]) == {}, "a closed record carries nothing"
+
+
+def test_a_team_that_cannot_run_says_so_once_in_the_team_pages_words():
+    asked: list[str] = []
+
+    def cannot(team: str) -> str:
+        asked.append(team)
+        return "t cannot run build: its login list is empty"
+
+    got = pr_waits([staged(), staged("TD-8", 6)], team_cannot=cannot)
+    assert got["5"]["words"] == got["6"]["words"] == "t cannot run build: its login list is empty"
+    assert why(got) == "cannot_run" and asked == ["t"]
+
+
+def test_one_whose_stage_is_at_its_number_waits_behind_that_stages_holders():
+    ahead = [staged("TD-9", 9, holder="ao-b@h"), staged("TD-8", None, holder="ao-a@h")]
+    other = staged("TD-6", 6, stage="review", holder="ao-c@h")
+    got = pr_waits([staged(), *ahead, other], limits={"at_once": {"build": 2}})
+    assert got["5"]["why"] == "queued"
+    assert got["5"]["holders"] == [{"holder": "ao-a", "entry": "TD-8"}, {"holder": "ao-b", "entry": "TD-9", "pr": 9}]
+    assert why(pr_waits([staged(), *ahead, other], limits={"at_once": {"build": 3}})) == "next"
+
+
+def test_one_whose_team_is_at_its_most_waits_behind_every_session_of_it():
+    run = {"started_at": AT, "holder": "ao-aud@h"}
+    other = staged("TD-6", 6, stage="review", holder="ao-c@h")
+    got = pr_waits([staged(), other], audits={("t", "docs"): run}, limits={"most": 2})
+    assert got["5"]["why"] == "queued"
+    assert got["5"]["holders"] == [
+        {"holder": "ao-aud", "ref": "audit:t/docs"},
+        {"holder": "ao-c", "entry": "TD-6", "pr": 6},
+    ]
+    assert why(pr_waits([staged(), other], audits={("t", "docs"): run}, limits={"most": 3})) == "next"
+
+
+@pytest.mark.parametrize(
+    ("held", "limits"),
+    [
+        ([held_start("TD-7")], {}),
+        ([held_start("TD-8")], {}),
+        ([held_start("TD-30")], {}),
+        ([held_start("TD-6")], {"most": 1}),
+        ([held_start("audit:t/docs", "audits:t")], {"most": 1}),
+    ],
+    ids=["its own", "its stage's one place", "a new entry's", "the team's, another stage", "the team's, an audit"],
+)
+def test_one_behind_a_start_held_for_room_reads_room(held, limits):
+    records = [staged(), staged("TD-8", None), staged("TD-6", None, stage="review")]
+    got = pr_waits(records, held=held, limits=limits, entries=[{"id": "TD-30", "kind": "build"}])
+    assert why(got) == "room"
+    assert why(pr_waits(records, held=[held_start("TD-6")], limits=limits or {"most": 9})) == (
+        "room" if limits else "next"
+    )
+
+
+def test_a_jobs_pull_request_reads_the_seats_reasons():
+    assert pr_waits(jobs=[red_job()])["5"] == {"by": "job", "why": "next", "seat": "unheld-pull-requests", "at": [AT]}
+    got = pr_waits(jobs=[red_job(holder="ao-j@h")])["5"]
+    assert (got["why"], got["holder"], got["ref"]) == ("held", "ao-j", "pr:5")
+    assert why(pr_waits(jobs=[red_job(waits="person")])) == "person"
+    assert why(pr_waits(jobs=[red_job(waits="merging")])) == "merging"
+    assert why(pr_waits(jobs=[red_job()], f=facts(started=()))) == "no_team"
+    assert why(pr_waits(jobs=[red_job(stage="review")])) == "review"
+    got = pr_waits(jobs=[red_job()], cannot=lambda: "default cannot run it")["5"]
+    assert got["why"] == "cannot_run" and got["words"] == "default cannot run it"
+    assert pr_waits(jobs=[red_job(closed_at=AT)]) == {}
+
+
+def test_a_red_one_behind_the_seats_one_job_is_queued_its_record_written_or_not():
+    running = red_job(4, holder="ao-j@h")
+    got = pr_waits(jobs=[running, red_job()], orders=[red_order(6)])
+    want = [{"holder": "ao-j", "pr": 4}]
+    assert got["5"]["why"] == "queued" and got["5"]["holders"] == want
+    assert got["6"] == {"why": "queued", "holders": want}, "an order with no record is carried by none"
+    reviewing = red_job(4, holder="ao-j@h", stage="review")
+    assert why(pr_waits(jobs=[reviewing, red_job()])) == "next", "a review's session holds none of the seat's place"
+
+
+def test_a_job_whose_start_was_held_for_room_or_that_waits_behind_one_reads_room():
+    held = [held_start("job:unheld-pull-requests/pr-5", "jobs:unheld-pull-requests")]
+    got = pr_waits(jobs=[red_job(), red_job(6)], held=held)
+    assert (why(got), why(got, 6)) == ("room", "room")
+    assert why(pr_waits(jobs=[red_job(stage="review")], held=held)) == "room"
+    got = pr_waits(jobs=[red_job(stage="review"), red_job(6)], held=held)
+    assert why(got, 6) == "next", "a review's start takes none of the seat's place"
+
+
+def test_an_audits_filing_reads_merging_and_its_fix_branch_the_runs_holder():
+    from shiftlead import stage_audit
+
+    run = {"started_at": AT, "holder": "ao-aud@h", "filing": 5, "filing_merge": {"since": "2026-11-25T09:00:00Z"}}
+    branch = stage_audit.fix_branch("t", "docs", AT)
+    f = facts(docs={"t": TWO}, rows=({"number": 6, "state": "open", "branch": branch},))
+    got = pr_waits(audits={("t", "docs"): run}, f=f)
+    assert got["5"] == {"by": "audit", "why": "merging", "at": [AT, "2026-11-25T09:00:00Z"]}
+    assert got["6"] == {"by": "audit", "why": "held", "holder": "ao-aud", "ref": "audit:t/docs", "at": [AT]}
+    ended = {k: v for k, v in run.items() if k not in ("holder", "filing_merge")}
+    assert pr_waits(audits={("t", "docs"): ended}, f=f) == {}, "once neither holds it carries it no longer"
+
+
+def test_a_board_answers_jobs_pull_request_is_named_as_that_and_a_stage_record_comes_first():
+    answers = {**rec(), "pr": 5}
+    assert pr_waits([staged()], [answers]) == {"5": {"why": "board"}}
+    assert pr_waits([staged()], [red_job()])["5"]["by"] == "stage"
+
+
+def test_a_pickable_entrys_pull_request_waits_at_its_way_in_stage_and_for_a_started_team_alone():
+    row = {"number": 5, "state": "open", "branch": "td-7-thing", "title": "x", "filing": False, "head": "a"}
+    row["filing_head"] = "a"
+    entries = [{"id": "TD-7", "kind": "build", "owner": "grinder", "pickable": "yes"}]
+    f = facts(docs={"t": TWO}, rows=(row,))
+    assert pr_waits(f=f, entries=entries) == {"5": {"offer": "TD-7", "why": "next"}}
+    ahead = staged("TD-8", 8, holder="ao-a@h")
+    got = pr_waits([ahead], f=f, entries=entries)["5"]
+    assert got["why"] == "queued" and got["holders"] == [{"holder": "ao-a", "entry": "TD-8", "pr": 8}]
+    assert why(pr_waits(f=f, entries=entries, held=[held_start("TD-7")])) == "room"
+    assert pr_waits(f=facts(started=(), rows=(row,)), entries=entries) == {}, "with no team started it is nobody's"
+    got = pr_waits(f=facts(started=(), rows=(row,)), entries=entries, orders=[red_order()])
+    assert got == {"5": {"why": "no_team"}}, "and a red one the seat has an order for is the seat's"

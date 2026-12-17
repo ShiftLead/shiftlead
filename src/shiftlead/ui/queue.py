@@ -275,10 +275,13 @@ def _item_home(
     elif kind == "stuck":
         # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
         # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
-        # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card
+        # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card. A pull
+        # request's (TD-3152) is its stage record's entry, else the entry it names in its repo's rows
         w = e.get("work") if isinstance(e.get("work"), Mapping) else {}
         repo = str(w.get("repo") or "").strip() or None
         held, _ = held_refs(w.get("about"), " ".join(str(r) for r in w.get("refs") or ()), index, repo)
+        if not w.get("about") and (named_by := pr_entry(index, repo, w.get("pr"))) in index:
+            held = [str(named_by)]
         if not held:
             return inbox
         card, row = index[held[0]][:2]

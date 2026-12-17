@@ -450,7 +450,8 @@ class HostStore:
     by `<host>:<half>` (§4.6, TD-2136), `left_behind` the *processes left behind* rows' by host and `ended_runs`
     this host's unattended runs that ended, `{<id>: {"runs": [{"from", "to"}]}}` (§4.6, TD-2137), `seats_told` the
     seat budget's notes sent, by the seat's address (§4.6, TD-2133), `stuck` and `stuck_open` rule 13's stuck work
-    and its board lines' clocks (§6 *Stuck work*, TD-1496), `builtins` each built-in set's `node_cannot_run` by set
+    and its board lines' and pull requests' clocks (§6 *Stuck work*, TD-1496, TD-3152), `builtins` each built-in
+    set's `node_cannot_run` by set
     (§4.9d *Where a seat's session launches*, §5, TD-2276), `room_waits` what waits for room by host (§4.9
     *What waits is said*, TD-2887, `sessionorc.roomwait`), `install_told` the `{why, url}` the person was last told of
     the live copy's install (§6 *The live copy is read as installed*, TD-3346), each shape-checked — written whole each
@@ -499,8 +500,8 @@ class HostStore:
         told = raw.get("install_told") if isinstance(raw, dict) else None
         if isinstance(told, dict) and isinstance(told.get("why"), str):
             rec["install_told"] = {"why": told["why"], "url": told.get("url")}
-        # rule 13's stuck work and its board lines' clocks (§6 *Stuck work*, TD-1496): an entry that fails its
-        # shape is dropped, never a crash
+        # rule 13's stuck work and its board lines' and pull requests' clocks (§6 *Stuck work*, TD-1496, TD-3152): an
+        # entry that fails its shape is dropped, never a crash
         for name, ok in (("stuck", stuck_mod.shape_ok), ("stuck_open", stuck_mod.open_shape_ok)):
             got = raw.get(name) if isinstance(raw, dict) else None
             if isinstance(got, dict) and (kept := {str(k): v for k, v in got.items() if ok(str(k), v)}):

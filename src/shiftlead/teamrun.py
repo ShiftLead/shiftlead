@@ -1885,7 +1885,7 @@ def serviced(root: str | Path, sessions: Collection[Mapping[str, Any]]) -> bool:
     """Whether a team services the repo: one of its records here carries a team (§4.4 *In a team's
     lanes*, `repo_lanes`' teams). A repo none does has no lane for a red PR's order, which is then an
     Inbox row (§4.5a *Inbox row: red PR*, TD-613)."""
-    return any(s.get("team") for s in in_repo(sessions, root))
+    return workorders_mod.serviced(root, sessions)
 
 
 DRAFT_WHOSE = "no order while a draft"  # §4.4 *A draft is no work order*, TD-745

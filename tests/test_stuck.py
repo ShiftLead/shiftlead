@@ -970,3 +970,514 @@ async def test_the_home_notes_a_nodes_marks_on_its_own_records_alone(agent):
         with pytest.raises(link.LinkError):
             await agent._take_missed("laptop", {"marks": bad})
     assert len([e for e in w.inbox if e.from_ == models.SYSTEM]) == 1, "a refused batch notes nothing"
+
+
+# -- an open pull request, after the cut-over (§6 rule 13, TD-3152) -------------------------------------------------
+
+HOUR = timedelta(hours=1)
+ORDER_WAIT, PR_WAIT = mail.STUCK_ORDER_AFTER, mail.STUCK_PR_AFTER
+
+
+def pr(n: int = 5, ago: timedelta = timedelta(days=3), **kw) -> dict:
+    """An open pull request's row as the home's reading keeps it, last touched `ago`."""
+    base = {"number": n, "state": "open", "title": "a change", "branch": f"b-{n}", "draft": False, "fork": False}
+    return {**base, "updated": _z(NOW - ago), **kw}
+
+
+def prs(home, *rows: dict, waits: dict | None = None, entries=(), items=(), orders=(), root: str = ROOT) -> dict:
+    """The cut-over made, and one repo's reading of `rows`, its boards and its ledger read, with what the stage pass
+    left of their work (`waits`)."""
+    home._first_shape_off = True
+    name = root.rpartition("/")[2]
+    reading = {
+        "name": name,
+        "root": root,
+        "boards": {"boards": [{"fetch_case": "current", "items": list(items), "carried": []}]},
+        "work_orders": {"orders": []},
+        "prs": {"open": list(rows), "recent": []},
+        "pr_orders": {"orders": list(orders)},
+        "ledger": {"entries": list(entries)},
+    }
+    home._repos = {**(home._repos if root != ROOT else {}), root: reading}
+    home._pr_waits = {**getattr(home, "_pr_waits", {}), name: {str(k): v for k, v in (waits or {}).items()}}
+    return reading
+
+
+def on(why: str, entry: str = "TD-7", stage: str = "build", at=(), **kw) -> dict:
+    """What an open stage record that carries the pull request waits on, as `stage_job_tick.pr_waits` reads it."""
+    return {"by": "stage", "why": why, "entry": entry, "stage": stage, "at": list(at), **kw}
+
+
+async def read(home, now: datetime = NOW) -> dict:
+    await home._stuck_pass(now)
+    return home._host_rec.get("stuck") or {}
+
+
+def words(stuck_: dict) -> list[str]:
+    from shiftlead.ui.inbox import stuck_rows
+
+    return [r["text"].partition(": ")[2] for r in stuck_rows(stuck_, now=NOW)]
+
+
+async def ends(home, end, wait: timedelta = PR_WAIT, n: int = 5) -> None:
+    """Left unread now (its clock kept, across a home restart), `end` ends that, and the pull request then has a whole
+    `wait` from the first tick of it."""
+    key = f"pr:fx#{n}"
+    assert key not in await read(home)
+    assert home._host_rec["stuck_open"][key]["asked"] is True
+    home._host_rec = HostStore().load()
+    assert home._host_rec["stuck_open"][key]["asked"] is True, "kept over a home restart"
+    end()
+    over = NOW + HOUR
+    assert key not in await read(home, over)
+    assert home._host_rec["stuck_open"][key] == {"at": _z(over), "repo": "fx"}
+    home._host_rec = HostStore().load()
+    assert key not in await read(home, over + wait)
+    got = (await read(home, over + wait + timedelta(minutes=1)))[key]
+    assert got["since"] == _z(over)
+
+
+async def test_a_carried_pull_request_whose_team_is_stopped_and_one_waiting_for_parts_read_their_reason(home):
+    put(home)
+    prs(home, pr(5, ago=2 * HOUR), pr(6, ago=2 * HOUR), waits={5: on("stopped", team="t"), 6: on("parts", "TD-8")})
+    got = await read(home)
+    assert got["pr:fx#5"] == {
+        "since": _z(NOW - 2 * HOUR),
+        "reason": {"state": "job", "why": "stopped", "team": "t"},
+        "repo": "fx",
+        "pr": 5,
+        "entry": "TD-7",
+        "stage": "build",
+    }
+    assert words(got) == [
+        "fx's PR #5 (TD-7, build) — t is not started",
+        "fx's PR #6 (TD-8, build) — TD-8 waits for its parts, and nothing takes its pull request",
+    ]
+    prs(home, pr(5, ago=ORDER_WAIT - timedelta(minutes=1)), waits={5: on("stopped", team="t")})
+    assert await read(home) == {}, "inside the wait"
+
+
+async def test_one_nobody_carries_or_holds_reads_stuck_after_a_day_untouched(home):
+    put(home)
+    prs(home, pr(5, ago=PR_WAIT - HOUR))
+    assert await read(home) == {}
+    prs(home, pr(5, ago=PR_WAIT + HOUR))
+    got = await read(home)
+    assert got["pr:fx#5"]["reason"] == {"state": "pr", "why": "nobody"} and "actor" not in got["pr:fx#5"]
+    assert words(got) == ["fx's PR #5 — no session holds it and no flow carries it"]
+
+
+async def test_two_repos_pull_requests_of_one_number_are_two_entries(home):
+    put(home)
+    prs(home, pr(5))
+    prs(home, pr(5), root="/repos/other")
+    got = await read(home)
+    assert sorted(got) == ["pr:fx#5", "pr:other#5"]
+    assert [w.partition(" —")[0] for w in words(got)] == ["fx's PR #5", "other's PR #5"]
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"progress": [models.ProgressEntry(ref="TD-007", status="claimed", at=_z(NOW - 40 * HOUR), pr=5)]},
+        {"git": {"branch": "b-5"}},
+    ],
+    ids=["opened under its entry's claim", "on its branch"],
+)
+async def test_an_uncarried_one_is_read_against_the_live_session_that_holds_it(home, kw):
+    put(home, member("w", "working", **kw))
+    prs(home, pr(5))
+    assert await read(home) == {}, "its holder acts"
+    put(home, member("w", **kw))
+    got = (await read(home))["pr:fx#5"]
+    assert got["actor"]["id"] == "ao-w" and got["reason"]["state"] == "idle"
+    assert got["since"] == _z(NOW - (40 * HOUR if "progress" in kw else timedelta(days=3)))
+
+
+async def test_one_only_the_persons_own_live_session_holds_is_never_stuck(home):
+    mine = member("me", team=None, unattended=False, supervised=False, by_person=True, git={"branch": "b-5"})
+    mine.lane = []
+    put(home, mine)
+    prs(home, pr(5))
+    assert await read(home) == {}
+    prs(home, pr(5), waits={5: on("next")})
+    assert await read(home) == {}, "a carried one too"
+
+
+def ahead(*names: str) -> list[dict]:
+    return [{"holder": f"ao-{n}", "entry": f"TD-{i + 20}", "pr": i + 20} for i, n in enumerate(names)]
+
+
+@pytest.mark.parametrize(
+    "wait",
+    [on("queued", holders=ahead("a", "b")), {"why": "queued", "offer": "TD-9", "holders": ahead("a", "b")}],
+    ids=["carried", "a pickable entry's, uncarried"],
+)
+async def test_one_waiting_for_a_place_is_read_against_the_sessions_ahead(home, wait):
+    carried = "by" in wait
+    after = ORDER_WAIT if carried else PR_WAIT
+    put(home, member("a"), member("b", "working"))
+    prs(home, pr(5), waits={5: wait})
+    await read(home, NOW - timedelta(days=2))
+    assert await read(home) == {}, "one ahead works, however long it has queued"
+    assert home._host_rec["stuck_open"]["pr:fx#5"]["asked"] is True
+    idle = NOW - after - HOUR
+    put(home, member("a", since=_z(idle)), member("b", since=_z(idle)))
+    got = await read(home)
+    assert got["pr:fx#5"]["queued"] is True and got["pr:fx#5"]["actor"] == {
+        "id": "ao-a", "host": home.host, "name": "a", "more": 1,
+    }  # fmt: skip
+    (text,) = words(got)
+    assert "— it waits for a place, and a has been idle since " in text and "with it open" not in text
+    put(home, member("a", since=_z(idle)), member("b", since=_z(NOW - after + HOUR / 2)))
+    assert await read(home) == {}, "one idle for less than the wait, though it has queued for hours"
+
+
+async def test_a_session_ahead_with_its_own_question_open_counts_as_acting(home):
+    a = member("a", since=_z(NOW - 9 * HOUR))
+    put(home, a)
+    prs(home, pr(5), waits={5: on("queued", holders=ahead("a"))})
+    await read(home, NOW - timedelta(days=1))
+    assert "pr:fx#5" in await read(home)
+    for about in ("TD-20", "#20", "pr:20"):
+        a.outbox = [ask("m-a", about=about, at=_z(NOW))]
+        assert await read(home) == {}, about
+    a.outbox = [ask("m-a", about="TD-99", at=_z(NOW))]
+    assert "pr:fx#5" in await read(home)
+
+
+async def test_a_red_one_behind_the_seats_running_job_reads_that_session(home):
+    wait = {"by": "job", "why": "queued", "at": [], "holders": [{"holder": "ao-job", "pr": 4}]}
+    for w in (wait, {k: v for k, v in wait.items() if k != "by"}):
+        home._host_rec.pop("stuck_open", None)
+        put(home, member("job", "working"))
+        prs(home, pr(5), waits={5: w})
+        await read(home, NOW - timedelta(days=2))
+        assert await read(home) == {}
+        put(home, member("job", "limited", since=_z(NOW - 30 * HOUR)))
+        got = (await read(home))["pr:fx#5"]
+        assert got["actor"]["id"] == "ao-job" and got["reason"]["state"] == "limited"
+
+
+@pytest.mark.parametrize("wait", [on("room"), {"by": "job", "why": "room", "at": []}], ids=["stage record", "job"])
+async def test_one_behind_a_start_held_for_room_is_not_read_and_has_a_whole_wait_after(home, wait):
+    put(home)
+    prs(home, pr(5), waits={5: wait})
+    await ends(home, lambda: home._pr_waits["fx"].update({"5": {**wait, "why": "next"}}), ORDER_WAIT)
+
+
+async def test_when_the_place_comes_free_it_has_a_whole_wait_before_the_home_has_not_offered(home):
+    put(home, member("a", "working"))
+    prs(home, pr(5), waits={5: on("queued", holders=ahead("a"))})
+    await ends(home, lambda: home._pr_waits["fx"].update({"5": on("next")}), ORDER_WAIT)
+    assert words(home._host_rec["stuck"]) == ["fx's PR #5 (TD-7, build) — the home has not offered TD-7's build"]
+
+
+async def test_an_audits_filing_reads_merging_and_its_fix_the_runs_holder(home):
+    put(home, member("aud"))
+    prs(
+        home,
+        pr(5),
+        pr(6),
+        waits={
+            5: {"by": "audit", "why": "merging", "at": [_z(NOW - 2 * HOUR)]},
+            6: {"by": "audit", "why": "held", "holder": "ao-aud", "ref": "audit:t/docs", "at": [_z(NOW - 2 * HOUR)]},
+        },
+    )
+    got = await read(home)
+    assert got["pr:fx#5"]["reason"] == {"state": "job", "why": "merging"}
+    assert got["pr:fx#5"]["since"] == _z(NOW - 2 * HOUR), "its own instants clock it"
+    assert got["pr:fx#6"]["actor"]["id"] == "ao-aud"
+
+
+async def test_a_push_a_move_and_an_offer_each_start_the_wait_again(home):
+    w = member("w")
+    put(home, w)
+    prs(home, pr(5), waits={5: on("next")})
+    assert "pr:fx#5" in await read(home)
+    prs(home, pr(5, ago=HOUR / 2), waits={5: on("next")})
+    assert await read(home) == {}, "a push or a comment"
+    prs(home, pr(5), waits={5: on("next", at=[_z(NOW - 9 * HOUR), _z(NOW - HOUR / 2)])})
+    assert await read(home) == {}, "a move of its record"
+    offered = on("held", holder="ao-w", ref="TD-7")
+    prs(home, pr(5), waits={5: offered})
+    w.progress = [claimed("TD-007", NOW - HOUR / 2)]
+    assert await read(home) == {}, "a holder freshly offered one untouched for hours, and idle"
+    got = (await read(home, NOW + ORDER_WAIT - HOUR / 2 + timedelta(minutes=1)))["pr:fx#5"]
+    assert got["actor"]["id"] == "ao-w" and got["since"] == _z(NOW - HOUR / 2)
+
+
+async def test_an_idle_sessions_old_claim_never_replaces_the_records_own_reason(home):
+    put(home, member("old", progress=[claimed("pr:5", NOW - 50 * HOUR)]))
+    prs(home, pr(5), waits={5: on("stopped", team="t")})
+    got = (await read(home))["pr:fx#5"]
+    assert got["reason"]["why"] == "stopped" and "actor" not in got
+
+
+def test_a_derived_claim_never_clocks_a_pull_request():
+    r = rec(progress=[claimed("pr:5", NOW - 2 * HOUR), claimed("pr:5", NOW), claimed("pr:6", NOW)])
+    r.progress[1].source = "derived"
+    assert stuck.pr_claim_at(r, 5) == NOW - 2 * HOUR
+
+
+def item(**kw) -> dict:
+    return {"kind": None, "decided": None, "context": "", "refs": [], "parts": [], "due": "2027-03-01", **kw}
+
+
+def _asked(home, **kw):
+    home.person_inbox = [person_ask(**{"about": "TD-7", **kw})]
+    return lambda: home.person_inbox.clear()
+
+
+@pytest.mark.parametrize("what", ["question", "gate", "context", "parts", "the pull request alone"])
+async def test_one_whose_entry_is_the_persons_is_not_read_and_has_a_whole_day_once_it_ends(home, what):
+    """The entry is the one its branch names, and a board item's `Due:` ahead does not matter."""
+    put(home)
+    row = pr(5, branch="td-7-thing")
+    end = lambda: prs(home, row)  # noqa: E731
+    if what == "question":
+        prs(home, row)
+        end = _asked(home)
+    elif what == "gate":
+        prs(home, row, entries=[{"id": "TD-7", "blocked_by": ["decision (Paul)"]}])
+    else:
+        over = {
+            "context": {"context": "TD-7", "refs": ["TD-7"]},
+            "parts": {"context": "TD-3", "parts": ["TD-7"], "kind": "decide"},
+            "the pull request alone": {"context": "#5", "kind": "act"},
+        }[what]
+        prs(home, row, items=[item(**over)])
+    await ends(home, end)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"kind": "watch", "context": "TD-7"},
+        {"kind": "fyi", "context": "TD-7"},
+        {"kind": "decide", "context": "TD-7", "decided": {"text": "keep"}},
+        {"context": "elsewhere#TD-7"},
+        {"context": "TD-3 and #5"},
+    ],
+    ids=["watch", "fyi", "decided", "another repo's entry", "an entry beside the pull request"],
+)
+async def test_a_board_item_that_does_not_leave_it_to_the_person(home, over):
+    put(home)
+    prs(home, pr(5, branch="td-7-thing"), items=[item(**over)])
+    assert "pr:fx#5" in await read(home)
+
+
+@pytest.mark.parametrize("kw", [{"about": "#5"}, {"about": "5"}, {"about": "pr:5"}, {"about": None, "pr": 5}])
+async def test_one_that_names_no_entry_is_left_to_the_person_by_a_question_about_it_alone(home, kw):
+    put(home)
+    prs(home, pr(5))
+    await ends(home, _asked(home, **kw))
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"about": "#5", "repo": "other"},
+        {"about": "#5", "snoozed_until": _z(NOW + HOUR)},
+        {"about": "pr:55"},
+        {"about": "#5", "closed_reason": "replied"},
+    ],
+    ids=["another repo's", "snoozed", "another number", "closed"],
+)
+async def test_a_question_that_does_not_count_leaves_it_read(home, kw):
+    put(home)
+    prs(home, pr(5))
+    _asked(home, **kw)
+    assert "pr:fx#5" in await read(home)
+
+
+@pytest.mark.parametrize("about", ["TD-7", "#5", "pr:5"])
+async def test_a_carried_one_is_not_read_while_its_holders_own_question_is_open(home, about):
+    w = member("w")
+    w.outbox = [ask("m-q", to=("ao-tl",), about=about, at=_z(NOW - 9 * HOUR))]
+    put(home, w)
+    prs(home, pr(5), waits={5: on("held", holder="ao-w", ref="TD-7")})
+    await ends(home, lambda: setattr(w.outbox[0], "closed_reason", "replied"), ORDER_WAIT)
+
+
+THEIRS = {"author": "stranger", "outside": "author stranger is not the home's"}
+
+
+@pytest.mark.parametrize("checks", ["red", "green"])
+@pytest.mark.parametrize("team", ["beta", None], ids=["serviced", "no team"])
+async def test_another_logins_is_never_read_until_it_is_handed_over(home, checks, team):
+    put(home, member("w", "working", team=team))
+    prs(home, pr(5, checks=checks, **THEIRS))
+    await ends(home, lambda: prs(home, pr(5, checks=checks, author="stranger", handed=True)))
+
+
+async def test_while_the_homes_login_is_unread_nothing_opens_or_drops_but_one_open_no_longer(home):
+    put(home)
+    prs(home, pr(5), pr(6))
+    before = await read(home)
+    assert sorted(before) == ["pr:fx#5", "pr:fx#6"]
+    unread = {"outside": "the home's login is unread"}
+    prs(home, pr(5, **unread), pr(7, **unread))
+    assert await read(home, NOW + HOUR) == {"pr:fx#5": before["pr:fx#5"]}
+
+
+RED = {"id": "pr:5", "pr": 5, "pr_order": True, "red_since": _z(NOW - 3 * HOUR)}
+
+
+@pytest.mark.parametrize(
+    "order",
+    [RED, {**RED, "sync": True}, {**RED, "sweep": True}, {**RED, "handed": True}],
+    ids=["red", "sync", "gate sweep's", "handed"],
+)
+@pytest.mark.parametrize("wait", [None, on("stopped", team="t")], ids=["uncarried", "carried"])
+async def test_one_with_a_red_pr_row_has_no_stuck_row_and_the_row_and_the_rule_are_one_function(home, order, wait):
+    from shiftlead.ui.inbox import red_pr_rows
+
+    put(home)
+    waits_ = {5: wait} if wait else None
+    reading = prs(home, pr(5), orders=[order], waits=waits_)
+    assert [r["n"] if "n" in r else r["pr"] for r in red_pr_rows({ROOT: reading}, [], now=NOW)] == [5]
+    assert [o["pr"] for o in workorders.red_row_orders(reading, ROOT, [])] == [5]
+    await ends(home, lambda: prs(home, pr(5), waits=waits_), ORDER_WAIT if wait else PR_WAIT)
+
+
+async def test_a_green_one_one_not_yet_an_order_a_filing_one_and_a_serviced_repos_order_are_read(home):
+    from shiftlead.ui.inbox import red_pr_rows
+
+    put(home)
+    prs(home, pr(5))  # green, or red for less than the hour: no order
+    assert "pr:fx#5" in await read(home)
+    reading = prs(home, pr(5), orders=[{**RED, "filing": True}])
+    assert "pr:fx#5" in await read(home) and red_pr_rows({ROOT: reading}, [], now=NOW) == []
+    w = member("w", "working")
+    put(home, w)
+    reading = prs(home, pr(5), orders=[RED], waits={5: {"why": "no_team"}})
+    assert workorders.red_row_orders(reading, ROOT, [w]) == []
+    assert red_pr_rows({ROOT: reading}, [w.to_dict()], now=NOW, cut_over=True) == []
+    got = await read(home)
+    assert words(got) == ["fx's PR #5 — no team of fx is started"], "there the order is the seat's"
+
+
+async def test_one_a_standing_ci_spell_lists_is_not_read_held_or_not(home):
+    item_ = {"repo": "fx", "root": ROOT, "pr": 5, "runs": []}
+    spell = {"owner": "o", "since": _z(NOW), "clear": 0, "row": {"items": [item_, {**item_, "root": "/x", "pr": 6}]}}
+    put(home, member("w", git={"branch": "b-5"}))
+    prs(home, pr(5), pr(6))
+    home._host_rec["ci_spells"] = {"o": spell}
+    assert sorted(await read(home)) == ["pr:fx#6"], "another repo's number is none of this one's"
+    await ends(home, lambda: home._host_rec.pop("ci_spells"))
+
+
+async def test_an_answer_that_writes_nothing_on_the_record_gives_a_whole_wait(home):
+    """*Try the merge again* sets `merging` with no row, and a job whose board line closed only stops waiting."""
+    for then in (on("merging"), {"by": "job", "why": "next", "seat": "unheld-pull-requests", "at": []}):
+        home._host_rec = {"teams": {}}
+        put(home)
+        prs(home, pr(5), waits={5: {**then, "why": "person"}})
+        await ends(home, lambda t=then: home._pr_waits["fx"].update({"5": t}), ORDER_WAIT)
+    assert words(home._host_rec["stuck"]) == ["fx's PR #5 — unheld pull requests has not started on it"]
+
+
+@pytest.mark.parametrize("unread", ["ledger", "no ledger", "boards", "fallback", "prs"])
+async def test_a_repo_not_read_opens_and_drops_nothing_but_one_open_no_longer(home, unread):
+    put(home)
+    prs(home, pr(5), pr(6))
+    before = await read(home)
+    reading = prs(home, pr(5), pr(7))
+    if unread == "ledger":
+        reading["ledger"]["error"] = "x"
+    elif unread == "no ledger":
+        del reading["ledger"]
+    elif unread == "boards":
+        reading["boards"]["error"] = "x"
+    elif unread == "fallback":
+        reading["boards"]["boards"][0]["fetch_case"] = "skipped"
+    else:
+        reading["prs"]["error"] = "x"
+    got = await read(home, NOW + HOUR)
+    assert got == (before if unread == "prs" else {"pr:fx#5": before["pr:fx#5"]})
+
+
+async def test_a_repo_off_the_roster_drops_and_one_the_stage_pass_has_not_read_reports_none(home, monkeypatch):
+    put(home)
+    prs(home, pr(5), pr(6, **THEIRS))
+    assert "pr:fx#5" in await read(home)
+    home._pr_waits = {}
+    assert await read(home) == {} and "pr:fx#6" in home._host_rec["stuck_open"], "its clock is kept"
+    monkeypatch.setattr(hosts.Host, "repos", lambda self: ["/repos/other"])
+    await read(home)
+    assert "stuck_open" not in home._host_rec
+
+
+async def test_a_row_with_no_updated_opens_nothing_and_drops_nothing(home):
+    put(home)
+    prs(home, pr(5))
+    before = await read(home)
+    prs(home, pr(5, updated=None), pr(6, updated="soon"))
+    assert await read(home, NOW + HOUR) == before
+
+
+async def test_the_ones_that_are_never_read(home):
+    put(home)
+    waits_ = {7: {"why": "board"}, 8: on("person")}
+    prs(home, pr(5, draft=True), pr(6, fork=True, author="x"), pr(7), pr(8), waits=waits_)
+    assert await read(home) == {}
+    reading = prs(home, pr(5))
+    assert "pr:fx#5" in await read(home)
+    reading["prs"]["open"][0]["draft"] = True
+    assert await read(home) == {}, "one made a draft drops"
+    reading["prs"]["open"][0]["draft"] = False
+    reading["seams"] = {"serve": {"ok": False, "lacks": [{"key": "x", "words": "no ledger"}]}}
+    assert await read(home) == {}, "an unserved repo's are the person's"
+
+
+async def test_before_the_cut_over_none_is_read_and_a_stored_one_drops(home):
+    put(home)
+    prs(home, pr(5))
+    assert await read(home)
+    home._first_shape_off = False
+    assert await read(home) == {}
+
+
+@pytest.mark.unit
+def test_the_host_store_keeps_a_pr_entry_with_its_repo_and_number():
+    good = {"since": "T", "reason": {"state": "pr"}, "repo": "fx", "pr": 5}
+    assert stuck.shape_ok("pr:fx#5", good)
+    assert not stuck.shape_ok("pr:fx#5", {k: v for k, v in good.items() if k != "repo"})
+    assert not stuck.shape_ok("pr:fx#5", {**good, "pr": "5"})
+    assert stuck.open_shape_ok("pr:fx#5", {"at": _z(NOW), "repo": "fx", "asked": True})
+    assert not stuck.open_shape_ok("pr:fx#5", {"at": _z(NOW)})
+
+
+async def test_the_host_read_names_the_repo_as_its_reading_does(home):
+    put(home)
+    prs(home, pr(5))["name"] = "fx-registry"
+    await read(home)
+    assert (await home.rpc_host())["stuck"]["pr:fx#5"]["work"] == {"repo": "fx-registry"}
+    assert "work" not in home._host_rec["stuck"]["pr:fx#5"], "never stored"
+
+
+async def test_an_uncarried_one_whose_pickable_entry_the_home_has_not_offered_says_so(home):
+    put(home)
+    prs(home, pr(5, ago=PR_WAIT - HOUR), waits={5: {"why": "next", "offer": "TD-9"}})
+    assert await read(home) == {}, "the uncarried one's own wait, a day"
+    prs(home, pr(5), waits={5: {"why": "next", "offer": "TD-9"}})
+    assert words(await read(home)) == ["fx's PR #5 — the home has not offered TD-9"]
+
+
+async def test_an_uncarried_one_behind_a_start_held_for_room_is_not_read(home):
+    put(home)
+    wait = {"why": "room", "offer": "TD-9"}
+    prs(home, pr(5), waits={5: wait})
+    await ends(home, lambda: home._pr_waits["fx"].update({"5": {**wait, "why": "next"}}))
+
+
+async def test_a_red_pr_row_snoozed_still_keeps_the_stuck_row_away(home):
+    from shiftlead.ui.inbox import inbox_sections, red_pr_rows
+
+    put(home)
+    reading = prs(home, pr(5), orders=[RED])
+    rows = red_pr_rows({ROOT: reading}, [], now=NOW)
+    got = inbox_sections([], states=rows, attention_snoozed={"red_pr:fx:5|red_pr": "2099-01-01T00:00:00Z"})
+    assert got["needs"] == [] and [e["row"] for e in got["snoozed"]] == ["red_pr"]
+    assert await read(home) == {}, "the rule reads the order, never its row's snooze"

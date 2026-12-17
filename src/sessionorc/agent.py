@@ -852,6 +852,9 @@ class HostAgent(
         # what each open decided line's job waits on, by repo name then line (the stage pass's `board_waits`), for rule
         # 13 after the cut-over (§4.9e *Rule 13*, TD-2539): in memory, each pass's reading whole
         self._board_waits: dict[str, dict[str, Any]] = {}
+        # what each open pull request's work waits on, by repo name then number (the stage pass's `pr_waits`), for rule
+        # 13 after the cut-over (§6 rule 13 *An open pull request, after the cut-over*, TD-3152): as `_board_waits`
+        self._pr_waits: dict[str, dict[str, Any]] = {}
         # The container supervisor (§4.4a "The home supervises it", step 3c.3): per container node,
         # what the tick is doing about a down link — `{doing, since, attempts, next}` — and the one
         # action in flight. `container_runner` is the seam the suite replaces.
@@ -1865,6 +1868,7 @@ class HostAgent(
         bounds, never the questions' text — which a session's `ao team status` cannot read for
         itself, since nobody reads the person inbox but a person; and rule 13's stuck work (`stuck`, §6 *Stuck
         work*, TD-1496) with its `waiting_until` where this tick read one, each `ask:<id>` entry with its `work`
+        and each `pr:` one the name its repo's reading carries (TD-3152)
         (`stuck.ask_works`, TD-1497: its sender's id and name, its addressees' names, its `about`, the refs its
         subject and text name and its envelope's `repo` — computed here, never stored, and never the text)."""
         out = {"host": self.host, "home": self.home, "mode": self.mode, "home_reachable": self.home_reachable()}
@@ -1904,6 +1908,11 @@ class HostAgent(
                 for k, v in out["stuck"].items():
                     if k.startswith("ask:") and (w := works.get(k[4:])) is not None:
                         v["work"] = w
+            # …and an open pull request's entry the name its repo's reading carries, which the page's cards are keyed by
+            names = {Path(root).name: str((r or {}).get("name") or "") for root, r in self._repos.items()}
+            for k, v in out["stuck"].items():
+                if k.startswith(stuck_mod.PR) and (n := names.get(str(v.get("repo") or ""))):
+                    v["work"] = {"repo": n}
             out["work"] = {
                 team: dict(rec["work_waiting"])
                 for team, rec in sorted((self._host_rec.get("teams") or {}).items())
