@@ -2,22 +2,29 @@
  "id": "TD-3152",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3152",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3152",
  "pr": 6346,
- "entered_at": "2026-12-17T14:17:25Z",
+ "entered_at": "2026-12-17T14:21:41Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "620cb2054e44fa0c74406f03e7e16f821b19cdfd",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T14:17:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 620cb20. Rule 13's pull request reading matches \u00a76 and the entry's Done when; the 340 tests in the six touched test files pass here, and both screenshots match the UI check's claims. One finding, not blocking. An audit session ahead of a queued pull request never counts as acting through its own open question. `stage_job_tick._Places.__init__` gives an audit holder as {holder, ref} with no `entry` and no `pr` (confirmed by running `_Places.wait`: [{'holder': 'ao-aud', 'ref': 'audit:t/docs'}]), so `agent_tick._stuck_pr.ahead` calls `stuck.own_question(r, '', None)`, which is always False. With a team at most=1 held by an audit session that has asked about its own filing or fix pull request #N and idled past the hour, a stage record's pull request queued behind it reads *stuck: it waits for a place, and <audit> has been idle\u2026*, where \u00a76 *It waits for a place* says a session ahead with an open ask or steer about what it holds (its record's pull request) counts as acting. A fix: carry the run's filing and fix-branch number as `pr` on the audit holder. The added tests cover this case only for a stage record's holder.",
+   "by": "ao-shiftlead-review-td-3152",
+   "to": "protected-read",
+   "head": "620cb2054e44fa0c74406f03e7e16f821b19cdfd",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3152",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T14:17:38Z",
+    "ended": "2026-12-17T14:21:41Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2633935,
+      "cache_write": 185215,
+      "input": 36,
+      "output": 16384,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4316
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T14:21:41Z"
   }
  ],
  "intent": null,
