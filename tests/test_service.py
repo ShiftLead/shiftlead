@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 
 import pytest
 
@@ -13,7 +15,8 @@ def test_unit_text_shapes():
     assert "OOMPolicy=continue" in a  # a child's OOM kill, or a reload re-reading one, never stops the agent
     assert "LimitNOFILE=8192:524288" in a  # headroom past the default 1,024 descriptors (TD-2490)
     assert "shiftlead-agent serve" in a and "Environment=SHIFTLEAD_HOME=/x/home" in a
-    assert "Environment=PATH=" in a and "WantedBy=default.target" in a
+    path = f"/x/home/bin:{Path('~/.local/bin').expanduser()}:/usr/local/bin:/usr/bin:/bin"
+    assert f"Environment=PATH={path}\n" in a and "WantedBy=default.target" in a
     u = service.unit_text("shiftlead-ui", bind="127.0.0.1", port=8765)
     assert "--bind 127.0.0.1 --port 8765" in u and "After=shiftlead-agent.service" in u
     assert "KillMode" not in u
@@ -74,6 +77,72 @@ def test_install_writes_the_wheel_before_it_restarts_the_units(tmp_path, monkeyp
     assert written[-1] == str(tmp_path / "w.whl") and len(written) == len(service.UNITS) + 1
 
 
+def test_no_units_path_holds_the_venvs_bin(monkeypatch):
+    """Design §4.1 *The units* (TD-3345): a unit finds ShiftLead through `<home>/bin`, never the interpreters beside
+    it, and root's tmux unit text is the person's own, whatever `SHIFTLEAD_HOME` they have set."""
+    import sys
+
+    monkeypatch.delenv("SHIFTLEAD_HOME")
+    mine = Path("~").expanduser()
+    assert f"PATH={mine}/.shiftlead/bin:{mine}/.local/bin:" in service.unit_text("shiftlead-ui"), "the default home"
+    by_root = service.tmux_unit_text("paul", str(mine))
+    monkeypatch.setenv("SHIFTLEAD_HOME", "/x/home")
+    assert service.tmux_unit_text("paul") == by_root
+    venv = str(Path(sys.executable).parent)
+    for text in (
+        *(service.unit_text(n, home="/x/home") for n in service.UNITS),
+        *service.system_units("paul", 1000).values(),
+    ):
+        for line in text.splitlines():
+            if line.startswith("Environment=PATH="):
+                assert venv not in line.removeprefix("Environment=PATH=").split(":")
+
+
+def test_install_writes_the_record_and_the_bin_before_it_restarts_the_units(tmp_path, monkeypatch, capsys):
+    """Design §4.1 *Who writes it* (TD-3345): the restarted agent reads its own prefix in the record. With no build
+    record the file stands, and the bin is written all the same; neither stops the units."""
+    import sys
+
+    from sessionorc import build, containers, sessionbin
+
+    home = tmp_path / "home"
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
+    monkeypatch.setattr(service, "UNIT_DIR", tmp_path / "units")
+    monkeypatch.setattr(containers, "write_wheel", lambda: None)
+    monkeypatch.setattr(service, "_home_history", lambda h: None)
+    seen = []
+
+    class Done:
+        returncode, stdout, stderr = 0, "", ""
+
+    def systemctl(*a):
+        seen.append((a[0], (home / "installed.json").exists(), (home / "bin" / "ao").is_symlink()))
+        return Done()
+
+    monkeypatch.setattr(service, "_systemctl", systemctl)
+    monkeypatch.setattr(build, "info", lambda: {"commit": "a" * 40, "source": "/src"})
+    service.install()
+    assert seen == [(verb, True, True) for verb in ("daemon-reload", "enable", "restart")]
+    doc = json.loads((home / "installed.json").read_text())
+    assert (doc["prefix"], doc["commit"], doc["source"]) == (os.path.realpath(sys.prefix), "a" * 40, "/src")
+    assert f"PATH={home}/bin:" in (tmp_path / "units" / "shiftlead-agent.service").read_text()
+
+    before = (home / "installed.json").read_bytes()
+    (home / "bin" / "ao").unlink()
+    monkeypatch.setattr(build, "info", lambda: {})
+    service.install()
+    assert (home / "installed.json").read_bytes() == before and (home / "bin" / "ao").is_symlink()
+
+    def refuses(home):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(sessionbin, "write", refuses)
+    seen.clear()
+    service.install()
+    assert [s[0] for s in seen] == ["daemon-reload", "enable", "restart"]
+    assert "the sessions' bin could not be written (read-only); units go ahead" in capsys.readouterr().err
+
+
 def test_a_wheel_that_cannot_be_written_never_stops_the_units(tmp_path, monkeypatch, capsys):
     """Review of PR #227: written first, the wheel must not be what stops a promote."""
     from sessionorc import containers
@@ -100,7 +169,8 @@ def test_the_tmux_system_unit_text():
     manager — no bus and no runtime dir for tmux to open a scope with."""
     t = service.tmux_unit_text("paul", "/home/paul")
     assert "User=paul\n" in t and "ExecStart=" in t and t.split("ExecStart=")[1].split("\n")[0].endswith("tmux -D")
-    assert ":/home/paul/.local/bin:" in t and "Environment=LANG=C.UTF-8\n" in t
+    path = "/home/paul/.shiftlead/bin:/home/paul/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    assert f"Environment=PATH={path}\n" in t and "Environment=LANG=C.UTF-8\n" in t
     for line in (
         "Type=simple",
         "Restart=always",
@@ -125,7 +195,8 @@ def test_the_watch_unit_texts():
     ):
         assert f"{line}\n" in t
     assert t.split("ExecStart=")[1].split("\n")[0].endswith("shiftlead-watch")
-    assert ":/home/paul/.local/bin:" in t, "doppler and the venv resolve as the agent unit's PATH does"
+    path = "/home/paul/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    assert f"Environment=PATH={path}\n" in t, "doppler resolves; it starts no pane, so no sessions' bin (TD-3345)"
     assert "[Install]" not in t, "the timer is what is enabled, never the service"
     timer = service.watch_timer_text()
     for line in ("OnBootSec=2min", "OnUnitActiveSec=5min", "Unit=shiftlead-watch.service", "WantedBy=timers.target"):

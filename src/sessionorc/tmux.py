@@ -117,8 +117,10 @@ class Tmux:
             argv += ["-L", self.socket_name]
         return argv + list(args)
 
-    def run(self, *args: str, check: bool = True, input: str | None = None) -> subprocess.CompletedProcess[str]:
-        cp = subprocess.run(self._argv(*args), capture_output=True, text=True, input=input, timeout=15)
+    def run(
+        self, *args: str, check: bool = True, input: str | None = None, env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        cp = subprocess.run(self._argv(*args), capture_output=True, text=True, input=input, timeout=15, env=env)
         if check and cp.returncode != 0:
             raise TmuxError(f"tmux {' '.join(args)}: {cp.stderr.strip() or cp.stdout.strip()}")
         return cp
@@ -183,6 +185,10 @@ class Tmux:
         present*, TD-1919): `-x`/`-y` start the tool at it, so it is never resized while it starts, and
         `window-size manual` in the same invocation keeps every client from sizing it after.
 
+        A `PATH` in `env` is this client's own too: tmux gives a new session's first pane the `PATH` of the client
+        that asked for it, over the `-e` pair, which only the session's later windows read (design §4.1 *The
+        launch's `PATH`*, TD-3345).
+
         A later step of the chain that fails leaves the session up: `-P` prints the id (`$N`) of the session this
         call made, so that one is killed before the error is raised, and a duplicate session, which made nothing
         and printed nothing, is never touched (design §4.1, TD-2144)."""
@@ -213,7 +219,8 @@ class Tmux:
             logfile.parent.mkdir(parents=True, exist_ok=True)
             args += [";", "pipe-pane", "-t", f"={name}:", f"cat >> '{logfile}'"]
         try:
-            cp = self.run(*(("-N",) if no_start else ()), *args, check=False)
+            client = {"env": {**os.environ, "PATH": env["PATH"]}} if "PATH" in env else {}
+            cp = self.run(*(("-N",) if no_start else ()), *args, check=False, **client)
         except subprocess.TimeoutExpired as e:
             # a chain that timed out may have made its session: one `-P` printed before the timeout is this call's
             # and is killed, and with no id printed nothing is, since a session of that name may be another's (TD-2153)

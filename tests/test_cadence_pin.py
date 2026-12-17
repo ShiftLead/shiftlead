@@ -339,12 +339,12 @@ def test_precheck_script_in_each_layout_and_absent(tmp_path, monkeypatch):
     (plain / "scripts").mkdir(parents=True)
     assert cadence.precheck_script(plain) == absent
     (plain / "scripts" / "precheck.py").write_text("")
-    assert cadence.precheck_script(plain) == ((["python3", "scripts/precheck.py"], None), None)
+    assert cadence.precheck_script(plain) == (([sys.executable, "scripts/precheck.py"], None), None)
     src, (first, second) = _agent_cadence(tmp_path)
     assert cadence.precheck_script(src) == absent
     (src / "files" / "scripts").mkdir()
     (src / "files" / "scripts" / "precheck.py").write_text("")
-    assert cadence.precheck_script(src) == ((["python3", "files/scripts/precheck.py"], None), None)
+    assert cadence.precheck_script(src) == (([sys.executable, "files/scripts/precheck.py"], None), None)
     payload = _payload(tmp_path)
     _stub(tmp_path, monkeypatch, payload)
     root = _pinned(tmp_path, second)

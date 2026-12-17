@@ -371,14 +371,13 @@ def repo_wires_cadence(cwd: Path) -> bool:
 
 
 def hook_command() -> str | None:
-    """`shiftlead-hook` on PATH, else the one beside this interpreter: a container node's host agent
-    runs from `/shiftlead/venv` with that directory off its PATH (TD-301), and a venv's console
-    scripts sit next to its python."""
-    found = shutil.which("shiftlead-hook")
-    if found is not None:
-        return found
+    """The `shiftlead-hook` beside this interpreter, by absolute path, else the one on PATH (design §4.1 *The hook
+    needs no `PATH`*, TD-3345): a venv's console scripts sit next to its python, and that directory is on no
+    unit's PATH, nor on a container node's (TD-301)."""
     beside = Path(sys.executable).parent / "shiftlead-hook"
-    return str(beside) if beside.is_file() and os.access(beside, os.X_OK) else None
+    if beside.is_file() and os.access(beside, os.X_OK):
+        return str(beside)
+    return shutil.which("shiftlead-hook")
 
 
 def _resolves(command: str) -> bool:
@@ -430,7 +429,9 @@ def write_hooks_file(profile: Profile, cwd: Path | None = None, unattended: bool
         # A bare name that the launched session cannot resolve either means no state feed at
         # all for this adapter — say so, since nothing downstream can tell.
         log.warning(
-            "shiftlead-hook not on PATH (%s); hooks for profile %s may never fire", os.environ.get("PATH"), profile.name
+            "shiftlead-hook neither beside the interpreter nor on PATH (%s); hooks for profile %s may never fire",
+            os.environ.get("PATH"),
+            profile.name,
         )
         cmd = "shiftlead-hook"
     layer = hooks_settings(profile, cmd, cadence_line, unattended, padding)
