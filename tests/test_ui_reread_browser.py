@@ -338,6 +338,14 @@ def selection(pg):
       return { kept: s.toString() === was && was.length === 8, there: n.isConnected, gone: T.gone() }; }''', TWO)
 
 @case
+def localtime(pg):
+    load(pg, card_path(TWO))
+    return pg.evaluate('''async (id) => { const m = T.msgs(T.card(id))[0], of = () => T.row(T.card(id), m), at = () => of().querySelector(".localtime");
+      T.put((d) => { const t = document.createElement("span"); t.className = "localtime"; t.dataset.at = t.textContent = "2026-12-16T08:00:00Z"; T.row(T.card(id, d), m).append(" ", t); });
+      await T.read(); const row = of(), was = at().dataset.at; await new Promise((r) => setTimeout(r, 1300)); const ticked = at().textContent !== was;
+      T.gone(); await T.read(); return { ticked, same: of() === row, gone: T.gone() }; }''', TWO)
+
+@case
 def compared(pg):
     load(pg, card_path(TWO))
     return pg.evaluate('''async () => { const make = (h) => { const d = document.createElement("div"); d.innerHTML = h; return d.firstElementChild; };
@@ -403,6 +411,7 @@ EXPECTED = {
     "pressed_then_stub": {"stands": True, "pill": ""},
     "held_refusal": {"drawn": True, "ended": True, "again": True, "gone": []},
     "picks_and_address": {"find": {"off": True, "gone": []}, "line": {"drew": True, "back": True}},
+    "localtime": {"ticked": True, "same": True, "gone": []},
     "selection": {"kept": True, "there": True, "gone": []},
     "compared": {
         "place": True,
