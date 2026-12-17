@@ -2,22 +2,29 @@
  "id": "TD-3418",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3418",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3418",
  "pr": 6370,
- "entered_at": "2026-12-17T17:43:19Z",
+ "entered_at": "2026-12-17T17:45:31Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "362657d0a7cc0b533190cb67e81b489e6bf31db7",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T17:43:19Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 362657d0a7cc0b533190cb67e81b489e6bf31db7. The team default, `ao new --team`, the note and the screenshots match the entry. One thing must change. 1. (blocking) A login picked by hand does not survive a change to a team on another host, even when that host holds the same login. `applyLogin` (src/shiftlead/ui/static/app.js) clears `loginKept` whenever the selected <option> element is hidden. Options are per host, so any host move hides it, including a move to a host that holds a login with the same key. The pick then goes to the new team's first login. This contradicts the entry's Done when (\"a hand-picked login survives a change of team\"), the new \u00a74.9e text and the PR body (\"gives way only where the host moves to one that does not hold it\"). The PR's own test shows it: in tests/test_new_form_login_js.py, `claude-code:first` is picked by hand, then a team on node-b (which holds `claude-code:first`), then team `t` on home (which also holds it). `then_team` is asserted to be `claude-code:second`, under the message \"lost with its host\", but neither host lacked it. `by_hand_then_node` passes only because that node team's list happens to name the same login first. Cure: when kept and the selected option is hidden, re-select the option in `here` with the same value, and clear `loginKept` only where there is none. Change the test so that the node team's first held login differs from the hand pick, keep the trip back to home, and add the case of a host that really does not hold the pick. 2. (not blocking) The landing from Start session changed where none of the team's list is held, or no team is set. `/new?...&press=start` used to pass the default `adapter=claude-code` into `login_prefill`, so it opened on the newest claude-code login. It now passes \"\" (`adapter if resumed else \"\"`, src/shiftlead/ui/app.py), so if grok was used last the form opens on grok:main, while the press it stands in for creates with claude-code. No test covers this case (the new one uses a team with a held login). Keep the adapter for `press == \"start\"` in that fallback, or say the change in \u00a74.9e.",
+   "by": "ao-shiftlead-review-td-3418",
+   "to": "build",
+   "head": "362657d0a7cc0b533190cb67e81b489e6bf31db7",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T17:44:12Z",
+    "ended": "2026-12-17T17:45:31Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 561147,
+      "cache_write": 115383,
+      "input": 14,
+      "output": 3907,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6129
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T17:45:31Z"
   }
  ],
  "intent": null,
