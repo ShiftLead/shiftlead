@@ -2,18 +2,19 @@
  "id": "TD-3375",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3375",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3375",
  "pr": 6349,
- "entered_at": "2026-12-17T15:19:58Z",
+ "entered_at": "2026-12-17T15:23:03Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T15:19:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 36caa97c4. Ready. Checked against main's code: the repeated scans the design lists are there as described; split_later's moved rows do not depend on the due lines, so one call serves both; in the rows build nothing reads completed, the trimmed month's-PR fields or doing_log (pr_refs and work_settles, which do, run in the host agent); the press serial and holds rule matches RowsKeeper.build_once. I ran the build's end on a made-up 3.5 MB reading, load about 20: pickle.dumps on a thread stalled the loop 67 ms at the median; a Pickler writing to a writer that sleeps(0) wrote frames of at most 65,576 bytes, stalled it 11 ms and read back equal, so the cure works. That is close to TD-3411's 10 ms bar, which it rightly reads at a load below the cores. I did not re-run the prototype's build times. Four findings, none blocking; the first three are the first read's and still stand at this head. 1. docs/design/4.4-host-agent.md, What a build costs: two dated measurement lines ('on 2026-12-17 on the live home's readings', 'Read on 2026-12-17 on a reading of 2.5 MB'). The repo's rule keeps dated facts in docs/history/TD-3375.md, which has both. 2. The same file, line 2877: 'whose median over the week the smoke tells past 200 ms' has no pointer or not-built mark, so once TD-3411 lands it contradicts What a build costs and section 6. Point it there or name it in TD-3411's Fix. 3. The judged median pools builds after any one repo moved, so quick moves of small repos can hold it under 200 ms while builds after the largest repo moved, this entry's case, are over. Name the moved repo on the rows line, or have TD-3218 read the largest repo's median too. 4. TD-3411's compare 'walks dicts and lists' five levels down, but the reading holds tuples near the top: board is (rows, note), and each card row is (section, row) (app.py board_all, rows_parts). As written a tuple goes whole to ==, with the lists inside it, against the spirit of the Done when's 'no dict or list from its first five levels'. The cost is small (about 1 ms for 300 made-up board rows); say tuples are walked too.",
+   "by": "ao-shiftlead-second-read-td-3375",
+   "to": "fact-check",
+   "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3375",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T15:20:58Z",
+    "ended": "2026-12-17T15:23:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 729797,
+      "cache_write": 139635,
+      "input": 16,
+      "output": 9478,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4492
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T15:23:03Z"
   }
  ],
  "intent": null,
