@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sessionorc.instants import instant
 from sessionorc.models import is_ended
 
 from .scratch import (
@@ -358,10 +359,8 @@ def walk(
 
 
 def _epoch(stamp: str) -> float | None:
-    try:
-        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
-    except (AttributeError, ValueError):
-        return None
+    at = instant(stamp)
+    return at.timestamp() if at else None
 
 
 def live_runs(records: list[Any]) -> dict[str, tuple[str, float]]:

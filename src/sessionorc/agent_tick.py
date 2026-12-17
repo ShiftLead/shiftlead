@@ -125,6 +125,7 @@ from sessionorc.agent_mail import handed_list
 from sessionorc.agent_spend import SEAT_EVERY, _metered_of
 from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN
 from sessionorc.gitinfo import changed_files, git_info, work_left
+from sessionorc.instants import instant
 from sessionorc.models import (
     ALL_GRANTS,
     DEAD,
@@ -325,12 +326,7 @@ def _versions_read(store: Path) -> tuple[datetime | None, dict[str, dict[str, di
         return None, {}
     if not isinstance(got, dict):
         return None, {}
-    try:
-        noted = datetime.fromisoformat(str(got["noted_at"])) if got.get("noted_at") else None
-        if noted is not None and noted.tzinfo is None:
-            noted = noted.replace(tzinfo=UTC)
-    except ValueError:
-        noted = None
+    noted = instant(got.get("noted_at"))
     versions: dict[str, dict[str, dict[str, dict[str, str]]]] = {}
     for ad, profs in (got.get("versions") or {}).items() if isinstance(got.get("versions"), dict) else ():
         for prof, by_host in profs.items() if isinstance(profs, dict) else ():
@@ -1624,7 +1620,7 @@ class TickMixin:
         time since its reset for `reset`; None for a row the gate can read."""
         if row.get("unknown") == "rate":
             return float(row.get("age") or 0)
-        if row.get("unknown") == "reset" and (t := usage_mod._instant(row.get("resets"))) is not None:
+        if row.get("unknown") == "reset" and (t := instant(row.get("resets"))) is not None:
             return (now - t).total_seconds()
         return None
 
@@ -3197,13 +3193,6 @@ class TickMixin:
         member just closed, still in a reading up to `REPOS_EVERY` old, is not told back to it as news. A
         reading with no instant predates every `done`; a `done` whose instant cannot be read is none."""
 
-        def instant(v: Any) -> datetime | None:
-            try:
-                at = _parse(str(v))
-            except (ValueError, TypeError):
-                return None
-            return at if at.tzinfo else at.replace(tzinfo=UTC)
-
         board_at = instant((facts.get("work_orders") or {}).get("at"))
         prs_at = instant((facts.get("prs") or {}).get("at"))
         out: set[str] = set()
@@ -3256,13 +3245,6 @@ class TickMixin:
             return []
         told = s.lane_seen.get("dropped") if isinstance((s.lane_seen or {}).get("dropped"), dict) else {}
 
-        def instant(v: Any) -> datetime | None:
-            try:
-                at = _parse(str(v))
-            except ValueError:
-                return None
-            return at if at.tzinfo else at.replace(tzinfo=UTC)
-
         declared = instant((s.out_of_work or {}).get("at"))
         if declared is None:
             return []
@@ -3297,11 +3279,7 @@ class TickMixin:
             for e in r.progress:
                 if e.ref not in ids or e.status != "claimed" or e.source != "declared":
                     continue
-                try:
-                    at = _parse(str(e.at))
-                except ValueError:
-                    continue
-                if now - (at if at.tzinfo else at.replace(tzinfo=UTC)) < LEASE_TTL:
+                if (at := instant(e.at)) is not None and now - at < LEASE_TTL:
                     out.add(e.ref)
         return out
 
@@ -5486,7 +5464,7 @@ class TickMixin:
             return False
         at = stamp.get("at")
         # the stamp is a civil date, the board's local day (cadence §3.10): its age from that day's start
-        if at and now - datetime.fromisoformat(str(at)).astimezone() < every:
+        if at and (day := instant(at, no_offset="local")) is not None and now - day < every:
             return False
         fills = [
             _parse(e["at"])
@@ -9990,13 +9968,6 @@ def _first(text: str) -> str:
     return next((x.strip() for x in text[:300].splitlines() if x.strip()), "")
 
 
-def _when(iso: Any) -> datetime | None:
-    try:
-        return _parse(str(iso)) if iso else None
-    except ValueError:
-        return None
-
-
 def merge_prompts(
     held: list[dict[str, Any]], found: list[Any], leading: str | None, sends: list[Any], *, from_start: bool
 ) -> list[dict[str, Any]]:
@@ -10017,14 +9988,14 @@ def merge_prompts(
     briefs = [e for e in sends if e.from_ == SYSTEM and e.text == BRIEF_SEND]
     others = [e for e in sends if not (e.from_ == SYSTEM and e.text == BRIEF_SEND)]
     used: set[str] = set()
-    if len(out) >= RECENT_PROMPTS and (floor := _when(out[-1].get("at"))):
-        used |= {e.id for e in sends if (_when(e.at) or floor) < floor}  # their prompts left the list
+    if len(out) >= RECENT_PROMPTS and (floor := instant(out[-1].get("at"))):
+        used |= {e.id for e in sends if (instant(e.at) or floor) < floor}  # their prompts left the list
 
     def take(sender: str, first: str, at: datetime | None) -> str | None:
         for e in others:
             if e.id in used or (sender and e.from_ != sender) or _first(e.text) != first:
                 continue
-            if at is not None and (made := _when(e.at)) is not None and made > at:
+            if at is not None and (made := instant(e.at)) is not None and made > at:
                 continue
             used.add(e.id)
             return e.from_
@@ -10032,14 +10003,14 @@ def merge_prompts(
 
     def take_brief(at: datetime | None, lead: bool) -> bool:
         for e in briefs:
-            near = at is not None and (made := _when(e.at)) is not None and abs(made - at) <= BRIEF_NEAR
+            near = at is not None and (made := instant(e.at)) is not None and abs(made - at) <= BRIEF_NEAR
             if e.id not in used and (lead or near):
                 used.add(e.id)
                 return True
         return False
 
     for x in reversed(out):  # the held entries consume their sends again, oldest first
-        at = _when(x.get("at"))
+        at = instant(x.get("at"))
         if x.get("from") == "brief":
             take_brief(at, lead=str(x.get("text") or "").startswith(mail.BRIEF_LINES))
         elif x.get("from") not in (PERSON, None):
@@ -10053,7 +10024,7 @@ def merge_prompts(
             if p.reply and not same.get("reply"):
                 same["reply"] = p.reply
             continue
-        at = _when(p.at)
+        at = instant(p.at)
         if p.text.startswith(mail.BRIEF_LINES):
             take_brief(at, lead=True)
             sender = "brief"
@@ -10064,7 +10035,7 @@ def merge_prompts(
         entry = {"at": p.at, "text": p.text, "drawn": p.drawn, "whole": p.whole, "reply": p.reply, "from": sender}
         keys[(p.at, p.text)] = entry
         out.insert(0, entry)
-    out.sort(key=lambda x: _when(x.get("at")) or datetime.min.replace(tzinfo=UTC), reverse=True)
+    out.sort(key=lambda x: instant(x.get("at")) or datetime.min.replace(tzinfo=UTC), reverse=True)
     return out[:RECENT_PROMPTS]
 
 
@@ -10252,11 +10223,8 @@ def _prune_drafts(
                 continue
             by = str(claim.get("by") or "")
             if by.startswith("hand:"):
-                try:
-                    at = datetime.fromisoformat(str(claim.get("at"))).timestamp()
-                except ValueError:
-                    continue
-                if keep > 0 and at < cutoff and not rm.rmtree(folder):
+                at = instant(claim.get("at"))
+                if at is not None and keep > 0 and at.timestamp() < cutoff and not rm.rmtree(folder):
                     log.info("pruned draft %s (handed as %s, older than %d days)", folder.name, by[5:], keep)
                 continue
             if not by or live_ids is None or by in live_ids or keep <= 0:
@@ -10326,14 +10294,10 @@ def _balance_hold(held: Any) -> dict[str, Any] | None:
 
 
 def _instant(value: Any) -> datetime | None:
-    """An ISO instant as a UTC `datetime`, or None for anything that is not one (§6 *Schedule*)."""
-    if not value:
-        return None
-    try:
-        t = _parse(str(value))
-    except (TypeError, ValueError):
-        return None
-    return t.replace(microsecond=0) if t.tzinfo is not None else None
+    """An instant to the whole second, or None for anything that is not one (§6 *Schedule*): a start on the person's
+    clock is never guessed, so one that names no offset is none."""
+    t = instant(value, no_offset="unreadable")
+    return t and t.replace(microsecond=0)
 
 
 def _iso_of(t: datetime) -> str:
@@ -10354,11 +10318,9 @@ def _scratch_named(records, host: str, now: datetime) -> dict[str, tuple[str, fl
             continue
         at = now.timestamp()
         for when in ((s.ended or {}).get("at"), s.since):
-            try:
-                at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).timestamp()
+            if (ended := instant(when)) is not None:
+                at = ended.timestamp()
                 break
-            except (TypeError, ValueError):
-                continue
         prev = out.get(s.scratch)
         if prev is None or (prev[1] is not None and at > prev[1]):
             out[s.scratch] = (s.id, at)

@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from sessionorc import naming
 from sessionorc import reading as reading_mod
+from sessionorc.instants import instant
 
 # `scheduled` (design §6 *Start time*, TD-152): a record with a name, a directory, a launch record and
 # the directory's slot, but no pane yet — the home's tick creates the session at its `start_at`
@@ -1070,13 +1071,13 @@ def stop_note(session: dict[str, Any]) -> str:
     when = session.get("run_until")
     if not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         # A record is written through `_stop_time`'s validator, so this needs a hand-edited or
         # corrupted one — and then it is one card's note, not the whole grid: `view()` runs this for
         # every session on the page. The `since` field beside it is read the same way (`_age`).
         return ""
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"stops {day}{at:%H:%M}" + (" · wrap-up sent" if session.get("wrapup_sent_at") else "")
 
@@ -1088,10 +1089,10 @@ def start_note(session: Mapping[str, Any]) -> str:
     when = session.get("start_at")
     if session.get("state") != "scheduled" or not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         return ""  # one card's note, never the grid (see `stop_note`)
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"starts {day}{at:%H:%M}"
 

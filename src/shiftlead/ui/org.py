@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import quote
 
 from sessionorc import ledger, teamstore, work, workorders
+from sessionorc.instants import instant
 from sessionorc.models import open_prompts, pr_marks, stop_note
 from sessionorc.reports import branch_ref
 from shiftlead import flowdefs, teamrun
@@ -30,7 +31,7 @@ from .cards import (
     subagent_held,
     terminal_only,
 )
-from .common import _age, _instant, _short_age, templates
+from .common import _age, _short_age, templates
 from .inbox import NEEDS_YOU_ROWS, PERSON_ASK_KINDS, _entry_open, state_kind
 
 # -- the team-first Org (design §4.5 screen 1 *The Sessions page, team-first*, TD-176 slice 3) ---------------
@@ -136,7 +137,7 @@ def completed_in(r: Mapping[str, Any], window: str, now: datetime) -> list[dict[
     return [
         c
         for c in r.get("completed") or ()
-        if isinstance(c, dict) and (at := _instant(c.get("closed"))) is not None and at > since
+        if isinstance(c, dict) and (at := instant(c.get("closed"))) is not None and at > since
     ]
 
 
@@ -752,7 +753,7 @@ def doing_rows(
     for e in reversed(list((doing or {}).get(team) or [])):
         if not isinstance(e, dict):
             continue
-        at = _instant(e.get("at"))
+        at = instant(e.get("at"))
         rows.append(
             {
                 "at": str(e.get("at") or "") if at else "",

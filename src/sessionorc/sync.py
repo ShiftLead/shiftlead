@@ -19,7 +19,6 @@ import subprocess
 import tempfile
 import tomllib
 from collections.abc import Iterable
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +26,7 @@ import yaml
 
 from sessionorc import cadence, paths, promote, reports, yamltext
 from sessionorc import held as held_mod
+from sessionorc.instants import must
 from sessionorc.workorders import _git as _git_bytes
 from sessionorc.workorders import default_branch
 
@@ -566,7 +566,7 @@ def tend_precheck(root: Path | str, repo: str, prs: list[dict[str, Any]], sync: 
     toward `SYNC_TRIES`, once (`counted`), after which a later pass may start a new one; a status on the
     head ends it, whatever the exit. Changes `sync` in place; returns the PR it counted, which this pass
     leaves waiting. The bound is judged first, as the readings' pass judges it."""
-    promote.precheck_pr_bound(root, repo, datetime.fromisoformat(at))
+    promote.precheck_pr_bound(root, repo, must(at))
     f = promote.precheck_pr_run(repo)
     if not f:
         return None
@@ -602,7 +602,7 @@ def wait_entry(entry: dict[str, Any] | None, head: str, why: str, at: str, what:
     e.pop("prestart", None)
     since = e.get("waiting_since") or at
     e.update(waiting_since=since, why=why, at=at, verdict=e.get("verdict") or "")
-    age = promote._age(since, datetime.fromisoformat(at))
+    age = promote._age(since, must(at))
     if age is not None and age >= SYNC_PRECHECK_WAIT:
         e.update(verdict="refused", why=f"{what} waited a day: {why}")
     return e

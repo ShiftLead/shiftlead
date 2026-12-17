@@ -43,6 +43,7 @@ from sessionorc import settle as settle_mod
 from sessionorc.agent_common import PATHS_RUN_CHARS, PATHS_RUNS_MAX
 from sessionorc.client import AgentError, AgentUnavailable, LocalClient
 from sessionorc.containers import attach_argv_in, container_nodes
+from sessionorc.instants import instant
 from sessionorc.models import (
     GRANTS,
     PERSON,
@@ -181,8 +182,6 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     _from_asker_html,  # noqa: F401
     _getattr,  # noqa: F401
     _icon_cache,  # noqa: F401
-    _instant,  # noqa: F401
-    _iso,  # noqa: F401
     _jinja_getattr,  # noqa: F401
     _left,  # noqa: F401
     _look_for,  # noqa: F401
@@ -1353,7 +1352,7 @@ def login_tree(card: dict[str, Any], home: str, weights: Mapping[str, Any] | Non
     for lg in card.get("logins") or []:
         lg["shown"] = _shown_folder(str(lg.get("folder") or ""), home)
         lg["said"] = LOGIN_STATES.get(str(lg.get("state")), str(lg.get("state") or ""))
-        if lg.get("state") == "limited" and (till := setmod._when(lg.get("till"))):  # §4.2b *A login's state*
+        if lg.get("state") == "limited" and (till := instant(lg.get("till"))):  # §4.2b *A login's state*
             local = till.astimezone()  # the weekday in front once the reset is not today: a week's cap
             shape = "%H:%M" if local.date() == datetime.now().astimezone().date() else "%a %H:%M"
             lg["said"] = f"limited till {local:{shape}}"
@@ -1419,7 +1418,7 @@ def node_part(
         more = ": its link is down, or its host agent predates the report" if never else ""
         return {"node": name, "why": why + more}
     link, now = got.get("link") or {}, datetime.now(UTC)
-    since = setmod._when(link.get("since"))
+    since = instant(link.get("since"))
     return {
         "node": name,
         "t": tools_part(got, "", weights),
@@ -5816,7 +5815,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             on = bool(body.get("unattended"))
             via = body.get("via") if isinstance(body.get("via"), str) else None  # the press's control (TD-1439)
             s = await call("set_mode", id=sid, unattended=on, via=via, **teams.gate_prompts(on))  # §6's two texts
-            due = _instant(s.get("run_until"))
+            due = instant(s.get("run_until"))
             if s.get("unattended") and due is not None and due <= datetime.now(UTC):
                 # **Hand back** (design §4.5a, TD-096): a stop time that fell due while the person held
                 # the session is not a deadline any more — the resume's rule — and nothing acted on it

@@ -22,6 +22,7 @@ from sessionorc.agent_common import (
     _counted,
     pushed_ceiling_words,
 )
+from sessionorc.instants import instant
 from sessionorc.models import (
     DEAD,
     GRANTS,
@@ -62,7 +63,7 @@ from shiftlead.ending import (
 from shiftlead.org import MANAGER_WHEN
 
 from . import uiconf
-from .common import _age, _instant, editor_file, editor_link, host_name, static_url, templates
+from .common import _age, editor_file, editor_link, host_name, static_url, templates
 from .transcript import transcript_editor
 
 # A record's state as its card's class (§4.5 *The card's anatomy*): the two whose word is not a class name
@@ -949,7 +950,7 @@ def _clock(iso: Any) -> str:
     """An instant as the host's local clock, *14:00*, with the day once it is not today (*Thu
     14:00*) — `stop_note`'s form, so a time on a card reads the same wherever it is. "" for anything
     unreadable, which costs a line its time and never the page."""
-    at = _instant(iso)
+    at = instant(iso)
     if at is None:
         return ""
     at = at.astimezone()
@@ -994,7 +995,7 @@ def gated_view(raw: Any) -> dict[str, str] | None:
     text = f"paused · usage{team} — {prof} {raw.get('label') or '?'} {pct:g}% ≥ {line:g}%"
     if nxt := _clock(raw.get("next")):
         # a flat reserve's line moves only at the reset, where the honest word is *resets* (§4.5a)
-        same = _instant(raw.get("next")) is not None and _instant(raw.get("next")) == _instant(raw.get("resets"))
+        same = instant(raw.get("next")) is not None and instant(raw.get("next")) == instant(raw.get("resets"))
         text += f", {'resets' if same else 'line moves'} {nxt}"
     if raw.get("sent_at"):
         text += " · pause sent"
@@ -1112,13 +1113,8 @@ def starting(s: Mapping[str, Any], now: datetime) -> bool:
     wait is drawn from the record, never from the browser; 20 s on with the record still scheduled, it is pressable."""
     if s.get("state") != "scheduled" or s.get("restart_ceiling") or not s.get("start_at"):
         return False
-    try:
-        at = datetime.fromisoformat(str(s["start_at"]).replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    if at.tzinfo is None:
-        at = at.replace(tzinfo=UTC)
-    return at <= now <= at + STARTING_FOR
+    at = instant(s["start_at"])
+    return at is not None and at <= now <= at + STARTING_FOR
 
 
 def restarted_view(restarts: Any, now: datetime, ceiling: Any = None) -> dict[str, str] | None:
@@ -1135,7 +1131,7 @@ def restarted_view(restarts: Any, now: datetime, ceiling: Any = None) -> dict[st
     entries = [r for r in restarts if isinstance(r, dict)] if isinstance(restarts, list) else []
     window = []
     for r in entries:
-        at = _instant(r.get("at"))
+        at = instant(r.get("at"))
         if at is not None and now - at < RESTART_WINDOW and r.get("why") not in ("start", "fill"):
             window.append((at, r))
     if not window:
@@ -1170,10 +1166,8 @@ def brief_changed_view(bc: Any) -> dict[str, str] | None:
     never pressable, and not a state; a malformed field costs the chip and not the grid."""
     if not isinstance(bc, dict) or not bc.get("at"):
         return None
-    try:
-        when = datetime.fromisoformat(str(bc["at"]).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        when = "?"
+    at = instant(bc["at"])
+    when = at.astimezone().strftime("%Y-%m-%d %H:%M") if at else "?"
     paths = bc.get("paths") if isinstance(bc.get("paths"), list) else []
     names = ", ".join(Path(str(p)).name for p in paths) or "its files"
     return {
@@ -1293,7 +1287,7 @@ def seat_occupant(occupants: list[str], fleet: Collection[Mapping[str, Any]], no
         for p in rec.get("progress") or ()
         if isinstance(p, Mapping) and p.get("status") == "claimed" and (p.get("source") or "declared") == "declared"
     ]
-    live = [p for p in claims if (at := _instant(p.get("at"))) is not None and now - at < mail.LEASE_TTL]
+    live = [p for p in claims if (at := instant(p.get("at"))) is not None and now - at < mail.LEASE_TTL]
     claim = max(live, key=lambda p: str(p.get("at") or ""), default=None)
     what = f"a seat, {state}" + (f" · {claim['ref']}" if claim and claim.get("ref") else "")
     return f"{rec.get('name') or sid} holds it ({what})"
@@ -1581,8 +1575,8 @@ def keep_words(s: Mapping[str, Any], now: datetime) -> str:
     state = s.get("state")
     if state not in DEAD:
         return ""
-    held, at = s.get("held"), _instant(s.get("forget_at"))
-    closed = _instant(s.get("closed_at")) if state == "closed" else None
+    held, at = s.get("held"), instant(s.get("forget_at"))
+    closed = instant(s.get("closed_at")) if state == "closed" else None
     if held:
         words = f"kept while {HOLD_WORDS.get(str(held), str(held))}"
         if closed is not None:

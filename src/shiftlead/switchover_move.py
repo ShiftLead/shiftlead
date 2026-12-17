@@ -37,6 +37,7 @@ import yaml
 
 from sessionorc import defs, logins, paths, yamltext
 from sessionorc import settings as settings_mod
+from sessionorc.instants import must
 from sessionorc.store import HostStore, _atomic_write
 
 if TYPE_CHECKING:
@@ -846,7 +847,7 @@ def marker(at: str, path: Path | None = None) -> None:
     kept = [line for line in text.splitlines(keepends=True) if not MARKER.match(line)]
     if kept and not kept[-1].endswith("\n"):
         kept[-1] += "\n"
-    line = f"cut_over: '{datetime.fromisoformat(at.replace('Z', '+00:00')).date().isoformat()}'\n"
+    line = f"cut_over: '{must(at).date().isoformat()}'\n"
     p.parent.mkdir(parents=True, exist_ok=True)
     _atomic_write(p, line + "".join(kept))
 

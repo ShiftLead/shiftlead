@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from sessionorc.instants import instant
 from shiftlead.stage_work import EntryWork
 
 SILENT_AFTER = timedelta(hours=2)
@@ -308,11 +309,6 @@ def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
 
 def closed_expired(record: Mapping[str, Any], now: datetime | None = None) -> bool:
     """Whether a closed record has been kept its thirty days and leaves the branch's head."""
-    closed = record.get("closed_at")
-    if not closed:
-        return False
-    try:
-        at = datetime.strptime(str(closed), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except ValueError:
-        return False  # kept: one bad date must not stop the sweep of the others
-    return (now or datetime.now(UTC)) - at >= CLOSED_KEPT
+    at = instant(record.get("closed_at"))
+    # kept where it cannot be read: one bad date must not stop the sweep of the others
+    return at is not None and (now or datetime.now(UTC)) - at >= CLOSED_KEPT

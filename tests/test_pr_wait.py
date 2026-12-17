@@ -37,14 +37,14 @@ def _looks(monkeypatch, at: datetime) -> list[str]:
     """One item per look a wait takes at the reading of `at` from here on. Two looks say the home's wait has
     begun and its first look did not answer (TD-2870)."""
     looks: list[str] = []
-    real = reports._when
+    real = reports.instant
 
     def counting(value):
         if value == at.isoformat():
             looks.append(value)
         return real(value)
 
-    monkeypatch.setattr(reports, "_when", counting)
+    monkeypatch.setattr(reports, "instant", counting)
     return looks
 
 

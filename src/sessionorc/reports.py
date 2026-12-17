@@ -22,6 +22,7 @@ from urllib.parse import quote
 
 from sessionorc import adapters, cadence, gitinfo, held, ledger
 from sessionorc import ledgerboard as lb
+from sessionorc.instants import instant
 from sessionorc.models import PR_CLOSED, FindingEntry, ProgressEntry, normalize_ref
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -280,21 +281,12 @@ def merged_prs(directory: Path | str, limit: int = 100, timeout: float = 20.0) -
     times: list[datetime] = []
     for p in out:
         m = p.get("mergedAt") if isinstance(p, dict) else None
-        try:
-            times.append(datetime.fromisoformat(str(m).replace("Z", "+00:00")))
-        except ValueError:
-            continue
+        if (at := instant(m)) is not None:
+            times.append(at)
     return times
 
 
 PR_WINDOWS = ledger.WINDOWS  # one set of windows for the ledger and the PRs
-
-
-def _when(v: Any) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else None
-    except ValueError:
-        return None
 
 
 PR_FIELDS = "number,title,url,state,createdAt,closedAt,mergedAt,headRefName,headRefOid,author,isDraft"
@@ -1330,8 +1322,10 @@ def pr_reading(
     windows = _gh_counts(directory, now, timeout)
     if isinstance(windows, str):
         return {"error": windows}
-    recent = [p for p in prs if ((t := _when(p["created"])) and t > since) or ((c := _when(p["closed"])) and c > since)]
-    recent.sort(key=lambda p: max(filter(None, (_when(p["created"]), _when(p["closed"])))), reverse=True)
+    recent = [
+        p for p in prs if ((t := instant(p["created"])) and t > since) or ((c := instant(p["closed"])) and c > since)
+    ]
+    recent.sort(key=lambda p: max(filter(None, (instant(p["created"]), instant(p["closed"])))), reverse=True)
     open_.sort(key=lambda p: p["created"] or "")
     out = {"open": open_, "windows": windows, "recent": recent, "at": now.isoformat()}
     # each open PR's base branch's required check names (TD-637), read where the PRs are
