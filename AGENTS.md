@@ -65,6 +65,9 @@ change in behaviour is a change to the design first, and the dated fact goes to 
 - A test run whose installed `shiftlead` declares other entry points than `pyproject.toml` (a virtualenv installed
   before a group gained one) stops before any test, naming each group's missing names and the cure, the same
   `pdm sync -G ui -G dev --reinstall` in the checkout whose virtualenv it is (`tests/_install_check.py`, TD-3206).
+- A new worktree has no virtualenv: run `pdm sync -G ui -G dev` in it once, before `pdm run test`. A test run that
+  would import `sessionorc` or `shiftlead` from anywhere but its own checkout's `src` (the live install's `pytest` on
+  `PATH`) stops before any test, naming that cure (TD-3377).
 
 ## Building against live sessions
 

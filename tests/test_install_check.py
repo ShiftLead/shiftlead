@@ -1,5 +1,6 @@
 """A run in a virtualenv whose `shiftlead` lacks an entry point `pyproject.toml` declares stops at once, naming it and
-the cure; a run in a current one goes on unchanged (TD-3206)."""
+the cure; a run in a current one goes on unchanged (TD-3206). So does a run whose packages are another checkout's or
+the live install's, before it imports either (TD-3377)."""
 
 from __future__ import annotations
 
@@ -53,14 +54,9 @@ def test_no_install_has_nothing_to_compare():
     assert _install_check.drift(ROOT / "pyproject.toml", None, sys.prefix) is None
 
 
-def test_a_run_in_a_stale_install_stops_before_any_test(tmp_path):
-    """A `shiftlead` dist-info earlier on the path than the real one stands for a virtualenv installed before
-    `team` joined `shiftlead.home_calls`: pytest stops in its configure, before collection, with the line."""
-    site = tmp_path / "site"
-    _stale_dist(site, ROOT / "pyproject.toml", ("shiftlead.home_calls", "team"))
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(site), *filter(None, [os.environ.get("PYTHONPATH")])])}
-    env.pop("PYTEST_XDIST_WORKER", None)
-    out = subprocess.run(
+def _collect(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """This file collected by a pytest of its own, under `env`."""
+    return subprocess.run(
         [
             sys.executable,
             "-m",
@@ -79,8 +75,47 @@ def test_a_run_in_a_stale_install_stops_before_any_test(tmp_path):
         text=True,
         timeout=120,
     )
+
+
+def test_a_run_in_a_stale_install_stops_before_any_test(tmp_path):
+    """A `shiftlead` dist-info earlier on the path than the real one stands for a virtualenv installed before
+    `team` joined `shiftlead.home_calls`: pytest stops in its configure, before collection, with the line."""
+    site = tmp_path / "site"
+    _stale_dist(site, ROOT / "pyproject.toml", ("shiftlead.home_calls", "team"))
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(site), *filter(None, [os.environ.get("PYTHONPATH")])])}
+    env.pop("PYTEST_XDIST_WORKER", None)
+    out = _collect(env)
     assert out.returncode == pytest.ExitCode.USAGE_ERROR, out.stdout + out.stderr
     text = out.stdout + out.stderr
     assert "lacks shiftlead.home_calls: team" in text
     assert "pdm sync -G ui -G dev --reinstall" in text
+    assert "test_a_current_install_matches_its_pyproject" not in text  # nothing was collected
+
+
+def test_this_run_imports_this_checkouts_packages():
+    import sessionorc
+    import shiftlead
+
+    assert _install_check.foreign(ROOT, sys.prefix) is None
+    for package in (sessionorc, shiftlead):
+        assert Path(package.__file__).resolve().parent == (ROOT / "src" / package.__name__).resolve()
+
+
+@pytest.mark.parametrize("names", [("sessionorc", "shiftlead"), ("sessionorc",), ("shiftlead",)])
+def test_a_run_that_imports_another_installs_packages_stops_before_any_test(tmp_path, names):
+    """Packages earlier on the path than the checkout's stand for the live install, whose `pytest` a worktree with no
+    virtualenv runs. Importing one raises, so the line shows the run stopped before it imported either."""
+    for name in names:
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "__init__.py").write_text("raise ImportError('the wrong install was imported')\n")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(tmp_path), str(ROOT / "src")])}
+    env.pop("PYTEST_XDIST_WORKER", None)
+    out = _collect(env)
+    text = out.stdout + out.stderr
+    assert out.returncode == pytest.ExitCode.USAGE_ERROR, text
+    assert "would not test this checkout" in text and f"not from {ROOT / 'src'}" in text
+    for name in _install_check.PACKAGES:
+        assert (f"{name} from {tmp_path / name}" in text) == (name in names)
+    assert f"Run `pdm sync -G ui -G dev` in {ROOT}" in text
+    assert "the wrong install was imported" not in text
     assert "test_a_current_install_matches_its_pyproject" not in text  # nothing was collected
