@@ -53,6 +53,10 @@ const AO = window.AO;
     moved({ event: "rows", rev: 1, inbox: 1 }), moved({ event: "rows", rev: 2, inbox: 1 }),
     moved({ event: "rows", rev: 2, inbox: 2 }), moved({ event: "counts", inbox: 3 }),
   ];
+  // from a drawn revision (the message page's `data-inbox-rev`): the join's first event moves it where it passed it
+  const past = AO.rowsMoved("inbox", 4), same = AO.rowsMoved("inbox", 5), none = AO.rowsMoved("inbox", NaN);
+  out.drawn = [past({ event: "rows", rev: 1, inbox: 5 }), same({ event: "rows", rev: 1, inbox: 5 }),
+    none({ event: "rows", rev: 1, inbox: 5 })];
   console.log(JSON.stringify(out));
 })();
 """
@@ -70,3 +74,4 @@ def test_a_press_keeps_its_serial_and_a_rows_event_moves_on_its_own_revision(tmp
     assert got["kept"] == 7 and got["query"] == "part=1&press=7" and got["later"] == 0
     assert got["refused"] == "no" and got["afterRefusal"] == 9  # a refusal's serial too: its re-read puts the row back
     assert got["moves"] == [False, False, True, False]
+    assert got["drawn"] == [True, False, False]

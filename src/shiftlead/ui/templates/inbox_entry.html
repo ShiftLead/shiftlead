@@ -34,7 +34,7 @@
 {%- endmacro %}
 
 {% block body %}
-<div class="page inboxpage msgpage" data-back="{{ back_url }}" data-msg="{{ mid }}"{% if rows_after is not none %} data-rows-after="{{ 1 if rows_after else 0 }}"{% endif %}>
+<div class="page inboxpage msgpage" data-back="{{ back_url }}" data-msg="{{ mid }}"{% if rows_after is not none %} data-rows-after="{{ 1 if rows_after else 0 }}"{% endif %}{% if inbox_rev is not none %} data-inbox-rev="{{ inbox_rev }}"{% endif %}>
   <div class="row gap wrap">
     <a class="btn sm" id="msgback" href="{{ back_url }}" title="back to the list, at this entry (Esc)">‹ Back</a>
     {%- set subject = row_subject(entry) if entry and not gone else '' %}

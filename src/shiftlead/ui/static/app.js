@@ -3611,9 +3611,10 @@
   }
   AO.connectEvents = connectEvents;  // node's probes (tests) drive it with a fake socket
   // A `rows` event's test (§4.5 *Two revisions*, TD-3262): whether the revision `key` names (`rev` or `inbox`) moved
-  // since the last event this page heard — never on the first, which says what the page drew from
-  AO.rowsMoved = (key) => {
-    let held = null;
+  // since the last event this page heard — never on the first, which says what the page drew from, unless the page
+  // drew its own revision (`from`): then the first moves it where the revision passed it before the stream joined
+  AO.rowsMoved = (key, from) => {
+    let held = typeof from === "number" && Number.isFinite(from) ? from : null;
     return (ev) => {
       if (!ev || ev.event !== "rows" || typeof ev[key] !== "number") return false;
       const moved = held !== null && ev[key] !== held;
@@ -5857,7 +5858,10 @@
     // `rows` event whose `inbox` moved, until a draw is past the press or the serial's age ends — never while its
     // reply box holds text, which a reload would drop; with no press of its own under way it re-reads on no event
     if (page.dataset.rowsAfter === "0" && AO.pressNow()) {
-      const onRows = AO.rowsMoved("inbox");
+      // from the `inbox` revision the page was drawn at: a build that ended before the stream joined is seen on the
+      // join's own event (review of #6262)
+      const drawn = page.dataset.inboxRev === undefined ? NaN : Number(page.dataset.inboxRev);
+      const onRows = AO.rowsMoved("inbox", drawn);
       connectEvents((ev) => {
         if (!onRows(ev) || !AO.pressNow()) return;
         if (AO.entryTyping()) return;

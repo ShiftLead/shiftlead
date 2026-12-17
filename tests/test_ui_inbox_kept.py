@@ -427,7 +427,8 @@ def test_the_inbox_page_names_only_rpcs_rows_rail_and_render(tmp_path, monkeypat
         _settle(c)
         st = c.get("/inbox").headers["server-timing"]
     names = {part.split(";")[0].strip() for part in st.split(",")}
-    assert {n for n in names if not n.startswith("rpc_")} <= {"rows", "rail", "render", "total"}, names
+    # `lag` is said beside the steps, never one of them (TD-3261)
+    assert {n for n in names if not n.startswith("rpc_")} <= {"rows", "rail", "render", "total", "lag"}, names
     assert "rows" in names and "rail" in names
 
 
@@ -757,6 +758,49 @@ def test_the_host_agent_down_marks_the_kept_reading_and_a_failure_otherwise_does
         monkeypatch.setattr(ui, "inbox_sections", boom)
         assert not c.portal.call(once)
         assert k.down is None and _poll(c).get("agent_down") is False
+
+
+def test_a_build_that_clears_the_down_mark_moves_inbox_and_says_it(tmp_path, monkeypatch):
+    """Review of #6262: a host agent back with nothing changed. The build that clears the down mark keeps the same
+    rows, yet moves `inbox_rev` and pushes the `rows` event, so an open Inbox drops its note and the counts recount
+    at once; `rev` stays."""
+    home = _rich(tmp_path)
+    ui = _app(monkeypatch, tmp_path, home)
+    with TestClient(ui.create_app()) as c:
+        _settle(c)
+        k = ui_rows(c)
+
+        async def once():
+            return await k.build_once()
+
+        assert c.portal.call(once)  # settled: the same readings again move nothing
+        pushed: list[dict] = []
+        real_push = k._push
+
+        async def push(msg):
+            pushed.append(msg)
+            await real_push(msg)
+
+        monkeypatch.setattr(k, "_push", push)
+        home.down = True
+        assert not c.portal.call(once) and k.down is not None
+        rev, inbox = k.rev, k.inbox_rev
+        home.down = False
+        assert c.portal.call(once) and k.down is None
+        assert k.inbox_rev == inbox + 1 and k.rev == rev
+        assert pushed and pushed[-1] == {"event": "rows", "rev": rev, "inbox": inbox + 1}
+        assert c.portal.call(once) and k.inbox_rev == inbox + 1  # and once only
+
+
+def test_the_message_page_draws_the_inbox_revision_it_was_drawn_at(tmp_path, monkeypatch):
+    """Review of #6262: the message page carries `data-inbox-rev`, read before its kept rows, which its stream after a
+    press compares the join's own event with, so a build that ends before the stream joins is not missed."""
+    home = _rich(tmp_path)
+    ui = _app(monkeypatch, tmp_path, home)
+    with TestClient(ui.create_app()) as c:
+        _settle(c)
+        k = ui_rows(c)
+        assert f'data-inbox-rev="{k.inbox_rev}"' in c.get("/inbox/m-steer").text
 
 
 # ---- Looking ----

@@ -428,7 +428,10 @@ class RowsKeeper:
             inbox_moved, moved = inbox_moved or in_inbox, moved or in_card
         self._kept, self._blob, self.counts = got, pickle.dumps(got), counts
         self._kept_parts, self._kept_press = (rest, inbox), press
-        self.down = None  # a build that keeps a reading: the host agent answers
+        # a build that keeps a reading: the host agent answers; a page that drew the agent-down note re-reads, and the
+        # counts recount out of the down shape, though the parts compared equal (review of #6262)
+        inbox_moved = inbox_moved or self.down is not None
+        self.down = None
         if self.error is not None:
             log.info("rows: a build kept a reading again, after %s", self.error)
             self.error = None

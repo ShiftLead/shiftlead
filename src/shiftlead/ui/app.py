@@ -3327,6 +3327,7 @@ def create_app() -> FastAPI:
         card=rd.card,  # one Queue card whole, `ao card`'s read (§4.7, TD-1411)
         kept=rd.kept,  # the kept rows, at or past what the request names (TD-3192, TD-3217)
         inbox_kept=rd.inbox_kept,  # …and their Inbox part, holds applied (TD-3262)
+        inbox_rev=lambda: rd.rows.inbox_rev if rd.rows is not None else None,  # its revision now (TD-3262)
         looking=rd.looking,  # the person inbox's `watching` read, its answer set aside (TD-3262)
         mine=rd.mine,  # …and the person's view of them: the cards' mail (TD-3217)
         team_spend=rd.team_spend,  # each team card's *spend* figure (TD-832)
@@ -7997,6 +7998,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
         # its entry and its section from the kept Inbox part (TD-3262); one the part does not hold yet — after the
         # last build, opened from a fresh link or a Telegram note — is derived for this request, as before
+        # the `inbox` revision before the kept part is read, so the page's stream sees a build that ends before it joins
+        # (review of #6262): drawn at or behind the rows it draws, never past them
+        ctx["inbox_rev"] = h.inbox_rev()
         kept = await h.inbox_kept()
         # a reload after its own press, which sent the serial: whether its rows were built after it (TD-3262)
         ctx["rows_after"] = (_ROWS_DEADLINE.get() or {}).get("after")
