@@ -6,17 +6,33 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6286",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261217T033346Z",
  "pr": 6286,
- "entered_at": "2026-12-17T03:41:57Z",
+ "entered_at": "2026-12-17T03:42:43Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "56f92e97ba7a25bdce99d66a6506f240592f85e0",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 56f92e97. Both changed sentences match the code: the Inbox page re-reads on the rows event when its inbox revision moves (app.js:4847), and ao promote --green / Promote <sha7> is a forward promote of the newest precheck-passed commit ahead of live, with no hold. One non-blocking finding (docs/glossary.md, promote): \"While main's head is still being checked\" is narrower than the code, which offers the press whenever main's head does not read green, a failed or unknown precheck included (promote.py:1099, \u00a76 The reading). The sentence is true and uses the wording of \u00a76 and \u00a74.7, so it need not hold the merge.",
+   "by": "ao-shiftlead-fact-check-job-pr-6286",
+   "to": "merge",
+   "head": "56f92e97ba7a25bdce99d66a6506f240592f85e0",
+   "at": "2026-12-17T03:42:43Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -24,5 +40,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-17T03:41:57Z"
+ "opened_at": "2026-12-17T03:41:57Z",
+ "merging": {
+  "head": "56f92e97ba7a25bdce99d66a6506f240592f85e0",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
