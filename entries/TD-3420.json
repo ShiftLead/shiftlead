@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3420",
+ "holder": null,
  "branch": "build-td-3420",
  "pr": 6371,
  "entered_at": "2026-12-17T19:09:39Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "2b3b54b3231e89e02eba939b1f25cbb4743925d6",
+   "head": "48823b720587592c28eace32d5c671d76c32082e",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T19:09:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 48823b720587592c28eace32d5c671d76c32082e. The earlier finding is fixed: write_back_body knows the gated archive's body by its two ends, the test of known bodies now reads every *_BODY in board.py, and a new test stops the home before the merge, sweeps, and archives again. The gate, its section, the name rule, the kept blockers, other kinds left alone, and the no-promote: and unreadable cases match the entry's Done when and design 4.9b and 4.9c. tests/test_board_lift.py and tests/test_cutshort.py pass here (49), the head's precheck is green, and the gating code run on this repo's own ledger for TD-3294 gates TD-3275 alone, correctly.",
+   "by": "ao-shiftlead-protected-read-td-3420",
+   "to": "merge",
+   "head": "48823b720587592c28eace32d5c671d76c32082e",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3420",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T19:09:47Z",
+    "ended": "2026-12-17T19:11:14Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 153143,
+      "cache_write": 61587,
+      "input": 6,
+      "output": 2081,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3742
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 18,
+      "output": 9725,
+      "cache_read": 957876,
+      "cache_write": 134192,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4097
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T19:11:14Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "48823b720587592c28eace32d5c671d76c32082e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
