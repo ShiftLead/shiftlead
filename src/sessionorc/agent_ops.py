@@ -162,9 +162,8 @@ class OpsMixin:
                 if press.op is None:
                     waits.add(opened)
                 timeout = left if left > 0 else None
+                # once opened (`press.op` set before `press.opened`), only the deadline and the end count
                 await asyncio.wait(waits, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
-                if press.op is None and opened.done():  # opened: from here, only the deadline and the end count
-                    continue
         finally:
             opened.cancel()
         if press.op is None or not press.page or task.cancelled() or task.exception() is None:

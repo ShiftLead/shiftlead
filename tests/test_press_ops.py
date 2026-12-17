@@ -549,3 +549,77 @@ def test_the_pages_ops_route_asks_the_home_for_at_most_fifty_ids(monkeypatch):
         assert c.get("/api/ops").status_code == 200
     asked = [p["ids"] for m, p in calls if m == "ops"]
     assert asked == [["op-a", "op-b", *(f"op-{i}" for i in range(48))], []]
+
+
+def _opened(home: Any, press: agent_ops.Press, root: str, target: str) -> dict[str, Any]:
+    """`press`'s operation on `target`, opened as a mark opens it: inside its call's context."""
+    token = agent_ops.PRESS.set(press)
+    try:
+        return home._op_open(root, target, "decide", "Go")[1]
+    finally:
+        agent_ops.PRESS.reset(token)
+
+
+async def test_a_page_id_sent_twice_is_a_second_press(agent):
+    """A page's id is its own, but one sent twice is a second press: it opens under a new id of the home's, and the
+    first operation stands as it was (TD-3283)."""
+    once = agent_ops.Press(id="op-twice", kind="board_edit", actor="person", wait=0.15)
+    first = _opened(agent, once, "/r", "board:a")
+    again = agent_ops.Press(id="op-twice", kind="board_edit", actor="person", wait=0.15)
+    second = _opened(agent, again, "/r", "board:b")
+    assert again.id != "op-twice" and again.id.startswith("op-") and second["id"] == again.id
+    ops = agent._ops_of()
+    assert ops["op-twice"] is first and first["target"] == "board:a" and first["state"] == "running"
+    assert ops[again.id] is second and second["target"] == "board:b"
+
+
+async def test_an_operation_ends_once(agent):
+    """`_op_end` ends a running operation; one with no operation, or one already ended, is left as it is — a failure
+    after a done end never turns it failed, nor moves its end (TD-3283)."""
+    bare = agent_ops.Press(id="op-none", kind="board_edit", actor="person", wait=0.15)
+    agent._op_end(bare, None, {})  # no operation opened: nothing to end
+    assert bare.op is None and agent._ops_of() == {}
+    press = agent_ops.Press(id="op-once", kind="board_edit", actor="person", wait=0.15)
+    op = _opened(agent, press, "/r", "board:a")
+    agent._op_end(press, None, {"ok": True})
+    ended = dict(op)
+    assert op["state"] == "done" and op["result"] == {"ok": True}
+    agent._op_end(press, RuntimeError("late"), None)
+    assert op == ended and agent._ops_of()["op-once"]["state"] == "done"
+
+
+class _BareHome(agent_ops.OpsMixin):
+    """A home of the mixin alone, driven with no event loop running: the person's home that witnesses presses."""
+
+    mode = "home"
+
+    def __init__(self) -> None:
+        self.told: list[dict] = []
+        self.witnessed: list[tuple[str, str]] = []
+
+    async def _broadcast(self, ev: dict) -> None:
+        self.told.append(ev)
+
+    async def _witness_press_of(self, word: str, target: str, dir: Any) -> dict:
+        self.witnessed.append((word, target))
+        return {}
+
+
+def test_with_no_event_loop_an_operation_is_told_nobody_and_its_witness_is_let_go(monkeypatch):
+    """Outside the home's loop an operation still opens and ends: its `op` event is told nobody, and a witness whose
+    task cannot be made is let go, since the act stands whether or not it is recorded (TD-3283)."""
+    with pytest.raises(RuntimeError):
+        asyncio.get_running_loop()
+    home = _BareHome()
+    press = agent_ops.Press(id="op-loopless", kind="board_edit", actor="person", wait=0.15,
+                            witness=("not-clear", "decide r:k -"))  # fmt: skip
+    op = _opened(home, press, "/r", "board:a")  # told: no loop, so no event
+    assert op["state"] == "running" and home.told == [] and "_bg" not in home.__dict__
+
+    def no_task(coro: Any) -> Any:
+        coro.close()  # as asyncio leaves a coroutine it cannot schedule: never awaited, never warned of
+        raise RuntimeError("no running event loop")
+
+    monkeypatch.setattr(agent_ops.asyncio, "ensure_future", no_task)
+    home._op_end(press, None, {})
+    assert op["state"] == "done" and home.witnessed == [] and home.told == [] and "_bg" not in home.__dict__
