@@ -2,19 +2,19 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3348",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T13:07:30Z",
+ "entered_at": "2026-12-17T13:11:21Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:changes-wanted": 2
  },
- "moves": 13,
- "offers": 1,
+ "moves": 14,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9e348abbf0fbf9989f7082da688f211171d3a6d2",
+   "head": "73ef3193814f9bcb6ee2cfeb71682b5be0bc4ba5",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -709,6 +709,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T13:07:30Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6261 at 73ef319 against TD-3348's Done when, \u00a74.5 and app.js. Ready: the three causes are borne out by the code (empty `applied`, forced layout and root write in AO.qbarFloat, rows read at once with a move during a read dropped), and TD-3364's Done when tests the new behaviour. Two non-blocking findings, both for TD-3364 to carry: 1. The compared form misses an attribute the tick writes. showLocalTimes (app.js:3506) sets data-shown=\"1\" on every .localtime[data-at] as well as writing its text, and the compared form leaves out only the text. A card's page compares the drawn side with the reading, so a unit holding one (a permission row's held deadline: inbox_row.html:984, held_line.html:6) would still be swapped at every re-read, against 'its own tick's words never read as a change'. The planned Python test renders server-side only and would not catch it. AO.qCompared should drop data-shown, with a card-page test after a tick. 2. 'The page is drawn once and never scrolled back' is not specified for a back-forward return whose anchor only a stub names. visibilitychange has already sent a whole, unanchored read before pageshow takes the readRest path, which does not join that read (TD-3364 Fix 5, One return is one read). If that answer lands before the rest, the page is drawn whole unanchored, then drawn whole again on the anchor. The Done when ('the rest's read is the last one sent') passes with both draws. That read should be dropped or made a patch when pageshow takes the stub path, and the test should count whole draws.",
+   "by": "ao-shiftlead-first-read-td-3348",
+   "to": "second-read",
+   "head": "73ef3193814f9bcb6ee2cfeb71682b5be0bc4ba5",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:08:15Z",
+    "ended": "2026-12-17T13:11:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2467308,
+      "cache_write": 177159,
+      "input": 36,
+      "output": 19877,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4009
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 162,
+      "output": 79849,
+      "cache_read": 9359569,
+      "cache_write": 747432,
+      "turns": 81,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.6605
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:11:21Z"
   }
  ],
  "intent": null,
