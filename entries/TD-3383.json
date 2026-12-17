@@ -2,22 +2,29 @@
  "id": "TD-3383",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3383",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3383",
  "pr": 6383,
- "entered_at": "2026-12-17T20:50:18Z",
+ "entered_at": "2026-12-17T20:53:50Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "699447fe826ee19f762c379155b9d3aa974a6237",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T20:50:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6383 at 699447fe (design, four builds, synopsis; no code, no UI files), against TD-3383's Done when and the code it describes. Ready. Five findings, none blocking: 1. TD-3462 is blocked by TD-3460 only, but its test and \u00a74.4's rule read whether the holder's nudge has gone in (the record's stage_nudge) and the holder's rest, both made by TD-3459. It can be picked up before either exists: add TD-3459 to its Blocked by. 2. \u00a74.9c act 4 counts a rest begun under FULL_LEAD (2 min) before a spell as stopped by it (disk line, free loss). \u00a74.4's word holds after the spell only where the rest began in it, and TD-3462's Done when says a rest begun before the spell reads stalled at once. So a holder owed the disk line reads stalled while it waits for it. Make the two tests one. 3. Silent waits for a first try, and 'left' is no try and is not in the cannot-be-nudged list. stage_nudge answers left once run_until has passed, but winding() needs the wrap-up typed and Holder.held does not read run_until. So a stage holder past its stop time whose wrap-up cannot go in (words in the composer) is never tried and never silent, where today it is replaced at 2h; only the 12h lease ends it. Count such a left as cannot-be-nudged, or name the case and give TD-3459 a test. 4. The synopsis says 'shiftlead starts no session of its own there' while the disk is full, and the PR body says the same. \u00a74.9 holds only wait_for_room starts (stage, audit, job, job review). Built-in seats' fills and their and the director's restarts still start. Say which. 5. \u00a74.9 Room on a host still gives the refusal's room as 'why full or memory' under What a refusal does, beside the new why disk. Add disk there.",
+   "by": "ao-shiftlead-first-read-td-3383",
+   "to": "second-read",
+   "head": "699447fe826ee19f762c379155b9d3aa974a6237",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3383",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T20:50:55Z",
+    "ended": "2026-12-17T20:53:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1454547,
+      "cache_write": 154547,
+      "input": 26,
+      "output": 19255,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1017
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T20:53:50Z"
   }
  ],
  "intent": null,
