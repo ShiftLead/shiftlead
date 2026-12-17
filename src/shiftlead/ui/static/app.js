@@ -1326,8 +1326,10 @@
     [c, ...c.querySelectorAll(CLOCKED)].filter((x) => x.matches(CLOCKED)).forEach((x) => { x.textContent = ""; x.removeAttribute("data-shown"); });
     return c;
   }
+  // a reading's copy of an element as two readings compare it (the Queue's patch): the clock's words left out
+  AO.asRead = (from) => clockless(from.cloneNode(true)).outerHTML;
   // whether a reading's copy of an element is the one drawn, what the browser added and its clock wrote left out
-  AO.sameDrawn = (el, from) => clockless(from.cloneNode(true)).outerHTML === AO.asDrawn(el);
+  AO.sameDrawn = (el, from) => AO.asRead(from) === AO.asDrawn(el);
   document.addEventListener("focusin", fillAt, true);
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
@@ -8319,9 +8321,23 @@
     const unitIn = (c, b, k) => unitsOf(c).find((u) => AO.qUnitKey(u) === k && AO.qBlockOf(u) === b) || null;
     const quiet = (el) => { const a = document.activeElement; return !(a && el.contains(a)) && !el.querySelector("details[open].more, details[open].qdots"); };
     const applied = new Map();  // what each card, unit or header part was last patched from, by its key
+    // the reading the lists were last drawn whole from (the load, a Refresh), until the first patch after it takes
+    // what each card and line was drawn from; `baseKept` the cards whose older node that draw kept (TD-3402)
+    let base = null, baseKept = new Set();
+    // a reading's copy as the patch compares it: the clock's words left out, and the picks' `qoff`, the drawn copy's own
+    const asRead = (from) => { const c = from.cloneNode(true); c.classList.remove("qoff"); return AO.asRead(c); };
+    const lineKey = (el) => (el.classList.contains("qother") ? "other:" : "done:") + el.dataset.key;
+    function takeBase() {
+      if (!base) return;
+      const take = (key, r) => { if (!applied.has(key)) applied.set(key, asRead(r)); };
+      $$(".qgroup .qcard[data-card]", base).forEach((r) => { if (!baseKept.has(r.dataset.card)) take("card:" + r.dataset.card, r); });
+      $$(".qdline[data-key], .qother[data-key]", base).forEach((r) => take("line:" + lineKey(r), r));
+      $$(".qpromote[data-qid]", base).forEach((r) => take("promote:" + r.dataset.qid, r));
+      base = null; baseKept = new Set();
+    }
     // a reason typed in a permission's *why?* survives it (TD-1808)
     function swapIn(el, from, key) {  // `el` drawn from `from`'s copy, where that copy changed since the last patch
-      const html = from.outerHTML;
+      const html = asRead(from);
       if (applied.get(key) === html) return el;
       applied.set(key, html);
       const whys = AO.denyWhys(el), n = from.cloneNode(true);
@@ -8358,6 +8374,7 @@
     // a re-read's draw: values patched, *gone* marked, the difference counted in the bar; nothing moves
     function patch() {
       if (!reading) return;
+      takeBase();
       offIn(reading);
       const folded = new Set($$(".qgroup.qgfolded", lists).map((g) => g.dataset.group));
       const rm = AO.qModel(reading, stubOff);
@@ -8401,7 +8418,7 @@
         if (st && st.stub) { if (!holds(el)) AO.qStatusPatch(el, st.stub.status, !!st.stub.director); return; }
         if (!r || (r.closest(".qgroup") || { dataset: {} }).dataset.group !== (el.closest(".qgroup") || { dataset: {} }).dataset.group) return;
         // a held card's words and numbers wait (its *gone* does not), with its mark drawn while they do
-        if (holds(el)) { if (applied.get("card:" + el.dataset.card) !== r.outerHTML) el.dataset.waits = "1"; return; }
+        if (holds(el)) { if (applied.get("card:" + el.dataset.card) !== asRead(r)) el.dataset.waits = "1"; return; }
         delete el.dataset.waits;
         patchCard(el, r, diff.same.has(el.dataset.card), errs);
       });
@@ -8428,11 +8445,10 @@
     // ageing out is that group's own place, drawn by Refresh and never counted
     function patchLines() {
       const sel = ".qdline[data-key], .qother[data-key]";
-      const kind = (el) => (el.classList.contains("qother") ? "other:" : "done:");
       const got = new Map();
-      $$(sel, reading).forEach((r) => { const k = kind(r) + r.dataset.key; if (!got.has(k)) got.set(k, r); });
+      $$(sel, reading).forEach((r) => { const k = lineKey(r); if (!got.has(k)) got.set(k, r); });
       $$(sel, lists).forEach((el) => {
-        const k = kind(el) + el.dataset.key, r = got.get(k);
+        const k = lineKey(el), r = got.get(k);
         if (!r || !quiet(el)) return;
         const open = !!el.querySelector(".qdbody:not([hidden])"), hid = el.hidden, off = el.classList.contains("qoff");
         const n = swapIn(el, r, "line:" + k);
@@ -8526,6 +8542,7 @@
       lists.innerHTML = readingHtml;
       reading = parse(readingHtml);
       applied.clear();
+      base = reading; baseKept = new Set(kept.map((k) => k.node.dataset.card));
       const tops = new Map();  // per group, the last kept card put at its top: several keep their order
       kept.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
@@ -8829,6 +8846,7 @@
     });
     // the page as served is the first reading (TD-1761)
     readingHtml = lists.innerHTML; reading = $("#qcounts", lists) ? parse(readingHtml) : null;
+    base = reading;
     if (bootRest) {
       keepRest = true;
       document.documentElement.dataset.qpend = "1";
