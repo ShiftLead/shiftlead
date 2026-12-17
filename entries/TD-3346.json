@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3346",
+ "holder": null,
  "branch": "build-td-3346",
  "pr": 6327,
  "entered_at": "2026-12-17T11:12:19Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "08af1b67260fd4d2a33d807d8c9203f257a002fa",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "08af1b67260fd4d2a33d807d8c9203f257a002fa",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T11:12:19Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 08af1b67 against the entry's Done when and design \u00a76, \u00a74.7 and \u00a74.10. Each Done-when case has a test; the 12 tests in tests/test_install_read.py pass in a clone, and six mutations (pending, in-flight, HEAD compare, interpreter resolution, the told key, the retry after a skipped reading) each fail at least one. reading() over this machine's real editable venv and the live venv answers correctly. One finding, not blocking: src/sessionorc/agent_tick.py:6790 takes pdm_live's None as it comes, so one failed or timed-out 'git worktree list' on a due pass drops the worktree lacks from ao doctor until the next due pass, where the seams and synopses beside it keep their last reading; keeping old's value when the install is read but git cannot list would match them.",
+   "by": "ao-shiftlead-protected-read-td-3346",
+   "to": "merge",
+   "head": "08af1b67260fd4d2a33d807d8c9203f257a002fa",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3346",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T11:12:27Z",
+    "ended": "2026-12-17T11:14:44Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 538726,
+      "cache_write": 153471,
+      "input": 12,
+      "output": 8609,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6347
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T11:14:44Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3346": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "08af1b67260fd4d2a33d807d8c9203f257a002fa",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
