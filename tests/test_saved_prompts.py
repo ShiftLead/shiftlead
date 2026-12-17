@@ -342,6 +342,31 @@ def test_the_routes_read_the_folder_and_plus_new_writes(subprocess_agent, tmp_pa
         assert "error" in c.post("/api/saved_prompts/new").json()
 
 
+@pytest.mark.parametrize(
+    ("person", "form"),
+    [
+        ({}, True),  # the default editor names a file
+        ({"open_in": "none"}, False),
+        ({"open_in": {"label": "Zed", "url": "zed://open"}}, False),  # a template without {path}
+    ],
+)
+def test_the_route_says_whether_the_editor_has_a_file_form(subprocess_agent, tmp_path, monkeypatch, person, form):
+    """TD-3302: what the Saved tab draws ✎, + New and Open folder by (§4.5 *The page edits no prompt*)."""
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import uiconf
+    from shiftlead.ui.app import create_app
+
+    monkeypatch.setattr(saved_prompts, "folder", lambda: tmp_path / "prompts")
+    with TestClient(create_app()) as c:
+        # the person's settings as this test has them, whatever the page's own reads of the child's answer
+        monkeypatch.setattr(uiconf, "_read", {**uiconf._read, "person": person})
+        monkeypatch.setattr(uiconf, "set_read", lambda answer: None)
+        got = c.get("/api/saved_prompts").json()
+    assert got["file_form"] is form
+    assert got["rows"] and all((r["file_link"] is not None) is form for r in got["rows"])
+
+
 # -- the one insert -------------------------------------------------------------------------------------------------
 
 INSERT = (
