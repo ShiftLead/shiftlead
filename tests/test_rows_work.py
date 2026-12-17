@@ -48,8 +48,11 @@ async def test_a_build_counts_its_own_cpu_on_the_loop_and_its_threads_and_leaves
             await asyncio.sleep(0.05)
         await neighbour
 
+    async def stepped() -> None:
+        await timing.Stepped(build(), lambda s: work[0].spent(s))
+
     async def run() -> None:
-        await asyncio.get_running_loop().create_task(timing.Stepped(build(), lambda s: work[0].spent(s)))
+        await asyncio.get_running_loop().create_task(stepped())  # a context of its own, as the keeper's build
 
     await run()
     w = work[0]
