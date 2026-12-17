@@ -1463,6 +1463,23 @@ def test_the_compare_hands_equality_no_container_of_its_first_levels(monkeypatch
     assert not rows.same([1, 2, 3], [0, 2, 3]) and handed == [1, 0], "it stops at the first difference"
 
 
+def test_a_reading_put_out_of_place_is_let_go_piece_by_piece_and_never_written():
+    """Each container of the first levels is gone before what it holds, and a part shared elsewhere stands as it was."""
+
+    class Row(dict):
+        """A row that says when it is freed, and how many of its fellows had been."""
+
+        def __del__(self):
+            freed.append(self["id"])
+
+    freed: list[str] = []
+    shared = [Row(id="kept")]
+    held = [{"board": ([Row(id="a"), Row(id="b")], ""), "lists": {"/r": shared}}]
+    held.append((held[0], None))  # the comparisons share the reading's own values
+    rows.let_go(held)
+    assert not held and sorted(freed) == ["a", "b"] and shared == [{"id": "kept"}]
+
+
 async def _until(said, bound: float = 5.0) -> None:
     """Wait for `said()`, on the loop, failing past `bound`."""
     end = time.monotonic() + bound

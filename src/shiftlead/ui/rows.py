@@ -53,7 +53,8 @@ build the host agent did not answer (`agent_gone`), marks the kept reading **dow
 **Its end** (§4.4 *What a build costs, and what is not kept*; TD-3411) — the two comparisons, their compare with the
 last and the pickle — runs on one worker thread (`_end`) and in pieces, since one C call holds the interpreter whatever
 thread makes it: `same` walks in Python `LEVELS` down, and `pickled` gives the interpreter up at each frame. The
-reading is then put in place in one step on the loop (`_put`), with no await in it.
+reading is then put in place in one step on the loop (`_put`), with no await in it, and the one it replaces is freed
+on a thread after it, in pieces too (`let_go`).
 
 **Its time** is kept as a page's steps are (`timing.RECENT["rows"]`, the last `timing.KEPT` builds), answered by
 each page as `X-Rows-Build` and, less its wait for the host agent's answers, `X-Rows-Work`, and appended to the home's
@@ -244,6 +245,25 @@ def pickled(x: Any) -> bytes:
     out = _Frames()
     pickle.Pickler(out).dump(x)
     return b"".join(out.kept)
+
+
+def let_go(held: list[Any], levels: int = LEVELS) -> None:
+    """Drop the values in `held`, the last references to a reading put out of place, in pieces (TD-3411): freed in one
+    go a reading is one call of some milliseconds. Each container of the first `levels` is dropped before what it
+    holds, which is then freed one by one; none is written, since a repo's kept rows may share them."""
+    order, at = held[:], 0
+    held.clear()
+    for _ in range(levels):
+        stop = len(order)
+        for i in range(at, stop):
+            x = order[i]
+            if isinstance(x, dict | list | tuple):
+                order.extend(x.values() if isinstance(x, dict) else x)
+        at = stop
+    x = None
+    order.reverse()
+    while order:
+        order.pop()
 
 
 def repos_moved(n: Mapping[str, Any] | None, was: Mapping[str, Any] | None) -> int | None:
@@ -491,6 +511,7 @@ class RowsKeeper:
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts)
+            old = [self._kept, self._kept_parts]  # freed below: in the step it would hold the loop
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved)
         except asyncio.CancelledError:
             task.cancel()
@@ -513,6 +534,7 @@ class RowsKeeper:
             self._moved()  # a hold that ended over nothing standing too: the counts recount without it
         if moved or inbox_moved:
             await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev})
+        await asyncio.to_thread(let_go, old)
         if self._keep is not None:  # the rows file, told against 200 ms by the smoke's note (§4.5, TD-3217)
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(self._keep, line)
