@@ -654,6 +654,9 @@ def test_a_save_writes_settings_yml_through_set_settings(client, subprocess_agen
         assert (
             'name="board_show" value="next" checked' in page and 'name="board_next"' in page and "due this week" in page
         )
+        # the count is each repo's, not a team's (TD-3306): the words the pick's label draws around its number
+        pick = re.search(r'<label><input type="radio" name="board_show" value="next".*?</label>', page, re.S).group()
+        assert " ".join(re.sub(r"<[^>]+>", "", pick).split()) == "the next per repo"
         assert client.post("/api/settings/you", json={"inbox": {"board_show": "14d"}}).json()["ok"]
         assert call_sync("settings")["person"]["inbox"] == {"board_show": "14d"}
         page = client.get("/settings").text
