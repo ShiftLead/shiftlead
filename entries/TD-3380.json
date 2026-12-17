@@ -2,22 +2,29 @@
  "id": "TD-3380",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3380",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3380",
  "pr": 6364,
- "entered_at": "2026-12-17T16:20:26Z",
+ "entered_at": "2026-12-17T16:22:57Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T16:20:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6364 at cb6020af. The design meets TD-3380's Done when and TD-3421 carries each required test. Checked against queue.py, agent_common.py, models.py and agent_tick.py. None of the four blocks. 1. docs/design/4.4-host-agent.md, When a holder is stuck: 'an ask or a steer still open in its outbox, whoever it is to' has no match on the claim's entry or PR, and an ask to the person has no bound and never expires (agent_mail.py:2082, 2339). So a holder with any old open ask to the person, about another entry or about nothing, never reads stalled once it stops. Today waiting_of holds only an ask whose about names a reference, and \u00a76 rule 13's PR reading matches the entry or PR. Either narrow it to the row's entry or PR, or name this among the Accepted cases. 2. docs/design/4.5a-controls.md:167 (Queue card: holder's word) still says stalled opens the first of the records 'that read idle or stuck'. The twin sentence in 4.5-ui.md was changed to 'are stuck (\u00a74.4 When a holder is stuck)'; this one was not. 3. docs/design/4.4-host-agent.md:3195-3196 still says '\u00b7 being fixed while some claim's record on the row is not idle or stuck as Stalled reads it, else the bare word: an idle session is fixing nothing'. Under the new rule, and in TD-3421's own test, a holder idle under five minutes reads '\u00b7 being fixed'. 4. docs/synopses/TD-3380.md, 'the ordinary gaps between turns with nothing running were all under 70 seconds': the history's own figures have 20 doorbell-begun gaps, 16 within 69 s and others of 3,290 s and 19,612 s, and only the 368 s and 960 s ones had a background run. Two gaps with nothing running took 55 minutes and 5.4 hours. The person weighs the five minutes on this sentence, so say what those two were or why they are not ordinary.",
+   "by": "ao-shiftlead-first-read-td-3380",
+   "to": "second-read",
+   "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3380",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T16:21:22Z",
+    "ended": "2026-12-17T16:22:57Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 361881,
+      "cache_write": 79178,
+      "input": 12,
+      "output": 3487,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.424
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T16:22:57Z"
   }
  ],
  "intent": null,
