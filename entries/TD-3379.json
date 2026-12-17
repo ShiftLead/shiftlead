@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3379",
+ "holder": null,
  "branch": "build-td-3379",
  "pr": 6310,
  "entered_at": "2026-12-17T08:49:32Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c376ff4c96703fe2d23c5972a45b410e6e12c119",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c376ff4c96703fe2d23c5972a45b410e6e12c119",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T08:49:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ready at c376ff4c. Read against the entry's Done when and design \u00a74.6: the test sets its date back, a run that ends without exit 0 redates every path under its base temp dated within a year ahead, both passes log a run kept past its keep with the path that decided it (the sweep logs what release returns, and the tally puts it in ao disk), and rule 1 walks 60 s. The design and history change in the same pull request. In a clone at this head, the three touched test files and tests/test_tempsweep.py pass (102); I did not rerun the full suite, whose precheck is green. One finding, not blocking, the same one the Review stage raised, and I reproduced it: src/sessionorc/scratch.py, _past_keep leaves out a time past now, so a run that ends after the pass read its clock but before it is walked has no end left (0.0) and is named as kept past its time though it has just finished. It only misleads one log line or one ao disk reading; nothing is removed wrongly. The cure is to read a time a little past now as not past the keep.",
+   "by": "ao-shiftlead-protected-read-td-3379",
+   "to": "merge",
+   "head": "c376ff4c96703fe2d23c5972a45b410e6e12c119",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3379",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T08:49:42Z",
+    "ended": "2026-12-17T08:51:17Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 157549,
+      "cache_write": 80154,
+      "input": 6,
+      "output": 3425,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8138
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T08:51:17Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3379": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c376ff4c96703fe2d23c5972a45b410e6e12c119",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
