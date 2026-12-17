@@ -2,17 +2,18 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3348",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T10:55:48Z",
+ "entered_at": "2026-12-17T10:58:25Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4a6508beeb925248c59fa6921384fc9ebd283280",
+   "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -404,6 +405,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T10:55:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready at e8ef5524. The third read's three answers hold against app.js. Three non-blocking notes for TD-3364's builder: 1. Promote lines are left out of both enumerations. They patch under a fifth key, `promote:`, which TD-3364 item 1 does not seed, and `promote_lines` renders the green commit's `_age(\u2026, now)` as bare text inside `p.text` (ui/queue.py `green_words`). As listed, the first re-read after a load, and any re-read a minute later, replaces each promote line. Seed the key and give that age its own `.age[data-since]` element; put a promote line in the Python test's fixture. 2. `drawWindow` also draws lines from a reading and is not in the seeding list. From `findHash` it draws them from a `find=` read with no patch following, so a line's record can stay at A while the node shows B, and a later reading back at A (a *live* mark undone by a rollback) is skipped. Seed or drop the `line:` records for what `drawWindow` draws. 3. The `.qage` instruction as written does not reach the tick or `AO.qCompared`: both select `.age[data-since]`, so `.qage` needs the class `age` as well as `data-since`. The card page's `.qage` holds `Recently completed \u00b7 <age>` (card_part.html:17), so only an inner span can tick without erasing the words. An *other work* line has no `.qage` (queue_part.html:57), though the entry names one.",
+   "by": "ao-shiftlead-first-read-td-3348",
+   "to": "second-read",
+   "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T10:56:15Z",
+    "ended": "2026-12-17T10:58:25Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1156824,
+      "cache_write": 146970,
+      "input": 24,
+      "output": 12241,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9417
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 94,
+      "output": 40806,
+      "cache_read": 5125555,
+      "cache_write": 402825,
+      "turns": 47,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0447
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T10:58:25Z"
   }
  ],
  "intent": null,
