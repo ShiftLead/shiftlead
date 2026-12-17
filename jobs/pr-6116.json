@@ -5,19 +5,26 @@
  "object": "6116",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6116",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td3281-tests-audit",
  "pr": 6116,
- "entered_at": "2026-12-17T04:36:18Z",
+ "entered_at": "2026-12-17T04:38:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
    "at": "2026-12-17T04:36:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ledger-only PR, read at e2bdad77f. TD-3281 to TD-3293 are free on main and no open entry files these causes. The cited lines match the code at 0c28cd5a4, both cited sleeps are still on main, and five mutation claims re-run at 0c28cd5a4 reproduce (cutshort seen.add, cutshort already-gone, ops.py sort key, queue.py and-not-mine, agent_ops witness guard).",
+   "by": "ao-shiftlead-review-job-pr-6116",
+   "to": "protected-read",
+   "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
+   "at": "2026-12-17T04:38:15Z"
   }
  ],
  "closed_at": null
