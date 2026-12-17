@@ -48,6 +48,7 @@ from shiftlead import layers, repoconfig, teamrun
 from shiftlead import profiles as profiles_mod
 from shiftlead.ending import (
     NO_CLOSER,
+    adapter_missing_words,
     closer_words,
     ending_hover,
     ending_unnamed,
@@ -691,6 +692,7 @@ def view(
     # §4.5a card **held** line (§6 rule 3, TD-1564): a seat its team's stop holds says what waits for its Start
     d["stop_held_line"] = stop_held_line(s, fleet or ())
     d["stop_held_title"] = stop_held_title(s, d["stop_held_line"])
+    d["adapter_missing"] = adapter_missing(s)  # §4.5a **adapter not available** (TD-3443): a line, never the slot's
     d["brief_unsent"] = brief_unsent(s)  # §4.5a **brief not sent** (TD-339): the slot's and Focus's mark
     d["grants_all"] = list(GRANTS)
     # §4.3 *A record with no agent* (TD-665, built by TD-666): what is typed at it is a command line,
@@ -955,6 +957,23 @@ def _clock(iso: Any) -> str:
         return ""
     at = at.astimezone()
     return ("" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")) + f"{at:%H:%M}"
+
+
+def adapter_missing(s: Mapping[str, Any]) -> dict[str, str] | None:
+    """design §4.5a **adapter not available** line (§4.3 *An adapter this host does not have*, TD-3443): the record's
+    host has not registered the adapter of its tool, so nothing there reads its screen — on a live card and an ended
+    one, `adapter_missing_words`' sentence, what it means on hover. None while it has it."""
+    text = adapter_missing_words(s)
+    if not text:
+        return None
+    ended = s.get("state") in ("exited", "closed")
+    what = (
+        "it cannot be started again there until the adapter is back"
+        if ended
+        else "its state is the last one that was read, and the host agent types nothing into it and does not restart "
+        "it until the adapter is back; its terminal works as ever"
+    )
+    return {"text": text, "full": f"{text}: {what} (design §4.3)"}
 
 
 def brief_unsent(s: Mapping[str, Any]) -> dict[str, str] | None:

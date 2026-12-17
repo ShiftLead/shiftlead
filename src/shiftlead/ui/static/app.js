@@ -12262,6 +12262,12 @@
         bu.title = (v.brief_unsent && v.brief_unsent.full) || "";
         bu.textContent = (v.brief_unsent && v.brief_unsent.text) || "brief not sent";
       }
+      const na = $("#fnoadapter");  // …and its tool's adapter missing on its host (§4.3, TD-3443)
+      if (na) {
+        na.classList.toggle("hidden", !v.adapter_missing);
+        na.title = (v.adapter_missing && v.adapter_missing.full) || "";
+        na.textContent = (v.adapter_missing && v.adapter_missing.text) || "";
+      }
       const susp = $("#fsuspended");
       if (susp) {
         susp.classList.toggle("hidden", !v.suspended_note);

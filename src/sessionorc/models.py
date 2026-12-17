@@ -152,6 +152,7 @@ NODE_OWNED = frozenset(
         "worktree_reaped_at",
         "worktree_reaping",
         "git_end",
+        "adapter_missing",
         "branch_kept",
         "branches_deleted",
         "wrapup_sent_at",
@@ -1348,6 +1349,9 @@ class Session:
     # hold, TD-3025), the node's: `{end, how}`, `end` the `record_end` it was read past and `how` `read` (its `git`
     # is that reading) or `none` (no checkout there); None where no reading past the end answered.
     git_end: dict[str, Any] | None = None
+    # Its adapter is not registered on its own host (§4.3 *An adapter this host does not have*, TD-3443), written by
+    # that host's tick, so the home reads a node's record by the node's word and never by its own adapters.
+    adapter_missing: bool = False
     branch_kept: dict[str, str] = field(default_factory=dict)
     branches_deleted: list[str] = field(default_factory=list)
     last_output: str | None = None  # ISO time the run log last grew (no longer the liveness clock, TD-1443)

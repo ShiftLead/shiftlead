@@ -100,6 +100,7 @@ from shiftlead.cardtext import (  # `ao card`'s names, kept where they were (TD-
 )
 from shiftlead.cardtext import card_text as _card_text
 from shiftlead.ending import (
+    adapter_missing_words,
     closer_words,
     exit_words,
     own_work,
@@ -388,6 +389,8 @@ def cmd_status(args: argparse.Namespace) -> int:
     id_names = {str(s["id"]): str(s.get("name") or "") for s in sessions}
     for s in sessions:
         print(status_line(s, w, waits[s["id"]]))
+        if line := adapter_missing_words(s):  # why its state may be an old one (§4.3, TD-3443)
+            print(f"{'':<{w}}      {line}")
         if args.verbose:
             if s["state"] == "closed":  # who closed it, in the card's words (§4.5 row 5 (b), TD-265)
                 when = f" {_age(s['closed_at'])} ago" if s.get("closed_at") else ""

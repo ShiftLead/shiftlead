@@ -930,9 +930,9 @@ class InboxMixin(OpsMixin):
         d = graph.get(addr)  # the delivered record, whose facts the sentence states, as the send's own does
         s = (graph.get(self._addr(own)) or d) if own and (addr == own or "fill" in (words or {})) else d  # reads as
         down = d is not None and d.host != self.host and not (self.links.get(d.host) or {}).get("up")
-        rings = d is not None and getattr(adapters.get(d.adapter), "composer", None) is not None
+        rings = d is not None and getattr(adapters.find(d.adapter), "composer", None) is not None
         # a modal limit has no reset to name (§4.3, TD-944): read off a record of this host alone
-        modal = d is not None and d.host == self.host and agent_common.limit_is_modal(d, adapters.get(d.adapter))
+        modal = d is not None and d.host == self.host and agent_common.limit_is_modal(d, adapters.find(d.adapter))
         held = self._held_words(d) if d is not None else None  # §6 rule 3 *A stopped team's seats are held*
         return mail.read_when(
             s,

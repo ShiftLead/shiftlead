@@ -22,6 +22,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_spend import seat_charged
+from sessionorc.agent_steps import step_caught
 from sessionorc.instants import instant
 from sessionorc.models import Session, is_ended
 
@@ -56,9 +57,10 @@ class ForgetMixin:
         flows; a home not cut over forgets as before. A record's failure is a log line and the next tick's retry."""
         try:
             await self._forget_pass(now)
-        except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next tick's retry, never the tick's
+        except Exception as e:  # noqa: BLE001 — a pass that fails is a log line and the next tick's retry, never the tick's
             self._forget_seen = {}
             log.exception("the forget pass failed")
+            step_caught(e)
 
     async def _forget_pass(self, now: datetime) -> None:
         if self.mode != "home" or not self._first_shape_off:  # type: ignore[attr-defined]

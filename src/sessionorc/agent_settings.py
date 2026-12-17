@@ -223,7 +223,7 @@ class SettingsMixin:
         no windows."""
         if not adapters.has_agent(s.adapter) or is_ended(s) or not cleaned:
             return None
-        ad = adapters.get(s.adapter)
+        ad = adapters.find(s.adapter)
         # `_metered` is read from this host's profile files, and a node's profile of the same name
         # may be another login there: a node withholds its own metered profiles (the techlead's
         # read of #783)

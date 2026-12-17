@@ -303,6 +303,7 @@ from sessionorc.agent_settings import SettingsMixin
 from sessionorc.agent_shape import ShapeMixin
 from sessionorc.agent_spend import SpendMixin
 from sessionorc.agent_stage import FLOW, StageMixin, home_call
+from sessionorc.agent_steps import StepsMixin
 from sessionorc.agent_sync import SyncMixin
 from sessionorc.agent_tick import FILLED_FOR, TickMixin
 from sessionorc.agent_wake import WakeMixin
@@ -679,6 +680,7 @@ class HostAgent(
     SpendMixin,
     ShapeMixin,
     ScaleMixin,
+    StepsMixin,
     IdsMixin,
     RankMixin,
     AttentionMixin,
@@ -1250,6 +1252,7 @@ class HostAgent(
         self._queue_counts: dict[str, Any] | None = None
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
+        self._steps_init()  # what the tick's steps did (§4.4 *One step's fault is not the tick's*, TD-3443)
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
         # The home's own `host` record (§6 *Balance*, TD-239): a team's balance mark, kept in `host.json`.
         self.host_store = HostStore()
@@ -3646,13 +3649,16 @@ class HostAgent(
         pid = self.tmux.server_pid()
         return identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None)
 
-    async def _start_refused(self, s: Session) -> bool:
+    async def _start_refused(self, s: Session, tool: str | None = None) -> bool:
         """The tick's test before a close made to restart `s`, before a replay and before the line that says one is
         made (design §4.1, TD-2514): a member of this host whose start would be refused is left as it is — running,
         or closed for a retry — with no `restarts` entry, so it counts toward no ceiling, and is taken again once
-        the server is the unit's."""
+        the server is the unit's. Refused the same way where the adapter it would start on, `tool` or the record's own
+        (`""`: not known here), is one its host does not have (§4.3 *An adapter this host does not have*, TD-3443)."""
         if s.host != self.host:
-            return False
+            return tool is None and s.adapter_missing
+        if tool != "" and adapters.find(tool or s.adapter) is None:
+            return True
         return bool(await self._tick_refusal())
 
     async def _team_refused(self, replays: list[Session]) -> str | None:
@@ -3728,6 +3734,7 @@ class HostAgent(
         why?}` (§4.2, TD-490): `by` as `closer_of` reads the caller — `person`, a session's id, or
         the tick's own word handed in as `killer`."""
         s = self._get(id)
+        self._unread_refused(s, killer)
         if s.state == "scheduled":
             # nothing runs, so a kill is its Cancel (design §6 *Start time*, TD-328): a record left
             # `exited` would read as a run that never happened, and no policy would ever start it
@@ -3774,6 +3781,12 @@ class HostAgent(
             raise RpcError("a close's if_ended is the home's word: a session closes without it")
         return await self._close(id, caller, closer, reap, restart, if_ended=if_ended)
 
+    def _unread_refused(self, s: Session, by: Mapping[str, Any] | None) -> None:
+        """The tick ends and closes no session whose reading failed on its last tick (§4.4 *One step's fault is not the
+        tick's*, TD-3443): its state is an older one. Anyone else's kill or close goes on."""
+        if by and by.get("by") == "tick" and s.id in self._unread:
+            raise RpcError(f"{s.id}'s last reading failed: the tick leaves it as it is (design §4.4)")
+
     def _clear_moving(self) -> None:
         """A host agent that starts clears every `moving` mark its records carry (§4.9e *A mark is never left
         standing*): a move a stop cut off is over, and where its old session ended with no new one its holder is lost
@@ -3803,6 +3816,7 @@ class HostAgent(
         take-over or Close since the pass read its copy, a `closed` one included — is left as it is, the
         answer `left: true`; no retry's reap runs."""
         s = self._get(id)
+        self._unread_refused(s, closer)
         if if_ended and not ended_unheld(s):
             return {"id": s.id, "state": s.state, "left": True}
         if s.state == "scheduled":

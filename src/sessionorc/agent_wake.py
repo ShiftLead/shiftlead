@@ -137,7 +137,7 @@ class WakeMixin:
             return "a person's session"  # invariant 5: the chip and the line, nothing typed
         if s.doorbell_held:
             return "holding its mail unread"  # rung and answered with nothing read, DOORBELL_HELD times (TD-347)
-        if getattr(adapters.get(s.adapter), "composer", None) is None:
+        if getattr(adapters.find(s.adapter), "composer", None) is None:
             return "no composer"  # without a submit confirmation a ring could land on a half-typed line
         if winding(s) or (s.run_until and now >= _parse(s.run_until)):
             return "a wrap-up under way"  # mail never pushes a session past its stop
@@ -166,7 +166,7 @@ class WakeMixin:
             if not here and s.host not in self._link_muxes:
                 continue  # its link is down: `unreachable`, and rung once the link is back
             addr = self._address(s)
-            if addr in self._ringing:
+            if addr in self._ringing or (here and s.id in self._unread):
                 continue
             stretch = s.rev if here else s.since
             bell = self._bells.get(addr)
@@ -320,7 +320,7 @@ class WakeMixin:
 
     async def _ring_here_typing(self, s: Session, p: dict[str, Any], line: str) -> str:
         sid, since, retry = s.id, s.since, bool(p.get("retry"))
-        adapter = adapters.get(s.adapter)
+        adapter = adapters.find(s.adapter)
         reader = getattr(adapter, "composer", None)
         if reader is None:
             return self._ring_here_failed(s, "no composer", retry=retry)
@@ -379,8 +379,8 @@ class WakeMixin:
         `working` or `stalled?`, never `idle`, when no hook reaches it; `_first_prompt_typing` then
         sends only on a composer that reads empty. An adapter with no composer reader still needs a
         scraped `idle`. None otherwise."""
-        if s.superseded_by:
-            return None
+        if s.superseded_by or adapters.find(s.adapter) is None:
+            return None  # nothing here can read whether it went in (§4.3 *An adapter this host does not have*)
         if s.id in self._last_hook:
             return "hook" if s.state == "idle" and s.told else None
         if s.hook_seen_at or s.first_prompt_tries or s.state in ("needs-you", "exited", "closed"):
@@ -404,7 +404,7 @@ class WakeMixin:
         `hook_seen_at`, which a restart keeps, never from `_last_hook`, which a restart seeds (TD-720)."""
         now = datetime.now(UTC)
         for s in list(self.sessions.values()):
-            if s.id in self._prompting or not self._first_prompt_due(s):
+            if s.id in self._prompting or s.id in self._unread or not self._first_prompt_due(s):
                 continue
             if (
                 not s.hook_seen_at

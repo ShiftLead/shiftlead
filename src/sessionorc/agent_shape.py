@@ -21,6 +21,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import shape as shape_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, log
+from sessionorc.agent_steps import step_caught
 from sessionorc.agent_tick import _orders
 from sessionorc.models import DEAD, Session, is_live
 
@@ -40,8 +41,9 @@ class ShapeMixin:
         self._shape_at = time.monotonic()
         try:
             sampled = self._shape_pass(now)
-        except Exception:  # noqa: BLE001 — the shape is a reading: a minute missed, never a tick
+        except Exception as e:  # noqa: BLE001 — the shape is a reading: a minute missed, never a tick
             log.exception("sampling the teams' shape failed")
+            step_caught(e)
             return
         if not sampled:
             return  # a quiet minute writes nothing
