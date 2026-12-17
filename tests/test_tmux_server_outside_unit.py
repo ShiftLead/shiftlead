@@ -352,13 +352,17 @@ async def test_a_server_gone_between_the_check_and_the_create_is_not_made_again(
     assert await asyncio.to_thread(agent.tmux.server_pid) is None, "the create started a server outside the unit"
 
 
-@pytest.mark.parametrize("words", ["no server running on /tmp/x", "server exited unexpectedly", "lost server"])
+@pytest.mark.parametrize(
+    "words",
+    ["no server running on /tmp/x", "error connecting to /tmp/x", "server exited unexpectedly", "lost server"],
+)
 async def test_a_server_gone_mid_create_is_refused_the_same_whatever_tmux_prints(
     agent, unit, tmp_path, monkeypatch, words
 ):
     """TD-3072: under load the `-N` create that meets a server ending under it is worded *server exited
-    unexpectedly* (or *lost server*) as well as *no server running*; each is the same refusal, in its words, never a
-    bare tmux error. The create's client is made to print each, deterministically, once the server is gone."""
+    unexpectedly*, *lost server* or *error connecting* as well as *no server running*; each is the same refusal, in its
+    words, never a bare tmux error. The create's client is made to print each, deterministically, once the server is
+    gone."""
     import subprocess
 
     read = agent.proc.cgroup
