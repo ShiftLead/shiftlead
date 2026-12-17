@@ -124,7 +124,8 @@ async def test_a_failed_put_on_the_board_leaves_its_line_on_the_fyi_row(agent, r
     line; the entry stays where it was. The page sends the row's signature, so a row that reads otherwise says so."""
     from shiftlead.ui import app as ui
 
-    _registry(tmp_path, repo)
+    # the repo read before the press, the tick parked: the end's `n` is a reading's, never None (TD-3350)
+    await _registered(agent, repo, tmp_path, monkeypatch)
     heard = await _ops_heard(agent)
     path = str(repo / board.BOARD)
     async with LocalClient() as me:
@@ -142,7 +143,7 @@ async def test_a_failed_put_on_the_board_leaves_its_line_on_the_fyi_row(agent, r
         gate.open()
         end = await _ended(heard, "op-add")
         assert end["state"] == "failed" and end["target"] == f"mail:{mid}" and end["sent"] is False
-        assert end["n"] == agent._repos.n.get(str(repo)), "Put on the board writes the board's repo"
+        assert end["n"] == agent._repos.n[str(repo)], "Put on the board writes the board's repo"
         assert mid in [e["id"] for e in (await me.call("inbox"))["entries"]], "the row stays"
         for _ in range(2):  # the page's read, then a reload's: the home holds the line
             again = await ui.Readings().person_inbox([])
