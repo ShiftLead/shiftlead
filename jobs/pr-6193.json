@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6193",
+ "holder": null,
  "branch": "td3320-tests-audit-findings",
  "pr": 6193,
- "entered_at": "2026-12-17T13:18:50Z",
+ "entered_at": "2026-12-17T13:30:01Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "4463c2cb2cf58a5ca21b555ee86b4a96c51045a2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4463c2cb2cf58a5ca21b555ee86b4a96c51045a2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "4463c2cb2cf58a5ca21b555ee86b4a96c51045a2",
    "at": "2026-12-17T13:18:50Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 4463c2cb2. Every finding of TD-3320..TD-3323 was re-run in a scratch clone at that head: each of the 13 reverts still passes the tests its entry names, and both timer tests fail with a 0.5 s stall. Causes, lines at 148c5bdfb675 and the batch format agree with the code and design 4.9c; ledger check has 0 errors; the branch merges cleanly with main.",
+   "by": "ao-shiftlead-protected-read-job-pr-6193",
+   "to": "merge",
+   "head": "4463c2cb2cf58a5ca21b555ee86b4a96c51045a2",
+   "at": "2026-12-17T13:30:01Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "4463c2cb2cf58a5ca21b555ee86b4a96c51045a2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
