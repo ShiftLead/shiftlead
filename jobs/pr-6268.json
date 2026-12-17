@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6268",
+ "holder": null,
  "branch": "lift/TD-720/until-2026-12-17",
  "pr": 6268,
- "entered_at": "2026-12-17T00:18:39Z",
+ "entered_at": "2026-12-17T00:19:44Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "76a65dc43dcd403a4d56c47817c0b79e702ffcb1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "76a65dc43dcd403a4d56c47817c0b79e702ffcb1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "76a65dc43dcd403a4d56c47817c0b79e702ffcb1",
    "at": "2026-12-17T00:18:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 76a65dc43dcd403a4d56c47817c0b79e702ffcb1. The lift is right: until 2026-12-17 is TD-720's only gate on main, its UTC day has come (design \u00a74.4), the Log line has the form of earlier sweep lifts, nothing else changes, and ledger.py --check gives 0 errors. One finding, not blocking: open PR #6272 (TD-720's look, which gates it again until 2026-12-30) says it supersedes this one and conflicts with it in docs/ledger/TD-720.md. If this merges first, #6272 must be rebased on main's copy with its ledger commands run again; if #6272 merges first, close this one unmerged, as #5204 was after #5214.",
+   "by": "ao-shiftlead-protected-read-job-pr-6268",
+   "to": "merge",
+   "head": "76a65dc43dcd403a4d56c47817c0b79e702ffcb1",
+   "at": "2026-12-17T00:19:44Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "76a65dc43dcd403a4d56c47817c0b79e702ffcb1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
