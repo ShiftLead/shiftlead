@@ -2,17 +2,18 @@
  "id": "TD-3383",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3383",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3383",
  "pr": 6383,
- "entered_at": "2026-12-17T20:53:50Z",
+ "entered_at": "2026-12-17T20:56:17Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "699447fe826ee19f762c379155b9d3aa974a6237",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "699447fe826ee19f762c379155b9d3aa974a6237",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T20:53:50Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6383 at 699447fe (design, four builds, synopsis), the same head the first read passed, against TD-3383 and the code it describes. The shape is right. Three things the builds would be built wrong from, then four smaller ones. BLOCKING 1. Silent loses the holder that hangs inside a turn. Today Holder.silent asks nothing about the state beyond limited and unreachable, so a holder reading stalled? or working with no turn and no work for two hours is replaced. Act 4 now nudges only one reading idle, and Silent comes after it says a holder reads silent only once its line was tried, or where it cannot be nudged, with a closed list (three lines spent, no composer, a state read off the screen, a node at another build) that has no holder in a turn. Built from that list, such a holder is never tried and never silent, and only the 12h lease ends it. Say that a live holder not reading idle needs no line and is silent at two hours as before, and give TD-3459 a test. 2. Two tests of a holder the spell stopped. Section 4.9c counts a rest begun under FULL_LEAD (two minutes) before the spell; 4.4 keeps the word after the spell only where the rest began in it, and TD-3462 tests that a rest begun before the spell reads stalled at once. A holder owed the disk line then reads stalled while it waits for it. Use one test in both. Its edge differs too: the design says under two minutes before, TD-3461 tests that one begun two minutes before is in it. 3. TD-3462 is blocked by TD-3460 alone, but its test until its line has gone in reads the stage_nudge field TD-3459 makes. Add TD-3459 to its Blocked by. NOT BLOCKING 4. The rest clock counts the start of the state, and Silent reads the same clock. set_state moves since at every change, so a hung holder whose screen flips it between working and stalled? would start its two hours again each time, where work_at and turn_at do not move today. Count the start of the state only for a holder reading idle. 5. The synopsis says shiftlead starts no session of its own there while the disk is full, as do the PR body and the title of TD-3460. Section 4.9 holds only the four kinds that wait for room (stage, audit, job, a job review); fills and restarts of the built-in seats and the director still start. Say which. 6. Section 4.9, What a refusal does, still gives why as full or memory. Add disk. 7. Section 4.4a lists the owner of each record field and does not name stage_nudge. It is written by the host that typed, so it is the node's, unlike nudged_at, which is the home's; were it the home's, a node's report of it would be dropped in the merge and the home would never see the try. Name it there and in step 4 of TD-3459. FROM THE FIRST READ: its 1, 2, 4 and 5 hold and are 3, 2, 5 and 6 here. Its 3 does not: at run_until the tick writes wrapup_sent_at even where the wrap-up could not be typed (_enforce_stop_times), so such a holder is winding at once and is killed at a following tick. No change is needed for it.",
+   "by": "ao-shiftlead-second-read-td-3383",
+   "to": "design",
+   "head": "699447fe826ee19f762c379155b9d3aa974a6237",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3383",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T20:54:00Z",
+    "ended": "2026-12-17T20:56:17Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 625663,
+      "cache_write": 143270,
+      "input": 14,
+      "output": 9606,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5023
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T20:56:17Z"
   }
  ],
  "intent": null,
