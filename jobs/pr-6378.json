@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6378",
+ "holder": null,
  "branch": "lift/TD-3315/live-2",
  "pr": 6378,
- "entered_at": "2026-12-17T19:30:39Z",
+ "entered_at": "2026-12-17T19:32:51Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "2f5bba9d5d08d92240f1e58d6c6b83405e422ee7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2f5bba9d5d08d92240f1e58d6c6b83405e422ee7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "2f5bba9d5d08d92240f1e58d6c6b83405e422ee7",
    "at": "2026-12-17T19:30:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2f5bba9d. The diff only drops event (live-2) from TD-3315's Blocked by and logs the lift. Check re-run against origin's promote/live tag as it stands (f88649f33): the file there holds the Event (live-2) text, and TD-3364's fix (5338a0abb, #6356) and #6361 (164f45ad7) are both ancestors of it. Merges cleanly onto main; precheck green.",
+   "by": "ao-shiftlead-protected-read-job-pr-6378",
+   "to": "merge",
+   "head": "2f5bba9d5d08d92240f1e58d6c6b83405e422ee7",
+   "at": "2026-12-17T19:32:51Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "2f5bba9d5d08d92240f1e58d6c6b83405e422ee7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
