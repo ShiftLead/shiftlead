@@ -372,6 +372,23 @@ def test_the_newest_failure_on_a_target_is_the_one_drawn():
     assert row["op_err"] is None
 
 
+def test_the_newest_failure_on_a_mail_entry_is_the_one_drawn():
+    """A mail row holds the same rule as a board's or a ledger's (`lay_mail`): whatever order the home lists an
+    entry's operations in, the failure that ended last is drawn, never one running or done (TD-3384)."""
+    old = _failed(id="op-old", target="mail:m-1", error="first", ended="2026-12-14T10:00:00+00:00")
+    new = _failed(id="op-new", target="mail:m-1", error="second", ended="2026-12-14T10:05:00+00:00")
+    done = _failed(id="op-done", target="mail:m-1", state="done", error=None, ended="2026-12-14T10:09:00+00:00")
+    running = _failed(id="op-run", target="mail:m-1", state="running", error=None, ended=None)
+    for ops in ([old, new], [new, old], [done, new, old, running], [running, old, new, done]):
+        row = {"id": "m-1", "kind": "ask", "text": "Back it up?"}
+        opsmod.lay_mail([row], ops)
+        assert row["op_err"]["op"] == "op-new" and row["op_err"]["words"] == "not decided: second"
+    for ops in ([running], [done], [running, done]):
+        row = {"id": "m-1", "kind": "ask", "text": "Back it up?"}
+        opsmod.lay_mail([row], ops)
+        assert row["op_err"] is None
+
+
 def _witness_tasks(agent) -> list[asyncio.Task[Any]]:
     """The home's witness tasks still running (`OpsMixin._op_witness`'s own)."""
     return [t for t in list(agent.__dict__.get("_bg", ())) if "_op_witness" in t.get_coro().__qualname__]
