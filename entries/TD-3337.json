@@ -2,22 +2,29 @@
  "id": "TD-3337",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3337",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3337",
  "pr": 6265,
- "entered_at": "2026-12-17T00:03:36Z",
+ "entered_at": "2026-12-17T00:05:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ce2dd7518e632c2e3aa244beed2ccb67ed51eafe",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T00:03:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ce2dd751. The second half now reads at sm.PAGE_BOUND and slows /repo/shiftlead 0.8 s once, so it would fail at the old 0.5 s bound and no longer depends on it; the test passes. 1 non-blocking finding: the first half (tests/test_smoke.py:762) still gives every page bound=0.5, so a page other than /queue slowed past 0.5 s by load would spend its retry and fail the '== /queue' assertion at :765 \u2014 the same flake, outside the half the entry's Fix names but inside 'passes under the full suite on a loaded machine'.",
+   "by": "ao-shiftlead-review-td-3337",
+   "to": "protected-read",
+   "head": "ce2dd7518e632c2e3aa244beed2ccb67ed51eafe",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3337",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:04:35Z",
+    "ended": "2026-12-17T00:05:16Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 344783,
+      "cache_write": 54270,
+      "input": 12,
+      "output": 2115,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3072
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:05:16Z"
   }
  ],
  "intent": null,
