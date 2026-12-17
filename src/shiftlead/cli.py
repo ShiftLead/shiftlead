@@ -2418,10 +2418,7 @@ def _gate_read(reading: Any) -> str:
     """*· read 6h ago (asked)* (design §4.7 `ao gate`, TD-233 slice 1), or "" when the profile's
     reading carries no time — an agent too old to say."""
     fetched = reading.get("fetched") if isinstance(reading, dict) else None
-    try:
-        age = _age(fetched) if isinstance(fetched, str) and fetched else "?"
-    except TypeError:  # a stamp with no offset: not this reader's to guess
-        age = "?"
+    age = _age(fetched) if isinstance(fetched, str) and fetched else "?"
     if age == "?":
         return ""
     source = str(reading.get("source") or "asked")

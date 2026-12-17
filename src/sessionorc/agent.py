@@ -204,6 +204,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     WRAPUP_GRACE,  # noqa: F401
     LeadTyped,
     RpcError,  # noqa: F401
+    _absolute,  # noqa: F401
     _alarm_report,  # noqa: F401
     _alarm_since,  # noqa: F401
     _alarm_words,  # noqa: F401
