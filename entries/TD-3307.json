@@ -2,22 +2,29 @@
  "id": "TD-3307",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3307",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3307",
  "pr": 6323,
- "entered_at": "2026-12-17T10:26:42Z",
+ "entered_at": "2026-12-17T10:29:42Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "550e02452539560a3ae6c4f8d6e61f9ec64ded73",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T10:26:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read 550e024. Both tests run on a clock the test moves and assert the calls made (no browser started and every ao read reached; no pause slept), with no elapsed-time assertion; both pass with SMOKE_AO_DELAY=0.4, and tests/test_smoke.py passes whole (69). Tests and ledger only, no findings.",
+   "by": "ao-shiftlead-review-td-3307",
+   "to": "protected-read",
+   "head": "550e02452539560a3ae6c4f8d6e61f9ec64ded73",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3307",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T10:27:42Z",
+    "ended": "2026-12-17T10:29:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 213423,
+      "cache_write": 59546,
+      "input": 8,
+      "output": 2039,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3013
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T10:29:42Z"
   }
  ],
  "intent": null,
