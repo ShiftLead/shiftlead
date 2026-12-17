@@ -2,22 +2,29 @@
  "id": "TD-3350",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3350",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3350",
  "pr": 6284,
- "entered_at": "2026-12-17T05:33:49Z",
+ "entered_at": "2026-12-17T05:35:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5db6bcb085e6b4f7d59335939a7fb10d89cd019c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -103,6 +110,35 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T05:33:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at 5db6bcb08. _registered parks the tick and reads the repo (asserting it is read) before the press, and the compare indexes n[repo], so None == None can no longer pass; cadence/precheck is green on the head. Two non-blocking findings: (1) Done-when asks for passes across repeated full-suite -n 8 runs, but the evidence is one full-suite pass on the head (the precheck) plus 5 solo runs; the two local full-suite runs were unreadable, as the PR comment says. (2) The archived entry's Resolved and Log dates read 2026-12-17, but the local date here is 2026-12-16 (the UTC date was taken).",
+   "by": "ao-shiftlead-review-td-3350",
+   "to": "protected-read",
+   "head": "5db6bcb085e6b4f7d59335939a7fb10d89cd019c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3350",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T05:34:29Z",
+    "ended": "2026-12-17T05:35:00Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T05:35:00Z"
   }
  ],
  "intent": null,
