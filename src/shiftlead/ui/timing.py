@@ -28,13 +28,14 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import gc
 import json
 import math
 import re
 import threading
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Generator, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -169,6 +170,108 @@ def timed(name: str) -> Callable[[Callable[..., Awaitable[Any]]], Callable[..., 
         return run
 
     return wrap
+
+
+class Work:
+    """What one build of the rows costs, told from what it waits for (design §4.4 *What a build costs*, TD-3463), in
+    milliseconds: `cpu`, the CPU time of the build's own steps on the loop (`Stepped`) and of its calls on worker
+    threads (`off`), the decoding of the host agent's answers left out as its wait is (`read`); `gc`, the garbage
+    collections that ran on those threads meanwhile, which `cpu` counts too; `parts`, each named part's wall time
+    less its waits for the host agent's answers (`part`); `waited`, those waits' sum, which a build makes in turn. Wall
+    time past `waited` and `cpu` is waiting too: for the interpreter, the loop or a core."""
+
+    def __init__(self) -> None:
+        self.cpu = self.read = self.gc = self.waited = 0.0
+        self.parts: dict[str, float] = {}
+        self.began = 0.0  # when the collection under way began
+
+    def spent(self, seconds: float) -> None:
+        self.cpu += seconds * 1000
+
+    def decoded(self, seconds: float) -> None:
+        self.read += seconds * 1000
+
+
+_WORK: ContextVar[Work | None] = ContextVar("rows_work", default=None)
+
+
+def _collected(phase: str, _info: dict[str, int]) -> None:
+    """`gc.callbacks`' call, on the thread that collects: counted to the build whose context it runs in, if any."""
+    if (work := _WORK.get()) is None:
+        return
+    if phase == "start":
+        work.began = time.perf_counter()
+    elif work.began:
+        work.gc, work.began = work.gc + (time.perf_counter() - work.began) * 1000, 0.0
+
+
+def work_begin() -> Work:
+    """A build's figures, set for everything it runs in its context, its worker threads' calls among them."""
+    if _collected not in gc.callbacks:
+        gc.callbacks.append(_collected)
+    work = Work()
+    _WORK.set(work)
+    return work
+
+
+def work_now() -> Work | None:
+    return _WORK.get()
+
+
+class Stepped:
+    """`coro` awaited, the CPU time of each of its steps on the loop given to `spent`: what it waits for between two
+    steps, and what the loop runs meanwhile, is not its own."""
+
+    def __init__(self, coro: Awaitable[Any], spent: Callable[[float], None]) -> None:
+        self._coro, self._spent = coro, spent
+
+    def __await__(self) -> Generator[Any, Any, Any]:
+        it: Any = self._coro.__await__()
+        sent: Any = None
+        raised: BaseException | None = None
+        while True:
+            t0 = time.thread_time()
+            try:
+                waits = it.send(sent) if raised is None else it.throw(raised)
+            except StopIteration as e:
+                return e.value
+            finally:
+                self._spent(time.thread_time() - t0)
+            sent = raised = None
+            try:
+                sent = yield waits
+            except BaseException as e:  # noqa: BLE001 — a cancel or a close, handed on to the coroutine
+                raised = e
+
+
+async def off(fn: Callable[..., Any], *a: Any, **k: Any) -> Any:
+    """`asyncio.to_thread`, the call's CPU time counted to the build it is part of; outside one, `to_thread` alone."""
+    if (work := _WORK.get()) is None:
+        return await asyncio.to_thread(fn, *a, **k)
+
+    def run() -> Any:
+        t0 = time.thread_time()
+        try:
+            return fn(*a, **k)
+        finally:
+            work.spent(time.thread_time() - t0)
+
+    return await asyncio.to_thread(run)
+
+
+@contextmanager
+def part(name: str) -> Iterator[None]:
+    """The block's wall time less its waits for the host agent's answers, counted to the build's part `name`; nothing
+    outside a build."""
+    if (work := _WORK.get()) is None:
+        yield
+        return
+    t0, waited = time.perf_counter(), work.waited
+    try:
+        yield
+    finally:
+        took = (time.perf_counter() - t0) * 1000 - (work.waited - waited)
+        work.parts[name] = work.parts.get(name, 0.0) + took
 
 
 def finish(steps: dict[str, Any], key: str, total_ms: float) -> str:
