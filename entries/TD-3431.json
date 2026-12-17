@@ -2,17 +2,18 @@
  "id": "TD-3431",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3431",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3431",
  "pr": 6394,
- "entered_at": "2026-12-17T23:28:19Z",
+ "entered_at": "2026-12-17T23:31:37Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "a4d1327c34d6c589219599237625468a52d7c4f0",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a4d1327c34d6c589219599237625468a52d7c4f0",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -91,6 +97,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T23:28:19Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Changes wanted on #6394 at head a4d1327c34d6c589219599237625468a52d7c4f0. 2 findings, 1 blocking. The rest reads right: the eight written-out copies and the seat close all call gitinfo.clean_and_pushed, \u00a76 rule 3 is changed in the same pull request in the present tense with its dated line in docs/history/TD-3431.md, no control, page, primer or import rule is touched, and the precheck is green on this head. 1 (blocking). models.attention_kind now hides a known count when the other count is unknown, and so drifts from its parity partner. `work_left(s.git) not in (None, UNKNOWN)` returns no row for an exited record whose reading is {\"dirty\": 3} (unpushed missing) or {\"dirty\": 0, \"unpushed\": 2} with dirty not a number: work_left answers UNKNOWN before it looks at the known count. Before this change that reading drew the *unpushed* row. The entry asks to keep an unknown count from drawing a row, not to keep a known non-zero one from drawing it; the pull request's own words (\"a row is drawn only on a known non-zero count\") and the comment in models.py promise the row for a known count, and the code does not give it. The page's half of the pair is unchanged: shiftlead/ui/cards.py still sets the flag on a truthy dirty or unpushed, so inbox.state_kind draws the row the home no longer knows it has (attention_kind's docstring calls the two a parity pair held to the same answers), and such a row would end with no trail entry. No reading taken today lacks a count, so nothing shows now, but this entry exists so that these places cannot drift, and here the change opens a new drift. Wanted: the row is drawn when either count is a known non-zero number (an int, not a bool), whatever the other is, with a table row for it. 2 (not blocking, cured with 1). No row of the table fails without the models.py change. Every reading in tests/test_clean_and_pushed.py gives the same attention_kind under the old `git.get(\"dirty\") or git.get(\"unpushed\")` as under the new line (zero, the two numbers, empty, missing, {}, None and dirty None all read alike), so the row half of test_the_unpushed_row_and_its_pushed_outcome_draw_on_a_known_count would pass on main's models.py; only its _ended_by half and the seat test hold a change. Add readings that tell the two apart: one count a known non-zero number beside a missing one (row drawn), and a count that is truthy but not a number, such as a string (no row).",
+   "by": "ao-shiftlead-protected-read-td-3431",
+   "to": "build",
+   "head": "a4d1327c34d6c589219599237625468a52d7c4f0",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3431",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T23:28:44Z",
+    "ended": "2026-12-17T23:31:37Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1859112,
+      "cache_write": 125063,
+      "input": 32,
+      "output": 9349,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4338
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T23:31:37Z"
   }
  ],
  "intent": null,
