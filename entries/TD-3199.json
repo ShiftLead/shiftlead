@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3199",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
  "entered_at": "2026-12-17T01:32:54Z",
@@ -15,7 +15,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "aef24d7c75950ca2102ac2f12d76e00d97fd3c55",
+   "head": "5f0863148d763887bece7bd88af58636bd8e985b",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -997,6 +997,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T01:32:54Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5f0863148. Ready, no findings. Against aef24d7c7, the head the last protected read shipped, a range-diff shows one change: the rebase puts op_target beside row_id in _ledger_group (src/shiftlead/ui/inbox.py), the only place a ledger row is built, in the form ops.ledger_target names, which is the resolution that read asked for. _press_call's refusal naming its operation still fits main's new _press_run and _op_settle (TD-3255). Every kind in PRESS_RPCS has a slow-home case. In a clone at this head, nine test files (slow home, two browsers, gone row, press ops, precheck rules, the three queue files, UI rows) gave 128 passed, none skipped, browser tests included. The four screenshots match their lines. cadence/precheck is green at this head, which sits on main d47b940ab; I did not run the whole suite myself.",
+   "by": "ao-shiftlead-protected-read-td-3199",
+   "to": "merge",
+   "head": "5f0863148d763887bece7bd88af58636bd8e985b",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T01:33:09Z",
+    "ended": "2026-12-17T01:37:08Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 342539,
+      "cache_write": 102876,
+      "input": 10,
+      "output": 3292,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3079
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 76,
+      "output": 24482,
+      "cache_read": 4007178,
+      "cache_write": 410693,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.4405
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T01:37:08Z"
   }
  ],
  "intent": null,
@@ -1044,6 +1097,10 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "5f0863148d763887bece7bd88af58636bd8e985b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
