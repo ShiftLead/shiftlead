@@ -417,7 +417,8 @@ def witness_prechecks(
 # `author`, whether it is another login's (TD-3150)
 PR_VIEW_FIELDS = "state,mergedAt,headRefOid,baseRefName,statusCheckRollup,isCrossRepository,author"
 OPEN_PR_FIELDS = (
-    f"{PR_FIELDS},statusCheckRollup,mergeStateStatus,baseRefName,isCrossRepository"  # the open read alone (TD-613)
+    # the open read alone (TD-613); `updatedAt` is rule 13's clock (TD-3152)
+    f"{PR_FIELDS},statusCheckRollup,mergeStateStatus,baseRefName,isCrossRepository,updatedAt"
 )
 # a sync PR (design §4.4 *A sync PR is the team's at once*, TD-684): its head branch as agent-cadence's
 # `sync-all.sh` names it, and the lock among its changed files — or, a bump of a pin, the pin's file (TD-1015)
@@ -875,6 +876,7 @@ def _gh_prs(
             row["merge_state"] = str(p.get("mergeStateStatus") or "").upper()
             row["conflicting"] = row["merge_state"] == "DIRTY"
             row["fork"] = bool(p.get("isCrossRepository"))
+            row["updated"] = p.get("updatedAt") or None  # the forge's own: a push, a comment, a review (TD-3152)
         prs.append(row)
     return prs
 
@@ -1149,6 +1151,7 @@ def _gitlab_reading(directory: Path | str, where: str, now: datetime, timeout: f
             "author": str(author.get("username") or "") if isinstance(author, dict) else "",
             "draft": bool(mr.get("draft") or mr.get("work_in_progress")),
             "created": mr.get("created_at") or None,
+            "updated": mr.get("updated_at") or None,  # rule 13's clock, as GitHub's `updatedAt` (TD-3152)
             "closed": None,
             "fork": mr.get("source_project_id") not in (None, mr.get("target_project_id")),
         }

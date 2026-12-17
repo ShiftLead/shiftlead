@@ -175,7 +175,12 @@ def offer_stage(record: Mapping[str, Any] | None, s: Reading, doc: Mapping[str, 
     """The stage an offer of the entry would start a session in: an open record's own, else the way in for its kind."""
     if record is not None and not record.get("closed_at"):
         return str(record["stage"]) if record.get("stage") else None
-    return stage_make._way_in(dict(doc), s.design)
+    return way_in(doc, s.design)
+
+
+def way_in(doc: Mapping[str, Any] | None, design: bool) -> str | None:
+    """The stage a new entry starts in, by its kind (§4.9c *Ways in*); None with no flow read."""
+    return stage_make._way_in(dict(doc), design) if doc is not None else None
 
 
 def step(
@@ -729,6 +734,9 @@ class RepoPass:
     # what each open decided line's job waits on, by its eight hex digits, for rule 13 (`stage_job_tick.board_waits`,
     # TD-2539); None where the jobs' pass did not read them
     board_waits: Mapping[str, Any] | None = None
+    # what each open pull request's work waits on, by its number as text, for rule 13 (`stage_job_tick.pr_waits`,
+    # TD-3152), read once every sweep is done; None where the records or the pull requests were not read
+    pr_waits: Mapping[str, Any] | None = None
     # the forget pass's reading (§4.4 *What the stage passes tell it*, TD-3025): `{team: TeamPass}` for each team whose
     # pass read its records whole (`read: true`), from which its `holders` and `closing` are read; none for another
     holds: Mapping[str, TeamPass] = field(default_factory=dict)

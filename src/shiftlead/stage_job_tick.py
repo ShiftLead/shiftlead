@@ -32,6 +32,7 @@ from shiftlead import (
     stage_job_pass,
     stage_job_start,
     stage_pass,
+    stage_size,
     stage_start,
 )
 from shiftlead import org as orgmod
@@ -169,10 +170,6 @@ def board_waits(
     *cannot run board answers* words, or None), `{why: busy, holder}` (the seat's one running job session) and
     `{why: next}`. A holder is the graph's address: the home's own bare, a node's `id@<node>`."""
 
-    def address(holder: str) -> str:
-        sid, at, node = holder.partition("@")
-        return sid if at and node == local else holder
-
     seat = {str(k): r for k, r in records.items() if r.get("seat") == "board-answers" and not r.get("closed_at")}
     said: list[str | None] = []
     running: list[str | None] = []  # the seat's one running job session, read once and only where a line needs it
@@ -186,7 +183,7 @@ def board_waits(
         if r.get("waits") in ("person", "merging"):
             out[line] = {"why": r["waits"]}
         elif r.get("holder"):
-            out[line] = {"why": "held", "holder": address(str(r["holder"]))}
+            out[line] = {"why": "held", "holder": _address(str(r["holder"]), local)}
         elif not f.started:
             out[line] = {"why": "no_team"}
         elif _past_job_stage(r, f):
@@ -199,10 +196,257 @@ def board_waits(
             if said[0]:
                 out[line] = {"why": "cannot_run", "words": said[0]}
             elif running[0]:
-                out[line] = {"why": "busy", "holder": address(running[0])}
+                out[line] = {"why": "busy", "holder": _address(running[0], local)}
             else:
                 out[line] = {"why": "next"}
     return out
+
+
+PR_SEAT = "unheld-pull-requests"
+
+
+def pr_waits(
+    records: Mapping[str, Mapping[str, Any]],
+    jobs: Mapping[str, Mapping[str, Any]],
+    audits: Mapping[tuple[str, str], Mapping[str, Any]],
+    f: JobFacts,
+    *,
+    entries: Iterable[Mapping[str, Any]] = (),
+    orders: Iterable[Mapping[str, Any]] = (),
+    limits: Mapping[str, stage_size.Limits] | None = None,
+    held: Iterable[Mapping[str, Any]] = (),
+    local: str,
+    cannot: Callable[[], str | None],
+    team_cannot: Callable[[str], str | None],
+) -> dict[str, dict[str, Any]]:
+    """What each open pull request's work waits on, for rule 13 after the cut-over (design §6 rule 13 *An open pull
+    request, after the cut-over*, TD-3152), by its number as text. Read once every sweep of the pass is done: `records`,
+    `jobs` and `audits` are the store's as the pass left them, `held` the starts it held for room (`RepoPass.held`).
+
+    **Carried** (`by` is `stage`, `job` or `audit`, with the carrying record's own instants as `at`): the first of an
+    open stage record whose `pr` it is (with its `entry` and `stage`), the seat for pull requests nobody holds' open
+    job for it, and an audit's run (its filing while the home's gate on it runs, or its fix branch's while it has a
+    holder). `why` is `person`, `held` (with `holder` and the `ref` it claimed), `merging`, `parts`, or what keeps its
+    next session from starting: for a stage record `stopped` (with `team`), `cannot_run` (`team_cannot`'s words),
+    `room`, `queued` (with the `holders` it waits behind) or `next`; for a job `_seat_wait`'s.
+
+    **Not carried** (no `by`): a pickable entry's work reads `room`, `queued` or `next` at the stage a new entry of its
+    kind starts in, with the entry as `offer`; else the seat's order (`orders`) reads the seat's reasons. One that is
+    neither is left out. `{why: board}` is one a board answers' job carries, which rule 13 reads by its line.
+
+    `cannot` is the seat's set's *cannot run* words and `team_cannot` a team's, each asked once and only where needed.
+    A holder is the graph's address, as `board_waits` gives it."""
+    entries, held, limits = [dict(e) for e in entries], list(held), limits or {}
+    opened = {str(k): r for k, r in sorted(records.items()) if not r.get("closed_at")}
+    kinds = {str(e.get("id")): str(e.get("kind") or "") for e in entries}
+    places = _Places(opened, audits, f.docs, limits, held, kinds, local)
+    refused = {str(h.get("ref")) for h in held}
+    said: dict[str, str | None] = {}
+
+    def team_words(team: str) -> str | None:
+        if team not in said:
+            said[team] = team_cannot(team)
+        return said[team]
+
+    seat = _Seat(jobs, f, refused, local, cannot)
+    out: dict[str, dict[str, Any]] = {}
+    for r in jobs.values():
+        if r.get("seat") == "board-answers" and not r.get("closed_at") and _number(r.get("pr")) is not None:
+            out[str(r["pr"])] = {"why": "board"}
+    for tid, r in opened.items():
+        n = _number(r.get("pr"))
+        if n is None or str(n) in out:
+            continue
+        team, stage = str(r.get("team") or ""), str(r.get("stage") or "")
+        got: dict[str, Any] = {"by": "stage", "entry": tid, "stage": stage, "at": _instants(r)}
+        if r.get("waits") == "person":
+            got["why"] = "person"
+        elif r.get("holder"):
+            got.update(why="held", holder=_address(str(r["holder"]), local), ref=tid)
+        elif r.get("waits") in ("merging", "parts"):
+            got["why"] = r["waits"]
+        elif team not in f.started:
+            got.update(why="stopped", team=team)
+        elif words := team_words(team):
+            got.update(why="cannot_run", words=words)
+        elif tid in refused:
+            got["why"] = "room"
+        else:
+            got.update(places.wait(team, stage) or {"why": "next"})
+        out[str(n)] = got
+    for r in seat.jobs.values():
+        n = _number(r.get("object"))
+        if n is not None and str(n) not in out:
+            out[str(n)] = {"by": "job", "at": _instants(r), **seat.wait(n, r)}
+    for (team, name), run in sorted(audits.items()):
+        at = [run.get("started_at")]
+        n = stage_audit.filing_merging(run)
+        if n is not None and str(n) not in out:
+            since = (run.get(stage_audit.FILING_MERGE) or {}).get("since")
+            out[str(n)] = {"by": "audit", "why": "merging", "at": [str(x) for x in (*at, since) if x]}
+        branch = stage_audit.fix_branch(team, name, run.get("started_at")) if run.get("holder") else None
+        for row in f.rows if branch else ():
+            if row.get("state") == "open" and row.get("branch") == branch and str(row.get("number")) not in out:
+                out[str(row["number"])] = {
+                    "by": "audit",
+                    "why": "held",
+                    "holder": _address(str(run["holder"]), local),
+                    "ref": stage_audit.lease_ref(team, name),
+                    "at": [str(x) for x in at if x],
+                }
+    first = f.first_started
+    pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
+    for n, tid in stage_job.entry_prs(pickable, records, f.rows).items():
+        if str(n) not in out and first:
+            key = stage_pass.way_in(f.docs.get(first), kinds.get(tid) == "design-first")
+            wait = {"why": "room"} if tid in refused else places.wait(first, key)
+            out[str(n)] = {"offer": tid, **(wait or {"why": "next"})}
+    for key in stage_job.pr_objects(orders, records, jobs):
+        n = key.removeprefix("pr-")
+        if n not in out:
+            out[n] = seat.wait(int(n), {})
+    return out
+
+
+def _number(value: Any) -> int | None:
+    try:
+        return None if isinstance(value, bool) else int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _address(holder: str, local: str) -> str:
+    """A record's holder as the graph's address: the home's own bare, a node's `id@<node>`."""
+    sid, at, node = holder.partition("@")
+    return sid if at and node == local else holder
+
+
+def _instants(record: Mapping[str, Any]) -> list[str]:
+    """A stage or job record's own instants: its `entered_at` and its newest `history` row's `at`."""
+    rows = [str(h["at"]) for h in record.get("history") or () if isinstance(h, Mapping) and h.get("at")]
+    return [str(x) for x in (record.get("entered_at"), rows[-1] if rows else None) if x]
+
+
+class _Places:
+    """What holds each team's places (§6 rule 13 *It waits for a place*): its `stage_size.Room` as the pass left the
+    records, the same with the pass's starts held for room taken, and the sessions of it by what each holds."""
+
+    def __init__(
+        self,
+        records: Mapping[str, Mapping[str, Any]],
+        audits: Mapping[tuple[str, str], Mapping[str, Any]],
+        docs: Mapping[str, Mapping[str, Any]],
+        limits: Mapping[str, stage_size.Limits],
+        held: Iterable[Mapping[str, Any]],
+        kinds: Mapping[str, str],
+        local: str,
+    ) -> None:
+        self.live: dict[str, stage_size.Room] = {}
+        self.taken: dict[str, stage_size.Room] = {}
+        self.stages: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        self.audits: dict[str, list[dict[str, Any]]] = {}
+        for tid, r in records.items():
+            if r.get("holder"):
+                who = {"holder": _address(str(r["holder"]), local), "entry": tid}
+                if (n := _number(r.get("pr"))) is not None:
+                    who["pr"] = n
+                self.stages.setdefault((str(r.get("team")), str(r.get("stage"))), []).append(who)
+        for team, doc in docs.items():
+            named = {flow3.key_of(a.get("name")) for a in doc.get("audits") or () if isinstance(a, Mapping)}
+            for (t, name), run in sorted(audits.items()):
+                if t == team and name in named and run.get("holder"):
+                    who = {"holder": _address(str(run["holder"]), local), "ref": stage_audit.lease_ref(t, name)}
+                    self.audits.setdefault(team, []).append(who)
+        for team, numbers in limits.items():
+            counted = stage_size.stage_held(records, team)
+            n = len(self.audits.get(team, ()))
+            self.live[team] = stage_size.Room(numbers, counted, n)
+            self.taken[team] = stage_size.Room(numbers, counted.copy(), n)
+        for h in held:
+            kind, _, team = str(h.get("scope") or "").partition(":")
+            room, tid = self.taken.get(team), str(h.get("ref"))
+            if room is not None and kind == "audits":
+                room.take_audit()
+            elif room is not None and kind == "team":
+                at = (records.get(tid) or {}).get("stage") or stage_pass.way_in(
+                    docs.get(team), kinds.get(tid) == "design-first"
+                )
+                if at:
+                    room.take_stage(str(at))
+
+    def wait(self, team: str, stage: str | None) -> dict[str, Any] | None:
+        """What the place a start of `team` at `stage` needs is held by: `{why: queued, holders}` where its stage is at
+        its number, else the team at its `most`, by running sessions; `{why: room}` where a start held for room has it;
+        None where it is free."""
+        live, taken = self.live.get(team), self.taken.get(team)
+        if live is None or taken is None or not stage:
+            return None
+        if live.stage_full(stage):
+            return _queued(self.stages.get((team, stage), ()))
+        if taken.stage_full(stage):
+            return {"why": "room"}
+        if live.team_full():
+            mine = [w for (t, _), ws in self.stages.items() if t == team for w in ws]
+            return _queued([*mine, *self.audits.get(team, ())])
+        return {"why": "room"} if taken.team_full() else None
+
+
+def _queued(holders: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    return {"why": "queued", "holders": sorted((dict(h) for h in holders), key=lambda h: str(h["holder"]))}
+
+
+class _Seat:
+    """The seat for pull requests nobody holds, as rule 13 reads a pull request of its: `board_waits`' reasons over its
+    records, with a start held for room before the one running job, which is `queued` behind that session."""
+
+    def __init__(
+        self,
+        jobs: Mapping[str, Mapping[str, Any]],
+        f: JobFacts,
+        refused: Collection[str],
+        local: str,
+        cannot: Callable[[], str | None],
+    ) -> None:
+        self.jobs = {str(k): r for k, r in sorted(jobs.items()) if r.get("seat") == PR_SEAT and not r.get("closed_at")}
+        self.f, self.local, self.cannot = f, local, cannot
+        self.refused = {r.removeprefix(f"job:{PR_SEAT}/") for r in refused if r.startswith(f"job:{PR_SEAT}/")}
+        self.said: list[str | None] = []
+
+    def wait(self, n: int, r: Mapping[str, Any]) -> dict[str, Any]:
+        """What pull request `n`, its job `r` or none yet, waits on."""
+        if r.get("waits") in ("person", "merging"):
+            return {"why": r["waits"]}
+        if r.get("holder"):
+            return {
+                "why": "held",
+                "holder": _address(str(r["holder"]), self.local),
+                "ref": f"{workorders.PR_PREFIX}{n}",
+            }
+        if not self.f.started:
+            return {"why": "no_team"}
+        if f"pr-{n}" in self.refused:
+            return {"why": "room"}
+        if _past_job_stage(r, self.f):
+            return {"why": "review"}
+        if not self.said:
+            self.said.append(self.cannot())
+        if self.said[0]:
+            return {"why": "cannot_run", "words": self.said[0]}
+        if any(not _past_job_stage(self.jobs.get(k) or {}, self.f) for k in self.refused):
+            return {"why": "room"}  # the seat's one place is a start's that is held for room
+        running = [
+            {"holder": _address(str(x["holder"]), self.local), "pr": _number(x.get("object"))}
+            for x in self.jobs.values()
+            if self._running(x)
+        ]
+        return _queued(running) if running else {"why": "next", "seat": PR_SEAT}
+
+    def _running(self, r: Mapping[str, Any]) -> bool:
+        """Whether a record holds the seat's one place: `stage_job_pass.busy`, or a holder this pass started, which the
+        pass's own reading of the sessions, taken before it, does not have."""
+        if not r.get("holder") or r.get("waits") or _past_job_stage(r, self.f):
+            return False
+        return stage_job_pass.busy(r, self.f) or str(r["holder"]) not in self.f.sessions
 
 
 def _past_job_stage(record: Mapping[str, Any], f: JobFacts) -> bool:

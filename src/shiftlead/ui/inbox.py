@@ -975,7 +975,7 @@ def red_pr_rows(
             # after the cut-over a fork's sync is the person's, since no job takes it (TD-2165)
             orders = [e for e in teamrun.pr_orders(r) if stage_job.fork_sync(e)]
         else:
-            orders = teamrun.pr_orders(r)
+            orders = workorders_mod.red_row_orders(r, str(r.get("root") or root), records)
         repo = str(r.get("name") or Path(str(root)).name)
         for e in orders:
             n = e.get("pr")
@@ -1526,6 +1526,15 @@ def ci_not_run_rows(spells: Mapping[str, Any] | None, now: datetime | None = Non
     return out
 
 
+def _stuck_queued(reason: Mapping[str, Any], name: str, at: datetime) -> str:
+    """The reason of a pull request behind running sessions (§6 rule 13 *It waits for a place*, TD-3152): the first of
+    them's own, an idle one's without *with it open*, since what it has open is its own work."""
+    words = _stuck_reason(reason, name, at)
+    if reason.get("state") == "idle":
+        words = words.removesuffix(" with it open")
+    return f"it waits for a place, and {words}"
+
+
 def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
     """A stuck row's *<reason>* (§6 rule 13 *Stuck work*, §4.5a *Queue card / Inbox: stuck row*): rule 13's own words
     for `stalled`, `restart` (*waits on your Restart: <word>*, TD-1924), `idle`, `unfillable` (its `why` as is) and
@@ -1548,21 +1557,31 @@ def _stuck_reason(reason: Mapping[str, Any], name: str, at: datetime) -> str:
         return _stuck_team_words(reason, at)
     if s == "job":
         return _stuck_job_words(reason)
+    if s == "pr":
+        return "no session holds it and no flow carries it"
     return unanswered_mod.words({**reason, "name": reason.get("name") or name}, at).rstrip(".")
 
 
 def _stuck_job_words(reason: Mapping[str, Any]) -> str:
-    """A decided line's job after the cut-over (§4.9e *Rule 13*, TD-2539): why nobody holds it, in rule 13's words."""
-    why = reason.get("why")
+    """A decided line's job after the cut-over (§4.9e *Rule 13*, TD-2539), or the record or seat an open pull request
+    waits on (§6 rule 13, TD-3152): why nobody holds it, in rule 13's words."""
+    why, entry = reason.get("why"), reason.get("entry")
     if why == "no_team":
         return f"no team of {reason.get('repo') or 'its repo'} is started"
+    if why == "stopped":
+        return f"{reason.get('team') or 'its team'} is not started"
     if why == "cannot_run":
         return str(reason.get("words") or "its built-in set cannot run board answers")
+    if why == "parts":
+        return f"{entry or 'its entry'} waits for its parts, and nothing takes its pull request"
+    if why == "next" and entry:
+        stage = f"'s {reason['stage']}" if reason.get("stage") else ""
+        return f"the home has not offered {entry}{stage}"
     if why == "merging":
         return "its pull request waits on the home's merge"
     if why == "review":
         return "its review has not started"
-    return "board answers has not started on it"
+    return f"{'unheld pull requests' if reason.get('seat') else 'board answers'} has not started on it"
 
 
 def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
@@ -1622,6 +1641,10 @@ def stuck_rows(
     a team read whole (its name the team's, no **Open**); `stuck_onto_boards` lays it on the line's own row where the
     page holds one, which is then drawn in its place.
 
+    A `pr:<repo>#<n>` entry (an open pull request, after the cut-over, TD-3152) is a row here: its work *<repo>'s PR
+    #<n>*, with *(<TD-n>, <stage>)* where a stage record carries it, on that entry's card, else on the card of the entry
+    the pull request names (`item_home`); no actor where no session is read for it.
+
     A `needs_you` reason (TD-1497 slice 3) is a row carrying `under_pending`: `stuck_onto_holders` lays its words
     as a line under the actor's own pending row and drops it, never a row of its own; the same function lays the
     words of a stopped holder's actor under that holder's state row. A malformed host record costs rows, never the
@@ -1634,11 +1657,18 @@ def stuck_rows(
     for key, v in sorted(stuck.items()):
         if not isinstance(key, str) or not isinstance(v, Mapping):
             continue
-        board = key.startswith("board:")
-        if not board and not key.startswith("ask:"):
+        board, pr = key.startswith("board:"), key.startswith("pr:")
+        if not board and not pr and not key.startswith("ask:"):
             continue
         reason, actor, work = v.get("reason"), v.get("actor"), v.get("work")
-        repo = str(v.get("repo") or "") if board else ""
+        repo = str(v.get("repo") or "") if board or pr else ""
+        if pr:
+            named = work.get("repo") if isinstance(work, Mapping) else None
+            work = {"about": str(v.get("entry") or ""), "refs": [], "repo": str(named or repo), "pr": v.get("pr")}
+            if not repo or not isinstance(v.get("pr"), int):
+                continue
+            if not isinstance(actor, Mapping):
+                actor = {"id": "", "name": ""}
         if board:
             # a decided line: its work is the line (`stuck_onto_boards` names it from the row); a team read whole
             # has no actor, its name the team's (§6 rule 13 *What the person sees*)
@@ -1654,11 +1684,14 @@ def stuck_rows(
         name = str(actor.get("name") or aid)
         if board:
             what = f"the decided line on {repo}'s board"
+        elif pr:
+            by = ", ".join(str(x) for x in (v.get("entry"), v.get("stage")) if x)
+            what = f"{repo}'s PR #{v['pr']}" + (f" ({by})" if by else "")
         else:
             frm = str(work.get("from") or "")
             to = ", ".join(str(n) for n in work.get("to_names") or () if n) or name
             what = f"your ask to {to}" if frm == PERSON else f"{work.get('from_name') or frm}'s ask to {to}"
-        why = _stuck_reason(reason, name, at)
+        why = (_stuck_queued if v.get("queued") else _stuck_reason)(reason, name, at)
         try:
             more = int(actor.get("more") or 0)
         except (TypeError, ValueError):
@@ -1683,6 +1716,7 @@ def stuck_rows(
                     "about": str(work.get("about") or ""),
                     "refs": refs,
                     "repo": str(work.get("repo") or ""),
+                    **({"pr": work["pr"]} if pr else {}),
                 },
                 "work_words": what,
                 "reason_words": why,

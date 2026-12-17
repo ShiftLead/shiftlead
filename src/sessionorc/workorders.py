@@ -25,7 +25,7 @@ import re
 import signal
 import subprocess
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -845,6 +845,36 @@ def holds_pr(record: Any, pr: dict[str, Any]) -> bool:
         return True
     branch = (record.git or {}).get("branch")
     return bool(branch) and branch == pr.get("branch")
+
+
+def serviced(root: str | Path, records: Iterable[Any]) -> bool:
+    """Whether a team services the repo at `root` (design §4.4 *In a team's lanes*): one of its records, live or
+    ended and never one resumed as another, carries a team. `records` are the home's `Session`s or a page's mappings."""
+
+    def got(r: Any, key: str) -> Any:
+        return r.get(key) if isinstance(r, Mapping) else getattr(r, key, None)
+
+    here = Path(root).resolve()
+    return any(
+        Path(str(got(r, "repo"))).resolve() == here
+        for r in records
+        if got(r, "team") and got(r, "repo") and not got(r, "superseded_by")
+    )
+
+
+def red_row_orders(reading: Mapping[str, Any] | None, root: str | Path, records: Iterable[Any]) -> list[dict[str, Any]]:
+    """The orders of a served repo's reading that have an *Inbox row: red PR* (design §4.5a): each pull request order
+    but a filing one, in a repo no team services; none in one a team services, where an order is the seat's. The row
+    (`shiftlead.ui.inbox.red_pr_rows`) and rule 13's *Left to the person* (§6, TD-3152) both call it, so the two never
+    disagree. A fork's sync in a serviced repo has the row too, after the cut-over: the row's alone, since rule 13
+    reads no fork's."""
+    got = ((reading or {}).get("pr_orders") or {}).get("orders")
+    orders = [
+        e
+        for e in (got if isinstance(got, list) else ())
+        if isinstance(e, dict) and e.get("id") and isinstance(e.get("pr"), int) and not e.get("filing")
+    ]
+    return [] if not orders or serviced(root, records) else orders
 
 
 def red_holders(

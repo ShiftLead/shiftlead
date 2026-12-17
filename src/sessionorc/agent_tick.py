@@ -729,8 +729,9 @@ class TickMixin:
         """Rule 13 (design §6 *Stuck work*, TD-1496): at the home, each tick, whether open work has a live
         session able to act on it, kept as `stuck: {<key>: {since, reason, actor}}` on `host.json` for the work
         none has acted on for longer than its kind's wait — recomputed whole each tick, so an entry drops the
-        tick an actor acts or the work closes. Two kinds: an open `ask` to a session (`ask:<id>`) and a decided
-        board line waiting on a session (`board:<key>`, `_stuck_orders`, its clock kept as `stuck_open`). It rings
+        tick an actor acts or the work closes. Three kinds: an open `ask` to a session (`ask:<id>`), a decided
+        board line waiting on a session (`board:<key>`, `_stuck_orders`, its clock kept as `stuck_open`) and, after the
+        cut-over alone, an open pull request (`pr:<repo>#<n>`, `_stuck_prs`, TD-3152). It rings
         no session and presses nothing; a surprise is a log line and the last reading stands. Where every actor
         not acting names when its reason ends, soon enough, the work's `waiting_until` is kept in memory beside it
         (`_stuck_until`), recomputed each tick and served with the reading, never stored."""
@@ -742,6 +743,9 @@ class TickMixin:
             old = self._host_rec.get("stuck") or {}
             old_open = self._host_rec.get("stuck_open") or {}
             new, new_open = self._stuck_orders(graph, old, old_open, now, until)
+            if self._first_shape_off:  # before the cut-over no pull request is read (§6 rule 13, TD-1571)
+                for mine, got in zip((new, new_open), self._stuck_prs(graph, old, old_open, now, until), strict=True):
+                    mine.update(got)
             for e in stuck_mod.open_asks(graph):
                 opened = _parse(e.at)
                 actors, walked = [], set()
@@ -874,6 +878,182 @@ class TickMixin:
                     fold=None,  # each its own send: a one-off (§4.10 rule 2)
                 )
 
+    @staticmethod
+    def _stuck_kept(
+        prefix: str, old: dict[str, Any], old_open: dict[str, Any]
+    ) -> tuple[set[str] | None, dict[str, dict[str, Any]]]:
+        """The home's roster by name (None: it could not be read, and nothing drops for it), and the stored entries of
+        one kind of work in `stuck` and `stuck_open` (`open`), without those of a repo that left the roster."""
+        roster: set[str] | None
+        try:
+            roster = {Path(p).name for p in hosts.local_host().repos()}
+        except Exception:  # noqa: BLE001 — a roster that cannot be read drops nothing
+            log.exception("reading the roster for rule 13 failed")
+            roster = None
+        return roster, {
+            m: {
+                k: v
+                for k, v in d.items()
+                if str(k).startswith(prefix) and isinstance(v, dict) and (roster is None or v.get("repo") in roster)
+            }
+            for m, d in (("stuck", old), ("open", old_open))
+        }
+
+    def _stuck_prs(
+        self,
+        graph: dict[str, Session],
+        old: dict[str, Any],
+        old_open: dict[str, Any],
+        now: datetime,
+        until: dict[str, str],
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Rule 13's open pull requests, after the cut-over (design §6 rule 13 *An open pull request, after the
+        cut-over*, TD-3152): the `pr:` entries of `stuck` and `stuck_open` this tick. A repo whose pull requests were
+        not read keeps its entries as stored; an unserved one's are the person's and drop. Of a repo read, a pull
+        request no longer open, a draft, a fork's or one a board answers' job carries drops; every other is read
+        (`_stuck_pr`), unless its repo's ledger or boards are not read, whose login it is is not known, or its row has
+        no readable `updated`: then nothing opens and what is stored stands. A repo the stage pass has left no reading
+        of (`_pr_waits`) reports none, its clocks kept."""
+        roster, kept = self._stuck_kept(stuck_mod.PR, old, old_open)
+        readings = {Path(root).name: (root, v) for root, v in self._repos.items()}
+        roots = queue_mod.repo_roots(self._repos)
+        stuck_new: dict[str, Any] = {}
+        open_new: dict[str, Any] = {}
+        for name in sorted({*readings, *(v["repo"] for d in kept.values() for v in d.values())}):
+            root, reading = readings.get(name, ("", None))
+            prs = reading.get("prs") if isinstance(reading, dict) else None
+            if roster is not None and name not in roster:
+                continue
+            if reading is not None and seams_mod.unserved(reading):
+                continue
+            if not isinstance(prs, dict) or "error" in prs or not isinstance(prs.get("open"), list):
+                for m, out in (("stuck", stuck_new), ("open", open_new)):
+                    out.update({k: v for k, v in kept[m].items() if v.get("repo") == name})
+                continue
+            waits = self._pr_waits.get(name)
+            settled = stuck_mod.board_read(reading) == "good" and stuck_mod.ledger_read(reading)
+            facts = self._pr_facts(graph, root, reading, roots, now) if settled and waits is not None else None
+            for row in prs["open"]:
+                n = row.get("number") if isinstance(row, dict) else None
+                if not isinstance(n, int) or row.get("draft") or row.get("fork"):
+                    continue
+                key = stuck_mod.pr_key(name, n)
+                wait = (waits or {}).get(str(n)) or {}
+                if wait.get("why") == "board":
+                    continue
+                stored = {m: d[key] for m, d in kept.items() if key in d}
+                unread = row.get("outside") == reports.LOGIN_UNREAD or stuck_mod.pr_open_at(row.get("updated")) is None
+                if unread or not settled:
+                    stuck_new.update({key: stored["stuck"]} if "stuck" in stored else {})
+                    open_new.update({key: stored["open"]} if "open" in stored else {})
+                    continue
+                if facts is None:  # no reading of what its work waits on yet: not reported, its clock kept
+                    open_new.update({key: stored["open"]} if "open" in stored else {})
+                    continue
+                opened, got, w = self._stuck_pr(graph, name, row, wait, facts, stored.get("open"), now)
+                if opened is not None:
+                    open_new[key] = opened
+                if got is not None:
+                    stuck_new[key] = got
+                    if w is not None:
+                        until[key] = stuck_mod.iso(w)
+        return stuck_new, open_new
+
+    def _pr_facts(
+        self, graph: dict[str, Session], root: str, reading: dict[str, Any], roots: dict[str, str], now: datetime
+    ) -> dict[str, Any]:
+        """What one repo's pull requests are read with (`_stuck_pr`): its records, the entry each pull request names,
+        and what of it the person already has — the entries and pull requests open questions, gates and board items
+        name, and those an Inbox row of the person's names (§6 rule 13 *Left to the person*)."""
+        at = str(reading.get("root") or root)
+        names = {Path(root).name, str(reading.get("name") or Path(root).name)}
+        entries, numbers = stuck_mod.with_the_person(reading, names)
+        return {
+            "peers": {a: r for a, r in graph.items() if r.repo == root},
+            "names": stuck_mod.pr_entries(reading.get("prs")),
+            "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
+            "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
+            "prs": numbers
+            | {o["pr"] for o in workorders.red_row_orders(reading, at, graph.values())}
+            | stuck_mod.ci_listed(self._host_rec.get("ci_spells"), root),
+        }
+
+    def _stuck_pr(
+        self,
+        graph: dict[str, Session],
+        repo: str,
+        row: dict[str, Any],
+        wait: dict[str, Any],
+        facts: dict[str, Any],
+        prev: dict[str, Any] | None,
+        now: datetime,
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, datetime | None]:
+        """One open pull request read (§6 rule 13): its `stuck_open` entry, its `stuck` entry while it is stuck, and
+        the instant its reason ends at where it is drawn at *waiting*. `wait` is what the stage pass read of its work
+        (`stage_job_tick.pr_waits`). Left to the person, behind a start held for room, or held by a session with its own
+        question open about it, it is not read; behind running sessions (`queued`) it is read against them; each keeps
+        `asked` set in its `stuck_open` entry, whose `at` the first tick of none moves."""
+        n, carried = int(row["number"]), bool(wait.get("by"))
+        why = str(wait.get("why") or "")
+        entry = stuck_mod.own_entry(wait.get("entry")) or facts["names"].get(n, "")
+        mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
+        holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
+        left = (
+            why == "person"
+            or (bool(entry) and entry in facts["entries"])
+            or n in facts["prs"]
+            or reports.another_login(row)
+            or any(stuck_mod.about_pr(e, n) for e in facts["questions"])
+            or (holder is not None and stuck_mod.own_question(holder, entry, n))
+        )
+        behind = carried or not mine  # only its own holders stand before what its next session waits for
+        with_person = carried and why != "held" and any(stuck_mod.persons_own(r, graph) for r in mine.values())
+        room = behind and not with_person and why == "room"
+        queued = behind and not with_person and why == "queued"
+        asked = left or room or queued
+        opened = stuck_mod.opened(prev, repo, None, now, asked=asked) if asked or prev else None
+        if left or room or with_person:
+            return opened, None, None
+        instants: list[Any] = [row.get("updated"), (opened or {}).get("at"), *(wait.get("at") or () if carried else ())]
+        if holder is not None and wait.get("ref"):
+            instants.append(stuck_mod.claim_at(holder, stuck_mod.own_entry(wait["ref"])))
+        elif not carried:
+            instants += [stuck_mod.pr_claim_at(r, n) for r in mine.values()]
+        at = stuck_mod.pr_open_at(*instants) or now
+
+        def one(sid: str, idle_clock: datetime | None) -> stuck_mod.Actor:
+            stamp = self._unanswered_at(graph, sid, now, question_at=stuck_mod.iso(at), kind="ask", skip=None)
+            r = graph.get(sid)
+            return stuck_mod.judge(
+                r, sid, stamp, unfillable=self.unfillable, open_at=at, idle_clock=idle_clock, now=now, records=graph
+            )
+
+        def ahead(h: dict[str, Any]) -> stuck_mod.Actor:
+            r = graph.get(str(h["holder"]))  # its own idle start: its turns are work on what it holds
+            a = one(str(h["holder"]), agent_common.idle_from(r) if r is not None else None)
+            a.acting = a.acting or (r is not None and stuck_mod.own_question(r, str(h.get("entry") or ""), h.get("pr")))
+            return a
+
+        if carried and why == "held":
+            actors = [one(str(wait["holder"]), at)]
+        elif not carried and mine:
+            actors = [one(a, at) for a in mine]
+        elif queued:
+            actors = [ahead(h) for h in wait.get("holders") or ()]
+        else:
+            reason = stuck_mod.pr_reason(wait, repo)
+            actors = [stuck_mod.Actor(repo, "", repo, reason=reason, since=at, team=True)]
+        after = mail.STUCK_ORDER_AFTER if carried else mail.STUCK_PR_AFTER
+        got = stuck_mod.reading(actors, now, after)
+        if got is None:
+            return opened, None, None
+        got |= {"repo": repo, "pr": n}
+        if carried and wait.get("entry"):
+            got |= {"entry": str(wait["entry"]), "stage": str(wait.get("stage") or "")}
+        if queued:
+            got["queued"] = True
+        return opened, got, stuck_mod.waiting_until(actors, now, after)
+
     def _stuck_orders(
         self,
         graph: dict[str, Session],
@@ -891,16 +1071,7 @@ class TickMixin:
         exactly as stored; a repo that left the roster drops its entries. A line whose `Context:` entry the person
         is asked about (`stuck.asked_refs`) is not read: its `stuck_open` is still moved, with `asked` set, and it
         has no `stuck` entry. `until` gains each stuck line's `waiting_until`."""
-        try:
-            roster = {Path(p).name for p in hosts.local_host().repos()}
-        except Exception:  # noqa: BLE001 — a roster that cannot be read drops nothing
-            log.exception("reading the roster for rule 13 failed")
-            roster = None
-        mine = {
-            m: {k: v for k, v in d.items() if str(k).startswith("board:") and isinstance(v, dict)}
-            for m, d in (("stuck", old), ("open", old_open))
-        }
-        kept = {m: {k: v for k, v in d.items() if roster is None or v.get("repo") in roster} for m, d in mine.items()}
+        roster, kept = self._stuck_kept("board:", old, old_open)
         # by the root's own name (`root.name`), as each entry's `repo` and the roster read it — never the reading's
         # registry name, which need not be its directory's
         readings = {Path(root).name: (root, v) for root, v in self._repos.items()}

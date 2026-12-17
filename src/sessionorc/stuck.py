@@ -1,10 +1,12 @@
 """Stuck work (design §6 rule 13 *Stuck work*, TD-1470, built by TD-1496): whether open work has a live session
 able to act on it, read at the home each tick.
 
-The work is of two kinds, each with its **actors**: an open `ask` to a session (its addressees, each walked to
-its newest record) and a decided board line waiting on a session (its holders, else its lanes' records). This
-module holds the parts that need no host agent: which asks are open (`open_asks`), whether one actor is acting
-and, where it is not, its reason and its clock (`judge`), and the work's reading from its actors (`reading`).
+The work is of three kinds, each with its **actors**: an open `ask` to a session (its addressees, each walked to
+its newest record), a decided board line waiting on a session (its holders, else its lanes' records) and, after the
+cut-over, an open pull request (TD-3152: the holder of the record that carries it, the sessions it waits behind for a
+place, or the live sessions that hold it). This module holds the parts that need no host agent: which asks are open
+(`open_asks`), whether one actor is acting and, where it is not, its reason and its clock (`judge`), and the work's
+reading from its actors (`reading`).
 The tick's `_stuck_pass` gathers the inputs — the walk, `unanswered.read`'s stamp, rule 3's `unfillable` — and
 keeps the result on `host.json` as `stuck`. It rings no session and presses nothing."""
 
@@ -19,9 +21,10 @@ from typing import Any
 
 from sessionorc import agent_common, mail, naming, work, workorders
 from sessionorc import ledger as ledger_mod
-from sessionorc.models import PERSON, MailEntry, Session, normalize_ref
+from sessionorc.models import PERSON, MailEntry, Session, normalize_ref, reference_of
 
 ENDED = ("exited", "closed")
+PR = "pr:"  # an open pull request's key, `pr:<repo>#<n>`: a number is its repo's own, and the map is the home's
 
 
 def _when(value: Any) -> datetime | None:
@@ -262,20 +265,23 @@ def waiting_until(actors: Iterable[Actor], now: datetime, wait: timedelta) -> da
 
 
 def shape_ok(key: str, value: Any) -> bool:
-    """A `stuck` entry as `HostStore.load` keeps it: a key `ask:<id>` or `board:<key>`, a `since` and a `reason`;
-    a `board:` entry carries its `repo`."""
+    """A `stuck` entry as `HostStore.load` keeps it: a key `ask:<id>`, `board:<key>` or `pr:<repo>#<n>`, a `since` and a
+    `reason`; a `board:` entry carries its `repo`, and a `pr:` one its `repo` and its number, `pr`."""
     if not isinstance(value, Mapping) or not isinstance(value.get("since"), str):
         return False
     if not isinstance(value.get("reason"), Mapping) or not isinstance(value["reason"].get("state"), str):
         return False
-    if key.startswith("board:"):
-        return isinstance(value.get("repo"), str) and bool(value["repo"])
-    return key.startswith("ask:")
+    if key.startswith(("board:", PR)) and not (isinstance(value.get("repo"), str) and value["repo"]):
+        return False
+    if key.startswith(PR):
+        return isinstance(value.get("pr"), int) and not isinstance(value["pr"], bool)
+    return key.startswith(("ask:", "board:"))
 
 
 def open_shape_ok(key: str, value: Any) -> bool:
-    """A `stuck_open` entry as `HostStore.load` keeps it: `board:<key>` → `{at, repo, holder?, asked?}`."""
-    if not key.startswith("board:") or not isinstance(value, Mapping):
+    """A `stuck_open` entry as `HostStore.load` keeps it: `board:<key>` or `pr:<repo>#<n>` → `{at, repo, holder?,
+    asked?}`."""
+    if not key.startswith(("board:", PR)) or not isinstance(value, Mapping):
         return False
     if not isinstance(value.get("at"), str) or _when(value["at"]) is None:
         return False
@@ -409,6 +415,166 @@ def asked_about(order: Mapping[str, Any], asked: set[str]) -> bool:
     among `asked` — a PR, a repo-qualified ref, more than one ref or no `Context:` has no such question."""
     refs = [str(r) for r in (order.get("entry") or {}).get("refs") or ()]
     return len(refs) == 1 and bool(_BARE_TD.fullmatch(refs[0])) and normalize_ref(refs[0]) in asked
+
+
+# -- an open pull request, after the cut-over (§6 rule 13 *An open pull request, after the cut-over*, TD-3152) ------
+
+_PR_REF = re.compile(r"(?i)pr:(\d{1,6})")
+
+
+def pr_key(repo: str, number: int) -> str:
+    return f"{PR}{repo}#{number}"
+
+
+def _own(found: Iterable[str], names: Iterable[str]) -> set[str]:
+    """The entries among `found` (`queue.refs`') that are the repo's own, bare: a bare `TD-n`, or one qualified by one
+    of the repo's `names`."""
+    mine = {n.lower() for n in names}
+    out = set()
+    for ref in found:
+        repo, _, tid = ref.rpartition("#")
+        if not repo or repo.lower() in mine:
+            out.add(tid)
+    return out
+
+
+def own_entry(tid: Any) -> str:
+    """An entry id as this rule compares it (`TD-7` and `TD-007` are one)."""
+    return normalize_ref(str(tid)) if tid else ""
+
+
+def pr_entries(prs: Mapping[str, Any] | None) -> dict[int, str]:
+    """The entry each of a repo's pull requests names, by number (`queue.pr_refs`), in `own_entry`'s form; one naming
+    another repo's entry has none."""
+    from sessionorc import queue as queue_mod  # `queue` reaches this module through `rank` and `store`
+
+    out: dict[int, str] = {}
+    for key, ref in queue_mod.pr_refs("r", prs).items():
+        repo, _, tid = ref.rpartition("#")
+        if repo == "r":
+            out[int(key.rpartition("#")[2])] = own_entry(tid)
+    return out
+
+
+def about_pr(e: MailEntry, number: int) -> bool:
+    """Whether a question is about pull request `number` of its repo: its `about` is `#<n>`, `<n>` or `pr:<n>`, or its
+    `pr` is the number. This rule's own match: `reference_of` reads no `pr:<n>`, and the *waiting* marks read it."""
+    if e.pr == number or reference_of(e.about) == f"#{number}":
+        return True
+    m = _PR_REF.fullmatch(str(e.about or "").strip())
+    return m is not None and int(m.group(1)) == number
+
+
+def own_question(r: Session, entry: str, number: int | None) -> bool:
+    """Whether a session has an open `ask` or `steer` of its own (its `outbox`) about what it holds: the entry, or the
+    pull request."""
+    return any(
+        e.open
+        and e.kind in ("ask", "steer")
+        and ((entry and reference_of(e.about) == own_entry(entry)) or (number is not None and about_pr(e, number)))
+        for e in r.outbox
+    )
+
+
+def person_questions(
+    person_inbox: Iterable[MailEntry], root: str, roots: Mapping[str, str], now: datetime
+) -> list[MailEntry]:
+    """The person inbox's open `ask`s and `steer`s of the repo at `root`, filtered as a line's are (`asked_refs`)."""
+    return [
+        e
+        for e in person_inbox
+        if e.open
+        and e.kind in ("ask", "steer")
+        and e.repo
+        and _same_root(roots.get(e.repo), root)
+        and not in_snoozed_fold(e, now)
+    ]
+
+
+def ledger_read(reading: Any) -> bool:
+    """Whether a repo reading's ledger was read: its entries are there, and its last read did not fail."""
+    led = reading.get("ledger") if isinstance(reading, Mapping) else None
+    return isinstance(led, Mapping) and "error" not in led and isinstance(led.get("entries"), list)
+
+
+def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[set[str], set[int]]:
+    """The entries of a repo, and the pull requests, its own records leave to the person: an entry gated `decision
+    (<person>)` (`ledger.decided_by`), one an open, undecided board item but a `watch` or an `fyi` names in its
+    `Context:` or `Parts:`, whatever its `Due:`, and the pull request such an item's `Context:` names where it names no
+    entry (`queue.context_pr`)."""
+    from sessionorc import queue as queue_mod
+
+    names = list(names)
+    entries = {
+        own_entry(e.get("id"))
+        for e in (reading.get("ledger") or {}).get("entries") or ()
+        if isinstance(e, Mapping) and ledger_mod.decided_by(dict(e), ledger_mod.PERSON_OWNER)
+    }
+    prs: set[int] = set()
+    for b in (reading.get("boards") or {}).get("boards") or ():
+        for it in (b.get("items") or ()) if isinstance(b, Mapping) else ():
+            if not isinstance(it, Mapping) or it.get("decided") or it.get("closed"):
+                continue
+            if it.get("kind") in ("watch", "fyi"):
+                continue
+            context = str(it.get("context") or " ".join(str(r) for r in it.get("refs") or ()))
+            named = queue_mod.refs(context)
+            entries |= _own([*named, *(r for p in it.get("parts") or () for r in queue_mod.refs(str(p)))], names)
+            if not named and (n := queue_mod.context_pr(context)) is not None:
+                prs.add(n)
+    return entries, prs
+
+
+def ci_listed(spells: Any, root: str) -> set[int]:
+    """The pull requests of the repo at `root` that a standing *CI not starting* spell lists (`ci_spells`' `row`)."""
+    return {
+        it["pr"]
+        for spell in (spells.values() if isinstance(spells, Mapping) else ())
+        if isinstance(spell, Mapping)
+        for it in ((spell.get("row") or {}).get("items") or ())
+        if isinstance(it, Mapping) and isinstance(it.get("pr"), int) and _same_root(it.get("root"), root)
+    }
+
+
+def pr_claim_at(r: Session, number: int) -> datetime | None:
+    """A holder's newest declared claim that names pull request `number`; a derived claim's `at` is each pass's own and
+    never counts."""
+    return _latest(
+        *(
+            p.at
+            for p in r.progress
+            if p.status == "claimed"
+            and (p.source or "declared") == "declared"
+            and (p.ref == f"{workorders.PR_PREFIX}{number}" or p.pr == number or p.review_pr == number)
+        )
+    )
+
+
+def pr_open_at(*values: Any) -> datetime | None:
+    """A pull request's open time (*Its clock*): the latest of the instants given, those that cannot be read left
+    out."""
+    return _latest(*values)
+
+
+def pr_reason(wait: Mapping[str, Any], repo: str) -> dict[str, Any]:
+    """Why nothing acts on a pull request no session is read for: `{state: job, why, …}` from what the stage pass read
+    of it (`stage_job_tick.pr_waits`), with what its words name (the team, the entry and stage, the seat, the repo, the
+    *cannot run* words); with no such reading of it, `{state: pr, why: nobody}`."""
+    why = str(wait.get("why") or "")
+    if not why:
+        return {"state": "pr", "why": "nobody"}
+    out: dict[str, Any] = {"state": "job", "why": why}
+    if why == "no_team":
+        out["repo"] = repo
+    entry = wait.get("entry") or wait.get("offer")
+    for k, v in (("team", wait.get("team")), ("words", wait.get("words")), ("seat", wait.get("seat"))):
+        if v:
+            out[k] = str(v)
+    if why in ("next", "parts") and entry:
+        out["entry"] = str(entry)
+        if why == "next" and wait.get("stage"):
+            out["stage"] = str(wait["stage"])
+    return out
 
 
 def _has_lane_ids(mark: Any) -> bool:
