@@ -1281,7 +1281,8 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     the picker at *none*, as the strip notes it. After the cut-over every switched team is listed too (§4.9d *The
     pages' display readings know a switched team*, TD-2584), on its setting's repo and host (`uiconf.switched_host`,
     which may name a node; a defined team's setting over its file's): one only `settings.yml` holds has no roles,
-    member lines or manager here, so its Role is `plain` alone."""
+    member lines or manager here, so its Role is `plain` alone. `logins` is a switched team's list in order, which the
+    Login pick opens on (§4.9e *A session the person starts*, TD-3418)."""
     org, _notes = org_here()
     here = host_name()
     said = uiconf.switched_teams()
@@ -1299,15 +1300,15 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "manager": mid if mid and teamrun.can_control(sessions, mid) else "",
                 "lines": [{"line": m.name, "role": m.role} for m in t.members if m.role],
                 "not_running": teamrun.not_running(t, sessions),
+                "logins": uiconf.switched_logins(t.name),
             }
         )
     for name, repo in said.items():
         if name not in org.teams:
             host = uiconf.switched_host(name) or here
             dirs = [str(path)] if (path := org.checkout(repo, host)) else []
-            out.append(
-                {"name": name, "host": host, "dirs": dirs, "roles": [], "manager": "", "lines": [], "not_running": ""}
-            )
+            bare = {"roles": [], "manager": "", "lines": [], "not_running": ""}
+            out.append({"name": name, "host": host, "dirs": dirs, **bare, "logins": uiconf.switched_logins(name)})
     return out
 
 

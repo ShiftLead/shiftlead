@@ -85,6 +85,15 @@ def _signed_in(ad: object, home: Path, salt: bytes) -> tuple[bool, str | None]:
     return _ask(ad, "credentials_ok", None, home) is True, None
 
 
+def _own_setup(ad: object, home: Path) -> dict[str, str | None] | None:
+    """What a login whose folder is not its tool's default home says of itself (design §4.2b `own_setup`, §4.9e *A
+    session the person starts*, TD-3418): `{instructions}`, the file the person's standing instructions are in on that
+    tool; None on the default home, by the adapter's `home_env`."""
+    if not _ask(ad, "home_env", {}, home):
+        return None
+    return {"instructions": getattr(ad, "instructions_file", None)}
+
+
 def _version(ad: object, env: Mapping[str, str]) -> str | None:
     fn: Callable[..., str | None] | None = getattr(ad, "tool_version", None)
     if fn is None:
@@ -320,6 +329,7 @@ def _login_tree(
                 # its Settings as the person set them (§4.2b *A login's Settings*), the form's values; the pin above
                 "settings": {k: e.get(k) for k in logins.SETTINGS if k != "pin"},
                 "version": logins.version(e),
+                "own_setup": _own_setup(ad, Path(str(e.get("folder", ""))).expanduser()),
             }
         )
         if key is None or st == "not_signed_in":

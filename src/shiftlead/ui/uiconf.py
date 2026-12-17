@@ -90,6 +90,7 @@ _read: dict[str, Any] = {
     "teams": {},
     "switched": {},
     "switched_hosts": {},
+    "switched_logins": {},
     "director_work": False,
 }
 
@@ -122,6 +123,9 @@ def set_read(answer: dict[str, Any] | None) -> None:
     _read["switched"] = {str(k): str(v) for k, v in held.items()} if isinstance(held, dict) else {}
     hosts = answer.get("switched_hosts") if answer.get("cut_over") else None
     _read["switched_hosts"] = {str(k): str(v or "") for k, v in hosts.items()} if isinstance(hosts, dict) else {}
+    lists = answer.get("switched_logins") if answer.get("cut_over") else None
+    lists = lists if isinstance(lists, dict) else {}
+    _read["switched_logins"] = {str(k): [str(x) for x in v] for k, v in lists.items() if isinstance(v, list)}
     director = answer.get("director")
     _read["director_work"] = isinstance(director, dict) and director.get("work") == "on"
     had, _had = _had, True
@@ -146,6 +150,12 @@ def switched_host(team: str) -> str:
     """A switched team's host as its setting holds it (`teams.<team>.host`, which **+ New team** writes and may name a
     node), as last read: "" for a team not switched, or one whose setting names no host (§4.9d, TD-2584)."""
     return str((_read.get("switched_hosts") or {}).get(team) or "")
+
+
+def switched_logins(team: str) -> list[str]:
+    """A switched team's login list in order (`teams.<team>.logins`), as last read: empty for a team not switched
+    (design §4.9e *A session the person starts*, TD-3418)."""
+    return list((_read.get("switched_logins") or {}).get(team) or [])
 
 
 def team_until(team: str) -> str:

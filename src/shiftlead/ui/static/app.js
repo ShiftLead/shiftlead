@@ -9428,7 +9428,18 @@
     // the **Login** pick on the picked host (§4.5a New session **the form**, TD-2068): that host's logins, a
     // node's from its last report (TD-2769), or a typed `<tool>:<name>` where there is none to pick; **Model** suggests the
     // families the picked login offers, and a shell or a member line takes neither
-    let loginLocked = false;
+    // it opens on the picked team's first login that host holds, else on the one `data-open` names (**Start session**'s
+    // landing: the last used of the tool its press starts), else on the first choice, the one last used; a login picked
+    // by hand, or a record's, stays until the host moves to one without it (§4.9e, TD-3418)
+    let loginLocked = false, loginKept = onLogin && !!profSel.dataset.kept;
+    const ownNote = $("#loginown");
+    function teamLogin(here) {
+      const t = teamSel && teamSel.selectedOptions[0];
+      let order = [];
+      if (t && t.value) { try { order = JSON.parse(t.dataset.logins || "[]"); } catch (e) { order = []; } }
+      for (const key of order) { const hit = here.find((x) => x.value === key); if (hit) return hit; }
+      return null;
+    }
     function applyLogin() {
       if (!onLogin) return;
       // two hosts may each hold a login of one key, so an option is picked by itself, never by its value
@@ -9439,14 +9450,23 @@
       for (const x of listed) { x.hidden = !here.includes(x); x.disabled = x.hidden; }
       if (typed) typed.hidden = here.length > 0;
       const cur = profSel.selectedOptions[0];
-      if (!cur || cur.hidden) { const to = here[0] || typed; if (to) to.selected = true; }
+      if (loginKept && (!cur || cur.hidden)) {  // the host moved: the same login there, where it holds one
+        const same = cur && here.find((x) => x.value === cur.value);
+        if (same) same.selected = true; else loginKept = false;
+      }
+      if (!loginKept) {
+        const open = profSel.dataset.open && here.find((x) => x.value === profSel.dataset.open);
+        const to = teamLogin(here) || open || here[0] || typed; if (to) to.selected = true;
+      }
       const o = profSel.selectedOptions[0], isTyped = !!(o && o.dataset.typed);
       profSel.disabled = loginLocked;
+      // nothing under a member line, whose login is its team's list's at launch and not the one drawn
+      if (ownNote) { ownNote.textContent = (!loginLocked && o && o.dataset.own) || ""; ownNote.hidden = !ownNote.textContent; }
       if (typedIn) { typedIn.parentElement.hidden = !isTyped; typedIn.disabled = !isTyped || loginLocked; typedIn.required = !typedIn.disabled; }
       if (modelIn) modelIn.disabled = isShell() || loginLocked;
       if (modelList) modelList.innerHTML = ((o && o.dataset.models) || "").split(",").filter(Boolean).map((m) => `<option value="${esc(m)}">`).join("");
     }
-    if (profSel) profSel.addEventListener("change", () => { applyShell(); check(); });
+    if (profSel) profSel.addEventListener("change", () => { loginKept = true; applyShell(); check(); });
     let seq = 0;
     async function check() {
       const v = dir.value.trim(); const my = ++seq;
@@ -9785,6 +9805,7 @@
         // a role a member line names starts a member (TD-1167); any other a person's own session in the team (§4.9)
         underMe = !memberLines().length; applyMode();
       } else { underMe = false; options(allDirs); narrowRepos(); applyMode(); }  // *none*: a role is presumed unattended again
+      applyLogin();  // the team's login, on the host the pick set
       teamRoles();
       teamLine();
     }

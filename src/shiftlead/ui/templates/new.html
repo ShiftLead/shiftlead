@@ -82,9 +82,11 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
           default stands. -#}
       {%- set login_opts = login_opts | default([]) %}
       <div class="field" id="loginfield"><label>Login</label>
-        <select class="input" name="login" id="login">{% for o in login_opts %}<option value="{{ o.key }}" data-host="{{ o.host }}" data-models="{{ o.models | join(',') }}"{% if o.host != login_host %} hidden disabled{% elif o.key == prefill.login and prefill.adapter != "shell" %} selected{% endif %}>{{ o.key }} · {{ o.account }}</option>{% endfor %}<option value="" data-typed="1"{% if login_here %} hidden{% endif %}{% if not login_here and prefill.adapter != "shell" %} selected{% endif %}>a login typed below</option><option value="{{ shell_pick }}" data-adapter="shell"{% if prefill.adapter == "shell" %} selected{% endif %}>shell (no agent)</option></select>
+        <select class="input" name="login" id="login"{% if login_kept | default(false) %} data-kept="1"{% endif %}{% if login_open | default("") %} data-open="{{ login_open }}"{% endif %}>{% for o in login_opts %}<option value="{{ o.key }}" data-host="{{ o.host }}" data-models="{{ o.models | join(',') }}"{% if o.own %} data-own="{{ o.own }}"{% endif %}{% if o.host != login_host %} hidden disabled{% elif o.key == prefill.login and prefill.adapter != "shell" %} selected{% endif %}>{{ o.key }} · {{ o.account }}</option>{% endfor %}<option value="" data-typed="1"{% if login_here %} hidden{% endif %}{% if not login_here and prefill.adapter != "shell" %} selected{% endif %}>a login typed below</option><option value="{{ shell_pick }}" data-adapter="shell"{% if prefill.adapter == "shell" %} selected{% endif %}>shell (no agent)</option></select>
         <div id="typedfield"{% if login_here %} hidden{% endif %}><input class="input mono" name="login_typed" id="logintyped" value="{{ prefill.login_typed }}" placeholder="<tool>:<name>, as that host's logins.yml names it"{% if login_here %} disabled{% endif %}></div>
-        <span class="note" id="loginnote">{% if logins_why | default("") %}⚠ {{ logins_why }}: type the login · {% endif %}the login the session runs on, the one last used first — {{ fromfile("logins.yml", files.logins) }}; the list ends with <i>shell (no agent)</i></span>
+        <span class="note" id="loginnote">{% if logins_why | default("") %}⚠ {{ logins_why }}: type the login · {% endif %}the login the session runs on: the picked team's first, else the one last used — {{ fromfile("logins.yml", files.logins) }}; the list ends with <i>shell (no agent)</i></span>
+        {#- a login whose folder is not its tool's default one says so (§4.9e, TD-3418): the picked option's `data-own` #}
+        <span class="note" id="loginown" hidden></span>
         <label>Model (optional)</label>
         <input class="input mono" name="model" id="model" list="loginmodels" placeholder="the login's pin, else the tool's default">
         <datalist id="loginmodels"></datalist>
@@ -102,7 +104,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
       <div class="field"><label>Team</label>
         <select class="input" name="team" id="team">
           <option value="">none</option>
-          {% for t in form_teams %}<option value="{{ t.name }}"{% if t.name == prefill.team %} selected{% endif %} data-dirs='{{ t.dirs | tojson }}' data-roles="{{ t.roles | join(',') }}" data-manager="{{ t.manager }}" data-host="{{ t.host }}" data-lines='{{ (t.lines or []) | tojson }}' data-notrunning="{{ t.not_running }}">{{ t.name }}{% if t.host != host %} · on {{ t.host }}{% endif %}</option>{% endfor %}
+          {% for t in form_teams %}<option value="{{ t.name }}"{% if t.name == prefill.team %} selected{% endif %} data-dirs='{{ t.dirs | tojson }}' data-roles="{{ t.roles | join(',') }}" data-manager="{{ t.manager }}" data-host="{{ t.host }}" data-lines='{{ (t.lines or []) | tojson }}' data-notrunning="{{ t.not_running }}" data-logins='{{ (t.logins or []) | tojson }}'>{{ t.name }}{% if t.host != host %} · on {{ t.host }}{% endif %}</option>{% endfor %}
         </select>
         <span class="note" id="teamnote">optional: its badge and group, its manager as a controller, the team's techlead for its held PRs</span>
       </div>

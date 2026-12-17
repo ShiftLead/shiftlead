@@ -4104,6 +4104,15 @@ def tool_profile(profs: Mapping[str, profiles_mod.Profile], default: str, adapte
     return next((k for k, p in profs.items() if p.adapter == adapter), "")
 
 
+def own_setup_note(own: Any) -> str:
+    """The note under the Login pick for a login whose folder is not its tool's default one (§4.9e *A session the person
+    starts*, TD-3418), from the `tools` read's `own_setup`, the adapter's word; empty for any other."""
+    if not isinstance(own, Mapping):
+        return ""
+    file = own.get("instructions")
+    return f"this login has its own setup: your usual settings{f' and {file}' if file else ''} are not loaded"
+
+
 def login_options(read: Mapping[str, Any] | None, last: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """The **Login** pick's choices after the cut-over (§4.5a New session **the form**, §4.9e *A session the person
     starts*, TD-2068): each login of a host's `tools` read, the home's own or a node's last report (TD-2769), as
@@ -4124,6 +4133,7 @@ def login_options(read: Mapping[str, Any] | None, last: Mapping[str, Any] | None
                     "name": str(lg.get("name")),
                     "account": str(acct.get("label") or lg.get("account") or "no account"),
                     "models": [f for f in families if f == pin] if pin else families,
+                    "own": own_setup_note(lg.get("own_setup")),
                 }
             )
     newest = next((str(v) for v in (last or {}).values()), None)
@@ -4433,7 +4443,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # after the cut-over the Profile pick is a **Login** pick over the home's own host's logins (§4.9e *A session
         # the person starts*, TD-2068); a host agent that does not serve the read leaves it to a typed login
         on_login = await asyncio.to_thread(teamstore.first_shape_off)
-        logins_why, login_opts = "", []
+        logins_why, login_opts, last = "", [], {}
         if on_login:
             try:
                 read = await call("tools")
@@ -4449,6 +4459,19 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     login_opts += [{**o, "host": node} for o in login_options(got, {})]
         picked_host = away_host(host) or host_name()
         host_opts = [o for o in login_opts if o["host"] == picked_host]
+        form_teams = teams_for_form(sessions_now := await call("list"))
+        # a form filled in from a record, or asked for a login, keeps that one; any other opens on the picked team's
+        # login, and **Start session**'s landing is a start, not a record's (§4.9e, TD-3418)
+        resumed = prefilled == "1" and press != "start"
+        login_kept = resumed or bool(login or profile) or adapter == "shell"
+        team_order = next((t["logins"] for t in form_teams if t["name"] == team), [])
+        team_login = None if login_kept else teamstore.own_login(team_order, [o["key"] for o in host_opts])
+        # with no team's login, a form filled in stays with its tool: **Start session**'s landing on the last used of
+        # the tool its press starts (`login_open`, which the page's script falls back to as well)
+        tool = adapter if prefilled == "1" else ""
+        tool_last = last if picked_host == host_name() else {}
+        lands = prefilled == "1" and press == "start" and not login_kept
+        login_open = login_prefill(host_opts, "", "", tool, tool_last) if on_login and lands else ""
         # registered repos (design §5 *Repos*: the home's roster and agent-cadence's, or `repos_registry`) first,
         # then recent directories; phase 1 reads the local host's file directly
         repos = hosts.local_host().repos()
@@ -4461,7 +4484,6 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # design §4.5a New session **Controllers** picker (§4.8): the candidates are the sessions
         # holding `control` — nothing else could act on the new session anyway — live, or a seat on
         # call, whose id and grant survive the close for whoever fills it (TD-269, built by TD-276)
-        sessions_now = await call("list")
         control_holders = [
             {"id": o["id"], "name": o.get("name") or o["id"], "on_call": teamrun.on_call(o)}
             for o in sessions_now
@@ -4515,7 +4537,9 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "roles": roles["roles"],
                 "default_controllers": roles.get("controllers") or [],
                 # design §4.5a New session **Team** picker (§4.9 *A person in the team*, TD-173)
-                "form_teams": teams_for_form(sessions_now),
+                "form_teams": form_teams,
+                "login_kept": login_kept,
+                "login_open": login_open,
                 "prefill": {
                     "dir": dir,
                     "adapter": adapter,
@@ -4534,13 +4558,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     "why": why,
                     "prompt": prompt,
                     "press": press,
-                    "login": login_prefill(
-                        host_opts,
-                        login,
-                        profile,
-                        adapter if prefilled == "1" else "",
-                        last if picked_host == host_name() else {},
-                    )
+                    "login": login_prefill(host_opts, login or team_login or "", profile, tool, tool_last)
                     if on_login
                     else "",
                     # another host's record: its login typed, as its profile names it (§4.9e *A record's `profile`*)

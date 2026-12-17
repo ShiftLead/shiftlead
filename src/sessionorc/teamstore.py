@@ -63,6 +63,19 @@ def _entry(doc: Mapping[str, Any], team: str) -> Mapping[str, Any]:
     return entry if isinstance(entry, Mapping) else {}
 
 
+def login_list(doc: Mapping[str, Any], team: str) -> list[str]:
+    """A switched team's logins in order as its setting holds them (§4.9d); none for a team that is not switched."""
+    listed = _entry(doc, team).get("logins") if switched(doc, team) else None
+    return [lk for lk in listed if isinstance(lk, str)] if isinstance(listed, list) else []
+
+
+def own_login(order: Iterable[str], held: Iterable[str], tool: str = "") -> str | None:
+    """The login a session the person starts in a team defaults to (§4.9e *A session the person starts*, TD-3418): the
+    first of the team's list, of `tool` where one is named, that its host holds; None where there is none."""
+    here = set(held)
+    return next((lk for lk in order if lk in here and (not tool or logins.split(lk)[0] == tool)), None)
+
+
 def switched(doc: Mapping[str, Any], team: str) -> bool:
     """Whether a team is switched (§4.9d *Before and after the cut-over*): `settings.yml` holds its `repo`."""
     repo = _entry(doc, team).get("repo")
