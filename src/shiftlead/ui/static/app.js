@@ -1317,8 +1317,17 @@
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
       if (m) { m.replaceChildren(); m.removeAttribute("style"); }
     });
-    return c.outerHTML;
+    return clockless(c).outerHTML;
   };
+  // the words the page's clock writes (the one-second tick, `showLocalTimes`) are emptied: they move while a reading
+  // stands still. The instant each is written from (`data-since`, `data-deadline`, `data-at`) stays (TD-3398)
+  const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .localtime[data-at]";
+  function clockless(c) {
+    [c, ...c.querySelectorAll(CLOCKED)].filter((x) => x.matches(CLOCKED)).forEach((x) => { x.textContent = ""; x.removeAttribute("data-shown"); });
+    return c;
+  }
+  // whether a reading's copy of an element is the one drawn, what the browser added and its clock wrote left out
+  AO.sameDrawn = (el, from) => clockless(from.cloneNode(true)).outerHTML === AO.asDrawn(el);
   document.addEventListener("focusin", fillAt, true);
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
@@ -7037,11 +7046,11 @@
         const gone = new Set(diff.gone), done = new Set(diff.doneUnits);
         unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => {
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
-          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && ru.outerHTML !== AO.asDrawn(u)) swap(u, ru);
+          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && !AO.sameDrawn(u, ru)) swap(u, ru);
         });
         [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
           const a = $(sel, c), b = $(sel, rc);
-          if (a && b && !(held(a.closest(".qhead")) && !freed) && AO.asDrawn(a) !== b.outerHTML) swap(a, b);
+          if (a && b && !(held(a.closest(".qhead")) && !freed) && !AO.sameDrawn(a, b)) swap(a, b);
         });
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);
@@ -12730,8 +12739,8 @@
           const r = await fetch(location.pathname);
           if (!r.ok || mine !== reads) return;
           const got = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#teamhead");
-          // compared as drawn (`AO.asDrawn`): a Start or Wind down hovered once carries the `title` helps.js set
-          if (got && mine === reads && got.outerHTML !== AO.asDrawn(teamHead)) teamHead.innerHTML = got.innerHTML;
+          // compared as drawn (`AO.sameDrawn`): a Start or Wind down hovered once carries the `title` helps.js set
+          if (got && mine === reads && !AO.sameDrawn(teamHead, got)) teamHead.innerHTML = got.innerHTML;
         } catch (e) {}  // the next read, or a reload, says it
       };
       AO.teamHeadMoved = () => [0, 3000, 10000, 30000].forEach((ms) => setTimeout(reread, ms));
