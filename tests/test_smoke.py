@@ -61,6 +61,20 @@ def first_byte(monkeypatch):
 
 
 @pytest.fixture
+def clock(monkeypatch):
+    """The smoke's own clock, moved by the test alone: `now` is its reading, and a sleep moves it on and is put on
+    `slept`. What fits a deadline is then the test's figure and never this machine's speed (TD-3307)."""
+    c = types.SimpleNamespace(now=0.0, slept=[])
+
+    def sleep(secs):
+        c.slept.append(secs)
+        c.now += secs
+
+    monkeypatch.setattr(sm, "time", types.SimpleNamespace(monotonic=lambda: c.now, sleep=sleep))
+    return c
+
+
+@pytest.fixture
 def stub():
     """A UI that answers every page with `TIMING` as its `Server-Timing`, and `behave[route]` to break one: an
     int is its status, a list one of these a request in turn, `cut` a body with no `</html>`, `short` a body cut
@@ -1028,26 +1042,36 @@ def test_a_reach_pair_the_deadline_leaves_no_room_for_is_never_loaded(tmp_path, 
     assert lines[-1].startswith("smoke could not judge: not reached by the deadline: reach, ao status --json, ")
 
 
-def test_a_browser_half_the_deadline_leaves_less_than_a_bound_for_is_never_started(tmp_path, stub, capsys):
+def test_a_browser_half_the_deadline_leaves_less_than_a_bound_for_is_never_started(
+    tmp_path, stub, clock, monkeypatch, capsys
+):
     """The Settings page's judged load leaves less than one bound: the stand-in browser is never run (TD-2986)."""
-    port, b, _ = stub
-    b["/settings"] = [0.0, 2.2]  # within its bound of 3 s; after it under 3 s of the deadline's 5 are left
+    port, _, seen = stub
+    real = sm.timed_fetch
+
+    def timed_fetch(base, page, route, bound):
+        got = real(base, page, route, bound)
+        if seen.count("/settings") == 2:  # its judged load, the last page's: within its bound of 30 s, and after it
+            clock.now = 22.0  # 28 s of the deadline's 50 are left, room for each `ao` read and not for the browser
+        return got
+
+    monkeypatch.setattr(sm, "timed_fetch", timed_fetch)
     v = tmp_path / "venv"
     (v / "bin").mkdir(parents=True)
     (v / "bin" / "python").write_text(f"#!/bin/sh\ntouch {tmp_path}/started\n")
     (v / "bin" / "python").chmod(0o755)
-    code, lines = _run(tmp_path, port, capsys, venv=v, bound=3.0, ao_bound=ANSWER, deadline=5.0)
+    code, lines = _run(tmp_path, port, capsys, venv=v, bound=30.0, ao_bound=15.0, deadline=50.0)
     assert not (tmp_path / "started").exists()
+    assert len((tmp_path / "ao.log").read_text().splitlines()) == len(sm.AO_READS)  # every read was reached
     assert code == sm.NO_VERDICT
     assert lines[-1].startswith("smoke could not judge: not reached by the deadline: the browser half")
 
 
-def test_an_ao_retry_the_deadline_leaves_no_room_for_sleeps_no_pause(tmp_path, stub, capsys):
+def test_an_ao_retry_the_deadline_leaves_no_room_for_sleeps_no_pause(tmp_path, stub, clock, capsys):
     port, _, _ = stub
     ao = _ao(tmp_path, plan={"status": ["hang"]})
-    t0 = time.monotonic()
-    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.5, pause=5.0, deadline=3.0, bound=1.0)
-    assert time.monotonic() - t0 < 4.0  # the pause before a retry that cannot fit is never slept
+    code, lines = _run(tmp_path, port, capsys, ao=ao, ao_bound=0.5, pause=50.0, deadline=30.0, bound=20.0)
+    assert clock.slept == []  # the pause before a retry that cannot fit is never slept
     assert code == sm.NO_VERDICT and "not reached by the deadline: ao status --json (its retry), " in lines[-1]
 
 
