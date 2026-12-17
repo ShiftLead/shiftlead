@@ -62,6 +62,8 @@ from sessionorc.models import (
     Session,
     context_over,
     context_reading,
+    is_ended,
+    is_live,
     now_iso,
     permission_entry,
     pr_marks,
@@ -143,7 +145,7 @@ def resolve(ident: str, here: pathlib.Path | None = None) -> str:
         return ident
     here = (here or pathlib.Path.cwd()).resolve()
     named = [s for s in call_sync("list") if s.get("name") == ident and _is_here(s, here)]
-    live = [s for s in named if s["state"] not in ("exited", "closed")] or named
+    live = [s for s in named if not is_ended(s)] or named
     if len(live) == 1:
         return str(live[0]["id"])
     if not live:
@@ -831,12 +833,33 @@ def _last_login(tool: str, host: str | None) -> str | None:
     return str(got[tool]) if isinstance(got, dict) and got.get(tool) else None
 
 
+def _team_login(args: argparse.Namespace) -> str | None:
+    """The login `ao new --team` takes with none named (§4.9e *A session the person starts*, TD-3418): the first of the
+    team's list that the session's host holds, of the tool `--adapter` names where it names one. None with no team, a
+    team with no list, none of it held there, or a host whose logins are not served: the last used then stands. None
+    for a resume too: its conversation is in the folder of the login it ran on, which the team's list does not know."""
+    if getattr(args, "resume", None):
+        return None
+    order = teamstore.login_list(settings_mod.load(), getattr(args, "team", None) or "")
+    if not order:
+        return None
+    host = getattr(args, "host", None)
+    try:
+        read = call_sync("tools", **({"host": host} if host else {})) or {}
+    except AgentUnavailable:
+        raise
+    except AgentError:
+        return None
+    held = [f"{t.get('adapter')}:{lg.get('name')}" for t in read.get("tools") or [] for lg in t.get("logins") or []]
+    return teamstore.own_login(order, held, args.adapter if getattr(args, "adapter_named", False) else "")
+
+
 def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, Any]:
     """`ao new`'s launch on a login (§4.7 *ao new*, §4.9e *The launch on a login*, TD-2068): after the cut-over a
-    session the person starts takes `--login <tool>:<name>`, else the login last used for its tool (`--adapter`) on its
-    host, and `--model` (else the login's pin or the tool's default stands); `--profile` is refused. The role's profile
-    is dropped and the login's tool is the adapter. Before the cut-over `--login` and `--model` are refused, and a
-    shell refuses both."""
+    session the person starts takes `--login <tool>:<name>`, else its team's own (`_team_login`), else the login last
+    used for its tool (`--adapter`) on its host, and `--model` (else the login's pin or the tool's default stands);
+    `--profile` is refused. The role's profile is dropped and the login's tool is the adapter. Before the cut-over
+    `--login` and `--model` are refused, and a shell refuses both."""
     login, model = getattr(args, "login", None), getattr(args, "model", None)
     if args.adapter == "shell":
         if login or model:
@@ -848,7 +871,7 @@ def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, 
         return {}
     if args.profile:
         raise AgentError(f"{NO_PROFILE} (ao new --login <tool>:<name>, design §4.9e)")
-    login = login or _last_login(args.adapter, getattr(args, "host", None))
+    login = login or _team_login(args) or _last_login(args.adapter, getattr(args, "host", None))
     if not login:
         raise AgentError(
             f"no {args.adapter} login was used here yet: name one (ao new --login <tool>:<name>, design §4.9e)"
@@ -862,6 +885,8 @@ def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, 
 
 
 def cmd_new(args: argparse.Namespace) -> int:
+    args.adapter_named = args.adapter is not None  # a tool typed narrows the team's login list to its own (§4.9e)
+    args.adapter = args.adapter or teams.profiles.DEFAULT_ADAPTER
     defaults = _launch_defaults(args)
     reader = _team_defaults(args, defaults)
     on_login = _new_login(args, defaults)
@@ -2966,7 +2991,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
             r["holds"] = [
                 {"id": s["id"], "ref": p.get("ref"), "pr": p.get("pr") or p.get("review_pr")}
                 for s in members
-                if s.get("state") not in ("exited", "closed")
+                if not is_ended(s)
                 for p in s.get("progress") or []
                 if isinstance(p, dict) and p.get("status") == "claimed"
             ]
@@ -6746,12 +6771,6 @@ def _switch_over_rehearse(args: argparse.Namespace, answers: pathlib.Path) -> in
     return 0
 
 
-def _undo_alive(rec: dict[str, Any]) -> bool:
-    """A stored record read as live for undo's refusal: neither exited nor closed, and not superseded (`held.live`'s
-    rule, which the check's blockers of the day read too)."""
-    return rec.get("state") not in ("exited", "closed") and not rec.get("superseded_by")
-
-
 def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     """`ao switch-over undo` (§4.9e *Going back*): refused once a team is started since the cut-over or while a session
     launched since lives; else it prints what is lost, asks once on stdin, stops the host agents, reads the refusal
@@ -6768,7 +6787,7 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     def refusal() -> str | None:
         answers, _ = switchover.read_answers()
         journal = sm.Journal.load(sm.journal_file(root))
-        return sm.undo_refusal(journal, sm.answer_teams(answers), _undo_alive, root)
+        return sm.undo_refusal(journal, sm.answer_teams(answers), is_live, root)
 
     try:
         why = refusal()
@@ -7268,9 +7287,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("new", help="start a session")
     p.add_argument("name")
     p.add_argument("-d", "--dir", help="directory (default: cwd)")
-    p.add_argument("-a", "--adapter", default="claude-code")
+    p.add_argument("-a", "--adapter", help="the tool (default: claude-code)")
     p.add_argument("-p", "--profile", help="tool · account · model profile name (before the switch-over)")
-    p.add_argument("--login", help="the login it runs on, <tool>:<name> (after the switch-over; else the last used)")
+    p.add_argument(
+        "--login",
+        help="its login, <tool>:<name> (after the switch-over; else the team's unless --resume, else the last used)",
+    )
     p.add_argument("--model", help="the model family it runs (after the switch-over; else the login's pin)")
     p.add_argument("--repo", help="repo root when dir is a worktree")
     p.add_argument(

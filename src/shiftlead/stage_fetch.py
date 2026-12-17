@@ -24,7 +24,7 @@ from typing import Any, NamedTuple
 import yaml
 
 from sessionorc import agent_common, held, ledger, ledgerboard, mail, naming, reports, workorders
-from sessionorc.models import Session
+from sessionorc.models import Session, is_live
 from shiftlead import flow3, repoconfig, stage_audit
 from shiftlead.stage_read import (
     EntryFacts,
@@ -446,13 +446,7 @@ def stranded(
             if how is not None:
                 ended[address] = how
             continue
-        if (
-            s.team != team
-            or s.seat is not None
-            or not s.unattended
-            or s.superseded_by
-            or s.state in ("exited", "closed")
-        ):
+        if s.team != team or s.seat is not None or not s.unattended or not is_live(s):
             continue
         ref = str(s.lane[0]) if len(s.lane) == 1 else ""
         rows = [p for p in s.progress if ref and p.ref == ref]

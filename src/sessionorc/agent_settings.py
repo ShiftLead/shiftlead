@@ -51,11 +51,7 @@ from sessionorc.agent_common import (
     log,
 )
 from sessionorc.agent_stage import TEAM, home_call, switching
-from sessionorc.models import (
-    PERSON,
-    Session,
-    now_iso,
-)
+from sessionorc.models import PERSON, Session, is_ended, is_live, now_iso
 
 BUILTINS_SECTION = "§4.9d *The built-in seats and their page*"
 SWITCH_SECTION = "§4.9d *The flow pick and a switch*"
@@ -224,7 +220,7 @@ class SettingsMixin:
         a node keyed its session's profile by, or the one this host keys it by. The account key it
         merged under, or None for a session that is no live tool session, a metered profile, or
         no windows."""
-        if not adapters.has_agent(s.adapter) or s.state in ("exited", "closed") or not cleaned:
+        if not adapters.has_agent(s.adapter) or is_ended(s) or not cleaned:
             return None
         ad = adapters.get(s.adapter)
         # `_metered` is read from this host's profile files, and a node's profile of the same name
@@ -528,6 +524,12 @@ class SettingsMixin:
             "switched_hosts": {
                 str(n): str(t.get("host") or "")
                 for n, t in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {}).items()
+                if teamstore.switched(doc, str(n))
+            },
+            # each switched team's logins in order: what New session opens on under a Team pick (§4.9e, TD-3418)
+            "switched_logins": {
+                str(n): teamstore.login_list(doc, str(n))
+                for n in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {})
                 if teamstore.switched(doc, str(n))
             },
             "cut_over": teamstore.cut_over(doc),  # what **+ New team** and Delete are gated on (§4.9d)
@@ -1552,12 +1554,7 @@ class SettingsMixin:
         records = [r for r in self._graph().values() if r.team == team]
         if doc is not None and teamstore.cut_over(doc) and teamstore.switched(doc, team):
             live = sum(  # a seat, built-in or not, is counted against no team's numbers (§4.9d *Sessions at once*)
-                r.unattended
-                and r.state not in work_mod.DEAD
-                and not r.superseded_by
-                and r.seat is None
-                and not r.builtin
-                for r in records
+                r.unattended and is_live(r) and r.seat is None and not r.builtin for r in records
             )
             marks = self._host_rec.get("teams")
             if teamstore.started(marks, team):
@@ -1907,11 +1904,7 @@ class SettingsMixin:
         where = director_work.brief_dir()
         graph = self._graph()
         here = next(
-            (
-                r
-                for r in graph.values()
-                if Path(r.dir).expanduser() == where and r.state not in ("closed", "exited") and r.by_person
-            ),
+            (r for r in graph.values() if Path(r.dir).expanduser() == where and not is_ended(r) and r.by_person),
             None,
         )
         if here is not None:

@@ -23,10 +23,7 @@ from sessionorc.agent_common import (
     _alarm_words,
     log,
 )
-from sessionorc.models import (
-    PERSON,
-    now_iso,
-)
+from sessionorc.models import PERSON, is_ended, now_iso
 from sessionorc.tmux import PaneInfo
 
 
@@ -171,7 +168,7 @@ class IdentityMixin:
         ch = identity.classify(peer, self._id_panes, self.proc, detached=detached, ours=self._id_ours(), **uids)
         listed = {p.session for p in self._id_panes}
         unlisted = any(
-            sid not in listed and r.pane and (r.host or self.host) == self.host and r.state not in ("exited", "closed")
+            sid not in listed and r.pane and (r.host or self.host) == self.host and not is_ended(r)
             for sid, r in self.sessions.items()
         )
         if read is not None:
@@ -451,7 +448,7 @@ class IdentityMixin:
             raise RpcError(f"no session {self._addr(id)}")
         if s.suspended:
             raise RpcError(f"{s.id} is already suspended (since {s.suspended.get('at')}): only a person lifts it")
-        if s.state in ("exited", "closed"):
+        if is_ended(s):
             raise RpcError(
                 f"{s.id} is {s.state} — there is nothing to stop; Forget it, or resume it, "
                 "which is what lifts a suspension anyway (design §4.8a)"

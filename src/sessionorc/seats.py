@@ -34,6 +34,7 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import spend as spend_mod
+from sessionorc.models import is_ended
 from sessionorc.store import _atomic_write
 
 KINDS = spend_mod.KINDS
@@ -160,7 +161,7 @@ def owner_of(turn: dict[str, Any], records: list[Any], root: str | None) -> str 
     conv, source = str(turn.get("conversation") or ""), str(turn.get("source") or "")
 
     def best(rs: list[Any]) -> Any:
-        return sorted(rs, key=lambda r: (r.state in ("exited", "closed"), bool(r.superseded_by)))[0]
+        return sorted(rs, key=lambda r: (is_ended(r), bool(r.superseded_by)))[0]
 
     if conv and (by := [r for r in records if r.adapter_id == conv]):
         return best(by).id
@@ -183,7 +184,7 @@ def current_ref(record: Any) -> str:
     claims = [e for e in record.progress if e.status == "claimed"]
     if not claims:
         return BETWEEN
-    text = (record.doing or {}).get("text") if record.state not in ("exited", "closed") else None
+    text = (record.doing or {}).get("text") if not is_ended(record) else None
     if text:
         named = [
             e.ref for e in claims if re.search(rf"(?<![\w-]){re.escape(e.ref)}(?![\w-])", str(text), re.IGNORECASE)

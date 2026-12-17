@@ -22,6 +22,7 @@ from typing import Any
 
 from sessionorc import naming, paths
 from sessionorc.agent_common import OOM_MATCH, OOM_READ_S
+from sessionorc.models import is_ended
 
 log = logging.getLogger(__name__)
 
@@ -213,7 +214,7 @@ def holds_of(rec: Any, opened: Any = None) -> dict[str, Any]:
 def takeable(addr: str, rec: Any, since: datetime | None) -> bool:
     """A record the pass takes (§4.2 *The pass*): `exited` or `closed`, its ending the machine's (`machine_ended`),
     `ended.at` after `since`; never a tools shell."""
-    if naming.is_tools(addr.split("@", 1)[0]) or getattr(rec, "state", None) not in ("exited", "closed"):
+    if naming.is_tools(addr.split("@", 1)[0]) or not is_ended(rec):
         return False
     ended = getattr(rec, "ended", None)
     if not machine_ended(ended):

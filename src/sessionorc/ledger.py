@@ -33,7 +33,7 @@ import yaml
 
 from sessionorc import cadence, gitinfo, mail, paths, yamltext
 from sessionorc import ledgerboard as lb
-from sessionorc.models import owner_word
+from sessionorc.models import is_ended, owner_word
 
 # origin's default branch as last fetched; the two usual names when `origin/HEAD` was never set
 DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master")
@@ -462,7 +462,7 @@ def in_lanes(
     rest = [{"owner": o, "n": len(ids), "ids": ids} for o, ids in by_owner.items()]
     rest.sort(key=lambda r: (-r["n"], r["owner"]))
     # live = not ended: the UI's `cards.DEAD`, written out since sessionorc never imports shiftlead
-    alive = [frozenset(r["lane"]) for r in records if r.get("lane") and r.get("state") not in ("exited", "closed")]
+    alive = [frozenset(r["lane"]) for r in records if r.get("lane") and not is_ended(r)]
     members = []
     for r in records:
         if not r.get("lane"):

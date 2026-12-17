@@ -26,13 +26,13 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, identity, paths, seams, teamstore, work, workorders, yamltext
+from sessionorc import hosts, identity, paths, seams, teamstore, workorders, yamltext
 from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
 from sessionorc import suites as suites_mod
 from sessionorc import tools as tools_mod
-from sessionorc.models import tokens_short
+from sessionorc.models import is_live, tokens_short
 from shiftlead import profiles as profiles_mod
 from shiftlead import repoconfig, teamrun
 
@@ -1039,11 +1039,7 @@ def sweep_line(path: str, fleet: list[Mapping[str, Any]], switch: Mapping[str, A
     (*sweep-ao-grind (ao-grind) · swept 3 d ago*), *off*, a live team with no seat yet (*ao-grind running:
     its seat comes at its next start*), or *no team: never swept*."""
     root = str(Path(path).resolve())
-    live = {
-        r.get("team")
-        for r in fleet
-        if r.get("team") and r.get("unattended") and not r.get("superseded_by") and r.get("state") not in work.DEAD
-    }
+    live = {r.get("team") for r in fleet if r.get("team") and r.get("unattended") and is_live(r)}
     mine = [
         r
         for r in fleet

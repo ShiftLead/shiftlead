@@ -33,9 +33,7 @@ from sessionorc import unanswered as unanswered_mod
 from sessionorc.client import AgentError
 from sessionorc.client import call_sync as _call_sync
 from sessionorc.ledger import SQUASH as SQUASH_PR
-from sessionorc.models import (
-    tokens_short,
-)
+from sessionorc.models import DEAD, is_ended, tokens_short
 from shiftlead import layers, repoconfig, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead.cli import stop_time as clistop
@@ -67,6 +65,9 @@ templates = _Templates(directory=str(HERE / "templates"), context_processors=[_w
 # The role badge's picture (design §4.8 *Role presets*, TD-074): the markup lives in one place and
 # the template asks for it by name, so no config file ever carries an SVG.
 templates.env.globals["role_svg"] = role_svg
+# Whether a record has ended, asked by a template as Python asks it (`{% if s is ended %}`; TD-3425)
+templates.env.tests["ended"] = is_ended
+templates.env.globals["DEAD"] = DEAD
 # The size of a Focus attachment's piece (§4.4 *Attachment drop*, TD-478), served on the Attach button
 # so the page slices by the host agent's own constant.
 templates.env.globals["attach_piece"] = paths.ATTACH_PIECE_BYTES
@@ -660,7 +661,7 @@ def usage_accounts(usage: Any, sessions: Any = None) -> dict[str, Any]:
     its profile's own chip."""
     live: dict[str, list[str]] = {}
     for s in sessions or []:
-        if isinstance(s, dict) and s.get("state") not in ("exited", "closed"):
+        if isinstance(s, dict) and not is_ended(s):
             live.setdefault(str(s.get("profile") or ""), []).append(str(s.get("name") or s.get("id")))
     out: dict[str, Any] = {}
     for prof, u in (usage or {}).items():
@@ -933,7 +934,7 @@ def _as_session_id(ident: str, fleet: list[dict[str, Any]], *, must_exist: bool 
     if any(o.get("id") == ident for o in fleet) or not must_exist:
         return ident
     named = [o for o in fleet if o.get("name") == ident]
-    live = [o for o in named if o.get("state") not in ("exited", "closed")] or named
+    live = [o for o in named if not is_ended(o)] or named
     if len(live) == 1:
         return str(live[0]["id"])
     if not live:
@@ -1281,7 +1282,8 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     the picker at *none*, as the strip notes it. After the cut-over every switched team is listed too (§4.9d *The
     pages' display readings know a switched team*, TD-2584), on its setting's repo and host (`uiconf.switched_host`,
     which may name a node; a defined team's setting over its file's): one only `settings.yml` holds has no roles,
-    member lines or manager here, so its Role is `plain` alone."""
+    member lines or manager here, so its Role is `plain` alone. `logins` is a switched team's list in order, which the
+    Login pick opens on (§4.9e *A session the person starts*, TD-3418)."""
     org, _notes = org_here()
     here = host_name()
     said = uiconf.switched_teams()
@@ -1299,15 +1301,15 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "manager": mid if mid and teamrun.can_control(sessions, mid) else "",
                 "lines": [{"line": m.name, "role": m.role} for m in t.members if m.role],
                 "not_running": teamrun.not_running(t, sessions),
+                "logins": uiconf.switched_logins(t.name),
             }
         )
     for name, repo in said.items():
         if name not in org.teams:
             host = uiconf.switched_host(name) or here
             dirs = [str(path)] if (path := org.checkout(repo, host)) else []
-            out.append(
-                {"name": name, "host": host, "dirs": dirs, "roles": [], "manager": "", "lines": [], "not_running": ""}
-            )
+            bare = {"roles": [], "manager": "", "lines": [], "not_running": ""}
+            out.append({"name": name, "host": host, "dirs": dirs, **bare, "logins": uiconf.switched_logins(name)})
     return out
 
 

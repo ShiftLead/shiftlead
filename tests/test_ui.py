@@ -1153,13 +1153,13 @@ def test_the_composer_says_whether_send_starts_a_turn_or_steers_one():
     # A dead or out-of-reach session has no turn to start or steer, and the composer used to sit
     # enabled there saying nothing. Merely useless before; "starts a new turn" at a killed session
     # would be a lie, so those states are excluded ahead of the branch that says it.
-    dead = js[js.index('} else if (v.state === "exited"') : js.index("design §4.3: one button, two jobs")]
-    assert '"closed"' in dead and '"unreachable"' in dead and "compose.disabled = true" in dead
+    dead = js[js.index("} else if (AO.ended(v) ||") : js.index("design §4.3: one button, two jobs")]
+    assert '"unreachable"' in dead and "compose.disabled = true" in dead
     assert "this session's process has ended" in dead and "cannot be reached" in dead
     # the banner offers Resume only on `exited` with an adapter id, so the hint must not promise it
     # from TD-081 step 2 a `closed` record resumes too: the hint promises Resume exactly where the
     # banner offers it — on a record that holds a tool session id, whichever of the two states
-    assert '(v.state === "exited" || v.state === "closed") && v.adapter_id' in dead
+    assert "AO.ended(v) && v.adapter_id" in dead
     assert "start a new session here" in dead and "resume it under its own name" in dead
 
     # `stalled?` is a working session that stopped producing output (§4.2) — a turn in flight, so

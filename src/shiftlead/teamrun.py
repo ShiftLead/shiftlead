@@ -32,6 +32,7 @@ from sessionorc import workorders as workorders_mod
 from sessionorc.agent_common import ORPHAN_AFTER
 from sessionorc.client import AgentError
 from sessionorc.gitinfo import work_left
+from sessionorc.models import DEAD, is_ended
 from sessionorc.shape import lane_stage
 from sessionorc.work import (
     closed_finished,
@@ -61,7 +62,6 @@ def waiting_of_home(call: Call, *, strict: bool = False) -> Waiting:
 
 
 SETTLED = ("idle", "exited", "closed")  # what "wrapped up" looks like from outside (design §4.2)
-DEAD = ("exited", "closed")
 WRAPUP_POLL = 2.0  # seconds between reads while a stop waits for the members to settle
 STOP_TIMEOUT = 300.0  # the default wrap-up window (§4.9)
 # a run under this many seconds, first start to last close, says *after 40 s* on the wound-down note
@@ -177,7 +177,7 @@ def on_call(s: dict[str, Any]) -> bool:
     `closed`. Its id and its grants survive the close, so whoever fills it is the controller a
     session names now (design §4.5a New session **Controllers**, TD-269)."""
     # a held extra is capacity its seat stands for, never a seat on call (§4.9 *Scaling with the work*)
-    return bool(s.get("seat")) and s.get("state") in ("exited", "closed") and not s.get("scale")
+    return bool(s.get("seat")) and is_ended(s) and not s.get("scale")
 
 
 # A Start's and an Apply's line for a manager on call, written held (§6 rule 3, TD-410): the card's words

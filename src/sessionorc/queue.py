@@ -28,6 +28,7 @@ from sessionorc import rank as rank_mod
 from sessionorc import reading as reading_mod
 from sessionorc import synopsis as synopsis_mod
 from sessionorc.mail import LEASE_TTL
+from sessionorc.models import DEAD, is_live
 from sessionorc.models import PERSON as PERSON_ADDRESS
 from sessionorc.reports import branch_ref
 
@@ -587,7 +588,6 @@ def mail_card(
 
 # an answered question's word holds after a `done` outcome no longer than this (§4.4 *The card's status*, TD-1316)
 ANSWERED_DONE_FOR = timedelta(days=1)
-_GONE = ("exited", "closed")
 
 
 def open_refs(qids: Iterable[str], origins: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -763,7 +763,7 @@ def _mail_hold(
     if blocked == "open":
         pass  # work stopped on something only the person can move: it holds, whatever its asker's state (TD-1695)
     elif not outcome or blocked == "replied":
-        if states.get(asker, "closed") in _GONE:
+        if states.get(asker, "closed") in DEAD:
             return None  # the asker is gone with the debt unpaid: the question is the person's again
     elif not isinstance(outcome, Mapping) or outcome.get("state") != "done":
         return None
@@ -1480,7 +1480,7 @@ def claims_key(records: Iterable[Any]) -> frozenset[tuple[str, str, Any, Any]]:
     return frozenset(
         (str(r.id), str(p.ref or ""), p.pr, p.review_pr)
         for r in records
-        if getattr(r, "state", "") not in ("exited", "closed") and not getattr(r, "superseded_by", None)
+        if is_live(r)
         for p in getattr(r, "progress", ()) or ()
         if p.status == "claimed"
     )
@@ -1497,7 +1497,7 @@ def held_claims(records: Iterable[Any], repos: Mapping[str, Mapping[str, Any]], 
     rs = _Repos(repos)
     out: dict[str, str] = {}
     for rec in sorted(records, key=lambda r: str(r.id)):
-        if getattr(rec, "state", "") in ("exited", "closed") or getattr(rec, "superseded_by", None):
+        if not is_live(rec):
             continue
         if not getattr(rec, "unattended", False):
             continue
@@ -1713,7 +1713,7 @@ def reading(
     questions = list(questions)
     handed = [h for h in handed if isinstance(h, Mapping)]
     askers = asker_repos(questions, records, rs.roots, host)  # a bare `TD-n` is its asker's repo's (TD-1509, TD-1541)
-    recs = [r for r in records if getattr(r, "state", "") not in ("exited", "closed") and not r.superseded_by]
+    recs = [r for r in records if is_live(r)]
     open_: dict[str, dict[str, Any]] = {}
     for name, r in rs.by_name.items():
         for e in r["ledger"]["entries"]:
