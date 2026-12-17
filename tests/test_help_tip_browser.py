@@ -4,7 +4,8 @@ on a load and on a control a re-read drew; Settings' **Send a test** keeps *save
 and takes its sentence back once clean; the Flows page's **+ New flow** and the Focus's ending banner's **Resume**
 carry theirs; on a card's page a header part whose control was hovered, and a mail row hovered (its paths asked and
 linked, TD-3312), and a mail row's *context* fold opened (filled, TD-3341), are left in place by an unchanged
-re-read; and the team page's head, its **Start** hovered, is left in place by its own unchanged re-read."""
+re-read, a minute turned on the page's clock among it (TD-3398); and the team page's head, its **Start** hovered, is
+left in place by its own unchanged re-read."""
 
 from __future__ import annotations
 
@@ -262,6 +263,7 @@ with sync_playwright() as p:
     # the path asked is answered as the home answers one it found, with no host agent behind it
     pg.route("**/api/paths", lambda r: r.fulfill(json={"label": "VS Code", "file": "vscode://file{path}", "wait": 2,
         "paths": {run: {"path": "/r/" + run, "folder": None}}}))
+    pg.clock.install()
     pg.goto(url + "/card/samscrape%23TD-1010", wait_until="networkidle")  # the load's own re-read is done
     row = pg.locator(".qcard .mailrow[data-paths-ctx]").first
     out["rows"] = pg.locator(".qcard .mailrow[data-paths-ctx]").count()
@@ -271,6 +273,13 @@ with sync_playwright() as p:
     rh = row.element_handle()
     out["asked"] = rh.evaluate("(r) => ({ asked: r.dataset.pathsAsked, links: " + LINKS + " })")
     rh.evaluate("(r) => { r.__kept = 1; }")
+    # a minute turns on the page's clock while the reading held is the old one, and the poll's re-read answers with the
+    # old minute too: both are in hand when the pointer leaves, just before the selection is made (TD-3398)
+    age = "(e) => e.closest('.mailrow').querySelector('.age[data-since]').textContent"
+    was = rh.evaluate(age)
+    with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=20000):
+        pg.clock.fast_forward(61000)
+    out["ticked"] = rh.evaluate(age) != was
     pg.hover("#cardback")  # the pointer off the row lets the page patch it
     pg.wait_for_timeout(100)
     rh.evaluate('''(r) => { const n = r.querySelector('.body') || r; const g = document.createRange();
@@ -293,6 +302,7 @@ def test_a_hovered_mail_row_on_a_card_page_is_left_in_place_by_an_unchanged_rere
     got = json.loads(p.stdout)
     assert got["rows"] > 0, got
     assert got["asked"] == {"asked": "1", "links": 1}, got
+    assert got["ticked"], got
     assert got["selected"] > 0 and got["after"] == {"kept": True, "connected": True, "links": 1}, got
     assert got["selected_after"] == got["selected"], got
 
@@ -335,6 +345,7 @@ with sync_playwright() as p:
     pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page()
     folds = []
     pg.on("request", lambda r: folds.append(r.url) if "/api/fold" in r.url else None)
+    pg.clock.install()
     pg.goto(url + "/card/samscrape%23TD-1010", wait_until="networkidle")  # the load's own re-read is done
     fold = pg.locator(".qcard .mailrow details.fold[data-lazy]").first
     out["folds"] = pg.locator(".qcard .mailrow details.fold[data-lazy]").count()
@@ -345,6 +356,13 @@ with sync_playwright() as p:
     out["filled"] = fh.evaluate('''(d) => ({ open: d.open, filled: d.dataset.filled,
       body: d.querySelector('.body').textContent.trim() })''')
     fh.evaluate("(d) => { d.__kept = 1; d.closest('.mailrow').__kept = 1; }")
+    # a minute turns on the page's clock while the reading held is the old one, and the poll's re-read answers with the
+    # old minute too: both are in hand when the pointer leaves, just before the selection is made (TD-3398)
+    age = "(e) => e.closest('.mailrow').querySelector('.age[data-since]').textContent"
+    was = fh.evaluate(age)
+    with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=20000):
+        pg.clock.fast_forward(61000)
+    out["ticked"] = fh.evaluate(age) != was
     pg.hover("#cardback")  # the pointer off the row lets the page patch it
     pg.wait_for_timeout(100)
     fh.evaluate('''(d) => { const g = document.createRange(); g.selectNodeContents(d.querySelector('.body'));
@@ -370,7 +388,56 @@ def test_an_opened_context_fold_on_a_card_page_is_left_in_place_by_an_unchanged_
     assert got["folds"] > 0, got
     assert got["filled"]["open"] and got["filled"]["filled"] == "1", got
     assert "away until the morning" in got["filled"]["body"], got
+    assert got["ticked"], got
     assert got["selected"] > 0, got
     assert got["after"] == {"kept": True, "connected": True, "open": True, "row": True}, got
     assert got["selected_after"] == got["selected"], got
     assert got["asked_again"] == 0, got
+
+
+# ---- what the page's clock writes is not a change (TD-3398): `AO.sameDrawn` leaves an age's, a time left's and a local
+# time's words out of both sides, and the instant each is written from in ----
+
+CLOCK = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page()
+    pg.goto(sys.argv[1] + "/card/samscrape%23TD-1010", wait_until="networkidle")
+    out = pg.evaluate('''async () => {
+      const ahead = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+      const made = {
+        age: ["st age", "data-since", ahead(-2)], timeleft: ["st timeleft", "data-deadline", ahead(2)],
+        countdown: ["countdown", "data-deadline", ahead(2)], localtime: ["localtime", "data-at", ahead(1)],
+      };
+      const copy = ([cls, attr, at], say) => {
+        const d = document.createElement("div");
+        d.innerHTML = `<b>${say}</b><span class="${cls}" ${attr}="${at}">as served</span>`;
+        return d;
+      };
+      const drawn = {};
+      for (const k in made) { drawn[k] = copy(made[k], "one"); document.body.appendChild(drawn[k]); }
+      await new Promise((r) => setTimeout(r, 1500));  // the page's one-second tick has written each
+      const got = {};
+      for (const k in made) {
+        const [cls, attr] = made[k];
+        got[k] = { wrote: drawn[k].querySelector("span").textContent !== "as served",
+          same: AO.sameDrawn(drawn[k], copy(made[k], "one")), word: AO.sameDrawn(drawn[k], copy(made[k], "two")),
+          instant: AO.sameDrawn(drawn[k], copy([cls, attr, ahead(5)], "one")) };
+      }
+      return got;
+    }''')
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def test_what_the_pages_clock_writes_is_no_change_and_a_new_word_or_instant_is(served, browser_python):
+    p = subprocess.run([browser_python, "-c", CLOCK, served], capture_output=True, text=True, timeout=180)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert set(got) == {"age", "timeleft", "countdown", "localtime"}, got
+    for k, v in got.items():
+        assert v == {"wrote": True, "same": True, "word": False, "instant": False}, (k, got)
