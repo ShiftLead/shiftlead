@@ -139,7 +139,7 @@ class PromoteMixin:
             raise RpcError(f"{method} runs at the home (design §6 Promote): this host is a node")
 
     async def rpc_promote(
-        self, repo: str = "", sha: str = "", back: bool = False, caller: Any = None
+        self, repo: str = "", sha: str = "", back: bool = False, green: bool = False, caller: Any = None
     ) -> dict[str, Any]:
         """The press (design §6 *Promote*, §4.7 `ao promote`, TD-132 slice 2): a person's own, refused
         to a session as `set_settings` is. Takes a fresh reading of the repo, refuses — naming it —
@@ -152,61 +152,81 @@ class PromoteMixin:
         made is refused in words, no intent left) and returns `{repo, sha, kind, from, started, log,
         checks, checks_why}`; the outcome is `check`'s on a later tick (§6), as it is for `auto`.
 
-        With `sha` or `back` it is a **rollback** (§6 *A rollback*, TD-226): the commit resolved
+        With `green` it is the **newest green commit's** press (§6 *The newest green commit*, TD-2405): a
+        forward promote of `sha` (the commit the page showed) or, with none, of the fresh reading's `green`
+        (`_green_press`). With `sha` or `back` it is a **rollback** (§6 *A rollback*, TD-226): the commit resolved
         after the fetch (hex only, one commit, on main, not live already where a run finished at it), or
         `back`'s — `from` in `last.json`, refused under a hold; `run` started in a detached worktree at it,
         so neither (1) nor a failure standing refuses it, and the checks it reports are that commit's."""
         self._promote_person("promote", caller)
         by = "person" if mail.is_person(caller) else str(caller)  # a person's own shell is named (§4.8, TD-580)
-        if sha and back:
+        if (sha or green) and back:
             raise RpcError("promote takes --sha or --back, not both")
         root = self._promote_root(repo)
         name = Path(root).name
         # the home runs no promote of an unserved repo, a press or a rollback (§5 *The seams*, TD-1011)
         if lacks := seams_mod.unserved(self._repos.get(str(root))):
             raise RpcError(f"{name} is {lacks[0]}; the home promotes nothing of it until it is cured")
+        if green:
+            return await self._green_press(root, name, (sha or "").strip().lower(), by)
         if sha or back:
             return await self._rollback(repo, sha, back, by)
         async with self._promote_lock:
-            readings, notes, bad, moved, _ = await asyncio.to_thread(
-                promote_mod.survey, [root], {}, True, {}, datetime.now(UTC), press=True
-            )
-            self._live_ref_moved(moved)
-            # a run that reached its commit just now is concluded by this reading: its note is filed
-            # here, or the person inbox would never hear of that promote (techlead's read of #666)
-            for text, key in notes:
-                log.info("promote: %s", text)
-                self._system_note(PERSON, text, fold=key)
-            if root in bad:
-                raise RpcError(bad[root])
-            r = readings.get(name)
-            if r is None:
-                raise RpcError(f"{root} has no promote: block in its .shiftlead.yml (design §5): nothing to press")
-            # the fresh reading replaces the held one whatever the press does next, so the Inbox row
-            # a refusal leaves standing reads what was just read
-            r["auto"] = self._promotes.get(name, {}).get("auto", False)
-            r["acts"] = promote_mod.acts(r, datetime.now(UTC))  # the row a refusal leaves reads `auto`'s clock too
-            r["stale"] = await asyncio.to_thread(self._promote_stale, name, r)  # and its standing wait (TD-2314)
-            self._promotes[name] = r
-            if (u := promote_mod.unmet(r, press=True)) is not None:
-                raise RpcError(f"promote {name} refused — {u[1]} (design §6 Promote, precondition: {u[0]})")
-            if r.get("live") == r["main"] and not r.get("live_why"):
-                done = await asyncio.to_thread(promote_mod.finished, name, r["main"])
-                if done and promote_mod.blocks_of(r.get("failed")) != r["main"]:
-                    raise RpcError(f"{name}: live is main's head {r['main'][:7]} already — nothing to promote")
-            frm = None if r.get("live_why") else r.get("live")
-            try:  # `run` is read from the tree `start` makes at main's head (§6 *How it reaches `run`*, TD-2314)
-                r["inflight"] = await asyncio.to_thread(
-                    promote_mod.start, root, name, r["main"], None, by, r.get("ahead"), "promote", frm, None,
-                    r["main"],
-                )  # fmt: skip
-            except (ValueError, OSError) as e:  # §6 *A tree that cannot be made*: refused in words, no intent left
-                raise RpcError(f"promote {name} failed to start — {e}") from None
-            r["failed"], r["by_hand"] = None, False  # the start cleared it (§6 *Promote*, TD-1554)
-            r["stale"] = None  # a run started: the wait ended (§6 *A wait that stands is told*)
-            u = promote_mod.unmet(r)
-            r["unmet"] = {"name": u[0], "text": u[1]} if u else None
-            self._promote_watch_at = float("-inf")  # the watch starts on the next tick
+            r = await self._fresh_reading(root, name)
+            return await self._press_main(root, name, r, by)
+
+    async def _fresh_reading(self, root: str, name: str) -> dict[str, Any]:
+        """A press's fresh survey of one repo, under the promote lock: notes it concluded filed, the reading's
+        `auto`, `acts`, `stale` and `green` set from it, and kept as the held one, so the Inbox row a refusal leaves
+        standing reads what was just read."""
+        readings, notes, bad, moved, _ = await asyncio.to_thread(
+            promote_mod.survey, [root], {}, True, {}, datetime.now(UTC), press=True
+        )
+        self._live_ref_moved(moved)
+        # a run that reached its commit just now is concluded by this reading: its note is filed
+        # here, or the person inbox would never hear of that promote (techlead's read of #666)
+        for text, key in notes:
+            log.info("promote: %s", text)
+            self._system_note(PERSON, text, fold=key)
+        if root in bad:
+            raise RpcError(bad[root])
+        r = readings.get(name)
+        if r is None:
+            raise RpcError(f"{root} has no promote: block in its .shiftlead.yml (design §5): nothing to press")
+        r["auto"] = self._promotes.get(name, {}).get("auto", False)
+        r["acts"] = promote_mod.acts(r, datetime.now(UTC))  # the row a refusal leaves reads `auto`'s clock too
+        r["stale"] = await asyncio.to_thread(self._promote_stale, name, r)  # and its standing wait (TD-2314)
+        r["green"] = await asyncio.to_thread(promote_mod.green_of, r, promote_mod.read_green(name))  # TD-2405
+        self._promotes[name] = r
+        return r
+
+    def _started(self, r: dict[str, Any]) -> None:
+        """What every start leaves on the held reading: no standing wait, no `green` (a run in flight serves none),
+        `unmet` again, and the watch on the next tick."""
+        r["by_hand"] = False
+        r["stale"], r["green"] = None, None  # a run started: the wait ended (§6 *A wait that stands is told*)
+        u = promote_mod.unmet(r)
+        r["unmet"] = {"name": u[0], "text": u[1]} if u else None
+        self._promote_watch_at = float("-inf")  # the watch starts on the next tick
+
+    async def _press_main(self, root: str, name: str, r: dict[str, Any], by: str) -> dict[str, Any]:
+        """The plain press's body on a fresh reading, under the promote lock: main's head."""
+        if (u := promote_mod.unmet(r, press=True)) is not None:
+            raise RpcError(f"promote {name} refused — {u[1]} (design §6 Promote, precondition: {u[0]})")
+        if r.get("live") == r["main"] and not r.get("live_why"):
+            done = await asyncio.to_thread(promote_mod.finished, name, r["main"])
+            if done and promote_mod.blocks_of(r.get("failed")) != r["main"]:
+                raise RpcError(f"{name}: live is main's head {r['main'][:7]} already — nothing to promote")
+        frm = None if r.get("live_why") else r.get("live")
+        try:  # `run` is read from the tree `start` makes at main's head (§6 *How it reaches `run`*, TD-2314)
+            r["inflight"] = await asyncio.to_thread(
+                promote_mod.start, root, name, r["main"], None, by, r.get("ahead"), "promote", frm, None,
+                r["main"],
+            )  # fmt: skip
+        except (ValueError, OSError) as e:  # §6 *A tree that cannot be made*: refused in words, no intent left
+            raise RpcError(f"promote {name} failed to start — {e}") from None
+        r["failed"] = None  # the start cleared it (§6 *Promote*, TD-1554)
+        self._started(r)
         log.info("promote: %s pressed by %s at %s", name, by, r["main"][:12])
         return {
             "repo": name,
@@ -217,6 +237,66 @@ class PromoteMixin:
             "log": r["inflight"]["log"],
             "checks": r.get("checks"),
             "checks_why": r.get("checks_why"),
+        }
+
+    async def _green_press(self, root: str, name: str, sha: str, by: str) -> dict[str, Any]:
+        """`promote` with `green` (§6 *The newest green commit*, TD-2405): a forward promote of `sha`, or of the
+        fresh reading's `green` where none is given — never a rollback (no `resolve`, no main's `run`, no hold).
+        On a fresh survey, refused in this order: a `sha` that is main's head takes the plain press's branch;
+        (1) and (3); a hold; live unread; no `green` (with no `sha`); the commit not in `pending`; its checks, read
+        again by the precheck rule, not passed; a start that raises. The start keeps a failure at another commit."""
+        async with self._promote_lock:
+            r = await self._fresh_reading(root, name)
+            if sha and sha == r.get("main"):  # never the page's: the plain press, with all its tests
+                return await self._press_main(root, name, r, by)
+            if (u := promote_mod.unmet(r, press=True)) is not None:
+                raise RpcError(f"promote {name} refused — {u[1]} (design §6 Promote, precondition: {u[0]})")
+            if h := r.get("held"):
+                raise RpcError(
+                    f"promote {name} --green refused — live was rolled back to {str(h.get('sha') or '')[:7]}: "
+                    "promote main's head, which ends the hold, or roll back with --sha (design §6 The hold)"
+                )
+            if not r.get("live") or r.get("live_why"):
+                raise RpcError(f"promote {name} --green refused — live unknown — {r.get('live_why') or 'not read'}")
+            if not sha:
+                g = r.get("green")
+                if not g:
+                    why = (
+                        "main's head is green — ao promote"
+                        if r.get("checks") == "green"
+                        else "no commit of main ahead of live has passed its precheck"
+                    )
+                    raise RpcError(f"promote {name} --green refused — {why}")
+                sha = str(g["sha"])
+            if not any(isinstance(c, dict) and c.get("sha") == sha for c in r.get("pending") or []):
+                raise RpcError(f"promote {name} --green refused — {sha[:7]} is not ahead of live")
+            checks, why, _, pre = await asyncio.to_thread(promote_mod.read_checks, root, sha, False, True)
+            if not promote_mod.passed(checks, pre):
+                verdict = f"{checks}: {why}" if why else str(checks)
+                raise RpcError(f"promote {name} --green refused — checks on {sha[:7]} are {verdict}")
+            frm = r["live"]
+            n = await asyncio.to_thread(promote_mod.ahead, root, frm, sha)
+            try:  # `run` from the tree at that commit, as a plain press's (§6 *It is a promote, not a rollback*)
+                r["inflight"] = await asyncio.to_thread(
+                    promote_mod.start, root, name, sha, None, by, n, "promote", frm, None, None, True
+                )
+            except (ValueError, OSError) as e:
+                raise RpcError(f"promote {name} failed to start — {e}") from None
+            r["failed"] = await asyncio.to_thread(promote_mod.failed, name)  # one at another commit stands
+            self._started(r)
+            behind = await asyncio.to_thread(promote_mod.ahead, root, sha, r["main"])
+        log.info("promote: %s pressed green by %s at %s, %s behind main", name, by, sha[:12], behind)
+        return {
+            "repo": name,
+            "sha": sha,
+            "kind": "promote",
+            "from": frm,
+            "started": r["inflight"]["at"],
+            "log": r["inflight"]["log"],
+            "checks": checks,
+            "checks_why": why or None,
+            "green": True,
+            "behind": behind,
         }
 
     async def _rollback(self, repo: str, sha: str, back: bool, by: str) -> dict[str, Any]:
@@ -279,7 +359,7 @@ class PromoteMixin:
             except (ValueError, OSError) as e:
                 raise RpcError(f"promote {name} --sha failed to start — {e}") from None
             r["failed"], r["by_hand"] = None, False  # the start cleared it (§6 *Promote*, TD-1554)
-            r["stale"] = None  # a run started: the wait ended (§6 *A wait that stands is told*)
+            r["stale"], r["green"] = None, None  # a run started: the wait ended, and no green is served in flight
             u = promote_mod.unmet(r)
             r["unmet"] = {"name": u[0], "text": u[1]} if u else None
             self._promote_watch_at = float("-inf")
