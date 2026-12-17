@@ -176,7 +176,8 @@ def team_starts(team: str) -> str:
     team whose `teams.<team>.schedule` the last `settings` read carried, *starts at the reset · Thu 07:00* —
     the read's `starts` instant (the tick's `schedule_next`, else the reading's reset ahead) by the *stops*
     note's formatter, in the reader's clock; *· held for a node's link* while a passed reset waits for one, *· held
-    for the tmux server's unit* while it waits for the server to be the unit's (TD-2514); *· no
+    for the tmux server's unit* while it waits for the server to be the unit's (TD-2514), *· held for a tool's
+    adapter* while a member's is one its host does not have (TD-3443); *· no
     reading yet* with no instant to name. "" for a team with no schedule."""
     t = _read["teams"].get(team) or {}
     if not isinstance(t.get("schedule"), dict):
@@ -190,8 +191,10 @@ def team_starts(team: str) -> str:
 
 def held_words(held: object) -> str:
     """A held reset's why in words (design §6 *Schedule*, TD-2514), for the starts note and `ao schedule`: `tmux`
-    while the tmux server would refuse the team's starts here, else (`link`, or an older reading's `true`) a node's
-    link."""
+    while the tmux server would refuse the team's starts here, `adapter` while a member's adapter is one its host does
+    not have (TD-3443), else (`link`, or an older reading's `true`) a node's link."""
+    if held == "adapter":
+        return "held for a tool's adapter"
     return "held for the tmux server's unit" if held == "tmux" else "held for a node's link"
 
 

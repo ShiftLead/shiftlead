@@ -8,15 +8,18 @@ import textwrap
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import test_schedule as ts
+import test_work_start as tw
 from conftest import park_ticks
 
-from sessionorc import agent_common, link
+from sessionorc import adapters, agent_common, link, mail
 from sessionorc import agent_steps as steps
+from sessionorc import settings as settings_mod
 from sessionorc.agent_tick import TickMixin
 from sessionorc.client import LocalClient
 from sessionorc.models import PERSON, Session
 from shiftlead import cli
-from shiftlead.ui import cards
+from shiftlead.ui import cards, inbox, uiconf
 from shiftlead.ui.common import templates
 
 GONE = "gone-tool"  # an adapter no host here registers
@@ -280,6 +283,63 @@ async def test_one_record_that_raises_is_logged_and_the_rest_are_read(agent, tmp
         assert agent.sessions[bad].state == "exited", "ended on the first tick that reads it"
 
 
+@pytest.mark.integration
+async def test_nothing_is_typed_into_a_session_whose_reading_failed(agent, tmp_path, monkeypatch):
+    """The usage gate's pause and its resume, and a policy's line: the state held is an older one, so a dialog may be up
+    that the tick has not read (§4.4). Each goes in on the first tick that reads the session."""
+    async with LocalClient() as c:
+        (tmp_path / "a").mkdir()
+        sid = (
+            await c.call("create", name="a", dir=str(tmp_path / "a"), adapter="agentshell", unattended=True,
+                         pause_prompt="please pause", resume_prompt="go on")
+        )["id"]  # fmt: skip
+        await park_ticks(agent)
+        rec, observe, broken, typed = agent.sessions[sid], agent._observe, True, []
+
+        def picky(*a, **k):
+            if broken:
+                raise ValueError("a record that cannot be read")
+            return observe(*a, **k)
+
+        async def submit(_sid, _adapter, text):
+            typed.append(text)
+            return "idle", 0
+
+        monkeypatch.setattr(agent, "_observe", picky)
+        monkeypatch.setattr(agent, "_submit", submit)
+        monkeypatch.setattr(agent, "_on_a_dialog", lambda _s: False)  # what an older state would say
+        monkeypatch.setattr(agent, "_gate_reserves", lambda *_a: {"wk": 30})
+        pct = [75]
+        monkeypatch.setattr(agent, "_gate_windows", lambda *_a: [{"label": "wk", "pct": pct[0], "resets": None}])
+        await agent.tick()
+        assert agent._unread == {sid} and typed == [] and rec.gated is None
+        broken = False
+        await agent.tick()
+        assert typed == ["please pause"] and rec.gated["sent_at"]
+        broken, pct[0] = True, 10
+        rec.gated["since"] = _ago(hours=2)
+        await agent.tick()
+        assert typed == ["please pause"] and rec.gated, "still marked: not resumed on an old reading"
+        broken = False
+        await agent.tick()
+        assert typed == ["please pause", "go on"] and rec.gated is None
+
+        lines = []
+
+        async def type_(_sid, _adapter, text, *_a, **_k):
+            lines.append(text)
+
+        monkeypatch.setattr(adapters.get("agentshell"), "composer", lambda _tail: "", raising=False)
+        monkeypatch.setattr(agent, "_type", type_)
+        agent._unread = frozenset({sid})
+        assert await agent._policy_send(rec, "a policy's line") is False and lines == []
+        act = {"id": sid, "retry": False, "since": rec.since, "line": mail.unread_line(1)}
+        assert (await agent._ring_here(act))["result"] == "busy" and lines == [], "nor the home's ring, on a node"
+        agent._unread = frozenset()
+        assert await agent._policy_send(rec, "a policy's line") is True and lines == ["a policy's line"]
+        assert (await agent._ring_here(act))["result"] == "typed"
+
+
 # -- an adapter this host does not have -----------------------------------------------------------------------------
 
 
@@ -344,6 +404,72 @@ async def test_nothing_is_started_or_typed_on_an_adapter_the_host_has_not(agent,
     agent._last_hook[s.id] = datetime.now(UTC)
     assert agent._first_prompt_road(s, datetime.now(UTC)) is None
     await agent._refresh_usage_inner()  # every account's reading, though one session's adapter is unknown
+
+
+def _schedule_waiting(agent, past) -> dict:
+    ts._reading(agent, past + timedelta(days=7))  # the reading already rolled
+    rec = agent._host_rec.setdefault("teams", {})["g"] = {
+        "schedule_next": {"profile": "grind", "window": "week", "at": ts._iso(past)}
+    }
+    return rec
+
+
+@pytest.mark.integration
+async def test_a_schedules_reset_waits_for_a_missing_adapter_and_fires_once_it_is_back(agent, monkeypatch):
+    replays = await ts._setup(agent, monkeypatch, ts._rec("grinder-ao-1", adapter=GONE), ts._rec("grinder-ao-2"))
+    now = datetime.now(UTC)
+    past = now - timedelta(minutes=2)
+    _schedule_waiting(agent, past)
+    await agent._schedules(now)
+    rec = ts._rec_of(agent)
+    assert replays.calls == [] and "schedule_fired" not in rec, "a start that starts nothing is no start"
+    assert rec["schedule_next"]["at"] == ts._iso(past) and rec["schedule_next"]["held"] == "adapter"
+    starts = agent._schedule_starts("g", ts.RULE, now)
+    assert starts == {"at": ts._iso(past), "held": "adapter"}
+    assert cli._schedule_words({"schedule": ts.RULE, "starts": starts}).endswith(" (held for a tool's adapter)")
+    monkeypatch.setattr(uiconf, "_read", {"person": {}, "migrate": [], "teams": {}})
+    uiconf.set_read({"teams": {"g": {"schedule": ts.RULE, "starts": starts}}})
+    assert uiconf.team_starts("g").endswith(" · held for a tool's adapter")
+    late = now + agent_common.SCHEDULE_LATE + timedelta(minutes=5)
+    await agent._schedules(late)
+    assert replays.calls == [] and "schedule_fired" not in ts._rec_of(agent), "a held reset is never counted late"
+    agent.sessions["ao-t-grinder-ao-1"].adapter = "agentshell"
+    await agent._schedules(late + timedelta(minutes=1))
+    assert sorted(c[0] for c in replays.calls) == ["grinder-ao-1", "grinder-ao-2"]
+    assert ts._rec_of(agent)["schedule_fired"] == ts._iso(past)
+
+
+@pytest.mark.integration
+async def test_rule_8s_start_waits_for_a_missing_adapter_and_counts_no_start(agent, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    settings_mod.save({"teams": {"g": {"on_work": "start"}}})
+    replays = tw._Replays()
+    monkeypatch.setattr(agent, "_replay", replays)
+    later = await tw._settled(agent, tmp_path, tw._rec("grinder-ao-1", adapter=GONE))
+    for _ in range(4):
+        await agent._work_marks(later)
+        later += timedelta(minutes=31)
+    rec = tw._team_rec(agent)
+    held = {"why": "adapter", "adapter": GONE, "host": agent.host}
+    assert replays.calls == [] and "work_started" not in rec and rec["work_waiting"]["held"] == held
+    assert inbox.work_held(held, later) == f"no {GONE} adapter on {agent.host}"
+    assert inbox._stuck_team_words({"team": "g", "held": held}, later) == (
+        f"g waits for the {GONE} adapter on {agent.host}"
+    )
+    agent.sessions["ao-t-grinder-ao-1"].adapter = "agentshell"
+    await agent._work_marks(later)
+    assert [c[0] for c in replays.calls] == ["grinder-ao-1"] and len(tw._team_rec(agent)["work_started"]) == 1
+
+
+@pytest.mark.unit
+async def test_a_team_start_is_held_only_by_a_record_it_would_start_live(agent):
+    """An unattended seat is written held, with no pane (§4.1, TD-2848); a node's record is read by the node's word."""
+    seat = ts._rec("reader-ao", adapter=GONE, seat={"trigger": "asks"}, host=agent.host)
+    here = ts._rec("grinder-ao-1", host=agent.host)
+    far = ts._rec("grinder-ao-2", adapter=GONE, host="web-1")
+    assert agent._team_adapter_gone([seat, here, far]) is None
+    far.adapter_missing = True
+    assert agent._team_adapter_gone([seat, here, far]) is far
 
 
 @pytest.mark.integration

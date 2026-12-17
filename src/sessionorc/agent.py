@@ -3657,11 +3657,22 @@ class HostAgent(
         or closed for a retry — with no `restarts` entry, so it counts toward no ceiling, and is taken again once
         the server is the unit's. Refused the same way where the adapter it would start on, `tool` or the record's own
         (`""`: not known here), is one its host does not have (§4.3 *An adapter this host does not have*, TD-3443)."""
+        if self._adapter_gone(s, tool):
+            return True
+        return s.host == self.host and bool(await self._tick_refusal())
+
+    def _adapter_gone(self, s: Session, tool: str | None = None) -> bool:
+        """Whether the adapter `s` would start on (`tool` as in `_start_refused`) is one its host does not have: read
+        here for this host's, and from the node's word, `adapter_missing`, for a node's (§4.3, TD-3443)."""
         if s.host != self.host:
             return tool is None and s.adapter_missing
-        if tool != "" and adapters.find(tool or s.adapter) is None:
-            return True
-        return bool(await self._tick_refusal())
+        return tool != "" and adapters.find(tool or s.adapter) is None
+
+    def _team_adapter_gone(self, replays: list[Session]) -> Session | None:
+        """A team start's other test (a schedule's, rule 8's), asked before anything is written: the first record it
+        would replay live whose adapter its host does not have, else None. The whole start then waits, as for a link
+        that is down (§4.3 *An adapter this host does not have*, TD-3443)."""
+        return next((r for r in replays if not (r.seat and r.unattended) and self._adapter_gone(r)), None)
 
     async def _team_refused(self, replays: list[Session]) -> str | None:
         """A team start's test (a schedule's at a reset, rule 8's), asked before anything is written (design §4.1,

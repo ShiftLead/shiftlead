@@ -299,8 +299,8 @@ class WakeMixin:
     async def _ring_here(self, p: dict[str, Any]) -> dict[str, Any]:
         """The home's `ring` act, on the node that holds the pane (§4.4a, TD-1079): `{id, retry, since, line}`
         (a `token` from an older home is ignored). `busy` when the state moved since the home's copy (`since`),
-        a send is typing, a dialog is up or the composer holds words; on a retry those words are an earlier
-        try's line, which is `failed` (*prompt-stuck*). The line is the home's, typed verbatim — only ever the
+        its reading failed here, a send is typing, a dialog is up or the composer holds words; on a retry those words
+        are an earlier try's line, which is `failed` (*prompt-stuck*). The line is the home's, typed verbatim — only ever the
         unread line. The node records nothing of the ring but `doorbell_failed`: the home judges it from its
         own record (§4.10, TD-2592)."""
         line = str(p.get("line") or "")
@@ -311,7 +311,8 @@ class WakeMixin:
         if s is None:
             return {"result": "busy", "record": None}
         typing = self._typing[sid]
-        if s.since != p.get("since") or typing.locked():
+        # nor into one whose reading failed here: its state is an older one (§4.4, TD-3443)
+        if s.since != p.get("since") or typing.locked() or sid in self._unread:
             return {"result": "busy", "record": s.to_dict()}
         async with typing:
             verdict = await self._ring_here_typing(s, p, line)

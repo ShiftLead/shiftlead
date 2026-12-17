@@ -1513,6 +1513,8 @@ class TickMixin:
         whole = settings_mod.load()
         changed = False
         for s in list(self.sessions.values()):
+            if s.id in self._unread:
+                continue  # its reading failed: gated or resumed on the first tick that reads it (§4.4, TD-3443)
             if not s.unattended or s.state in ("exited", "closed", "scheduled") or not adapters.has_agent(s.adapter):
                 if s.gated:
                     s.gated = None  # the gate's reach is unattended, live agents alone (§9 invariant 5, §4.3)
@@ -3497,12 +3499,13 @@ class TickMixin:
         return due
 
     def _schedule_fired(self, which: dict[str, str], rec: dict[str, Any], due: datetime, how: str) -> None:
-        """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait — `wait` (a
-        member's node link down) or `wait-tmux` (the tmux server's refusal, §4.1, TD-2514)."""
-        if how in ("wait", "wait-tmux"):
-            # held, with its why: the same reset, next tick, however long the link stays down or the server is not
-            # the unit's; `held` names which, for the starts note (§6 *Schedule*; an older record's `true` is a link)
-            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": "tmux" if how == "wait-tmux" else "link"}
+        """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait, `SCHEDULE_WAITS`'
+        — a member's node link down, the tmux server's refusal (§4.1, TD-2514) or a member's adapter its host does not
+        have (§4.3, TD-3443)."""
+        if how in SCHEDULE_WAITS:
+            # held, with its why: the same reset, next tick, however long the wait lasts; `held` names which, for the
+            # starts note (§6 *Schedule*; an older record's `true` is a link)
+            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": SCHEDULE_WAITS[how]}
             return
         rec["schedule_fired"] = _iso_of(due)
         if how == "started":
@@ -3511,8 +3514,9 @@ class TickMixin:
     async def _schedule_start(self, team: str, records: list[Session], now: datetime, due: str) -> str:
         """The start at a reset: `started` when records were replayed, `left` when there was nothing to
         start (a live team, one a person stopped, no launch record), `wait` while a member's node link is
-        down, `wait-tmux` while the tmux server would refuse its starts here (§4.1, TD-2514) — either wait tries the
-        reset again on the next tick."""
+        down, `wait-adapter` while a member's adapter is one its host does not have (§4.3, TD-3443), `wait-tmux` while
+        the tmux server would refuse its starts here (§4.1, TD-2514) — each wait tries the reset again on the next
+        tick."""
         if work_mod.team_wound_down(records) is None:
             log.info("schedule: %s at the reset %s is live or stopped: left alone", team, due)
             return "left"
@@ -3524,6 +3528,9 @@ class TickMixin:
         if down:
             log.info("schedule: %s waits for the link to %s", team, ", ".join(dict.fromkeys(down)))
             return "wait"
+        if (gone := self._team_adapter_gone(replays)) is not None:
+            log.info("schedule: %s waits for the adapter %s on %s", team, gone.adapter, gone.host)
+            return "wait-adapter"
         if await self._team_refused(replays):
             # held as for a link: the same reset, next tick, never counted late, nothing written (§4.1, TD-2514)
             return "wait-tmux"
@@ -3921,8 +3928,8 @@ class TickMixin:
         (the techlead's read of #792). An unattended seat is replayed held — `closed`, no pane, its
         entry `held: true` — and the first tick fills it only for a cause (rule 3, TD-660); a member
         and a standing manager replay live. A member on a node whose link is down holds the whole
-        start as `held: {why: link, host, hosts}` — every down host, `host` the first — looked at
-        again on the next tick."""
+        start as `held: {why: link, host, hosts}` — every down host, `host` the first — and one whose
+        adapter its host does not have as `{why: adapter, adapter, host}`, looked at again on the next tick."""
         if mark.get("stopped"):
             # a stopped team is never started by this rule (§6 rule 8 *A team that stopped*, TD-781): its
             # Start is the card's
@@ -3948,6 +3955,8 @@ class TickMixin:
             )
             if down:  # the whole team waits for them, looked at again next tick (§4.4a); `host` for an older page
                 held = {"why": "link", "host": down[0], "hosts": down}
+            elif (gone := self._team_adapter_gone(replays)) is not None:
+                held = {"why": "adapter", "adapter": gone.adapter, "host": gone.host}  # as for a link (§4.3, TD-3443)
             elif await self._team_refused(replays):
                 # before `work_started` is written: a start the tmux server refuses is no start (§4.1, TD-2514)
                 held = {"why": "tmux"}
@@ -4644,6 +4653,8 @@ class TickMixin:
         one typist per pane, never at a dialog, only into an empty composer — someone's half-typed
         words would be submitted with it. Recorded on `sends` as the home's own (`system`). False
         when it was not typed: the tick looks again next time."""
+        if s.host == self.host and s.id in self._unread:
+            return False  # its reading failed, so whether a dialog is up is not known (§4.4, TD-3443)
         adapter = adapters.find(s.adapter)
         if not adapters.has_agent(s.adapter):
             return False  # a policy's line typed into a shell runs as a command line (§4.3)
@@ -10065,6 +10076,10 @@ class TickMixin:
         self._scrub(sid)
         self._killed_run_at.pop(sid, None)  # kept past `_scrub` for a resume (TD-822), not past a forget
         self._gone.append(sid)
+
+
+# what a schedule's start waits for, as `schedule_next.held` keeps it (§6 *Schedule*)
+SCHEDULE_WAITS = {"wait": "link", "wait-tmux": "tmux", "wait-adapter": "adapter"}
 
 
 def _started_on(params: Mapping[str, Any]) -> str | None:
