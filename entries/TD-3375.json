@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3375",
+ "holder": null,
  "branch": "design-td-3375",
  "pr": 6349,
  "entered_at": "2026-12-17T15:23:03Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T15:23:03Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 36caa97c4 against the code at that head. Ready. Holds: REPOS_OMIT_INBOX is completed, ledger.recent and the undrawn fields of the month's PRs, and the build's branch and PR-field reads I checked are of open PRs; person_states takes only the repos from repo_facts and sets doing_log aside; pr_marks and covered_by_open_line scan as described; split_later's moved rows do not read due; the host agent's only one_reading is the gate RPC's; build_once takes the press serial at its start and ends holds at or before it; slow_rows and ROWS_BUDGET are as TD-3411 says. The own-work and whole-build figures add up across design, history, entries and synopsis; I re-ran no timings. Four findings, none blocking, the same four the second read raised, each still standing at this head: 1. docs/design/4.4-host-agent.md, What a build costs: two dated measurement lines (2026-12-17, lines 2892-2893 and in the build's-end point); this repo keeps dated facts in docs/history/TD-3375.md, which already has both. 2. Same file line 2877 still says the smoke tells the week's median of build_ms past 200 ms, with no pointer or not-built mark; TD-3411 does not name the sentence, so it will contradict section 6 once built. 3. The judged median pools builds after any one repo moved, so moves of small repos can hold it under 200 ms while builds after the largest repo moved are over. 4. TD-3411's compare walks only dicts and lists, but the kept reading has tuples near the top (board is (rows, note)), so as written a tuple goes whole to == with its lists inside it; say tuples are walked too.",
+   "by": "ao-shiftlead-fact-check-td-3375",
+   "to": "merge",
+   "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3375",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T15:24:03Z",
+    "ended": "2026-12-17T15:25:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 758137,
+      "cache_write": 115881,
+      "input": 18,
+      "output": 3987,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6551
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T15:25:34Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3375": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
