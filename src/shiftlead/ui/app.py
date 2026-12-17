@@ -1839,6 +1839,8 @@ _ROWS_DEADLINE: contextvars.ContextVar[dict[str, float] | None] = contextvars.Co
 _ROWS_DERIVE: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_derive", default=False)
 # inside the rows' build, what it has derived once already, which a second read in the same build takes (TD-3217)
 _BUILT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("rows_built", default=None)
+# …and how long it has waited for the host agent's answers (`Readings.call`, TD-3411), ms; none outside a build
+_READ_MS: contextvars.ContextVar[dict[str, float] | None] = contextvars.ContextVar("rows_read_ms", default=None)
 # the press serial a request sends back (`press=<n>`, TD-3262): the pressing page's own re-read, which alone waits for
 # a build begun after its press; 0 for none, and no read waits on a serial it does not send
 _ROWS_PRESS: contextvars.ContextVar[int] = contextvars.ContextVar("rows_press", default=0)
@@ -2200,7 +2202,7 @@ class Readings:
     `ao inbox --counts` makes its own, so both count with the one `counts_now`."""
 
     def __init__(self, call: Any = None) -> None:
-        self.call = call or agent_call
+        self._call = call or agent_call
         self.defs_cache: dict[str, Any] = {"at": 0.0, "org": None}
         self.identity_cache: dict[str, Any] = {"at": 0.0, "info": None}
         self.pull_cache: dict[str, Any] = {"at": float("-inf")}
@@ -2224,6 +2226,18 @@ class Readings:
         # whether any page's stream says it is visible (`CountsKeeper.watching`): the build reads the person inbox
         # with `watching` then, which the home keeps as Looking (§4.10 *When: once, after a minute*, TD-3262)
         self.watching: Callable[[], bool] = lambda: False
+
+    async def call(self, method: str, **params: Any) -> Any:
+        """One host-agent RPC of this reader's. A rows' build adds up its waits here (`_READ_MS`): it makes them in
+        turn, so their sum is the time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411)."""
+        box = _READ_MS.get()
+        if box is None:
+            return await self._call(method, **params)
+        t0 = time.perf_counter()
+        try:
+            return await self._call(method, **params)
+        finally:
+            box["ms"] += (time.perf_counter() - t0) * 1000
 
     async def kept(self) -> dict[str, Any] | None:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
@@ -2296,7 +2310,9 @@ class Readings:
         view of it by name: the ledger's rows that wait on them, each repo's derived again only where its reading or
         what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
         loop. It answers the counts it was made from and whether its `queue` reading is under its repo readings
-        (`rows.made_from`). Run by the keeper in a context of its own, never a request's.
+        (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and each repo reading's `n`
+        (`repos_n`), from which the keeper says how many moved (TD-3411). Run by the keeper in a context of its own,
+        never a request's.
 
         The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
         host's entry, a checkout's board path, the profiles and logins — is read once per build, and a scan its rows
@@ -2308,6 +2324,8 @@ class Readings:
         _DERIVING.set(True)
         _REPOS_MEMO.set({"omit": REPOS_OMIT_INBOX})  # what no row of it reads stays at the home (TD-3410)
         _BUILT.set({})
+        waited = {"ms": 0.0}
+        _READ_MS.set(waited)
         with contextlib.suppress(Exception):  # display settings: a failed read keeps the last
             uiconf.set_read(await self.call("settings"))
         fleet = await self.call("list")
@@ -2328,7 +2346,9 @@ class Readings:
         counts, whole = rows_mod.made_from(
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
-        return {**everyone, "people": people, "counts": counts, "whole": whole}
+        repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
+        made = {"counts": counts, "whole": whole, "read_ms": waited["ms"], "repos_n": repos_n}
+        return {**everyone, "people": people, **made}
 
     async def person_rows(
         self, fleet: list[dict[str, Any]], inbox: dict[str, Any], queue: dict[str, Any] | None
@@ -3120,6 +3140,8 @@ def create_app() -> FastAPI:
         response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
         if rd.rows.took_ms is not None:  # the kept rows' last build, for a reader (TD-3192; told by TD-3217)
             response.headers["X-Rows-Build"] = f"{rd.rows.took_ms:.1f}"
+            if rd.rows.work_ms is not None:  # …less its wait for the host agent's answers (TD-3411)
+                response.headers["X-Rows-Work"] = f"{rd.rows.work_ms:.1f}"
         return response
 
     @app.post("/api/timing")

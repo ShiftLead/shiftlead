@@ -157,6 +157,7 @@ def test_the_rows_of_a_build_are_those_derived_where_nothing_is_indexed(tmp_path
     monkeypatch.setattr(reading_mod, "one_reading", none_kept)
     plain = asyncio.run(ui.Readings().rows_build())
     assert made == [None]
+    assert indexed.pop("read_ms") >= 0 and plain.pop("read_ms") >= 0  # each build's own wait, no row
     assert rows.unclocked(indexed) == rows.unclocked(plain)
     # the rows hold what the indexes answer: else the equality says nothing
     mine = plain["people"][ui.PERSON]

@@ -86,6 +86,36 @@ def test_a_replay_moves_the_largest_repo_and_draws_the_captured_rows(replay, tmp
     assert len(played.drawn()["people"][ui.PERSON]["inbox"]["got"]["entries"]) == 3
 
 
+def test_a_builds_end_is_timed_on_the_checkouts_own_keeper(replay, tmp_path, monkeypatch):
+    """`end` (TD-3411): the keeper is handed the replay's reading, the largest repo moved, and a compare that holds the
+    loop is a stall the heartbeat finds, where the keeper's own end, off the loop, is none of that length."""
+    import gc
+    import time
+
+    home = _Home(tmp_path)
+    ui = _home_app(monkeypatch, tmp_path, home)
+    got, _asked = _captured(replay, ui, home)
+    for _cls, fn in replay.PARTS.values():
+        at = getattr(ui, _cls) if _cls else ui
+        monkeypatch.setattr(at, fn, getattr(at, fn))
+    played = replay.Replay(json.loads(json.dumps(got)))
+
+    async def run():
+        first = await played.end()
+        put = played.keeper._put
+
+        def slow(*a):
+            time.sleep(0.2)  # the step on the loop, made long
+            return put(*a)
+
+        played.keeper._put = slow
+        return first, await played.end()
+
+    first, held = asyncio.run(run())
+    assert first["end"] >= 0 and held["stall"] >= 190 and held["end"] >= held["stall"] - 10
+    assert played.keeper.builds == 2 and played.moved == 2 and gc.isenabled()
+
+
 def test_where_two_checkouts_rows_differ_is_said_by_path(replay):
     a = {"board": [{"id": 1, "x": 2}], "n": 1}
     assert replay.differs(a, json.loads(json.dumps(a))) == []
