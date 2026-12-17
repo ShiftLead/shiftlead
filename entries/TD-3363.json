@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3363",
+ "holder": null,
  "branch": "td-3363-repo-page-read",
  "pr": 6290,
  "entered_at": "2026-12-17T05:45:18Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "ae642cc608bc907ef607a28a10a8914c2fa21f6a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ae642cc608bc907ef607a28a10a8914c2fa21f6a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T05:45:18Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ae642cc6. Done-when is met. The builder's raw loads (ten cold, ten warm, timed from a click on the Sessions page's link) give the stated medians: 888 ms cold, 821 ms warm. The rows' build recounts from rows-timings.jsonl to the stated figures: 15 builds, median 656 ms, longest 2611 ms, over 04:07:42-04:12:59 UTC; and 188 builds, median 685 ms, over the 57 minutes. 57998b7 holds all five named entries. Round 1's three findings are fixed. The pull request touches no path in held:. Three findings, none blocking: 1. TD-3254 is left open. TD-3363 is the last of its parts (TD-3361 and TD-3362 are archived) and its only blocker, TD-3217, is archived, so by design 4.9c \"A design entry archives with its last build\" this pull request should archive it in the same commit. Not blocking, because the home archives a design left behind this way, as it did TD-3253 in #6289 after #6287. 2. docs/design/4.5-ui.md item 3 says \"It holds\" without the load. This read was at load average 1 to 2; the read it answers was at 17 to 25, and the Inbox's (TD-3263) at 13.5 to 16.8. Even so, some loads took over a second (cold up to 2012 ms, warm up to 1433 ms). The history and the Log give the load; the design sentence should say it was a quiet home. 3. docs/design/4.5-ui.md rule 4, \"A navigation\", still says what a navigation to the Repo page misses is its own server time, \"which TD-3252, TD-3253 and TD-3254 design\". With item 3 now saying the Repo page holds, that sentence is out of date for it (and for the Inbox since TD-3263).",
+   "by": "ao-shiftlead-protected-read-td-3363",
+   "to": "merge",
+   "head": "ae642cc608bc907ef607a28a10a8914c2fa21f6a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3363",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T05:45:43Z",
+    "ended": "2026-12-17T05:46:59Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 320069,
+      "cache_write": 76740,
+      "input": 10,
+      "output": 3712,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8005
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T05:46:59Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3363": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ae642cc608bc907ef607a28a10a8914c2fa21f6a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
