@@ -2,22 +2,29 @@
  "id": "TD-3364",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3364",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3364",
  "pr": 6356,
- "entered_at": "2026-12-17T15:40:55Z",
+ "entered_at": "2026-12-17T15:48:28Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "aec08d2f66b106867d663c786b368c87588f7758",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T15:40:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at aec08d2f6. Ready to ship, with one non-blocking finding. 1. (non-blocking) A promote row's stale clause still writes its age as plain text. src/shiftlead/ui/inbox.py:289 appends promote_mod.stale_words(stale, at), which reads 'auto has not promoted for <age> \u2014 <why>', to parts as one string, with no {since} part. I ran promote_rows on the same reading at 12:00 and 12:01: the parts read '... for 40m \u2014 checks pending' and then '... for 41m \u2014 checks pending', and the row as queue_mail.html draws it changes with them. While such a row stands on a Queue card or a card's page, a re-read that differs only in that minute replaces the row (a selection in it is lost) and the age does not tick, against Fix 2's rule (every word rendered from the server's now names its instant). tests/test_ui_clock_words.py does not catch it: PROMOTES has no row with stale. Fix: split it into a lead, aged(stale['since'], at) and the why, and add a stale repo to PROMOTES. It uses balance.duration, so check that the words match fmtAge's. Checked besides: the diff to app.js, the templates and the row builders against the entry and design 4.5; the design and history changes; the UI check's screenshot against its line. test_ui_reread_browser, test_ui_clock_words, test_ui_read_gate, test_ui_qcard_press and test_ui_holds_still pass in a clone at this head (83 passed).",
+   "by": "ao-shiftlead-review-td-3364",
+   "to": "protected-read",
+   "head": "aec08d2f66b106867d663c786b368c87588f7758",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3364",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T15:41:31Z",
+    "ended": "2026-12-17T15:48:28Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2508906,
+      "cache_write": 175689,
+      "input": 36,
+      "output": 15963,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3642
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T15:48:28Z"
   }
  ],
  "intent": null,
