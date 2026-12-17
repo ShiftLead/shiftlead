@@ -2,18 +2,18 @@
  "id": "TD-3385",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3385",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3385",
  "pr": 6335,
- "entered_at": "2026-12-17T13:21:49Z",
+ "entered_at": "2026-12-17T13:41:05Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:ship": 1,
   "protected-read:refused": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -147,6 +147,55 @@
    "to": "build",
    "head": "19b1d99915bb0b4ac10cc9c49b0140b24e56055a",
    "at": "2026-12-17T13:21:49Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Rebased onto main, conflict gone; code patch unchanged from the one both reviews read; precheck green on 950ef31dc",
+   "by": "ao-shiftlead-build-td-3385",
+   "to": "review",
+   "head": "950ef31dc8989dc0366fc539ac8aca728edbb13f",
+   "run": {
+    "session": "ao-shiftlead-build-td-3385",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:28:40Z",
+    "ended": "2026-12-17T13:41:05Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 421302,
+      "cache_write": 73632,
+      "input": 782,
+      "output": 3106,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7386
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 1881,
+      "output": 8269,
+      "cache_read": 1573192,
+      "cache_write": 107613,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3484
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:41:05Z"
   }
  ],
  "intent": null,
