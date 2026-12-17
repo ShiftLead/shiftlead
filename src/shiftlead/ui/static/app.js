@@ -8902,6 +8902,7 @@
     const opened = new Set();
     const sought = new Set();  // an anchor's id is asked for once: one in no list is not asked again
     let want = "", short = "", again = false;
+    let boardWant = "";  // a `#board:<key>` not sent, landed on once the panel's whole read answers (TD-3362)
     const loaded = () => ($("#completed", lists) || { dataset: {} }).dataset.loaded || "day";
     const wider = (a, b) => (AO.REPO_WINDOWS.indexOf(b) > AO.REPO_WINDOWS.indexOf(a) ? b : a);
     // the wider window picked, if any; one a read answered without (an older UI) is the poll's to ask again
@@ -8934,13 +8935,24 @@
           opened.forEach((k) => unfold(k, true));
           apply();
           if (asked && want === asked) { want = ""; showHash(); }  // the anchor's row, now sent
+          if (boardWant && ask.includes("waiting")) { boardWant = ""; showHash(); }  // the board line's, read whole
         }
       } catch (err) { /* the next poll tries again */ } finally {
         busy = false; inflight = "";
         if (!read) $$("[data-unsent][disabled]", lists).forEach((b) => (b.disabled = false));  // press again
+        // Waiting on you's line, after a failed read (§4.5a *Repo page, Waiting on you*, TD-3362)
+        if (!read) $$("[data-waitmore][disabled]", lists).forEach((b) => { b.disabled = false; b.textContent = "could not read — press again"; });
         if (read && loaded() !== win) short = win;
         if (again) { again = false; setTimeout(reread, 0); }
       }
+    }
+    // Waiting on you whole (§4.5 screen 11 *Waiting on you*, TD-3362): its line's press, the *not shown* fold's
+    // opening and **show** read the panel — due, coming and the fold — by `open=waiting`, which every later re-read
+    // carries until the page is loaded again
+    function readWaiting() {
+      opened.add("waiting");
+      $$("[data-waitmore]", lists).forEach((b) => { b.disabled = true; b.textContent = "reading…"; });
+      reread();
     }
     function unfold(key, read) {
       opened.add(key);
@@ -8959,6 +8971,16 @@
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     function showHash() {
       const id = AO.hashId(location.hash), row = id && document.getElementById(id);
+      // a board line's row (`#board:<key>`, §4.5 screen 11 *Waiting on you*, TD-3362): one not sent reads the panel
+      // whole once, then lands on its row, the fold opened where it sits there; one drawn nowhere, on the heading
+      if (/^board:[0-9a-f]{8}$/.test(id)) {
+        if (!row && !sought.has(id)) { sought.add(id); boardWant = id; readWaiting(); return; }
+        const at = row && box.contains(row) ? row : $("#waiting", lists);
+        const fold = row && row.closest("details.boardfold");
+        if (fold && !fold.open) $("summary", fold).click();  // the person's own opening: the re-reads keep it
+        if (at) at.scrollIntoView({ block: row ? "center" : "start" });
+        return;
+      }
       // a row past its list's fold was not sent: the lists' read fetches its list, then lands on it (TD-882)
       if (!row && AO.TD_ID.test(id) && $("#board", lists) && !sought.has(id)) {
         sought.add(id); want = id; return reread();
@@ -8988,12 +9010,18 @@
       if (chip) { store.set(whoKey, chip.dataset.who); if (!chip.dataset.who) store.set(teamKey, ""); return apply(); }
       const more = e.target.closest("[data-unfold]");
       if (more) return unfold(more.dataset.unfold);
+      if (e.target.closest("[data-waitmore]")) return readWaiting();
       // a board row's team badge: here it opens the Org filtered to that team (in the Inbox it picks the rail)
       const badge = e.target.closest(".mailrow .badge.team[data-team]");
       if (badge && badge.dataset.team) { location.href = "/?team=" + encodeURIComponent(badge.dataset.team); return; }
       const i = e.target.closest(".rsec .imark");
       if (i) { const panel = document.getElementById(i.getAttribute("aria-controls")); if (panel) { panel.hidden = !panel.hidden; i.setAttribute("aria-expanded", panel.hidden ? "false" : "true"); } }
     });
+    // the *not shown* fold sent closed with no rows: its opening (a press on it, or **show**) reads them (TD-3362)
+    box.addEventListener("toggle", (e) => {
+      const d = e.target;
+      if (d.matches && d.matches("details.boardfold[data-unsent]") && d.open && !opened.has("waiting")) readWaiting();
+    }, true);
     layout();  // the cards' order, the folds and the facets' faces, as the Org draws them
     apply(true);
     showHash();

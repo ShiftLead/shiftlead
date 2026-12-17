@@ -312,6 +312,20 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
     return env
 
 
+def long_board_lines(n: int, today: str) -> str:
+    """`n` more due board lines and, with any, three not yet due, none naming an entry, so the Repo page's Waiting on
+    you runs past its first ten rows and its *not shown* fold holds lines (TD-3362)."""
+    due = [
+        f"- [ ] act {today} (session `look` on look) — **Fixture board line {i}.** Do a thing. Due: {today}."
+        for i in range(n)
+    ]
+    later = [
+        f"- [ ] watch {today} (session `look` on look) — **Fixture later line {i}.** Due: 2099-0{i + 1}-01."
+        for i in range(3)
+    ]
+    return "".join("\n" + line for line in [*due, *later]) if n else ""
+
+
 def write_fixtures(
     home: Path,
     v2: bool = False,
@@ -320,12 +334,14 @@ def write_fixtures(
     long_queue: int = 0,
     long_waiting: int = 0,
     long_done: int = 0,
+    long_board: int = 0,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
     `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
     entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`).
-    `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`)."""
+    `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`).
+    `long_board`: that many more due board lines and three not yet due, covering no entry (`long_board`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -335,7 +351,7 @@ def write_fixtures(
 
     # a v3 board (ledgerboard v3.0, TD-1881): the fixture's v2 text split as `board.py split` leaves it — the
     # directory `docs/user_attention/` and the stub naming it
-    for rel, text in lb.split_board(BOARD.format(today=today), "").items():
+    for rel, text in lb.split_board(BOARD.format(today=today) + long_board_lines(long_board, today), "").items():
         (repo / "docs" / "user_attention" / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / "docs" / "user_attention" / rel).write_text(text, encoding="utf-8")
     stub = lb.board_stub("User attention", "user_attention")
@@ -712,6 +728,13 @@ def main(argv: list[str] | None = None) -> int:
         "promote line draw Promote <sha7>; its press is answered at once, the second's refused; 45 s after an accepted "
         "press its run ends and a later commit b0b0b0b is offered (TD-2406)",
     )
+    ap.add_argument(
+        "--long-board",
+        type=int,
+        default=0,
+        metavar="N",
+        help="N more due board lines and three not yet due, so Waiting on you runs past its first ten rows (TD-3362)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -752,6 +775,7 @@ def main(argv: list[str] | None = None) -> int:
             long_queue=args.long_queue,
             long_waiting=args.long_waiting,
             long_done=args.long_completed,
+            long_board=args.long_board,
         )
         if args.team_claims:
             write_claim_prs(home, repo)

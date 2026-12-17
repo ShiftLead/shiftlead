@@ -621,6 +621,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     strip_group,  # noqa: F401
     team_groups,
     team_notes,
+    waiting_sent,
     who_for_what,  # noqa: F401
 )
 from .rows import RowsKeeper
@@ -3790,6 +3791,9 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             boards = [fy_holds(b) for b in boards if str(b.get("id")) not in placed]
             if hz.get("ahead"):
                 hz = {**hz, "ahead": [fy_holds(b) for b in hz["ahead"] if str(b.get("id")) not in placed]}
+            # only what is shown (§4.5 screen 11 *Waiting on you*, TD-3362): placed whole above, then Waiting's own
+            # rows cut to its first ten and the fold's left out, each count whole; `open=waiting` sends it whole
+            boards, hz = waiting_sent(boards, hz, opened)
         with timing.step("completed"):
             # (3) Recently completed: the window's closed entries and the PRs that closed them (TD-604)
             completed = completed_rows(r, sessions, now, info.get("promotes"))

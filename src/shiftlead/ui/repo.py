@@ -713,6 +713,31 @@ def doing_sent(
     return sent, [c for c in chips if "team" in c or not c.get("who") or c["who"] in who], len(rows) - len(sent)
 
 
+# Waiting on you's rows a load sends (§4.5 screen 11 *Waiting on you*, *Responsiveness*: *The Repo page's own time*
+# item 2, TD-3362): its first ten due and coming rows, and a panel of fifteen or fewer whole
+WAIT_ROWS_SHOWN, WAIT_ROWS_WHOLE_AT = 10, 15
+
+
+def waiting_sent(
+    due: list[dict[str, Any]], hz: Mapping[str, Any], opened: Collection[str]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """What the Repo page's **Waiting on you** sends (§4.5 screen 11 *Waiting on you*, TD-3362), once each line is
+    placed: its due rows (`due`, those under Waiting) and its rows coming up (`hz["ahead"]`) cut to the first
+    `WAIT_ROWS_SHOWN`, due first, where they are more than `WAIT_ROWS_WHOLE_AT`, and the *not shown* fold's rows not
+    sent at all; the horizon carries each count whole (`due_n`, `ahead_n`, `hidden_n`), the rows not sent (`more`,
+    for *+n more waiting on you*) and whether the fold's rows were left out (`unsent`). `opened` naming `waiting`
+    (the line's press, the fold's opening, **show** and a `#board:<key>` not sent) sends the panel whole."""
+    ahead, hidden = list(hz.get("ahead") or ()), list(hz.get("hidden") or ())
+    counts = {"due_n": len(due), "ahead_n": len(ahead), "hidden_n": len(hidden), "more": 0, "unsent": False}
+    if "waiting" in opened:
+        return due, {**hz, **counts}
+    more = 0
+    if len(due) + len(ahead) > WAIT_ROWS_WHOLE_AT:
+        more = len(due) + len(ahead) - WAIT_ROWS_SHOWN
+        due, ahead = due[:WAIT_ROWS_SHOWN], ahead[: max(0, WAIT_ROWS_SHOWN - len(due))]
+    return due, {**hz, **counts, "ahead": ahead, "hidden": [], "more": more, "unsent": bool(hidden)}
+
+
 def repo_doing(items: Collection[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """The Repo page's **Doing** (§4.5 screen 11 item 5): every servicing team's kept calls, each
     row carrying its `team`, newest first, and the doer column's width across them."""
