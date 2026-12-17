@@ -23,6 +23,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
 from sessionorc import reading as reading_mod
+from sessionorc.models import is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
@@ -1625,7 +1626,7 @@ def card_session(card: Mapping[str, Any], fleet: Iterable[Mapping[str, Any]] | N
         rows = [
             r for r in [card.get("top"), *(card.get("rows") or [])] if isinstance(r, Mapping) and not r.get("archived")
         ]
-    live = [s for s in fleet or () if s.get("state") not in ("exited", "closed") and s.get("repo")]
+    live = [s for s in fleet or () if not is_ended(s) and s.get("repo")]
 
     def of(q: str) -> tuple[str, list[Mapping[str, Any]]]:
         repo, _, ref = q.partition("#")

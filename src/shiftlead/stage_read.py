@@ -45,7 +45,7 @@ from sessionorc import board, gatesweep, held, ledger, ledgerboard, work, workor
 from sessionorc.agent_common import OPEN_TOOL_CEILING, _parse, shells_live, subagents_live
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
-from sessionorc.models import Session, normalize_ref, winding
+from sessionorc.models import Session, is_ended, normalize_ref, winding
 from shiftlead.flow3 import key_of
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
@@ -375,7 +375,7 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
     its own, which the caller reads from the mail."""
     if s is None:
         return Holder(ended=True)
-    ended = s.state in ("exited", "closed")
+    ended = is_ended(s)
     live_hold = bool(s.gated or s.stop_held or winding(s)) or s.state in ("limited", "unreachable")
     open_prompts = s.pendings or ([s.pending] if s.pending else [])
     permission = any(p.kind == "permission" for p in open_prompts)

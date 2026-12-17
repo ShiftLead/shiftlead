@@ -26,6 +26,7 @@ from sessionorc import adapters, ledgerboard, naming
 from sessionorc import reading as reading_mod
 from sessionorc.models import (
     ALL_GRANTS,
+    DEAD,
     PERSON,
     SYSTEM,
     MailEntry,
@@ -1526,14 +1527,14 @@ def read_when(
             " and the seat is filled at its next Start"
         )
         return line + after + tail
-    on_call = (seat or (s is not None and bool(s.seat))) and state in ("exited", "closed")
+    on_call = (seat or (s is not None and bool(s.seat))) and state in DEAD
     if on_call:
         if ask or refills:
             return "fills this seat: a session starts on the next tick and reads it first" + tail
         return (
             "waits in the seat's mailbox: a note fills no seat, and is read at the next fill, which a question causes"
         )
-    if s is None or state in ("exited", "closed"):
+    if s is None or state in DEAD:
         return "read when this session is resumed, or started again under this name" + tail
     if state == "scheduled":
         # §6 *Start time* (TD-152): its mail moves to the session it becomes, which reads it first

@@ -19,7 +19,7 @@ from datetime import datetime
 from typing import Any
 
 from sessionorc import workorders
-from sessionorc.models import Session
+from sessionorc.models import Session, is_ended
 from shiftlead import flow3, stage_job, stage_job_make
 from shiftlead.stage_job import SEATS, JobAct, JobReading
 from shiftlead.stage_job_make import JobReach
@@ -91,7 +91,7 @@ def busy(record: Mapping[str, Any], f: JobFacts) -> bool:
     if record.get("stage") is not None and doc is not None and record["stage"] != job_stage(doc):
         return False  # a flow not read may be at the job's stage: read as busy, so no second session starts
     read, s = _session(f, holder)
-    return not read or (s is not None and s.state not in ("exited", "closed"))
+    return not read or (s is not None and not is_ended(s))
 
 
 def _stage_known(record: Mapping[str, Any], doc: Mapping[str, Any]) -> bool:

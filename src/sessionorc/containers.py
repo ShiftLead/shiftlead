@@ -52,6 +52,7 @@ import yaml
 
 from sessionorc import adapters, builtinstore, cadence, hosts, identity, logins, paths, teamstore, yamltext
 from sessionorc import settings as settings_mod
+from sessionorc.models import is_ended
 from sessionorc.tmux import attach_argv as tmux_attach_argv
 
 INSIDE = "/shiftlead"  # the node's volume, inside
@@ -1024,13 +1025,10 @@ def reach(n: ContainerNode, cid: str, user: str, name: str = "") -> dict[str, st
     return out
 
 
-ENDED = ("exited", "closed")
-
-
 def live_on_node(records: list[dict[str, Any]], name: str) -> list[dict[str, Any]]:
     """The home's records on node `name` that a rebuild or a forget would end (§4.4a, TD-316):
     every one not `exited` or `closed` — an idle session is a live tmux session all the same."""
-    return [s for s in records if s.get("host") == name and s.get("state") not in ENDED]
+    return [s for s in records if s.get("host") == name and not is_ended(s)]
 
 
 def by_team(records: list[dict[str, Any]]) -> str:

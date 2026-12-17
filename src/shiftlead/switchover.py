@@ -46,7 +46,7 @@ import yaml
 
 from sessionorc import adapters, builtinstore, logins, mail, naming, paths, teamstore, yamltext
 from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE, sets_no_precheck
-from sessionorc.models import Session
+from sessionorc.models import Session, is_live
 from shiftlead.profiles import Profile
 
 SETTINGS = ("billing", "prices", "extra_args", "unattended_args", "permission_wait")  # what one folder's must share
@@ -1340,15 +1340,10 @@ def first_shape_asks(records: Mapping[str, Session]) -> list[FirstShapeAsk]:
     return out
 
 
-def _live(r: Session) -> bool:
-    """Live as the store's last reading says: neither exited nor closed, and not superseded (`held.live`'s rule)."""
-    return r.state not in ("exited", "closed") and not r.superseded_by
-
-
 def day_blockers(
     records: Mapping[str, Session],
     nodes: Mapping[str, bool | None] | None = None,
-    alive: Callable[[Session], bool] = _live,
+    alive: Callable[[Session], bool] = is_live,
 ) -> list[Blocker]:
     """§4.9e *Blockers* of the day, which the check prints under *to do on the day* and the move alone refuses on
     (its step 1, and its second reading once the host agents are stopped): each team not stopped, read by its live
