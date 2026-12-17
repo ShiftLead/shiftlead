@@ -24,6 +24,13 @@ TABLE = [
     ("an empty reading", {}, False, "", ""),
     ("no reading at all", None, False, "", ""),
     ("a count not a number", {"dirty": None, "unpushed": 0}, False, "", ""),
+    # a known non-zero count draws the row whatever the other is; a truthy count that is not a number draws none
+    ("a number uncommitted, unpushed missing", {"dirty": 3}, False, "unpushed", ""),
+    ("a number unpushed, dirty not a number", {"dirty": None, "unpushed": 2}, False, "unpushed", ""),
+    ("a number unpushed, dirty missing", {"unpushed": 2}, False, "unpushed", ""),
+    ("a string uncommitted", {"dirty": "3", "unpushed": 0}, False, "", ""),
+    ("a string unpushed", {"dirty": 0, "unpushed": "2"}, False, "", ""),
+    ("a bool uncommitted", {"dirty": True, "unpushed": 0}, False, "", ""),
 ]
 IDS = [row[0] for row in TABLE]
 
@@ -45,6 +52,18 @@ def test_the_unpushed_row_and_its_pushed_outcome_draw_on_a_known_count(what, git
     rec = _rec(git, state="exited")
     assert attention_kind(rec) == row
     assert _ended_by(rec, "state", "unpushed") == outcome
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("what", "git", "clean", "row", "outcome"), TABLE, ids=IDS)
+def test_the_pages_row_reads_the_same_counts(what, git, clean, row, outcome):
+    """The parity pair (`attention_kind`'s docstring): the page's card flag, which `inbox.state_kind` reads, is set
+    on the same known counts, so the page draws the row exactly when the home does."""
+    from shiftlead.ui.cards import view
+    from shiftlead.ui.inbox import state_kind
+
+    v = view({**_rec(git, state="exited").to_dict(), "git": git})
+    assert state_kind(v) == row
 
 
 @pytest.mark.unit

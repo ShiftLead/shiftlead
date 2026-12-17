@@ -22,6 +22,7 @@ from sessionorc.agent_common import (
     _counted,
     pushed_ceiling_words,
 )
+from sessionorc.gitinfo import known_count
 from sessionorc.instants import instant
 from sessionorc.models import (
     DEAD,
@@ -468,15 +469,18 @@ def view(
     # or `host /` before the directory of a session with no repo
     d["place_prefix"] = f"{d['place']} · " if s.get("repo") else f"{d['host']} / "
     flags = []
-    if git.get("dirty"):
+    # a known count alone draws a flag, as it draws the home's *unpushed* row (`gitinfo.known_count`, TD-3431):
+    # the two halves of the parity pair read the same counts
+    dirty, unpushed = known_count(git, "dirty"), known_count(git, "unpushed")
+    if dirty:
         flags.append("dirty")
-    if git.get("unpushed"):
+    if unpushed:
         # the one measure (design §4.2, TD-080): *exists only on this machine*, never *unmerged*
-        flags.append(f"{git['unpushed']} unpushed")
+        flags.append(f"{unpushed} unpushed")
     d["flag"] = " · ".join(flags) if state in ("idle", "exited", "stalled?", "needs-you") and flags else ""
     # the compact card's form (TD-200): clipped to fit, *47 unpushed* once read *⚠ 4* — a different
     # count. The number alone stays true; the full words are its `title`.
-    short = [f for f in ("dirty" if git.get("dirty") else "", str(git.get("unpushed") or "")) if f]
+    short = [f for f in ("dirty" if dirty else "", str(unpushed or "")) if f]
     d["flag_short"] = " · ".join(short) if d["flag"] else ""
     prof = s.get("profile") or ""
     # the Session card's summary value (design §4.5 *The Focus screen's anatomy*, TD-964): the model

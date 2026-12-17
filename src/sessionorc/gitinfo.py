@@ -561,6 +561,21 @@ def clean_and_pushed(git: Any) -> bool:
     return work_left(git) is None
 
 
+def known_count(git: Any, key: str) -> int | None:
+    """One of a reading's two counts (`dirty`, `unpushed`) when it is known — an int, never a bool — else None."""
+    v = git.get(key) if isinstance(git, dict) else None
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def known_work(git: Any) -> bool:
+    """Whether a reading *shows* work left (TD-3431): either count a known non-zero number, whatever the other is.
+    What a person reads — the Inbox's *unpushed* row, a card's *dirty* / *N unpushed* flag — draws on this and on
+    nothing looser, so an unknown count claims nothing and a known one is never hidden by an unknown beside it.
+    It is not `clean_and_pushed`'s negation: a reading with no known work may still be unknown, which every close
+    reads as work left."""
+    return any(known_count(git, k) for k in ("dirty", "unpushed"))
+
+
 def _git(directory: Path | str, *args: str, timeout: float, input: str | None = None) -> str | None:
     """One read-only git command, `input` on its stdin, or None when it could not be run or failed. The host agent
     never fetches for any of this: it reads the refs it has (design §4.2)."""
