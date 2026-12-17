@@ -48,7 +48,8 @@ function select(options, index) {
       set: (v) => { at = list.findIndex((o) => o.value === v); } },
     innerHTML: { get: () => "", set: (html) => { list = opts(html); at = list.length ? 0 : -1; } },
   });
-  for (const o of list) Object.defineProperty(o, "selected", { set: () => { at = list.indexOf(o); } });
+  s.own = (o) => Object.defineProperty(o, "selected", { set: () => { at = list.indexOf(o); } });
+  list.forEach(s.own);
   s.appendChild = (o) => { o.hidden = !!o.hidden; o.disabled = !!o.disabled; list.push(o); };
   return s;
 }
@@ -71,9 +72,18 @@ const linePick = select([], -1);
 if (process.argv[3] === "team") {
   const logins = '["claude-code:gone", "claude-code:second"]';
   team.options[1].dataset = { dirs: '["/r"]', roles: "", logins, host: "home" };
-  team.options.push(opt("n", { dirs: "[]", roles: "", logins: '["claude-code:first"]', host: "node-b" }));
+  // node-b holds `claude-code:other` too, its team's first; node-c holds that one alone
+  for (const h of ["node-b", "node-c"]) {
+    const o = Object.assign(opt("claude-code:other", { host: h }), { hidden: true, disabled: true });
+    login.options.push(login.own(o));
+  }
+  host.options.push(opt("node-c"));
+  const theirs = '["claude-code:other", "claude-code:first"]';
+  team.options.push(opt("n", { dirs: "[]", roles: "", logins: theirs, host: "node-b" }));
   team.options.push(opt("none-held", { dirs: "[]", roles: "", logins: '["grok:x"]', host: "home" }));
+  team.options.push(opt("c", { dirs: "[]", roles: "", logins: theirs, host: "node-c" }));
   if (process.argv[4] === "kept") { login.dataset.kept = "1"; team.selectedIndex = 1; }
+  if (process.argv[4] === "start") { login.dataset.open = "claude-code:second"; login.selectedIndex = 1; }
 }
 const own = el({ hidden: true });
 const els = {
@@ -134,6 +144,8 @@ async function runTeam() {
   out.by_hand_then_team = await pick(team, 1);
   out.by_hand_then_node = await pick(team, 2);
   out.then_team = await pick(team, 1);
+  out.then_lacking = await pick(team, 4);
+  out.then_back = await pick(team, 1);
   console.log(JSON.stringify(out));
 }
 async function run() {
@@ -212,12 +224,15 @@ def test_the_login_pick_follows_the_team_until_a_login_is_picked_by_hand(tmp_pat
     survives a change of team, and gives way only where the team's host does not hold it."""
     got = _run(tmp_path, "team")
     at = {k: (v["value"], v["at"]) for k, v in got.items()}
-    first, second, node = ("claude-code:first", 0), ("claude-code:second", 1), ("claude-code:first", 4)
+    first, second, node = ("claude-code:first", 0), ("claude-code:second", 1), ("claude-code:other", 5)
     assert at["load"] == first and at["team"] == second, "the team's first held login, past one not held"
     assert at["none"] == first and at["none_held"] == first
     assert at["node"] == node and at["team_again"] == second, "on the host the Team pick sets"
     assert at["by_hand"] == at["by_hand_then_none"] == at["by_hand_then_team"] == first
-    assert at["by_hand_then_node"] == node and at["then_team"] == second, "lost with its host: the team's again"
+    assert at["by_hand_then_node"] == ("claude-code:first", 4), "the node holds it too: kept over its team's first"
+    assert at["then_team"] == first, "and back on this host"
+    assert at["then_lacking"] == ("claude-code:other", 6), "a host that does not hold it: its team's"
+    assert at["then_back"] == second, "given up there, so the pick follows the team again"
     assert got["team"]["own"] == "its own setup" and got["load"]["own"] == "" == got["node"]["own"], "the note"
 
 
@@ -225,3 +240,11 @@ def test_the_login_pick_follows_the_team_until_a_login_is_picked_by_hand(tmp_pat
 def test_a_records_login_is_kept_over_its_teams(tmp_path):
     got = _run(tmp_path, "team", "kept")
     assert got["load"]["value"] == got["team"]["value"] == got["none"]["value"] == "claude-code:first"
+
+
+@pytest.mark.unit
+def test_start_sessions_landing_falls_back_to_the_login_it_names_and_not_the_first_choice(tmp_path):
+    """`data-open`: where the team's list gives none, the last used of the tool the press starts (§4.9e)."""
+    got = _run(tmp_path, "team", "start")
+    assert got["load"]["at"] == got["none"]["at"] == got["none_held"]["at"] == 1
+    assert got["node"]["value"] == "claude-code:other", "a team's own login still comes first"

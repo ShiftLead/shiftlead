@@ -283,6 +283,19 @@ def test_a_teams_card_opens_the_form_on_the_teams_first_login_held_here(grind):
     assert _picked(c.get("/new", params=start).text) == "claude-code:pinned"
 
 
+def test_start_sessions_landing_with_no_team_login_stays_with_the_tool_its_press_starts(grind):
+    """The login last used anywhere is grok's, and the press creates with claude-code: with no team, or none of its
+    list held here, the landing opens on claude-code's last used, as the page's script does (`data-open`)."""
+    c, _calls, _tmp, state = grind
+    state["last"] = {"grok": "grok:main", "claude-code": "claude-code:pinned"}
+    start = {"prefilled": "1", "press": "start", "name": "td-1"}
+    for team in ({}, {"team": "bare"}):
+        html = c.get("/new", params={**start, **team}).text
+        assert _picked(html) == "claude-code:pinned" and 'data-open="claude-code:pinned"' in html
+        assert "data-kept" not in html, "a Team pick still moves it"
+    assert "data-open" not in c.get("/new").text, "no press: the last used anywhere"
+
+
 def test_a_resume_and_a_named_login_keep_theirs_over_the_teams(grind):
     c, _calls, _tmp, _state = grind
     resume = {"team": "grind", "prefilled": "1", "adapter": "claude-code", "profile": "main"}

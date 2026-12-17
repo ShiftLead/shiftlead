@@ -4443,7 +4443,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # after the cut-over the Profile pick is a **Login** pick over the home's own host's logins (§4.9e *A session
         # the person starts*, TD-2068); a host agent that does not serve the read leaves it to a typed login
         on_login = await asyncio.to_thread(teamstore.first_shape_off)
-        logins_why, login_opts = "", []
+        logins_why, login_opts, last = "", [], {}
         if on_login:
             try:
                 read = await call("tools")
@@ -4466,6 +4466,12 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         login_kept = resumed or bool(login or profile) or adapter == "shell"
         team_order = next((t["logins"] for t in form_teams if t["name"] == team), [])
         team_login = None if login_kept else teamstore.own_login(team_order, [o["key"] for o in host_opts])
+        # with no team's login, a form filled in stays with its tool: **Start session**'s landing on the last used of
+        # the tool its press starts (`login_open`, which the page's script falls back to as well)
+        tool = adapter if prefilled == "1" else ""
+        tool_last = last if picked_host == host_name() else {}
+        lands = prefilled == "1" and press == "start" and not login_kept
+        login_open = login_prefill(host_opts, "", "", tool, tool_last) if on_login and lands else ""
         # registered repos (design §5 *Repos*: the home's roster and agent-cadence's, or `repos_registry`) first,
         # then recent directories; phase 1 reads the local host's file directly
         repos = hosts.local_host().repos()
@@ -4533,6 +4539,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # design §4.5a New session **Team** picker (§4.9 *A person in the team*, TD-173)
                 "form_teams": form_teams,
                 "login_kept": login_kept,
+                "login_open": login_open,
                 "prefill": {
                     "dir": dir,
                     "adapter": adapter,
@@ -4551,13 +4558,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     "why": why,
                     "prompt": prompt,
                     "press": press,
-                    "login": login_prefill(
-                        host_opts,
-                        login or team_login or "",
-                        profile,
-                        adapter if resumed else "",
-                        last if picked_host == host_name() else {},
-                    )
+                    "login": login_prefill(host_opts, login or team_login or "", profile, tool, tool_last)
                     if on_login
                     else "",
                     # another host's record: its login typed, as its profile names it (§4.9e *A record's `profile`*)

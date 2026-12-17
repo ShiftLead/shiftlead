@@ -9428,8 +9428,9 @@
     // the **Login** pick on the picked host (§4.5a New session **the form**, TD-2068): that host's logins, a
     // node's from its last report (TD-2769), or a typed `<tool>:<name>` where there is none to pick; **Model** suggests the
     // families the picked login offers, and a shell or a member line takes neither
-    // it opens on the picked team's first login that host holds, else on the first choice, the one last used; a login
-    // picked by hand, or a record's, stays until the host moves to one without it (§4.9e, TD-3418)
+    // it opens on the picked team's first login that host holds, else on the one `data-open` names (**Start session**'s
+    // landing: the last used of the tool its press starts), else on the first choice, the one last used; a login picked
+    // by hand, or a record's, stays until the host moves to one without it (§4.9e, TD-3418)
     let loginLocked = false, loginKept = onLogin && !!profSel.dataset.kept;
     const ownNote = $("#loginown");
     function teamLogin(here) {
@@ -9449,8 +9450,14 @@
       for (const x of listed) { x.hidden = !here.includes(x); x.disabled = x.hidden; }
       if (typed) typed.hidden = here.length > 0;
       const cur = profSel.selectedOptions[0];
-      if (!cur || cur.hidden) loginKept = false;
-      if (!loginKept) { const to = teamLogin(here) || here[0] || typed; if (to) to.selected = true; }
+      if (loginKept && (!cur || cur.hidden)) {  // the host moved: the same login there, where it holds one
+        const same = cur && here.find((x) => x.value === cur.value);
+        if (same) same.selected = true; else loginKept = false;
+      }
+      if (!loginKept) {
+        const open = profSel.dataset.open && here.find((x) => x.value === profSel.dataset.open);
+        const to = teamLogin(here) || open || here[0] || typed; if (to) to.selected = true;
+      }
       const o = profSel.selectedOptions[0], isTyped = !!(o && o.dataset.typed);
       profSel.disabled = loginLocked;
       // nothing under a member line, whose login is its team's list's at launch and not the one drawn
