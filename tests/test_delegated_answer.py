@@ -199,7 +199,7 @@ def test_the_repo_pages_decided_line_names_the_delegate(tmp_path, monkeypatch):
             .text
         )
         row = html[html.index('id="debt"') :]
-        row = row[row.index(f'id="{ORDER["id"]}"') :]
+        row = row[row.index(f'id="order-{ORDER["id"]}"') :]  # its work-order row (TD-3362)
         return row[: row.index("</div>")]
 
     plain = {"text": "keep", "date": "2026-10-03"}

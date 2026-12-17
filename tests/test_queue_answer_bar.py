@@ -143,7 +143,7 @@ def test_a_board_decide_draws_its_answers_answer_then_open_and_its_dots(tmp_path
     _, d = board_world(tmp_path, monkeypatch)
     html = card({**d, "start": START}, "decide")
     assert slots(html) == ["Alpha", "Beta", "Not clear", "Answer…", RULE, "Start session", RIGHT, "Open", DOTS]
-    assert 'href="/repo/samscrape#waiting"' in bar(html)  # its row on the Repo page's board
+    assert 'href="/repo/samscrape#board:91aa0000"' in bar(html)  # its row on the Repo page's board (TD-3362)
     menu = bar(html).split('class="more qdots"')[1]
     assert ">Done</button>" in menu and ">Open<" not in menu
     bare_heading(html)

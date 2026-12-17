@@ -7,14 +7,19 @@
    `board_view`'s horizon; its `line` is None when no board was read. #}
 {% import "inbox_row.html" as hr with context %}
 {%- if hz and hz.line %}
-{%- if hz.ahead %}
+{#- the Repo page sends its first ten rows and none of the fold's, each count whole (`waiting_sent`, TD-3362) -#}
+{%- set ahead_n = hz.ahead_n if hz.ahead_n is defined else hz.ahead | length %}
+{%- set hidden_n = hz.hidden_n if hz.hidden_n is defined else hz.hidden | length %}
+{%- if ahead_n %}
 {#- the heading says what these are and why they are here (TD-281): not due, drawn by a setting -#}
-<div class="row gap wrap boardsub"><span class="boardsubh">Not due yet</span><span class="meta">({{ hz.ahead | length }})</span><span class="meta">shown by your <a href="/settings#sec-you" title="Settings → You → board items shown: which board items the Inbox draws before they are due">board items shown</a> setting · not counted</span></div>
+<div class="row gap wrap boardsub"><span class="boardsubh">Not due yet</span><span class="meta">({{ ahead_n }})</span><span class="meta">shown by your <a href="/settings#sec-you" title="Settings → You → board items shown: which board items the Inbox draws before they are due">board items shown</a> setting · not counted</span></div>
 <div class="inboxrows" id="rows-coming">{% set firsts = origin_firsts(hz.ahead) %}{% for e in hz.ahead %}{{ hr.row(e, 'coming', e.id in firsts) }}{% endfor %}</div>
+{%- if hz.more and hz.ahead %}<button class="rrow meta mono more" type="button" data-waitmore>+{{ hz.more }} more waiting on you</button>{% endif %}
 {%- endif %}
-{%- if hz.hidden %}
-<details class="fold boardfold" data-fold="boardfold">
-  <summary>not shown ({{ hz.hidden | length }})</summary>
+{%- if hidden_n %}
+{#- unsent, its opening reads the panel whole (`open=waiting`, TD-3362) -#}
+<details class="fold boardfold" data-fold="boardfold"{% if hz.unsent %} data-unsent{% endif %}>
+  <summary>not shown ({{ hidden_n }})</summary>
   <div class="inboxrows" id="rows-unshown">{% set firsts = origin_firsts(hz.hidden) %}{% for e in hz.hidden %}{{ hr.row(e, 'unshown', e.id in firsts) }}{% endfor %}</div>
 </details>
 {%- endif %}
