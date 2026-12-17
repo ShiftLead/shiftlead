@@ -3,20 +3,92 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3315",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3315-live3",
+ "pr": 6385,
  "entered_at": "2026-12-17T20:37:45Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Read live at 89c82f4, which holds #6356: both Queue pages are within the size bounds, but their tasks over 50 ms go past 300 ms on 4 of 32 reads (523 ms where two whole re-reads landed in the window). Filed TD-3469; the check is blocked by it.",
+   "by": "ao-shiftlead-build-td-3315",
+   "to": "merge",
+   "head": "0184c748f25db8446ac9fa21464be23f64bbfbd6",
+   "run": {
+    "session": "ao-shiftlead-build-td-3315",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T20:37:44Z",
+    "ended": "2026-12-17T21:26:34Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2635848,
+      "cache_write": 122925,
+      "input": 3134,
+      "output": 19674,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9166
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 278240,
+      "cache_write": 53607,
+      "input": 12,
+      "output": 5148,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3216
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 2675,
+      "output": 45671,
+      "cache_read": 8529956,
+      "cache_write": 269350,
+      "turns": 98,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.7849
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 36,
+      "output": 13688,
+      "cache_read": 727101,
+      "cache_write": 202130,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0909
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T21:26:34Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -45,5 +117,11 @@
    }
   }
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
+ "check_waits": 6385,
+ "merging": {
+  "head": "0184c748f25db8446ac9fa21464be23f64bbfbd6",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
