@@ -210,15 +210,20 @@ def pretrust(cwd: Path, profile: Profile) -> bool:
     """First-run quirk: mark `cwd` as trusted so the "trust this folder?" dialog never blocks a
     launched session (no hook reports it), and the root of the git repository it is in: since 2.1.347
     Claude Code keys a worktree's trust by that root, records an accepted dialog there, and asks again
-    where the root's entry, one it wrote itself, says false (TD-3366). The home folder is never written
-    as a root: the tool keeps no trust for it. Read-modify-write of the tool's own file, atomic replace,
-    skipped when every flag is already set. Returns True when it wrote."""
+    where the root's entry, one it wrote itself, says false (TD-3366). It reads both by the folder's real
+    path, so where a symlink is on the way the entry is written there as well as at the path given
+    (TD-3368). The home folder is never written as a root: the tool keeps no trust for it.
+    Read-modify-write of the tool's own file, atomic replace, skipped when every flag is already set.
+    Returns True when it wrote."""
     path = global_config_file(profile)
     lock = path.with_name(path.name + ".shiftlead-lock")
-    folders = [str(cwd)]
-    root = repository_root(cwd)
-    if root is not None and str(root) not in folders and root != Path.home():
-        folders.append(str(root))
+    real = Path(os.path.realpath(cwd))
+    home = os.path.realpath(Path.home())
+    folders = [str(cwd), str(real)]
+    # the real path's root is looked up on its own: a link inside one repository can lead into another
+    for root in (repository_root(cwd), repository_root(real)):
+        if root is not None and os.path.realpath(root) != home:
+            folders += [str(root), os.path.realpath(root)]
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with lock.open("a") as lk:
