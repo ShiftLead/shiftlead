@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3372",
+ "holder": null,
  "branch": "build-td-3372",
  "pr": 6312,
  "entered_at": "2026-12-17T09:06:05Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "d6aaeb638535594e609712a660d3c258e156bc94",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d6aaeb638535594e609712a660d3c258e156bc94",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -151,6 +156,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T09:06:05Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #6312 at d6aaeb6; precheck green, its base is main's head. src/sessionorc: reading.once keeps values only inside one_reading, whose only users are the gate RPC (synchronous) and the UI's rows build, which runs in a context of its own and starts no task that outlives it, so no memo goes stale; every other caller of board_path and local_host in the host agent reads as before. board_path now goes through load_file, keyed on the file's stat, with a copy per caller and the same errors caught. kept_copy falls back to deepcopy; nothing the build hands out from the memo is written to. Design \u00a74.4, history and the UI check with its widths line are there, both screenshots match. The 200 ms is not met and the PR says so; TD-3375 is filed naming the parts, the Done-when's other ending. One finding, non-blocking, the same the first review raised and still open: docs/ledger/TD-3375.md's Fix says #6312 'names the script' that timed the build, but neither its body nor its diff names one. Name or commit the script, or drop the parenthesis.",
+   "by": "ao-shiftlead-protected-read-td-3372",
+   "to": "merge",
+   "head": "d6aaeb638535594e609712a660d3c258e156bc94",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3372",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T09:07:13Z",
+    "ended": "2026-12-17T09:08:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 231070,
+      "cache_write": 78704,
+      "input": 8,
+      "output": 2344,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7491
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T09:08:19Z"
   }
  ],
  "intent": null,
@@ -173,5 +219,10 @@
   "ao-shiftlead-protected-read-td-3372": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d6aaeb638535594e609712a660d3c258e156bc94",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
