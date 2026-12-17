@@ -2,19 +2,19 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3343",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T11:26:02Z",
+ "entered_at": "2026-12-17T11:29:32Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "96d998fc0ef1e657c8e270dc5417bedc81974832",
+   "head": "5363eea59c5b7160566c9d8524bff787a98c2c43",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -452,6 +452,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T11:26:02Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 5363eea59. Ready: the design covers TD-3343's Done when (both pairs, counts, the walk), its builds TD-3370 and TD-3371 carry the cases, and the claims about existing code hold (lift_case_d reads no Hide until:, TD-2026's give-way, carried() lacking detail and answers, the gate sweep copying an entry's Context into its line, 7ef8a5c3's Asked-in opening and its close on the press). Four findings, none blocking. 1. docs/design/4.5a-controls.md, row 'Queue card: what needs the person', now says an *answered* item beside ANY line stands and keeps its Lift. \u00a74.4 'Where Lift the hold is drawn' stamps no Lift on any item where case (d) holds, which is reachable here: answer a folded ask on its message page and its line stays undecided. Qualify it (except beside an undecided line asking the entry alone). 2. The row 'Inbox message page' in \u00a74.5a is unchanged, but \u00a74.5 and TD-3370 step 5 add to that page a 'Folded under board:<key>' lead with a link, and withhold the ask's answers after a settling answer. The control belongs in the table. 3. \u00a74.5 'One question, one item' says an ask under a settling answer is counted nowhere and the tick that closes it changes no number, but with the line already closed that ask is a row in Read 'waiting on them', whose heading and 'n to read' count it and drop when the tick closes it. Say which numbers are meant. 4. docs/synopses/TD-3343.md, What it rules out: 'A question closed without your answer, or closed without its asker hearing why' is wider than the design. \u00a74.10 still closes an ask by its PR's merge or its entry's archive with no answer and tells nobody. Scope the line to an answer on a board item.",
+   "by": "ao-shiftlead-first-read-td-3343",
+   "to": "second-read",
+   "head": "5363eea59c5b7160566c9d8524bff787a98c2c43",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T11:26:39Z",
+    "ended": "2026-12-17T11:29:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 2118210,
+      "cache_write": 148158,
+      "input": 36,
+      "output": 19334,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2097
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 78,
+      "output": 37294,
+      "cache_read": 4074571,
+      "cache_write": 392354,
+      "turns": 39,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7574
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T11:29:32Z"
   }
  ],
  "intent": null,
