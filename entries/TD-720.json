@@ -3,20 +3,92 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-720",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-720-look-2026-12-16",
+ "pr": 6272,
  "entered_at": "2026-12-17T00:14:50Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Live read 2026-12-16: no ruled record (built-in seat or director) has lost its first hook, so the lost-brief replay is still unread. The one marked record is a stage's session, ruled by \u00a74.9c, and its trust dialog is filed as TD-3366. TD-720 is gated until 2026-12-30 in #6272 (precheck green, cadence-review posted).",
+   "by": "ao-shiftlead-build-td-720",
+   "to": "merge",
+   "head": "e5489164557f416748f91bc9e17c8305d40bb405",
+   "run": {
+    "session": "ao-shiftlead-build-td-720",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:14:50Z",
+    "ended": "2026-12-17T00:27:34Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 3992795,
+      "cache_write": 96248,
+      "input": 92,
+      "output": 18501,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9389
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 247460,
+      "cache_write": 57018,
+      "input": 12,
+      "output": 4579,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3234
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 50,
+      "output": 8036,
+      "cache_read": 1662228,
+      "cache_write": 63186,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9989
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 6,
+      "output": 1690,
+      "cache_read": 82781,
+      "cache_write": 45376,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.215
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:27:34Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -45,5 +117,11 @@
    }
   }
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
+ "check_waits": 6272,
+ "merging": {
+  "head": "e5489164557f416748f91bc9e17c8305d40bb405",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
