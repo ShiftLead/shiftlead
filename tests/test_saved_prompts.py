@@ -5,6 +5,7 @@ Focus, **Saved ▾** on New session, the one insert they share, and `ao org chec
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 from pathlib import Path
@@ -169,6 +170,81 @@ def test_pinned_is_the_pinned_rows_that_read_and_the_count_of_all(tmp_path):
     write(tmp_path, "c.md", "---\npinned: true\n---\n")  # empty: never pinned
     got, n = saved_prompts.pinned(tmp_path)
     assert [r["file"] for r in got] == ["a.md"] and n == 3
+
+
+def refuse(monkeypatch, name: str, err: OSError) -> None:
+    """The module's `open` refuses the files of that name with `err`, and opens every other."""
+
+    def opened(p, *a, **kw):
+        if Path(p).name == name:
+            raise err
+        return open(p, *a, **kw)
+
+    monkeypatch.setattr(saved_prompts, "open", opened, raising=False)
+
+
+def test_a_folder_whose_path_cannot_be_looked_at_is_never_seeded(tmp_path, monkeypatch):
+    f, real = tmp_path / "prompts", os.lstat
+
+    def lstat(p, **kw):
+        if os.fspath(p) == str(f):
+            raise PermissionError(errno.EACCES, "denied", str(p))
+        return real(p, **kw)
+
+    monkeypatch.setattr(os, "lstat", lstat)
+    assert saved_prompts.read(f) == {"folder": str(f), "rows": [], "more": 0, "error": ""}
+    assert not f.exists()  # only a path known to be missing is made
+
+
+def test_a_folder_that_cannot_be_made_lists_nothing_and_says_nothing(tmp_path):
+    os.symlink(tmp_path / "gone", tmp_path / "home")  # the path is missing, and no folder can be made under it
+    f = tmp_path / "home" / "prompts"
+    assert saved_prompts.read(f) == {"folder": str(f), "rows": [], "more": 0, "error": ""}
+
+
+def test_a_first_file_another_read_wrote_meanwhile_is_kept_and_the_other_still_written(tmp_path, monkeypatch):
+    f, real = tmp_path / "prompts", os.makedirs
+
+    def makedirs(p, **kw):
+        real(p, **kw)
+        write(f, "10-close-out.md", "theirs")
+
+    monkeypatch.setattr(os, "makedirs", makedirs)
+    assert [(r["file"], r["title"]) for r in rows(f)] == [
+        ("10-close-out.md", "close out"),
+        ("20-example.md", "Example: a template"),
+    ]
+    assert (f / "10-close-out.md").read_text() == "theirs"
+
+
+def test_a_first_file_that_cannot_be_written_ends_the_seeding(tmp_path, monkeypatch):
+    f = tmp_path / "prompts"
+    refuse(monkeypatch, "10-close-out.md", OSError(errno.ENOSPC, "no space left"))
+    assert saved_prompts.read(f) == {"folder": str(f), "rows": [], "more": 0, "error": ""}
+    assert f.is_dir() and not list(f.iterdir())  # the second is not tried
+
+
+def test_a_file_that_cannot_be_opened_is_listed_as_such_beside_the_others(tmp_path, monkeypatch):
+    write(tmp_path, "a.md", "---\npinned: true\n---\ngo")
+    write(tmp_path, "b.md", "go")
+    refuse(monkeypatch, "a.md", PermissionError(errno.EACCES, "denied"))
+    a, b = rows(tmp_path)
+    assert (a["file"], a["error"], a["pinned"], a["body"]) == ("a.md", "cannot be read", False, "")
+    assert (b["file"], b["error"], b["body"]) == ("b.md", "", "go")
+
+
+def test_plus_new_gives_up_once_ten_thousand_untitled_names_are_taken(tmp_path, monkeypatch):
+    tried = []
+
+    def taken(p, *a, **kw):
+        tried.append(Path(p).name)
+        assert len(tried) <= 10000, "the search for a free name does not end"
+        raise FileExistsError(errno.EEXIST, "File exists", str(p))
+
+    monkeypatch.setattr(saved_prompts, "open", taken, raising=False)
+    with pytest.raises(FileExistsError):
+        saved_prompts.new_file(tmp_path)
+    assert (tried[0], tried[1], tried[-1], len(tried)) == ("untitled.md", "untitled-2.md", "untitled-10000.md", 10000)
 
 
 # -- the pages ------------------------------------------------------------------------------------------------------
