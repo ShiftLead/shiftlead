@@ -2,22 +2,29 @@
  "id": "TD-3379",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3379",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3379",
  "pr": 6310,
- "entered_at": "2026-12-17T08:46:47Z",
+ "entered_at": "2026-12-17T08:49:32Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c376ff4c96703fe2d23c5972a45b410e6e12c119",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T08:46:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready at c376ff4c. The four parts of the fix do what the entry asks (the test sets its date back, a failed run redates near-future dates, both passes log a kept run with the path, rule 1 walks 60 s), and \u00a74.6 and the history change with them. The three touched test files pass (70). One finding, not blocking (src/sessionorc/scratch.py, _past_keep): a run that ends after the pass read its clock (now_s), but before the pass walks it, is logged and listed in ao disk as kept past its time though it has only just finished. Its directory, and the mark unconfigure now touches, are both dated past now_s, so both are left out, end stays 0.0 and now - 0 > keep. Reproduced: a tree and mark written 1 s after now read (\"written\", \"written: . dated ...\") with _past_keep True at TEST_KEEP_S. The pressure pass can walk for minutes on one now_s. It removes nothing wrongly; a fix would read a time a little past now as not past its keep.",
+   "by": "ao-shiftlead-review-td-3379",
+   "to": "protected-read",
+   "head": "c376ff4c96703fe2d23c5972a45b410e6e12c119",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3379",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T08:47:49Z",
+    "ended": "2026-12-17T08:49:32Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 665539,
+      "cache_write": 96445,
+      "input": 16,
+      "output": 6154,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5805
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T08:49:32Z"
   }
  ],
  "intent": null,
