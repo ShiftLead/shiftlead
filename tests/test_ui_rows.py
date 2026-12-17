@@ -299,7 +299,7 @@ def test_a_moved_rev_is_pushed_on_the_streams_and_a_same_build_moves_nothing():
         assert keeper.rev == 1 and len(sent) == 1 and moved == [1]
         value["row"] = "b"
         await keeper.build_once()
-        assert keeper.rev == 2 and sent[-1] == '{"event": "rows", "rev": 2}'
+        assert keeper.rev == 2 and sent[-1] == '{"event": "rows", "rev": 2, "inbox": 1}'
 
     asyncio.run(run())
 
@@ -419,7 +419,8 @@ def test_a_press_through_ao_then_a_page_reread_never_draws_its_row_back(tmp_path
     """§4.4 *It is never behind a press* (TD-3217): `ao` answers an entry — a write by another process, which this
     UI never saw — and a page re-reads while the build after it is held at a gate. The re-read reads the `queue`
     reading first, whose counts are past the kept rows, so it waits for the build at or past them and draws the entry
-    gone; without the counts it would draw the row the press took away."""
+    gone; without the counts it would draw the row the press took away. The Inbox reads no `queue` reading since
+    TD-3262, and its poll never waits: the Queue's re-read waits, and the Inbox read after it draws the entry gone."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     with TestClient(ui.create_app()) as c:
@@ -428,6 +429,7 @@ def test_a_press_through_ao_then_a_page_reread_never_draws_its_row_back(tmp_path
         home.press(home.roots[0])  # by `ao`: nothing passes through this UI
         threading.Timer(0.4, home.gate.set).start()
         t0 = time.monotonic()
+        assert c.get("/queue?part=1").status_code == 200
         r = c.get("/api/person/inbox")
         assert r.status_code == 200 and "TD-399" not in r.text, "the press's row was drawn back"
         assert time.monotonic() - t0 >= 0.3  # it waited for the build held at the gate
@@ -949,7 +951,7 @@ def test_a_stream_joining_is_told_the_rev_held():
         assert sent == []
         assert await keeper.build_once()
         await keeper.join(Ws())
-        assert sent == ['{"event": "rows", "rev": 1}']
+        assert sent == ['{"event": "rows", "rev": 1, "inbox": 1}']
 
     asyncio.run(run())
 
@@ -995,9 +997,10 @@ def test_the_ticker_builds_every_tick_with_nothing_pushed(monkeypatch):
 
 
 def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_path, monkeypatch):
-    """A request reads the kept rows more than once (the Queue: its loading check, then a card's mail; the Inbox: its
-    board, then its ledger rows), and with the build held past the wait and one repo's count moved, it waits `WAIT`
-    in all, never `WAIT` a read: the request's first wait sets its one deadline (review of #6061, TD-3217)."""
+    """A request reads the kept rows more than once (the Queue: its loading check, then a card's mail), and with the
+    build held past the wait and one repo's count moved, it waits `WAIT` in all, never `WAIT` a read: the request's
+    first wait sets its one deadline (review of #6061, TD-3217). The Inbox, which names no counts since TD-3262, does
+    not wait."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     monkeypatch.setattr(rows, "WAIT", 0.5)
@@ -1006,11 +1009,15 @@ def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_p
         home.gate = threading.Event()  # every build from here on held, past the wait
         home.press(home.roots[0])  # the `queue` reading past the kept rows: each read below waits
         try:
-            for route in ("/queue", "/queue?part=1", "/inbox", "/api/person/inbox"):
+            for route in ("/queue", "/queue?part=1"):
                 t0 = time.monotonic()
                 assert c.get(route).status_code == 200
                 took = time.monotonic() - t0
                 assert 0.4 <= took < 0.9, (route, took)  # about WAIT once, never twice it
+            for route in ("/inbox", "/api/person/inbox"):  # read no `queue` reading, and wait on no serial (TD-3262)
+                t0 = time.monotonic()
+                assert c.get(route).status_code == 200
+                assert time.monotonic() - t0 < 0.4, route
         finally:
             home.gate.set()
 
