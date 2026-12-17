@@ -47,6 +47,15 @@ from typing import NamedTuple
 import _install_check
 import pytest
 from _pytest.faulthandler import fault_handler_stderr_fd_key
+
+# Before either package is imported, so a name only the branch has reads as the wrong install, never as an ImportError
+# (TD-3377). An xdist worker runs in its controller's environment, which has passed.
+if not os.environ.get("PYTEST_XDIST_WORKER") and (
+    _foreign := _install_check.foreign(Path(__file__).resolve().parent.parent, sys.prefix)
+):
+    print(f"ERROR: {_foreign}", file=sys.__stderr__, flush=True)
+    raise SystemExit(int(pytest.ExitCode.USAGE_ERROR))
+
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import paths
