@@ -2,18 +2,18 @@
  "id": "TD-3383",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3383",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3383",
  "pr": 6383,
- "entered_at": "2026-12-17T21:31:38Z",
+ "entered_at": "2026-12-17T21:35:07Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "699447fe826ee19f762c379155b9d3aa974a6237",
+   "head": "741950dde6105623531be08be4441173d5ec8c4f",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -252,6 +252,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T21:31:38Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6383 at 741950dd (design, four builds, synopsis; no code, no UI), against TD-3383's Done when and the code it describes. All seven findings of my last read are answered. One new blocking finding, two small ones. BLOCKING 1. A full spell's start is recorded late, or not at all, because the pool is not read while a reclaim runs. Section 4.6 says the pass reads the pool once a minute and that a spell begins at the first reading under 5%, and 4.9c sets FULL_LEAD to two minutes because the pool is read once a minute. In the code the tick starts no new pressure pass while the last one runs (agent_tick.py:636, pressing), and the pass awaits the whole reclaim (_pressure_pass awaits _reclaim). A reclaim starts under 25%, so the fall to nought usually comes while one is running, and it can last minutes: rule 1 alone gives each test run a walk of up to 60 s (RELEASE_WALK_S) before it removes anything. TD-3460 step 1 then takes the reading after any reclaim, so the one reading taken before it is dropped too. Two results. (a) The sessions that stop as the disk fills, which is most of them, have a rest more than two minutes before the recorded start, so they are not holders the spell stopped: they get the ordinary line, read stalled on the Queue after the spell, and their loss counts, which the Done when rules out. Until the start is recorded the home also goes on nudging and starting sessions there. (b) Where the reclaim frees the pool past 10%, no spell is recorded at all. Read the share for the spells every minute on its own, whether or not a reclaim is running, with the first reading under 5% as the start; say so in 4.6 and TD-3460 step 1, and give TD-3460 a test: a reclaim that runs five minutes with the pool under 5% from its first minute gives a spell begun in that minute, and one that ends with the pool back over 10% still leaves a spell with both ends. NOT BLOCKING 2. The call stage_nudge(id, rest, line) carries no reference, but the rest includes the close of the session's question about its entry, which the host cannot work out without knowing the entry. A host that works out the rest again without it gets an earlier instant than the one it was sent and answers left every pass; left is no try, so an idle holder whose last instant is such a close would never be silent. Pass the reference, or say the host answers left only where one of its own instants is later than the rest it was sent, and add that case to TD-3459's tests. NOT BLOCKING 3. Several lines written in this pass run past the files' wrap: 4.4 (Which holder is stuck...), and 4.9c (the disk line and the full-disk case). Rewrap them.",
+   "by": "ao-shiftlead-second-read-td-3383",
+   "to": "design",
+   "head": "741950dde6105623531be08be4441173d5ec8c4f",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3383",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T21:32:39Z",
+    "ended": "2026-12-17T21:35:07Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 578620,
+      "cache_write": 131068,
+      "input": 14,
+      "output": 8371,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1847
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 20,
+      "output": 12862,
+      "cache_read": 1141311,
+      "cache_write": 160158,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1318
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T21:35:07Z"
   }
  ],
  "intent": null,
