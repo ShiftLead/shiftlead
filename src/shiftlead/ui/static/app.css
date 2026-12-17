@@ -1681,6 +1681,12 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .qfind input { font: inherit; font-size: var(--t-small); padding: 4px 9px; width: 18em; }
 .qfindmiss { padding-left: 0; margin-top: 6px; }
 .qring { outline: 2px solid var(--needs-fg); outline-offset: 2px; border-radius: 4px; }
+/* the promote line (§4.5a *promote line*, TD-2406): at Recently completed's head, a keyed line, no card */
+.qpromotes { margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.qpromote { padding: 8px 14px; font-size: var(--t-small); align-items: baseline; }
+.qpromote + .qpromote { border-top: 1px solid var(--line); }
+.qpromote .qptext { min-width: 0; overflow-wrap: anywhere; }
+.qpromote .qpact[hidden] { display: none; }
 .qother { display: flex; gap: 10px; align-items: baseline; padding: 8px 14px 8px 17px; border-top: 1px solid var(--line); font-size: var(--t-small); }
 @media (max-width: 720px) {
   /* a card's head is one wrapping row at the card's padding: the grip, the place, the moves, the id and the priority;
@@ -1838,6 +1844,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .queuepage .qheldw { display: inline-block; visibility: hidden; margin: 0 4px; font-size: var(--t-mono-s); color: var(--muted); }
 .queuepage .qcard[data-waits] .qheldw { visibility: visible; }
 .qgone button, .qgone details.more, .qgone details.qdots, .qgone input, .qgone textarea, .qgone form { visibility: hidden; }
+/* a failed operation's line another page pressed, the home's, is drawn on no row the reading no longer holds; this
+   tab's own refusal stays, answered at once or by its operation (§4.4 *A press is an operation*, §4.5a, TD-3199) */
+.qgone .qpress.qp-err[data-held], .qgone .rowerr[data-held] { visibility: hidden; }
 .qgone { opacity: .7; }
 .qgonew { visibility: visible; margin-right: 8px; color: var(--muted); font-style: italic; }
 .qheaddone > .qmain > .qright button, .qheaddone > .qmain > .qright details.qdots, .qheaddone > .qmain > .qright details.more { visibility: hidden; }

@@ -85,7 +85,7 @@ def test_a_page_route_asked_by_anything_but_a_get_is_no_load(tmp_path, monkeypat
 
 def test_a_route_that_is_no_page_carries_none(tmp_path, monkeypatch):
     c = _client(monkeypatch, tmp_path, [])
-    assert "server-timing" not in c.get("/api/person/inbox").headers
+    assert "server-timing" not in c.get("/api/timing").headers
     assert "server-timing" not in c.get("/static/app.css").headers
     assert timing.route_key("/repo/shiftlead") == "/repo/{name}" and timing.route_key("/repo/x/shot/1") is None
     assert timing.route_key("/transcript/ao-x") == "/transcript/{sid}" and timing.route_key("/focus/ao-x") is None
@@ -249,6 +249,29 @@ def test_the_repo_page_reads_at_once_names_its_steps_and_reads_each_once(tmp_pat
     assert len(reads) == 1  # the definitions, once: the page's and its flows'
     steps = _steps(r.headers["server-timing"])
     assert {"files", "flows", "views", "groups", "lists", "render"} <= set(steps)
+
+
+# the Repo page's own work, each part a step of its own (§4.5 *Responsiveness*, *The Repo page's own time* item 1)
+REPO_STEPS = {"lists", "columns", "foryou", "waiting", "prs", "completed", "notes", "strip", "stages", "people"}
+
+
+@pytest.mark.parametrize("part", ["", "?part=1"])
+def test_the_repo_page_and_its_part_name_each_part_of_their_own_work(tmp_path, monkeypatch, part):
+    """TD-3361: the Repo page and its `part=1` (the same route) name each part of the route's own work — the kept
+    lists' pass, the board's columns, For you, Waiting on you, the pull requests, Recently completed, the team notes,
+    the teams' strip, the flows' stages and the cards' second gather — so no part of it is in no step."""
+    from test_ui_repo_page import fake, reading, rec
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    from shiftlead.ui import app as ui
+
+    root = str(tmp_path / "samscrape")
+    monkeypatch.setattr(ui, "LocalClient", fake({root: reading(root)}, [rec("techlead-1", root, role="techlead")]))
+    monkeypatch.setattr(timing, "RECENT", {})
+    r = TestClient(ui.create_app()).get(f"/repo/samscrape{part}")
+    assert r.status_code == 200
+    steps = _steps(r.headers["server-timing"])
+    assert REPO_STEPS | {"views", "groups", "render", "total"} <= set(steps), sorted(steps)
 
 
 @pytest.mark.parametrize(

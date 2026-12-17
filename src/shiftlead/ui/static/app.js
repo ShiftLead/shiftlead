@@ -230,9 +230,15 @@
     const r = await fetch(id === "person" ? `/api/person/${action}` : `/api/sessions/${id}/${action}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}),
     });
+    AO.pressKeep(r.headers && r.headers.get ? r.headers.get("X-Rows-Press") : null);  // done, refused or failed: the serial this page's re-read sends
     if (!r.ok) {
       let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
-      const err = new Error(t); err.status = r.status; throw err;  // a 503 is a verdict unknown (TD-806)
+      const err = new Error(t); err.status = r.status;  // a 503 is a verdict unknown (TD-806)
+      // a press whose operation opened and failed within the wait: the refusal names it, so its line ends at the
+      // target's next operation, as an operation's end does (§4.4, TD-3199); a refusal from memory names none
+      const named = asOp ? r.headers.get("x-ao-op") || "" : "";
+      if (named) { err.op = named; AO.opMineAdd(named); }
+      throw err;
     }
     const res = await r.json();
     if (asOp && res && res.state === "running" && res.op) {
@@ -242,6 +248,22 @@
     return res;
   }
   AO.act = act;
+  // §4.5 *A press asks a build; only its own page's re-read waits* (TD-3262): the last press serial this tab was
+  // answered with (`X-Rows-Press`) and when, kept `AO.PRESS_AGE` (the server's `COOKIE_AGE`) in the tab's session
+  // storage, so the message page's reload after its own press carries it too. `AO.pressNow()` is it, or 0 past its age.
+  AO.PRESS_AGE = 10000;
+  AO.pressKeep = (raw) => {
+    const n = parseInt(raw || "", 10);
+    if (!(n > 0)) return;
+    try { sessionStorage.setItem("ao.press", JSON.stringify({ n, at: Date.now() })); } catch (e) { /* no storage */ }
+  };
+  AO.pressNow = (now) => {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem("ao.press") || "null"); } catch (e) { p = null; }
+    return p && p.n > 0 && (now === undefined ? Date.now() : now) - p.at < AO.PRESS_AGE ? p.n : 0;
+  };
+  // …a re-read's query with it: `press=<n>` where a press of this page's is within its age
+  AO.withPress = (q) => { const n = AO.pressNow(); if (n) q.set("press", String(n)); return q; };
 
   // §4.4 *A press is an operation* (TD-3193): the operations this page waits on, by id. Kept in the tab's session
   // storage with the home's start time and the row's entry id, so a load asks after them (`AO.opsResume`); ended by
@@ -273,9 +295,49 @@
       if (!AO.opMine(el.dataset.opby) && el.dataset.opother) el.textContent = el.dataset.opother;
     });
   };
+  // the counts an operation's end carries (§4.4 *It is never behind a press*, TD-3255), written as the page's
+  // `rows_at` — the cookie a press's answer sets (`rows.COOKIE`, its ten seconds `rows.COOKIE_AGE`), packed as `_pack`
+  // packs it — so the re-read on the end, and a load after it, wait for rows at or past what the write moved. Merged
+  // into what the cookie already holds, the later of each count (`rows.later`), so one end never draws back the
+  // counts an earlier press is still waiting on; an end that names nothing writes nothing
+  AO.rowsAtHeld = function () {
+    if (typeof document === "undefined") return null;
+    const m = /(?:^|;\s*)rows_at=([^;]*)/.exec(document.cookie || "");
+    if (!m || !m[1]) return null;
+    try {
+      const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (m[1].length % 4)) % 4);
+      const got = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+      return got && typeof got === "object" ? got : null;
+    } catch (e) { return null; }
+  };
+  AO.rowsLater = function (a, b) {
+    const n = Object.assign({}, (a && a.n) || {});
+    Object.entries((b && b.n) || {}).forEach(([r, v]) => {
+      if (v === null || v === undefined) return;
+      n[r] = n[r] === null || n[r] === undefined ? v : Math.max(n[r], v);
+    });
+    const out = { n };
+    ["rev", "rank"].forEach((k) => {
+      const xs = [a && a[k], b && b[k]].filter((x) => x !== null && x !== undefined);
+      out[k] = xs.length ? Math.max(...xs) : null;
+    });
+    return out;
+  };
+  AO.rowsAt = function (counts) {
+    if (!counts || typeof counts !== "object" || typeof document === "undefined") return;
+    const names = Object.values(counts.n || {}).some((v) => v !== null && v !== undefined)
+      || ["rev", "rank"].some((k) => counts[k] !== null && counts[k] !== undefined);
+    if (!names) return;
+    try {
+      const raw = new TextEncoder().encode(JSON.stringify(AO.rowsLater(AO.rowsAtHeld(), counts)));
+      const b64 = btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      document.cookie = `rows_at=${b64}; max-age=10; path=/; samesite=strict`;
+    } catch (e) { /* no cookie: the re-read draws what it finds, and the `rows` push puts it right */ }
+  };
   // the operation's end as its call's return would have been: done, its result; failed, a refusal in its words, sent
   // or not as the home says; unknown to the home, ended (its re-read says what landed), unless the home restarted
-  const opEnded = (op) => {
+  const opEnded = AO.opEnded = (op) => {
+    AO.rowsAt(op.counts);
     if (op.state === "done") return { ok: true, value: op.result || {} };
     const err = new Error(op.error || "it failed"); err.status = op.sent ? 503 : 409; err.op = op.id;
     return { ok: false, value: err };
@@ -289,9 +351,32 @@
     });
   };
   AO.opHeard = function (op) {
+    if (op && op.id && op.state === "running") AO.opEndsLines(op);
     if (!op || !op.id || op.state === "running") return;
     const w = opWaiters[op.id];
     if (w) w(opEnded(op));
+  };
+  // an operation's failed line ends at its target's next operation, as the home ends it (§4.4, TD-3199): on every
+  // page, a row the reading no longer holds among them, whose node is kept as drawn; this tab's own failed operation's
+  // line too, which a gone row keeps till then. A refusal the page holds with no operation (answered at once) is left
+  // until the item's next press here or a reload
+  AO.opEndsLines = function (op) {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    const ts = [op.target, ...(op.also || [])].filter(Boolean);
+    document.querySelectorAll(".mailrow[data-msg]").forEach((r) => {
+      // a board row's `data-msg` ends with its target; a ledger row names its own in `data-target` (its `data-msg`,
+      // `ledger:<repo>:TD-n`, is not the operation's `ledger:<repo>#TD-n`), and a mail row its `mail:<entry id>`, with
+      // its entry's `ledger:<repo>#TD-n` where it draws a blocked outcome's Lift the hold — space-separated
+      const m = r.dataset.msg, own = (r.dataset.target || "").split(" ").filter(Boolean);
+      if (!ts.some((t) => own.includes(t) || m === t || m.endsWith(`:${t}`))) return;
+      // the home's line: marked held, or this tab's own drawn from the rows after a load (`.rowerr[data-op]`)
+      const mine = AO.pressErrs[m], held = r.querySelector(".qpress.qp-err[data-held], .rowerr[data-held]")
+        || [...r.querySelectorAll(".rowerr[data-op]")].some((e) => e.dataset.op !== op.id);
+      if (mine ? !(mine.op && mine.op !== op.id) : !held) return;
+      delete AO.pressErrs[m];
+      AO.clearPressErr(r);
+      r.querySelectorAll(".rowerr[data-op]").forEach((e) => { if (e.dataset.op !== op.id) delete e.dataset.op; });
+    });
   };
   // asks the home after the operations this page waits on: one it no longer knows is ended — with the restart's words
   // where its start time moved
@@ -340,6 +425,7 @@
     try { got = await AO.opsAsk(ids); } catch (e) { return; }
     if (!got) return;
     const known = Object.fromEntries((got.ops || []).map((o) => [o.id, o]));
+    let reread = false;
     ids.forEach((i) => {
       const o = known[i], rec = kept[i] || {};
       if (o && o.state === "running") {
@@ -348,6 +434,9 @@
         return;
       }
       opStore.drop(i);
+      // ended while the tab was between pages: its counts, and a re-read that waits on them, since this load's rows
+      // were read without them
+      if (o && o.counts) { AO.rowsAt(o.counts); reread = true; }
       if (!o && rec.started && got.started && rec.started !== got.started) {
         const words = AO.OP_RESTART, atSig = "";  // the press's own signature is gone with the page that made it
         if (rec.msg) AO.pressErrs[rec.msg] = AO.pressErr(words, true, atSig);
@@ -355,6 +444,7 @@
         if (row) AO.drawPressErr(row, AO.pressErrs[rec.msg]); else AO.toast(AO.OP_RESTART);
       }
     });
+    if (reread && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
   // §4.5 *Focus watches* (TD-2444): the mode fields of the view a Focus page last drew (`drawn`) stand against a view
   // whose mode is older — the events stream can run minutes behind the record, so a page loaded or pressed on meanwhile
@@ -1214,6 +1304,14 @@
     // a mail row's first hover (`AO.askItem`, TD-3312): its mark, and each path run it linked back to the text it was
     [c, ...c.querySelectorAll("[data-paths-asked]")].filter((x) => x.matches("[data-paths-asked]")).forEach((x) => x.removeAttribute("data-paths-asked"));
     c.querySelectorAll("a.editor.tpath").forEach((a) => a.replaceWith(a.ownerDocument.createTextNode(a.textContent)));
+    // a lazy fold the person opened (`AO.fillFold`, TD-3341): the server draws it closed, its summary alone, so its
+    // fill's record, the body the fill put after its summary and its `open` are left out (`AO.reopenFolds` keeps
+    // the person's open folds open on a copy a real change swaps in)
+    [c, ...c.querySelectorAll("details.fold[data-lazy]")].filter((d) => d.matches("details.fold[data-lazy]")).forEach((d) => {
+      d.removeAttribute("data-filled");
+      d.removeAttribute("open");
+      [...d.childNodes].forEach((x) => { if (x.nodeName !== "SUMMARY") x.remove(); });
+    });
     [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
       s.removeAttribute("data-filled");
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
@@ -1888,11 +1986,15 @@
     answers: el.dataset.answers === "1", op: el.dataset.op,
     by: AO.opMine(el.dataset.op) ? "" : el.dataset.actor === "person" ? "you, on another page" : el.dataset.actor || "" });
   // a refusal on its row: on a Queue card's item with a bar, its press line (red, replacing the item's other press
-  // line while it stands); anywhere else, the row's error line as before
+  // line while it stands); anywhere else, the row's error line as before. A failed operation's line another page
+  // pressed (`op`, not this tab's), the one the home holds, is marked `data-held`: drawn on no row the reading no longer
+  // holds (*gone* hides it, as the CSS says). A refusal of this tab's own press, answered at once or by its operation's
+  // end, is the page's and stays on a gone row; either ends at its target's next operation (`AO.opEndsLines`, TD-3199)
   AO.drawPressErr = function (row, err) {
     if (!row || !err) return;
     const er = row.querySelector(".rowerr"), bar = row.querySelector(".qabar");
-    if (!bar || !row.closest(".qcard")) { if (er) { er.textContent = err.words; er.hidden = false; } return; }
+    const mark = (el) => { if (err.op && !AO.opMine(err.op)) el.dataset.held = "1"; else delete el.dataset.held; };
+    if (!bar || !row.closest(".qcard")) { if (er) { er.textContent = err.words; er.hidden = false; mark(er); } return; }
     if (er) { er.textContent = ""; er.hidden = true; }
     let line = row.querySelector(".qpress.qp-err");
     if (!line) {
@@ -1901,7 +2003,7 @@
       at.parentNode.insertBefore(line, at);
     }
     row.querySelectorAll(".qpress:not(.qp-err)").forEach((p) => { p.hidden = true; });
-    line.dataset.words = err.words; line.dataset.sent = err.sent ? "1" : "";
+    line.dataset.words = err.words; line.dataset.sent = err.sent ? "1" : ""; mark(line);
     line.textContent = AO.pressErrLine(err);
   };
   // a line the home holds, drawn: on a Queue card's item as its red press line; elsewhere the rows' words stand, with
@@ -1909,7 +2011,8 @@
   AO.drawHeldErr = function (row, el) {
     const err = AO.heldErr(el);
     if (row.querySelector(".qabar") && row.closest(".qcard")) { AO.drawPressErr(row, err); return; }
-    el.hidden = false; el.textContent = AO.pressErrLine(err);
+    el.hidden = false; if (AO.opMine(err.op)) delete el.dataset.held; else el.dataset.held = "1";
+    el.textContent = AO.pressErrLine(err);
   };
   // a load asks after its operations once the page is drawn (TD-3193): no timer, and nothing asked with none kept
   if (typeof document !== "undefined" && document.addEventListener) {
@@ -2281,6 +2384,8 @@
     const at = { ...b.dataset }, atLine = lineText(b), atItem = AO.answerItem(b);
     // the Queue card the press was on, read now: a refusal ends any hold on it (§4.5 screen 12, TD-1761)
     const atCard = (b.closest(".qcard[data-card]") || { dataset: {} }).dataset.card || "";
+    // the Queue's promote line the press was on (TD-2406), by its key: a re-read may have replaced the node
+    const atPromote = (b.closest(".qpromote[data-qid]") || { dataset: {} }).dataset.qid || "";
     // the control's own label, read now: a refusal names it by it (TD-1997), never by its wire name
     const atLabel = String(b.textContent || "").trim();
     let markKey = "", moving = false;  // a no-row press's in-flight key; a press whose answer moves the page
@@ -2499,6 +2604,8 @@
       // design §4.5a **Inbox row: promote** (TD-132 slice 3, TD-226 slice 3): **Promote** and a failure
       // or held row's **Dismiss**, the person's own, to `/api/person/<action>` with the repo alone
       if (action === "promote") body = { repo: b.dataset.repo };
+      // **Promote `<sha7>`** (§6 *The newest green commit*, TD-2406): `green` and the commit the button shows
+      if (action === "promote" && b.dataset.green) body = { repo: b.dataset.repo, green: true, sha: b.dataset.sha || "" };
       // design §4.5a **Inbox row: CI not starting** (TD-687): **Re-run**, the person's own, with the account alone
       if (action === "ci_rerun") body = { owner: b.dataset.owner };
       // design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** is `clear_work` with the
@@ -2897,7 +3004,10 @@
       // the wire name stays `identity_ack`; the control is **Dismiss** (§4.5a, renamed 2026-09-20)
       if (action === "identity_ack") say("dismissed — the agent's log keeps every alarm, a line each", true);
       if (action === "identity_log") say(`logged → ${(res.to && (res.to.name || res.to.id)) || b.dataset.to || "its controller"}: it owes you an outcome on them`, true);  // `to` is {id, name}
-      if (action === "promote") say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}${res.checks && res.checks !== "green" ? ` — checks read ${res.checks}, pressed through` : ""}: a note says when it is live`, true);
+      if (action === "promote" && res.green) say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}, ${res.behind} behind main — no hold, auto goes on: a note says when it is live`, true);
+      else if (action === "promote") say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}${res.checks && res.checks !== "green" ? ` — checks read ${res.checks}, pressed through` : ""}: a note says when it is live`, true);
+      // the Queue's promote line (TD-2406): its own accepted press hides the button and draws what it started
+      if (action === "promote" && atPromote) AO.qPromotePressed(atPromote, String(res.sha || b.dataset.sha || ""), String(res.started || ""));
       if (action === "ci_rerun") say(`re-run asked of ${res.asked} run${res.asked === 1 ? "" : "s"} in ${res.owner || b.dataset.owner}${res.refused ? ` — GitHub refused ${res.refused}${res.why ? `: ${res.why}` : ""}` : ""}; the row stays while they run`, !res.refused);
       if (action === "ci_rerun" && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
@@ -2978,6 +3088,8 @@
       const writes = ["reply", "answer", "gowithit", "ledger", "ledger_reply"].includes(action);
       const err = AO.pressErr(writes ? `not written: ${e.message}` : `not ${PRESS_NOT[key] || AO.pressVerb(key).replace(/…$/, "")}: ${e.message}`, AO.maySent(e), atSig, e && e.op);
       if (writes) AO.drawPressErr(b.closest(".mailrow"), err);
+      // the Queue's promote line (TD-2406): a refusal draws its words in place, the button kept
+      if (action === "promote" && atPromote) AO.qPromoteRefused(atPromote, `not promoted: ${e.message}`);
       // a row the press took away comes back with the next refresh, carrying the refusal on its error
       // line until its next press or a reload — the page holds it, nothing at the home does (TD-340)
       if (row && row.dataset.msg && (left || writes)) AO.pressErrs[row.dataset.msg] = err;
@@ -3199,6 +3311,7 @@
       const q = [
         full ? "" : "counts=1", !full && countsRev !== null ? `since=${countsRev}` : "",
         document.visibilityState === "visible" ? "watching=1" : "",
+        full && AO.pressNow() ? `press=${AO.pressNow()}` : "",  // the pressing page's re-read alone waits (TD-3262)
       ].filter(Boolean);
       const r = await fetch("/api/person/inbox" + (q.length ? `?${q.join("&")}` : ""));
       if (!r.ok) return null;
@@ -3506,6 +3619,18 @@
     window.addEventListener("online", revive);
   }
   AO.connectEvents = connectEvents;  // node's probes (tests) drive it with a fake socket
+  // A `rows` event's test (§4.5 *Two revisions*, TD-3262): whether the revision `key` names (`rev` or `inbox`) moved
+  // since the last event this page heard — never on the first, which says what the page drew from, unless the page
+  // drew its own revision (`from`): then the first moves it where the revision passed it before the stream joined
+  AO.rowsMoved = (key, from) => {
+    let held = typeof from === "number" && Number.isFinite(from) ? from : null;
+    return (ev) => {
+      if (!ev || ev.event !== "rows" || typeof ev[key] !== "number") return false;
+      const moved = held !== null && ev[key] !== held;
+      held = ev[key];
+      return moved;
+    };
+  };
   // ---- usage chip: one span per account, its **worst** window, the rest on hover (TD-001, TD-073, TD-122) ----
   // The windows and their labels are the adapter's — this file names no window of any one tool, so a
   // tool with one daily window or three windows prints what it has. The server regroups each pushed
@@ -4718,6 +4843,9 @@
     if (row) { row.focus({ preventScroll: true }); row.scrollIntoView({ block: "center" }); }
     if (landing) landOn(landing);
     refreshInbox();
+    // the kept rows' Inbox part moved (§4.5 *Two revisions*, TD-3262): read again on `inbox`, never on `rev` alone
+    const onRows = AO.rowsMoved("inbox");
+    connectEvents((ev) => { if (onRows(ev)) refreshInbox(); }, "light=1");
   };
 
   // design §4.5 *no silent failure path* / TD-029: **the terminal's two client rules, kept pure**,
@@ -5237,7 +5365,8 @@
     const kept = {};
     if (root) root.querySelectorAll(".rowerr:not([hidden]), .qpress.qp-err").forEach((el) => {
       const row = el.closest(".mailrow"), m = row && row.dataset.msg;
-      if (el.dataset.op || (row && row.querySelector(".rowerr[data-op]"))) return;  // the home's: the rows draw it again
+      // the home's: the rows draw it again, and a line drawn from it (`data-held`) is never kept as the page's own
+      if (el.dataset.op || el.dataset.held || (row && row.querySelector(".rowerr[data-op]"))) return;
       if (m) kept[m] = AO.pressErrs[m] || AO.pressErr(el.dataset.words || el.textContent, el.dataset.sent === "1", "");
     });
     return kept;
@@ -5720,14 +5849,37 @@
     const sec = $(".msgentry .mailrow") && $(".msgentry .mailrow").dataset.section;
     let answered = false;
     document.addEventListener("click", (e) => { if (e.target.closest(".msgentry [data-act]")) answered = true; }, true);
+    // the reload carries this page's press serial (TD-3262): it waits for a build begun after the press, so a press
+    // that leaves the entry standing, changed — Pause, Resume, Send to reviewer — is drawn as it left it
+    const reload = () => {
+      const u = new URL(location.href), n = AO.pressNow();
+      if (n) u.searchParams.set("press", String(n)); else u.searchParams.delete("press");
+      location.replace(u.toString());
+    };
     AO.refreshInboxPage = async () => {
       const got = await AO.refreshInboxCount(true);
       if (!answered || document.querySelector("dialog[open]")) return;
       answered = false;
       const still = got && got.sections && (got.sections[sec] || []).includes(page.dataset.msg);
-      if (got && !got.agent_down && !still) location.href = page.dataset.back; else location.reload();
+      if (got && !got.agent_down && !still) location.href = page.dataset.back; else reload();
     };
+    // drawn before the press's build (`data-rows-after="0"`): reloaded once more, with the same serial, on each
+    // `rows` event whose `inbox` moved, until a draw is past the press or the serial's age ends — never while its
+    // reply box holds text, which a reload would drop; with no press of its own under way it re-reads on no event
+    if (page.dataset.rowsAfter === "0" && AO.pressNow()) {
+      // from the `inbox` revision the page was drawn at: a build that ended before the stream joined is seen on the
+      // join's own event (review of #6262)
+      const drawn = page.dataset.inboxRev === undefined ? NaN : Number(page.dataset.inboxRev);
+      const onRows = AO.rowsMoved("inbox", drawn);
+      connectEvents((ev) => {
+        if (!onRows(ev) || !AO.pressNow()) return;
+        if (AO.entryTyping()) return;
+        reload();
+      }, "light=1");
+    }
   };
+  // whether the message page's reply box holds text (a reload would drop it)
+  AO.entryTyping = () => $$(".msgpage textarea, .msgpage input[type=text]").some((t) => (t.value || "").trim());
 
   // design §4.5a *team card: Members…* and the *Members dialog* (§4.9, TD-163, built by TD-172). The
   // listing is the definition as `org.yml` writes it, with the sessions holding each entry; Add and
@@ -6456,6 +6608,101 @@
     }
     if (!on && w) w.remove();
   };
+  // ---- The Queue's promote line (§4.5a *Queue page, Recently completed: promote line*, TD-2406) ----
+  // A keyed line (`.qpromote[data-qid="promote-<repo>"]`), no card: its words and its button's commit are values,
+  // patched by key and held while the pointer, the focus or an open menu is on it; its arrival is *new* in the bar
+  // and its leaving *done*, the line drawn *gone — refresh* until Refresh — never a leaving its own press caused,
+  // which keeps the press's drawing until Refresh draws the reading without it. Nothing is counted while Recently
+  // completed is folded. A press is kept by key and commit (`AO.qPromoted`): only on a line whose `data-sha` is the
+  // pressed commit, and let go once a reading no longer offers that commit — the reading drops the line (its own
+  // leaving: the drawn line keeps the press's drawing, marked `data-qpleft`, and is never counted) or offers another
+  // commit, whose line is patched in as a value. A refusal is kept the same way (`AO.qPromoteRefusals`), by key and
+  // commit, and drawn again on the line a re-read puts in, until a press on it is accepted or it offers another commit.
+  AO.qPromoted = {};
+  AO.qPromoteRefusals = {};
+  const promoteIn = (root, k) => (root ? root.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`) : null);
+  const promoteSha = (el) => (el && el.dataset.sha) || "";
+  // before a patch: each kept press against the reading — kept where the reading still offers its commit, else let
+  // go, its drawn line marked as its own leaving where the reading has no line for it; returns the keys whose leaving
+  // its own press caused, for `AO.qPromoteDiff`
+  AO.qPromoteSettle = function (drawn, reading) {
+    Object.keys(AO.qPromoted).forEach((k) => {
+      const r = promoteIn(reading, k), el = promoteIn(drawn, k);
+      if (r && promoteSha(r) === AO.qPromoted[k].sha) return;
+      if (!r && el) el.dataset.qpleft = "1";
+      delete AO.qPromoted[k];
+    });
+    return (k) => { const el = promoteIn(drawn, k); return !!el && el.dataset.qpleft === "1"; };
+  };
+  AO.qPromoteDiff = function (drawn, reading, folded, own) {
+    own = own || (() => false);
+    const keys = (root) => (root ? [...root.querySelectorAll(".qpromote[data-qid]")].map((x) => x.dataset.qid) : []);
+    const a = keys(drawn), b = new Set(keys(reading));
+    const gone = a.filter((k) => !b.has(k) && !own(k));
+    const out = { new: 0, done: 0, gone };
+    if (folded) return out;
+    out.new = [...b].filter((k) => !a.includes(k)).length;
+    out.done = gone.length;
+    return out;
+  };
+  const promoteLine = (k) => document.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`);
+  // *gone — refresh* on a line the reading dropped (a gone row's words and look, §4.5a *Queue card: gone — refresh*):
+  // its button hidden in its place, its height kept; taken off again where a later reading holds it
+  AO.qPromoteGone = function (el, on) {
+    if (!el) return;
+    el.classList.toggle("qgone", on);
+    let w = [...el.children].find((x) => x.classList.contains("qgonew"));
+    if (on && !w) {
+      w = document.createElement("span"); w.className = "qgonew"; w.textContent = "gone — refresh";
+      w.setAttribute("title", "The home no longer offers this commit; Refresh takes the line away.");
+      el.appendChild(w);
+    }
+    if (!on && w) w.remove();
+  };
+  // its own press, drawn at once: the button hidden, *promoting `<sha7>` · started <t>* in its place
+  AO.qPromoteDraw = function (el, f) {
+    if (!el || !f) return;
+    const act = el.querySelector(".qpact");
+    if (act) act.hidden = true;
+    let w = el.querySelector(".qppress");
+    if (!w) { w = document.createElement("span"); w.className = "qsub qppress"; el.appendChild(w); }
+    w.textContent = `promoting ${f.sha.slice(0, 7)} · started `;
+    const t = document.createElement("span"); t.className = "localtime"; t.dataset.at = f.at; t.textContent = f.at;
+    try { if (f.at) t.textContent = new Date(f.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (e) { /* the instant as sent */ }
+    w.appendChild(t);
+    const r = el.querySelector(".qprefused"); if (r) r.remove();
+    AO.qPromoteGone(el, false);
+  };
+  AO.qPromotePressed = function (k, sha, at) {
+    delete AO.qPromoteRefusals[k];
+    AO.qPromoted[k] = { sha, at };
+    AO.qPromoteDraw(promoteLine(k), AO.qPromoted[k]);
+  };
+  const drawRefusal = (el, words) => {
+    let w = el.querySelector(".qprefused");
+    if (!w) { w = document.createElement("span"); w.className = "qprefused warnish"; el.appendChild(w); }
+    w.textContent = words;
+  };
+  AO.qPromoteRefused = function (k, words) {
+    const el = promoteLine(k); if (!el) return;
+    AO.qPromoteRefusals[k] = { sha: promoteSha(el), words };
+    drawRefusal(el, words);
+  };
+  // a line a re-read put in: its kept refusal drawn again where it still offers the refused commit, else let go
+  AO.qPromoteRestore = function (el) {
+    const k = el && el.dataset.qid, f = k && AO.qPromoteRefusals[k];
+    if (!f) return;
+    if (promoteSha(el) === f.sha) drawRefusal(el, f.words); else delete AO.qPromoteRefusals[k];
+  };
+  // after a whole draw: a press still kept draws on its line where the reading still offers its commit, and is let
+  // go where not; each line's kept refusal is drawn again
+  AO.qPromoteReapply = function (root) {
+    Object.keys(AO.qPromoted).forEach((k) => {
+      const el = promoteIn(root, k);
+      if (el && promoteSha(el) === AO.qPromoted[k].sha) AO.qPromoteDraw(el, AO.qPromoted[k]); else delete AO.qPromoted[k];
+    });
+    if (root) root.querySelectorAll(".qpromote[data-qid]").forEach((el) => { if (!AO.qPromoted[el.dataset.qid]) AO.qPromoteRestore(el); });
+  };
   // a card's header whose top entry was archived while the card keeps it as its top: *done*, its controls hidden,
   // **Its own page** (a link) staying
   // (`word` *gone* on a card's page whose id left, TD-1762)
@@ -6904,7 +7151,7 @@
     async function reread(whole) {
       if (busy) return; busy = true;
       try {
-        const q = new URLSearchParams(location.search); q.set("part", "1");
+        const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1");
         // the units drawn, so the reading says which another card draws now (*gone — now on <card>*)
         unitsOf(drawnCard()).slice(0, 400).forEach((u) => q.append("u", AO.qUnitKey(u)));  // the server reads 400
         const res = await fetch(`${location.pathname}?${q}`);
@@ -8161,6 +8408,7 @@
         if (head) AO.qHeadDone(head, heads.has(c.dataset.card));
       });
       patchLines();
+      patchPromote(diff, folded);
       qc.applyFolds();
       if (AO.qRecount) AO.qRecount();
       wire();
@@ -8182,6 +8430,27 @@
         if (n === el) return;
         n.hidden = hid; n.classList.toggle("qoff", off);
         if (open) openLine(n);
+      });
+    }
+    // the promote lines (TD-2406): values by key where quiet, *gone — refresh* where the reading dropped one — never
+    // one its own press took off, which stays drawn as pressed — and the arrivals and leavings counted in the bar; a
+    // press is kept only while the reading offers its commit (`AO.qPromoteSettle`), so a later green commit is patched
+    // in as the line's value, and a kept refusal is drawn again on the line put in
+    function patchPromote(diff, folded) {
+      const own = AO.qPromoteSettle(lists, reading);
+      const pd = AO.qPromoteDiff(lists, reading, folded.has("completed"), own);
+      diff.new += pd.new; diff.done += pd.done;
+      const got = new Map();
+      $$(".qpromote[data-qid]", reading).forEach((r) => { if (!got.has(r.dataset.qid)) got.set(r.dataset.qid, r); });
+      $$(".qpromote[data-qid]", lists).forEach((el) => {
+        const k = el.dataset.qid, r = got.get(k);
+        if (AO.qPromoted[k]) { AO.qPromoteDraw(el, AO.qPromoted[k]); return; }
+        if (!r && own(k)) return;  // its own leaving: the press's drawing stays until Refresh
+        AO.qPromoteGone(el, pd.gone.includes(k));
+        if (!r || !quiet(el) || el.matches(":hover")) return;  // held: its words and its commit wait
+        if (el.querySelector(".qppress")) applied.delete("promote:" + k);  // a press's drawing is never the reading's
+        const n = swapIn(el, r, "promote:" + k);
+        if (n !== el) { AO.qPromoteGone(n, pd.gone.includes(k)); AO.qPromoteRestore(n); }
       });
     }
     function drawBar(diff) {
@@ -8275,6 +8544,7 @@
       opened.forEach((k) => { const ln = k && $(`.qdline[data-key="${CSS.escape(k)}"]`, lists); if (ln) openLine(ln); });
       AO.reopenFolds(lists);  // a row's *details* the person opened, filled from what was kept (TD-891)
       AO.reopenMenus(lists, menus);
+      AO.qPromoteReapply(lists);  // the promote line's own press (TD-2406)
       apply();
       wire();
       if (!stubbed()) history.replaceState(restMark(history.state), "");
@@ -8354,7 +8624,7 @@
       // the lines of the window held, or of the picked one where it is wider (TD-882)
       const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();
       try {
-        const q = new URLSearchParams(location.search); q.set("part", "1"); q.set("win", win);
+        const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1"); q.set("win", win);
         // a page that draws Up next whole, or has asked for its rest, reads it whole (TD-3246)
         if (askedRest || !stubbed()) q.set("open", "up_next");
         const res = await fetch(`/queue?${q}`);
@@ -8632,6 +8902,7 @@
     const opened = new Set();
     const sought = new Set();  // an anchor's id is asked for once: one in no list is not asked again
     let want = "", short = "", again = false;
+    let boardWant = "";  // a `#board:<key>` not sent, landed on once the panel's whole read answers (TD-3362)
     const loaded = () => ($("#completed", lists) || { dataset: {} }).dataset.loaded || "day";
     const wider = (a, b) => (AO.REPO_WINDOWS.indexOf(b) > AO.REPO_WINDOWS.indexOf(a) ? b : a);
     // the wider window picked, if any; one a read answered without (an older UI) is the poll's to ask again
@@ -8640,7 +8911,7 @@
     let inflight = "";
     async function reread() {
       const win = wider(loaded(), store.get("win", "day")), asked = want;
-      const q = new URLSearchParams({ part: "1", win });
+      const q = AO.withPress(new URLSearchParams({ part: "1", win }));
       const ask = [...opened, ...(asked ? [asked] : [])];
       if (ask.length) q.set("open", ask.join(","));
       // a read already out for the same rows answers this one too; one for other rows is read after it
@@ -8664,13 +8935,36 @@
           opened.forEach((k) => unfold(k, true));
           apply();
           if (asked && want === asked) { want = ""; showHash(); }  // the anchor's row, now sent
+          if (boardWant && ask.includes("waiting")) { boardWant = ""; showHash(); }  // the board line's, read whole
         }
       } catch (err) { /* the next poll tries again */ } finally {
         busy = false; inflight = "";
         if (!read) $$("[data-unsent][disabled]", lists).forEach((b) => (b.disabled = false));  // press again
+        // Waiting on you not yet read whole, after a failed read (§4.5a *Repo page, Waiting on you*, TD-3362): its
+        // line, and the *not shown* fold shut again with the same words on its summary, are pressed again to read it
+        if (!read && opened.has("waiting") && $("[data-waitmore], details.boardfold[data-unsent]", lists)) waitFailed();
         if (read && loaded() !== win) short = win;
         if (again) { again = false; setTimeout(reread, 0); }
       }
+    }
+    // Waiting on you whole (§4.5 screen 11 *Waiting on you*, TD-3362): its line's press, the *not shown* fold's
+    // opening and **show** read the panel — due, coming and the fold — by `open=waiting`, which every later re-read
+    // carries until the page is loaded again
+    function readWaiting() {
+      opened.add("waiting");
+      $$("[data-waitmore]", lists).forEach((b) => { b.disabled = true; b.textContent = "reading…"; });
+      reread();
+    }
+    function waitFailed() {
+      opened.delete("waiting");  // a press again reads it; the polls meanwhile read the panel as the load sent it
+      if (boardWant) { boardWant = ""; const w = $("#waiting", lists); if (w) w.scrollIntoView({ block: "start" }); }
+      $$("[data-waitmore]", lists).forEach((b) => { b.disabled = false; b.textContent = "could not read — press again"; });
+      $$("details.boardfold[data-unsent]", lists).forEach((d) => {
+        const sum = $("summary", d);
+        if (!sum) return;
+        if (d.open) sum.click();  // shut as the person's own press shuts it, so the polls keep it shut
+        if (!$("[data-waiterr]", sum)) sum.insertAdjacentHTML("beforeend", '<span class="st err" data-waiterr> · could not read — press again</span>');
+      });
     }
     function unfold(key, read) {
       opened.add(key);
@@ -8689,6 +8983,18 @@
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     function showHash() {
       const id = AO.hashId(location.hash), row = id && document.getElementById(id);
+      // a board line's row (`#board:<key>`, §4.5 screen 11 *Waiting on you*, TD-3362): one not sent reads the panel
+      // whole once, then lands on its row, the fold opened where it sits there; one drawn nowhere, on its work
+      // order's row in the board's column (`order-board:<key>`) where it is one, else on the heading
+      if (/^board:[0-9a-f]{8}$/.test(id)) {
+        if (!row && !sought.has(id)) { sought.add(id); boardWant = id; readWaiting(); return; }
+        const order = !row && document.getElementById("order-" + id);
+        const at = row && lists.contains(row) ? row : order && lists.contains(order) ? order : $("#waiting", lists);
+        const fold = at && at !== $("#waiting", lists) && at.closest("details.boardfold, details.bfold");
+        if (fold && !fold.open) $("summary", fold).click();  // the person's own opening: the re-reads keep it
+        if (at) at.scrollIntoView({ block: at.id === "waiting" ? "start" : "center" });
+        return;
+      }
       // a row past its list's fold was not sent: the lists' read fetches its list, then lands on it (TD-882)
       if (!row && AO.TD_ID.test(id) && $("#board", lists) && !sought.has(id)) {
         sought.add(id); want = id; return reread();
@@ -8718,12 +9024,18 @@
       if (chip) { store.set(whoKey, chip.dataset.who); if (!chip.dataset.who) store.set(teamKey, ""); return apply(); }
       const more = e.target.closest("[data-unfold]");
       if (more) return unfold(more.dataset.unfold);
+      if (e.target.closest("[data-waitmore]")) return readWaiting();
       // a board row's team badge: here it opens the Org filtered to that team (in the Inbox it picks the rail)
       const badge = e.target.closest(".mailrow .badge.team[data-team]");
       if (badge && badge.dataset.team) { location.href = "/?team=" + encodeURIComponent(badge.dataset.team); return; }
       const i = e.target.closest(".rsec .imark");
       if (i) { const panel = document.getElementById(i.getAttribute("aria-controls")); if (panel) { panel.hidden = !panel.hidden; i.setAttribute("aria-expanded", panel.hidden ? "false" : "true"); } }
     });
+    // the *not shown* fold sent closed with no rows: its opening (a press on it, or **show**) reads them (TD-3362)
+    box.addEventListener("toggle", (e) => {
+      const d = e.target;
+      if (d.matches && d.matches("details.boardfold[data-unsent]") && d.open && !opened.has("waiting")) readWaiting();
+    }, true);
     layout();  // the cards' order, the folds and the facets' faces, as the Org draws them
     apply(true);
     showHash();

@@ -299,7 +299,7 @@ def test_a_moved_rev_is_pushed_on_the_streams_and_a_same_build_moves_nothing():
         assert keeper.rev == 1 and len(sent) == 1 and moved == [1]
         value["row"] = "b"
         await keeper.build_once()
-        assert keeper.rev == 2 and sent[-1] == '{"event": "rows", "rev": 2}'
+        assert keeper.rev == 2 and sent[-1] == '{"event": "rows", "rev": 2, "inbox": 1}'
 
     asyncio.run(run())
 
@@ -365,6 +365,8 @@ class _Home:
         }
         self.queue_n: dict[str, int] | None = {root: 1 for root in self.roots}
         self.rev = 1
+        self.entries: list[dict] = []  # the person inbox's
+        self.handed: list[dict] = []  # the holders' copies the person handed, which move no `rev`
         self.gate: threading.Event | None = None  # set: the next build waits on it, off the loop
 
     def press(self, root: str) -> dict:
@@ -385,7 +387,11 @@ class _Home:
                     counts = None if home.queue_n is None else {"n": dict(home.queue_n), "rev": home.rev, "rank": 1}
                     return {"cards": [], "completed": [], "other_work": [], "at": None, "counts": counts}
                 if method == "inbox":
-                    return {"entries": [], "rev": home.rev}
+                    return {
+                        "entries": [dict(e) for e in home.entries],
+                        "handed": [dict(h) for h in home.handed],
+                        "rev": home.rev,
+                    }
                 return await super().call(method, **kw)
 
         return Client
@@ -413,7 +419,8 @@ def test_a_press_through_ao_then_a_page_reread_never_draws_its_row_back(tmp_path
     """§4.4 *It is never behind a press* (TD-3217): `ao` answers an entry — a write by another process, which this
     UI never saw — and a page re-reads while the build after it is held at a gate. The re-read reads the `queue`
     reading first, whose counts are past the kept rows, so it waits for the build at or past them and draws the entry
-    gone; without the counts it would draw the row the press took away."""
+    gone; without the counts it would draw the row the press took away. The Inbox reads no `queue` reading since
+    TD-3262, and its poll never waits: the Queue's re-read waits, and the Inbox read after it draws the entry gone."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     with TestClient(ui.create_app()) as c:
@@ -422,6 +429,7 @@ def test_a_press_through_ao_then_a_page_reread_never_draws_its_row_back(tmp_path
         home.press(home.roots[0])  # by `ao`: nothing passes through this UI
         threading.Timer(0.4, home.gate.set).start()
         t0 = time.monotonic()
+        assert c.get("/queue?part=1").status_code == 200
         r = c.get("/api/person/inbox")
         assert r.status_code == 200 and "TD-399" not in r.text, "the press's row was drawn back"
         assert time.monotonic() - t0 >= 0.3  # it waited for the build held at the gate
@@ -579,31 +587,35 @@ def test_a_build_that_keeps_failing_is_logged_and_the_page_derives(tmp_path, mon
         assert "TD-399" in json.dumps(got) and not [d for d in derived if not d.startswith("build:")], derived
 
 
-def test_an_operations_end_makes_a_read_wait_for_a_build_begun_after_it():
-    """An `op` event's end names no counts (TD-3255): the keeper takes it as a press it did not answer, so a read waits
-    for a build begun after it — here held at a gate — and draws what the operation wrote (TD-3193, TD-3217)."""
+def test_an_operations_end_holds_only_the_reread_that_names_its_counts():
+    """An operation's end carries the counts its write moved (TD-3255): the keeper hears the end as an input moved
+    and builds, the re-read that names the end's counts waits for rows at or past them — the build held at a gate —
+    and a read that names none (another page's) takes what is kept at once; no read waits on the end itself."""
 
     async def run():
-        state = {"v": 1}
+        home = {"row": "before", "n": 1}
         gate = asyncio.Event()
         gate.set()
 
         async def build():
-            v = state["v"]
+            row, n = home["row"], home["n"]
             await gate.wait()
-            return {"board": ([], str(v))}
+            return {"board": ([{"id": row}], ""), "counts": _counts(n), "whole": True}
 
         keeper = rows.RowsKeeper(build, client=_never)
         try:
-            assert (await keeper.get(wait=2))["board"][1] == "1"
+            assert (await keeper.get(wait=2))["board"][0][0]["id"] == "before"
             gate.clear()
-            state["v"] = 2  # the operation's write, which the next build reads
-            keeper.pressed()
-            reader = asyncio.ensure_future(keeper.get(wait=2))
+            home["row"], home["n"] = "after", 2  # the operation's write, its end saying n 2
+            assert not hasattr(keeper, "pressed")
+            end = {"n": {"r": 2}, "rev": None, "rank": None}
+            reread = asyncio.ensure_future(keeper.get(at=end, wait=2))
             await asyncio.sleep(0.1)
-            assert not reader.done()  # it waits for the build begun after the end
+            assert not reread.done()  # held: no build at or past the end's counts has ended
+            other = await asyncio.wait_for(keeper.get(wait=2), 0.5)  # another page's read: at once
+            assert other["board"][0][0]["id"] == "before"
             gate.set()
-            assert (await reader)["board"][1] == "2"
+            assert (await asyncio.wait_for(reread, 1))["board"][0][0]["id"] == "after"
         finally:
             await keeper.stop()
 
@@ -650,8 +662,7 @@ class _Feed:
 
 
 async def _following(feed: _Feed, build=None):
-    """A started keeper on `feed`, subscribed, its asks recorded from here on (`True` urgent, `False` gathered,
-    `"pressed"` a press's)."""
+    """A started keeper on `feed`, subscribed, its asks recorded from here on (`True` urgent, `False` gathered)."""
 
     async def constant():
         return {"board": ([], ""), "ledger": {"n": 0, "groups": []}}
@@ -660,17 +671,13 @@ async def _following(feed: _Feed, build=None):
     keeper.start()
     await asyncio.wait_for(feed.subscribed.wait(), 1)
     asks: list = []
-    ask, pressed = keeper._ask, keeper.pressed
+    ask = keeper._ask
 
     def record(urgent):
         asks.append(urgent)
         ask(urgent)
 
-    def press():
-        asks.append("pressed")
-        pressed()
-
-    keeper._ask, keeper.pressed = record, press
+    keeper._ask = record
     return keeper, asks
 
 
@@ -694,7 +701,7 @@ _S1 = {"id": "s1", "state": "idle", "name": "grinder-1"}
         ({"event": "queue"}, [True]),
         ({"event": "gone", "id": "s1"}, [True]),
         ({"event": "op", "op": {"state": "running"}}, []),
-        ({"event": "op", "op": {"state": "done"}}, ["pressed", True]),
+        ({"event": "op", "op": {"state": "done"}}, [True]),  # its counts are the page's to name (TD-3255)
         ({"event": "counts"}, []),
     ],
 )
@@ -909,7 +916,7 @@ def test_a_read_whose_wait_runs_out_answers_with_what_is_held():
         async def build():
             if held["on"]:
                 await gate.wait()
-            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}}
+            return {"board": ([{"id": "x"}], ""), "ledger": {"n": 0, "groups": []}, "counts": _counts(1)}
 
         keeper = rows.RowsKeeper(build, client=_never)
         assert await asyncio.wait_for(keeper.get(wait=0.1), 1) is None  # the first build is held
@@ -917,8 +924,8 @@ def test_a_read_whose_wait_runs_out_answers_with_what_is_held():
         kept = await keeper.get()
         assert kept is not None
         held["on"], gate = True, asyncio.Event()
-        keeper.pressed()
-        assert await asyncio.wait_for(keeper.get(wait=0.1), 1) == kept  # the press's build is held: what is kept
+        # a press's re-read naming counts the held build has not reached: what is kept
+        assert await asyncio.wait_for(keeper.get(at=_counts(2), wait=0.1), 1) == kept
         gate.set()
         await keeper.stop()
 
@@ -944,7 +951,7 @@ def test_a_stream_joining_is_told_the_rev_held():
         assert sent == []
         assert await keeper.build_once()
         await keeper.join(Ws())
-        assert sent == ['{"event": "rows", "rev": 1}']
+        assert sent == ['{"event": "rows", "rev": 1, "inbox": 1}']
 
     asyncio.run(run())
 
@@ -990,9 +997,10 @@ def test_the_ticker_builds_every_tick_with_nothing_pushed(monkeypatch):
 
 
 def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_path, monkeypatch):
-    """A request reads the kept rows more than once (the Queue: its loading check, then a card's mail; the Inbox: its
-    board, then its ledger rows), and with the build held past the wait and one repo's count moved, it waits `WAIT`
-    in all, never `WAIT` a read: the request's first wait sets its one deadline (review of #6061, TD-3217)."""
+    """A request reads the kept rows more than once (the Queue: its loading check, then a card's mail), and with the
+    build held past the wait and one repo's count moved, it waits `WAIT` in all, never `WAIT` a read: the request's
+    first wait sets its one deadline (review of #6061, TD-3217). The Inbox, which names no counts since TD-3262, does
+    not wait."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
     monkeypatch.setattr(rows, "WAIT", 0.5)
@@ -1001,11 +1009,15 @@ def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_p
         home.gate = threading.Event()  # every build from here on held, past the wait
         home.press(home.roots[0])  # the `queue` reading past the kept rows: each read below waits
         try:
-            for route in ("/queue", "/queue?part=1", "/inbox", "/api/person/inbox"):
+            for route in ("/queue", "/queue?part=1"):
                 t0 = time.monotonic()
                 assert c.get(route).status_code == 200
                 took = time.monotonic() - t0
                 assert 0.4 <= took < 0.9, (route, took)  # about WAIT once, never twice it
+            for route in ("/inbox", "/api/person/inbox"):  # read no `queue` reading, and wait on no serial (TD-3262)
+                t0 = time.monotonic()
+                assert c.get(route).status_code == 200
+                assert time.monotonic() - t0 < 0.4, route
         finally:
             home.gate.set()
 
@@ -1074,3 +1086,157 @@ def _held(home):
 async def _derived_counts(ui, client):
     rd = ui.Readings(call=lambda method, **kw: _call(client, method, **kw))
     return await rd.counts_now(watching=False)
+
+
+def _ledger_home(tmp_path, monkeypatch):
+    """Two repos whose ledgers each hold an entry that waits on the person, each reading named by its root, and the
+    ledger's derivation counted by repo (`inbox._ledger_group`) at a minute the test holds still."""
+    from datetime import UTC, datetime
+
+    from shiftlead.ui import inbox
+
+    home = _Home(tmp_path, roots=("samscrape", "contractmatch"))
+    for root in home.roots:
+        home.repos[root]["name"] = root.rpartition("/")[2]
+    ui = _home_app(monkeypatch, tmp_path, home)
+    clock = {"now": datetime(2026, 12, 16, 9, 30, 5, tzinfo=UTC)}
+    real_lf = ui.ledger_for_you
+
+    def at_clock(repos, fleet, named=None, now=None, *a, **k):
+        return real_lf(repos, fleet, named, now or clock["now"], *a, **k)
+
+    monkeypatch.setattr(ui, "ledger_for_you", at_clock)
+    seen: list[str] = []
+    real = inbox._ledger_group
+
+    def counted(root, r, c):
+        seen.append(str(root))
+        return real(root, r, c)
+
+    monkeypatch.setattr(inbox, "_ledger_group", counted)
+    return home, ui, clock, seen
+
+
+def test_a_build_derives_again_only_the_ledger_rows_of_the_repo_whose_reading_moved(tmp_path, monkeypatch):
+    """Each repo's ledger rows that wait on the person are kept by the build with the `n` they were read from and what
+    they read beside it: a build after one repo's reading moved derives that repo's alone, and the rows a page draws
+    are the rows a whole build derives (TD-3245)."""
+    home, ui, _clock, seen = _ledger_home(tmp_path, monkeypatch)
+
+    async def run():
+        rd = ui.Readings()
+        first = await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        assert [g["repo"] for g in first["people"][ui.PERSON]["ledger"]["groups"]] == ["samscrape", "contractmatch"]
+        seen.clear()
+        again = await rd.rows_build()
+        assert seen == [] and again["people"][ui.PERSON]["ledger"] == first["people"][ui.PERSON]["ledger"]
+        home.repos[home.roots[1]]["n"] += 1  # its reading replaced, its ledger and boards as they were
+        moved = await rd.rows_build()
+        assert seen == [home.roots[1]], seen
+        whole = await ui.Readings().rows_build()  # a build that keeps nothing derives every repo
+        assert moved["people"][ui.PERSON]["ledger"] == whole["people"][ui.PERSON]["ledger"]
+
+    asyncio.run(run())
+
+
+def test_what_every_repos_ledger_rows_read_beside_their_reading_derives_every_repo_again(tmp_path, monkeypatch):
+    """What a repo's ledger rows read beside its own reading moves them all (TD-3245): another repo's ledger (an entry
+    or a line of one can cover, hold or gate another's), the person inbox, the minute (an answer's age, a claim's
+    lease); a session's
+    state moving turn by turn derives none, nor the person inbox's questions stamped with it, until the inbox's
+    `rev` moves."""
+    home, ui, clock, seen = _ledger_home(tmp_path, monkeypatch)
+    fleet = [rec("grinder-1", home.roots[0])]
+    # a question the session asked: the UI's read stamps it with its asker's state and its age
+    home.entries = [{"id": "m-1", "from": "grinder-1", "kind": "ask", "text": "which?", "at": "2026-12-16T09:00:00Z"}]
+
+    async def call(method, **kw):
+        if method == "list":
+            return [dict(f) for f in fleet]
+        return await ui.agent_call(method, **kw)
+
+    async def run():
+        from datetime import timedelta
+
+        rd = ui.Readings(call=call)
+        await rd.rows_build()
+        seen.clear()
+        fleet[0]["state"] = "idle"
+        await rd.rows_build()
+        assert seen == [], "a session's state derived the ledger rows again"
+        home.rev += 1  # the person inbox written: its questions are what every repo's rows read
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        seen.clear()
+        r = home.repos[home.roots[0]]
+        r["ledger"]["entries"] = [*r["ledger"]["entries"], {"id": "TD-400", "title": "new", "for_page": "pickable"}]
+        r["n"] += 1
+        built = await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        assert "samscrape#TD-400" in built["people"][ui.PERSON]["ledger"]["entries"]
+        seen.clear()
+        clock["now"] += timedelta(minutes=1)
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+        seen.clear()
+        fleet[0]["state"] = "exited"  # a session that ended: a claim of its holds nothing
+        await rd.rows_build()
+        assert sorted(seen) == sorted(home.roots)
+
+    asyncio.run(run())
+
+
+def test_a_hand_off_added_or_dismissed_derives_the_ledger_rows_again_with_the_inbox_rev_unchanged(
+    tmp_path, monkeypatch
+):
+    """A hand-off is the holder's copy, in its session inbox, so the person inbox's `rev` does not move when **Have a
+    session do it** sends one or **Dismiss** closes it: the kept rows are told by what a row reads of it (TD-3245).
+    Added, the entry reads *handed to* its seat; dismissed, it is the person's again; each as a whole build reads it."""
+    home, ui, clock, seen = _ledger_home(tmp_path, monkeypatch)
+    root = home.roots[0]
+    fleet = [rec("grinder-1", root, unattended=True)]
+    home.queue_n = None
+
+    async def call(method, **kw):
+        if method == "list":
+            return [dict(f) for f in fleet]
+        return await ui.agent_call(method, **kw)
+
+    def answered(built):
+        groups = built["people"][ui.PERSON]["ledger"]["groups"]
+        row = next(r for g in groups if g["repo"] == "samscrape" for r in g["rows"] if r["id"] == "TD-399")
+        return (row.get("answered") or {}).get("kind")
+
+    async def whole():
+        return answered(await ui.Readings(call=call).rows_build())
+
+    async def run():
+        rd = ui.Readings(call=call)
+        assert answered(await rd.rows_build()) is None
+        seen.clear()
+        sent = (clock["now"]).isoformat()
+        home.handed = [
+            {
+                "id": "m-h1",
+                "holder": "grinder-1",
+                "holder_name": "grinder-1",
+                "holder_state": "working",
+                "at": sent,
+                "entry": {"key": "samscrape:TD-399", "refs": ["TD-399"], "handed_at": sent},
+                "outcome": None,
+            }
+        ]
+        got = answered(await rd.rows_build())
+        assert seen, "a hand-off added derived no ledger rows again"
+        assert got == "handed" == await whole()
+        seen.clear()
+        home.handed[0]["holder_state"] = "idle"  # the holder's state stamped on the copy moves no row
+        await rd.rows_build()
+        assert seen == [], seen
+        home.handed = []  # dismissed: the holder's copy is closed and the `inbox` read lists it no more
+        got = answered(await rd.rows_build())
+        assert seen, "a hand-off dismissed derived no ledger rows again"
+        assert got is None and await whole() is None
+
+    asyncio.run(run())

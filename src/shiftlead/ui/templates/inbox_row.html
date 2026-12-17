@@ -10,6 +10,7 @@
    ring, and `tabindex="0"` so the row itself is a tab stop and its controls follow it in tab order
    — where one thing ends and the next begins is never in doubt. #}
 {% import "queue_row.html" as qrow %}
+{% from "promote_green.html" import promote_green %}
 
 {#- §4.5 screen 12 *The Queue's words* (TD-1801, built by TD-1809): in `card` mode alone a kind mark and a button's
     label start with a capital, the rest as written; a ledger item's kind line says where it comes from, *Decide ·
@@ -1364,14 +1365,14 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {#- *waiting, then yours* (§4.4 *The card's status*, TD-1926, built by TD-1950): an undecided line covering a member
     whose question waits on open work — its answers withheld, its bar **Open** alone, no ⋯ -#}
 {{ then_line(e.then_yours, e.repo_name) }}
-{%- set right %}{% if e.repo_name %}<a class="btn sm ghost" href="/repo/{{ e.repo_name }}#waiting" title="the line on {{ e.repo_name }}'s board, on the Repo page">Open</a>{% endif %}{% endset %}
+{%- set right %}{% if e.repo_name %}<a class="btn sm ghost" href="/repo/{{ e.repo_name }}#{{ e.key or 'waiting' }}" title="the line on {{ e.repo_name }}'s board, on the Repo page">Open</a>{% endif %}{% endset %}
 {{ bar('', right) }}
 {%- elif e.stuck and not e.stuck.waiting_until %}
 {%- set right %}{% if e.stuck.open %}<a class="btn sm ghost" href="/focus/{{ e.stuck.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}{% endset %}
 {{ bar('', right) }}
 {%- else %}
 {%- set right %}
-  {%- if e.repo_name %}<a class="btn sm ghost" href="/repo/{{ e.repo_name }}#waiting" title="the line on {{ e.repo_name }}'s board, on the Repo page">Open</a>{% endif %}
+  {%- if e.repo_name %}<a class="btn sm ghost" href="/repo/{{ e.repo_name }}#{{ e.key or 'waiting' }}" title="the line on {{ e.repo_name }}'s board, on the Repo page">Open</a>{% endif %}
   {%- if names %}{% call qrow.dots(names) %}
   {%- if not act %}{{ board_done(e, '', 'menuitem') }}{% endif %}
   {%- if sdo %}{{ board_session(e, '', 'menuitem') }}{% endif %}
@@ -1470,6 +1471,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <button class="btn sm primary" data-act="promote" data-id="person" data-repo="{{ e.repo }}"{% if e.inflight %} disabled title="a promote is in flight"{% else %}{{ help_attr('promote') }}{% endif %}>Promote</button>
   {%- if e.inflight %}<span class="offwhy">a promote is in flight</span>{% endif %}
   {%- endif %}
+  {#- **Promote `<sha7>`** (§6 *The newest green commit*, TD-2406): the newest commit the home's precheck passed,
+      after Promote or Promote now; `promote` with `green` and the commit drawn, never main's head #}
+  {%- if e.green %}{{ promote_green(e.repo, e.green) }}{% endif %}
   {%- if not e.inflight %}
   {%- if not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost"{{ help_attr('promote-snooze') }}>Snooze ▾</summary>
@@ -2125,22 +2129,22 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 
 {% macro row(e, section, origin_first=False) -%}
 {%- if e.row == 'board' %}
-<div class="mailrow boardrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="board" data-rkind="board" data-section="{{ section }}" data-teams="{{ (e.teams or []) | join(' ') }}"{% if e.director %} data-director{% endif %} data-repo="{{ e.repo_name or '' }}" data-repo-label="{{ e.repo }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %} data-text="{{ e.text }}">
+<div class="mailrow boardrow"{% if on_repo and e.key %} id="{{ e.key }}"{% endif %} tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="board" data-rkind="board" data-section="{{ section }}" data-teams="{{ (e.teams or []) | join(' ') }}"{% if e.director %} data-director{% endif %} data-repo="{{ e.repo_name or '' }}" data-repo-label="{{ e.repo }}"{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{% endif %} data-text="{{ e.text }}">
 {% call read_line(e, section) %}{{ board(e, section, origin_first) }}{% endcall %}
 {{ rowerr(e) }}
 </div>
 {%- elif e.row == 'ledger' %}
-<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.row_id }}" data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.row_id }}"{% if e.op_target %} data-target="{{ e.op_target }}"{% endif %} data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {% call read_line(e, section) %}{{ ledger(e, section) }}{% endcall %}
 {{ rowerr(e) }}
 </div>
 {%- elif e.row == 'trail' %}
-<div class="mailrow trailrow" tabindex="0"{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="trail" data-rkind="trail" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow trailrow" tabindex="0"{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="trail" data-rkind="trail" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {% call read_line(e, section) %}{{ trail(e, section) }}{% endcall %}
 {{ rowerr(e) }}
 </div>
 {%- elif e.row %}
-<div class="mailrow staterow" tabindex="0"{% if e.row == 'promote' %} id="promote-{{ e.repo }}"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="state" data-rkind="states" data-row="{{ e.row }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow staterow" tabindex="0"{% if e.row == 'promote' %} id="promote-{{ e.repo }}"{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="state" data-rkind="states" data-row="{{ e.row }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {%- if e.row == 'promote' %}{{ promote_row(e, section) }}
 {%- elif e.row in ('work', 'lanes') %}{{ work_row(e, section) }}
 {%- elif e.row == 'red_pr' %}{{ red_pr_row(e, section) }}
@@ -2157,7 +2161,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="st rowerr" role="alert" hidden></div>
 </div>
 {%- else %}
-<div class="mailrow" tabindex="0" data-page="/inbox/{{ e.id }}"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %}{% if e.orphaned and not e.closed_reason %} data-orphaned{% endif %} data-msg="{{ e.id }}" data-at="{{ e.at or '' }}" data-kind="{{ e.kind }}" data-rkind="{{ rail_kind(e) }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if e.director %} data-director{% endif %}{% if not drawn_on_queue %} data-find="{{ row_find(e, section) }}"{% endif %}>
+<div class="mailrow" tabindex="0" data-page="/inbox/{{ e.id }}"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %}{% if e.orphaned and not e.closed_reason %} data-orphaned{% endif %} data-msg="{{ e.id }}" data-target="mail:{{ e.id }}{% if e.lift_reply and e.lift_reply.target %} {{ e.lift_reply.target }}{% endif %}" data-at="{{ e.at or '' }}" data-kind="{{ e.kind }}" data-rkind="{{ rail_kind(e) }}" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if e.director %} data-director{% endif %}{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{% endif %}>
 {#- the section decides the controls, not the kind alone: a closed `steer` is an FYI row and must
     not offer Pause or Go with it, which the agent would refuse anyway (§4.10). -#}
 {%- call read_line(e, section) %}
