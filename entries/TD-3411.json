@@ -2,22 +2,29 @@
  "id": "TD-3411",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3411",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3411",
  "pr": 6369,
- "entered_at": "2026-12-17T17:30:18Z",
+ "entered_at": "2026-12-17T17:32:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b0e359fdfab537a6602ff0e53024ecb7dff04229",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T17:30:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b0e359fd against TD-3411's Done when and design \u00a74.4 *What a build costs*, \u00a74.5, \u00a76. The end (compare and pickle) runs off the loop in pieces, the reading is put in place in one step with no await, the press serial is the one from the build's start, and a surprise in the end is a failed build. The line's fields, X-Rows-Work and the smoke's judgement match the design. The tests hold each Done-when case, the PR gives the end figures (median stall 6.2 ms against main's 111.4), and cadence/precheck is green. I ran nothing myself. No page's markup, style or script changes, so I did not ask for screenshots or a widths reading. One finding, not blocking: TD-3218 gets the event (live-td3411) gate but its Kind line stays 'live-check #6049 #6061'. \u00a74.9b *A live check waits on a gate for its build to be live* has the PR that archives the fix append its own PR to that line (here #6369), so the check's 'not live #n' words name this build.",
+   "by": "ao-shiftlead-review-td-3411",
+   "to": "protected-read",
+   "head": "b0e359fdfab537a6602ff0e53024ecb7dff04229",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3411",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T17:30:57Z",
+    "ended": "2026-12-17T17:32:24Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 384358,
+      "cache_write": 93674,
+      "input": 12,
+      "output": 3801,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4896
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T17:32:24Z"
   }
  ],
  "intent": null,
