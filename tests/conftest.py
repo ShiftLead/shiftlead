@@ -762,7 +762,7 @@ def pytest_unconfigure(config: pytest.Config) -> None:
     if not getattr(config, "_release_base_temp", False):
         if redated := redate_near_future(base):
             more = f" and {len(redated) - 3} more" if len(redated) > 3 else ""
-            print(f"dated ahead of now, set back to now (TD-3379): {', '.join(redated[:3])}{more}", file=sys.stderr)
+            print(f"\ndated ahead of now, set back to now (TD-3379): {', '.join(redated[:3])}{more}", file=sys.stderr)
         with contextlib.suppress(OSError):  # the run's end, which the sweep reads as the mark's time (`_past_keep`)
             os.utime(base / TEST_RUN_MARK)
         return
