@@ -2,18 +2,19 @@
  "id": "TD-3380",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3380",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3380",
  "pr": 6364,
- "entered_at": "2026-12-17T19:22:00Z",
+ "entered_at": "2026-12-17T19:25:06Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 1,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
+   "head": "56c23f11fc92e0de9543b50fab4dd7b12d2de9bb",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
@@ -199,6 +200,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T19:22:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 56c23f11. One finding, blocking. 1. An ask to another session does not always have a bound, so the new rule can keep a stopped holder from ever reading stalled. \u00a74.4 *When a holder is stuck* (docs/design/4.4-host-agent.md:3221) says any open ask or steer to another session holds every row of the holder \"whatever it is about, since it has a bound and so ends by itself\", and its Accepted list (:3250) puts the worst case at \"a day where it names none\". TD-3421 (docs/ledger/TD-3421.md:19), the synopsis (docs/synopses/TD-3380.md:17) and the PR body say the same. But a session`s `ao td add` for another repo is its own ask to that repo`s question seat, stored with bound=None (src/sessionorc/agent_inbox.py:868 `_entry_request`, mark at :913; \u00a74.10 *An entry handed to a seat*). It stays open until the seat replies after its entry PR merges, and can stay open for good. Failure: an unattended builder on TD-A files an entry in another repo with `ao td add`, then stops. As built from this design, its TD-A row reads *held by* for as long as that ask is open. Its `about` defaults to the sender`s one claim, so it also holds TD-A`s lease (\u00a74.9c Lost, TD-2522), and any open ask keeps *Silent* off, so neither the two-hour nor the twelve-hour path names it. Today this row reads stalled, because the current `waiting` set takes only person-inbox questions and asks carrying a `pr`. This is the same hole the earlier reads closed for asks to the person, left open for this kind. Wanted: state the test on the bound and not on the addressee (an open question with no `bound` holds only the row it is about, or none where it is an `entry` request, which is about another repo`s work), or name the entry request as an exception. Carry it into TD-3421 step 2 with a test (idle past five minutes, only open ask an unbounded entry request to another repo`s seat: stalled), and correct the Accepted sentence, the synopsis line and the PR body.",
+   "by": "ao-shiftlead-first-read-td-3380",
+   "to": "design",
+   "head": "56c23f11fc92e0de9543b50fab4dd7b12d2de9bb",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3380",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T19:23:05Z",
+    "ended": "2026-12-17T19:25:06Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1801164,
+      "cache_write": 136075,
+      "input": 32,
+      "output": 10649,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0111
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 20,
+      "output": 9868,
+      "cache_read": 802452,
+      "cache_write": 101658,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6658
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T19:25:06Z"
   }
  ],
  "intent": null,
