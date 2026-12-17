@@ -8975,7 +8975,7 @@
       // whole once, then lands on its row, the fold opened where it sits there; one drawn nowhere, on the heading
       if (/^board:[0-9a-f]{8}$/.test(id)) {
         if (!row && !sought.has(id)) { sought.add(id); boardWant = id; readWaiting(); return; }
-        const at = row && box.contains(row) ? row : $("#waiting", lists);
+        const at = row && lists.contains(row) ? row : $("#waiting", lists);  // the board rows are the lists'
         const fold = row && row.closest("details.boardfold");
         if (fold && !fold.open) $("summary", fold).click();  // the person's own opening: the re-reads keep it
         if (at) at.scrollIntoView({ block: row ? "center" : "start" });
