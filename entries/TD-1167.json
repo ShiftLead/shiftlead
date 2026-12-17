@@ -3,20 +3,92 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-1167",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-1167",
+ "pr": 6273,
  "entered_at": "2026-12-17T00:29:00Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No member has been started from the New session form on a team's member line yet. The live copy 69e85dc has no run_only record among its 42. That is an event nobody can cause, so the entry is noted and gated until 2026-12-30 (#6273: precheck green, Sonnet fact-check SHIP).",
+   "by": "ao-shiftlead-build-td-1167",
+   "to": "merge",
+   "head": "69941a34a071455ae9a87e6fe4937f2f8fff9ef3",
+   "run": {
+    "session": "ao-shiftlead-build-td-1167",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:29:00Z",
+    "ended": "2026-12-17T00:34:00Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1107966,
+      "cache_write": 60563,
+      "input": 34,
+      "output": 4455,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7953
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 135986,
+      "cache_write": 50101,
+      "input": 8,
+      "output": 1893,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2466
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 38,
+      "output": 6240,
+      "cache_read": 1312872,
+      "cache_write": 69610,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9444
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 4,
+      "output": 971,
+      "cache_read": 50455,
+      "cache_write": 32200,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1486
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:34:00Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -45,5 +117,11 @@
    }
   }
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
+ "check_waits": 6273,
+ "merging": {
+  "head": "69941a34a071455ae9a87e6fe4937f2f8fff9ef3",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
