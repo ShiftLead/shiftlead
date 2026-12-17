@@ -239,6 +239,55 @@ async def test_a_step_that_looks_less_often_than_the_tick_is_counted_by_its_look
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    ("name", "step", "method", "reading", "clock"),
+    [
+        ("reading the models in use", "_refresh_model", "model_in_use", "a-model", "_model_checked"),
+        ("reading the context sizes", "_refresh_context", "context", {"tokens": 5}, "_context_checked"),
+        (
+            "reading the printed links",
+            "_refresh_links",
+            "links",
+            ([adapters.Link("https://x.test")], 1),
+            "_links_checked",
+        ),
+        ("reading the prompts", "_refresh_prompts", "prompts", ([], None, 1), "_prompts_checked"),
+    ],
+)
+async def test_a_step_whose_clock_is_kept_per_record_is_counted_by_its_looks(
+    agent, tmp_path, monkeypatch, name, step, method, reading, clock
+):
+    """A per-record clock stamped before a save that raises: the ticks between two looks are no success (§4.4)."""
+    import sessionorc.agent_tick as agent_tick
+
+    async with LocalClient() as c:
+        s = await c.call("create", name="a", dir=str(tmp_path), adapter="agentshell", unattended=True)
+    await park_ticks(agent)
+    rec = agent.sessions[s["id"]]
+    rec.adapter_id = "tool-session"
+    monkeypatch.setattr(adapters.get(rec.adapter), method, lambda *_a, **_k: reading, raising=False)
+    monkeypatch.setattr(agent_tick, "merge_prompts", lambda *_a, **_k: [{"text": "x", "at": None}])
+    monkeypatch.setattr(agent_tick.agent_common, "write_model_file", lambda *_a: None)
+
+    def full(*_a, **_k):
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(agent.store, "save", full)
+
+    async def tick():
+        agent._steps_begin()
+        return await agent._step(name, getattr(agent, step), datetime.now(UTC))
+
+    for look in range(1, 4):
+        getattr(agent, clock).pop(rec.id, None)
+        for f in ("model", "context", "links", "prompts"):
+            setattr(rec, f, None if f in ("model", "context") else [])
+        assert await tick() is False
+        assert await tick() is True, "between two looks"
+        assert agent._step_fails[name]["n"] == look
+
+
+@pytest.mark.integration
 async def test_a_note_that_cannot_be_filed_is_tried_again(agent, monkeypatch):
     await park_ticks(agent)
     monkeypatch.setattr(agent_common, "STEP_TELL_EVERY", 0.0)

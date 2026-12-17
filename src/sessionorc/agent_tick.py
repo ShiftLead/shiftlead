@@ -8431,10 +8431,12 @@ class TickMixin:
         session that started before the hook carried one — a read of the transcript's tail, in a
         thread, on its own cadence. An adapter that cannot tell leaves the field alone."""
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.adapter_id and s.dir) or s.state == "closed":
                 continue
             if now - self._model_checked.get(s.id, datetime.min.replace(tzinfo=UTC)) <= MODEL_EVERY:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "model_in_use", None)
@@ -8443,6 +8445,8 @@ class TickMixin:
             if fn:
                 due.append((s, fn))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         results = await asyncio.gather(
             *(asyncio.to_thread(fn, str(s.adapter_id), Path(s.dir), s.profile) for s, fn in due),
@@ -8465,10 +8469,12 @@ class TickMixin:
         leaves the field as it was."""
         every = agent_common.CONTEXT_EVERY
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.unattended and s.adapter_id and s.dir) or s.state == "closed":
                 continue
             if now - self._context_checked.get(s.id, datetime.min.replace(tzinfo=UTC)) <= every:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "context", None)
@@ -8477,6 +8483,8 @@ class TickMixin:
             if fn:
                 due.append((s, fn))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         results = await asyncio.gather(
             *(asyncio.to_thread(fn, str(s.adapter_id), Path(s.dir), s.profile) for s, fn in due),
@@ -8563,10 +8571,12 @@ class TickMixin:
         read that fails, leaves the field as it was."""
         every = agent_common.LINKS_EVERY
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.adapter_id and s.dir) or s.state == "closed":
                 continue
             if now - self._links_checked.get(s.id, datetime.min.replace(tzinfo=UTC)) <= every:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "links", None)
@@ -8576,6 +8586,8 @@ class TickMixin:
                 tool, cursor = self._links_cursor.get(s.id, ("", 0))
                 due.append((s, fn, str(s.adapter_id), cursor if tool == s.adapter_id else 0))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         results = await asyncio.gather(
             *(asyncio.to_thread(fn, tool, Path(s.dir), s.profile, cursor=cursor) for s, fn, tool, cursor in due),
@@ -8608,11 +8620,13 @@ class TickMixin:
         again. An adapter without the read, or a read that fails, leaves the field as it was."""
         every = agent_common.LINKS_EVERY
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.adapter_id and s.dir) or s.state == "closed":
                 continue
             checked = self._prompts_checked.get(s.id, datetime.min.replace(tzinfo=UTC))
             if s.id not in self._prompts_due and now - checked <= every:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "prompts", None)
@@ -8622,6 +8636,8 @@ class TickMixin:
                 tool, cursor = self._prompts_cursor.get(s.id, ("", 0))
                 due.append((s, fn, str(s.adapter_id), tool, cursor if tool == s.adapter_id else 0))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         for s, *_ in due:
             self._prompts_due.discard(s.id)
