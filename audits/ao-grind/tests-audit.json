@@ -25,10 +25,12 @@
   "reason": "TD-3403, TD-3404, TD-3405, TD-3406, TD-3407, TD-3408"
  },
  "filing": 6342,
- "filing_head": "7109b7b796e3be5315858f317e4b15b15c1b8419",
- "filing_merge": {
-  "since": "2026-12-17T13:16:05Z"
+ "filing_gate": {
+  "at": "2026-12-17T14:16:27Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "7109b7b796e3be5315858f317e4b15b15c1b8419",
  "handed": [
   {
    "pr": 5780,
