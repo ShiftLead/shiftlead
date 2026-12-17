@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from pathlib import Path
 from typing import Any
 
 _MEMO: ContextVar[dict[Any, Any] | None] = ContextVar("sessionorc_reading_memo", default=None)
@@ -48,3 +49,15 @@ def once[T](key: Any, make: Callable[[], T]) -> T:
     if key not in memo:
         memo[key] = make()
     return memo[key]
+
+
+def once_of[T](key: Any, of: tuple[Any, ...], make: Callable[[], T]) -> T:
+    """`once` for an index made over objects (TD-3410): kept under `key` and the identity of each of `of`, with the
+    objects themselves, so an identity is never another object's while the reading lives. What it hands out is read,
+    never written, and the objects are not changed while the reading lasts. Outside a reading, `make()` each time."""
+    return once(("of", key, *map(id, of)), lambda: (of, make()))[1]
+
+
+def resolved(path: Any) -> Path:
+    """`path` resolved, once per reading: a build asks for the same few checkouts of every record and row."""
+    return once(("reading.resolved", str(path)), lambda: Path(str(path)).resolve())

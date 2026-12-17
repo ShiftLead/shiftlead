@@ -25,6 +25,7 @@ from typing import Any
 from sessionorc import balance as balance_mod
 from sessionorc import hosts, naming, teamstore
 from sessionorc import ledger as ledger_mod
+from sessionorc import reading as reading_mod
 from sessionorc import reports as reports_mod
 from sessionorc import seams as seams_mod
 from sessionorc import workorders as workorders_mod
@@ -1874,11 +1875,17 @@ def repo_lanes(
 
 
 def in_repo(sessions: Collection[Mapping[str, Any]], root: str | Path) -> list[Mapping[str, Any]]:
-    """The records of a repo — `repo` its checkout, never one resumed as another — live or ended."""
-    here = Path(root).resolve()
-    return [
-        s for s in sessions if s.get("repo") and Path(str(s["repo"])).resolve() == here and not s.get("superseded_by")
-    ]
+    """The records of a repo — `repo` its checkout, never one resumed as another — live or ended. Inside a reading
+    the records are sorted by their repo once, however many repos ask (TD-3410)."""
+
+    def index() -> dict[Path, list[Mapping[str, Any]]]:
+        out: dict[Path, list[Mapping[str, Any]]] = {}
+        for s in sessions:
+            if s.get("repo") and not s.get("superseded_by"):
+                out.setdefault(reading_mod.resolved(s["repo"]), []).append(s)
+        return out
+
+    return list(reading_mod.once_of("teamrun.in_repo", (sessions,), index).get(reading_mod.resolved(root), ()))
 
 
 def serviced(root: str | Path, sessions: Collection[Mapping[str, Any]]) -> bool:

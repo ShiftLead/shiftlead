@@ -25,6 +25,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import naming, witness, workorders
 from sessionorc import rank as rank_mod
+from sessionorc import reading as reading_mod
 from sessionorc import synopsis as synopsis_mod
 from sessionorc.mail import LEASE_TTL
 from sessionorc.models import PERSON as PERSON_ADDRESS
@@ -439,7 +440,18 @@ def asker_repos(
     view dicts, keyed by `record_keys` against `host`, the home's own host, which the home's callers pass and the
     UI's need not), else its team's one repo (`team_repos`). A root is named as the readings name it (`roots`,
     `{name: root}`), else — on the home's own host alone — by its last component; a node's path never by the name
-    it happens to end in. An item with none is left out, and its bare refs are read as no repo's."""
+    it happens to end in. An item with none is left out, and its bare refs are read as no repo's. Inside a reading
+    it is answered once for the same items, records and roots (TD-3410); the map is read, never written."""
+    if reading_mod.memo() is None or not isinstance(records, Collection):
+        return _asker_repos(questions, records, roots, host)
+    items = tuple(questions)
+    key = ("queue.asker_repos", tuple((roots or {}).items()), host)
+    return reading_mod.once_of(key, (records, *items), lambda: _asker_repos(items, records, roots, host))
+
+
+def _asker_repos(
+    questions: Iterable[Any], records: Iterable[Any], roots: Mapping[str, str] | None, host: str
+) -> dict[str, str]:
     named: dict[tuple[str, str], str] = {}
 
     def name_of(h: str, root: Any) -> str:
@@ -960,7 +972,6 @@ def lift_case_d_item(
     me = qid(repo, str(member.get("id") or ""))
     par = lb.parse_part_of(member.get("part_of_raw"))[0] if member.get("part_of_raw") else member.get("part_of")
     parent = lb._num(str(par)) if par and lb._is_id(str(par)) else None
-    key = lb._gate_key(_GATE)
 
     def other_gated(ref: str) -> bool:
         if "#" in ref or not lb._is_id(ref):
@@ -970,6 +981,28 @@ def lift_case_d_item(
             return False  # one of the design's held builds: the item reads over the set (TD-2026)
         return q != me and q in entries and bool(ledger_mod.decided_by(dict(entries[q]), PERSON))
 
+    # this repo's lines case (d) can hold for, read once a reading however many entries ask (TD-3410)
+    for ref, parts, k in reading_mod.once_of(("queue.case_d", repo), (boards,), lambda: _case_d_lines(boards, repo)):
+        at = lb._ours(ref, True, repo_key)
+        if at == num:
+            listed = list(parts)
+        elif parent is not None and at == parent and any(lb._ours(p, True, repo_key) == num for p in parts):
+            listed = [ref, *parts]
+        else:
+            continue
+        if not any(other_gated(r) for r in listed):
+            return k if k.startswith("board:") else f"board:{k}"
+    return None
+
+
+def _case_d_lines(
+    boards: Mapping[str, Iterable[Mapping[str, Any]]], repo: str
+) -> tuple[tuple[str, tuple[str, ...], str], ...]:
+    """The lines of `repo`'s boards that case (d) can hold for, whatever the entry (`lift_case_d_item`), in their
+    order, each `(its Context's one ref, its Parts, its key)`: the board's `People:` lists the person, the line is an
+    open undecided `decide`, and its `Context:` names one entry and the person's gate with no qualifier after it."""
+    key = lb._gate_key(_GATE)
+    out: list[tuple[str, tuple[str, ...], str]] = []
     for b in boards.get(repo) or ():
         if not isinstance(b, Mapping) or PERSON not in {str(n).lower() for n in b.get("people") or ()}:
             continue
@@ -983,18 +1016,8 @@ def lift_case_d_item(
             g = lb.CONTEXT_ANY_GATE_RE.search(ctx)
             if g and " ".join(ctx[g.end() :].strip().rstrip(".").split()):
                 continue  # a `lift` or `board <repo>` qualifier: not the sweep's ask
-            at = lb._ours(ref, True, repo_key)
-            parts = [str(p) for p in it.get("parts") or ()]
-            if at == num:
-                listed = list(parts)
-            elif parent is not None and at == parent and any(lb._ours(p, True, repo_key) == num for p in parts):
-                listed = [ref, *parts]
-            else:
-                continue
-            if not any(other_gated(r) for r in listed):
-                k = str(it.get("key") or "")
-                return k if k.startswith("board:") else f"board:{k}"
-    return None
+            out.append((ref, tuple(str(p) for p in it.get("parts") or ()), str(it.get("key") or "")))
+    return tuple(out)
 
 
 _LIFT_REF_RE = re.compile(r"(?:(?P<repo>[^#\s]+)#)?(?P<id>TD-\d+)", re.IGNORECASE)
@@ -1073,7 +1096,12 @@ def _board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list[dict
     decided, said, by, delegate, scope, refs, parts, gate, closed, to, at, session}` — `decided` None for an open line
     not yet answered, `said` its `Decided:` words, `delegate` and `scope` a delegated answer's (ledgerboard v3.4,
     TD-1939: `by` is then the person it answered for), else None; `gate` its `Context:`'s one gate
-    (`_context_gate`), else None (TD-2026)."""
+    (`_context_gate`), else None (TD-2026). Inside a reading the same boards are read into lines once (TD-3410), and
+    the lines are read, never written."""
+    return reading_mod.once_of("queue.board_lines", (boards,), lambda: _read_board_lines(boards))
+
+
+def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for repo, bl in boards.items():
         for b in bl or ():
@@ -1210,8 +1238,18 @@ def go_builds(held: Mapping[str, str], entries: Mapping[str, Mapping[str, Any]])
 
 
 def _line_named(ln: Mapping[str, Any], refs_open: Mapping[str, str]) -> list[str]:
-    """The entries a `_board_lines` line names in its `Context:` refs and `Parts:`, as `<repo>#TD-n`."""
+    """The entries a `_board_lines` line names in its `Context:` refs and `Parts:`, as `<repo>#TD-n`: read once a
+    reading, however many held entries ask (TD-3410), and never written."""
+    return reading_mod.once_of("queue.line_named", (ln, refs_open), lambda: _read_line_named(ln, refs_open))
+
+
+def _read_line_named(ln: Mapping[str, Any], refs_open: Mapping[str, str]) -> list[str]:
     return [q for r in [*ln["refs"], *ln["parts"]] if (q := _line_qid(r, ln["repo"], refs_open))]
+
+
+def _open_named(items: Iterable[Mapping[str, Any]], refs_open: Mapping[str, str]) -> set[str]:
+    """Every entry an open undecided line of `items` names (`_line_named`)."""
+    return {q for ln in items if ln.get("open") and ln.get("decided") is None for q in _line_named(ln, refs_open)}
 
 
 def covered_by_open_line(
@@ -1221,16 +1259,14 @@ def covered_by_open_line(
     entry it is `Part of`, in its `Context:` or `Parts:` — so the entry asks again (§4.4 *The card's status*,
     TD-1368). `items` are `_board_lines`' lines, open and closed alike: the open, undecided ones are kept here. One
     test, which `board_hold` and the handed cover (`handed_hold`, §4.5 screen 12 *Three verbs: Have a session do
-    it*, TD-1660) both make."""
+    it*, TD-1660) both make. Inside a reading the entries those lines name are gathered once (TD-3410)."""
     me = qid(str(member.get("repo") or ""), str(member.get("id") or ""))
     parent = parent_qid(member)
-    for ln in items:
-        if not ln.get("open") or ln.get("decided") is not None:
-            continue
-        named = _line_named(ln, refs_open)
-        if me in named or (parent is not None and parent in named):
-            return True
-    return False
+    if isinstance(items, Collection):
+        named = reading_mod.once_of("queue.open_named", (items, refs_open), lambda: _open_named(items, refs_open))
+    else:
+        named = _open_named(items, refs_open)
+    return me in named or (parent is not None and parent in named)
 
 
 def handed_hold(

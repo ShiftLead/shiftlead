@@ -312,8 +312,8 @@ def _copies_root(data: Mapping[str, Any]) -> str:
 def local_host() -> Host:
     """The host this process runs on, from the file's `local` entry; with no file, the machine's
     short hostname stands in for both name fields. Inside `reading.one_reading()` it is read once per reading
-    (TD-3372): the UI's rows' build asks for it for every row it links, and each ask resolves the home's path."""
-    return reading.once(("hosts.local_host", str(hosts_file())), _local_host)
+    (TD-3372), under one key, since the key itself would resolve the home's path at each ask (TD-3410)."""
+    return reading.once(("hosts.local_host",), _local_host)
 
 
 def _local_host() -> Host:
