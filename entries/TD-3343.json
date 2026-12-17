@@ -2,19 +2,19 @@
  "id": "TD-3343",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3343",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3343",
  "pr": 6283,
- "entered_at": "2026-12-17T12:45:48Z",
+ "entered_at": "2026-12-17T13:29:13Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
   "second-read:changes-wanted": 2
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -660,6 +660,55 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T12:45:48Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "#6283 at f74b31e1b answers the three findings: an ask --lift pairs only with a line that lifts its entry on each lift label; words typed on a line also answer the ask it asks again; the 4.5a row is marked designed, not built. Precheck green.",
+   "by": "ao-shiftlead-design-td-3343",
+   "to": "first-read",
+   "head": "f74b31e1bbb7501f1e7594058db9212b271f0f37",
+   "run": {
+    "session": "ao-shiftlead-design-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:08:09Z",
+    "ended": "2026-12-17T13:29:13Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1442875,
+      "cache_write": 192453,
+      "input": 1559,
+      "output": 20785,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2501
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 9132,
+      "output": 137989,
+      "cache_read": 21444311,
+      "cache_write": 870854,
+      "turns": 170,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.052
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:29:13Z"
   }
  ],
  "intent": null,
