@@ -1455,3 +1455,29 @@ async def test_the_host_read_names_the_repo_as_its_reading_does(home):
     await read(home)
     assert (await home.rpc_host())["stuck"]["pr:fx#5"]["work"] == {"repo": "fx-registry"}
     assert "work" not in home._host_rec["stuck"]["pr:fx#5"], "never stored"
+
+
+async def test_an_uncarried_one_whose_pickable_entry_the_home_has_not_offered_says_so(home):
+    put(home)
+    prs(home, pr(5, ago=PR_WAIT - HOUR), waits={5: {"why": "next", "offer": "TD-9"}})
+    assert await read(home) == {}, "the uncarried one's own wait, a day"
+    prs(home, pr(5), waits={5: {"why": "next", "offer": "TD-9"}})
+    assert words(await read(home)) == ["fx's PR #5 — the home has not offered TD-9"]
+
+
+async def test_an_uncarried_one_behind_a_start_held_for_room_is_not_read(home):
+    put(home)
+    wait = {"why": "room", "offer": "TD-9"}
+    prs(home, pr(5), waits={5: wait})
+    await ends(home, lambda: home._pr_waits["fx"].update({"5": {**wait, "why": "next"}}))
+
+
+async def test_a_red_pr_row_snoozed_still_keeps_the_stuck_row_away(home):
+    from shiftlead.ui.inbox import inbox_sections, red_pr_rows
+
+    put(home)
+    reading = prs(home, pr(5), orders=[RED])
+    rows = red_pr_rows({ROOT: reading}, [], now=NOW)
+    got = inbox_sections([], states=rows, attention_snoozed={"red_pr:fx:5|red_pr": "2099-01-01T00:00:00Z"})
+    assert got["needs"] == [] and [e["row"] for e in got["snoozed"]] == ["red_pr"]
+    assert await read(home) == {}, "the rule reads the order, never its row's snooze"
