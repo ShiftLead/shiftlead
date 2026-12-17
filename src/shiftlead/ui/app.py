@@ -1840,8 +1840,6 @@ _ROWS_DEADLINE: contextvars.ContextVar[dict[str, float] | None] = contextvars.Co
 _ROWS_DERIVE: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_derive", default=False)
 # inside the rows' build, what it has derived once already, which a second read in the same build takes (TD-3217)
 _BUILT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("rows_built", default=None)
-# …and how long it has waited for the host agent's answers (`Readings.call`, TD-3411), ms; none outside a build
-_READ_MS: contextvars.ContextVar[dict[str, float] | None] = contextvars.ContextVar("rows_read_ms", default=None)
 # the press serial a request sends back (`press=<n>`, TD-3262): the pressing page's own re-read, which alone waits for
 # a build begun after its press; 0 for none, and no read waits on a serial it does not send
 _ROWS_PRESS: contextvars.ContextVar[int] = contextvars.ContextVar("rows_press", default=0)
@@ -2175,6 +2173,10 @@ _RECENT_PR_UNDRAWN = ("head", "base", "branch", "author", "created", "closed", "
 REPOS_OMIT_COMMON = ("ledger.recent", *(f"prs.recent.{k}" for k in _RECENT_PR_UNDRAWN))
 REPOS_OMIT_PAGE = (*REPOS_OMIT_COMMON, "ledger.entries.detail")
 REPOS_OMIT_INBOX = (*REPOS_OMIT_COMMON, "completed")
+# …and what the keepers of the rows and the counts leave out of a `repos` *event*, which only asks them to build or
+# recount: each reads the reading afresh then, so the facts, most of a megabyte, would be decoded on the loop for
+# nothing, as the build they ask for begins (TD-3463)
+REPOS_OMIT_ASK = ("ledger", "completed", "prs", "boards", "synopses")
 
 
 def repos_omit(paths: tuple[str, ...]) -> None:
@@ -2229,16 +2231,16 @@ class Readings:
         self.watching: Callable[[], bool] = lambda: False
 
     async def call(self, method: str, **params: Any) -> Any:
-        """One host-agent RPC of this reader's. A rows' build adds up its waits here (`_READ_MS`): it makes them in
+        """One host-agent RPC of this reader's. A rows' build adds up its waits here (`timing.Work`): it makes them in
         turn, so their sum is the time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411)."""
-        box = _READ_MS.get()
-        if box is None:
+        work = timing.work_now()
+        if work is None:
             return await self._call(method, **params)
         t0 = time.perf_counter()
         try:
-            return await self._call(method, **params)
+            return await timing.Stepped(self._call(method, **params), work.decoded)
         finally:
-            box["ms"] += (time.perf_counter() - t0) * 1000
+            work.waited += (time.perf_counter() - t0) * 1000
 
     async def kept(self) -> dict[str, Any] | None:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
@@ -2318,15 +2320,20 @@ class Readings:
         The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
         host's entry, a checkout's board path, the profiles and logins — is read once per build, and a scan its rows
         share is an index made on its first ask and gone with the build (`reading.once_of`, TD-3410)."""
+        work = timing.work_begin()
         with reading_mod.one_reading():
-            return await self._rows_build()
+            made = await timing.Stepped(self._rows_build(), work.spent)
+        # what the build itself ran, told from what it waited for (TD-3463): its line's `cpu_ms`, `gc_ms` and `parts`
+        return {
+            **made,
+            "read_ms": work.waited,
+            "work": {"cpu_ms": work.cpu - work.read, "gc_ms": work.gc, "parts": work.parts},
+        }
 
     async def _rows_build(self) -> dict[str, Any]:
         _DERIVING.set(True)
         _REPOS_MEMO.set({"omit": REPOS_OMIT_INBOX})  # what no row of it reads stays at the home (TD-3410)
         _BUILT.set({})
-        waited = {"ms": 0.0}
-        _READ_MS.set(waited)
         with contextlib.suppress(Exception):  # display settings: a failed read keeps the last
             uiconf.set_read(await self.call("settings"))
         fleet = await self.call("list")
@@ -2334,21 +2341,24 @@ class Readings:
         with contextlib.suppress(Exception):  # an older home, a node's link down: no card holds a row
             queue = await self.call("queue", omit=["completed.entries", "completed.titles"])
         # with `watching` while a page is visible: the home hears Looking from the build (TD-3262)
-        inbox = await self.person_inbox(fleet, watching=self.watching())
-        board = await self.board_all()
+        with timing.part("inbox"):
+            inbox = await self.person_inbox(fleet, watching=self.watching())
+        with timing.part("board"):
+            board = await self.board_all()
         if board[1].startswith("board items are not shown"):  # the reading could not be had: no build
             raise RuntimeError(board[1])
         repos = await self.repos()  # the reading the board was derived from, read once (`_REPOS_MEMO`)
-        off = await asyncio.to_thread(teamstore.first_shape_off)
+        off = await timing.off(teamstore.first_shape_off)
         # the Repo page's lists, the part that reads each repo's reading alone (TD-3244): its pass is the page's
-        lists = await asyncio.to_thread(lists_reading, repos, self.lists_kept, off)
+        with timing.part("lists"):
+            lists = await timing.off(lists_reading, repos, self.lists_kept, off)
         everyone = {"board": board, "lists": lists}
         people = {PERSON: await self.person_rows(fleet, inbox, queue)}  # one person today (§4.5c *Teams of people*)
         counts, whole = rows_mod.made_from(
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
         repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
-        made = {"counts": counts, "whole": whole, "read_ms": waited["ms"], "repos_n": repos_n}
+        made = {"counts": counts, "whole": whole, "repos_n": repos_n}
         return {**everyone, "people": people, **made}
 
     async def person_rows(
@@ -2359,7 +2369,8 @@ class Readings:
         sections and *Later*), over the build's `queue` reading — and the Inbox's own part (TD-3262): the person
         inbox as drawn, the state rows, the board horizon and *Later*'s ledger rows after the cards took theirs, the
         rail's rows and whether `director:` is defined; the sections are the one derivation both draw from."""
-        ledger = await self.ledger_view(fleet, inbox["entries"], inbox.get("handed") or (), inbox.get("rev"))
+        with timing.part("ledger"):
+            ledger = await self.ledger_view(fleet, inbox["entries"], inbox.get("handed") or (), inbox.get("rev"))
         _BUILT.get()["ledger"] = ledger  # type: ignore[index]
         part = await inbox_reading(self, fleet, card_index(queue or {}), inbox=inbox)
         return {"ledger": ledger, "sections": part.pop("sections"), "later": part.pop("later"), "inbox": part}
@@ -2493,9 +2504,9 @@ class Readings:
             return [], f"board items are not shown: the host agent's repo reading could not be read ({e})"
         org, host = await self.defs(), host_name()
         # reads the marker per checkout (§4.9e); a switched team's rows narrow to it (§4.9d, TD-2584)
-        boards_of = await asyncio.to_thread(repo_boards, org, host, uiconf.switched_teams())
+        boards_of = await timing.off(repo_boards, org, host, uiconf.switched_teams())
         fleet: list[dict[str, Any]] = []
-        if await asyncio.to_thread(teamstore.first_shape_off):  # a Doer then resolves to a built-in tech lead (§4.9e)
+        if await timing.off(teamstore.first_shape_off):  # a Doer then resolves to a built-in tech lead (§4.9e)
             with contextlib.suppress(Exception):  # no list: a doer reads as unresolved, drawn by the lane test
                 fleet = await self.call("list")
         hands = doer_hands(org, host, declared_of(repos), fleet)
@@ -2504,7 +2515,7 @@ class Readings:
         # repos whose reading moved, while what every repo's rows read beside it holds (TD-3217)
         repos = repos if isinstance(repos, dict) else {}
         if built is None:
-            rows, note = await asyncio.to_thread(board_reading, repos, boards_of, hands)
+            rows, note = await timing.off(board_reading, repos, boards_of, hands)
             opsmod.lay(rows, await self.failed_ops())  # each row's signature, and a failed press's line (TD-3193)
             return rows, note
         # what a doer's resolution reads (`doer_target`): the teams' repos and checkouts, and of the records the
@@ -2526,7 +2537,7 @@ class Readings:
             sort_keys=True,
             default=str,
         )
-        rows, note = await asyncio.to_thread(board_reading, repos, boards_of, hands, self.board_kept, beside)
+        rows, note = await timing.off(board_reading, repos, boards_of, hands, self.board_kept, beside)
         rows = [dict(r) if isinstance(r, dict) else r for r in rows]  # the lay below never writes the repos' kept rows
         opsmod.lay(rows, await self.failed_ops())  # each row's signature, and a failed press's line (TD-3193)
         built["board"] = (rows, note)
@@ -2576,7 +2587,7 @@ class Readings:
             repos = await self.repos()
         # every record's view off the loop (TD-670): ~2 ms a record with the live home's repo readings,
         # on every recount of the Inbox's counts as on the page's read
-        views = await asyncio.to_thread(
+        views = await timing.off(
             lambda: [view(s, fleet, icons=icons, seats=seats, repos=repos, waits=waits) for s in fleet]
         )
         info = await self.identity_info()
@@ -2600,13 +2611,13 @@ class Readings:
             + work_rows(work, self.wound_of(fleet) if work else None, records=fleet)
             + lanes_rows(teams, await self.team_lanes(teams, fleet), records=fleet)
             # §4.5a *Inbox row: red PR* (TD-613): a repo no team services, from the repo readings
-            + red_pr_rows(repos, fleet, cut_over=await asyncio.to_thread(teamstore.first_shape_off))
+            + red_pr_rows(repos, fleet, cut_over=await timing.off(teamstore.first_shape_off))
             # §4.5a *Inbox row: fork's PR* (TD-1292): ready to precheck, in any repo; the line's host the home's
             + fork_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
             # §4.5a *Inbox row: another login's PR* (TD-3151): not handed over, in any repo
             + login_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
             # §4.5a *Inbox row: CI not starting* (TD-687): the home's spells, Open's billing page off the loop
-            + await asyncio.to_thread(ci_not_run_kinds, ci_not_run_rows(home.get("ci_spells")))
+            + await timing.off(ci_not_run_kinds, ci_not_run_rows(home.get("ci_spells")))
             # §4.5a *Inbox row: temporary space low* (TD-2083): the home's spells, a row per host and pool
             + disk_low_rows(home.get("disk_low"))
             # §4.5a *Inbox row: memory low* (TD-2136): the home's spells, a row per host and half
@@ -2860,9 +2871,7 @@ class Readings:
             named = repo_teams(await self.defs(), host_name(), uiconf.switched_teams())
         # the build's derives again only the repos whose reading, or what they read beside it, moved (TD-3245)
         kept = self.for_you_kept if built is not None else None
-        lf = await asyncio.to_thread(
-            ledger_for_you, repos, fleet, named, None, inbox, handed=handed, kept=kept, inbox_rev=rev
-        )
+        lf = await timing.off(ledger_for_you, repos, fleet, named, None, inbox, handed=handed, kept=kept, inbox_rev=rev)
         opsmod.lay(opsmod.ledger_rows(lf), await self.failed_ops())  # as a board row's (TD-3193)
         return lf
 
@@ -3388,7 +3397,7 @@ def create_app() -> FastAPI:
         needs_cache=needs_cache,  # the Inbox's needs rows for the Org's *asked you* lines (TD-354)
         # the Inbox's counts, kept once and pushed (§4.4, TD-616); `LocalClient` read when it connects
         # Looking at once where the counts are the kept rows' (TD-3262)
-        counts=CountsKeeper(counts_now, client=lambda: LocalClient(), omit=REPOS_OMIT_PAGE, look=rd.look_kept),
+        counts=CountsKeeper(counts_now, client=lambda: LocalClient(), omit=REPOS_OMIT_ASK, look=rd.look_kept),
     )
     # the rows a page draws, kept for the life of this process and pushed as `rows` on the counts' streams; the
     # counts are counted from them, so a move recounts (§4.4 *The rows a page draws*, TD-3192)
@@ -3397,7 +3406,7 @@ def create_app() -> FastAPI:
         client=lambda: LocalClient(),
         streams=lambda: h.counts.streams,
         moved=lambda: h.counts.stir(),
-        omit=REPOS_OMIT_PAGE,
+        omit=REPOS_OMIT_ASK,
         parts=rows_parts,  # `rev` and the Inbox's own `inbox_rev` (TD-3262)
         present=rows_present,  # …and whether a hold that ends leaves its row standing
         # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
@@ -6411,33 +6420,36 @@ async def inbox_reading(
     process that keeps none derives it, as the Inbox's routes did before."""
     choices = board_choices() if choices is None else choices
     inbox = inbox if inbox is not None else await h.person_inbox(fleet, choices=choices)
-    states = await h.person_states(fleet)
+    with timing.part("states"):
+        states = await h.person_states(fleet)
     hz, note = await h.board_view(choices)
     hz = with_standings(hz, fleet)
     # the ledger first: what a board line covers is read through its open entries (TD-1380)
     lf = await h.ledger_view(fleet, inbox["entries"], inbox.get("handed") or ())
     roots = await h.repo_roots()
-    sections = await asyncio.to_thread(
-        inbox_sections,
-        inbox["entries"],
-        states=states,
-        trail=inbox.get("trail") or (),
-        attention_snoozed=inbox.get("attention_snoozed"),
-        handed=inbox.get("handed") or (),
-        boards=hz["due"] + hz["waiting"],
-        snoozed=hz["snoozed"],
-        fleet=fleet,
-        cards=index,
-        roots=roots,
-        entries_open=lf.get("entries"),
-        archived_week=inbox.get("archived_week") or 0,
-    )
+    with timing.part("sections"):
+        sections = await timing.off(
+            inbox_sections,
+            inbox["entries"],
+            states=states,
+            trail=inbox.get("trail") or (),
+            attention_snoozed=inbox.get("attention_snoozed"),
+            handed=inbox.get("handed") or (),
+            boards=hz["due"] + hz["waiting"],
+            snoozed=hz["snoozed"],
+            fleet=fleet,
+            cards=index,
+            roots=roots,
+            entries_open=lf.get("entries"),
+            archived_week=inbox.get("archived_week") or 0,
+        )
     # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there (§4.5 screen 6
     # *Where a row is drawn*, TD-771): *Later* keeps the rest. One split answers both: which rows a card takes does not
     # depend on the due lines (TD-3410)
-    lf, ahead, later, unshown = split_later(
-        lf, hz["ahead"], index, hz["hidden"], hz["due"], lf.get("entries"), hz["waiting"]
-    )
+    with timing.part("later"):
+        lf, ahead, later, unshown = split_later(
+            lf, hz["ahead"], index, hz["hidden"], hz["due"], lf.get("entries"), hz["waiting"]
+        )
     hz = horizon_left(hz, ahead, unshown)
     return {
         "got": inbox,
@@ -8971,7 +8983,8 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 run.to_all(run.live, {"event": "usage", "account": name, "usage": grouped.get(name)})
 
     # the run keeps the reading the Org, the Repo page and a card draw, so it is sent what they read (TD-754)
-    fan = Fanout(lambda: LocalClient(), fan_seed, fan_step, fan_regroup, omit=REPOS_OMIT_PAGE)
+    # its headers' redraw gives way to the rows' build (TD-3463)
+    fan = Fanout(lambda: LocalClient(), fan_seed, fan_step, fan_regroup, omit=REPOS_OMIT_PAGE, clear=h.rows.clear)
     h.fan = fan  # its fleet names a lead in the mode switch's answer (TD-2444)
     # §4.5 *A reconnect reloads once, never in a loop* (TD-694): a page opening `/events` in a loop is
     # one warning line, and the handler's own failure is logged, at most once a minute

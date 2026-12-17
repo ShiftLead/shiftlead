@@ -88,6 +88,7 @@ KEEP = True  # off, the keeper builds nothing and every read derives, as before 
 GATHER = 5.0  # seconds a session's delta waits for others: a burst of deltas is one build
 TICK = 60.0  # the minute's build, for what falls due
 RETRY = 5.0  # a failed build, or a lost subscription, is tried again after this
+CLEAR_AFTER = 0.1  # seconds `clear` gives a push that moved two readers of it to ask this one's build
 WAIT = 2.0  # the most a request waits for a first build, or for rows at or past the counts it names
 SEND_WAIT = 2.0  # one page's socket that takes longer than this to take a push is skipped, not waited on
 LEVELS = 5  # how deep `same` walks in Python; what lies below is compared by one `==` each (TD-3411)
@@ -384,6 +385,7 @@ class RowsKeeper:
         self._failed = False  # whether the last build to end failed
         self.error: str | None = None  # why the last build to end failed, None once one has kept a reading
         self._ends = 0  # builds ended, kept or failed
+        self._building = False  # a build is under way, up to its reading put in place
         self._wake = asyncio.Event()
         self._built = asyncio.Event()  # set, and replaced, at each build's end
         self._task: asyncio.Task[None] | None = None
@@ -496,10 +498,29 @@ class RowsKeeper:
         self._due = at if self._due is None else min(self._due, at)
         self._wake.set()
 
+    @property
+    def busy(self) -> bool:
+        """Whether a build is under way, or asked for now."""
+        return self._building or (self._due is not None and self._due <= time.monotonic())
+
+    async def clear(self, bound: float = WAIT) -> None:
+        """Wait, `bound` seconds at most, until no build is under way or asked for now: what is drawn off the loop and
+        may come a moment later (the Sessions page's headers) waits here, since two threads that compute share one
+        interpreter and each takes as long as both (§4.4 *What a build costs*, TD-3463). The push that asks for such
+        a drawing asks for a build too, heard on a connection of its own, so it is given `CLEAR_AFTER` to be heard."""
+        if not KEEP or self._task is None or self._task.done():
+            return
+        deadline = time.monotonic() + bound
+        await asyncio.sleep(min(CLEAR_AFTER, bound))
+        while self.busy and (left := deadline - time.monotonic()) > 0:
+            built = self._built
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(built.wait(), left)
+
     async def build_once(self) -> bool:
         """One build now; whether it kept a reading. A build that fails keeps the rows last built."""
         queue_moved, press = self._queue_moved, self.presses
-        self._queue_moved = False
+        self._queue_moved, self._building = False, True
         t0 = time.perf_counter()
         # in a context of its own: what the build sets for its reads (`_DERIVING`, its memo) never reaches this
         # task's, whose `moved` starts the counts' recount
@@ -507,7 +528,7 @@ class RowsKeeper:
         try:
             got = await asyncio.shield(task)
             took = (time.perf_counter() - t0) * 1000
-            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n")}
+            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work")}
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts)
@@ -515,6 +536,7 @@ class RowsKeeper:
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved)
         except asyncio.CancelledError:
             task.cancel()
+            self._building = False
             raise
         except Exception as e:  # noqa: BLE001 — the host agent down, or a surprise: the rows last built stand
             self._queue_moved = self._queue_moved or queue_moved
@@ -578,6 +600,9 @@ class RowsKeeper:
             self.work_ms = took - read_ms
             line["read_ms"] = round(read_ms, 1)
             line["work_ms"] = round(line["build_ms"] - line["read_ms"], 1)
+        if (work := facts["work"]) is not None:  # what the build ran itself, and where its time went (TD-3463)
+            line["cpu_ms"], line["gc_ms"] = round(work["cpu_ms"], 1), round(work["gc_ms"], 1)
+            line["parts"] = {k: round(v, 1) for k, v in work["parts"].items()}
         line["keep_ms"] = round(end.ms, 1)
         if (n_moved := repos_moved(facts["repos_n"], self._kept_n)) is not None:
             line["moved"] = n_moved
@@ -604,7 +629,7 @@ class RowsKeeper:
         return line, moved, inbox_moved, ended
 
     def _ended(self, failed: bool) -> None:
-        self._failed, self._ends = failed, self._ends + 1
+        self._failed, self._ends, self._building = failed, self._ends + 1, False
         built, self._built = self._built, asyncio.Event()
         built.set()
 
