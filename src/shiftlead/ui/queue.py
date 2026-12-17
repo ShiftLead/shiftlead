@@ -2403,16 +2403,14 @@ def filter_chips(teams: Mapping[str, str], repos: Any, picked: Any, director: bo
 
 
 def card_passes(c: Mapping[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> bool:
-    """Whether an open card passes the picks, as `apply_picks` judges it: one of its repos a picked chip's (or the
-    Director chip while it carries the director's open mail), every word of the find in its find text, and its status
-    *needs you* while the switch is on."""
+    """Whether an open card passes the chips and the switch, as `apply_picks` judges them: one of its repos a picked
+    chip's (or the Director chip while it carries the director's open mail), and its status *needs you* while the switch
+    is on. The find is not read: the cut is made over the whole group, and a find leaves every stub."""
     repos: set[str] = set()
     if picks.get("team"):
         repos = {teams.get(t, t) for t in picks["team"] if t != DIRECTOR_PICK} - {""} or {"\0"}
     mine = DIRECTOR_PICK in (picks.get("team") or ()) and bool((c.get("wants") or {}).get("director"))
     if repos and not repos & set(c.get("repos") or ()) and not mine:
-        return False
-    if not all(_finds(_find_word(w), str(c.get("find") or "")) for w in str(picks.get("find") or "").split()):
         return False
     return picks.get("filter") != "needs-you" or c.get("status") == "needs you"
 
@@ -2576,16 +2574,15 @@ def cut_group(view: dict[str, Any], group: str, picks: Mapping[str, Any], teams:
     *+n more* line, a find leaving every stub). The group's whole order (`upnext`, `waits`) is kept."""
     shown, past_key, more_key = _CUTS[group]
     cards = list(view.get(group) or ())
-    bounded = {"filter": picks.get("filter") or "", "team": list(picks.get("team") or ()), "find": ""}
-    if bounded["filter"] or bounded["team"]:
-        passed = [c for c in cards if card_passes(c, bounded, teams)]
+    if picks.get("filter") or picks.get("team"):
+        passed = [c for c in cards if card_passes(c, picks, teams)]
         drawn = {id(c) for c in passed[:shown]}
     else:
         drawn = {id(c) for c in cards[:shown]}
     past = [c for c in cards if id(c) not in drawn]
     view[group] = [c for c in cards if id(c) in drawn]
     view[past_key] = [up_next_stub(c) for c in past] or None  # nothing past the n: the group is drawn whole
-    view[more_key] = sum(1 for c in past if card_passes(c, bounded, teams))
+    view[more_key] = sum(1 for c in past if card_passes(c, picks, teams))
     return view
 
 

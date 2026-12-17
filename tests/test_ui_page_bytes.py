@@ -42,6 +42,7 @@ from shiftlead.ui.org import DOING_SHOWN, doing_shown
 from shiftlead.ui.queue import (
     COMPLETED_SHOWN,
     COMPLETED_WHOLE_AT,
+    DIRECTOR_PICK,
     UP_NEXT_SHOWN,
     UP_NEXT_WHOLE_AT,
     WAITING_SHOWN,
@@ -612,7 +613,42 @@ def test_a_team_chip_draws_the_first_thirty_it_passes_each_at_its_place():
     assert {s["id"] for s in v["past"]} == {c for c in v["upnext"] if c not in drawn}
     assert v["more"] == 20  # b's cards past its thirtieth; a's stubs are hidden by the chip
     v = bound_queue(_view(100, ("a", "b")), {**NO_PICKS, "team": ["b"], "find": "x"}, {}, whole=False, load=True)
-    assert v["more"] == 20  # a find leaves every stub
+    assert [c["id"] for c in v["up_next"]] == drawn and v["more"] == 20  # a find picks no card and leaves every stub
+
+
+def _director_view() -> dict:
+    """A hundred cards, repos a and b in turn, every tenth (a's) carrying the director's open mail."""
+    v = _view(100, ("a", "b"))
+    for c in v["up_next"][::10]:
+        c["wants"] = {"director": True}
+    return v
+
+
+def test_the_director_chip_beside_a_team_chip_draws_and_counts_its_cards_too():
+    # TD-3293: a's cards with the director's open mail pass beside b's, drawn in the thirty and counted past it
+    picks = {**NO_PICKS, "team": [DIRECTOR_PICK, "b"]}
+    v = bound_queue(_director_view(), picks, {}, whole=False, load=True)
+    passed = [i for i in range(100) if i % 2 or i % 10 == 0]
+    assert [c["id"] for c in v["up_next"]] == [f"{'ab'[i % 2]}#TD-{i}" for i in passed[:UP_NEXT_SHOWN]]
+    assert v["more"] == len(passed) - UP_NEXT_SHOWN
+    assert any(s["director"] for s in v["past"])  # one of the director's is among those counted past the thirty
+    # alone it passes the director's cards and no other
+    v = bound_queue(_director_view(), {**NO_PICKS, "team": [DIRECTOR_PICK]}, {}, whole=False, load=True)
+    assert [c["id"] for c in v["up_next"]] == [f"a#TD-{i}" for i in range(0, 100, 10)] and v["more"] == 0
+    # and off, the director's mail passes nothing
+    v = bound_queue(_director_view(), {**NO_PICKS, "team": ["b"]}, {}, whole=False, load=True)
+    assert {c["repos"][0] for c in v["up_next"]} == {"b"} and v["more"] == 20
+
+
+def test_the_switch_draws_up_nexts_first_thirty_it_passes_and_counts_the_rest():
+    v = bound_queue(_view(100), {**NO_PICKS, "filter": "needs-you"}, {}, whole=False, load=True)
+    assert [c["id"] for c in v["up_next"]] == [f"s#TD-{i}" for i in range(0, 90, 3)]  # every third needs the person
+    assert len(v["past"]) == 70 and v["more"] == 4  # the stubs needing the person; the switch hides the others
+    # within a chip it narrows: a card passes both
+    v = bound_queue(
+        _view(100, ("a", "b")), {**NO_PICKS, "team": ["b"], "filter": "needs-you"}, {}, whole=False, load=True
+    )
+    assert [c["id"] for c in v["up_next"]] == [f"b#TD-{i}" for i in range(3, 100, 6)] and v["more"] == 0
 
 
 # ---- Waiting cut as Up next is, the page cut or whole as one (§4.5 screen 12 *Waiting*: *Only what is shown*;
