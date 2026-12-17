@@ -316,6 +316,15 @@ def test_an_unattended_record_carries_them_hidden_and_a_shell_none(monkeypatch, 
     assert "pinchip" not in focus(monkeypatch, tmp_path, {}, [])
 
 
+def test_both_places_are_marked_empty_only_with_nothing_pinned(monkeypatch, tmp_path):
+    """TD-3304: `nopins` is what `app.css` hides the chips' place and the bar's by."""
+    for pinned in ([], pins(1)):
+        html = focus(monkeypatch, tmp_path, {}, pinned)
+        for place in ("promptchips", "pinbar"):
+            tag = re.search(rf'<span class="([^"]*)" id="{place}"', html)
+            assert tag and ("nopins" in tag[1].split()) is (not pinned), (place, len(pinned))
+
+
 def test_the_routes_read_the_folder_and_plus_new_writes(subprocess_agent, tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 

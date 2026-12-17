@@ -392,13 +392,14 @@ const card = new Function("AO", "compose", "banner", "drawPins", "id", "paneGone
   part("const $ = (sel, root)", "// ---- theme") + part("let promptsV = []", "function render(v) {")
   + "return { renderPrompts };");
 let box = null;  // the composer's box
+let drawPins = noop;  // the pinned prompts' redraw, for a probe that runs the page's own
 const load = () => {
   els = {}; box = el();
   for (const i of ["promptscard", "ptabs", "ptabsent", "ptabsaved", "ppsent", "ppsaved", "pfsent", "pfsaved",
     "promptlist", "savedlist", "savedfoot", "ptsentn", "ptsavedn", "promptscount", "composehint",
     "toasts"]) els[`#${i}`] = el();
   els["#ptabsent"].dataset.tab = "sent"; els["#ptabsaved"].dataset.tab = "saved";
-  return card(AO, box, (text) => { throw new Error(text); }, noop, "ao-p", false, noop);
+  return card(AO, box, (text) => { throw new Error(text); }, (rows) => drawPins(rows), "ao-p", false, noop);
 };
 const tick = () => new Promise((r) => setImmediate(r));
 const press = (tab) => els["#ptabs"].fire("click", { target: { closest: () => els[`#ptab${tab}`] } });
@@ -586,6 +587,63 @@ def test_plus_new_opens_its_file_while_the_press_is_active_else_a_toast_holds_op
         "toasts": [{"text": "untitled.md made", "link": link}],
     }
     assert made["nolink"]["opened"] == [] and made["nolink"]["toasts"] == [{"text": "untitled.md made", "link": None}]
+
+
+# the pinned prompts' places drawn again by the Saved tab's read (TD-3304): `drawPins` as the page has it, on a bar that
+# is not shown, so nothing is measured and what it draws itself is what stands
+PINS_PROBE = r"""
+global.ResizeObserver = class { observe() {} };
+const pinPart = part('const pinMore = $("#pinmore");', "// design §4.5a *Focus composer* **Attach** / drop / paste");
+const places = () => {
+  for (const i of ["promptchips", "pinbar", "pinrow", "composerbar"]) els[`#${i}`] = el();
+  const inMore = { summary: el(), ".menu": el() };
+  els["#pinmore"] = el({ querySelector: (sel) => inMore[sel] || null });
+  drawPins = new Function("AO", "wirePins", part("const $ = (sel, root)", "// ---- theme") + pinPart
+    + "return drawPins;")(AO, noop);
+  return inMore;
+};
+const count = (html) => (html.match(/pinchip/g) || []).length;
+(async () => {
+  const out = {};
+  for (const n of [0, 1, 4, 5, 6]) {
+    saveRows(8); savedRows.forEach((r, i) => { r.pinned = i < n; });
+    const c = load(), inMore = places();
+    // as the last render could have left them: the wrong way round from what the read says
+    els["#pinmore"].hidden = n > 4;
+    for (const i of ["#promptchips", "#pinbar"]) els[i].classList.toggle("nopins", n > 0);
+    c.renderPrompts(mine(1)); await openSaved();
+    out[n] = { chips: count(els["#promptchips"].innerHTML), bar: count(els["#pinrow"].innerHTML),
+      menu: count(inMore[".menu"].innerHTML), moreHidden: els["#pinmore"].hidden, more: inMore.summary.textContent,
+      nopins: ["#promptchips", "#pinbar"].map((i) => els[i].classList.contains("nopins")) };
+  }
+  console.log(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+
+
+def test_the_saved_tabs_read_draws_the_pinned_prompts_again():
+    got = _card_probe("saved_pins_probe", PINS_PROBE)
+    for n, row in got.items():
+        pins = int(n)
+        assert row["chips"] == row["menu"] == pins and row["bar"] == min(pins, 4), n
+        assert row["moreHidden"] is (pins <= 4), n  # no +n menu over four or fewer
+        assert row["nopins"] == [pins == 0] * 2, n
+    assert got["5"]["more"] == "+1 ▾" and got["6"]["more"] == "+2 ▾"
+
+
+def _css_rules() -> list[tuple[list[str], str]]:
+    css = re.sub(r"/\*.*?\*/", "", (UI / "static" / "app.css").read_text(encoding="utf-8"), flags=re.S)
+    return [
+        ([" ".join(one.split()) for one in sel.split(",")], body)
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+    ]
+
+
+def test_a_place_with_no_pinned_prompt_is_not_drawn():
+    """Both places' `nopins` hides them, the bar's under `.composerbar`: less would lose to its `display: flex`."""
+    rules = _css_rules()
+    for place in (".promptchips.nopins", ".composerbar .pinbar.nopins"):
+        assert any(place in sels and "display: none" in body for sels, body in rules), place
 
 
 def _render(monkeypatch, tmp_path, rec: dict, saved_count: int = 2) -> str:
