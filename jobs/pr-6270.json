@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": null,
+ "holder": "ao-shiftlead-job-pr-6270",
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-17T00:11:02.144179+00:00",
@@ -16,17 +16,6 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "closed-unmerged",
-   "reason": "PR #6270 is closed unmerged (2026-12-17 00:48 UTC, with a comment): main's #6273 re-gated TD-1167 until 2026-12-30, so the until 2026-12-17 gate it lifted is gone",
-   "by": "ao-shiftlead-job-pr-6270",
-   "to": "closed",
-   "head": "3af9d3e081bdec63830e6b61796e8ca6a29cf47b",
-   "at": "2026-12-17T00:51:45Z"
-  }
- ],
- "closed_at": "2026-12-17T00:51:45Z",
- "closed_holder": "ao-shiftlead-job-pr-6270"
+ "history": [],
+ "closed_at": null
 }
