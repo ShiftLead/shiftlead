@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3254",
+ "holder": null,
  "branch": "design-td-3254",
  "pr": 6260,
  "entered_at": "2026-12-17T01:44:39Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T01:44:39Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked #6260 at 9f54317b against the code at that head. The named functions and steps, the placement over due and coming lines only, the key's board: prefix, the two Open links, the test pins, the Queue's ten-of-fifteen Waiting cut and the archived blockers all hold. Ready. Four findings, none blocking, the same four the last read raised, each re-checked and still present. 1. board_horizon puts an answered, not-stale line in 'waiting', in none of due, coming or the fold, and a decided line's order row already carries id=board:<key> (repo_part.html order_row). Such a line's Open lands on the order row or the heading, and the design's drawn-nowhere cases leave it out. Once stale it can be a due row too, so TD-3362 Fix 5 would draw one id twice: the builder should keep one element per id and test a stale decided line. 2. The design (The Repo page's own time item 2, the 4.5a row) and the synopsis say the Inbox's and the Repo page's own board-line Open names its line, but both links in inbox_row.html (1367, 1374) are under card_whole, which needs mode == card, so only a card draws them. TD-3362 builds nothing for the other two. 3. The synopsis says a third of the time is named by no timing, then that most of the slow server time sits in no named timing. 300-450 of 860-1050 ms is not most; the design says the largest part. 4. The PR body's item 2 still says placement runs over the whole horizon, where the head's design excludes the fold. Drop it before the body becomes the squash message.",
+   "by": "ao-shiftlead-fact-check-td-3254",
+   "to": "merge",
+   "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3254",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T01:45:28Z",
+    "ended": "2026-12-17T01:46:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 658585,
+      "cache_write": 107965,
+      "input": 16,
+      "output": 5032,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6139
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T01:46:35Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3254": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9f54317be943faca5318daffdb5cf3ca4118dd52",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
