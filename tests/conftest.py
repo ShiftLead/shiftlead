@@ -717,17 +717,54 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     session.config._release_base_temp = exitstatus == 0
 
 
+NEAR_FUTURE_S = 366 * 86_400  # the suite's deliberate far dates (2033, 2065) lie past it, and count as no write
+
+
+def redate_near_future(base: Path) -> list[str]:
+    """Set every path under a kept `base` dated between now and a year ahead back to now, and return them, relative
+    (TD-3379): such a date reads as a write until it has passed, so one file kept a failed run's whole tree out of the
+    sweeps for a day. Never through a link; what cannot be read or set is left."""
+    now = time.time()
+    redated: list[str] = []
+    todo = [str(base)]
+    while todo:
+        try:
+            entries = list(os.scandir(todo.pop()))
+        except OSError:
+            continue
+        for e in entries:
+            with contextlib.suppress(OSError):
+                if now < e.stat(follow_symlinks=False).st_mtime <= now + NEAR_FUTURE_S:
+                    os.utime(e.path, (now, now), follow_symlinks=False)
+                    redated.append(os.path.relpath(e.path, base))
+                if e.is_dir(follow_symlinks=False):
+                    todo.append(e.path)
+    with contextlib.suppress(OSError):
+        if now < base.lstat().st_mtime <= now + NEAR_FUTURE_S:
+            os.utime(base, (now, now))
+            redated.append(".")
+    return redated
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Remove the base temp of a run that passed, a caller's `--basetemp` included (TD-2098, design §4.6 *Temporary
     space is a pool of its own*): any other exit keeps its tree for reading. Once, in the xdist controller or a run
     without xdist, here because the workers have ended by now. `pytest-current` goes with it while it still names
-    this run; a concurrent run's tree and link are never touched."""
-    if os.environ.get("PYTEST_XDIST_WORKER") or not getattr(config, "_release_base_temp", False):
+    this run; a concurrent run's tree and link are never touched. A tree kept is left with no near-future date
+    (`redate_near_future`)."""
+    if os.environ.get("PYTEST_XDIST_WORKER"):
         return
     factory = getattr(config, "_tmp_path_factory", None)
     base = getattr(factory, "_basetemp", None)
     if base is None:
+        return
+    if not getattr(config, "_release_base_temp", False):
+        if redated := redate_near_future(base):
+            more = f" and {len(redated) - 3} more" if len(redated) > 3 else ""
+            print(f"dated ahead of now, set back to now (TD-3379): {', '.join(redated[:3])}{more}", file=sys.stderr)
+        with contextlib.suppress(OSError):  # the run's end, which the sweep reads as the mark's time (`_past_keep`)
+            os.utime(base / TEST_RUN_MARK)
         return
     current = base.parent / f"{base.name.rsplit('-', 1)[0]}-current"
     with contextlib.suppress(OSError):

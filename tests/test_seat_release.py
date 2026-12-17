@@ -211,6 +211,61 @@ def test_a_walk_cut_short_keeps_the_run_with_why(seat, dead_pid, monkeypatch):
     assert run.exists() and kept == [(str(run.resolve()), scratch.WALK_CUT)] and tally.kept == kept
 
 
+def _dated_ahead(run: Path, name: str = "ahead") -> None:
+    """A file in `run` dated an hour ahead, `run` itself left as old as it was."""
+    was = run.stat().st_mtime
+    (run / name).write_text("x")
+    os.utime(run / name, (time.time() + 3600,) * 2)
+    os.utime(run, (was, was))
+
+
+@pytest.mark.unit
+def test_a_finished_run_kept_as_written_past_its_keep_is_named_with_the_path(seat, dead_pid, caplog):
+    """TD-3379: both passes left such runs without a word."""
+    root, home, s = seat
+    held, young = s / "a" / "held", s / "a" / "young"
+    _listed(s, held, dead_pid)
+    _listed(s, young, dead_pid, age=300)
+    _dated_ahead(held, "bad\udcff")  # a name no terminal or JSON reader takes as it is
+    _dated_ahead(young)
+    tally = diskbook.Tally()
+    kept = _release(root, home, tally=tally)
+    ((path, why),) = kept
+    assert path == str(held.resolve()) and why.startswith("written: 'bad\\udcff' dated 20") and tally.kept == kept
+    why.encode()
+    caplog.clear()
+    _reclaim(root, home)
+    said = [r.getMessage() for r in caplog.records]
+    assert said == [f"reclaim kept {held.resolve()}: {why}"]  # `young` is within its ten minutes
+    assert held.exists() and young.exists()
+
+
+@pytest.mark.unit
+def test_a_finished_run_with_a_directory_that_cannot_be_read_is_named(seat, dead_pid):
+    root, home, s = seat
+    run = s / "a" / "run"
+    (run / "shut").mkdir(parents=True)
+    _listed(s, run, dead_pid)
+    (run / "shut").chmod(0)
+    try:
+        assert _release(root, home) == [(str(run.resolve()), "unreadable: 'shut'")]
+    finally:
+        (run / "shut").chmod(0o700)
+
+
+@pytest.mark.unit
+def test_the_pressure_pass_walks_a_run_past_the_size_walks_bound(seat, dead_pid, monkeypatch):
+    """TD-3379: a whole suite's tree took longer than `diskbook.WALK_S`, so the pass logged it cut and kept it."""
+    root, home, s = seat
+    run, left = s / "a" / "run", s / "pdm-build-x"
+    _listed(s, run, dead_pid)
+    left.mkdir()
+    _age(left, 90_000)
+    monkeypatch.setattr(diskbook, "WALK_S", -1.0)
+    _reclaim(root, home)
+    assert not run.exists() and left.exists()
+
+
 @pytest.mark.unit
 def test_past_the_deadline_the_pass_stops_partial(seat, dead_pid):
     root, home, s = seat

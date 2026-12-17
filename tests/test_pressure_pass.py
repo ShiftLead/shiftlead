@@ -125,12 +125,15 @@ def test_a_time_just_past_now_is_a_write_and_one_past_the_day_is_not(tmp_path):
     now = time.time()
     _age(d, 3600, now)
     assert scratch._quiet(d, now, 600) and scratch._newest_write(d, now) == pytest.approx(now - 3600)
-    for ahead, counts in ((5, True), (scratch.FUTURE_AFTER_S, True), (scratch.FUTURE_AFTER_S + 1, False)):
-        os.utime(d / "f", (now + ahead, now + ahead))
-        assert scratch._quiet(d, now, 600) is not counts
-        assert scratch._newest_write(d, now) == pytest.approx(now + ahead if counts else now - 3600)
-    os.utime(d, (FAR_AHEAD, FAR_AHEAD))  # the root is read by the same rule
-    assert scratch._quiet(d, now, 600) and scratch._newest_write(d, now) == 0.0
+    try:
+        for ahead, counts in ((5, True), (scratch.FUTURE_AFTER_S, True), (scratch.FUTURE_AFTER_S + 1, False)):
+            os.utime(d / "f", (now + ahead, now + ahead))
+            assert scratch._quiet(d, now, 600) is not counts
+            assert scratch._newest_write(d, now) == pytest.approx(now + ahead if counts else now - 3600)
+        os.utime(d, (FAR_AHEAD, FAR_AHEAD))  # the root is read by the same rule
+        assert scratch._quiet(d, now, 600) and scratch._newest_write(d, now) == 0.0
+    finally:
+        os.utime(d / "f", (now, now))  # left a day ahead, it kept a failed suite's whole tree for a day (TD-3379)
 
 
 @pytest.mark.unit
