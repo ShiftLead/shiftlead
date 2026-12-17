@@ -2,17 +2,18 @@
  "id": "TD-3362",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3362",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3362",
  "pr": 6280,
- "entered_at": "2026-12-17T03:28:02Z",
+ "entered_at": "2026-12-17T03:31:36Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c755f3d764bd99f8f431c08fa81fa836c1965795",
+   "head": "8d7ce82fe809a63f61898d16d15e48076420ca2b",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T03:28:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 8d7ce82. Ready. Both findings from the review at c755f3d are fixed: a board line's id is its Waiting row's alone (work-order row is order-board:<key>), and a failed read from the not-shown fold or from show shuts the fold, says so and reads again on the next press. The six affected test files pass at head (97 tests, both browser tests included), and the four committed screenshots match the UI check. 1. (non-blocking) src/shiftlead/ui/static/app.js, reread()'s finally: the failure test is `!read && opened.has('waiting')`, which does not ask whether the failed read carried open=waiting. If a 30s poll or event re-read is already in flight when the person presses +n more waiting on you (or opens the fold), readWaiting adds 'waiting' and only sets again=true; if that older read then fails, waitFailed() deletes 'waiting' and shows 'could not read \u2014 press again' for a read that was never sent, and the queued re-read goes out without open=waiting, so the press is dropped. Narrow (needs a failing poll at that moment) and a second press recovers. Gating it on ask.includes('waiting'), as the success path already does, fixes it.",
+   "by": "ao-shiftlead-review-td-3362",
+   "to": "protected-read",
+   "head": "8d7ce82fe809a63f61898d16d15e48076420ca2b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3362",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T03:28:59Z",
+    "ended": "2026-12-17T03:31:36Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 915400,
+      "cache_write": 117096,
+      "input": 20,
+      "output": 7276,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7243
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 32,
+      "output": 13129,
+      "cache_read": 1945165,
+      "cache_write": 140087,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0807
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T03:31:36Z"
   }
  ],
  "intent": null,
