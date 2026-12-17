@@ -106,6 +106,10 @@ class Adapter(Protocol):
     #                                                      names no `unattended_args`: a login whose
     #                                                      `unattended_args` lack them leaves its prompts on
     #                                                      (§4.3, §4.9e, TD-2071); unset, it is not read
+    #   instructions_file: str                            the file the tool reads the person's own standing
+    #                                                      instructions from in its home, named in the New session
+    #                                                      form's note on a login with its own setup (design
+    #                                                      §4.9e, TD-3418); unset, the note names no file
     #   cadence_hook_line: str                            the SessionStart command the adapter's launch carries
     #                                                      for agent-cadence (design §5 *The seams*): a repo whose
     #                                                      `.claude/settings.json` lacks it is warned on the Repo

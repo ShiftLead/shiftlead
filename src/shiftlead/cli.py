@@ -831,12 +831,30 @@ def _last_login(tool: str, host: str | None) -> str | None:
     return str(got[tool]) if isinstance(got, dict) and got.get(tool) else None
 
 
+def _team_login(args: argparse.Namespace) -> str | None:
+    """The login `ao new --team` takes with none named (§4.9e *A session the person starts*, TD-3418): the first of the
+    team's list that the session's host holds, of the tool `--adapter` names where it names one. None with no team, a
+    team with no list, none of it held there, or a host whose logins are not served: the last used then stands."""
+    order = teamstore.login_list(settings_mod.load(), getattr(args, "team", None) or "")
+    if not order:
+        return None
+    host = getattr(args, "host", None)
+    try:
+        read = call_sync("tools", **({"host": host} if host else {})) or {}
+    except AgentUnavailable:
+        raise
+    except AgentError:
+        return None
+    held = [f"{t.get('adapter')}:{lg.get('name')}" for t in read.get("tools") or [] for lg in t.get("logins") or []]
+    return teamstore.own_login(order, held, args.adapter if getattr(args, "adapter_named", False) else "")
+
+
 def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, Any]:
     """`ao new`'s launch on a login (§4.7 *ao new*, §4.9e *The launch on a login*, TD-2068): after the cut-over a
-    session the person starts takes `--login <tool>:<name>`, else the login last used for its tool (`--adapter`) on its
-    host, and `--model` (else the login's pin or the tool's default stands); `--profile` is refused. The role's profile
-    is dropped and the login's tool is the adapter. Before the cut-over `--login` and `--model` are refused, and a
-    shell refuses both."""
+    session the person starts takes `--login <tool>:<name>`, else its team's own (`_team_login`), else the login last
+    used for its tool (`--adapter`) on its host, and `--model` (else the login's pin or the tool's default stands);
+    `--profile` is refused. The role's profile is dropped and the login's tool is the adapter. Before the cut-over
+    `--login` and `--model` are refused, and a shell refuses both."""
     login, model = getattr(args, "login", None), getattr(args, "model", None)
     if args.adapter == "shell":
         if login or model:
@@ -848,7 +866,7 @@ def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, 
         return {}
     if args.profile:
         raise AgentError(f"{NO_PROFILE} (ao new --login <tool>:<name>, design §4.9e)")
-    login = login or _last_login(args.adapter, getattr(args, "host", None))
+    login = login or _team_login(args) or _last_login(args.adapter, getattr(args, "host", None))
     if not login:
         raise AgentError(
             f"no {args.adapter} login was used here yet: name one (ao new --login <tool>:<name>, design §4.9e)"
@@ -862,6 +880,8 @@ def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, 
 
 
 def cmd_new(args: argparse.Namespace) -> int:
+    args.adapter_named = args.adapter is not None  # a tool typed narrows the team's login list to its own (§4.9e)
+    args.adapter = args.adapter or teams.profiles.DEFAULT_ADAPTER
     defaults = _launch_defaults(args)
     reader = _team_defaults(args, defaults)
     on_login = _new_login(args, defaults)
@@ -7268,9 +7288,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("new", help="start a session")
     p.add_argument("name")
     p.add_argument("-d", "--dir", help="directory (default: cwd)")
-    p.add_argument("-a", "--adapter", default="claude-code")
+    p.add_argument("-a", "--adapter", help="the tool (default: claude-code)")
     p.add_argument("-p", "--profile", help="tool · account · model profile name (before the switch-over)")
-    p.add_argument("--login", help="the login it runs on, <tool>:<name> (after the switch-over; else the last used)")
+    p.add_argument(
+        "--login",
+        help="the login it runs on, <tool>:<name> (after the switch-over; else the team's, else the last used)",
+    )
     p.add_argument("--model", help="the model family it runs (after the switch-over; else the login's pin)")
     p.add_argument("--repo", help="repo root when dir is a worktree")
     p.add_argument(

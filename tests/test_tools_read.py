@@ -344,3 +344,34 @@ def test_a_stop_is_never_held_by_the_start_read(tmp_path, monkeypatch):
         if proc.poll() is None:
             proc.kill()
         kill_private_server(Tmux(socket_name=sock_name))
+
+
+def test_a_login_off_its_tools_default_home_says_it_has_its_own_setup(monkeypatch, tmp_path):
+    """`own_setup` (design §4.2b, TD-3418): null on the default home, else the adapter's `instructions_file`; a tool
+    with no `home_env` says nothing."""
+
+    class Homed(_Stub):
+        implements = _Stub.implements | {"home_env"}
+
+        def home_env(self, home):
+            return {} if home == self._home else {"X_HOME": str(home)}
+
+    named = Homed("alpha", found="/bin/a", home=tmp_path / "a")
+    named.instructions_file = "ALPHA.md"
+    _registry(
+        monkeypatch,
+        named,
+        Homed("beta", found="/bin/b", home=tmp_path / "b"),
+        _Stub("gamma", found="/bin/c", home=tmp_path / "c"),
+    )
+    rows = {"alpha:default": "a", "alpha:work": "w", "beta:work": "w", "gamma:work": "w"}
+    data = {"logins": {k: {"folder": str(tmp_path / f)} for k, f in rows.items()}, "accounts": {}, "forgotten": {}}
+    monkeypatch.setattr(tools.logins, "load", lambda home=None: data)
+    cards = tools.read(b"s" * 32, env={}, home=tmp_path)["tools"]
+    got = {f"{c['adapter']}:{lg['name']}": lg["own_setup"] for c in cards for lg in c["logins"]}
+    assert got == {
+        "alpha:default": None,
+        "alpha:work": {"instructions": "ALPHA.md"},
+        "beta:work": {"instructions": None},
+        "gamma:work": None,
+    }

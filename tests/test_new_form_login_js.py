@@ -54,7 +54,7 @@ function select(options, index) {
 }
 const login = select([
   opt("claude-code:first", { host: "home", models: "opus,sonnet" }),
-  opt("claude-code:second", { host: "home", models: "haiku" }),
+  opt("claude-code:second", { host: "home", models: "haiku", own: "its own setup" }),
   Object.assign(opt("", { typed: "1" }), { hidden: true }),
   opt("shell", { adapter: "shell" }),
   Object.assign(opt("claude-code:first", { host: "node-b", models: "haiku" }), { hidden: true, disabled: true }),
@@ -68,7 +68,16 @@ const lines = JSON.stringify([{ role: "worker", line: "w" }]);
 const team = select([opt(""), opt("t", { lines, dirs: '["/r"]', roles: "worker" })], 0);
 const repo = select([opt("/r", { name: "r" }), opt("", { other: "1" })], 0);
 const linePick = select([], -1);
+if (process.argv[3] === "team") {
+  const logins = '["claude-code:gone", "claude-code:second"]';
+  team.options[1].dataset = { dirs: '["/r"]', roles: "", logins, host: "home" };
+  team.options.push(opt("n", { dirs: "[]", roles: "", logins: '["claude-code:first"]', host: "node-b" }));
+  team.options.push(opt("none-held", { dirs: "[]", roles: "", logins: '["grok:x"]', host: "home" }));
+  if (process.argv[4] === "kept") { login.dataset.kept = "1"; team.selectedIndex = 1; }
+}
+const own = el({ hidden: true });
 const els = {
+  "#loginown": own,
   "#login": login, "#logintyped": typedIn, "#model": model, "#loginmodels": models, "#host": host, "#role": role,
   "#team": team, "#repo": repo, "#linepick": linePick, "[name=unattended]": el(), "#memberfield": el(),
   "[name=line]": el(), "#keep": el(), "form[action='/new'] [name=dir]": el({ value: "/r" }),
@@ -104,8 +113,29 @@ const read = () => ({
   here: login.options.filter((o) => o.dataset.host === "home").map((o) => [o.hidden, o.disabled]),
   typed_option_hidden: login.options[2].hidden,
   typed: { shown: !typedField.hidden, disabled: typedIn.disabled, required: typedIn.required },
-  model_disabled: model.disabled, models: models.innerHTML,
+  model_disabled: model.disabled, models: models.innerHTML, own: own.hidden ? "" : own.textContent,
 });
+async function pick(sel, i) {
+  sel.selectedIndex = i; sel.dispatchEvent(new Event("change"));
+  for (let k = 0; k < 6; k++) await tick();
+  return read();
+}
+async function runTeam() {
+  const out = {};
+  AO.newSession(); for (let k = 0; k < 6; k++) await tick();
+  out.load = read();
+  out.team = await pick(team, 1);
+  out.none = await pick(team, 0);
+  out.none_held = await pick(team, 3);
+  out.node = await pick(team, 2);
+  out.team_again = await pick(team, 1);
+  out.by_hand = await pick(login, 0);
+  out.by_hand_then_none = await pick(team, 0);
+  out.by_hand_then_team = await pick(team, 1);
+  out.by_hand_then_node = await pick(team, 2);
+  out.then_team = await pick(team, 1);
+  console.log(JSON.stringify(out));
+}
 async function run() {
   const out = {};
   AO.newSession();
@@ -128,17 +158,17 @@ async function run() {
   out.member_away = read();
   console.log(JSON.stringify(out));
 }
-run().catch((e) => { console.error(e); process.exit(1); });
+(process.argv[3] === "team" ? runTeam() : run()).catch((e) => { console.error(e); process.exit(1); });
 """
 
 
-def _run(tmp_path: Path) -> dict:
+def _run(tmp_path: Path, *mode: str) -> dict:
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: the pick's wiring is JavaScript, and nothing else runs it")
     script = tmp_path / "login_pick_probe.js"
     script.write_text(PROBE)
-    out = subprocess.run([node, str(script), str(APP)], capture_output=True, text=True, timeout=30)
+    out = subprocess.run([node, str(script), str(APP), *mode], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
@@ -173,3 +203,25 @@ def test_the_login_pick_follows_the_host_the_shell_and_a_member_line(tmp_path):
     # …and on another host, *a login typed below* picked: the typed field shown but locked, so not required
     assert got["member_away"]["value"] == "" and got["member_away"]["disabled"] is True
     assert got["member_away"]["typed"] == {"shown": True, "disabled": True, "required": False}
+
+
+@pytest.mark.unit
+def test_the_login_pick_follows_the_team_until_a_login_is_picked_by_hand(tmp_path):
+    """TD-3418 (§4.9e *A session the person starts*): the pick opens on the first login of the picked team's list that
+    the picked host holds, and on the last used (the first choice) with no team or none held; a login picked by hand
+    survives a change of team, and gives way only where the team's host does not hold it."""
+    got = _run(tmp_path, "team")
+    at = {k: (v["value"], v["at"]) for k, v in got.items()}
+    first, second, node = ("claude-code:first", 0), ("claude-code:second", 1), ("claude-code:first", 4)
+    assert at["load"] == first and at["team"] == second, "the team's first held login, past one not held"
+    assert at["none"] == first and at["none_held"] == first
+    assert at["node"] == node and at["team_again"] == second, "on the host the Team pick sets"
+    assert at["by_hand"] == at["by_hand_then_none"] == at["by_hand_then_team"] == first
+    assert at["by_hand_then_node"] == node and at["then_team"] == second, "lost with its host: the team's again"
+    assert got["team"]["own"] == "its own setup" and got["load"]["own"] == "" == got["node"]["own"], "the note"
+
+
+@pytest.mark.unit
+def test_a_records_login_is_kept_over_its_teams(tmp_path):
+    got = _run(tmp_path, "team", "kept")
+    assert got["load"]["value"] == got["team"]["value"] == got["none"]["value"] == "claude-code:first"
