@@ -2,17 +2,18 @@
  "id": "TD-3420",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3420",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3420",
  "pr": 6371,
- "entered_at": "2026-12-17T18:09:07Z",
+ "entered_at": "2026-12-17T18:11:38Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "2b3b54b3231e89e02eba939b1f25cbb4743925d6",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2b3b54b3231e89e02eba939b1f25cbb4743925d6",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T18:09:07Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2b3b54b3231e89e02eba939b1f25cbb4743925d6. One finding, blocking. **A gated archive's pull request is no longer recognised by the home's cleanup of cut-short writes, so a home stopped between its push and its merge leaves the entry unarchived for good.** `_archive_entry` (`src/sessionorc/board.py`) now opens its pull request with `ARCHIVE_BODY + ARCHIVE_GATED.format(\u2026)` whenever it gates a live check. `cutshort.write_back_body` (`src/sessionorc/cutshort.py`) matches a write-back by its whole body against `_BODIES`, which holds `ARCHIVE_BODY` alone. Run at this head: the plain body reads True, the gated one False. So: - `cutshort.sweep` leaves that open pull request and its branch alone, against \u00a74.4 *What a cut-short write leaves* (TD-3205), which closes any open pull request whose body is a write-back's. - `stage_read.forge_on` finds it by its title and reads `archive_open` true, and `stage_acts._merged` then answers settled in place of `archive-design`. The home never tries the archive again, and the design entry stays open, with its live checks blocked by it, until a person merges or closes that pull request. Before this change the hourly sweep closed it and the next pass archived again. What must change: make `write_back_body` know the gated body (its fixed ends, as it does for `CLEAR_BODY`, or keep the body fixed and name the checks elsewhere), and add the gated body to `tests/test_cutshort.py::test_every_write_back_s_body_is_known`, which passes today because it tries only the plain one. The rest holds. The gate's section, its check on `promote/live`, the name rule, the other blockers kept, other kinds left as they were, and the no-`promote:` and unreadable cases do what the entry's *Done when* and \u00a74.9b and \u00a74.9c say. The archive and live-gate tests in `tests/test_board_lift.py` pass here (8 of 8 selected), and the head's precheck is green.",
+   "by": "ao-shiftlead-protected-read-td-3420",
+   "to": "build",
+   "head": "2b3b54b3231e89e02eba939b1f25cbb4743925d6",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3420",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T18:09:42Z",
+    "ended": "2026-12-17T18:11:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 654573,
+      "cache_write": 131928,
+      "input": 14,
+      "output": 8454,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.225
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T18:11:38Z"
   }
  ],
  "intent": null,
