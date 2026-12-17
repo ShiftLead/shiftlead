@@ -2,19 +2,19 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3348",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T13:41:50Z",
+ "entered_at": "2026-12-17T13:44:53Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 3,
+  "first-read:ship": 4,
   "second-read:changes-wanted": 3
  },
- "moves": 16,
- "offers": 1,
+ "moves": 17,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "73ef3193814f9bcb6ee2cfeb71682b5be0bc4ba5",
+   "head": "e5274929940686e179c5f30f38f74788c8700dbf",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -864,6 +864,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T13:41:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6261 at e527492 against TD-3348's Done when, \u00a74.5 rule 4 and app.js at that head. Ready. The second read's three hold: the branch is rebased on main a1bcfa2 and extends TD-3398's one clockless/asDrawn/sameDrawn; TD-3402 is superseded by TD-3364, its selection test in the Done when; and the back-forward return with a stub-named anchor makes its visibilitychange read a patch before readRest (headless Chromium fires visibilitychange visible before pageshow persisted, the order Fix 5 relies on). One finding, not blocking, for TD-3364's builder or a later touch: three sentences in screen 12 state what TD-3364 has yet to build, in the present tense with no *designed, not built* mark of their own: 'each patch reads the reading's card and reapplies the keep over the drawn one, whether or not it was swapped' (today AO.qcardReapply renews from the drawn card), 'whether that read was out or still waited for another to end' (today a read asked during a read is dropped by busy), and 'one read for every move inside that wait' (today a rows move reads at 0 ms). Rule 4, which each cites, carries the mark.",
+   "by": "ao-shiftlead-first-read-td-3348",
+   "to": "second-read",
+   "head": "e5274929940686e179c5f30f38f74788c8700dbf",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T13:42:53Z",
+    "ended": "2026-12-17T13:44:53Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1300303,
+      "cache_write": 115144,
+      "input": 26,
+      "output": 8396,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8047
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 204,
+      "output": 101878,
+      "cache_read": 12446133,
+      "cache_write": 932833,
+      "turns": 102,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.2397
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T13:44:53Z"
   }
  ],
  "intent": null,
