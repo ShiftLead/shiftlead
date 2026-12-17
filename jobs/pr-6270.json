@@ -6,17 +6,17 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6270",
+ "holder": null,
  "branch": "lift/TD-1167/until-2026-12-17",
  "pr": 6270,
- "entered_at": "2026-12-17T00:36:22Z",
+ "entered_at": "2026-12-17T00:37:32Z",
  "counts": {
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 1,
- "waits": null,
- "person_line": null,
+ "offers": 0,
+ "waits": "person",
+ "person_line": "ca91add1",
  "verdicts": {},
  "history": [
   {
@@ -27,6 +27,15 @@
    "to": "review",
    "head": "3af9d3e081bdec63830e6b61796e8ca6a29cf47b",
    "at": "2026-12-17T00:36:22Z"
+  },
+  {
+   "from": "review",
+   "outcome": "other",
+   "reason": "Superseded: close #6270 without merging. At head 3af9d3e its only change drops 'Blocked by: until 2026-12-17' from TD-1167 and logs the lift (correct at the time: head made 2026-12-17 00:11 UTC). But #6273 (merged 00:35 UTC) has since done the look the lift was for and re-gated TD-1167 'until 2026-12-30' on main. The PR now conflicts (git merge-tree, mergeStateStatus DIRTY), and resolving it by re-running the lift would take away the new gate. Nothing on the branch is left to build or fix.",
+   "by": "ao-shiftlead-review-job-pr-6270",
+   "to": "person",
+   "head": null,
+   "at": "2026-12-17T00:37:32Z"
   }
  ],
  "closed_at": null
