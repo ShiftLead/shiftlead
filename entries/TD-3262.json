@@ -2,19 +2,19 @@
  "id": "TD-3262",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3262",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3262",
  "pr": 6262,
- "entered_at": "2026-12-17T02:02:34Z",
+ "entered_at": "2026-12-17T02:06:14Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1,
   "review:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5620585284e6c39dfd84f3640b31a865f7ffe860",
+   "head": "c1e80b6a4701983a259a4c3c80999a57b4cf54b5",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "protected-read": {
    "head": "f8a2b8ed79044d91edc02a5f8833f11fb71fe55c",
@@ -278,6 +278,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T02:02:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6262 at c1e80b6 against TD-3262 and \u00a74.4/\u00a74.5/\u00a74.10. The blocking finding of the 5620585 review is fixed: ROW_KEYS and URGENT_KEYS name the record's own fields (identity_alarms, git, checks, held_missed and the rest), and the fingerprint test compares against rows._shape with no hand-added key. The kept Inbox part, holds, press serials, the two revisions and the down mark do what the entry says; test_ui_inbox_kept, test_ui_rows and test_ui_rows_press_js pass at the head (90 tests); the UI-check screenshot matches its line. One finding, not blocking: 1. src/shiftlead/ui/static/app.js:4752, the Inbox page's stream builds AO.rowsMoved(\"inbox\") with no drawn revision, so its first event is the baseline. A build that moves inbox_rev after the page's initial refreshInbox() read and before the socket joins is not re-read until the 20 s poll. It is the race already closed for the message page with data-inbox-rev; drawing the revision into inbox.html, or into the poll's answer, would close it here too.",
+   "by": "ao-shiftlead-review-td-3262",
+   "to": "protected-read",
+   "head": "c1e80b6a4701983a259a4c3c80999a57b4cf54b5",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3262",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T02:02:58Z",
+    "ended": "2026-12-17T02:06:14Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1483942,
+      "cache_write": 134769,
+      "input": 28,
+      "output": 13684,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9727
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 66,
+      "output": 34514,
+      "cache_read": 4818072,
+      "cache_write": 384573,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8472
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T02:06:14Z"
   }
  ],
  "intent": null,
