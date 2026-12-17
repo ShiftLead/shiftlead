@@ -2,17 +2,17 @@
  "id": "TD-3418",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3418",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3418",
  "pr": 6370,
- "entered_at": "2026-12-17T18:26:31Z",
+ "entered_at": "2026-12-17T18:28:49Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "362657d0a7cc0b533190cb67e81b489e6bf31db7",
+   "head": "b09a48770395b5dde24238ca28004eacb52d55d8",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T18:26:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b09a48770. One finding, blocking. 1. `ao new --team <team> --resume <id>` with no --login now resumes the conversation on the team's first login, and can resume it on another tool. `_new_login` (src/shiftlead/cli.py:869) calls `_team_login(args)` without looking at `args.resume`. Run at this head with last_login `claude-code:default` and `--resume <claude conversation id>`: - team list [gemini:g, claude-code:team], no -a: the create is sent with adapter=gemini, login=gemini:g and the Claude conversation id. - team list [claude-code:team]: the create is sent with login=claude-code:team, whose config folder does not hold a conversation made on claude-code:default. - no --team: adapter=claude-code, login=claude-code:default. On main all three resolve this way, so this is new in the PR. The entry keeps a resume on its own login on the form (Resume with changes\u2026), and this is the same case on the command line. Wanted: the team default applies only to a fresh start (skip `_team_login` when `--resume` is given, so the login last used for the tool stands as on main), \u00a74.9e and \u00a74.7 say so, and a test in tests/test_new_on_login.py holds --team with --resume, including a list headed by another tool. The rest holds: the form's Team and host following, a hand pick surviving, Start session's landing, the own-setup note, the design changes, and both screenshots match the UI check's claims.",
+   "by": "ao-shiftlead-review-td-3418",
+   "to": "build",
+   "head": "b09a48770395b5dde24238ca28004eacb52d55d8",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T18:27:04Z",
+    "ended": "2026-12-17T18:28:49Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 215191,
+      "cache_write": 82549,
+      "input": 8,
+      "output": 3815,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4114
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 20,
+      "output": 8084,
+      "cache_read": 978798,
+      "cache_write": 125482,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7786
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T18:28:49Z"
   }
  ],
  "intent": null,
