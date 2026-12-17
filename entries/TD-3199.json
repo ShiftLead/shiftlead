@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3199",
+ "holder": null,
  "branch": "build-td-3199",
  "pr": 6100,
  "entered_at": "2026-12-16T22:04:06Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 2,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "3c7413e0a63bb3ce64e263b49712621aeeab72a4",
+   "head": "aef24d7c75950ca2102ac2f12d76e00d97fd3c55",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -833,6 +833,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T00:33:56Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at aef24d7c7. The work is ready: no defect found in the code, the design text, the builder's brief, the tests or the four screenshots, and each Done when case is held by a test. 1 finding, not blocking, on the merge and not on the work: since the last review main gained #6251 (TD-3245), and the pull request now conflicts with it in src/shiftlead/ui/inbox.py alone, so GitHub reads CONFLICTING and the merge will be refused until it is rebased. TD-3245 moved the ledger rows' loop out of ledger_for_you into a per-repo function. The cure: take main's side of the hunk whole, then put this pull request's op_target line (and its comment) back beside row_id in the function the rows are now built in; taking main's side alone loses it, and a ledger row's failed line would again not end at its item's next operation. I checked that resolution in a clone merged with origin/main 497c1e9de: the ten new and touched test files and tests/test_ui_rows.py gave 223 passed, none skipped, browser tests included; with op_target left out, test_a_ledger_row_names_its_operations_target fails, so the suite catches a wrong resolution. The whole suite was not run on the merged tree.",
+   "by": "ao-shiftlead-protected-read-td-3199",
+   "to": "merge",
+   "head": "aef24d7c75950ca2102ac2f12d76e00d97fd3c55",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3199",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:38:28Z",
+    "ended": "2026-12-17T00:55:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1399426,
+      "cache_write": 148874,
+      "input": 26,
+      "output": 9220,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7886
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 42,
+      "output": 13450,
+      "cache_read": 2102017,
+      "cache_write": 259222,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.3829
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:55:49Z"
   }
  ],
  "intent": null,
@@ -880,6 +933,10 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "aef24d7c75950ca2102ac2f12d76e00d97fd3c55",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
