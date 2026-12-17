@@ -2,16 +2,17 @@
  "id": "TD-3344",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3344",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3344",
  "pr": 6244,
- "entered_at": "2026-12-17T09:25:47Z",
+ "entered_at": "2026-12-17T09:28:42Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "68ce37beaa6fb767175d3e95a0fe08adbd45d0d7",
+   "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T09:25:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6244 at 6d755e0. Ready. Both changes Paul asked for at 68ce37b are in \u00a74.1, TD-3345 and the synopsis: <home>/bin holds the three scripts' links only, with a container-node test, and the tmux unit's PATH keeps <home>/bin first. One finding, not blocking: \u00a74.4a's new sentence puts <home>/bin first on a node's panes, so `ao doctor` run in such a pane resolves `ao` through the link to /shiftlead/venv/bin/ao and reads ok where the image has its own /usr/local/bin/ao. \u00a74.7's nodes row (unchanged, a which(\"ao\") in the doctor's own process) and \u00a74.4a's 'ao doctor on the node says so' then hold only outside a pane (docker exec). TD-3345's build can word the row that way or have the check read PATH without <home>/bin.",
+   "by": "ao-shiftlead-first-read-td-3344",
+   "to": "second-read",
+   "head": "6d755e004fb7112d8df2a31a6172abee8035ac2b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3344",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T09:27:03Z",
+    "ended": "2026-12-17T09:28:42Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 595954,
+      "cache_write": 107007,
+      "input": 16,
+      "output": 7415,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6214
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 88,
+      "output": 59769,
+      "cache_read": 4578175,
+      "cache_write": 560005,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7535
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T09:28:42Z"
   }
  ],
  "intent": null,
