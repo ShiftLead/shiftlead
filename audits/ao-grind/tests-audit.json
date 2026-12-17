@@ -25,10 +25,12 @@
   "reason": "TD-3386, TD-3387, TD-3388, TD-3389, TD-3390, TD-3391, TD-3392, TD-3393, TD-3394, TD-3395, TD-3396"
  },
  "filing": 6317,
- "filing_head": "233380ecc13d1e89aa2751b6f87e3b23c91e5f8b",
- "filing_merge": {
-  "since": "2026-12-17T09:21:31Z"
+ "filing_gate": {
+  "at": "2026-12-17T10:23:21Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "233380ecc13d1e89aa2751b6f87e3b23c91e5f8b",
  "handed": [
   {
    "pr": 5780,
