@@ -1491,6 +1491,21 @@ def editor_file_link(path: str, folder: bool = True, line: int = 1) -> dict[str,
     )
 
 
+def run_log_name(path: str, host: str, there: bool) -> dict[str, Any]:
+    """The run log's name on the Session card (design §4.5a *Focus side panel, Session card: run log*, TD-3185):
+    `{name, title, link}`. `link` is a file link, one launch since the file lies in no checkout, for a record on this
+    host whose file is `there` and an editor with a file form; else None, the name is text and the hover says why."""
+    got: dict[str, Any] = {"name": path.rsplit("/", 1)[-1], "title": path, "link": None}
+    if host != host_name():
+        got["title"] = f"{path} — on {host}: read it there"
+    elif not there:
+        got["title"] = f"{path} — removed from disk"
+    elif link := editor_file_link(path):
+        got["link"] = link
+        got["title"] = f"{path} — opens the pane's raw output in {link['label']}, control codes and all"
+    return got
+
+
 def ledger_link(path: str) -> dict[str, Any] | None:
     """**Open ledger**'s link (§4.5a, TD-1146): `editor_file_link` on a v1 file; on a v2 directory (§4.4 *Either
     layout*) the editor's folder form, with no line and no folder before it, and `dir` set — the button then

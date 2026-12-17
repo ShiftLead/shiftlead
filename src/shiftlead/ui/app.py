@@ -81,6 +81,7 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     FLOW_WHATS,  # noqa: F401
     FLOWS,  # noqa: F401
     HOLD_WORDS,  # noqa: F401
+    LOG_STAYS,  # noqa: F401
     MEMBER_HOLD,  # noqa: F401
     MODE_KEYS,  # noqa: F401
     MODE_VIA_WORDS,  # noqa: F401
@@ -244,6 +245,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     role_review,
     routed_around,  # noqa: F401
     rpc,  # noqa: F401
+    run_log_name,
     said_text,  # noqa: F401
     settled_by_work,  # noqa: F401
     shaped,  # noqa: F401
@@ -3907,6 +3909,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # level, the directory or above it — read here, where the links are drawn (a record on this host)
         here = v.get("editor") and v.get("host") == host_name() and v.get("dir")
         v["git_root"] = await asyncio.to_thread(gitinfo.toplevel, Path(str(v["dir"]))) if here else ""
+        # §4.5a *Focus side panel, Session card: run log* (TD-3185): the name's link, or its text's reason. The file is
+        # looked for here, as the page loads, and never in `view`, which every push runs
+        if log := v.get("run_log"):
+            there = v.get("host") == host_name() and await asyncio.to_thread(os.path.isfile, log)
+            v["run_log_name"] = run_log_name(log, str(v.get("host") or ""), there)
         # §4.5 *Saved prompts* (TD-3248): only the pinned rows' bodies go into the page, on an agent record alone
         pinned, saved_count = await asyncio.to_thread(saved_prompts.pinned) if v["agent"] else ([], 0)
         return templates.TemplateResponse(
