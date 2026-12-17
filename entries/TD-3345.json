@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3345",
+ "holder": null,
  "branch": "build-td-3345",
  "pr": 6321,
  "entered_at": "2026-12-17T10:38:42Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "2e85bee80322ca09499d6170de78934648c105d8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2e85bee80322ca09499d6170de78934648c105d8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T10:38:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2e85bee80322ca09499d6170de78934648c105d8 against TD-3345's Done when and design 4.1. The links, the install record, who writes them, each pane's and unit's PATH, the hook command and sys.executable for unpinned repos all match. The four changed test files I ran pass (115), and the six pane tests fail with the new-session client PATH taken out, so they hold the fix. Precheck is green on this head. Two wording findings, neither blocking: (1) docs/design/4.1 and the tmux.new_session docstring say the session's later windows read the -e PATH; on tmux 3.5a a window made by a plain 'tmux new-window' command takes that client's PATH too, so this is true only of a window an attached client opens. No pane the host agent starts is affected. (2) docs/design/4.3 (the conformance stub, about line 1785) says what each stub_setup patches, and does not say that Claude Code's now patches hook_command to name the suite's hook.",
+   "by": "ao-shiftlead-protected-read-td-3345",
+   "to": "merge",
+   "head": "2e85bee80322ca09499d6170de78934648c105d8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3345",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T10:38:55Z",
+    "ended": "2026-12-17T10:41:08Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 371881,
+      "cache_write": 137998,
+      "input": 10,
+      "output": 8297,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2679
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T10:41:08Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3345": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2e85bee80322ca09499d6170de78934648c105d8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
