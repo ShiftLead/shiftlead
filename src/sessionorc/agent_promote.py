@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import agent_common, hosts, mail
+from sessionorc import agent_common, hosts, installread, mail
 from sessionorc import promote as promote_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
@@ -25,7 +25,9 @@ class PromoteMixin:
         """One pass, detached from the tick as the repo facts are (`gh` and `git fetch` talk to the
         network, and a `check` may take seconds): the full readings every `PROMOTE_EVERY`, and
         `check` alone every `PROMOTE_WATCH` while a run is in flight. Each *promoted …* line goes to
-        the person inbox as a `system` note (FYI, uncounted, §4.10)."""
+        the person inbox as a `system` note (FYI, uncounted, §4.10). The home's own install is read first, on a
+        clock of its own."""
+        await self._refresh_install()
         try:
             now_m = time.monotonic()
             full = now_m - self._promote_read_at >= promote_mod.PROMOTE_EVERY
@@ -79,6 +81,44 @@ class PromoteMixin:
                 self._sync_task = asyncio.create_task(self._sync_pass())
         except Exception:  # noqa: BLE001 — a detached task: log it, and the next tick tries again
             log.exception("the promote pass failed")
+
+    async def _refresh_install(self) -> None:
+        """`host.install` (§6 *The live copy is read as installed*, TD-3346): at the start and every `PROMOTE_EVERY`,
+        so the two readings that make *not as built* stand are a cadence apart; while a promote is in flight none is
+        taken, and the next tick asks again. A read that fails keeps the last value."""
+        now_m = time.monotonic()
+        if now_m - self._install_read_at < promote_mod.PROMOTE_EVERY:
+            return
+        try:
+            got, taken = await asyncio.to_thread(installread.read, self._install, hosts.local_host().repos())
+            if not taken:
+                return
+            self._install, self._install_bad = got, ""
+            self._install_read_at = now_m
+            self._note_install()
+        except Exception as e:  # noqa: BLE001 — the promote's pass goes on whatever this read does
+            self._install_read_at = now_m
+            if self._install_bad != repr(e):
+                log.warning("the live copy's install could not be read: %r", e)
+            self._install_bad = repr(e)
+
+    def _note_install(self) -> None:
+        """The person's one note while the install reads *not as built*, per `url` and reading: what was told is kept
+        in the host record, so a restart tells nothing twice, and goes once it reads *as built*."""
+        told = self._host_rec.get("install_told")
+        if installread.broken(self._install):
+            key = {"why": self._install["why"], "url": self._install["url"]}
+            if told == key:
+                return
+            text = installread.line(self._install)
+            log.warning("%s", text)
+            self._system_note(PERSON, text, fold="install")
+            self._host_rec["install_told"] = key
+        elif told is not None and self._install and self._install["state"] == installread.AS_BUILT:
+            del self._host_rec["install_told"]
+        else:
+            return
+        self.host_store.save(self._host_rec)
 
     @staticmethod
     def _promote_stale(name: str, r: dict[str, Any]) -> dict[str, Any] | None:
