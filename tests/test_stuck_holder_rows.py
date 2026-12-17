@@ -7,6 +7,7 @@ each row is drawn, the stuck words ending *— its holder row is on <TD-n>* or *
 from __future__ import annotations
 
 import pytest
+from conftest import plain_ages
 from test_stuck_board_rows import line
 from test_stuck_board_rows import stuck as board_stuck
 from test_stuck_rows import reading
@@ -130,7 +131,7 @@ def test_the_holder_row_draws_its_stuck_lines(tmp_path, monkeypatch):
     assert v  # the page builds
     (r,) = every(secs)
     html = ui.templates.get_template("queue_mail.html").render(e={**r, "want": "do"}, section="needs", origin="")
-    assert "stuckline" in html and "stuck 1h 30m: grinder-2&#39;s ask to techlead-1" in html
+    assert "stuckline" in html and "stuck 1h 30m: grinder-2&#39;s ask to techlead-1" in plain_ages(html)
 
 
 @pytest.mark.unit

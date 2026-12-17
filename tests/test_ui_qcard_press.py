@@ -63,6 +63,12 @@ const press = (c, msg) => {
   AO.inflight[msg] = { leaves: true, kind: "left" };
   return AO.qcardOff(rowIn(c, msg), msg);
 };
+// a re-read drawn whole: the fresh card, and the reading it is a copy of, which renews the keep (TD-3364)
+const reread = (id, o) => {
+  const c = qcard(id, o); page = h("div", "", {}, [c]);
+  AO.qcardReapply(page, h("div", "", {}, [qcard(id, o)]));
+  return c;
+};
 const reset = (...cards) => { AO.inflight = {}; recounts = []; page = h("div", "", {}, cards); return cards; };
 
 out.pill = [[2, 1], [0, 1], [1, 0]].map(([d, n]) => AO.qPillText(d, n));
@@ -97,22 +103,22 @@ out.read = { keys: [AO.qcardOff(rowIn(c, "r1"), "r1"), AO.qcardOff(rowIn(c, "w1"
 // a re-read while the press is out: the fresh card, which still draws the item, has it taken off again
 [c] = reset(qcard("G", { decide: ["m1", "m2"] }));
 press(c, "m1");
-let fresh = qcard("G", { decide: ["m1", "m2"] }); page = h("div", "", {}, [fresh]);
-AO.qcardReapply(page); out.reread = { look: look(fresh), keys: AO.inflight["qcard:G"].keys };
+let fresh = reread("G", { decide: ["m1", "m2"] });
+out.reread = { look: look(fresh), keys: AO.inflight["qcard:G"].keys };
 // …and one that draws the decided board line under Read: the key leaves the keep, the server's count stands
-fresh = qcard("G", { decide: ["m2"], read: ["m1"] }); page = h("div", "", {}, [fresh]);
-AO.qcardReapply(page); out.landed = { look: look(fresh), keep: !!AO.inflight["qcard:G"] };
+fresh = reread("G", { decide: ["m2"], read: ["m1"] });
+out.landed = { look: look(fresh), keep: !!AO.inflight["qcard:G"] };
 // a re-read after an item's minute, the board not yet landed: nothing taken off for it
 [c] = reset(qcard("H", { decide: ["m1", "m2"] }));
 const said = (until) => ({ kind: "decided", text: "decided: Yes — written on the board", until });
 press(c, "m1"); AO.inflight.m1 = said(Date.now() - 1);
-fresh = qcard("H", { decide: ["m1", "m2"] }); page = h("div", "", {}, [fresh]);
-AO.qcardReapply(page); out.spent = { look: look(fresh), keep: !!AO.inflight["qcard:H"] };
+fresh = reread("H", { decide: ["m1", "m2"] });
+out.spent = { look: look(fresh), keep: !!AO.inflight["qcard:H"] };
 // a decided board line within its minute, the fresh row not drawing it yet: still taken off, the row drawn decided
 [c] = reset(qcard("I", { decide: ["m1", "m2"] }));
 press(c, "m1"); AO.inflight.m1 = said(Date.now() + 60000);
-fresh = qcard("I", { decide: ["m1", "m2"] }); page = h("div", "", {}, [fresh]);
-AO.qcardReapply(page); out.minute = look(fresh);
+fresh = reread("I", { decide: ["m1", "m2"] });
+out.minute = look(fresh);
 // two presses, the card drawn plain, refused one after the other
 [c] = reset(qcard("J", { decide: ["m1", "m2"] }), qcard("K", { decide: ["x"] }));
 press(c, "m1"); press(c, "m2"); out.both = look(c);
@@ -225,7 +231,7 @@ def test_the_click_handler_and_the_queue_are_wired():
     # the press takes it before the row leaves; a board Reply (and every non-rule-4 press) takes nothing
     pressed = JS[JS.index("const pressed = (text) => {") :]
     assert pressed.index('if (r4 && key !== "board_reply") AO.qcardOff(row, msgOf);') < pressed.index("row.remove()")
-    assert "AO.qcardOff(r, qled); AO.handRing(r); r.remove();" in JS  # the ⋯ road, per removed row
+    assert "AO.qcardOff(r, qled); AO.handRing(r); AO.qPressDrawn(r); r.remove();" in JS  # the ⋯ road, per removed row
     # the two refusal branches give the press's one back, and a lift whose reply failed after it (TD-1843 step 5)
     assert JS.count("AO.qcardBack(") == 3
     assert (
@@ -238,7 +244,7 @@ def test_the_click_handler_and_the_queue_are_wired():
     )
     # the Queue's re-read reapplies the keep before the items' own keep takes a left row out
     q = JS[JS.index("AO.queue = function") :]
-    assert q.index("AO.qcardReapply(lists);") < q.index("AO.restoreRowErrs(lists, errs);")
+    assert q.index("AO.qcardReapply(lists, reading, new Map(") < q.index("AO.restoreRowErrs(lists, errs);")
     assert "AO.qRecount = () => { if (filters) summary(AO.qFiltered(picks)); };" in q
     assert "const summary = (filtered) => AO.qDrawSummary(" in q  # Up next's stubs counted too (TD-3246)
     # the click handler's `finally` never lets a card's keep go

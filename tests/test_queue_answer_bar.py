@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from conftest import plain_ages
 from test_queue_board_item import rows as board_world
 from test_queue_item_shape import card, inbox
 from test_ui_answered_hold import _ask, _pressed, _render, _repos, _rows
@@ -208,7 +209,7 @@ def test_a_with_you_item_draws_no_dots(tmp_path, monkeypatch):
 def press(html: str) -> str:
     """The item's press line's words (TD-1843), '' where it draws none."""
     m = re.search(r'<div class="qpress (qp-\w+)" role="status">(.*?)</div>', html, re.S)
-    return f"{m.group(1)}: {m.group(2)}" if m else ""
+    return f"{m.group(1)}: {plain_ages(m.group(2))}" if m else ""
 
 
 # ── the grey kinds (TD-1843, §4.5 screen 12 *A press is never left stranded*: still with a session) ──

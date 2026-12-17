@@ -220,7 +220,8 @@ def test_the_queues_patches_and_whole_draws_keep_a_reason_typed_in_why():
     assert w.index("lists.innerHTML = readingHtml;") < w.index("AO.restoreDenyWhys(lists, whys);")
     # …and before the focus is moved, so a box the person was in keeps its focus and its card's header does not take it
     assert w.index("AO.restoreDenyWhys(lists, whys);") < w.index("if (focusCard && !back)")
-    assert "drawWhole({ slide: true });" in Q and "if (document.hidden || whole) drawWhole({ keepOpen: true });" in Q
+    assert "drawWhole({ slide: true });" in Q
+    assert "if (document.hidden || ask.whole) drawWhole({ keepOpen: true, anchor: ask.anchor });" in Q
 
 
 def test_the_cards_pages_patch_and_whole_draw_keep_a_reason_typed_in_why():
@@ -336,8 +337,9 @@ def test_queue_back_from_a_card_opened_by_its_own_page_returns_to_it(tmp_path, m
     assert 'from.card === id && ref === "/queue" && history.length > 1' in CP
     # a back-forward return reads the entry, clears it, and draws whole anchored on that card
     show = Q[Q.index('window.addEventListener("pageshow"') :]
-    show = show[: show.index("});")]
+    show = show[: show.index('document.addEventListener("visibilitychange"')]
     assert show.index("AO.qSess.set(CARD_FROM, null)") < show.index('nav.type === "back_forward"')
-    assert "anchorOn = o && o.card ? o : null;" in show and "whole = true;" in show
+    assert "const at = o && o.card ? o : null;" in show
+    assert "gate.ask({ whole: true, anchor: at, returned: true });" in show
     draw = Q[Q.index("function drawWhole(") : Q.index("function slide(")]
     assert "ownG.dataset.group === at.group ? own : (at.after || []).map(at1).find(Boolean)" in draw

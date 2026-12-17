@@ -1665,3 +1665,8 @@ def git_renames(request, tmp_path_factory, monkeypatch):
         cfg.write_text(base + "[diff]\n\trenames = false\n\tnoprefix = true\n[status]\n\trenames = false\n")
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     return request.param
+
+
+def plain_ages(html: str) -> str:
+    """A page's words with each clock word out of its element (`clock_words.html`), to read a sentence whole."""
+    return re.sub(r'<span class="age"[^>]*>(.*?)</span>', r"\1", html)
