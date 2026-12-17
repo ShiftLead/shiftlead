@@ -591,7 +591,9 @@ is agent code and needs no grant; a session doing the same work does.
      rule as the doorbell's *rung only for new mail*. It spends no wake budget (§4.10: it is the
      host agent's own clock, like a lapse). After the nudge the policy is done: what the member
      does next is its own, and a member still idle another `IDLE_NUDGE` later reads *idle · open
-     work* in the slot for a person or its manager to judge.
+     work* in the slot for a person or its manager to judge. **A stage's, a job's or an audit's session is never this
+     rule's** (§4.9e): the stage pass nudges it, by a line of its own, before it may read it silent (§4.9c act 4
+     *Nudged before it is replaced*, TD-3383), so one rule owns each session's nudge.
   **What is left is judgement, and a seat holds it.** Four jobs a standing manager's round once held read
   fields and scripts and no screen — the cadence check (agent-cadence's gate, §5 *The seams*;
   `agent-cadence run check_cadence.py --json` gives a verdict per row), the held-path check (a merged PR's files against `held:`, the reader's reply in a
