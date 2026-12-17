@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-6362",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261217T152656Z",
  "pr": 6362,
  "entered_at": "2026-12-17T16:14:46Z",
@@ -33,14 +33,24 @@
    "to": "build",
    "head": "e97037616afa7ad7e13528eb6bb8d8b6c4d7df42",
    "at": "2026-12-17T16:14:46Z"
+  },
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "Both hunks mark as not built what #6356 (TD-3364) built on main after the branch was cut; closed with a comment, nothing left to merge or file.",
+   "by": "ao-shiftlead-job-pr-6362",
+   "to": "closed",
+   "head": "e97037616afa7ad7e13528eb6bb8d8b6c4d7df42",
+   "at": "2026-12-17T16:16:36Z"
   }
  ],
- "closed_at": null,
+ "closed_at": "2026-12-17T16:16:36Z",
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
   "docs/design/**",
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-17T16:13:52Z"
+ "opened_at": "2026-12-17T16:13:52Z",
+ "closed_holder": "ao-shiftlead-job-pr-6362"
 }
