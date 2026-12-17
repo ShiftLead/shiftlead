@@ -121,6 +121,18 @@ class WakeMixin:
         """Reachable in step 3's sense: some connection holds a `wait` for this session now."""
         return any(w.caller == sid for w in self._waits)
 
+    def _takes_a_ring(self, s: Session) -> bool:
+        """Whether the doorbell's line can go into `s`'s composer. A node's record is read by the node's word (§4.3 *An
+        adapter this host does not have*, TD-3443): not where it says the adapter is missing there, and where it has
+        one this home has not, the node's own `_ring_here` reads the composer."""
+        adapter = adapters.find(s.adapter)
+        if s.host != self.host:
+            if s.adapter_missing:
+                return False
+            if adapter is None:
+                return True
+        return getattr(adapter, "composer", None) is not None
+
     def _bell_blocked(self, s: Session, now: datetime) -> str | None:
         """Why the doorbell may not ring for `s` now, or None when it may. The order is the
         design's: a session that cannot be rung at all, then a pending stop, then — in `_ring`, the
@@ -137,7 +149,7 @@ class WakeMixin:
             return "a person's session"  # invariant 5: the chip and the line, nothing typed
         if s.doorbell_held:
             return "holding its mail unread"  # rung and answered with nothing read, DOORBELL_HELD times (TD-347)
-        if getattr(adapters.find(s.adapter), "composer", None) is None:
+        if not self._takes_a_ring(s):
             return "no composer"  # without a submit confirmation a ring could land on a half-typed line
         if winding(s) or (s.run_until and now >= _parse(s.run_until)):
             return "a wrap-up under way"  # mail never pushes a session past its stop

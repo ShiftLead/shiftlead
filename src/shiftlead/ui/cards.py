@@ -966,10 +966,9 @@ def adapter_missing(s: Mapping[str, Any]) -> dict[str, str] | None:
     text = adapter_missing_words(s)
     if not text:
         return None
-    ended = s.get("state") in ("exited", "closed")
     what = (
         "it cannot be started again there until the adapter is back"
-        if ended
+        if is_ended(s)
         else "its state is the last one that was read, and the host agent types nothing into it and does not restart "
         "it until the adapter is back; its terminal works as ever"
     )

@@ -194,6 +194,51 @@ async def test_a_pass_that_logs_its_own_fault_is_counted_as_a_step_that_failed(a
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    ("name", "step", "inner", "clock"),
+    [
+        ("sampling the teams' shape", "_shape_tick", "_shape_pass", "_shape_at"),
+        ("comparing the seat tools' versions", "_version_notes", "_compare_versions", "_version_read_at"),
+        ("starting the hourly sweep", "_due_sweep", "_sweep_snapshot", "_pruned_at"),
+        ("reading the adapters' setup notes", "_setup_notes", "_system_note", "_setup_read_at"),
+    ],
+)
+async def test_a_step_that_looks_less_often_than_the_tick_is_counted_by_its_looks(
+    agent, monkeypatch, name, step, inner, clock
+):
+    """The ticks between two looks are no success: one that fails at every look is told as any step is."""
+    await park_ticks(agent)
+    monkeypatch.setattr(agent_common, "STEP_TOLD_AFTER", 3)
+    monkeypatch.setattr(agent_common, "STEP_TELL_EVERY", 0.0)
+    agent._quiet_until = 0.0
+    for a in adapters.names():  # a setup note to give, so its step reaches what raises
+        monkeypatch.setattr(adapters.get(a), "setup_note", lambda: {"key": "k", "text": "t"}, raising=False)
+    started = datetime.min.replace(tzinfo=UTC) if clock == "_pruned_at" else float("-inf")
+    args = () if step in ("_version_notes", "_setup_notes") else (datetime.now(UTC),)
+    real = getattr(agent, inner)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("fails at every look")
+
+    async def tick():
+        agent._steps_begin()
+        ok = await agent._step(name, getattr(agent, step), *args)
+        with monkeypatch.context() as m:
+            m.setattr(agent, inner, real)  # the telling itself works
+            await agent._steps_tell()
+        return ok
+
+    monkeypatch.setattr(agent, inner, boom)
+    for look in range(1, 4):
+        setattr(agent, clock, started)
+        assert await tick() is False
+        assert await tick() is True, "between two looks"
+        assert agent._step_fails[name]["n"] == look
+    assert len(_notes(agent)) == 1 and name in _notes(agent)[0]
+    assert name in agent.host_store.load()["steps_told"]
+
+
+@pytest.mark.integration
 async def test_a_note_that_cannot_be_filed_is_tried_again(agent, monkeypatch):
     await park_ticks(agent)
     monkeypatch.setattr(agent_common, "STEP_TELL_EVERY", 0.0)
@@ -485,4 +530,8 @@ async def test_a_nodes_record_is_read_by_the_nodes_word(agent):
     (v,) = [v for v in agent._views() if v["name"] == "n"]
     assert cards.view(v)["adapter_missing"]["text"] == f"no {GONE} adapter on web-1"
     assert await agent._start_refused(r)
+    r.adapter = "claude-code"  # one the home has and the node says it has not
+    assert not agent._takes_a_ring(r)
+    r.adapter_missing = False
+    assert agent._takes_a_ring(r)
     assert [e for e in agent.person_inbox if e.to == [PERSON]] == []

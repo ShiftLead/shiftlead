@@ -8,6 +8,7 @@ import inspect
 import time
 from collections.abc import Callable
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from typing import Any
 
 from sessionorc import agent_common, link
@@ -67,8 +68,18 @@ RECORD = (
     "reading the session "  # a record's own reading, `reading <id>`: counted as a step is, its fault never the tick's
 )
 NOTE_RECORDS = 5  # the sessions the note names one by one
-# what the step now running caught and logged itself (`_step_caught`); None outside a step
-_CAUGHT: ContextVar[list[BaseException] | None] = ContextVar("shiftlead-tick-step", default=None)
+
+
+@dataclass
+class _Said:
+    """What the step now running said of itself: the faults it caught and logged (`step_caught`), and whether it only
+    found that its own clock has not come round (`step_not_due`)."""
+
+    caught: list[BaseException] = field(default_factory=list)
+    not_due: bool = False
+
+
+_SAID: ContextVar[_Said | None] = ContextVar("shiftlead-tick-step", default=None)  # None outside a step
 
 
 def waiting_on(failed: set[str]) -> list[str]:
@@ -82,8 +93,16 @@ def waiting_on(failed: set[str]) -> list[str]:
 def step_caught(e: BaseException) -> None:
     """A pass that catches its own fault and logs it says so here, so that one failing on every tick is told as any
     step's is. Outside a step (a press's own call) it does nothing."""
-    if (got := _CAUGHT.get()) is not None:
-        got.append(e)
+    if (said := _SAID.get()) is not None:
+        said.caught.append(e)
+
+
+def step_not_due() -> None:
+    """A step that looks less often than the tick says so on a tick where it did not look: that tick is neither a
+    failure nor a success, so one that fails each time it looks is still counted and told. Outside a step it does
+    nothing."""
+    if (said := _SAID.get()) is not None:
+        said.not_due = True
 
 
 def fault_note(faults: list[dict[str, Any]], host: str) -> str:
@@ -123,8 +142,8 @@ class StepsMixin:
                 log.warning("the tick: %s is not run, since %s failed", name, ", ".join(off))
             return False
         self._steps_held.discard(name)
-        caught: list[BaseException] = []
-        token = _CAUGHT.set(caught)
+        said = _Said()
+        token = _SAID.set(said)
         try:
             got = fn(*args)
             if inspect.isawaitable(got):
@@ -134,12 +153,13 @@ class StepsMixin:
             self._steps_off.add(name)
             return False
         finally:
-            _CAUGHT.reset(token)
-        if caught:
-            self._step_failed(name, caught[-1], logged=True)
+            _SAID.reset(token)
+        if said.caught:
+            self._step_failed(name, said.caught[-1], logged=True)
             self._steps_off.add(name)
             return False
-        self._step_clean(name)
+        if not said.not_due:
+            self._step_clean(name)
         return True
 
     def _steps_begin(self) -> None:

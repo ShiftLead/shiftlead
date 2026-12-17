@@ -411,6 +411,7 @@ class TickMixin:
         except OSError:
             seen = "none"
         if seen == self._setup_seen and time.monotonic() - self._setup_read_at < SETUP_EVERY:
+            steps.step_not_due()
             return
         self._setup_seen, self._setup_read_at = seen, time.monotonic()
 
@@ -449,7 +450,10 @@ class TickMixin:
     async def _version_notes(self) -> None:
         """The home's compare of its seats' tool versions (design §4.3 *An upgraded seat tool asks for the smoke*,
         TD-1727): the home's tick alone, at most every `VERSION_EVERY`; the pass never raises."""
-        if self.mode != "home" or time.monotonic() - self._version_read_at < VERSION_EVERY:
+        if self.mode != "home":
+            return
+        if time.monotonic() - self._version_read_at < VERSION_EVERY:
+            steps.step_not_due()
             return
         self._version_read_at = time.monotonic()
         try:
@@ -713,6 +717,8 @@ class TickMixin:
             self._prune_task = asyncio.create_task(
                 self._sweep(snapshot_at, live, live_ids, scratch, pruned_before, named)
             )
+        else:
+            steps.step_not_due()
 
     def _due_pressure(self, now: datetime) -> None:
         pressing = self._pressure_task is not None and not self._pressure_task.done()

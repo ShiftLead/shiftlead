@@ -144,7 +144,7 @@ class ServeMixin:
         # §4.2 *A background shell task* (TD-766): a live shell is working on its own too
         v["shells_live"] = agent_common.shells_live(s, now)
         down = s.host != self.host and not (self.links.get(s.host) or {}).get("up")
-        rings = getattr(adapters.find(s.adapter), "composer", None) is not None
+        rings = self._takes_a_ring(s)
         # a lapsed cache (TD-467); none after the cut-over, when the doorbell rings every session (§4.9e, TD-2580)
         cache = not self._first_shape_off and s.host == self.host and agent_common.cache_restarts(s, now)
         modal = s.host == self.host and agent_common.limit_is_modal(s, adapters.find(s.adapter))  # §4.3, TD-944
