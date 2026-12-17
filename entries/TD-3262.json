@@ -2,18 +2,19 @@
  "id": "TD-3262",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3262",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3262",
  "pr": 6262,
- "entered_at": "2026-12-17T00:55:52Z",
+ "entered_at": "2026-12-17T00:59:35Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 1,
-  "protected-read:refused": 1
+  "protected-read:refused": 1,
+  "review:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "f8a2b8ed79044d91edc02a5f8833f11fb71fe55c",
+   "head": "5620585284e6c39dfd84f3640b31a865f7ffe860",
    "stage": "review",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "protected-read": {
    "head": "f8a2b8ed79044d91edc02a5f8833f11fb71fe55c",
@@ -175,6 +176,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T00:55:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5620585284e6c39dfd84f3640b31a865f7ffe860. One finding, blocking. 1. The freshness keys name view fields, but the fingerprint is taken over raw records, so several new Inbox rows ask no build. `rows._shape` and `rows._urgent` run on the host agent's records (`RowsKeeper._follow`: the `list` answer and the `session` events). `ROW_KEYS` and `URGENT_KEYS` in src/shiftlead/ui/rows.py name `alarms`, `flag`, `where` and `cadence`, which `cards.view()` derives. The record fields behind them are `identity_alarms` (cards.py, `d[\"alarms\"] = alarm_view(s.get(\"identity_alarms\"))`), `git` (`d[\"flag\"]`, `d[\"where\"]`) and `checks` (`cadence_marks` reads `v[\"checks\"]`). None of the three is in SHAPE_KEYS + LIGHT_KEYS + ROW_KEYS. Run at the head, with `view()` -> `state_rows` for the rows and `rows._shape` / `rows._urgent` for the keys, on one exited record changing one field each: - `identity_alarms` raised: rows [] -> [alarm]; fingerprint unmoved, urgent unmoved - `checks` with a failed PR read: rows [] -> [cadence:7]; fingerprint unmoved - `git` dirty with 3 unpushed: rows [] -> [unpushed]; fingerprint unmoved So an identity alarm, a cadence-check-failed row or an unpushed-work row is missing from the Inbox page, a fresh navigation to it, its poll, the counts and the message page until the minute's build or an unrelated build. Before this PR each Inbox read derived them. Fix 5 and \u00a74.5 *How fresh* require every field a state row is made from in the fingerprint, and an alarm to ask a build at once; with `alarms` in URGENT_KEYS no raw delta ever does. The Done-when test for this passes without the behaviour: `test_every_field_that_moves_a_records_state_row_is_in_the_fingerprint` (tests/test_ui_inbox_kept.py:570) adds `identity_alarms` to `named` by hand, its last assert is satisfied by the view key `alarms`, and it changes neither `git` nor `checks`. Wanted: put the raw record fields in ROW_KEYS (at least `identity_alarms`, `git`, `checks`; audit the other view-only names such as `flag`, `where`, `cadence`, `held`, `ready`), put `identity_alarms` in URGENT_KEYS in place of `alarms`, and have the test compare against `rows._shape` / `rows._urgent` with no hand-added key, with cases for an alarm raised, a failed check and newly unpushed work.",
+   "by": "ao-shiftlead-review-td-3262",
+   "to": "build",
+   "head": "5620585284e6c39dfd84f3640b31a865f7ffe860",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3262",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:57:01Z",
+    "ended": "2026-12-17T00:59:35Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1650056,
+      "cache_write": 211686,
+      "input": 24,
+      "output": 14014,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3169
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 36,
+      "output": 17272,
+      "cache_read": 2467912,
+      "cache_write": 166350,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3318
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:59:35Z"
   }
  ],
  "intent": null,
