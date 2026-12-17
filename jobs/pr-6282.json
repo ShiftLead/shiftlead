@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6282",
+ "holder": null,
  "branch": "lift/TD-3367/live",
  "pr": 6282,
- "entered_at": "2026-12-17T03:03:59Z",
+ "entered_at": "2026-12-17T03:05:45Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "93eb3825f8f978439562986275e3aabf69d373be",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "93eb3825f8f978439562986275e3aabf69d373be",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "93eb3825f8f978439562986275e3aabf69d373be",
    "at": "2026-12-17T03:03:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 93eb3825f. Re-ran event_checks.py at origin/main's ledger: TD-3367 live passed (shiftlead@221bcc8e8); #6276's merge 9de8a2319 is in both that and the Log's evidence ba6d299e4; origin/main still carries the gate; the diff only drops the Blocked by line and adds the gate lifted Log line; merges cleanly with main.",
+   "by": "ao-shiftlead-protected-read-job-pr-6282",
+   "to": "merge",
+   "head": "93eb3825f8f978439562986275e3aabf69d373be",
+   "at": "2026-12-17T03:05:45Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "93eb3825f8f978439562986275e3aabf69d373be",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
