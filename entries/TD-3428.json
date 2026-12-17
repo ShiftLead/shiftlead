@@ -2,17 +2,18 @@
  "id": "TD-3428",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3428",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3428",
  "pr": 6390,
- "entered_at": "2026-12-17T23:34:42Z",
+ "entered_at": "2026-12-17T23:36:43Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "c95079c4050fafe8401954728a8c692472529139",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c95079c4050fafe8401954728a8c692472529139",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T23:34:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #6390 at c95079c4050fafe8401954728a8c692472529139: changes wanted, 2 findings, 1 blocking. 1. BLOCKING: the head no longer fits main, and it adds the second timestamp parser main now refuses. TD-3426 (#6387, cb0a7c4e5) merged after this branch was cut (merge base 64e43ecbe). (a) The PR conflicts with main in src/shiftlead/cli.py and src/shiftlead/ui/app.py (GitHub: CONFLICTING; `git merge-tree origin/main <head>` names both): main rewrote the same lines of `_login_line` and `login_tree` to call `sessionorc.instants.instant`. (b) `logins.reset_at` (src/sessionorc/logins.py:50-59) calls `datetime.fromisoformat` itself. Main's tests/test_instants.py::test_no_other_module_parses_an_instant fails on any `fromisoformat` in src outside sessionorc/instants.py, and design \u00a74.4 *One reader of a stamp* says every instant is read there. The head's green precheck ran on a tree without that test. The entry's Fix says to build on TD-3426's function if it has landed, and it has. Wanted: rebase on main; drop `reset_at`; `state_said` reads `till` with `instants.instant` (its default already reads a stamp with no offset as UTC); the `reset_at` assertions in tests/test_login_tree_one_rule.py go or move to `state_said`; precheck again on the new head. 2. Not blocking, fix in the same rebase: the text says this PR changes how `ao tools` reads a reset with no offset, and on main it no longer does. Since TD-3426, main's cli.py already reads `till` through `instant`, as UTC, the same as the page. So docs/history/TD-3428.md (\"`ao tools` read it as local time before\"), the archived entry's Log line, the test's comment and the PR body (\"TD-3426 ... has not landed. So `reset_at` is a small parser of its own\") should say the UTC reading is TD-3426's and this entry only moves the words and the place into one rule. The design sentence in \u00a74.2b stays true as written. Checked and found right: `logins.state_said` and `logins.tree` give the same words and groups the two old copies gave (an unknown state as it is, *limited* with no readable reset, a login not signed in never under its account); cli.py and ui/app.py keep only layout, and no other rule for a login's words or place is left in either; `LOGIN_STATES` has no other user; sessionorc imports nothing of shiftlead; no \u00a74.5a control changes; the design changes in the same PR (\u00a74.2b *A login's state*) with its history file. UI check: the heading and the page_widths line (360, 721, 1101 px) are there, and the screenshot docs/mockups/reviews/2026-12-17-td3428-login-tree.png shows what its line says, two logins under *Not signed in*, each reading *not signed in*.",
+   "by": "ao-shiftlead-protected-read-td-3428",
+   "to": "build",
+   "head": "c95079c4050fafe8401954728a8c692472529139",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3428",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T23:34:58Z",
+    "ended": "2026-12-17T23:36:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 775300,
+      "cache_write": 119124,
+      "input": 16,
+      "output": 5661,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8595
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T23:36:43Z"
   }
  ],
  "intent": null,
