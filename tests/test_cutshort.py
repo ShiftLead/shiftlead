@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -36,9 +37,8 @@ def gh(root: Path, *args: str) -> str:
     return subprocess.run(["gh", *args], cwd=str(root), capture_output=True, text=True, check=True).stdout.strip()
 
 
-@pytest.fixture
-def repo(tmp_path, forge) -> Path:
-    root = tmp_path / "repo"
+def made(root: Path, forge) -> Path:
+    """A checkout at `root` with a board, its origin a fake forge's."""
     (root / "docs").mkdir(parents=True)
     git(root, "init", "-q", "-b", "main")
     git(root, "config", "user.email", "t@example.com")
@@ -49,6 +49,11 @@ def repo(tmp_path, forge) -> Path:
     git(root, "commit", "-q", "-m", "init")
     forge(root)
     return root
+
+
+@pytest.fixture
+def repo(tmp_path, forge) -> Path:
+    return made(tmp_path / "repo", forge)
 
 
 def prs(root: Path) -> dict[str, dict]:
@@ -332,6 +337,49 @@ def test_each_repo_is_asked_once_by_its_first_checkout_there_is(repo, tmp_path):
     git(second, "init", "-q")
     got = cutshort.sweep([tmp_path / "missing" / "repo", repo, second], now=now)
     assert got == [{"repo": "repo", "branch": branch, "pr": 1, "action": "closed"}]
+
+
+def test_a_host_without_gh_skips_each_repo_and_says_why(repo, tmp_path, monkeypatch, caplog):
+    branch = f"board/repo/{stamp(datetime.now(UTC) - LATER)}-abcdef0"
+    pushed(repo, branch)
+    other = tmp_path / "other"
+    other.mkdir()
+    caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
+    why = "gh is not installed"
+    with monkeypatch.context() as m:
+        m.setattr(cutshort.shutil, "which", lambda name: None)
+        got = cutshort.sweep([repo, other])
+    assert got == [{"repo": r, "action": "skipped", "why": why} for r in ("repo", "other")]
+    for r in ("repo", "other"):
+        assert f"{r} skipped until the next pass ({why})" in caplog.text
+    assert branch in heads(repo)
+
+
+def test_one_repo_s_fault_is_logged_and_the_pass_goes_on(repo, tmp_path, forge, monkeypatch, caplog):
+    """The forge's answer for the first repo lacks a field the pass reads, a fault it does not expect: the pass
+    raises nothing, its log has the traceback, and the next repo's branch is deleted all the same."""
+    other = made(tmp_path / "other", forge)
+    old = stamp(datetime.now(UTC) - LATER)
+    pushed(repo, f"board/repo/{old}-abcdef0")
+    pushed(other, f"board/other/{old}-abcdef0")
+    rows = json.dumps([{"headRefName": f"board/repo/{old}-abcdef0", "body": board.PR_BODY}])  # no `number`
+    (tmp_path / "rows.json").write_text(rows)
+    script = (
+        f'#!/bin/sh\nif [ "$(pwd -P)" = "{repo.resolve()}" ]; then exec cat "{tmp_path}/rows.json"; fi\n'
+        f'exec "{shutil.which("gh")}" "$@"\n'
+    )
+    caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
+    with monkeypatch.context() as m:
+        first_on_path(m, tmp_path / "odd-bin", "gh", script)
+        got = cutshort.sweep([repo, other])
+    assert got == [
+        {"repo": "repo", "action": "skipped", "why": "failed"},
+        {"repo": "other", "branch": f"board/other/{old}-abcdef0", "pr": None, "action": "deleted"},
+    ]
+    (fault,) = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert fault.getMessage() == "cut-short write: repo failed"
+    assert fault.exc_info and fault.exc_info[0] is KeyError
+    assert f"board/repo/{old}-abcdef0" in heads(repo) and heads(other) == {"main"}
 
 
 async def test_the_home_runs_the_pass_at_its_start_and_then_hourly(agent, repo, monkeypatch, caplog):
