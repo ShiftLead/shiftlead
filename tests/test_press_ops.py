@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -296,6 +297,79 @@ def test_a_ledger_rows_signature_and_its_line():
     opsmod.lay([row], [op])
     assert row["op_err"]["words"] == "hold not lifted: no" and row["op_err"]["changed"] is False
     assert row["op_err"]["line"] == "Hold not lifted: no."
+
+
+def _failed(**kw: Any) -> dict[str, Any]:
+    """A failed operation on `_row()`, pressed when the row read otherwise (`was`)."""
+    return {"id": "op-f", "state": "failed", "root": "/r", "target": "board:abc", "words": "decide",
+            "error": "the line moved", "sent": False, "was": "another", "actor": "person",
+            "ended": "2026-12-14T10:00:00+00:00", **kw}  # fmt: skip
+
+
+def test_an_operation_and_a_row_with_no_root_meet_on_no_root(monkeypatch, tmp_path):
+    """No root is the empty root, however it is missing — never the directory the UI runs in, whose own row a
+    rootless operation's line would then be drawn on (TD-3285)."""
+    monkeypatch.chdir(tmp_path)
+    rows = [_row(root=None), _row(root=""), _row(root=str(tmp_path))]
+    opsmod.lay(rows, [_failed(root=None)])
+    assert [bool(r["op_err"]) for r in rows] == [True, True, False]
+    assert opsmod.board_target(rows[0]) == ("", "board:abc")
+
+
+def test_a_root_that_cannot_be_resolved_is_compared_as_it_is_written(monkeypatch, tmp_path):
+    """A root whose resolve raises `OSError` (a relative one, the working directory gone) is its own words: the rows
+    are still built, and the line is laid where the words agree (TD-3285)."""
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    rows = [_row(root="rel"), _row(root="other")]
+    with monkeypatch.context() as m:
+        m.chdir(gone)
+        gone.rmdir()
+        with pytest.raises(OSError):
+            Path("rel").resolve()
+        opsmod.lay(rows, [_failed(root="rel")])
+        assert opsmod.board_target(rows[0]) == ("rel", "board:abc")
+    assert rows[0]["op_err"]["op"] == "op-f" and rows[1]["op_err"] is None
+
+
+@pytest.mark.parametrize("more", [{"applying": {"act": "decide"}}, {"then_yours": ["TD-61"]}])
+@pytest.mark.parametrize("kind", ["board", "ledger"])
+def test_a_row_under_way_or_not_yet_the_readers_is_never_offered_a_press_again(kind, more):
+    """A row a press is under way on, or that is the reader's only once something else lands (`then_yours`), draws no
+    answer: its line says the row reads otherwise and never *press again* (§4.5 *Responsiveness* rule 2, TD-3285)."""
+    led = {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": ["Go"]}
+    target = "board:abc" if kind == "board" else f"ledger:{queue_mod.qid('r', 'TD-60')}"
+    plain, held = ({**(_row() if kind == "board" else led), **m} for m in ({}, more))
+    opsmod.lay([plain, held], [_failed(target=target)])
+    assert plain["op_err"]["line"].endswith("It now reads as above; press again to answer it.")
+    assert held["op_err"]["answers"] is False
+    assert held["op_err"]["line"].endswith("It now reads as above.")
+
+
+def test_a_failed_done_is_worded_by_its_row():
+    """A failed *done* reads *not done* on a ledger row and *not checked off* on a board line (TD-3285)."""
+    led = {"row": "ledger", "name": "r", "id": "TD-60", "root": "/r", "title": "t", "answers": ["Go"]}
+    brd = _row()
+    opsmod.lay([led, brd], [_failed(id="op-l", target=f"ledger:{queue_mod.qid('r', 'TD-60')}", words="done"),
+                            _failed(id="op-b", words="done")])  # fmt: skip
+    assert led["op_err"]["words"] == "not done: the line moved"
+    assert brd["op_err"]["words"] == "not checked off: the line moved"
+
+
+def test_the_newest_failure_on_a_target_is_the_one_drawn():
+    """Whatever order the home lists them in, the failure that ended last is drawn, and an operation that has not
+    failed — one running, one done since — is never drawn as a failure (TD-3285)."""
+    old = _failed(id="op-old", error="first", ended="2026-12-14T10:00:00+00:00")
+    new = _failed(id="op-new", error="second", ended="2026-12-14T10:05:00+00:00")
+    done = _failed(id="op-done", state="done", error=None, ended="2026-12-14T10:09:00+00:00")
+    running = _failed(id="op-run", state="running", error=None, ended=None)
+    for ops in ([old, new], [new, old], [done, new, old, running], [running, old, new, done]):
+        row = _row()
+        opsmod.lay([row], ops)
+        assert row["op_err"]["op"] == "op-new" and row["op_err"]["words"] == "not decided: second"
+    row = _row()
+    opsmod.lay([row], [running, done])
+    assert row["op_err"] is None
 
 
 def _witness_tasks(agent) -> list[asyncio.Task[Any]]:
