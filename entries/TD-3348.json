@@ -2,17 +2,17 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3348",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T02:32:42Z",
+ "entered_at": "2026-12-17T10:55:48Z",
  "counts": {
-  "design:work-pushed": 3,
+  "design:work-pushed": 4,
   "first-read:changes-wanted": 3
  },
- "moves": 6,
- "offers": 2,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -355,6 +355,55 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T05:14:57Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Third read's three findings answered at e8ef5524: the unit-by-unit path writes only the card's mark, so the Decide/Do pill and the stalled link stay; the compared form leaves qoff out; rule 4 is in the present tense. TD-3364 has the tests.",
+   "by": "ao-shiftlead-design-td-3348",
+   "to": "first-read",
+   "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
+   "run": {
+    "session": "ao-shiftlead-design-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T09:58:06Z",
+    "ended": "2026-12-17T10:55:48Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 2356487,
+      "cache_write": 123532,
+      "input": 2510,
+      "output": 15931,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7882
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 344,
+      "output": 78900,
+      "cache_read": 16456606,
+      "cache_write": 392932,
+      "turns": 160,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.0142
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T10:55:48Z"
   }
  ],
  "intent": null,
