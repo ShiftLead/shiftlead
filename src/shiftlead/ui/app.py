@@ -3248,18 +3248,22 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # an older agent or a node's link down: the headers lose their notes, and the kind lists stand
         info: dict[str, Any] = {} if isinstance(first[1], Exception) else dict(first[1])
         queue: dict[str, Any] | None = None if isinstance(first[5], Exception) else first[5]
-        icons, seats, flows, spend, defs, failed = await asyncio.gather(
-            role_icons(sessions),
-            seats_of(sessions),
-            flow_views(sessions, org),
-            h.team_spend(),
-            h.defs(),
-            h.failed_ops(),
-        )
+        # each part of the route's own work is a step of its own, so the steps cover it (§4.5 *Responsiveness*, *The
+        # Repo page's own time* item 1, TD-3361)
+        with timing.step("people"):  # the cards' second gather, its RPCs within it
+            icons, seats, flows, spend, defs, failed = await asyncio.gather(
+                role_icons(sessions),
+                seats_of(sessions),
+                flow_views(sessions, org),
+                h.team_spend(),
+                h.defs(),
+                h.failed_ops(),
+            )
         with timing.step("views"):
             vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
-        strip = teams_view(sessions, info.get("waiting") or {})
-        await h.with_lanes(strip["teams"], sessions)  # what a team with no record holds (TD-781)
+        with timing.step("strip"):
+            strip = teams_view(sessions, info.get("waiting") or {})
+            await h.with_lanes(strip["teams"], sessions)  # what a team with no record holds (TD-781)
         with timing.step("groups"):
             # the Org's own groups and layout (§4.9 *The Sessions page*), cut to this repo's items (TD-740)
             groups = team_groups(
@@ -3289,14 +3293,26 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # shown", TD-704), a seat named by
         # its record's name, else its id — no seat's mail is read here
         names = {str(s.get("id")): str(s.get("name") or s.get("id")) for s in sessions if s.get("id")}
-        standing = pr_standing((r.get("pr_orders") or {}).get("reads"), names, now)
+        with timing.step("prs"):
+            standing = pr_standing((r.get("pr_orders") or {}).get("reads"), names, now)
+            prs = pr_rows(
+                r,
+                members,
+                standing,
+                now,
+                sessions,
+                [g["members"] for g in serving],
+                str(info.get("home") or hosts.home_name()),
+            )
         rel = (r.get("ledger") or {}).get("path") or ""
         ledger_file = str(Path(str(r.get("root") or "")) / rel) if rel else ""
-        # (3) Waiting on you: the Inbox's horizon cut to the repo — due rows, coming up, the fold, the line (TD-220)
-        hz = with_standings(horizon_of(board, str(r.get("root") or "")), sessions, now)
-        boards = hz["due"]
-        # the board's columns are the servicing teams' flows' stages, read off the loop (§4.5 screen 11, TD-903)
-        flows_here = await asyncio.to_thread(repo_board.team_stages, org, teams, str(r.get("root") or ""))
+        with timing.step("waiting"):
+            # (3) Waiting on you: the Inbox's horizon cut to the repo — due rows, coming up, the fold, the line (TD-220)
+            hz = with_standings(horizon_of(board, str(r.get("root") or "")), sessions, now)
+            boards = hz["due"]
+        with timing.step("stages"):
+            # the board's columns are the servicing teams' flows' stages, read off the loop (§4.5 screen 11, TD-903)
+            flows_here = await asyncio.to_thread(repo_board.team_stages, org, teams, str(r.get("root") or ""))
         # the answered questions as the Inbox stamps them (`_owing`: what the person answered); unread, the
         # rows read as before — never the page's failure
         asked: list[dict[str, Any]] = []
@@ -3306,7 +3322,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             handed = [e for e in first[-1].get("handed") or () if isinstance(e, dict)]
             for e in asked:
                 _owing(e, None, now)
-        with timing.step("lists"):  # the ledger's lists, the cards and the rows the page draws (TD-893)
+        with timing.step("lists"):  # the kept lists' pass alone (TD-893, TD-3361)
             # the teams' lanes over the ledger and the board's work orders (§4.4 *In a team's lanes*, TD-384)
             lanes = teamrun.repo_lanes(teamrun.lane_entries(r), str(r.get("root") or ""), sessions)
             names = {str(s["id"]): str(s.get("name") or s["id"]) for s in sessions if s.get("id")}
@@ -3316,13 +3332,21 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 if lists_base is not None
                 else ledger_lists(r, motion, lanes, now, names)
             )
-            # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
-            opened = [k for k in str(request.query_params.get("open") or "").split(",") if k]
+        # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
+        opened = [k for k in str(request.query_params.get("open") or "").split(",") if k]
+        with timing.step("columns"):  # the board's columns and Doing
             cards = debt_cards(queue, name, lists) if (r.get("ledger") or {}).get("entries") is not None else None
             drows = repo_doing(serving)
             newest: dict[str, str] = {}
             for d in drows[0]:  # newest first: each doer's first is its newest kept line
                 newest.setdefault(str(d.get("name") or ""), str(d.get("text") or ""))
+            # only what is shown (§4.5 *Page loads*, TD-3197): the newest rows and their doers' chips, counts whole
+            doing = doing_sent(
+                drows[0],
+                doing_chips(drows[0], [g["team"] for g in serving]),
+                opened,
+                {str(m.get("id") or "") for m in members},
+            )
             bd = repo_board.board(
                 cards,
                 lists,
@@ -3333,6 +3357,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 newest,
                 [e for e in lists[0]["rows"] if e.get("work_order")] if lists else [],
             )
+        with timing.step("foryou"):
             # For you's rows are the Inbox's ledger rows, and a due board line naming one is drawn in its place
             # and not again under Waiting on you (§4.5 screen 11 *For you*)
             if fy_kept is not None:  # the kept rows' own, this repo's group (TD-3244)
@@ -3370,6 +3395,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             fy_ids = {str(x["id"]) for g in bd["foryou"]["groups"] for x in g["rows"]} | {
                 str(x["id"]) for x in bd["foryou"]["claimed"]
             }
+        with timing.step("waiting"):
             # a line not yet due that the horizon draws is placed too, with its due words (TD-1362): drawn under
             # *Not due yet* as well, it put the entry's own **Lift the hold** / **Answer…** beside its question
             # …at the first For you row it covers, in `covered`'s order, with its *holds* line (TD-1380); a line
@@ -3394,68 +3420,52 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             boards = [fy_holds(b) for b in boards if str(b.get("id")) not in placed]
             if hz.get("ahead"):
                 hz = {**hz, "ahead": [fy_holds(b) for b in hz["ahead"] if str(b.get("id")) not in placed]}
-            ctx = {
-                "r": r,
-                "name": name,
-                "groups": items,  # the Org's items, drawn by its partials (TD-740)
-                "facet": facet,
-                "teams": teams,
-                "prs": pr_rows(
-                    r,
-                    members,
-                    standing,
-                    now,
-                    sessions,
-                    [g["members"] for g in serving],
-                    str(info.get("home") or hosts.home_name()),
-                ),
-                "lists": lists,
-                # the board: For you, the flows' worker stages, Review, Merged (§4.5 screen 11, TD-903)
-                "bd": bd,
-                "fy_rows": fy_rows,
-                "fy_boards": fy_boards,
-                "board_teams": len(teams),
-                # (3) Recently completed: the window's closed entries and the PRs that closed them (TD-604)
-                "completed": (completed := completed_rows(r, sessions, now, info.get("promotes"))),
-                # the count line's lanes line, once per team servicing the repo (§4.4 *In a team's lanes*, TD-361)
-                "lanes": [
-                    ln
-                    for team, got in lanes.items()
-                    if (ln := lanes_line(team, got, teamrun.lane_kinds(r), entries_by_id(r)))
-                ],
-                # under them, *needs a team* and each stale-team note (§4.4 *An entry names its team*, TD-764):
-                # after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A stale
-                # team*, TD-2604), started or not
-                "team_notes": team_notes(
-                    r, stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)), sessions
-                ),
-                "boards": boards,
-                "horizon": hz,
-                # only what is shown (§4.5 *Page loads*, TD-3197): the newest rows and their doers' chips, counts whole
-                **dict(
-                    zip(
-                        ("doing", "chips", "doing_more"),
-                        doing_sent(
-                            drows[0],
-                            doing_chips(drows[0], [g["team"] for g in serving]),
-                            opened,
-                            {str(m.get("id") or "") for m in members},
-                        ),
-                        strict=True,
-                    )
-                ),
-                "doer_w": drows[1],
-                # a file link (§4.6, TD-689): the file form with `:1`, the repo's checkout opened first; a v2
-                # directory's is the folder form with no line, one launch (§4.5a *Open ledger*, TD-1146)
-                "ledger_editor": ledger_link(ledger_file) if ledger_file else None,
-                # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
-                "seams": missing_seams(r),
-                "host": host_name(),
-                "active": "",
-                "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
-            }
-            # only what is shown (§4.5 *Page loads*, TD-882): the counts read the lists whole first
-            ctx["win"] = send_folds(lists, completed, repo_window(request.query_params), opened)
+        with timing.step("completed"):
+            # (3) Recently completed: the window's closed entries and the PRs that closed them (TD-604)
+            completed = completed_rows(r, sessions, now, info.get("promotes"))
+        with timing.step("notes"):
+            # under the lanes line, *needs a team* and each stale-team note (§4.4 *An entry names its team*, TD-764):
+            # after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A stale
+            # team*, TD-2604), started or not
+            notes = team_notes(
+                r, stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)), sessions
+            )
+        ctx = {
+            "r": r,
+            "name": name,
+            "groups": items,  # the Org's items, drawn by its partials (TD-740)
+            "facet": facet,
+            "teams": teams,
+            "prs": prs,
+            "lists": lists,
+            # the board: For you, the flows' worker stages, Review, Merged (§4.5 screen 11, TD-903)
+            "bd": bd,
+            "fy_rows": fy_rows,
+            "fy_boards": fy_boards,
+            "board_teams": len(teams),
+            "completed": completed,
+            # the count line's lanes line, once per team servicing the repo (§4.4 *In a team's lanes*, TD-361)
+            "lanes": [
+                ln
+                for team, got in lanes.items()
+                if (ln := lanes_line(team, got, teamrun.lane_kinds(r), entries_by_id(r)))
+            ],
+            "team_notes": notes,
+            "boards": boards,
+            "horizon": hz,
+            **dict(zip(("doing", "chips", "doing_more"), doing, strict=True)),
+            "doer_w": drows[1],
+            # a file link (§4.6, TD-689): the file form with `:1`, the repo's checkout opened first; a v2
+            # directory's is the folder form with no line, one launch (§4.5a *Open ledger*, TD-1146)
+            "ledger_editor": ledger_link(ledger_file) if ledger_file else None,
+            # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
+            "seams": missing_seams(r),
+            "host": host_name(),
+            "active": "",
+            "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
+        }
+        # only what is shown (§4.5 *Page loads*, TD-882): the counts read the lists whole first
+        ctx["win"] = send_folds(lists, completed, repo_window(request.query_params), opened)
         if not part:  # the page's top bar, from the reads above; the part is the page's body alone
             usage, gate = first[6:8]  # read once: a refused `usage` is no chip, a refused `gate` no lines
             ctx["usage"] = (
