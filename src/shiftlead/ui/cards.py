@@ -31,6 +31,7 @@ from sessionorc.models import (
     has_control,
     open_prompts,
     pr_marks,
+    repo_reading,
     report_head,
     report_line,
     report_ref,
@@ -192,10 +193,8 @@ def pr_repo(s: Mapping[str, Any], repos: Mapping[str, Any] | None) -> str:
     reading of it."""
     if not repos or not s.get("repo"):
         return ""
-    want = str(Path(str(s["repo"])).resolve())
-    return next(
-        (str(root) for root, r in repos.items() if isinstance(r, dict) and str(Path(str(root)).resolve()) == want), ""
-    )
+    got = repo_reading(s["repo"], repos)
+    return str(got[0]) if got else ""
 
 
 def repo_pr_marks(root: str, reading: Any) -> dict[str, str]:

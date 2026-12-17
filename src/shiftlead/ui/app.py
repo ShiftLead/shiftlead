@@ -336,6 +336,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _ledger_cross,  # noqa: F401
     _ledger_group,  # noqa: F401
     _ledger_stamp,  # noqa: F401
+    _live_named,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
     _order_teams,  # noqa: F401
@@ -2287,8 +2288,8 @@ class Readings:
         return {**mine["inbox"], "sections": mine["sections"], "down": self.rows.down if self.rows else None}
 
     async def rows_build(self) -> dict[str, Any]:
-        """The rows' one build (TD-3192, TD-3217), on the readings whole: the `repos` reading once, without the
-        ledger's history alone, the records, the person inbox and the `queue` reading, then what is true for
+        """The rows' one build (TD-3192, TD-3217): the `repos` reading once, without the parts no row of it reads
+        (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox and the `queue` reading, then what is true for
         everyone — every repo's board rows, derived again only for the repos whose reading moved — and a person's
         view of it by name: the ledger's rows that wait on them, each repo's derived again only where its reading or
         what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
@@ -2296,13 +2297,14 @@ class Readings:
         (`rows.made_from`). Run by the keeper in a context of its own, never a request's.
 
         The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
-        host's entry, a checkout's board path, the profiles and logins — is read once per build."""
+        host's entry, a checkout's board path, the profiles and logins — is read once per build, and a scan its rows
+        share is an index made on its first ask and gone with the build (`reading.once_of`, TD-3410)."""
         with reading_mod.one_reading():
             return await self._rows_build()
 
     async def _rows_build(self) -> dict[str, Any]:
         _DERIVING.set(True)
-        _REPOS_MEMO.set({"omit": ("ledger.recent",)})
+        _REPOS_MEMO.set({"omit": REPOS_OMIT_INBOX})  # what no row of it reads stays at the home (TD-3410)
         _BUILT.set({})
         with contextlib.suppress(Exception):  # display settings: a failed read keeps the last
             uiconf.set_read(await self.call("settings"))
@@ -2546,7 +2548,9 @@ class Readings:
         icons = await role_icons(fleet)
         seats = await self.seats_of(fleet)
         # what each waits on (§4.2 *Waiting*, TD-428), so a row's pill is the Org card's
-        waits, repos = await self.person_waits(), (await self.repo_facts())[0]
+        waits, repos = await self.person_waits(), {}
+        with contextlib.suppress(Exception):  # an older agent, a node's link down: no marks, no PR rows
+            repos = await self.repos()
         # every record's view off the loop (TD-670): ~2 ms a record with the live home's repo readings,
         # on every recount of the Inbox's counts as on the page's read
         views = await asyncio.to_thread(
@@ -6386,10 +6390,10 @@ async def inbox_reading(
         entries_open=lf.get("entries"),
         archived_week=inbox.get("archived_week") or 0,
     )
-    later = split_later(lf, hz["ahead"], index, hz["hidden"], entries=lf.get("entries"), waiting=hz["waiting"])[2]
     # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there (§4.5 screen 6
-    # *Where a row is drawn*, TD-771): *Later* keeps the rest
-    lf, ahead, _, unshown = split_later(
+    # *Where a row is drawn*, TD-771): *Later* keeps the rest. One split answers both: which rows a card takes does not
+    # depend on the due lines (TD-3410)
+    lf, ahead, later, unshown = split_later(
         lf, hz["ahead"], index, hz["hidden"], hz["due"], lf.get("entries"), hz["waiting"]
     )
     hz = horizon_left(hz, ahead, unshown)

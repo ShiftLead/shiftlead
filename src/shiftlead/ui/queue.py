@@ -22,6 +22,7 @@ from sessionorc import board as board_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
+from sessionorc import reading as reading_mod
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
@@ -610,12 +611,19 @@ def synopsis_view(syn: Any) -> dict[str, Any] | None:
     TD-1536): `{editor, web}` — `editor` the person's file link to the copy on this host's disk (`editor_file_link`,
     None under `open_in: none`, a template with no `{path}`, or no copy on the disk), `web` the file on GitHub,
     `<repo_web>/blob/<branch>/<path>`, the branch percent-encoded with its `/` kept ('' where the repo's origin is
-    no GitHub). `syn` is the reading's `{editor_path, branch, path, root}` (a mapping, or `card_index`'s tuple of
-    them in that order); None where there is neither link, or no synopsis."""
+    no GitHub; read once a reading for one synopsis, TD-3410). `syn` is the reading's `{editor_path, branch, path,
+    root}` (a mapping, or `card_index`'s tuple of them in that order); None where there is neither link, or no
+    synopsis."""
     if isinstance(syn, tuple):
         syn = dict(zip(("editor_path", "branch", "path", "root"), syn, strict=False))
     if not isinstance(syn, Mapping) or not syn.get("path"):
         return None
+    key = ("queue.synopsis_view", *(str(syn.get(k) or "") for k in ("editor_path", "branch", "path", "root")))
+    got = reading_mod.once(key, lambda: _synopsis_links(syn))
+    return dict(got) if got else None
+
+
+def _synopsis_links(syn: Mapping[str, Any]) -> dict[str, Any] | None:
     editor = editor_file_link(str(syn["editor_path"])) if syn.get("editor_path") else None
     base = review_mod.repo_web(str(syn.get("root") or "")) if syn.get("root") and syn.get("branch") else ""
     web = f"{base}/blob/{quote(str(syn['branch']), safe='/')}/{syn['path']}" if base else ""

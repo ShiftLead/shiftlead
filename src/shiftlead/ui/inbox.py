@@ -2851,10 +2851,14 @@ def _board_holder(
 
 def _board_named(r: Mapping[str, Any], records: Collection[Mapping[str, Any]]) -> str:
     """The name of a live record the board row's `session` names (its name, its id, or its tool's
-    session id by the board's eight-character prefix), or empty."""
+    session id by the board's eight-character prefix), or empty. Read once a reading for one `session` (TD-3410)."""
     sess = str(r.get("session") or "")
     if not sess:
         return ""
+    return reading_mod.once_of(("inbox.board_named", sess), (records,), lambda: _live_named(sess, records))
+
+
+def _live_named(sess: str, records: Collection[Mapping[str, Any]]) -> str:
     for rec in records:
         if not isinstance(rec, Mapping) or rec.get("state") in mail_mod._NOT_LIVE:
             continue

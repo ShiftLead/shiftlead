@@ -17,12 +17,13 @@ hours of a four-session team, a lead over three free-pick grinders, on 2026-09-1
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from sessionorc import adapters, ledgerboard, naming
+from sessionorc import reading as reading_mod
 from sessionorc.models import (
     ALL_GRANTS,
     PERSON,
@@ -1305,13 +1306,27 @@ _NOT_LIVE = ("exited", "closed", "scheduled")  # a record that holds no lease on
 def lease_holders(ref: str, records: Iterable[Mapping[str, Any]], now: datetime) -> list[Mapping[str, Any]]:
     """Every live record, as the `list` RPC hands it over, with an unexpired declared lease on
     `ref` (design §4.8, `LEASE_TTL`) — the reading `_lease_holders` makes at the home when the
-    person's answer is mailed, made again here from the records a page or `ao inbox` already holds."""
-    out: list[Mapping[str, Any]] = []
+    person's answer is mailed, made again here from the records a page or `ao inbox` already holds. Inside a
+    reading the records' claims are read once, at the first ask's `now`, however many refs are asked of them
+    (TD-3410); what it answers is read, never written."""
+    if reading_mod.memo() is None or not isinstance(records, Collection):
+        return _leases(records, now, ref).get(ref, [])
+    return reading_mod.once_of("mail.leases", (records,), lambda: _leases(records, now)).get(ref, [])
+
+
+def _leases(
+    records: Iterable[Mapping[str, Any]], now: datetime, only: str | None = None
+) -> dict[str, list[Mapping[str, Any]]]:
+    """The live records by each ref they hold an unexpired declared lease on, in the records' order; of `only` alone
+    where it is given."""
+    out: dict[str, list[Mapping[str, Any]]] = {}
     for r in records:
         if not isinstance(r, Mapping) or r.get("state") in _NOT_LIVE:
             continue
         for p in r.get("progress") or ():
-            if not isinstance(p, Mapping) or p.get("ref") != ref or p.get("status") != "claimed":
+            if not isinstance(p, Mapping) or p.get("status") != "claimed" or not isinstance(p.get("ref"), str):
+                continue
+            if only is not None and p["ref"] != only:
                 continue
             if (p.get("source") or "declared") != "declared":
                 continue
@@ -1319,8 +1334,8 @@ def lease_holders(ref: str, records: Iterable[Mapping[str, Any]], now: datetime)
                 at = datetime.fromisoformat(str(p.get("at") or "").replace("Z", "+00:00"))
             except ValueError:
                 continue
-            if at.tzinfo is not None and now - at < LEASE_TTL and r not in out:
-                out.append(r)
+            if at.tzinfo is not None and now - at < LEASE_TTL and r not in (held := out.setdefault(p["ref"], [])):
+                held.append(r)
     return out
 
 
