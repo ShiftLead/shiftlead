@@ -3,8 +3,8 @@ page open `/events?light=1`, since they read only `rows`, `counts`, `usage` and 
 each still reads its lists again on a `rows` move and on a `counts` move, and draws the counts.
 
 Under node, with a fake clock, a fake socket and a fake `document` that dispatches: app.js is evaluated, each
-page's stream block (from its `let soon = null;` to its `ao:counts` listener) is run with the real
-`connectEvents`, and frames are said on the socket it opened."""
+page's stream block (from its `let rowsRev = null;` to its `ao:counts` listener) is run with the real
+`connectEvents` and the real `AO.readGate` (TD-3364), and frames are said on the socket it opened."""
 
 from __future__ import annotations
 
@@ -23,11 +23,11 @@ END = "rev = r === undefined ? rev : r;\n    });"
 
 
 def _block(start: str, stop: str) -> str:
-    """The page's stream block: its last `let soon = null;` before the rows' handler, to its counts listener's end."""
+    """The page's stream block: from its rows' handler to its counts listener's end."""
     page = JS[JS.index(start) :]
     page = page[: page.index(stop)]
     rows = page.index("let rowsRev = null;")
-    return page[page.rindex("let soon = null;", 0, rows) : page.index(END, rows) + len(END)]
+    return page[rows : page.index(END, rows) + len(END)]
 
 
 BLOCKS = {
@@ -42,7 +42,7 @@ const BLOCKS = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const noop = () => {};
 let now = 1e9, timers = [];
 Date.now = () => now;
-const advance = (ms) => {
+const advance = async (ms) => {
   const end = now + ms;
   for (;;) {
     timers.sort((a, b) => a.at - b.at);
@@ -51,6 +51,7 @@ const advance = (ms) => {
     timers.shift(); now = t.at; t.f();
   }
   now = end;
+  await new Promise((res) => setImmediate(res));  // a read's end is a promise's
 };
 global.setTimeout = (f, ms) => { const t = { f, at: now + (ms || 0) }; timers.push(t); return t; };
 global.clearTimeout = (t) => { timers = timers.filter((x) => x !== t); };
@@ -83,32 +84,38 @@ const drawn = [];
 const draw = AO.drawCounts;
 AO.drawCounts = (got) => { drawn.push(got.rev); return draw(got); };
 const out = {};
+(async () => {
 for (const [name, block] of Object.entries(BLOCKS)) {
   sockets = []; timers = []; listeners = {}; drawn.length = 0;
   let rereads = 0;
-  new Function("connectEvents", "reread", "document", block)(AO.connectEvents, () => rereads++, document);
+  const gate = AO.readGate({ send: () => { rereads++; } });
+  new Function("connectEvents", "gate", "document", block)(AO.connectEvents, gate, document);
   const s = sockets[sockets.length - 1];
   s.readyState = 1;
   const say = (ev) => s.onmessage({ data: JSON.stringify(ev) });
   const r = { url: s.url };
-  say({ event: "rows", rev: 1 }); advance(10);
+  say({ event: "rows", rev: 1 }); await advance(5000);
   r.first_rows = rereads;  // the stream's first `rows` is the page's own reading, read again by nobody
-  say({ event: "rows", rev: 1 }); advance(10);
+  say({ event: "rows", rev: 1 }); await advance(5000);
   r.same_rows = rereads;
-  say({ event: "rows", rev: 2 }); advance(10);
-  r.moved_rows = rereads;
-  say({ event: "session", id: "s1", state: "working" }); advance(5000);
+  say({ event: "session", id: "s1", state: "working" }); await advance(5000);
   r.after_session = rereads;
-  say({ event: "counts", rev: 7, needs: 2, queue_n: 1 }); advance(5000);
+  say({ event: "counts", rev: 7, needs: 2, queue_n: 1 }); await advance(5000);
   r.first_counts = rereads;
-  say({ event: "counts", rev: 8, needs: 3, queue_n: 1 }); advance(1000);
-  r.counts_soon = rereads;
-  advance(1000);
+  // one change moves both: the counts come inside the wait the rows started
+  say({ event: "rows", rev: 2 }); await advance(1000);
+  r.rows_soon = rereads;
+  say({ event: "counts", rev: 8, needs: 3, queue_n: 1 }); await advance(1000);
+  r.both_moved = rereads;
+  await advance(5000);
+  r.later = rereads;
+  say({ event: "counts", rev: 9, needs: 4, queue_n: 1 }); await advance(1600);
   r.counts_moved = rereads;
   r.drawn = drawn.slice();
   out[name] = r;
 }
 console.log(JSON.stringify(out));
+})();
 """
 
 
@@ -135,8 +142,7 @@ def test_the_queue_and_a_cards_page_open_the_light_stream(probe, page):
 @pytest.mark.parametrize("page", ["queue", "card"])
 def test_each_reads_again_on_a_rows_move_and_draws_the_counts(probe, page):
     got = probe[page]
-    assert (got["first_rows"], got["same_rows"], got["moved_rows"]) == (0, 0, 1)
-    assert got["after_session"] == 1  # a session's delta moves nothing here
-    # the counts are drawn, and a moved count reads the lists again once, a second and a half after it
-    assert got["drawn"] == [7, 8]
-    assert (got["first_counts"], got["counts_soon"], got["counts_moved"]) == (1, 1, 2)
+    assert (got["first_rows"], got["same_rows"], got["after_session"], got["first_counts"]) == (0, 0, 0, 0)
+    # the counts are drawn as they come; a `rows` and a `counts` move inside one wait of 1.5 s are one read (TD-3364)
+    assert got["drawn"] == [7, 8, 9]
+    assert (got["rows_soon"], got["both_moved"], got["later"], got["counts_moved"]) == (0, 1, 1, 2)

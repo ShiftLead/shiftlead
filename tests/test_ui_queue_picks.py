@@ -322,15 +322,14 @@ def test_a_wider_window_is_read_once_and_a_narrower_answers_from_what_is_held(tm
     qjs = js[js.index("AO.queue = function") : js.index("AO.repo = function")]
     # the lists' read asks for the window held, or the wider one picked; the head's hold lifts once it is drawn
     assert 'q.set("win", win)' in qjs
-    assert 'const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();' in qjs
+    assert 'const win = winOut = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();' in qjs
     # a read that fell short of its window is the poll's to repeat
-    assert "if (read && AO.qWinFetch(loaded(), win) === win) short = win;" in qjs
+    assert "if (AO.qWinFetch(loaded(), win) === win) short = win;" in qjs
     # …kept while the restore's read or Up next's rest is out (TD-3246)
     assert (
-        "if (loading()) reread(); else if (!restRead && !restoreRead) delete document.documentElement.dataset.qpend;"
-        in qjs
+        "if (loading()) { if (loading() !== winOut) reread(); } else if (!restRead && !restoreRead) "
+        "delete document.documentElement.dataset.qpend;" in qjs
     )
-    assert "if (read && loading() && loading() !== win) setTimeout(reread, 0);" in qjs
     part = client(monkeypatch, tmp_path, fake(queue())).get("/queue?part=1&win=month").text
     assert 'data-loaded="month"' in part and part.count('class="qdline') == 4
 

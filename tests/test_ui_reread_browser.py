@@ -1,0 +1,439 @@
+# ruff: noqa: E501 — the page's and the driver's statements read as one line each
+"""TD-3364 (TD-3348's build), design §4.5 *Responsiveness* rule 4: a re-read touches only what moved. On the seeded home of
+`test_ui_page_bytes` at the live counts, in a browser: each case loads a page, answers the page's own `part=1` reads with
+the home's answer as the case edits it, and counts what left the lists (a `MutationObserver`). A press is drawn by the
+calls the click handler makes, in its order, with no request behind it."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+
+import pytest
+from test_help_tip_browser import _serve
+from test_ui_page_bytes import NOW, WAITING, _app, _home
+
+pytestmark = pytest.mark.integration
+
+TWO, THREE, ONE = (f"samscrape#TD-{n}" for n in (20200, 20400, 20800))  # In progress cards with board decides
+
+
+def _seed(root: str):
+    """The seeded home with board decides on three In progress cards: two, three and one of them."""
+    repos, fleet, doing = _home(root)
+    board = repos[root]["boards"]["boards"][0]
+    # every other board item goes, so some of Up next's first thirty are plain cards
+    items = board["items"] = [it for it in board["items"] if it["at"] % 2 == 0]
+    for card, n in ((20200, 2), (20400, 3), (20800, 1)):
+        for k in range(n):
+            items.append(
+                {
+                    "at": card + k,
+                    "text": f"decide 2026-12-15 — **Should TD-{card} go road {k}?** Either road is open. "
+                    f"Context: TD-{card}. Due: {NOW.date().isoformat()}.",
+                    "context": f"TD-{card}",
+                    "kind": "decide",
+                    "answers": ["Yes — go on", "No — stop"],
+                    "due": NOW.date().isoformat(),
+                    "refs": [f"TD-{card}"],
+                    "key": f"board:d{card + k:07x}",
+                    "due_tag": "due today",
+                }
+            )
+    return repos, fleet, doing
+
+
+@pytest.fixture
+def served(tmp_path, monkeypatch):
+    yield from _serve(_app(tmp_path, monkeypatch, home=_seed, waiting=WAITING))
+
+
+INIT = r"""
+(() => {
+  window.WebSocket = class { constructor() { this.readyState = 0; } send() {} close() {} };
+  const every = window.setInterval; window.setInterval = (f, ms, ...a) => (ms >= 10000 ? 0 : every(f, ms, ...a));
+  let hidden = false;
+  Object.defineProperty(document, "hidden", { get: () => hidden });
+  const real = window.fetch.bind(window);
+  const T = window.T = { sent: [], html: null, base: null, gate: null, left: [],
+    real, hide: (v) => { hidden = v; document.dispatchEvent(new Event("visibilitychange")); },
+    show: () => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })) };
+  window.fetch = async (u, ...o) => {
+    const s = String((u && u.url) || u);
+    if (T.html === null || !/^\/(queue|card)/.test(s) || !s.includes("part=1")) return real(u, ...o);
+    T.sent.push(s);
+    const html = s.includes("open=up_next") && T.rest ? T.rest : T.html, g = s.includes("open=up_next") && T.restGate || T.gate;
+    if (g) await g.p;
+    return new Response(html, { status: 200, headers: { "Content-Type": "text/html" } });
+  };
+  const gate = () => { const g = {}; g.p = new Promise((r) => { g.open = r; }); return g; };
+  T.shut = () => { T.gate = gate(); }; T.open = () => { const g = T.gate; T.gate = null; g.open(); };
+  T.shutRest = () => { T.restGate = gate(); }; T.openRest = () => { const g = T.restGate; T.restGate = null; g.open(); };
+  T.settle = () => new Promise((r) => setTimeout(r, 150));
+  // the home's answer, as `edit` leaves it, is what every read gets from here
+  T.put = (edit) => { const d = new DOMParser().parseFromString(T.base, "text/html"); if (edit) edit(d); T.html = d.body.innerHTML; };
+  T.ready = async (path) => {
+    T.base = await (await real(path)).text(); T.put(null);
+    T.obs = new MutationObserver((ms) => ms.forEach((m) => m.removedNodes.forEach((n) => { if (n.nodeType === 1) T.left.push(n); })));
+    T.obs.observe(document.querySelector("#queuelists, #cardlists"), { childList: true, subtree: true });
+  };
+  T.read = async () => { await AO.refreshInboxPage(); await T.settle(); };
+  T.gone = () => { const g = T.left.map((n) => (n.matches(".qcard, .qpromote, .qdline, .qother") ? "whole " : "") + (n.dataset.card || n.dataset.key || n.className || n.tagName)); T.left = []; return g; };
+  T.wholes = () => T.left.filter((n) => n.matches('.qgroup[data-group="up_next"]') || n.querySelector('.qgroup[data-group="up_next"]')).length;
+  T.card = (id, root) => [...(root || document).querySelectorAll(".qgroup .qcard[data-card]")].find((c) => c.dataset.card === id);
+  T.row = (c, msg) => [...c.querySelectorAll(".mailrow")].find((r) => r.dataset.msg === msg);
+  T.msgs = (c) => [...c.querySelectorAll(".qsec-decide .mailrow")].map((r) => r.dataset.msg);
+  T.look = (c) => { const p = c.querySelector(".qwpill"), h = c.querySelector(".qsec-decide .qsech span[data-n]");
+    return { pill: p ? p.textContent : "", hd: h ? h.textContent : "", status: c.dataset.status || "", wants: c.classList.contains("wants"),
+      needs: c.classList.contains("edge-needs") }; };
+  // a card's Decide block in the reading set to these items, its heading and pill the server's words for their number
+  T.decides = (c, msgs) => {
+    const s = c.querySelector(".qsec-decide"), rows = [...s.querySelectorAll(".mailrow")], like = rows[0], box = like.parentElement;
+    const made = msgs.map((m) => { const n = (rows.find((r) => r.dataset.msg === m) || like).cloneNode(true); n.dataset.msg = m; return n; });
+    rows.forEach((r) => r.remove()); made.forEach((n) => box.appendChild(n));
+    const h = s.querySelector(".qsech span[data-n]"); h.dataset.n = msgs.length; h.textContent = AO.qCountWords("decide", msgs.length);
+    c.querySelector(".qwpill").textContent = AO.qPillText(msgs.length, 0);
+  };
+  // a reading that brings a plain card its first Decide item, as the card `from` draws one
+  T.firstDecide = (d, id, from, msg) => {
+    const c = T.card(id, d), f = T.card(from, d), s = f.querySelector(".qsec-decide").cloneNode(true);
+    c.querySelector(".qhead .qmain").appendChild(s);
+    c.querySelector(".qhead .qright").appendChild(f.querySelector(".qwpill").cloneNode(true));
+    c.dataset.status = "needs you"; [...c.classList].filter((x) => /^(edge|st)-/.test(x)).forEach((x) => c.classList.remove(x));
+    c.classList.add("edge-needs", "st-needs-you", "wants"); T.decides(c, [msg]);
+  };
+  // Up next's card at `from` moved before the one at `to` in the reading: its place, its node and every number
+  T.move = (d, from, to) => {
+    const cs = () => [...d.querySelectorAll("#qcards > .qcard[data-card]")], q = d.querySelector("#qcards"), c = cs();
+    const a = c[from], b = c[to], order = JSON.parse(q.dataset.upnext).filter((x) => x !== a.dataset.card);
+    order.splice(order.indexOf(b.dataset.card), 0, a.dataset.card); q.dataset.upnext = JSON.stringify(order);
+    b.before(a); cs().forEach((x, i) => { const p = x.querySelector(".qhead > .qplace"); if (p) p.textContent = String(i + 1); });
+  };
+  T.plain = () => [...document.querySelectorAll("#qcards > .qcard[data-card]")].find((c) => !c.querySelector(".qsec-decide, .qsec-do, .qwpill")).dataset.card;
+  // a board line decided: the item's keep, the pill and the row drawn, as the press and its answer draw them
+  T.decide = (c, msg, until) => { const r = T.row(c, msg), text = "decided: Yes — landing on the board";
+    AO.qcardOff(r, msg); AO.drawDecided(r, text); AO.drawOff(r);
+    AO.inflight[msg] = { leaves: false, verb: "deciding…", kind: "decided", out: false, text, until: until || Date.now() + 60000 }; };
+  T.done = (c, msg) => { const r = T.row(c, msg);
+    AO.qcardOff(r, msg); AO.inflight[msg] = { leaves: true, verb: "done…", kind: "left", until: Date.now() + 60000 };
+    AO.qPressDrawn(r); r.remove(); };
+  T.lapse = (msg) => { AO.inflight[msg].until = Date.now() - 1; };
+  T.bar = () => document.querySelector("#qbar").textContent.replace(/\s+/g, " ").trim();
+  T.refresh = () => { const b = document.querySelector("#qbar button"); return !!b && b.offsetParent !== null && !b.disabled; };
+})();
+"""
+
+RUN = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url, name, INIT = sys.argv[1], sys.argv[2], sys.stdin.read()
+TWO, THREE, ONE = (f"samscrape#TD-{n}" for n in (20200, 20400, 20800))
+CASES = {}
+case = lambda f: CASES.setdefault(f.__name__, f)
+
+def load(pg, path="/queue", part=None):
+    pg.goto(url + path, wait_until="load")
+    pg.evaluate("(p) => T.ready(p)", part or path + ("&" if "?" in path else "?") + "part=1" + ("&win=day" if "/queue" in path else ""))
+
+def hover(pg, card):
+    h = pg.locator(f'.qgroup .qcard[data-card="{card}"] .qtitle').first
+    h.scroll_into_view_if_needed(); h.hover()
+
+off = lambda pg: pg.mouse.move(2, 2)
+card_path = lambda c: "/card/" + c.replace("#", "%23")
+
+@case
+def unchanged(pg):
+    load(pg)
+    first = pg.evaluate("async () => { await T.read(); return [T.gone(), T.bar()]; }")
+    minute = pg.evaluate('''async () => { T.put((d) => d.querySelectorAll(".age[data-since]").forEach((x) => { x.textContent = "59m"; }));
+      await T.read(); return T.gone(); }''')
+    return {"first": first[0], "minute": minute}
+
+@case
+def one_card(pg):
+    load(pg)
+    edit = '''async (w) => { const id = T.plain(); T.put((d) => { T.card(id, d).querySelector(".qtitle").textContent = w; });
+      T.base = T.html; await T.read();
+      const g = T.gone().filter((x) => x !== "qplace"); await T.read();  // the new node is given the drawn place
+      return { one: g.length === 1 && g[0] === "whole " + id, says: T.card(id).querySelector(".qtitle").textContent, again: T.gone() }; }'''
+    move = '''async () => { const cs = (r) => [...r.querySelectorAll("#qcards > .qcard[data-card]")]; const was = cs(document).map((c) => c.dataset.card);
+      T.put((d) => T.move(d, 9, 2));
+      await T.read(); return { gone: T.gone(), bar: /1 card moved/.test(T.bar()), still: cs(document).map((c) => c.dataset.card).join() === was.join() }; }'''
+    out = {"changed": pg.evaluate(edit, "other words"), "moved": pg.evaluate(move)}
+    out["refresh"] = pg.evaluate('''async () => { document.querySelector("#qbar button").click(); await T.settle(); T.gone(); T.base = T.html; await T.read(); return T.gone(); }''')
+    out["changed_after"] = pg.evaluate(edit, "more words")
+    out["moved_after"] = pg.evaluate(move)
+    return out
+
+@case
+def held(pg):
+    load(pg)
+    card = pg.evaluate("T.plain()")
+    hover(pg, card)
+    was = pg.evaluate('''async (id) => { T.put((d) => { T.card(id, d).querySelector(".qtitle").textContent = "held words"; });
+      await T.read(); await T.read(); const c = T.card(id); return { waits: c.dataset.waits, drawn: c.querySelector(".qtitle").textContent === "held words" }; }''', card)
+    off(pg)
+    return {**was, "after": pg.evaluate("async (id) => { await T.settle(); return T.card(id).querySelector('.qtitle').textContent; }", card)}
+
+@case
+def stub_status(pg):
+    load(pg)
+    return pg.evaluate('''async () => {
+      const id = T.plain(), look = () => { const c = T.card(id); return [c.dataset.status || "", [...c.classList].filter((x) => x.startsWith("st-")).sort().join(), (c.querySelector(".qright .qstatus") || {}).textContent || ""]; };
+      const was = look();
+      T.put((d) => { const q = d.querySelector("#qcards"), c = T.card(id, d), past = JSON.parse(q.dataset.past);
+        past.unshift({ ...past[0], id, status: "stalled", msgs: [] }); q.dataset.past = JSON.stringify(past); c.remove(); });
+      await T.read(); const stub = look();
+      T.put(null); await T.read(); const back = look();
+      return { stub: stub[0], changed: stub.join() !== was.join(), back: back.join() === was.join() }; }''')
+
+@case
+def first_decide(pg):
+    load(pg)
+    return pg.evaluate('''async (from) => { const id = T.plain(); T.put((d) => T.firstDecide(d, id, from, "m-new"));
+      const el = T.card(id); await T.read(); const a = T.look(T.card(id)); T.gone(); await T.read();
+      return { same: T.card(id) === el, look: a, again: T.gone(), still: T.look(T.card(id)).pill }; }''', ONE)
+
+def decide_twice(pg, card):
+    return pg.evaluate('''async (id) => { const m = T.msgs(T.card(id)), n = m.length; T.decide(T.card(id), m[0]); const out = [T.look(T.card(id))];
+      for (let i = 0; i < 2; i++) { await T.read(); out.push(T.look(T.card(id))); }
+      return { n, looks: out, drawn: /decided: Yes/.test(T.row(T.card(id), m[0]).textContent) }; }''', card)
+
+@case
+def decide_queue(pg):
+    load(pg)
+    return decide_twice(pg, TWO)
+
+@case
+def decide_card(pg):
+    load(pg, card_path(THREE))
+    return decide_twice(pg, THREE)
+
+@case
+def press_then_new_ask(pg):
+    out = {}
+    for key, card in (("two", TWO), ("only", ONE)):
+        load(pg)
+        pressed = pg.evaluate("(id) => { const c = T.card(id); T.decide(c, T.msgs(c)[0]); return T.look(c); }", card)
+        hover(pg, card)
+        pg.evaluate('''async (id) => { T.put((d) => { const c = T.card(id, d); T.decides(c, [...T.msgs(c).slice(1), "m-new"]); }); await T.read(); }''', card)
+        off(pg)
+        out[key] = [pressed, pg.evaluate("async (id) => { await T.settle(); return T.look(T.card(id)); }", card)]
+    return out
+
+@case
+def folded(pg):
+    load(pg)
+    card = pg.evaluate('''() => { const c = document.querySelector("#qcards > .qcard.hasrows[data-card], .qgroup .qcard.hasrows[data-card]"); c.querySelector(".qhead .qtitle").click(); return c.dataset.card; }''')
+    load(pg)
+    return pg.evaluate("async (id) => { const was = T.card(id).classList.contains('folded'); await T.read(); return { was, gone: T.gone(), still: T.card(id).classList.contains('folded') }; }", card)
+
+BACK = '''async () => { const cs = (r) => [...r.querySelectorAll("#qcards > .qcard[data-card]")], c = cs(document);
+  const ids = T.ids = { on: c[3].dataset.card, other: c[4].dataset.card }; T.el = c[3];
+  T.put((d) => { T.card(ids.on, d).querySelector(".qtitle").textContent = "on words"; T.card(ids.other, d).querySelector(".qtitle").textContent = "other words";
+    T.move(d, 12, 0); }); return ids; }'''
+SAW = '''async () => { await T.settle(); const c = T.card(T.ids.on), w = T.wholes();
+  return { same: c === T.el, waits: c.dataset.waits === "1", on: c.querySelector(".qtitle").textContent === "on words",
+    other: T.card(T.ids.other).querySelector(".qtitle").textContent === "other words", moved: /1 card moved/.test(T.bar()), wholes: w }; }'''
+
+@case
+def return_to_tab(pg):
+    out = {}
+    for key in ("hold", "waited", "gone_again", "none", "hidden"):
+        load(pg)
+        ids = pg.evaluate(BACK)
+        pg.evaluate("T.shut()")
+        if key == "waited":
+            pg.evaluate("() => { AO.refreshInboxPage(); }")
+        if key == "hidden":
+            pg.evaluate("() => { AO.refreshInboxPage(); T.hide(true); }")
+        else:
+            pg.evaluate("() => { T.hide(true); T.hide(false); }")
+        if key in ("hold", "waited", "gone_again"):
+            hover(pg, ids["on"])
+        if key == "gone_again":
+            off(pg)
+        pg.evaluate("T.open()")
+        out[key] = pg.evaluate(SAW)
+    return out
+
+@case
+def one_return(pg):
+    load(pg)
+    stored = '''(past) => { const c = [...document.querySelectorAll("#qcards > .qcard[data-card]")][8], id = past || c.dataset.card;
+      sessionStorage.setItem("qcardfrom", JSON.stringify({ card: id, group: "up_next", top: 300, after: [] })); return id; }'''
+    top = "(id) => Math.round(T.card(id).getBoundingClientRect().top)"
+    card = pg.evaluate(stored, None)
+    got = pg.evaluate("async () => { T.hide(true); T.hide(false); T.show(); await T.settle(); await T.settle(); return [T.sent.length, T.wholes()]; }")
+    out = {"plain": {"sent": got[0], "wholes": got[1], "top": pg.evaluate(top, card)}}
+    for key in ("own_first", "rest_first"):
+        load(pg)
+        pg.evaluate("async () => { T.rest = await (await T.real('/queue?part=1&win=day&open=up_next')).text(); T.sent = []; T.left = []; T.shut(); T.shutRest(); }")
+        card = pg.evaluate("() => JSON.parse(document.querySelector('#qcards').dataset.past)[5].id")
+        pg.evaluate(stored, card)
+        pg.evaluate("() => { T.hide(true); T.hide(false); T.show(); }")
+        for gate in (("T.open()", "T.openRest()") if key == "own_first" else ("T.openRest()", "T.open()")):
+            pg.evaluate("async () => { " + gate + "; await T.settle(); await T.settle(); }")
+        got = pg.evaluate("() => [T.sent.filter((s) => s.includes('open=up_next')).length, T.sent.length, T.wholes()]")
+        out[key] = {"rest": got[0], "sent": got[1], "wholes": got[2], "top": pg.evaluate(top, card)}
+    return out
+
+@case
+def done_never_lands(pg):
+    out = {}
+    for key, path in (("queue", "/queue"), ("card", card_path(TWO))):
+        load(pg, path)
+        out[key] = pg.evaluate('''async (id) => { const m = T.msgs(T.card(id))[0], was = T.look(T.card(id)).pill; T.done(T.card(id), m);
+          await T.read(); const within = [T.look(T.card(id)).pill, T.refresh()];
+          T.lapse(m); await T.read(); const past = [T.look(T.card(id)).pill, T.refresh(), /1 new (ask|item)/.test(T.bar())];
+          document.querySelector("#qbar button").click(); await T.settle(); const r = T.row(T.card(id), m);
+          return { was, within, past, back: !!r && !!r.querySelector("button:not([disabled])") }; }''', TWO)
+    return out
+
+@case
+def decide_never_lands(pg):
+    load(pg)
+    return pg.evaluate('''async (id) => { const first = T.look(T.card(id)), m = T.msgs(T.card(id))[0]; T.decide(T.card(id), m); await T.read();
+      T.lapse(m); await T.read(); const c = T.card(id), r = T.row(c, m), look = T.look(c); T.gone(); await T.read();
+      return { same: JSON.stringify(look) === JSON.stringify(first), answers: !/decided: Yes/.test(r.textContent) && !!r.querySelector("button:not([disabled])"), again: T.gone() }; }''', TWO)
+
+@case
+def pressed_then_stub(pg):
+    load(pg)
+    return pg.evaluate('''async (from) => { const id = T.plain(); T.put((d) => T.firstDecide(d, id, from, "m-new")); await T.read();
+      document.querySelector("#qbar button").click(); await T.settle();  // the new item is drawn by Refresh
+      T.decide(T.card(id), "m-new"); const was = T.look(T.card(id));
+      T.put((d) => { const q = d.querySelector("#qcards"), past = JSON.parse(q.dataset.past); past.unshift({ ...past[0], id, status: "needs you", msgs: ["m-new"] });
+        q.dataset.past = JSON.stringify(past); T.card(id, d).remove(); });
+      await T.read(); return { stands: JSON.stringify(T.look(T.card(id))) === JSON.stringify(was), pill: was.pill }; }''', ONE)
+
+@case
+def held_refusal(pg):
+    load(pg)
+    return pg.evaluate('''async (id) => { const m = T.msgs(T.card(id))[0], line = (root) => T.row(T.card(id, root), m).querySelector(".rowerr");
+      T.put((d) => { const e = line(d); e.hidden = false; e.textContent = "not decided: the board moved";
+        Object.assign(e.dataset, { op: "op-1", words: "the board moved", sent: "", changed: "", answers: "", actor: "person" }); }); await T.read();
+      const says = () => /the board moved/i.test(T.row(T.card(id), m).textContent); const drawn = says();
+      AO.opEndsLines({ id: "op-2", target: m }); const ended = !says();
+      await T.read(); const again = says(); T.gone(); await T.read(); return { drawn, ended, again, gone: T.gone() }; }''', TWO)
+
+@case
+def picks_and_address(pg):
+    load(pg)
+    find = pg.evaluate('''async () => { const f = document.querySelector("#qfind, [data-qfind], input[type=search]"); f.value = "TD-20200"; f.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 900)); const off = document.querySelectorAll(".qcard.qoff").length; T.gone(); await T.read(); return { off: off > 0, gone: T.gone() }; }''')
+    load(pg, "/queue")
+    line = pg.evaluate('''async () => { const l = document.querySelector(".qdline[data-key]"), k = l.dataset.key, of = (r) => [...r.querySelectorAll(".qdline[data-key]")].find((x) => x.dataset.key === k);
+      T.put((d) => { of(d).querySelector(".qtitle").textContent = "line words"; }); await T.read(); const a = of(document).querySelector(".qtitle").textContent;
+      T.put(null); await T.read(); return { drew: a === "line words", back: of(document).querySelector(".qtitle").textContent !== "line words" }; }''')
+    return {"find": find, "line": line}
+
+@case
+def selection(pg):
+    load(pg)
+    return pg.evaluate('''async (id) => { const w = document.createTreeWalker(T.row(T.card(id), T.msgs(T.card(id))[0]).querySelector(".body, .sentence, .subj"), NodeFilter.SHOW_TEXT);
+      let n; do { n = w.nextNode(); } while (n && n.data.trim().length < 8); const s = getSelection(); s.setBaseAndExtent(n, 0, n, 8); const was = s.toString();
+      T.put((d) => d.querySelectorAll(".age[data-since]").forEach((x) => { x.textContent = "59m"; })); await T.read();
+      return { kept: s.toString() === was && was.length === 8, there: n.isConnected, gone: T.gone() }; }''', TWO)
+
+@case
+def compared(pg):
+    load(pg, card_path(TWO))
+    return pg.evaluate('''async () => { const make = (h) => { const d = document.createElement("div"); d.innerHTML = h; return d.firstElementChild; };
+      const c = (cls, place) => make(`<div class="${cls}"><div class="qhead"><span class="qplace">${place}</span><b>t</b></div></div>`);
+      const eq = (a, b) => AO.compared(a) === AO.compared(b), kept = c("qcard  g-x qoff", 3); AO.compared(kept);
+      const end = (t) => make(`<div><span class="endsin" data-deadline="2030-01-01T00:00:00Z" data-lead=": its reason ends in ">${t}</span></div>`);
+      const live = end("x").firstElementChild, gone = live.cloneNode(true); gone.dataset.deadline = "2020-01-01T00:00:00Z"; document.body.append(live, gone);
+      await new Promise((r) => setTimeout(r, 1300));
+      return { place: eq(c("qcard g-x", 3), c("qcard g-x", 4)), off: eq(c("qcard  g-x qoff", 3), c("qcard  g-x", 3)), other: eq(c("qcard g-x", 3), c("qcard g-y", 3)),
+        untouched: kept.className, ends: eq(end("a"), end("b")), ticks: /^: its reason ends in \\d+d$/.test(live.textContent), past: gone.textContent }; }''')
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_context(viewport={"width": 1400, "height": 900}).new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script(INIT)
+    got = CASES[name](pg)
+    b.close()
+print(json.dumps({"got": got, "errs": errs}))
+"""
+
+
+def _look(pill: str, hd: str, on: bool = True) -> dict:
+    return {"pill": pill, "hd": hd, "status": "needs you" if on else "", "wants": on, "needs": on}
+
+
+D1, D2 = _look("Decide 1", "One decision for you"), _look("Decide 2", "2 decisions for you")
+CHANGED = {"one": True, "again": []}
+PATCHED = {"same": True, "waits": True, "on": False, "other": True, "moved": True, "wholes": 0}
+LET_GO = {**PATCHED, "waits": False, "on": True}
+WHOLE = {"same": False, "waits": False, "on": True, "other": True, "moved": False, "wholes": 1}
+NEVER = {"was": "Decide 2", "within": ["Decide 1", False], "past": ["Decide 2", True, True], "back": True}
+
+EXPECTED = {
+    "unchanged": {"first": [], "minute": []},
+    "one_card": {
+        "changed": {**CHANGED, "says": "other words"},
+        "moved": {"gone": [], "bar": True, "still": True},
+        "refresh": [],
+        "changed_after": {**CHANGED, "says": "more words"},
+        "moved_after": {"gone": [], "bar": True, "still": True},
+    },
+    "held": {"waits": "1", "drawn": False, "after": "held words"},
+    "stub_status": {"stub": "stalled", "changed": True, "back": True},
+    # the pill and the look are the reading's; the item and its block are drawn by Refresh
+    "first_decide": {"same": True, "look": {**D1, "hd": ""}, "again": [], "still": "Decide 1"},
+    "decide_queue": {"n": 2, "looks": [D1, D1, D1], "drawn": True},
+    "decide_card": {"n": 3, "looks": [D2, D2, D2], "drawn": True},
+    # the new ask waits for Refresh, so the block's heading stays the number drawn, as the items under it do
+    "press_then_new_ask": {
+        "two": [D1, {**D2, "hd": D1["hd"]}],
+        "only": [_look("", "No decision left for you", False), {**D1, "hd": "No decision left for you"}],
+    },
+    "folded": {"was": True, "gone": [], "still": True},
+    "one_return": {
+        "plain": {"sent": 1, "wholes": 1, "top": 300},
+        "own_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
+        "rest_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
+    },
+    "done_never_lands": {"queue": NEVER, "card": NEVER},
+    "decide_never_lands": {"same": True, "answers": True, "again": []},
+    "pressed_then_stub": {"stands": True, "pill": ""},
+    "held_refusal": {"drawn": True, "ended": True, "again": True, "gone": []},
+    "picks_and_address": {"find": {"off": True, "gone": []}, "line": {"drew": True, "back": True}},
+    "selection": {"kept": True, "there": True, "gone": []},
+    "compared": {
+        "place": True,
+        "off": True,
+        "other": False,
+        "untouched": "qcard  g-x qoff",
+        "ends": True,
+        "ticks": True,
+        "past": "",
+    },
+}
+
+
+def _run(browser_python, served, name) -> dict:
+    p = subprocess.run(
+        [browser_python, "-c", RUN, served, name], input=INIT, capture_output=True, text=True, timeout=240
+    )
+    assert p.returncode == 0, p.stderr[-3000:]
+    out = json.loads(p.stdout)
+    assert out["errs"] == []
+    return out["got"]
+
+
+@pytest.mark.parametrize("name", EXPECTED)
+def test_a_reread(served, browser_python, name):
+    assert _run(browser_python, served, name) == EXPECTED[name]
+
+
+def test_a_return_to_the_tab_is_whole_only_where_no_hold_began(served, browser_python):
+    got = _run(browser_python, served, "return_to_tab")
+    assert got["hold"] == PATCHED and got["waited"] == PATCHED
+    # gone off the card again before the answer: still a patch, the card it left patched with the rest
+    assert {**got["gone_again"], "same": True} == LET_GO
+    assert got["none"] == WHOLE and got["hidden"] == WHOLE

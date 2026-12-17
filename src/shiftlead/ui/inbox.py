@@ -65,7 +65,21 @@ from shiftlead.ending import exit_words
 from . import render as rendermod
 from . import uiconf
 from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_view, fill_words, subagent_held
-from .common import _age, _countdown, _instant, _iso, _left, editor_file_link, host_name, templates
+from .common import (
+    _age,
+    _countdown,
+    _instant,
+    _iso,
+    _left,
+    aged,
+    clauses,
+    editor_file_link,
+    ends_in,
+    host_name,
+    said_text,
+    stood,
+    templates,
+)
 from .queue import (
     DIRECTOR_PICK,
     HOLDER,
@@ -77,7 +91,7 @@ from .queue import (
     director_joins,
     director_needs,
     director_senders,
-    green_words,
+    green_said,
     item_home,
     mark_director,
     same_td,
@@ -254,8 +268,16 @@ def unclosed_mark(v: dict[str, Any], now: datetime) -> tuple[str, str] | None:
 
 
 def idle_open_mark(v: dict[str, Any], views: Collection[dict[str, Any]], now: datetime) -> tuple[str, str] | None:
+    """`idle_open_said`'s `(time, words)`, its sentence as plain words."""
+    got = idle_open_said(v, views, now)
+    return (got[0], said_text(got[1])) if got else None
+
+
+def idle_open_said(
+    v: dict[str, Any], views: Collection[dict[str, Any]], now: datetime
+) -> tuple[str, list[str | dict[str, str]]] | None:
     """Design §4.5a **Inbox row: idle · open work** (§6 rule 3 `idle_open`, TD-259): `(the mark's
-    time, the row's words)` for a supervised member of a team with **no manager** that the tick
+    time, the row's words as `parts`)` for a supervised member of a team with **no manager** that the tick
     reads as idle with its work open — `idle_open: {at, ref}` on its record — else None. A team
     with a manager draws no row: the reading fills a manager on call, or is a standing manager's
     round. The manager is read from the team's records whatever their state (`work.manager_of`), so
@@ -267,11 +289,10 @@ def idle_open_mark(v: dict[str, Any], views: Collection[dict[str, Any]], now: da
         return None
     if manager_of([o for o in views if o.get("team") == v["team"]]) is not None:
         return None
-    idle = _age(v.get("since"), now)
     ref = str(mark.get("ref") or "").strip()
     nudged = _clock(v.get("nudged_at"))
-    words = f"idle {idle}".strip() + (f" with {ref} open" if ref else " with its work open")
-    return str(mark.get("at") or ""), words + (f", nudged {nudged}" if nudged else "")
+    words = (f" with {ref} open" if ref else " with its work open") + (f", nudged {nudged}" if nudged else "")
+    return str(mark.get("at") or ""), [*stood("idle", v.get("since"), now), words]
 
 
 def held_mail_mark(v: dict[str, Any], names: Mapping[str, str], now: datetime) -> tuple[str, str] | None:
@@ -497,8 +518,9 @@ def state_rows(
                     "record_restartable": bool(v.get("restartable")),
                 }
             )
-        if mark := idle_open_mark(v, views, now):
-            rows.append({**base(v, "idle_open", mark[1]), "at": mark[0] or v.get("since") or "", "age": ""})
+        if got := idle_open_said(v, views, now):
+            row = base(v, "idle_open", said_text(got[1]))
+            rows.append({**row, "at": got[0] or v.get("since") or "", "age": "", "parts": got[1]})
         if mark := held_mail_mark(v, names, now):
             rows.append({**base(v, "held_mail", mark[1]), "at": mark[0], "age": ""})
         if mark := unclosed_mark(v, now):
@@ -850,6 +872,7 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
             {
                 "sha": str(g["sha"]),
                 "sha7": str(g["sha"])[:7],
+                "at": str(g.get("at") or ""),
                 "age": _age(g.get("at"), at),
                 "behind": g.get("behind"),
                 "subject": str(g.get("subject") or ""),
@@ -870,30 +893,33 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
         main = str(r.get("main") or "")[:7]
         ahead = r.get("ahead")
         checks = str(r.get("checks") or "unknown")
-        text = f"{repo} · live {live or 'unknown'}"
+        said: list[str | dict[str, str]] = [f"{repo} · live {live or 'unknown'}"]
         if by_hand:
-            text += " = main · installed by hand — promote to tag it"
+            said.append(" = main · installed by hand — promote to tag it")
         if held:
-            frm, since = str(held.get("from") or "")[:7], _age(held.get("at"), at)
+            frm, since = str(held.get("from") or "")[:7], aged(held.get("at"), at)
             by = " by the smoke" if held.get("by") == "smoke" else ""  # §6 *The smoke*: a failed smoke put it back
-            text += f", rolled back{by} from {frm or 'unknown'}" + (f" {since} ago" if since else "")
+            said.append(f", rolled back{by} from {frm or 'unknown'}")
+            if since["age"]:
+                said += [" ", since, " ago"]
             if by and held.get("why"):
-                text += f" — {held['why']}"
+                said.append(f" — {held['why']}")
         if not by_hand:
-            text += f" · main {main or 'unknown'}"
+            said.append(f" · main {main or 'unknown'}")
             if isinstance(ahead, int) and ahead:
-                text += f", {ahead} commit{'' if ahead == 1 else 's'} ahead"
-            text += f" · checks failed on {str(pre['sha'])[:7]}" if pre else f" · checks {checks}"
+                said.append(f", {ahead} commit{'' if ahead == 1 else 's'} ahead")
+            said.append(f" · checks failed on {str(pre['sha'])[:7]}" if pre else f" · checks {checks}")
             if green:
-                text += " · " + green_words(green)
+                said += [" · ", *green_said(green)]
         if held:
-            text += f" · auto {'on' if r.get('auto') else 'off'} · held"
+            said.append(f" · auto {'on' if r.get('auto') else 'off'} · held")
         elif stale:
-            text += f" · {promote_mod.stale_words(stale, at)}"
+            said.append(f" · {promote_mod.stale_words(stale, at)}")
         elif auto_row or retry:
-            text += " · auto on" + (f" · {w}" if (w := promote_mod.acts_words(r.get("acts"))) else "")
+            said.append(" · auto on" + (f" · {w}" if (w := promote_mod.acts_words(r.get("acts"))) else ""))
         elif failed and r.get("auto") and blocks:
-            text += f" · auto retries when main moves past {blocks[:7]}"
+            said.append(f" · auto retries when main moves past {blocks[:7]}")
+        text = said_text(said)
         when = str(
             (failed or {}).get("at") or (flight or {}).get("at") or (held or {}).get("at") or r.get("moved") or ""
         )
@@ -909,6 +935,7 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 "at": when,
                 "age": _age(when, at),
                 "text": text,
+                "parts": said,
                 "live_why": r.get("live_why") if not live else None,
                 # a copy installed by hand reads no checks: its press goes through them (§4.5a, TD-1554)
                 # …nor a standing wait whose own `why` already says it (TD-2335)
@@ -984,28 +1011,29 @@ def red_pr_rows(
             if e.get("sync"):
                 # a sync PR the home did not merge, green or red, its reason in place of the checks (TD-684)
                 since = str(e.get("sync_since") or "")
-                parts = [f"{repo} #{n}", "sync", str(e.get("reason") or ""), str(e.get("author") or "")]
+                said = ["sync", str(e.get("reason") or "")]
             elif e.get("lift"):
                 # a lift PR, an order whatever its checks: the gate it lifts in their place (TD-1578, TD-1854)
                 since = str(e.get("lift_since") or "")
                 lifts = f"lifts {e['entry']} {e.get('gate') or ''}".strip() if e.get("entry") else ""
-                parts = [f"{repo} #{n}", f"lift {_age(since, at)}".strip(), lifts, str(e.get("author") or "")]
+                said = [stood("lift", since, at), lifts]
             elif e.get("sweep"):
                 # the gate sweep's board PR, or its record PR, an order whatever its checks: its words in their place
                 # by the mark's value (TD-1854, TD-2225)
                 since = str(e.get("sweep_since") or "")
                 word, sweep = workorders_mod.sweep_words(e)
-                parts = [f"{repo} #{n}", f"{word} {_age(since, at)}".strip(), sweep, str(e.get("author") or "")]
+                said = [stood(word, since, at), sweep]
             elif e.get("handed"):
                 # another login's PR the person handed over, with no team to take it yet (TD-3162)
                 since, why = str(e.get("handed_since") or ""), str(e.get("reason") or "")
-                parts = [f"{repo} #{n}", f"handed {_age(since, at)}".strip(), why, str(e.get("author") or "")]
+                said = [stood("handed", since, at), why]
             else:
                 since = str(e.get("red_since") or "")
                 word = "red" if e.get("checks") == "red" else "conflicting"
                 failing = ", ".join(e.get("failing") or [])
-                parts = [f"{repo} #{n}", f"{word} {_age(since, at)}".strip(), failing, str(e.get("author") or "")]
-            text = " · ".join(x for x in parts if x)
+                said = [stood(word, since, at), failing]
+            parts = clauses(f"{repo} #{n}", *said, str(e.get("author") or ""))
+            text = said_text(parts)
             out.append(
                 {
                     "row": "red_pr",
@@ -1021,6 +1049,7 @@ def red_pr_rows(
                     "at": since,
                     "age": _age(since, at),
                     "text": text,
+                    "parts": parts,
                     "find": " ".join(x for x in (repo, f"#{n}", "red PR", str(e.get("title") or ""), text) if x),
                     **({"sweep": e["sweep"]} if e.get("sweep") else {}),  # the mark's value, never True (TD-2225)
                 }
@@ -1080,6 +1109,11 @@ def fork_pr_rows(
 
 
 def login_pr_state(p: Mapping[str, Any], now: datetime) -> str:
+    """`login_pr_said`'s state as plain words."""
+    return said_text(login_pr_said(p, now))
+
+
+def login_pr_said(p: Mapping[str, Any], now: datetime) -> list[str | dict[str, str]]:
     """Another login's PR's state in its Inbox row's words (§4.5a *Inbox row: another login's PR*, TD-3151): a sync's
     *sync · <reason>*, else *conflicting <age>* first, *red <age> · <the failing checks>*, or what its CI reads."""
     checks, conflicting = p.get("checks"), p.get("conflicting")
@@ -1087,13 +1121,12 @@ def login_pr_state(p: Mapping[str, Any], now: datetime) -> str:
     if p.get("sync"):
         # the red PR row's reason; a head whose checks have not finished is no order there, so it has no word for one
         unread = "" if conflicting or p.get("sync_why") else waits.get(str(checks), "")
-        return f"sync · {unread or workorders_mod.sync_reason(dict(p))}"
-    age = _age(str(p.get("red_since") or ""), now)
+        return [f"sync · {unread or workorders_mod.sync_reason(dict(p))}"]
     if conflicting:
-        return f"conflicting {age}".strip()
+        return stood("conflicting", p.get("red_since"), now)
     if checks == "red":
-        return " · ".join(x for x in (f"red {age}".strip(), ", ".join(p.get("failing") or [])) if x)
-    return "CI green" if checks == "green" else waits.get(str(checks), waits["none"])
+        return clauses(stood("red", p.get("red_since"), now), ", ".join(p.get("failing") or []))
+    return ["CI green" if checks == "green" else waits.get(str(checks), waits["none"])]
 
 
 HAND_TITLE = (
@@ -1129,8 +1162,9 @@ def login_pr_rows(
                 continue
             n = p["number"]
             since = str(p.get("created") or "")
-            whose, state = f"{p.get('author') or '(unknown)'}'s", login_pr_state(p, at)
-            text = f"{repo} #{n} · {whose} · {state}"
+            whose, state = f"{p.get('author') or '(unknown)'}'s", login_pr_said(p, at)
+            parts = clauses(f"{repo} #{n}", whose, state)
+            text = said_text(parts)
             out.append(
                 {
                     "row": "login_pr",
@@ -1147,8 +1181,10 @@ def login_pr_rows(
                     "at": since,
                     "age": _age(since, at),
                     "text": text,
+                    "parts": parts,
                     "whose": whose,
-                    "state": state,
+                    "state": said_text(state),
+                    "state_parts": state,
                     "line": teamrun.precheck_by_hand(p),
                     "line_title": f"type it in a terminal on {home or 'the home'}, where {where} is",
                     "hand": None
@@ -1721,12 +1757,12 @@ def stuck_rows(
                 "work_words": what,
                 "reason_words": why,
                 "reason_base": base,
-                "head": f"stuck {age}: {what}" if age else f"stuck: {what}",
+                "head": said_text(_stuck_head(since, age, what)),
                 "subject": kind_subject("stuck", what),
                 "team": "",
                 "at": since,
                 "age": age,
-                "text": f"stuck {age}: {what} — {why}" if age else f"stuck: {what} — {why}",
+                **_stuck_said({"at": since, "age": age, "reason_words": why}, what),
                 **({"waiting_until": until, "until_words": _left(until, at)} if until else {}),
                 "find": " ".join(x for x in (name, "stuck", what, why) if x),
                 **({"board_repo": repo} if board else {}),
@@ -1737,10 +1773,27 @@ def stuck_rows(
     return out
 
 
-def _stuck_text(r: Mapping[str, Any], what: str) -> str:
-    """A stuck row's sentence with `what` as its work: *stuck <age>: <the work> — <reason>*."""
-    age = str(r.get("age") or "")
-    return f"stuck {age}: {what} — {r.get('reason_words')}" if age else f"stuck: {what} — {r.get('reason_words')}"
+def _parts_of(it: Mapping[str, Any]) -> list[Any]:
+    """A row's sentence as its parts: its plain text whole where its builder gave none."""
+    return it.get("parts") or [str(it.get("text") or "")]
+
+
+def _stuck_head(since: Any, age: Any, what: str) -> list[str | dict[str, str]]:
+    """*stuck <age>: <the work>*, as `parts`: what a stuck row's sentence opens with, and a cut one is left with."""
+    return ["stuck ", {"since": str(since or ""), "age": str(age)}, f": {what}"] if age else [f"stuck: {what}"]
+
+
+def _stuck_said(r: Mapping[str, Any], what: str) -> dict[str, Any]:
+    """A stuck row's sentence with `what` as its work, *stuck <age>: <the work> — <reason>*: its `text` and `parts`."""
+    parts = [*_stuck_head(r.get("at"), r.get("age"), what), f" — {r.get('reason_words')}"]
+    return {"text": said_text(parts), "parts": parts}
+
+
+def _stuck_cut(it: Mapping[str, Any], first: Mapping[str, Any]) -> dict[str, Any]:
+    """A stuck row's sentence whose reason `first`'s row already says: *stuck <age>: <the work> — <actor>, as on …*."""
+    head = _stuck_head(it.get("at"), it.get("age"), str(it.get("work_words") or ""))
+    parts = [*head, f" — {it.get('name')}, as on {first.get('work_words')}"]
+    return {"text": said_text(parts), "parts": parts}
 
 
 def board_work_words(b: Mapping[str, Any]) -> str:
@@ -1775,16 +1828,17 @@ def stuck_onto_boards(
         if r.get("under_pending"):
             # a `needs_you` actor's words go under its own pending row, never onto the line (`stuck_onto_holders`):
             # the row stays a state, its work named by the line
-            head = f"stuck {r.get('age')}: {what}" if r.get("age") else f"stuck: {what}"
-            kept.append({**r, "work_words": what, "head": head, "text": _stuck_text(r, what)})
+            head = said_text(_stuck_head(r.get("at"), r.get("age"), what))
+            kept.append({**r, "work_words": what, "head": head, **_stuck_said(r, what)})
             continue
         out_boards[i] = {
             **b,
             "stuck": {
                 "id": r["id"],
-                "text": _stuck_text(r, what),
+                **_stuck_said(r, what),
                 "work_words": what,
-                "head": f"stuck {r.get('age')}: {what}" if r.get("age") else f"stuck: {what}",
+                "head": said_text(_stuck_head(r.get("at"), r.get("age"), what)),
+                "age": r.get("age") or "",
                 "open": r.get("open") or "",
                 "name": r.get("name") or "",
                 "actor": r.get("actor") or {},
@@ -1818,7 +1872,19 @@ def stuck_onto_handed(
             **out_handed[i],
             "stuck": {
                 k: r[k]
-                for k in ("id", "text", "work_words", "head", "open", "name", "actor", "reason_base", "at")
+                for k in (
+                    "id",
+                    "text",
+                    "parts",
+                    "work_words",
+                    "head",
+                    "open",
+                    "name",
+                    "actor",
+                    "reason_base",
+                    "at",
+                    "age",
+                )
                 if k in r
             }
             | {"reason_words": r.get("reason_words") or ""}
@@ -1892,7 +1958,11 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
             same = h.get("home") == r.get("home") and (h.get("home") != "queue" or h.get("on_card") == r.get("on_card"))
             if not same:
                 it["holder_where"] = _holder_where(h)
-                it["text"] = f"{it.get('text')} — its holder row is {it['holder_where']}"
+                it["parts"] = [
+                    *_parts_of(it),
+                    f" — its holder row is {it['holder_where']}",
+                ]
+                it["text"] = said_text(it["parts"])
                 if it is r:
                     r["find"] = " ".join(x for x in (str(r.get("name") or ""), "stuck", r["text"]) if x)
                 kept.append(r)
@@ -1916,12 +1986,12 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
         drawn: list[dict[str, Any]] = []
         for it in sorted(its, key=lambda x: str(x.get("at") or "")):
             base = str(it.get("reason_base") or "")
-            text = str(it.get("text") or "")
+            said = {"text": str(it.get("text") or ""), "parts": _parts_of(it)}
             if base in first:
-                text = f"{it.get('head')} — {it.get('name')}, as on {first[base].get('work_words')}"
+                said = _stuck_cut(it, first[base])
             else:
                 first[base] = it
-            drawn.append({"id": str(it.get("id") or ""), "text": text})
+            drawn.append({"id": str(it.get("id") or ""), **said})
         # a session's pending row is its holder's row where it has one, so every line meets one row
         (pending.get(aid) or holders[aid])["stuck_lines"] = drawn
 
@@ -1950,10 +2020,13 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
         if k not in first:
             first[k] = it
             continue
-        lead = str(it.get("head") or "")
-        it["text"] = f"{lead} — {it.get('name')}, as on {first[k].get('work_words')}"
+        it.update(_stuck_cut(it, first[k]))
         if it.get("holder_where"):  # on two surfaces, the stuck words still say where the holder's row is
-            it["text"] += f" — its holder row is {it['holder_where']}"
+            it["parts"] = [
+                *_parts_of(it),
+                f" — its holder row is {it['holder_where']}",
+            ]
+            it["text"] = said_text(it["parts"])
         if it is r:
             r["find"] = " ".join(x for x in (str(r.get("name") or ""), "stuck", r["text"]) if x)
 
@@ -2013,36 +2086,42 @@ def work_questions(mark: Mapping[str, Any]) -> list[dict[str, str]]:
 
 
 def work_held(held: Any, now: datetime) -> str:
+    """`work_held_said`'s words, plain."""
+    return said_text(work_held_said(held, now))
+
+
+def work_held_said(held: Any, now: datetime) -> list[str | dict[str, str]]:
     """Why rule 8's start was held back, in the row's words (§4.5a *Inbox row: team start*), from the
-    mark's `held: {why, …}` — or "" for no hold, which is `on_work: ask`'s row."""
+    mark's `held: {why, …}`, as `parts` — none for no hold, which is `on_work: ask`'s row."""
     if not isinstance(held, Mapping):
-        return ""
+        return []
     why = held.get("why")
     if why == "usage":
-        left = _left(str(held.get("resets") or ""), now)  # "" with no reset on the hold, or one already past
-        return f"{held.get('profile') or 'its profile'} is over its line" + (f", resets in {left}" if left else "")
+        over = f"{held.get('profile') or 'its profile'} is over its line"
+        # nothing more with no reset on the hold, or one already past
+        return [over, *([ends_in(held["resets"], now, ", resets in ")] if held.get("resets") else [])]
     if why == "until":
-        return "its stop time has passed"
+        return ["its stop time has passed"]
     if why == "day":
         n = held.get("count")
-        return f"started {n} time{'' if n == 1 else 's'} today and found no work"
+        return [f"started {n} time{'' if n == 1 else 's'} today and found no work"]
     if why == "early":
-        ago = _age(held.get("started"), now)
-        return f"started {ago + ' ago' if ago else 'just now'} and wound down again"
+        ago = aged(held.get("started"), now)
+        return ["started ", *([ago, " ago"] if ago["age"] else ["just now"]), " and wound down again"]
     if why == "link":
         got = held.get("hosts")  # every down host; an older home names one, as `host`
         down = [str(h) for h in got if h] if isinstance(got, list) else []
         if len(down) > 1:
-            return f"{', '.join(down[:-1])} and {down[-1]} are unreachable"
-        return f"{(down[0] if down else held.get('host')) or 'a host'} is unreachable"
+            return [f"{', '.join(down[:-1])} and {down[-1]} are unreachable"]
+        return [f"{(down[0] if down else held.get('host')) or 'a host'} is unreachable"]
     if why == "tmux":
-        return "the tmux server's unit is not running"
+        return ["the tmux server's unit is not running"]
     if why == "nothing":
-        return "no record to start"
+        return ["no record to start"]
     if why == "balance":
         lines = balance_mod.crossed_words(dict(held))
-        return "its repo is over its line" + (f": {lines}" if lines else "")
-    return str(why or "held")
+        return ["its repo is over its line" + (f": {lines}" if lines else "")]
+    return [str(why or "held")]
 
 
 def work_rows(
@@ -2093,11 +2172,14 @@ def work_rows(
         # a stopped team's instant is its stop's, never the card's *wound down* (TD-781)
         down = (str(stopped.get("at") or "") or None) if stopped else (wound or {}).get(team)
         repo = Path(str(mark.get("repo") or "")).name
-        held = work_held(mark.get("held"), at)
+        held_parts = work_held_said(mark.get("held"), at)
+        held = said_text(held_parts)
         if held_only and on_work(str(team)) == "start":
             held = "questions alone start no team"  # a held-only mark never reaches the start (§6 rule 8, TD-1564)
         elif stopped and not held and on_work(str(team)) == "start":
             held = "a stopped team is started by Start"  # rule 8 never starts it (§6, TD-781)
+        if held != said_text(held_parts):
+            held_parts = [held]
         n = len(ids)
         finished = work_finished(str(team), mark, records) if wound is not None and not down and not stopped else []
         lanes = ("its lane" if len(finished) == 1 else "their lanes") if finished else "its lanes"
@@ -2132,6 +2214,7 @@ def work_rows(
                 "seats_held": seats,
                 "held_only": held_only,  # Start and Snooze ▾ alone: nothing stored to Dismiss (TD-1564)
                 "held": held,
+                "held_parts": held_parts,
                 "running": bool(finished),
                 "finished": finished,
                 "stopped": by,
@@ -3215,9 +3298,7 @@ def _owing(e: dict[str, Any], record: dict[str, Any] | None, now: datetime) -> N
     # and the row wants `{text, age}`, as the card and the Focus header draw it (§4.8, TD-074)
     doing = (record or {}).get("doing")
     doing = doing if isinstance(doing, dict) else {}
-    e["asker_doing"] = (
-        {"text": str(doing.get("text") or ""), "age": _age(doing.get("at"), now)} if doing.get("text") else None
-    )
+    e["asker_doing"] = {"text": str(doing.get("text") or ""), **_said_at(doing, now)} if doing.get("text") else None
     e["asker_gone_quiet"] = bool(e["owes"] and e["asker_state"] in ("exited", "closed"))
     # the person's newest reply on it since the answer (`replied_at`, the home's stamp, TD-1843): an exited
     # asker's press line says *You replied <age> ago; <asker> reads it when it is resumed.*
@@ -3225,6 +3306,11 @@ def _owing(e: dict[str, Any], record: dict[str, Any] | None, now: datetime) -> N
     if outcome:
         e["outcome_age"] = _age(outcome.get("at"), now)
     e.update(_blocked_words(e, now))
+
+
+def _said_at(doing: Mapping[str, Any], now: datetime) -> dict[str, str]:
+    """When a `doing` was said: its instant, which the page's tick reads, and its age."""
+    return {"at": str(doing.get("at") or ""), "age": _age(doing.get("at"), now)}
 
 
 def _blocked_words(e: Mapping[str, Any], now: datetime) -> dict[str, Any]:
@@ -3243,6 +3329,7 @@ def _blocked_words(e: Mapping[str, Any], now: datetime) -> dict[str, Any]:
             {
                 "text": str(was.get("text") or ""),
                 "replied_age": _age(was_rep.get("at"), now) if isinstance(was_rep, dict) else "",
+                "replied_at": str(was_rep.get("at") or "") if isinstance(was_rep, dict) else "",
                 "replied": isinstance(was_rep, dict),
             }
             if was
@@ -3287,9 +3374,7 @@ def handed_rows(
                 ),
                 "holder_open": holder if holder in records else "",
                 "holder_doing": (
-                    {"text": str(doing.get("text") or ""), "age": _age(doing.get("at"), now)}
-                    if doing.get("text")
-                    else None
+                    {"text": str(doing.get("text") or ""), **_said_at(doing, now)} if doing.get("text") else None
                 ),
                 "age": _age(e.get("at"), now),
                 "outcome_age": _age(_outcome_of(e).get("at"), now) if _outcome_of(e) else "",
@@ -4506,6 +4591,7 @@ def _held_answered(
             "name": names.get(asker, asker),
             "kind": "handed",
             "words": "you handed this step on",
+            "at": str(got.get("closed_at") or ""),
             "age": _age(got.get("closed_at"), now),
             "outcome": {"state": "blocked", "text": str(outcome.get("text") or "")} if outcome else None,
         }
@@ -4537,12 +4623,16 @@ def _held_answered(
     q = next((x for x in questions if x.get("id") == got.get("mid")), {})
     given = str(q.get("answer_given") or "")
     outcome = got.get("outcome") if isinstance(got.get("outcome"), Mapping) else None
+    # the reply on its `blocked` outcome: the question row's own, as `_blocked_words` aged it, else the outcome's here
+    rep = _outcome_of(dict(q)).get("replied") if q.get("replied_age") else (outcome or {}).get("replied")
+    rep = rep if isinstance(rep, Mapping) else {}
     return {
         "mid": str(got.get("mid") or ""),
         "asker": str(got.get("asker") or ""),
         "name": names.get(str(got.get("asker") or ""), str(got.get("asker") or "")),
         "kind": str(got.get("kind") or ""),
         "words": f"you answered \u201c{given}\u201d" if given else str(q.get("answer_how") or "you answered"),
+        "at": str(got.get("closed_at") or ""),
         "age": _age(got.get("closed_at"), now),
         # its `state` and, on a replied `blocked` one, the question row's own `replied_age` (`_blocked_words`): the
         # press line's replied form, *… could not do it: <text>; you replied <age> ago.* (TD-1843 step 9)
@@ -4550,13 +4640,8 @@ def _held_answered(
             "state": str(outcome.get("state") or ""),
             "text": str(outcome.get("text") or ""),
             "replied": outcome.get("state") == "blocked" and isinstance(outcome.get("replied"), Mapping),
-            # the question row's own stamp, else the reply's `at` the outcome carries (a row gone to FYI)
-            "replied_age": (
-                str(q.get("replied_age") or "")
-                or (_age(outcome["replied"].get("at"), now) if isinstance(outcome.get("replied"), Mapping) else "")
-            )
-            if outcome.get("state") == "blocked"
-            else "",
+            "replied_at": str(rep.get("at") or "") if outcome.get("state") == "blocked" else "",
+            "replied_age": _age(rep.get("at"), now) if outcome.get("state") == "blocked" else "",
         }
         if outcome
         else None,

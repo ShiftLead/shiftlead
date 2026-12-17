@@ -1126,14 +1126,23 @@
   AO.barDecide = function () {};  // a page without a bar (a popped-out Focus) has nothing to decide
   // the Queue's and a card page's bar follows the scroll while something waits (§4.5 screen 12 *The page holds still*,
   // TD-2117); `--qbarh` is its height, which the scroll padding reads only while it floats
+  // Never read inside the draw that floats it (§4.5 *Responsiveness* rule 4, TD-3364): that would lay the page out in
+  // the middle of its writes. The bar's resize observer reads it, once the frame has laid the page out (watching the bar
+  // afresh as it starts to float makes the observer say its height then); without one, the next frame does. The root's
+  // property is written only where the height is another, since writing it restyles the page
+  const qbarSized = new WeakMap();
   AO.qbarFloat = function (bar, on) {
-    const put = () => document.documentElement.style.setProperty("--qbarh", `${bar.offsetHeight}px`);
+    const root = document.documentElement.style, was = bar.classList.contains("qwaits");
+    const put = () => {
+      if (!bar.classList.contains("qwaits")) return;
+      const h = `${bar.offsetHeight}px`;
+      if (root.getPropertyValue("--qbarh") !== h) root.setProperty("--qbarh", h);
+    };
     bar.classList.toggle("qwaits", on);
-    if (on) put();
-    if (!bar.dataset.qbarSized && window.ResizeObserver) {
-      bar.dataset.qbarSized = "1";
-      new window.ResizeObserver(() => { if (bar.classList.contains("qwaits")) put(); }).observe(bar);
-    }
+    if (!on || was) return;
+    if (!window.ResizeObserver) { requestAnimationFrame(put); return; }
+    if (qbarSized.has(bar)) qbarSized.get(bar).disconnect(); else qbarSized.set(bar, new window.ResizeObserver(put));
+    qbarSized.get(bar).observe(bar);
   };
   // where a card starts to count as in view: under the following bar and its 5 px edge, else the viewport's top
   AO.qbarEdge = (bar) => (bar && bar.classList.contains("qwaits") ? bar.getBoundingClientRect().bottom + 5 : 0);
@@ -1317,17 +1326,29 @@
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
       if (m) { m.replaceChildren(); m.removeAttribute("style"); }
     });
-    return clockless(c).outerHTML;
+    return formOf(c);
   };
   // the words the page's clock writes (the one-second tick, `showLocalTimes`) are emptied: they move while a reading
   // stands still. The instant each is written from (`data-since`, `data-deadline`, `data-at`) stays (TD-3398)
-  const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .localtime[data-at]";
+  const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .endsin[data-deadline], .localtime[data-at]";
   function clockless(c) {
     [c, ...c.querySelectorAll(CLOCKED)].filter((x) => x.matches(CLOCKED)).forEach((x) => { x.textContent = ""; x.removeAttribute("data-shown"); });
     return c;
   }
+  // the compared form of `c`, a clone (§4.5 *Responsiveness* rule 4, TD-3364): no clock word, and neither of the two
+  // things a patch keeps as drawn — a card's place number, and the picks' `qoff` wherever it sits (the call writes the
+  // class list again with single spaces, so a node that had it and one that never did read alike)
+  const PICKED = ".qcard, .qdline, .qother";
+  function formOf(c) {
+    clockless(c);
+    c.querySelectorAll(".qhead > .qplace").forEach((x) => x.remove());
+    [c, ...c.querySelectorAll(PICKED)].filter((x) => x.matches(PICKED)).forEach((x) => x.classList.remove("qoff"));
+    return c.outerHTML;
+  }
+  // a reading's copy of an element, in its compared form: what the Queue's patch records and compares
+  AO.compared = (el) => formOf(el.cloneNode(true));
   // whether a reading's copy of an element is the one drawn, what the browser added and its clock wrote left out
-  AO.sameDrawn = (el, from) => clockless(from.cloneNode(true)).outerHTML === AO.asDrawn(el);
+  AO.sameDrawn = (el, from) => AO.compared(from) === AO.asDrawn(el);
   document.addEventListener("focusin", fillAt, true);
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
@@ -1771,6 +1792,7 @@
   // `keep`: a twin that is a different control under the same key keeps its label too (a time move's Start now)
   AO.markPress = (b, key, keep) => {
     if (!b || b.dataset.pressMark) return;
+    AO.qPressDrawn(b);
     b.dataset.pressMark = "1";
     b.setAttribute?.("aria-disabled", "true");
     b.setAttribute?.("aria-busy", "true");
@@ -2028,8 +2050,15 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { AO.opsResume(); });
     else AO.opsResume();
   }
+  // a press's drawing marks its Queue card (§4.5 *Responsiveness* rule 4, TD-3364): the card is then no reading's copy,
+  // so the next patch that draws it drops what it recorded of it and swaps it. A card's page keeps no record and needs none
+  AO.qPressDrawn = function (node) {
+    const c = node && node.closest ? node.closest(".qcard[data-card]") : null;
+    if (c && c.closest(".qgroup")) c.dataset.pressdrawn = "1";
+  };
   AO.clearPressErr = function (row) {
     if (!row) return;
+    AO.qPressDrawn(row);
     const er = row.querySelector(".rowerr"); if (er) { er.hidden = true; er.textContent = ""; }
     row.querySelectorAll(".qpress.qp-err").forEach((l) => l.remove());
     row.querySelectorAll(".qpress[hidden]").forEach((p) => { p.hidden = false; });
@@ -2039,6 +2068,7 @@
   AO.inflight = {};
   AO.markPending = function (row, verb) {
     if (row.classList.contains("pending")) return;  // a form sent twice: the row is marked once
+    AO.qPressDrawn(row);
     row.classList.add("pending");
     row.setAttribute("aria-busy", "true");
     row.querySelectorAll("button, .btn").forEach((x) => { if (!x.disabled) { x.disabled = true; x.dataset.pressoff = "1"; } });
@@ -2059,12 +2089,14 @@
   // exactly what was drawn, and a re-read's fresh row is drawn again from `AO.inflight` (`AO.redraw`)
   AO.today = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   AO.drawOff = function (row) {
+    AO.qPressDrawn(row);
     row.querySelectorAll("button, .btn").forEach((x) => { if (!x.disabled && !x.closest("[data-drawnhid]")) { x.disabled = true; x.dataset.pressoff = "1"; } });
   };
   AO.drawOn = function (row) { row.querySelectorAll("[data-pressoff]").forEach((x) => { x.disabled = false; delete x.dataset.pressoff; }); };
   // where a drawn line goes: after the row's reply lines, before what the template draws after them
   const drawSlot = (row) => row.querySelector(".st.decided, .st.stale, .st.waitingon, .qabar, .sugg, .mfoot");  // a card's item: before its answer bar (TD-1842)
   AO.drawDecided = function (row, text) {
+    AO.qPressDrawn(row);
     let line = row.querySelector(".st.decided[data-drawn]");
     if (!line) {
       line = document.createElement("div"); line.className = "st decided"; line.dataset.drawn = "1";
@@ -2075,6 +2107,7 @@
     line.textContent = text;
   };
   AO.drawReply = function (row, text) {
+    AO.qPressDrawn(row);
     let line = row.querySelector(".st.boardreply[data-drawn]");
     if (!line) {
       line = document.createElement("div"); line.className = "st boardreply"; line.dataset.drawn = "1";
@@ -2090,14 +2123,13 @@
   };
   // a fresh row a re-read drew while a rule 4 press is out, or within its minute after the answer: drawn again,
   // once — a row that already draws the result from the board is left as the board says (TD-1321)
+  const showsPress = (row, f) => (f.kind === "decided" ? !!row.querySelector(".st.decided:not([data-drawn])")
+    : f.kind === "reply" ? row.querySelectorAll(".st.boardreply:not([data-drawn])").length > f.replies : false);
   AO.redraw = function (row, f) {
-    if (f.kind === "decided") {
-      if (row.querySelector(".st.decided:not([data-drawn])")) return false;
-      AO.drawDecided(row, f.text);
-    } else if (f.kind === "reply") {
-      if (row.querySelectorAll(".st.boardreply:not([data-drawn])").length > f.replies) return false;
-      AO.drawReply(row, f.text);
-    } else return true;
+    if (showsPress(row, f)) return false;
+    if (f.kind === "decided") AO.drawDecided(row, f.text);
+    else if (f.kind === "reply") AO.drawReply(row, f.text);
+    else return true;
     if (f.out) AO.drawOff(row);
     return true;
   };
@@ -2117,6 +2149,7 @@
   AO.drawQState = function (t, text, off) {
     const d = AO.qDotsOf(t);
     if (!d) return;
+    AO.qPressDrawn(t);
     let s = [...d.parentElement.children].find((x) => x.classList.contains("qstate"));
     if (!s) { s = document.createElement("span"); s.dataset.drawn = "1"; d.before(s); }
     else if (!s.dataset.drawn && s.dataset.was === undefined) { s.dataset.was = s.textContent; s.dataset.wascls = s.className; }
@@ -2173,17 +2206,28 @@
     return { decide: num(/Decide (\d+)/), do: num(/Do (\d+)/), hd, status: card.dataset.status || "",
       cls: card.className.split(/\s+/).filter((c) => /^(edge-|st-)/.test(c) || c === "wants") };
   };
+  // each block's heading, its number less the keys the keep holds in it
+  const qHeadings = (card, rec) => Q_BLOCKS.forEach((b) => {
+    const s = qBlock(card, b), h = s && s.querySelector(".qsech span[data-n]");
+    if (!h || rec.was.hd[b] === undefined) return;
+    const k = Math.max(0, rec.was.hd[b] - (rec.keys[b] || []).length);
+    h.textContent = AO.qCountWords(b, k); h.dataset.n = String(k);
+  });
+  // a card's look, drawn from another copy of it: its status, director flag and ledger need, its status, edge and
+  // `wants` classes, and no child — the status word, the pill and a *stalled* link are the header's right part's
+  // (§4.5 *Responsiveness* rule 4 *A card patched unit by unit takes its look, not its word*, TD-3364)
+  AO.qLook = function (el, r) {
+    ["status", "director", "lneed"].forEach((k) => { if (r.dataset[k] !== undefined) el.dataset[k] = r.dataset[k]; else delete el.dataset[k]; });
+    const look = (c) => c.className.split(/\s+/).filter((x) => /^(edge-|st-)/.test(x) || x === "wants");
+    look(el).forEach((c) => el.classList.remove(c));
+    look(r).forEach((c) => el.classList.add(c));
+  };
   // the card drawn from its record less the keys the keep holds
   AO.qcardDraw = function (card, rec) {
     const off = (b) => (rec.keys[b] || []).length, was = rec.was;
     const d = Math.max(0, was.decide - off("decide")), n = Math.max(0, was.do - off("do"));
-    Q_BLOCKS.forEach((b) => {
-      const s = qBlock(card, b), h = s && s.querySelector(".qsech span[data-n]");
-      if (h && was.hd[b] !== undefined) {
-        const k = Math.max(0, was.hd[b] - off(b));
-        h.textContent = AO.qCountWords(b, k); h.dataset.n = String(k);
-      }
-    });
+    AO.qPressDrawn(card);
+    qHeadings(card, rec);
     let pill = card.querySelector(".qwpill");
     const said = card.querySelector(".qstatus[data-qdrawn]"), lneed = card.dataset.lneed !== undefined;
     if (d || n) {
@@ -2247,28 +2291,53 @@
     qRecount();
   };
   // a key is live while the item's own keep is: present, within its minute, and — a board line drawn decided or
-  // replied — while the fresh row does not already draw the result from the board
-  const qKeyLive = (key, row) => {
-    const f = AO.inflight[key];
-    if (!f || (f.until && Date.now() > f.until)) return false;
-    return !((f.kind === "decided" || f.kind === "reply") && row && !AO.redraw(row, f));
+  // replied — while the reading's row does not already draw the result from the board (nothing is written on it)
+  const qKept = (key) => { const f = AO.inflight[key]; return !!f && !(f.until && Date.now() > f.until); };
+  const qKeyLive = (key, row) => qKept(key) && !showsPress(row, AO.inflight[key]);
+  // the person's own press, on the Queue and a card's page: an item (`m:<its id>`) still in its keep, or that a card's
+  // keep names, is never *gone*…
+  const qKeepNames = (id) => Object.keys(AO.inflight).some((x) => x.startsWith("qcard:") && Q_BLOCKS.some((b) => AO.inflight[x].keys[b].includes(id)));
+  AO.qOwn = (k) => k.startsWith("m:") && (!!AO.inflight[k.slice(2)] || qKeepNames(k.slice(2)));
+  // …and one the reading holds and the drawn copy does not is no arrival while that keep is live: past its minute the
+  // press never landed, so the bar counts the item and Refresh draws it (§4.5 *Responsiveness* rule 4, TD-3364)
+  AO.qOwnLive = (k) => k.startsWith("m:") && (AO.inflight[k.slice(2)] ? qKept(k.slice(2)) : qKeepNames(k.slice(2)));
+  // whether an item of the card's keep is still kept by its own; a keep with none is let go
+  AO.qcardKept = function (id) {
+    const k = `qcard:${id}`, rec = AO.inflight[k];
+    if (!rec) return false;
+    if (Q_BLOCKS.some((b) => rec.keys[b].some(qKept))) return true;
+    delete AO.inflight[k];
+    return false;
   };
-  // a re-read (before `AO.restoreRowErrs`, which takes a left row out of the fresh lists): each card's record renewed
-  // from the fresh card, a live key still drawn in its Decide or Do block taken off again, any other key let go
-  AO.qcardReapply = function (root) {
-    if (!root) return;
+  // a re-read: each card's keep renewed from `reading`'s card, never the drawn one, whose numbers already have the press
+  // off, and the card drawn from it, so drawing it twice over one reading is drawing it once. `drew` the cards this
+  // draw drew, each *whole* (swapped from the reading) or *units* (patched unit by unit), or none for every card drawn
+  // whole: a card passed over keeps its keep, and a keep whose card is drawn nowhere is let go
+  AO.qcardReapply = function (root, reading, drew) {
+    if (!root || !reading) return;
     Object.keys(AO.inflight).filter((k) => k.startsWith("qcard:")).forEach((k) => {
-      const rec = AO.inflight[k];
-      const card = root.querySelector(`.qcard[data-card="${CSS.escape(k.slice(6))}"]`);
-      const keys = { decide: [], do: [] };
-      Q_BLOCKS.forEach((b) => rec.keys[b].forEach((key) => {
-        const s = card && qBlock(card, b), row = s && [...s.querySelectorAll(".mailrow[data-msg]")].find((r) => r.dataset.msg === key);
-        if (row && qKeyLive(key, row)) keys[b].push(key);
-      }));
-      rec.keys = keys;
-      if (!Q_BLOCKS.some((b) => keys[b].length)) { delete AO.inflight[k]; return; }
-      rec.was = AO.qcardRead(card);
-      AO.qcardDraw(card, rec);
+      const rec = AO.inflight[k], sel = `.qcard[data-card="${CSS.escape(k.slice(6))}"]`;
+      const card = root.querySelector(sel);
+      if (!card) { delete AO.inflight[k]; return; }
+      const r = reading.querySelector(sel);
+      if (!r || (drew && !drew.has(card))) return;
+      const rowIn = (c, b, key) => { const s = qBlock(c, b); return (s && [...s.querySelectorAll(".mailrow[data-msg]")].find((x) => x.dataset.msg === key)) || null; };
+      const keys = { decide: [], do: [] }, was = AO.qcardRead(r), units = !!drew && drew.get(card) === "units";
+      const hd = AO.qcardRead(card).hd;
+      Q_BLOCKS.forEach((b) => {
+        let lapsed = 0;
+        rec.keys[b].forEach((key) => {
+          const row = rowIn(r, b, key);
+          if (row && qKeyLive(key, row)) keys[b].push(key);
+          else if (row && rowIn(card, b, key)) lapsed++;  // never landed, its row still drawn: counted again
+        });
+        // a heading is in no unit, so a card patched unit by unit still draws its number less the press's
+        if (units) { if (hd[b] === undefined) delete was.hd[b]; else was.hd[b] = hd[b] + keys[b].length + lapsed; }
+      });
+      rec.keys = keys; rec.was = was;
+      if (Q_BLOCKS.some((b) => keys[b].length)) { AO.qcardDraw(card, rec); return; }
+      qHeadings(card, rec);
+      delete AO.inflight[k];
     });
   };
 
@@ -2476,7 +2545,7 @@
       if (!leaves) return;
       // the control goes with its row, and while it holds the focus the refresh would decline to redraw
       if (row.contains(document.activeElement)) document.activeElement.blur();
-      AO.handRing(row); row.remove(); left = true;
+      AO.handRing(row); AO.qPressDrawn(row); row.remove(); left = true;
       const what = verb.replace(/…$/, "");
       waiting = AO.toast(lifting ? "lifting the hold…" : r4 ? `${r4[0]} — writing on the board…` : action === "board" ? `${what} — landing on the board…` : `${what}…`, true, null, true);
     };
@@ -2487,7 +2556,7 @@
       AO.drawQState(qt, text, true);
       AO.inflight[qkey] = { kind: "qrow", text };
       delete AO.pressErrs[qled];
-      $$(`.mailrow[data-msg="${CSS.escape(qled)}"]`).forEach((r) => { AO.qcardOff(r, qled); AO.handRing(r); r.remove(); });
+      $$(`.mailrow[data-msg="${CSS.escape(qled)}"]`).forEach((r) => { AO.qcardOff(r, qled); AO.handRing(r); AO.qPressDrawn(r); r.remove(); });
       AO.inflight[qled] = { leaves: true, verb: AO.pressVerb(key), kind: "left" };
       waiting = AO.toast(text, true, null, true);
     };
@@ -2934,7 +3003,7 @@
         }
         const r = fresh();
         if (res.end === "taken") {
-          if (r) { AO.qcardOff(r, msgOf); AO.handRing(r); r.remove(); }
+          if (r) { AO.qcardOff(r, msgOf); AO.handRing(r); AO.qPressDrawn(r); r.remove(); }
           if (msgOf) AO.inflight[msgOf] = { leaves: true, verb: AO.pressVerb(key), kind: "left", until: Date.now() + 60000 };
           left = true;
         } else {
@@ -3055,7 +3124,7 @@
       // the refresh below shows what it is now (design §4.5a **Inbox row: state**).
       if (staterow && /no pending permission/i.test(e.message)) {
         say("already answered — nothing was sent twice", true);
-        if (!left) { AO.handRing(staterow); staterow.remove(); }
+        if (!left) { AO.handRing(staterow); AO.qPressDrawn(staterow); staterow.remove(); }
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
         return;
       }
@@ -3504,6 +3573,12 @@
       const then = el.dataset.then;
       if (then) el.textContent = left ? `${left} left, ${then}` : `the time is up: ${then.replace(/^then /, "")}`;
       else el.textContent = left ? `${left} left — then it goes with its default` : "the time is up: the sender goes with its default";
+    });
+    // a time left inside a sentence, its lead in front of it (*: its reason ends in 12m 03s*), gone once past: never a
+    // steer's words above (§4.5 *Responsiveness* rule 4, TD-3364)
+    $$(".endsin[data-deadline]").forEach((el) => {
+      const left = fmtLeft(el.dataset.deadline);
+      el.textContent = left ? `${el.dataset.lead || ""}${left}` : "";
     });
     showLocalTimes();
   }, 1000);
@@ -5390,7 +5465,7 @@
       if (f && f.until && Date.now() > f.until) { delete AO.inflight[m]; return; }
       if (!f) return;
       if (f.kind === "decided" || f.kind === "reply") { if (!AO.redraw(r, f) && f.until) delete AO.inflight[m]; return; }
-      if (f.leaves) r.remove(); else AO.markPending(r, f.verb);
+      if (f.leaves) { AO.qPressDrawn(r); r.remove(); } else AO.markPending(r, f.verb);
     });
     // a Queue card's ⋯ press still out (TD-1321 slice 2): its state word and its ⋯ off, drawn again on the fresh row
     if (root) root.querySelectorAll(".qrow[data-qid], .qhead[data-qid]").forEach((t) => {
@@ -6467,8 +6542,10 @@
   // card under the reading's id (`retop`, drawn id → reading id; its units and `same` are keyed by the new id), its
   // new top's drawn row neither *gone* nor patched, a place change; a card that **joined** another is *done*, its
   // units *gone* where the card it joined does not hold them in their block, and the card it joined *moved*.
-  AO.qDiff = function (drawn, reading, folded, own) {
-    folded = folded || new Set(); own = own || (() => false);
+  // `ownLive(key)`, the same press while its keep is live, is asked of an item the reading holds and the drawn copy does
+  // not: past its minute the item is counted as any arriving (TD-3364). None given, `own` answers both.
+  AO.qDiff = function (drawn, reading, folded, own, ownLive) {
+    folded = folded || new Set(); own = own || (() => false); ownLive = ownLive || own;
     const hidden = (c) => c.off || folded.has(c.group);
     const out = { asks: 0, done: 0, moved: 0, new: 0, gone: [], doneUnits: [], doneHeads: [], same: new Set(),
       retop: [], joined: [] };
@@ -6488,9 +6565,9 @@
       let n = 0;
       // a stub's keys are new only where nothing drawn names them; a card the drawn copy has as a stub, those the
       // stub does not name (TD-3246)
-      if (r.stub) keysOf(r).forEach((k) => { if (!own(k) && !drawnKeys.has(k)) n++; });
+      if (r.stub) keysOf(r).forEach((k) => { if (!ownLive(k) && !drawnKeys.has(k)) n++; });
       else Q_BLOCKS.forEach((b) => (r.units[b] || []).forEach((k) => {
-        if (!k.startsWith("m:") || own(k)) return;
+        if (!k.startsWith("m:") || ownLive(k)) return;
         if (d && d.stub ? !keysOf(d).includes(k) : !(d && (d.units[b] || []).includes(k))) n++;
       }));
       if (n) { out.asks += n; askCards.add(id); }
@@ -6547,8 +6624,8 @@
       let inside = false;
       Object.entries(r.units).forEach(([b, ks]) => {
         const mine = d.units[b] || [];
-        if (ks.some((k) => !mine.includes(k) && own(k))) shape = false;
-        if (ks.some((k) => !mine.includes(k) && !own(k))) inside = true;
+        if (ks.some((k) => !mine.includes(k) && ownLive(k))) shape = false;
+        if (ks.some((k) => !mine.includes(k) && !ownLive(k))) inside = true;
         const common = ks.filter((k) => mine.includes(k) && !own(k)), was = mine.filter((k) => ks.includes(k) && !own(k));
         if (common.join(" ") !== was.join(" ")) inside = true;
       });
@@ -6854,6 +6931,7 @@
           body: JSON.stringify({ ids: card.dataset.ids.split(" "), prev: m.prev, next: m.next, ...(scope ? { scope } : {}) }),
         });
         if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (err) {} throw new Error(t); }
+        if (latest && still.landed) still.landed();
       } catch (err) {
         placeCards(before);
         if (latest) still.refused(latest);  // that one card back, in both copies
@@ -6899,6 +6977,49 @@
     return { applyFolds, toggleFold };
   };
 
+  // ---- One read for a burst of moves (§4.5 *Responsiveness* rule 4 *One read answers a burst of moves*, TD-3364) ----
+  // The Queue's and a card's page's reads go through one gate. `send(ask)` makes the read and settles once its answer is
+  // drawn; `blocked()` is true while a card is dragged. An ask is `{whole, anchor}`, how its read is drawn and the card a
+  // back-forward return is anchored on: the read's own, so one that is out takes nothing from a later ask. Asks joined
+  // into one read are whole where any was, on the last anchor given. `ask` answers with a promise of its read's end.
+  AO.readGate = function ({ send, blocked, wait = 1500 }) {
+    let out = null, next = null, timer = null;
+    const make = () => { const a = { whole: false, anchor: null, back: false }; a.done = new Promise((res) => { a.end = res; }); return a; };
+    const join = (a, o) => { a.whole = a.whole || !!o.whole; if (o.anchor) a.anchor = o.anchor; if (o.returned) a.back = true; return a.done; };
+    function go() {
+      if (out || !next || (blocked && blocked())) return;
+      const a = out = next; next = null;
+      let p;
+      try { p = Promise.resolve(send(a)); } catch (err) { p = Promise.reject(err); }
+      p.catch(() => {}).then(() => { out = null; a.end(); go(); });
+    }
+    // read at once, or once when the read that is out, or the drag, ends. A page returned to tells it twice
+    // (`returned`: it is visible, it is shown): the second joins the first's read where that is out or waiting
+    function ask(o) {
+      o = o || {};
+      const back = o.returned && [next, out].find((a) => a && a.back);
+      if (back) return join(back, o);
+      next = next || make();
+      const done = join(next, o);
+      go();
+      return done;
+    }
+    return {
+      ask,
+      // a `rows` or a `counts` move: the first starts the wait, the rest join it; one that lands while a read is out may
+      // be later than its answer, so one more read is sent when it ends
+      moved() {
+        if (timer !== null) return;
+        if (out) { ask(); return; }
+        timer = setTimeout(() => { timer = null; ask(); }, wait);
+      },
+      // a hold that begins makes every whole read already asked a patch and lets its anchor go; a later ask is its own
+      held() { [out, next].forEach((a) => { if (a) { a.whole = false; a.anchor = null; } }); },
+      hidden() { [out, next].forEach((a) => { if (a) a.back = false; }); },  // the next return is another
+      go,  // the drag ended
+    };
+  };
+
   // ---- A card's page (design §4.5 screen 12 *The card's page*, §4.5a *Card page*; TD-1558, built by TD-1762) ----
   // One card, drawn by the Queue's card renderer, that holds still as the Queue does with the card as the page: a
   // re-read (`/card/<id>?part=1`) patches values in place and marks *gone*; an item or row arriving and the card's
@@ -6941,8 +7062,8 @@
   // (`asks` those in Decide or Do), each counted once there; `moved` the open group it moved to; `done` the card
   // completing or its top entry among the completed ids; `changed` the *gone* or *done* units, a row arriving, an
   // order change inside a block; `gone` and `doneUnits` the drawn units to mark
-  AO.cardDiff = function (drawn, reading, id, found, topDone, own) {
-    own = own || (() => false);
+  AO.cardDiff = function (drawn, reading, id, found, topDone, own, ownLive) {
+    own = own || (() => false); ownLive = ownLive || own;  // as `AO.qDiff`'s two
     const d = drawn.cards.get(id) || [...drawn.cards.values()][0], r = found ? reading.cards.get(id) : null;
     const out = { left: !r, topDone: !!topDone, items: 0, asks: 0, moved: "", done: false, changed: 0, gone: [], doneUnits: [] };
     if (!d) return out;
@@ -6953,7 +7074,7 @@
     const rDone = r.done || new Set(), dDone = d.done || new Set();
     const drawnAll = new Set(Object.values(d.units).flat());
     Object.entries(r.units).forEach(([b, ks]) => ks.forEach((k) => {
-      if (!k.startsWith("m:") || own(k) || (d.units[b] || []).includes(k)) return;
+      if (!k.startsWith("m:") || ownLive(k) || (d.units[b] || []).includes(k)) return;
       out.items++; if (Q_BLOCKS.includes(b)) out.asks++;
     }));
     const newItem = (k) => k.startsWith("m:") && Object.entries(r.units).some(([b, ks]) => ks.includes(k) && !(d.units[b] || []).includes(k));
@@ -7008,8 +7129,6 @@
       const a = document.activeElement;
       return !!(a && u.contains(a) && a.matches && a.matches(":focus-visible"));
     }
-    const own = (k) => k.startsWith("m:") && (!!AO.inflight[k.slice(2)]
-      || Object.keys(AO.inflight).some((x) => x.startsWith("qcard:") && Q_BLOCKS.some((b) => AO.inflight[x].keys[b].includes(k.slice(2)))));
     const drawnCard = () => $(".qgroup .qcard[data-card]", lists);
     const unitsOf = (c) => (c ? [...c.querySelectorAll(Q_UNITS)].filter((u) => u.closest(".qcard") === c) : []);
     const unitIn = (c, b, k) => unitsOf(c).find((u) => AO.qUnitKey(u) === k && AO.qBlockOf(u) === b) || null;
@@ -7019,6 +7138,7 @@
       const whys = AO.denyWhys(el), n = from.cloneNode(true);
       el.replaceWith(n); AO.restoreDenyWhys(n, whys);
     }
+    const groupOf = (x) => (x.closest(".qgroup") || { dataset: {} }).dataset.group;
     function patch() {
       if (!reading) return;
       const found = $("#cardfound", reading), c = drawnCard();
@@ -7029,7 +7149,7 @@
       const rc = isFound ? $(".qgroup .qcard[data-card]", reading) : null;
       const rid = rc ? rc.dataset.card : id;
       const diff = AO.cardDiff(AO.qModel(lists), AO.qModel(reading), c ? c.dataset.card : rid, isFound && !!rc && (!c || rc.dataset.card === c.dataset.card),
-        found && found.dataset.topdone, own);
+        found && found.dataset.topdone, AO.qOwn, AO.qOwnLive);
       left = diff.left && !!c;
       // a unit another card draws now: *gone — now on <card> ›*, a link to that card's page
       let now = {};
@@ -7041,17 +7161,24 @@
       };
       // a page drawn as a completed line whose card reopened (or a card drawn now as a line): one change, for Refresh
       if (!c) { drawBar(isFound && !!rc ? { left: false, items: 0, asks: 0, moved: "", done: false, changed: 1 } : null); return; }
-      if (c && rc && !diff.left) {
+      const here = !!(c && rc && !diff.left);
+      if (here) {
+        cardLinks(reading);  // the drawn side has had it
+        const errs = AO.rowErrs(lists);
+        let swapped = false;
         // values in place: a unit the person is not on, from the reading's same unit; the header's words
         const gone = new Set(diff.gone), done = new Set(diff.doneUnits);
         unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => {
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
-          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && !AO.sameDrawn(u, ru)) swap(u, ru);
+          if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && !AO.sameDrawn(u, ru)) { swap(u, ru); swapped = true; }
         });
         [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
           const a = $(sel, c), b = $(sel, rc);
-          if (a && b && !(held(a.closest(".qhead")) && !freed) && !AO.sameDrawn(a, b)) swap(a, b);
+          if (a && b && !(held(a.closest(".qhead")) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
         });
+        // the card element itself is not swapped: its look, and over what was, the presses still kept (TD-3364)
+        if (groupOf(c) === groupOf(rc)) AO.qLook(c, rc);
+        if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); }
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);
           if (gone.has(k) && !done.has(k)) goneOn(u, k, ""); else AO.qGone(u, done.has(k), done.has(k) ? "done" : "");
@@ -7068,7 +7195,7 @@
         const head = [...c.children].find((x) => x.classList.contains("qhead"));
         if (head) AO.qHeadDone(head, true, "gone");
       }
-      AO.qcardReapply(lists);
+      AO.qcardReapply(lists, reading, new Map(here ? [[c, "units"]] : []));
       openFolds(lists);
       cardLinks();
       ringAddress();  // a replaced item takes the ring with it (TD-1791)
@@ -7092,8 +7219,9 @@
       });
     }
     // a link the card renderer draws to another card is that card's page; one to a row of this card stays an anchor
-    function cardLinks() {
-      $$('a.qon[href^="#"], a.qsub[href^="#"], a.holdsref[href^="#"], .qbuilds a[href^="#"], .meta a[href^="#"]', lists).forEach((a) => {
+    // (`root` a reading's copy, judged by the same drawn card, so the two compare alike)
+    function cardLinks(root) {
+      $$('a.qon[href^="#"], a.qsub[href^="#"], a.holdsref[href^="#"], .qbuilds a[href^="#"], .meta a[href^="#"]', root || lists).forEach((a) => {
         let q = "";
         try { q = decodeURIComponent(a.getAttribute("href").slice(1)); } catch (err) { return; }
         if (!/TD-\d+$/.test(q)) return;
@@ -7135,7 +7263,8 @@
       if (gone) { if (back) { patch(); return; } location.href = top ? `/queue#${encodeURIComponent(top)}` : "/queue"; return; }
       const menus = AO.openMenus(lists), errs = AO.rowErrs(lists), whys = AO.denyWhys(lists);
       lists.innerHTML = readingHtml;
-      AO.qcardReapply(lists); AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists); AO.reopenFolds(lists); AO.reopenMenus(lists, menus);
+      reading = parse(readingHtml);  // its links judged again by the card now drawn
+      AO.qcardReapply(lists, reading); AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists); AO.reopenFolds(lists); AO.reopenMenus(lists, menus);
       AO.restoreDenyWhys(lists, whys);
       openFolds(lists);
       cardLinks();
@@ -7156,9 +7285,7 @@
       if (at) at.scrollIntoView({ block: "center" });
       if (it) it.scrollIntoView({ block: "center" });
     }
-    let busy = false;
-    async function reread(whole) {
-      if (busy) return; busy = true;
+    async function read(ask) {
       try {
         const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1");
         // the units drawn, so the reading says which another card draws now (*gone — now on <card>*)
@@ -7167,7 +7294,7 @@
         const html = res.ok ? await res.text() : null;
         const fresh = html === null ? null : parse(html);
         // a failed or unserved read never replaces the reading (TD-1761's rule)
-        if (!fresh || !$("#qcounts", fresh)) { notLive(opened ? "" : "· could not read the Queue — retrying"); if (!opened) setTimeout(() => reread(), 5000); return; }
+        if (!fresh || !$("#qcounts", fresh)) { notLive(opened ? "" : "· could not read the Queue — retrying"); if (!opened) setTimeout(() => gate.ask(), 5000); return; }
         const found = $("#cardfound", fresh);
         // opening (§4.5 screen 12 *Opening a card's page*): at load only, where the view holds no card with the id
         if (!opened) {
@@ -7175,24 +7302,33 @@
           if (found && !found.dataset.found && !drawnCard() && !$(".qdline", lists)) { if (found.dataset.goto) { location.replace(found.dataset.goto); return; } }
         }
         reading = fresh; readingHtml = html; readAt = Date.now();
-        if (whole && !boxOpen()) drawWhole(true); else patch();
-      } catch (err) { notLive(); } finally { busy = false; }
+        if (ask.whole && !boxOpen()) drawWhole(true); else patch();
+      } catch (err) { notLive(); }
     }
+    const gate = AO.readGate({ send: read });  // one read for a burst of moves (TD-3364)
     // a hold ending draws what waited
     const release = () => setTimeout(() => { if (reading && !boxOpen()) patch(); }, 0);
-    document.addEventListener("pointerover", (e) => { if (e.pointerType !== "mouse") return; const u = unitOf(e.target); if (u !== pointerOn) { pointerOn = u; release(); } });
+    document.addEventListener("pointerover", (e) => { if (e.pointerType !== "mouse") return; const u = unitOf(e.target); if (u !== pointerOn) { pointerOn = u; if (u) gate.held(); release(); } });
+    // a hold that begins: the pointer, a touch, keyboard focus, a menu or a box, on an item, a row or the header
+    document.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && lists.contains(e.target) && unitOf(e.target)) gate.held(); });
+    lists.addEventListener("focusin", (e) => { if (unitOf(e.target) && e.target.matches(":focus-visible")) gate.held(); });
+    lists.addEventListener("click", (e) => {
+      if (unitOf(e.target) && e.target.closest("button")) setTimeout(() => { if (boxOpen()) gate.held(); }, 0);
+    }, true);
     document.addEventListener("pointerout", (e) => { if (e.pointerType === "mouse" && !e.relatedTarget && pointerOn) { pointerOn = null; release(); } });
     lists.addEventListener("focusout", release);
-    lists.addEventListener("toggle", (e) => { if (!e.target.open) release(); }, true);
+    lists.addEventListener("toggle", (e) => {
+      if (!e.target.open) release(); else if (e.target.matches("details.more, details.qdots")) gate.held();
+    }, true);
     document.addEventListener("close", () => { boxLeft(false); release(); }, true);
     // a refused press (a 409): the box and its words kept, the values that waited drawn so the person sees why
     document.addEventListener("ao:refused", () => { freed = true; try { patch(); } finally { freed = false; } });
-    // a back-forward return re-reads and draws whole, the open-box hold excepted
-    window.addEventListener("pageshow", (e) => {
-      const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
-      if (e.persisted || (nav && nav.type === "back_forward")) reread(true);
+    // a back-forward return re-reads and draws whole, the open-box hold excepted: one read, which the return's two
+    // events share; a page loaded again by Back or Forward asks its boot read whole, below
+    window.addEventListener("pageshow", (e) => { if (e.persisted) gate.ask({ whole: true, returned: true }); });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) gate.ask({ returned: true }); else { pointerOn = null; gate.hidden(); }
     });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) reread(); else pointerOn = null; });
     // a mail item's sentence opens its message page, Back to this page; j / k step this card's items
     page.addEventListener("click", (e) => {
       const link = e.target.closest(".mailrow a.pagelink");
@@ -7203,27 +7339,27 @@
       e.preventDefault();
       AO.openEntry(e.target.closest(".mailrow").dataset.msg);
     });
-    if (typeof AO.refreshInboxPage !== "function") AO.refreshInboxPage = () => reread();
+    if (typeof AO.refreshInboxPage !== "function") AO.refreshInboxPage = () => gate.ask();
+    // the page as served is the first reading, but where it drew no card: its first client read opens the address
+    if (drawnCard() || $(".qdline", lists)) { opened = true; readingHtml = lists.innerHTML; reading = parse(readingHtml); }
     openFolds(lists);
     cardLinks();
     showAddress();
-    // the page as served is the first reading, but where it drew no card: its first client read opens the address
-    if (drawnCard() || $(".qdline", lists)) { opened = true; readingHtml = lists.innerHTML; reading = parse(readingHtml); }
-    reread();
-    setInterval(() => { if (!streamsUp) reread(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
-    let soon = null;
+    const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+    gate.ask({ whole: !!nav && nav.type === "back_forward" });
+    setInterval(() => { if (!streamsUp) gate.ask(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // the kept rows moved (§4.4 *The rows a page draws*, TD-3192): read again once, after the build, never on an
     // event alone — a `queue` event is a build first, and its `rows` follows
     let rowsRev = null;
     connectEvents((ev) => {
       if (ev.event !== "rows") return;
-      if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
+      if (rowsRev !== null && ev.rev !== rowsRev) gate.moved();
       rowsRev = ev.rev;
     }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     let rev = null;
     document.addEventListener("ao:counts", (e) => {
       const r = e.detail && e.detail.rev;
-      if (rev !== null && r !== rev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 1500); }
+      if (rev !== null && r !== rev) gate.moved();
       rev = r === undefined ? rev : r;
     });
   };
@@ -7865,10 +8001,12 @@
   AO.queue = function () {
     const box = $("#queuepage"); if (!box) return;
     const lists = $("#queuelists", box);
+    const servedHtml = lists.innerHTML;  // before this browser's stored folds are written on it: the first reading's
     // the latest reading's Up next, which a rank move names its neighbours from and moves too (TD-1761)
     const qc = AO.qcards(box, {
       latest: () => (reading ? AO.qModel(reading).upnext : null),
       moved: (order) => { lastMove = Date.now(); setUpnext(order); },
+      landed: () => { lastMove = Date.now(); },  // a read that left before the home took the move holds the old order
       refused: (order) => setUpnext(order),
       // a stubbed Up next (TD-3246): a move past the last drawn card reads the rest first
       beyond: (order, id, how) => {
@@ -8054,7 +8192,8 @@
       // a window wider than the lines sent is read once, by the lists' read (TD-882); `base.html`'s head held
       // the lists back until the remembered window is drawn, never *day* first
       // …and kept while the restore's read or Up next's rest is out (TD-3246)
-      if (loading()) reread(); else if (!restRead && !restoreRead) delete document.documentElement.dataset.qpend;
+      // (none where the read that is out asks for it already)
+      if (loading()) { if (loading() !== winOut) reread(); } else if (!restRead && !restoreRead) delete document.documentElement.dataset.qpend;
     }
     function openLine(line) {
       const body = $(".qdbody", line), head = $(".qdhead", line); if (!body) return;
@@ -8249,7 +8388,7 @@
     }
     // ---- the page holds still (§4.5 screen 12 *The page holds still*, TD-1761) ----
     // `reading` is the latest reading (its HTML, parsed, never shown); the lists are the drawn copy
-    let reading = null, readingHtml = "", readAt = 0, lastMove = 0, whole = false, anchorOn = null;
+    let reading = null, readingHtml = "", readAt = 0, lastMove = 0;
     const bar = $("#qbar", box), barWords = bar && $(".qbarw", bar), refreshBtn = bar && $("#qrefresh", bar);
     const parse = (html) => { const t = document.createElement("template"); t.innerHTML = html; const d = document.createElement("div"); d.appendChild(t.content); return d; };
     function setUpnext(order) {
@@ -8290,16 +8429,21 @@
       const n = $(`.qgroup .qcard[data-card="${CSS.escape(id)}"] > .qhead`, lists);
       if (hadFocus && n && !lists.contains(document.activeElement)) n.focus({ preventScroll: true });
     });
-    // a hold begun after the return to the tab, before its reading arrived, makes that reading an ordinary re-read
-    const release = () => { if ($$(".qgroup .qcard[data-card]", lists).some(holds)) whole = false; if (reading && $(".qcard[data-waits]", lists)) patch(); };
+    const release = () => { if (reading && $(".qcard[data-waits]", lists)) patch(); };
+    // a hold that begins — the pointer or a touch coming onto a card, keyboard focus into it, a menu or a box opening on
+    // it — makes every whole read already asked a patch, and lets go the place a back-forward return was to take (§4.5
+    // *Responsiveness* rule 4, TD-3364); its ending makes nothing whole again
+    let restAt = null;
+    const begun = () => { gate.held(); restAt = null; };
     document.addEventListener("pointerover", (e) => {
       if (e.pointerType !== "mouse") return;
       const id = cardId(e.target); if (id === pointerOn) return;
-      pointerOn = id; release();
+      pointerOn = id; if (id) begun(); release();
     });
     // the pointer leaving the window ends its hold
     document.addEventListener("pointerout", (e) => { if (e.pointerType === "mouse" && !e.relatedTarget && pointerOn) { pointerOn = ""; release(); } });
-    document.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") touchOn = cardId(e.target); });
+    document.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") { touchOn = cardId(e.target); if (touchOn) begun(); } });
+    lists.addEventListener("focusin", (e) => { if (cardId(e.target) && e.target.matches(":focus-visible")) begun(); });
     const touchEnd = () => { if (touchOn) setTimeout(() => { touchOn = ""; release(); }, 0); };
     document.addEventListener("pointerup", touchEnd); document.addEventListener("pointercancel", touchEnd);
     // the card a box was opened from: a press that opens none leaves no hold behind
@@ -8307,23 +8451,59 @@
       const id = cardId(e.target);
       if (!id || !e.target.closest("button")) return;
       boxOn = id;
-      setTimeout(() => { if (!document.querySelector("dialog[open]")) boxOn = ""; }, 0);
+      setTimeout(() => { if (!document.querySelector("dialog[open]")) boxOn = ""; else begun(); }, 0);
     }, true);
     lists.addEventListener("focusout", () => setTimeout(release, 0));
-    lists.addEventListener("toggle", (e) => { if (!e.target.open) setTimeout(release, 0); }, true);
+    lists.addEventListener("toggle", (e) => {
+      if (!e.target.open) setTimeout(release, 0); else if (e.target.matches("details.more, details.qdots") && cardId(e.target)) begun();
+    }, true);
     document.addEventListener("close", () => setTimeout(() => { if (!document.querySelector("dialog[open]")) { boxOn = ""; release(); } }, 0), true);
-    // the person's own press: an item still in its keep is never *gone*, and never a new ask
-    const own = (k) => k.startsWith("m:") && (!!AO.inflight[k.slice(2)]
-      || Object.keys(AO.inflight).some((x) => x.startsWith("qcard:") && Q_BLOCKS.some((b) => AO.inflight[x].keys[b].includes(k.slice(2)))));
     const unitsOf = (c) => [...c.querySelectorAll(Q_UNITS)].filter((u) => u.closest(".qcard") === c);
     const unitIn = (c, b, k) => unitsOf(c).find((u) => AO.qUnitKey(u) === k && AO.qBlockOf(u) === b) || null;
     const quiet = (el) => { const a = document.activeElement; return !(a && el.contains(a)) && !el.querySelector("details[open].more, details[open].qdots"); };
-    const applied = new Map();  // what each card, unit or header part was last patched from, by its key
+    // what each drawn node was last drawn from, in its compared form, by its key (§4.5 *Responsiveness* rule 4, TD-3364):
+    // `card:<id>`, `line:<key>`, `promote:<qid>`, and for a card drawn unit by unit, which is no one reading's copy, its
+    // `unit:<id>:…` and `part:<id>:…` in place of its `card:` (while that stands they are the ones in it: `unitRecords`).
+    // Moved only where the node is drawn, never compared with a reading that was not
+    const applied = new Map();
+    const HEAD_PARTS = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"];
+    const ofCard = (id, k) => k === `card:${id}` || k.startsWith(`unit:${id}:`) || k.startsWith(`part:${id}:`);
+    // a card written in place is no reading's copy: every record under it goes, and the next patch swaps what it draws
+    function dropCard(id) { [...applied.keys()].filter((k) => ofCard(id, k)).forEach((k) => applied.delete(k)); }
+    function unitRecords(id) {
+      const whole = applied.get("card:" + id);
+      if (whole === undefined) return;
+      applied.delete("card:" + id);
+      const c = parse(whole).firstElementChild;
+      const put = (k, x) => { if (!applied.has(k)) applied.set(k, x.outerHTML); };
+      unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => put(`unit:${id}:${AO.qBlockOf(u)}:${AO.qUnitKey(u)}`, u));
+      HEAD_PARTS.forEach((sel) => { const x = $(sel, c); if (x) put(`part:${id}:${sel}`, x); });
+    }
+    const lineKey = (el) => "line:" + (el.classList.contains("qother") ? "other:" : "done:") + el.dataset.key;
+    const LINES = ".qdline[data-key], .qother[data-key]";
+    // the records of a whole draw: every node `from` drew, but the `kept` cards' (by id), which keep their own
+    function seed(from, kept) {
+      const ids = kept || [];
+      [...applied.keys()].filter((k) => !ids.some((id) => ofCard(id, k))).forEach((k) => applied.delete(k));
+      const put = (k, el) => { if (!applied.has(k)) applied.set(k, AO.compared(el)); };
+      $$(".qgroup .qcard[data-card]", from).filter((c) => !ids.includes(c.dataset.card)).forEach((c) => put("card:" + c.dataset.card, c));
+      $$(LINES, from).forEach((el) => put(lineKey(el), el));
+      $$(".qpromote[data-qid]", from).forEach((el) => put("promote:" + el.dataset.qid, el));
+    }
+    // whether the reading's copy of a card the person holds differs from what it was drawn from
+    function changed(el, r) {
+      const id = el.dataset.card;
+      if (applied.has("card:" + id)) return applied.get("card:" + id) !== AO.compared(r);
+      return unitsOf(el).filter((u) => !u.querySelector(Q_UNITS)).some((u) => {
+        const b = AO.qBlockOf(u), k = AO.qUnitKey(u), ru = unitIn(r, b, k);
+        return !!ru && !ru.querySelector(Q_UNITS) && applied.get(`unit:${id}:${b}:${k}`) !== AO.compared(ru);
+      }) || HEAD_PARTS.some((sel) => { const b = $(sel, r); return !!b && !!$(sel, el) && applied.get(`part:${id}:${sel}`) !== AO.compared(b); });
+    }
     // a reason typed in a permission's *why?* survives it (TD-1808)
-    function swapIn(el, from, key) {  // `el` drawn from `from`'s copy, where that copy changed since the last patch
-      const html = from.outerHTML;
-      if (applied.get(key) === html) return el;
-      applied.set(key, html);
+    function swapIn(el, from, key) {  // `el` drawn from `from`'s copy, where that differs from the one it was drawn from
+      const form = AO.compared(from);
+      if (applied.get(key) === form) return el;
+      applied.set(key, form);
       const whys = AO.denyWhys(el), n = from.cloneNode(true);
       el.replaceWith(n); AO.restoreDenyWhys(n, whys);
       return n;
@@ -8333,8 +8513,10 @@
     function patchCard(el, r, same, errs) {
       let n = el;
       if (same) {
-        n = swapIn(el, r, "card:" + el.dataset.card);
+        const id = el.dataset.card;
+        n = swapIn(el, r, "card:" + id);
         if (n !== el) {
+          const form = applied.get("card:" + id); dropCard(id); applied.set("card:" + id, form);  // its units' are the copy's
           ["folded", "qoff", "qring", "qlit"].forEach((c) => n.classList.toggle(c, el.classList.contains(c)));
           [...n.classList].filter((c) => c.startsWith("g-")).forEach((c) => n.classList.remove(c));
           [...el.classList].filter((c) => c.startsWith("g-")).forEach((c) => n.classList.add(c));
@@ -8342,15 +8524,16 @@
           if (op && np) np.replaceWith(op);  // Up next's numbers are the drawn order's
         }
       } else {
-        applied.delete("card:" + el.dataset.card);  // drawn unit by unit now: a later whole patch is never skipped
+        unitRecords(el.dataset.card);  // drawn unit by unit now: a later whole patch is never skipped
         unitsOf(el).filter((u) => !u.querySelector(Q_UNITS) && quiet(u)).forEach((u) => {
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(r, b, k);
           if (ru && !ru.querySelector(Q_UNITS)) swapIn(u, ru, `unit:${el.dataset.card}:${b}:${k}`);
         });
-        [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
+        HEAD_PARTS.forEach((sel) => {
           const a = $(sel, el), b = $(sel, r);
           if (a && b && quiet(a) && !a.querySelector(Q_UNITS)) swapIn(a, b, `part:${el.dataset.card}:${sel}`);
         });
+        AO.qLook(el, r);
       }
       if (n !== el || !same) { AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n); }
       return n;
@@ -8361,7 +8544,7 @@
       offIn(reading);
       const folded = new Set($$(".qgroup.qgfolded", lists).map((g) => g.dataset.group));
       const rm = AO.qModel(reading, stubOff);
-      const diff = AO.qDiff(AO.qModel(lists, stubOff), rm, folded, own);
+      const diff = AO.qDiff(AO.qModel(lists, stubOff), rm, folded, AO.qOwn, AO.qOwnLive);
       const errs = AO.rowErrs(lists), byId = new Map();
       $$(".qgroup .qcard[data-card]", reading).forEach((c) => { if (!byId.has(c.dataset.card)) byId.set(c.dataset.card, c); });
       const past = AO.qPast(lists);
@@ -8377,7 +8560,7 @@
           return;
         }
         if (!el || !byId.has(to)) return;
-        applied.delete("card:" + from); AO.qRetop(el, byId.get(to), lists);
+        dropCard(from); AO.qRetop(el, byId.get(to), lists);
         // the hold the person has on it follows its new id
         renamed.delete(to); renamed.set(from, to);  // its new id never maps on: no chain loops
         if (pointerOn === from) pointerOn = to;
@@ -8394,18 +8577,28 @@
         });
         setPast(past);
       }
+      const drew = new Map();  // each card this patch draws, swapped *whole* or patched by its *units*
       $$(".qgroup .qcard[data-card]", lists).forEach((el) => {
         const r = byId.get(el.dataset.card);
         // a drawn card the reading holds only as a stub: its status and director flag from the stub (TD-3246)
         const st = !r && rm.cards.get(el.dataset.card);
-        if (st && st.stub) { if (!holds(el)) AO.qStatusPatch(el, st.stub.status, !!st.stub.director); return; }
+        // (never over a press still kept; where it writes, the card is no reading's copy any more; TD-3364)
+        if (st && st.stub) {
+          const said = !!st.stub.director, same = (el.dataset.status || "") === (st.stub.status || "") && (el.dataset.director !== undefined) === said;
+          if (holds(el) || AO.qcardKept(el.dataset.card) || same) return;
+          AO.qStatusPatch(el, st.stub.status, said); dropCard(el.dataset.card);
+          return;
+        }
         if (!r || (r.closest(".qgroup") || { dataset: {} }).dataset.group !== (el.closest(".qgroup") || { dataset: {} }).dataset.group) return;
         // a held card's words and numbers wait (its *gone* does not), with its mark drawn while they do
-        if (holds(el)) { if (applied.get("card:" + el.dataset.card) !== r.outerHTML) el.dataset.waits = "1"; return; }
+        if (holds(el)) { if (changed(el, r)) el.dataset.waits = "1"; return; }
         delete el.dataset.waits;
-        patchCard(el, r, diff.same.has(el.dataset.card), errs);
+        // a press was drawn on it (`AO.qPressDrawn`): swapped whatever the reading holds, the kept presses drawn over it
+        if (el.dataset.pressdrawn) { delete el.dataset.pressdrawn; dropCard(el.dataset.card); }
+        const n = patchCard(el, r, diff.same.has(el.dataset.card), errs);
+        drew.set(n, n === el ? "units" : "whole");
       });
-      AO.qcardReapply(lists);
+      AO.qcardReapply(lists, reading, drew);
       const gone = new Set(diff.gone.map(([id, k]) => id + "\n" + k)), done = new Set(diff.doneUnits.map(([id, k]) => id + "\n" + k));
       const heads = new Set(diff.doneHeads);
       $$(".qgroup .qcard[data-card]", lists).forEach((c) => {
@@ -8427,15 +8620,13 @@
     // as values by key: each keeps its window's `hidden`, the picks' `qoff` and its opened body. A line arriving or
     // ageing out is that group's own place, drawn by Refresh and never counted
     function patchLines() {
-      const sel = ".qdline[data-key], .qother[data-key]";
-      const kind = (el) => (el.classList.contains("qother") ? "other:" : "done:");
       const got = new Map();
-      $$(sel, reading).forEach((r) => { const k = kind(r) + r.dataset.key; if (!got.has(k)) got.set(k, r); });
-      $$(sel, lists).forEach((el) => {
-        const k = kind(el) + el.dataset.key, r = got.get(k);
+      $$(LINES, reading).forEach((r) => { const k = lineKey(r); if (!got.has(k)) got.set(k, r); });
+      $$(LINES, lists).forEach((el) => {
+        const k = lineKey(el), r = got.get(k);
         if (!r || !quiet(el)) return;
         const open = !!el.querySelector(".qdbody:not([hidden])"), hid = el.hidden, off = el.classList.contains("qoff");
-        const n = swapIn(el, r, "line:" + k);
+        const n = swapIn(el, r, k);
         if (n === el) return;
         n.hidden = hid; n.classList.toggle("qoff", off);
         if (open) openLine(n);
@@ -8525,7 +8716,7 @@
       const ring = on && on.matches && on.matches(".mailrow[data-msg]") && lists.contains(on) ? on.dataset.msg : "";
       lists.innerHTML = readingHtml;
       reading = parse(readingHtml);
-      applied.clear();
+      seed(reading, kept.map((k) => k.node.dataset.card));
       const tops = new Map();  // per group, the last kept card put at its top: several keep their order
       kept.forEach((k) => {
         const there = $(`.qgroup .qcard[data-card="${CSS.escape(k.node.dataset.card)}"]`, lists);
@@ -8545,7 +8736,9 @@
         else if (q) q.prepend(k.node);  // its group gone too: the first group's top, never lost with its open menu
         if (!prev && q) tops.set(q, k.node);
       });
-      AO.qcardReapply(lists);  // a card's press still out (TD-1461), before the item's own keep takes a left row out
+      // a card's press still out (TD-1461), before the item's own keep takes a left row out; a kept node keeps its own
+      const nodes = new Set(kept.map((k) => k.node));
+      AO.qcardReapply(lists, reading, new Map(drawnCards().filter((c) => !nodes.has(c)).map((c) => [c, "whole"])));
       AO.restoreRowErrs(lists, errs); AO.remarkPresses(lists);
       AO.restoreDenyWhys(lists, whys);  // a reason typed in *why?*, and its focus (TD-1808)
       const back = ring && $(`.mailrow[data-msg="${CSS.escape(ring)}"]`, lists);
@@ -8560,7 +8753,7 @@
       drawBar(null);  // before the scroll is set: the bar's own height changes with its Refresh
       // back from a card's page (‹ Queue, TD-1763): that card at the screen place it had, where it is in the same
       // group; else the stored place is kept and the nearest card after it takes it
-      const at = anchorOn; anchorOn = null;
+      const at = opts.anchor || null;
       const at1 = (id) => $(`.qgroup .qcard[data-card="${CSS.escape(id)}"]`, lists);
       const own = at && at1(at.card), ownG = own && own.closest(".qgroup");
       const take = at && (own && ownG && ownG.dataset.group === at.group ? own : (at.after || []).map(at1).find(Boolean));
@@ -8608,7 +8801,11 @@
       if (!a || !b) return;
       const opened = $$(".qdline .qdbody:not([hidden])", a).map((el) => el.closest(".qdline").dataset.key);
       const al = $(".qdone", a), bl = $(".qdone", b);
-      if (al && bl) al.replaceWith(bl.cloneNode(true));
+      if (al && bl) {
+        $$(LINES, al).forEach((el) => applied.delete(lineKey(el)));
+        $$(LINES, bl).forEach((el) => { if (!applied.has(lineKey(el))) applied.set(lineKey(el), AO.compared(el)); });
+        al.replaceWith(bl.cloneNode(true));
+      }
       a.dataset.loaded = b.dataset.loaded;
       opened.forEach((k) => { const ln = k && $(`.qdline[data-key="${CSS.escape(k)}"]`, a); if (ln) openLine(ln); });
     }
@@ -8625,13 +8822,13 @@
         m.dataset.for = picks.find; m.textContent = `${ref.replace(/^.*#/, "")} is new — Refresh`;
       }
     }
-    let busy = false;
-    async function reread() {
-      if (busy || box.querySelector(".qcard.dragging")) return; busy = true;
-      let read = false;
+    let winOut = "";  // the window the read that is out asks for
+    // the window's lines drawn in; a window the answer came without (an older home) is not asked again on every apply
+    const widen = (fresh, win) => { drawWindow(fresh); if (AO.qWinFetch(loaded(), win) === win) short = win; };
+    async function read(ask) {
       const sent = Date.now();
       // the lines of the window held, or of the picked one where it is wider (TD-882)
-      const win = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();
+      const win = winOut = AO.qWinFetch(loaded(), store.get("qwin", "day")) || loaded();
       try {
         const q = AO.withPress(new URLSearchParams(location.search)); q.set("part", "1"); q.set("win", win);
         // a page that draws Up next whole, or has asked for its rest, reads it whole (TD-3246)
@@ -8642,28 +8839,27 @@
         // a page loaded unserved has no chips: the first served read reloads it (nothing was drawn to move)
         if (fresh && $("#qcounts", fresh) && filters && filters.dataset.served === "0") { location.reload(); return; }
         if (!fresh || !$("#qcounts", fresh)) { notLive(); return; }
-        read = true;
         if (sent < lastMove) return;  // it left before the last rank move: a stale order never replaces the moved one
         // a reading's shape is its own (TD-3246): a stubbed one on a page drawing Up next whole is dropped, and a whole
         // one on a stubbed page is the rest
         const shaped = AO.qStubbed(fresh);
         if (shaped && !stubbed()) return;
-        if (!shaped && stubbed()) { if (win !== loaded()) drawWindow(fresh); drawFindMiss(fresh); restIn(fresh, html); return; }
+        if (!shaped && stubbed()) { if (win !== loaded()) widen(fresh, win); drawFindMiss(fresh); restIn(fresh, html); return; }
         reading = fresh; readingHtml = html; readAt = Date.now();
         const widened = win !== loaded();
-        if (widened) drawWindow(fresh);
+        if (widened) widen(fresh, win);
         drawFindMiss(fresh);
         // a page nobody can see draws whole but for a card with a menu or a box open, whose node stays
         // (and so does the reading that answers a return to the tab, before any hold began)
-        if (document.hidden || whole) drawWhole({ keepOpen: true }); else patch();
+        if (document.hidden || ask.whole) drawWhole({ keepOpen: true, anchor: ask.anchor }); else patch();
         if (widened || $("#qfindmiss", lists)) apply();  // the window's lines and the find's note shown
-      } catch (err) { notLive(); /* the next poll tries again */ } finally {
-        busy = false; whole = false; anchorOn = null;  // a back-forward anchor is this read's alone (TD-1763)
-        // a wider window picked while this read was out: read once more, never again for the same window
-        if (read && AO.qWinFetch(loaded(), win) === win) short = win;
-        if (read && loading() && loading() !== win) setTimeout(reread, 0);
-      }
+      } catch (err) { notLive(); /* the next poll tries again */ } finally { winOut = ""; }
     }
+    // one read for a burst of moves (§4.5 *Responsiveness* rule 4, TD-3364); one whose time comes while a card is dragged
+    // is sent at the drag's end (`dragend`, after `AO.qcards` has taken the card's mark off)
+    const gate = AO.readGate({ send: read, blocked: () => !!box.querySelector(".qcard.dragging") });
+    const reread = () => gate.ask();
+    box.addEventListener("dragend", () => gate.go());
     // ‹ Queue (§4.5 screen 12 *The card's page*, TD-1763): before a card's page opens in this tab (no modifier key,
     // not a middle click) the card and its place on the screen are written to the tab's `sessionStorage`; a
     // back-forward return reads it, clears it, re-reads and draws whole anchored on that card. A plain load ignores
@@ -8683,21 +8879,23 @@
       const o = AO.qSess.get(CARD_FROM);
       AO.qSess.set(CARD_FROM, null);
       if (!(e.persisted || (nav && nav.type === "back_forward"))) return;
-      anchorOn = o && o.card ? o : null;
-      // a stored ‹ Queue place a stub names: Up next's rest first, then the place (TD-3246)
-      if (anchorOn && stubbed() && stubNames(anchorOn.card, false)) {
-        const at = anchorOn; anchorOn = null;
-        readRest().then((ok) => { if (ok) { anchorOn = at; whole = true; reread(); } });
+      const at = o && o.card ? o : null;
+      // a stored ‹ Queue place a stub names: Up next's rest first, then that reading drawn whole on the place (TD-3246);
+      // the read the return's `visibilitychange` asked becomes a patch, so whichever lands first it is the one whole draw
+      if (at && stubbed() && stubNames(at.card, false)) {
+        gate.held(); restAt = at;
+        readRest().then((ok) => {
+          if (ok && restAt === at) drawWhole({ keepOpen: true, anchor: at });
+          if (restAt === at) restAt = null;
+        });
         return;
       }
-      whole = true;
-      reread();
+      gate.ask({ whole: true, anchor: at, returned: true });
     });
     // returning to the tab re-reads at once and draws whole, unless a hold began before the reading arrived
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) { pointerOn = ""; touchOn = ""; return; }
-      whole = !$$(".qgroup .qcard[data-card]", lists).some(holds);
-      reread();
+      if (document.hidden) { pointerOn = ""; touchOn = ""; gate.hidden(); return; }
+      gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true });
     });
     function heldIn(root, ref) {
       return $$(".qgroup .qcard", root).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
@@ -8742,6 +8940,7 @@
             const rid = m.retop.get(id) || id, r = rm.cards.get(rid), src = r && r.group !== "completed" ? nodes.get(rid) : null;
             if (src && rid !== id) order[i] = rid;  // under the reading's id, at its place
             const n = src ? src.cloneNode(true) : standIn(st);
+            dropCard(id); if (src) applied.set("card:" + rid, AO.compared(src));
             if (prev) prev.after(n); else q.prepend(n);
             prev = n;
           });
@@ -8828,7 +9027,8 @@
       try { history.replaceState({ ...restMark(history.state), qy: window.scrollY }, ""); } catch (err) { /* nothing kept */ }
     });
     // the page as served is the first reading (TD-1761)
-    readingHtml = lists.innerHTML; reading = $("#qcounts", lists) ? parse(readingHtml) : null;
+    readingHtml = servedHtml; reading = $("#qcounts", lists) ? parse(readingHtml) : null;
+    if (reading) seed(reading);
     if (bootRest) {
       keepRest = true;
       document.documentElement.dataset.qpend = "1";
@@ -8836,7 +9036,7 @@
       AO.qSess.set(CARD_FROM, null);
       readRest().then((ok) => {
         if (!ok) return;  // shown stubbed where the browser put it; its `qrest` stays for a later return
-        if (o && o.card) { anchorOn = o; drawWhole(); anchorOn = null; } else if (typeof st.qy === "number") window.scrollTo(0, st.qy);
+        if (o && o.card) drawWhole({ anchor: o }); else if (typeof st.qy === "number") window.scrollTo(0, st.qy);
       });
     } else history.replaceState(restMark(history.state), "");
     apply();
@@ -8856,12 +9056,11 @@
     });
     // a press on a row drawn here by the Inbox's renderer refreshes this page's lists (TD-771)
     if (typeof AO.refreshInboxPage !== "function") AO.refreshInboxPage = reread;
-    let soon = null;
     // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it
     let rowsRev = null;
     connectEvents((ev) => {
       if (ev.event !== "rows") return;
-      if (rowsRev !== null && ev.rev !== rowsRev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 0); }
+      if (rowsRev !== null && ev.rev !== rowsRev) gate.moved();
       rowsRev = ev.rev;
     }, "light=1");  // the light stream: this page reads `rows`, `counts`, `usage` and `op` alone (TD-3329)
     // …and on the mail a card carries (§4.5 screen 12, TD-771): the Inbox's counts moved, so a question
@@ -8869,7 +9068,7 @@
     let rev = null;
     document.addEventListener("ao:counts", (e) => {
       const r = e.detail && e.detail.rev;
-      if (rev !== null && r !== rev) { clearTimeout(soon); soon = setTimeout(() => { soon = null; reread(); }, 1500); }
+      if (rev !== null && r !== rev) gate.moved();
       rev = r === undefined ? rev : r;
     });
   };

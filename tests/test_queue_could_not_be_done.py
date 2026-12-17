@@ -9,6 +9,7 @@ from __future__ import annotations
 import pathlib
 import re
 
+from conftest import plain_ages
 from test_queue_answer_bar import START, bar, slots
 from test_queue_item_shape import card, inbox
 from test_ui_inbox import entry
@@ -24,7 +25,7 @@ def _owed(**kw):
 
 def press_line(html: str) -> str:
     m = re.search(r'<div class="qpress qp-needs" role="status">(.*?)</div>', html, re.S)
-    return m.group(1) if m else ""
+    return plain_ages(m.group(1)) if m else ""
 
 
 def test_a_blocked_outcome_says_who_could_not_do_it_and_what_the_bar_offers():

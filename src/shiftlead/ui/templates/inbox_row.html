@@ -11,6 +11,7 @@
    — where one thing ends and the next begins is never in doubt. #}
 {% import "queue_row.html" as qrow %}
 {% from "promote_green.html" import promote_green %}
+{% from "clock_words.html" import ago, age_of, ends_in, said %}
 
 {#- §4.5 screen 12 *The Queue's words* (TD-1801, built by TD-1809): in `card` mode alone a kind mark and a button's
     label start with a capital, the rest as written; a ledger item's kind line says where it comes from, *Decide ·
@@ -414,16 +415,16 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- endmacro %}
 
 {% macro answer_given(e) -%}
-<div class="st dflt">{% if e.answer_given %}you answered &ldquo;{{ e.answer_given }}&rdquo;{% else %}{{ e.answer_how }}{% endif %}{% if e.owed_age %} · {{ e.owed_age }} ago{% endif %}</div>
+<div class="st dflt">{% if e.answer_given %}you answered &ldquo;{{ e.answer_given }}&rdquo;{% else %}{{ e.answer_how }}{% endif %}{% if e.owed_age %} · {{ ago(e.closed_at, e.owed_age) }}{% endif %}</div>
 {%- endmacro %}
 
 {# The outcome itself, as a mark and never a control — `outcome · done` is what a row **is**. #}
 {% macro outcome_line(e) -%}
 {%- set o = e.outcome or {} %}
-{%- if o.state %}<div class="row gap wrap"><span class="badge kindmark k-outcome o-{{ o.state }}">{% call cap() %}outcome · {{ o.state }}{% endcall %}</span><span class="st">{{ o.text or '—' }}{% if e.outcome_age %} · {{ e.outcome_age }} ago{% endif %}</span></div>{% endif %}
+{%- if o.state %}<div class="row gap wrap"><span class="badge kindmark k-outcome o-{{ o.state }}">{% call cap() %}outcome · {{ o.state }}{% endcall %}</span><span class="st">{{ o.text or '—' }}{% if e.outcome_age %} · {{ ago(o.at, e.outcome_age) }}{% endif %}</span></div>{% endif %}
 {#- §4.5a *Inbox row: `blocked` outcome* (TD-1695): the person's Reply on it, and a replaced one kept as `was` -#}
-{%- if o.state == 'blocked' and o.replied %}<div class="st dflt">you replied{% if e.replied_age %} · {{ e.replied_age }} ago{% endif %}</div>{% endif %}
-{%- if e.was_blocked %}<div class="st dflt">was blocked: {{ e.was_blocked.text or '—' }}{% if e.was_blocked.replied %} · you replied{% if e.was_blocked.replied_age %} {{ e.was_blocked.replied_age }} ago{% endif %}{% endif %}</div>{% endif %}
+{%- if o.state == 'blocked' and o.replied %}<div class="st dflt">you replied{% if e.replied_age %} · {{ ago(o.replied.at, e.replied_age) }}{% endif %}</div>{% endif %}
+{%- if e.was_blocked %}<div class="st dflt">was blocked: {{ e.was_blocked.text or '—' }}{% if e.was_blocked.replied %} · you replied{% if e.was_blocked.replied_age %} {{ ago(e.was_blocked.replied_at, e.was_blocked.replied_age) }}{% endif %}{% endif %}</div>{% endif %}
 {%- endmacro %}
 
 {# *Waiting on them*: never counted — it waits on a session, not on the person. **Dismiss** says
@@ -432,7 +433,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ head(e) }}
 {{ body(e) }}
 {{ answer_given(e) }}
-{%- if e.asker_doing %}<div class="st" title="what the asker says it is doing (design §4.8): its own words">doing: {{ e.asker_doing.text }}{% if e.asker_doing.age %} · says {{ e.asker_doing.age }} ago{% endif %}</div>{% endif %}
+{%- if e.asker_doing %}<div class="st" title="what the asker says it is doing (design §4.8): its own words">doing: {{ e.asker_doing.text }}{% if e.asker_doing.age %} · says {{ ago(e.asker_doing.at, e.asker_doing.age) }}{% endif %}</div>{% endif %}
 <div class="row gap wrap mfoot">
   <span class="st">answered · waiting on {{ e.from_name or e['from'] }} to report the outcome</span>
   <span class="grow"></span>
@@ -470,13 +471,13 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {#- a `blocked` handed entry on its card (TD-1843): its press line says what came of it, so no outcome line -#}
 {%- set hpress = whole and (e.outcome or {}).state == 'blocked' and not (e.stuck and not e.stuck.waiting_until) %}
 {%- if not hpress %}{{ outcome_line(e) }}{% endif %}
-{%- if e.holder_doing %}<div class="st" title="what the holder says it is doing (design §4.8): its own words">doing: {{ e.holder_doing.text }}{% if e.holder_doing.age %} · says {{ e.holder_doing.age }} ago{% endif %}</div>{% endif %}
+{%- if e.holder_doing %}<div class="st" title="what the holder says it is doing (design §4.8): its own words">doing: {{ e.holder_doing.text }}{% if e.holder_doing.age %} · says {{ ago(e.holder_doing.at, e.holder_doing.age) }}{% endif %}</div>{% endif %}
 {%- if e.holder_waits and section != 'needs' %}<div class="st dflt routed" title="its seat cannot answer now (design §4.9b *A seat that cannot answer is routed around*)">{{ e.holder_waits }}</div>{% endif %}
 {#- §4.5a **Queue card / Inbox: stuck row** (§6 rule 13 *What the person sees*, TD-1497 slice 4): a stuck handed
     entry is drawn on its own row as a decided line is, the stuck words a line under it and its **Open** the actor's
     Focus — moved to *Needs you* (a card's Do group) while a need, under *Waiting on them* at *waiting* -#}
 {%- if e.stuck %}
-<div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ e.stuck.text }}</span>
+<div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ said(e.stuck.parts or [e.stuck.text]) }}</span>
   {%- if e.stuck.waiting_until %}<span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">· waiting</span>{% endif %}
   {%- if not whole %}
   <span class="grow"></span>
@@ -940,7 +941,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {# The `doing` line as the card draws it, with its age (§4.8, TD-074): the session's own words,
    shown and never acted on. #}
 {% macro doing_line(e) -%}
-{%- if e.doing %}<div class="st dflt" title="what this session says it is doing (design §4.8): its own words">doing: {{ e.doing.text }}{% if e.doing.age %} · says {{ e.doing.age }} ago{% endif %}</div>{% endif %}
+{%- if e.doing %}<div class="st dflt" title="what this session says it is doing (design §4.8): its own words">doing: {{ e.doing.text }}{% if e.doing.age %} · says {{ ago(e.doing.at, e.doing.age) }}{% endif %}</div>{% endif %}
 {%- endmacro %}
 
 {# §4.5a **Inbox row: state**: a Snooze on the two rows that are **not on the tool's clock** —
@@ -980,7 +981,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ subj(e) }}
 {#- a row that names pull requests draws each `#n` as a link (§4.5a, TD-258): the words are the
     record's fields, and `e.text` is the same words unlinked, which Find reads -#}
-<div class="body">{% if e.parts %}{% for p in e.parts %}{% if p.url %}<a class="ref" href="{{ p.url }}" target="_blank" rel="noopener" title="the pull request, on its forge">{{ p.text }}</a>{% else %}{{ p.text }}{% endif %}{% endfor %}{% else %}{{ e.text }}{% endif %}</div>
+<div class="body">{% if e.parts %}{{ said(e.parts or [e.text]) }}{% else %}{{ e.text }}{% endif %}</div>
 {%- if e.held %}{% from "held_line.html" import held_line %}{{ held_line(e.held) }}{% endif %}
 {{ doing_line(e) }}
 {#- on its Queue card, a holder's row carries the card's **routed around** line (§4.5a, §4.9b, TD-1443, TD-1468) #}
@@ -989,7 +990,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
     the actor of, a line under its own pending or stopped holder's row (after its *routed around* line), never a row
     of their own — one counted item for one cause; **Open** is this row's own -#}
 {%- for l in e.stuck_lines or () %}
-<div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ l.text }}</span></div>
+<div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ said(l.parts or [l.text]) }}</span></div>
 {%- endfor %}
 {%- if section == 'snoozed' %}<div class="row">{{ snoozed_says(e) }}<span class="st">&nbsp;— the state itself is untouched</span></div>{% endif %}
 {%- if card_whole(mode, e) %}{{ state_bar(e) }}{% else %}
@@ -1315,7 +1316,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
     *Needs you* (a card's Do group) while a need, under *Waiting on them* at *waiting*, held under `applying` -#}
 {%- set whole = card_whole(mode, e) %}
 {%- if e.stuck %}
-<div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ e.stuck.text }}</span>
+<div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ said(e.stuck.parts or [e.stuck.text]) }}</span>
   {%- if e.stuck.waiting_until %}<span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">· waiting</span>{% endif %}
   {%- if not whole %}
   <span class="grow"></span>
@@ -1449,7 +1450,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="since main moved">{{ e.age or '' }}</span>{% endif %}
 </div>
 {{ subj(e) }}
-<div class="body">{{ e.text }}{% if e.live_why %} — live unknown: {{ e.live_why }}{% endif %}{% if e.checks_why %} — checks: {{ e.checks_why }}{% endif %}</div>
+<div class="body">{{ said(e.parts or [e.text]) }}{% if e.live_why %} — live unknown: {{ e.live_why }}{% endif %}{% if e.checks_why %} — checks: {{ e.checks_why }}{% endif %}</div>
 {%- if e.failed %}
 <div class="body">failed: promoting {{ (e.failed.sha or '')[:7] }} — {{ e.failed.why }}{% if e.failed.exit is not none %} (exit {{ e.failed.exit }}){% endif %}.{% if e.held or not e.auto %} Nothing is promoted for {{ e.repo }} until a press starts a run or a run concludes.{% endif %}</div>
 {%- if e.failed.tail %}<pre class="body mono promotelog" title="{{ e.failed.log }}">{{ e.failed.tail | join('\n') }}</pre>{% endif %}
@@ -1504,7 +1505,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="red since">{{ e.age or '' }}</span>{% endif %}
 </div>
 {{ subj(e) }}
-<div class="body">{{ e.text }}{% if e.title %} — {{ e.title }}{% endif %}</div>
+<div class="body">{{ said(e.parts or [e.text]) }}{% if e.title %} — {{ e.title }}{% endif %}</div>
 {#- on a card (TD-1842): no answers, no ⋯, its **Open** in its answer bar's right group -#}
 {%- if card_whole(mode, e) %}{% set right %}{% if e.url %}<a class="btn sm ghost" href="{{ e.url }}" target="_blank" rel="noopener" title="the pull request, on its forge">Open</a>{% endif %}{% endset %}{{ bar('', right) }}{% else %}
 <div class="row gap wrap mfoot">
@@ -1582,7 +1583,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="opened">{{ e.age or '' }}</span>{% endif %}
 </div>
 {{ subj(e) }}
-<div class="body">{% if drawn_on_queue %}#{{ e.pr }} {{ e.whose }} — {{ e.state }}, yours to read{% else %}{{ e.text }}{% endif %}{% if e.title %} — {{ e.title }}{% endif %}</div>
+<div class="body">{% if drawn_on_queue %}#{{ e.pr }} {{ e.whose }} — {{ said(e.state_parts or [e.state]) }}, yours to read{% else %}{{ said(e.parts or [e.text]) }}{% endif %}{% if e.title %} — {{ e.title }}{% endif %}</div>
 {%- if e.line %}
 <div class="body forkline"><span class="meta">yours, after reading the diff:</span> <code class="mono" title="{{ e.line_title }}">{{ e.line }}</code></div>
 {%- endif %}
@@ -1810,14 +1811,14 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="stuck since">{{ e.age or '' }}</span>{% endif %}
 </div>
 {{ subj(e) }}
-<div class="body">{{ e.text }}</div>
+<div class="body">{{ said(e.parts or [e.text]) }}</div>
 {%- if card_whole(mode, e) %}
 {#- on a card (TD-1842): its one control, **Open**, in its answer bar's right group -#}
-{%- if e.waiting_until %}<div class="row gap wrap mfoot"><span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">waiting{% if e.until_words %}: its reason ends in {{ e.until_words }}{% endif %}</span></div>{% endif %}
+{%- if e.waiting_until %}<div class="row gap wrap mfoot"><span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">waiting{{ ends_in(e.waiting_until, ': its reason ends in ', e.until_words) }}</span></div>{% endif %}
 {%- set right %}{% if e.open %}<a class="btn sm ghost" href="/focus/{{ e.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}{% endset %}{{ bar('', right) }}
 {%- else %}
 <div class="row gap wrap mfoot">
-  {%- if e.waiting_until %}<span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">waiting{% if e.until_words %}: its reason ends in {{ e.until_words }}{% endif %}</span>{% endif %}
+  {%- if e.waiting_until %}<span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">waiting{{ ends_in(e.waiting_until, ': its reason ends in ', e.until_words) }}</span>{% endif %}
   <span class="grow"></span>
   {%- if e.open %}<a class="btn sm primary" href="/focus/{{ e.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}
 </div>
@@ -1851,7 +1852,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {#- each held seat's questions (§6 rule 3 *A stopped team's seats are held*, TD-1564), after the entries #}
   {%- for sh in e.seats_held %}{{ ' ·' if e.n or e.questions or not loop.first }} {{ sh.words }}{% endfor %}</div>
 {%- if e.held %}
-<div class="st">not started: {{ e.held }}</div>
+<div class="st">not started: {{ said(e.held_parts or [e.held]) }}</div>
 {%- endif %}
 <div class="row gap wrap mfoot">
   {%- if section == 'snoozed' %}{{ snoozed_says(e) }}{% endif %}
@@ -1925,10 +1926,10 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- set rest %}{% if app %}: {% if app.answer %}{{ 'you' if (app.actor or 'person') == 'person' else app.actor }} {{ 'answered' if app.act == 'decide' else 'wrote' }} &ldquo;{{ app.answer }}&rdquo; — {% endif %}landing on {{ e.name }}'s board{% endif %}{% endset %}
 {%- set s -%}
 {%- if app %}{{ e.applying_words or 'answered — applying' }}{{ rest }}
-{%- elif ans.kind == 'handed' and not ans.until %}handed to {{ ans.name }}{% if ans.age %}, {{ ans.age }} ago{% endif %} — {% if ans.outcome %}{{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% else %}its outcome ends this hold{% endif %}
+{%- elif ans.kind == 'handed' and not ans.until %}handed to {{ ans.name }}{% if ans.age %}, {{ ago(ans.at, ans.age) }}{% endif %} — {% if ans.outcome %}{{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% else %}its outcome ends this hold{% endif %}
 {%- elif ans.kind == 'board' %}{{ ans.words }}, {{ ans.age ~ ' ago' if ans.age else 'today' }} — {% if ans.until %}it waits until {{ short_date(ans.until) or ans.until }}, then you are asked again{% elif ans.board.to %}carried to {{ ans.board.to | map('replace', e.name ~ '#', '') | join(' and ') }}{% else %}{{ ans.name }} acts on it{% endif %}
-{%- elif ans.outcome and ans.outcome.state == 'blocked' %}{{ ans.words }}. {{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% if ans.outcome.replied %}; you replied{% if ans.outcome.replied_age %} {{ ans.outcome.replied_age }} ago{% endif %}{% endif %}
-{%- else %}{{ ans.words }} in {{ ans.name }}'s {{ ans.kind or 'question' }}, {{ ans.age ~ ' ago' if ans.age else 'just now' }} — {% if ans.outcome %}{{ ans.name }}: {{ ans.outcome.text or 'done' }}{% else %}the hold goes when its PR merges{% endif %}
+{%- elif ans.outcome and ans.outcome.state == 'blocked' %}{{ ans.words }}. {{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% if ans.outcome.replied %}; you replied{% if ans.outcome.replied_age %} {{ ago(ans.outcome.replied_at, ans.outcome.replied_age) }}{% endif %}{% endif %}
+{%- else %}{{ ans.words }} in {{ ans.name }}'s {{ ans.kind or 'question' }}, {{ ago(ans.at, ans.age) if ans.age else 'just now' }} — {% if ans.outcome %}{{ ans.name }}: {{ ans.outcome.text or 'done' }}{% else %}the hold goes when its PR merges{% endif %}
 {%- endif %}
 {%- endset %}
 {%- set s = s | trim %}
@@ -1944,7 +1945,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- set o = e.outcome or {} %}
 {%- set s -%}
 {%- if e.answer_given %}You answered &ldquo;{{ e.answer_given }}&rdquo;.{% elif e.closed_reason == 'go_with_it' %}You let it go with its default.{% else %}You answered.{% endif %}
-{%- if o.state == 'blocked' %} {{ who }} could not do it: {{ o.text or 'blocked' }}{% elif e.owed_replied_age %} You replied {{ e.owed_replied_age }} ago; {{ who }} reads it when it is resumed{% else %} {{ who }} {{ e.asker_state or 'exited' }} without reporting what came of it{% endif %}
+{%- if o.state == 'blocked' %} {{ who }} could not do it: {{ o.text or 'blocked' }}{% elif e.owed_replied_age %} You replied {{ ago(e.replied_at, e.owed_replied_age) }}; {{ who }} reads it when it is resumed{% else %} {{ who }} {{ e.asker_state or 'exited' }} without reporting what came of it{% endif %}
 {%- endset %}
 {%- set s = s | trim %}
 <div class="qpress qp-needs" role="status">{{ s }}{% if not s.endswith(('.', '?', '!')) %}.{% endif %} {% if o.state == 'blocked' and e.lift_reply and e.lift_reply.id and e.lift_reply.root %}{{ 'Go now' if e.lift_reply.go_builds else 'Lift the hold' }}, reply, start a session, or dismiss it.{% elif o.state != 'blocked' and e.owed_replied_age %}Reply again, start a session, or dismiss it.{% else %}Reply, start a session, or dismiss it.{% endif %}</div>
@@ -1967,7 +1968,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if grey %}
   {%- elif app %} <span class="st qans"{{ op_by(app) }}>{{ e.applying_words }}</span>
   {%- elif ans and ans.until %} <span class="st qans">waits until {{ (short_date(ans.until) if mode == 'card' else '') or ans.until }}</span>
-  {%- elif ans and ans.kind == 'handed' %} <span class="st qans">handed to {{ ans.name }}{% if ans.age %} · {{ ans.age }}{% endif %}</span>
+  {%- elif ans and ans.kind == 'handed' %} <span class="st qans">handed to {{ ans.name }}{% if ans.age %} · {{ age_of(ans.at, ans.age) }}{% endif %}</span>
   {%- elif ans %} <span class="st qans">answered — waiting on {{ ans.name }}</span>
   {%- elif then %} <span class="st qans">waiting, then yours</span>
   {%- elif e.held_by %} <span class="st qans">{{ e.held_word }}</span>{# a held build's word, no answers (TD-2026) #}
@@ -2017,7 +2018,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
       entry it was carried to, else its holder; a kept-waiting answer, the date it is asked again -#}
   <span class="st">{{ ans.words }}, {{ ans.age ~ ' ago' if ans.age else 'today' }} — {% if ans.until %}it waits until {{ (short_date(ans.until) if mode == 'card' else '') or ans.until }}, then you are asked again{% elif ans.board.to %}carried to {{ ans.board.to | map('replace', e.name ~ '#', '') | join(' and ') }}{% else %}{{ ans.name }} acts on it{% endif %}</span>
   {%- elif ans %}
-  <span class="st">{{ ans.words }} · {% if ans.outcome %}{{ ans.name }}: {{ ans.outcome.text or 'done' }}{% else %}in {{ ans.name }}'s {{ ans.kind }}, {{ ans.age or 'just now' }}{% if ans.age %} ago{% endif %} — the hold goes when its PR merges{% endif %}</span>
+  <span class="st">{{ ans.words }} · {% if ans.outcome %}{{ ans.name }}: {{ ans.outcome.text or 'done' }}{% else %}in {{ ans.name }}'s {{ ans.kind }}, {{ ago(ans.at, ans.age) if ans.age else 'just now' }} — the hold goes when its PR merges{% endif %}</span>
   {%- elif then %}
   <span class="st">in {{ e.name }}'s ledger — it waits on its open work first</span>
   {%- elif early and whole %}

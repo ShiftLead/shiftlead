@@ -15,7 +15,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from datetime import date as date_cls
 from pathlib import Path
@@ -1602,6 +1602,47 @@ def age_now(iso: Any) -> str:
 
 templates.env.globals["folded"] = folded
 templates.env.globals["age_now"] = age_now
+
+
+def aged(iso: Any, now: datetime) -> dict[str, str]:
+    """An age inside a row's sentence (design §4.5 *Responsiveness* rule 4, TD-3364): its instant and its words now,
+    one part of the sentence's `parts`, which the template draws as `.age[data-since]`."""
+    return {"since": str(iso or ""), "age": _age(iso, now)}
+
+
+def ends_in(iso: Any, now: datetime, lead: str) -> dict[str, str]:
+    """A time left inside a row's sentence, as `aged` is an age: drawn as `.endsin[data-deadline]`, `lead` its words
+    before the time, and nothing at all once it is past."""
+    return {"until": str(iso or ""), "lead": lead, "left": _left(iso, now)}
+
+
+def said_text(parts: Iterable[str | Mapping[str, str]]) -> str:
+    """A sentence's `parts` as its plain words (`text`, which `ao card` and Find read): the strings, and each instant
+    in the words it was built with."""
+    out = []
+    for p in parts:
+        if isinstance(p, str):
+            out.append(p)
+        elif "until" in p:
+            out.append(p["lead"] + p["left"] if p.get("left") else "")
+        else:
+            out.append(p["age"])
+    return "".join(out)
+
+
+def clauses(*said: str | list[str | dict[str, str]]) -> list[str | dict[str, str]]:
+    """A sentence's `parts` from its clauses, the empty ones left out and *·* between the rest."""
+    out: list[str | dict[str, str]] = []
+    for c in said:
+        if c:
+            out += [*([" · "] if out else []), *([c] if isinstance(c, str) else c)]
+    return out
+
+
+def stood(word: str, iso: Any, now: datetime) -> list[str | dict[str, str]]:
+    """*red 3h 5m*, or the word alone where its instant cannot be read: a clause of a sentence's `parts`."""
+    got = aged(iso, now)
+    return [f"{word} ", got] if got["age"] else [word]
 
 
 def _left(iso: str | None, now: datetime) -> str:

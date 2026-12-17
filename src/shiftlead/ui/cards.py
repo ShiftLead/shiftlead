@@ -635,7 +635,7 @@ def view(
     doing = s.get("doing")
     doing = doing if isinstance(doing, dict) else {}
     text = str(doing.get("text") or "").strip() if isinstance(doing.get("text"), str) else ""
-    d["doing"] = {"text": text, "age": _age(doing.get("at"), now)} if text else None
+    d["doing"] = {"text": text, "at": str(doing.get("at") or ""), "age": _age(doing.get("at"), now)} if text else None
     # design §4.5a card / Focus header **title** (§4.3 `title()`, TD-074): the session's name as its
     # tool holds it, observed from the pane and cleaned there. Display only and always shown when
     # there is one — it is a name, not a status, so it is not a fallback for the `doing` line. Empty
