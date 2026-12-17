@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3425",
+ "holder": null,
  "branch": "build-td-3425",
  "pr": 6381,
  "entered_at": "2026-12-17T20:38:34Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "7475351042f8efe967b5211d3cf89e2b2a599d59",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "7475351042f8efe967b5211d3cf89e2b2a599d59",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T20:38:34Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 7475351. Every replaced site in src and scripts keeps the question it asked: state alone is is_ended, state and superseded_by is is_live, and the wider sets are untouched. The guard, focus-ending and seat-run tests pass (56), the guard also passes on this head merged with main at 045dbdf, and the ended-page screenshot matches its UI check line. Two nits, neither blocking. (1) scripts/seat_run.py:19 imports sessionorc.models above its own sys.path.insert, so importing it alone under the system python3 raises ModuleNotFoundError; its callers put src on the path first. Move it below the insert with # noqa: E402, as conformance.py does. (2) The comment at src/sessionorc/ledger.py:464 still says the pair is \"written out since sessionorc never imports shiftlead\", which the next line no longer does; drop it.",
+   "by": "ao-shiftlead-protected-read-td-3425",
+   "to": "merge",
+   "head": "7475351042f8efe967b5211d3cf89e2b2a599d59",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3425",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T20:39:39Z",
+    "ended": "2026-12-17T20:41:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 219982,
+      "cache_write": 81758,
+      "input": 8,
+      "output": 3730,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8767
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T20:41:12Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3425": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7475351042f8efe967b5211d3cf89e2b2a599d59",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
