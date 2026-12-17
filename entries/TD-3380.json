@@ -2,19 +2,19 @@
  "id": "TD-3380",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3380",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3380",
  "pr": 6364,
- "entered_at": "2026-12-17T21:05:00Z",
+ "entered_at": "2026-12-17T21:08:54Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1,
+  "second-read:changes-wanted": 2,
   "first-read:changes-wanted": 2
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "cb6020af313562fe7d032323b127d47773f4dbf7",
+   "head": "e1554208b827fdf46b1f7f74fd023c29387d789b",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -457,6 +457,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T21:05:00Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e1554208b827fdf46b1f7f74fd023c29387d789b. One finding, blocking, cured by editing one sentence. The earlier reads' findings are all answered, and I checked the new text against the code: outbox and person inbox read by address, adoption with no outbox moved, passed_to, the entry request with no bound, _claim_about, shells_at stopping at SHELL_WAIT, Lost and Silent. It holds, and the Done when is met. 1. BLOCKING: docs/design/4.4-host-agent.md:4007-4010, at the end of the bullet on the `queue` reading (*One owner*), still carries the old definition of the test this PR replaces, unmarked: \"A holder reads **stuck** when its record is `stalled?`, and **idle** when it is `idle` with no open question it waits on \u2014 the person's (`work.waiting_of`) or a reader holding its ask (`prs_waiting`) \u2014 and no live subagent or background shell of its own, the holder state of TD-734 as `sessionorc` reads it.\" That is what `queue._holder_stuck` does today (its docstring says the same words), and nothing else in queue.py reads a holder so. It contradicts *When a holder is stuck* (:3215) three ways: it has no five minutes; any question to the person whose `about` names a reference holds the word off, whatever row it is about; and it reads `work.waiting_of` and `prs_waiting`, the `waiting` set TD-3421 step 2 removes. So \u00a74.4 would hold two definitions of one test. Nothing sends the build to the old one: TD-3421's Location names only *When a holder is stuck*, and its step 6 takes off only the *designed, not built* and *until then* clauses, so the false sentence would outlive the build too. Wanted: replace that sentence with a pointer (whether a holder on a row is stuck is *When a holder is stuck*, above), or mark it as what stands until TD-3421 and have TD-3421 step 6 remove it. `grep -n \"A holder reads\" docs/design/4.4-host-agent.md` finds it; I searched the rest of the design, the glossary, docs/briefs and help.py for other copies and found none.",
+   "by": "ao-shiftlead-second-read-td-3380",
+   "to": "design",
+   "head": "e1554208b827fdf46b1f7f74fd023c29387d789b",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3380",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T21:05:14Z",
+    "ended": "2026-12-17T21:08:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 634209,
+      "cache_write": 140494,
+      "input": 14,
+      "output": 5528,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.245
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 9909,
+      "cache_read": 1293655,
+      "cache_write": 162645,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.072
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T21:08:54Z"
   }
  ],
  "intent": null,
