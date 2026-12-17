@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3255",
+ "holder": null,
  "branch": "td-3255-op-end-counts",
  "pr": 6250,
  "entered_at": "2026-12-16T23:54:42Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "ba82326d0f0b579de465852f9906f91f4b6bcd56",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ba82326d0f0b579de465852f9906f91f4b6bcd56",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T23:54:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read ba82326d0 against the entry's Done when and \u00a74.4. An operation's end carries the counts its write moved, the page merges them into rows_at and its re-read waits on them, RowsKeeper.pressed is gone, and the Not yet line is gone; design and history match the code. The five press and rows test files pass in a clone (62 tests). Two findings, neither blocking. 1. Put on the board on a trail row (t-\u2026) ends with the Queue behind the counts it names. Its mail: mark runs no Queue pass (agent_inbox._applying_mark), _reread_board moves the repo's n, and the dismiss saves the attention store, not the person inbox, so rev does not move and _op_settle (agent_ops.py) returns without a pass. I ran it: the end named the repo's n at \u2026446, _queue_counts held \u2026445. The re-read therefore waits for the next tick, two seconds at most, and \u00a74.4's \"taken after the write's re-read and the Queue's pass\" is not true there. Cure: _op_settle also runs the pass where the Queue's n for a root the operation moved is behind. 2. The failed press the review stage raised, which I confirm by reading, not by a run: the counts do not cover the home's error line, so a re-read right after a failed end can draw the row without it until the op event's own build is pushed. The pressing page keeps its own line meanwhile, so nothing is lost, but no test covers it.",
+   "by": "ao-shiftlead-protected-read-td-3255",
+   "to": "merge",
+   "head": "ba82326d0f0b579de465852f9906f91f4b6bcd56",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3255",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:56:54Z",
+    "ended": "2026-12-17T00:59:07Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 532334,
+      "cache_write": 145974,
+      "input": 12,
+      "output": 6907,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.398
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:59:07Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3255": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ba82326d0f0b579de465852f9906f91f4b6bcd56",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
