@@ -2,18 +2,19 @@
  "id": "TD-3348",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3348",
  "pr": 6261,
- "entered_at": "2026-12-17T10:58:25Z",
+ "entered_at": "2026-12-17T11:03:16Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -458,6 +464,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T10:58:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6261 at e8ef5524 against TD-3348's Done when, \u00a74.5 rule 4, app.js and the templates. The stub, unit-by-unit and qoff answers hold. One thing must change, and it is in TD-3364 as written. 1. BLOCKING: a press also writes into a drawn card in place, and neither rule 4 nor TD-3364 covers it. Both name the stub's status as the only in-place write that drops a record. But a rule 4 press (board decide, ledger decide, Done..., Lift the hold) draws through AO.qcardOff / AO.qcardDraw (the pill, the heading's count, data-status, the st-, edge- and wants classes), AO.drawDecided and AO.drawQState. On each re-read, AO.qcardReapply renews its record from the drawn card (`rec.was = AO.qcardRead(card)`) and takes the live key off again, so it relies on the card having just been swapped. With the compared form, a lagging re-read is equal to the record and the card is not swapped, so the press is subtracted twice. Case: a card reads \"Decide 2\"; the person decides the board line, and the pill reads \"Decide 1\". Any `rows` move before the decision lands, or in the minute its keep lives, re-reads the same card. The pill goes, data-status is emptied and the card is drawn plain, though a Decide item still waits. I ran app.js's own functions in headless Chromium: press gives \"Decide 1\", needs you; AO.qcardReapply with no swap gives no pill, status \"\", edge-ended; with the card swapped first it stays \"Decide 1\", needs you. The same skip can happen today, but it is mostly hidden: the record is empty after a load, and a card with a mail row differs whenever its age text moves. This design removes both. The header part has the same hole: press one of two items off (\"Decide 1\" in place, record \"Decide 2\"), keep the pointer on the card while a new ask arrives, then let go. The reading's \"Decide 2\" equals the .qright record, so the pill stays at 1 until Refresh. Wanted: state the rule for every in-place write, presses included. Dropping the records at the press alone is not enough, because restoreRowErrs and qcardReapply write again after each swap. Either drop the card's card:, unit: and .qright records whenever a press's drawing is put on it, or have qcardReapply renew `was` only from a card just swapped, and drop the .qright record. Add Done-when tests: a board decide on a two-item card, then two identical lagging re-reads, keeps \"Decide 1\" and needs you; and the held-card case above. 2. Not blocking: the first read's three notes at this head (the `promote:` key and its age, the lines drawWindow draws, `.qage` needing class `age` and an inner span on the card page) are only in a PR comment. TD-3364's builder reads the entry, so write them into it in this pass. The second is the same rule as finding 1: a node drawn by another road must move or drop its record. 3. Not blocking: Fix 2's list of bare clock words omits a stuck row's \"its reason ends in <until_words>\" (inbox_row.html, drawn on a card through card_whole). It is a time left, in CLOCK_KEYS, with no instant on it, and the existing .timeleft tick would write a steer's words over it, so it needs its own element and tick. 4. Not blocking: Fix 5 sends an explicit read asked during a read once that read ends, but does not say it keeps how it is drawn. In AO.queue the read in flight clears `whole` and `anchorOn` in its `finally`, and on a card's page `whole` is reread's argument, so a queued back-forward return or tab return would patch instead of drawing whole. Say the gate carries them.",
+   "by": "ao-shiftlead-second-read-td-3348",
+   "to": "design",
+   "head": "e8ef5524649d5bb365a133e5466a67dce001f6e5",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3348",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T10:59:18Z",
+    "ended": "2026-12-17T11:03:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1040036,
+      "cache_write": 184178,
+      "input": 18,
+      "output": 19944,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9409
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T11:03:16Z"
   }
  ],
  "intent": null,
