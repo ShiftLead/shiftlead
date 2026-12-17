@@ -537,57 +537,154 @@ def _view_rows(r: dict) -> list:
     return rows.unclocked(ui.state_rows([v]))
 
 
-FIXTURE = {
+class _Reads(dict):
+    """A record that notes each field read off it, by `view()` and by `state_rows` through its view."""
+
+    def __init__(self, d: dict, seen: set) -> None:
+        super().__init__(d)
+        self.seen = seen
+
+    def get(self, k, default=None):
+        self.seen.add(k)
+        return super().get(k, default)
+
+    def __getitem__(self, k):
+        self.seen.add(k)
+        return super().__getitem__(k)
+
+    def __contains__(self, k):
+        self.seen.add(k)
+        return super().__contains__(k)
+
+
+_T0 = _iso(NOW)
+_BASE = {
     "id": "s-1",
     "name": "grinder-1",
     "kind": "agent",
-    "state": "needs-you",
     "team": "grind",
     "role": "grinder",
     "repo": "/r",
-    "dir": "/r",
+    "dir": "/r/wt",
+    "since": _T0,
+    "supervised": True,
     "unattended": True,
-    "since": "2026-12-16T10:00:00Z",
-    "pending": _perm("A"),
-    "pendings": [_perm("B"), _perm("A")],
-    "doing": {"text": "pushing", "at": "2026-12-16T10:00:00Z"},
-    "title": "the branch",
-    "identity_alarms": _ALARM,
-    "host": "kmaster",
-    "suspended": None,
-    "restart_wanted": None,
-    "ready": [["pushed", False]],
-    "flag": "unpushed",
+    "adapter_id": "conv-1",
+    "git": {"dirty": False, "unpushed": 0, "branch": "b"},
 }
+# a record in each state that draws a row, and some that draw none until a field moves
+RECORDS = {
+    "needs": {**_BASE, "state": "needs-you", "pending": _perm("A"), "pendings": [_perm("B"), _perm("A")]},
+    "exited": {**_BASE, "state": "exited", "git": {"dirty": True, "unpushed": 3, "branch": "b"}},
+    "exited_clean": {**_BASE, "state": "exited"},
+    "idle_open": {**_BASE, "state": "idle", "idle_open": {"at": _T0, "ref": "TD-1"}},
+    "held_mail": {
+        **_BASE,
+        "state": "idle",
+        "unattended": False,
+        "unread_unrung": 2,
+        "held_mail_at": _iso(NOW - timedelta(hours=2)),
+    },
+    "limited": {**_BASE, "state": "limited"},
+    "stalled": {**_BASE, "state": "stalled?"},
+    "working": {**_BASE, "state": "working"},
+    "closed": {**_BASE, "state": "closed"},
+}
+_CHECK = {"pr": 7, "row": _T0, "at": _T0, "failed": ["review"], "fails": 2, "state": "failed"}
+# what each field is changed to: the shapes a record carries, then plain values
+CHANGES = {
+    "git": [{"dirty": True, "unpushed": 3, "branch": "b"}, {"dirty": False, "unpushed": 0, "branch": "c"}, {}],
+    "identity_alarms": [_ALARM, []],
+    "checks": [[_CHECK], []],
+    "held_missed": [[{"pr": 8, "at": _T0, "paths": ["a"]}, {"pr": 9, "at": _T0, "paths": ["b"]}], []],
+    "pending": [_perm("C"), _perm("A", text="Bash: rm")],
+    "pendings": [[_perm("D"), _perm("A")], [_perm("A")]],
+    "doing": [{"text": "reading", "at": _T0}],
+    "shells": [[{"cmd": "sleep 9", "since": _T0}], []],
+    "subagents": [[{"id": "a", "since": _T0}], []],
+    "ended": [{"how": "crash", "at": _T0, "code": 1}, {"how": "exit", "at": _T0}],
+    "confidence": ["scraped"],
+    "seat": [{"trigger": "asks", "pool": "qa-1", "rank": 2}],
+    "suspended": [{"why": "x", "at": _T0}],
+    "restart_wanted": [{"at": _T0, "why": "w", "decided": "early"}],
+}
+PLAIN = [None, True, False, 0, 5, "x", _T0, {}, [], {"at": _T0, "why": "w"}, [{"at": _T0}]]
 
 
-def test_every_field_that_moves_a_records_state_row_is_in_the_fingerprint():
-    """Each field of a record's fixture changed in turn: every change that moves its state rows is to a field the
-    keeper's fingerprint names (`SHAPE_KEYS`, `LIGHT_KEYS`, `ROW_KEYS`), so the delta asks a build."""
-    from shiftlead.ui.org import LIGHT_KEYS, SHAPE_KEYS
+def _rows_or_none(r: dict):
+    try:
+        return _view_rows(r)
+    except Exception:  # a value of a shape the record never carries
+        return None
 
-    base = _view_rows(FIXTURE)
-    named = set(SHAPE_KEYS + LIGHT_KEYS + rows.ROW_KEYS) | {"identity_alarms"}
-    changes = {
-        "pending": _perm("C"),
-        "pendings": [_perm("D"), _perm("A")],
-        "doing": {"text": "reading", "at": "2026-12-16T10:01:00Z"},
-        "title": "another",
-        "state": "stalled?",
-        "team": "other",
-        "name": "grinder-2",
-        "identity_alarms": [],
-        "role": "techlead",
-        "suspended": {"why": "x"},
-        "ready": [["pushed", True]],
-        "cpu": 9,
-        "model": "m2",
-        "since": "2026-12-16T11:00:00Z",
-    }
-    for k, v in changes.items():
-        moved = _view_rows({**FIXTURE, k: v}) != base
-        assert not moved or k in named, k
-    assert "identity_alarms" in rows.ROW_KEYS or "alarms" in rows.ROW_KEYS
+
+def _fields_read() -> set:
+    """Each record field `view()` reads, and each `state_rows` reads through the view as the record's own."""
+    from shiftlead.ui import app as ui
+
+    seen: set = set()
+    for r in RECORDS.values():
+        ui.view(_Reads(r, seen), [r])
+        v = ui.view(r, [r])
+        through: set = set()
+        ui.state_rows([_Reads(v, through)])
+        seen |= {k for k in through if k in r or k not in v}
+    return seen - {"id"}  # a record's id never changes
+
+
+def _still(monkeypatch) -> None:
+    """One instant for every read of the clock, so a row's words move only with the record."""
+    import shiftlead.ui.app as ui_app
+    import shiftlead.ui.cards as cards_mod
+    import shiftlead.ui.common as common_mod
+    import shiftlead.ui.inbox as inbox_mod
+
+    class Still(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW if tz else NOW.replace(tzinfo=None)
+
+    for m in (ui_app, cards_mod, common_mod, inbox_mod):
+        monkeypatch.setattr(m, "datetime", Still)
+
+
+def test_every_field_that_moves_a_records_state_row_moves_the_keepers_fingerprint(monkeypatch):
+    """Each field `view()` and `state_rows` read, changed in turn over records in each state: every change that moves
+    the record's state rows moves the keeper's own fingerprint (`rows._shape`), so its delta asks a build."""
+    _still(monkeypatch)
+    fields = _fields_read()
+    assert {"identity_alarms", "git", "checks"} <= fields
+    missed = []
+    for k in sorted(fields):
+        for name, r in RECORDS.items():
+            base = _view_rows(r)
+            for v in CHANGES.get(k, []) + PLAIN:
+                if v == r.get(k):
+                    continue
+                moved = _rows_or_none({**r, k: v})
+                if moved is not None and moved != base and rows._shape({**r, k: v}) == rows._shape(r):
+                    missed.append((k, name, v))
+                    break
+    assert not missed, missed
+
+
+def test_an_alarm_a_failed_check_and_unpushed_work_each_ask_a_build(monkeypatch):
+    """The review's three: on an exited record with no row, an identity alarm raised (a build at once), a cadence check
+    failed twice and newly unpushed work each draw a row and move the fingerprint."""
+    _still(monkeypatch)
+    r = RECORDS["exited_clean"]
+    assert _view_rows(r) == []
+    alarm = {**r, "identity_alarms": _ALARM}
+    assert [x["row"] for x in _view_rows(alarm)] == ["alarm"]
+    assert rows._shape(alarm) != rows._shape(r) and rows._urgent(alarm) != rows._urgent(r)
+    checked = {**r, "checks": [_CHECK]}
+    assert [x["row"] for x in _view_rows(checked)] == ["cadence:7"]
+    assert rows._shape(checked) != rows._shape(r)
+    unpushed = {**r, "git": {"dirty": True, "unpushed": 3, "branch": "b"}}
+    assert [x["row"] for x in _view_rows(unpushed)] == ["unpushed"]
+    assert rows._shape(unpushed) != rows._shape(r)
+    for name in ("alarms", "flag", "where", "ready", "cadence"):  # names `view()` gives what it derives
+        assert name not in rows.ROW_KEYS + rows.URGENT_KEYS
 
 
 def test_a_delta_that_moves_a_prompt_asks_a_build_at_once_and_another_is_gathered():
@@ -618,7 +715,20 @@ def test_a_delta_that_moves_a_prompt_asks_a_build_at_once_and_another_is_gathere
                 },
             },
         )
-        assert asks == [True, True, False]
+        await _send(
+            feed,
+            {
+                "event": "session",
+                "session": {
+                    **s1,
+                    "pending": _perm("A2", text="Bash: rm"),
+                    "pendings": [_perm("B"), _perm("A2")],
+                    "title": "t",
+                    "identity_alarms": _ALARM,
+                },
+            },
+        )
+        assert asks == [True, True, False, True]  # an alarm raised asks at once too
         await keeper.stop()
 
     asyncio.run(run())

@@ -83,23 +83,24 @@ WAIT = 2.0  # the most a request waits for a first build, or for rows at or past
 SEND_WAIT = 2.0  # one page's socket that takes longer than this to take a push is skipped, not waited on
 COOKIE = "rows_at"  # the counts a press was answered with, handed to the page for its re-reads (TD-3217)
 COOKIE_AGE = 10  # seconds the page sends them: past the wait's bound, short of a later press's
-# what `view()` and `state_rows` read off a record beyond `SHAPE_KEYS` and `LIGHT_KEYS` (§4.5 *The Inbox's own time*,
-# *How fresh*; TD-3262): a delta that moves one asks a build. A test changes each field of a record in turn and finds
-# every change that moves its state row here or in the other two
+# the record's own fields `view()` and `state_rows` read beyond `SHAPE_KEYS` and `LIGHT_KEYS` (§4.5 *The Inbox's own
+# time*, *How fresh*; TD-3262): a delta that moves one asks a build. Never a name `view()` gives what it derives
+# (`alarms`, `flag`, `where`, `ready`, the cadence and held marks): the keeper reads the host agent's records, where
+# those are `identity_alarms`, `git`, `checks` and `held_missed`. A test reads which fields the two read, changes each
+# over records in each state and finds every change that moves a state row moving `_shape`
 ROW_KEYS = (
     "pending",
     "pendings",
-    "alarms",
-    "ready",
-    "flag",
-    "where",
+    "identity_alarms",  # the alarm row
+    "git",  # the unpushed row's flag and where, and Ready to close
+    "dir",
+    "repo",
+    "checks",  # the cadence-check-failed rows
+    "held_missed",  # the merged-without-its-read row
+    "review",
     "restart_wanted",
     "restart_ceiling",
     "restart_blocked",
-    "restartable",
-    "cadence",
-    "held",
-    "held_missed",
     "doing",
     "title",
     "suspended",
@@ -108,17 +109,35 @@ ROW_KEYS = (
     "permission_channel",
     "killed_row",
     "adapter_id",
+    "agent",
+    "by_person",
     "role",
     "host",
+    "host_note",  # a stalled row's words
+    "confidence",  # a scraped state's pill
     "supervised",
     "superseded_by",
+    "seat",
+    "seat_unable",
+    "seat_routed_to",
+    "capabilities",  # who manages a team, which an idle member's open-work row reads
     "finished_sent_at",
     "nudged_at",
     "mode_at",
     "mode_by",
     "mode_via",
+    "limited_reset",  # a limited row's Wait
+    # the pill and its hover: how it ended, what runs on its own, its unread mail
+    "ended",
+    "exit_code",
+    "shells",
+    "shells_live",
+    "subagents",
+    "subagents_live",
+    "unread",
 )
-URGENT_KEYS = ("pending", "pendings", "alarms")  # a permission has a deadline, and Allow answers the call drawn
+# a permission has a deadline, and Allow answers the call drawn; an alarm is for a person at once
+URGENT_KEYS = ("pending", "pendings", "identity_alarms")
 # the words a clock moves, which the Inbox's revision and the card part's comparison leave out (§4.5 *Two revisions*):
 # a row's age, its countdown, its unseen mark's age and a snooze's words, each rendered from the build's `now`; a test
 # builds twice a minute apart and finds the Inbox part equal but for them
