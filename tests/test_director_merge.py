@@ -761,6 +761,44 @@ async def test_a_shell_beside_a_session_is_neither_author_nor_holder(agent, tmp_
         await person.call("kill", id=d)
 
 
+async def test_the_merge_records_leave_out_each_record_that_is_not_the_repos(agent, tmp_path, monkeypatch):
+    """TD-3338: each record here differs from a counted one in one thing, so a filter lost from `_merge_records` counts
+    another host's, another checkout's or a superseded record, or a shell, as a PR's author or holder."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    other, broken = tmp_path / "other", root / "vendor" / "broken"
+    other.mkdir()
+    broken.mkdir(parents=True)
+    agent._repos = {str(r): {"name": r.name, "root": str(r)} for r in (root, other, broken)}
+
+    def put(name, **kw):
+        fields = {"dir": str(root), "adapter": "agentshell", "host": agent.host, **kw}
+        held = agent.sessions if fields["host"] == agent.host else agent.remote.setdefault(fields["host"], {})
+        held[name] = Session(id=name, name=name, kind="interactive", created=now_iso(), **fields)
+
+    put("unresolved", dir=str(broken))  # first, so the read has to go on past it
+    put("by-dir")
+    put("by-repo", repo=str(root))
+    put("other-host", host="elsewhere")
+    put("superseded", superseded_by="by-dir")
+    put("other-repo", repo=str(other))
+    put("shell-by-repo", repo=str(root), adapter="shell")
+    put("shell-by-dir", adapter="shell")
+
+    resolve, failed = Path.resolve, []
+
+    def failing(self, *a, **kw):
+        if self == broken:
+            failed.append(self)
+            raise OSError("the checkout cannot be resolved")
+        return resolve(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "resolve", failing)
+    got = [s.id for s in agent._merge_records(root)]
+    assert failed, "the record in the checkout that cannot be resolved was matched to it"
+    assert sorted(got) == ["by-dir", "by-repo"]
+
+
 @pytest.mark.unit
 def test_a_record_with_no_repo_on_the_branch_alone_is_the_prs_author_last():
     """TD-3130 protected read, finding 2: a session in a main checkout carries whatever branch the checkout has out,
