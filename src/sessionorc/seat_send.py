@@ -11,11 +11,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sessionorc import work as work_mod
 from sessionorc.agent_common import on_its_own
-from sessionorc.models import TOLD, Session, winding
+from sessionorc.models import DEAD, TOLD, Session, winding
 
-DEAD = work_mod.DEAD
 BUSY = ("working", "needs-you")
 
 

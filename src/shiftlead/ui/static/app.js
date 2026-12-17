@@ -9,6 +9,11 @@
     set(k, v) { try { localStorage.setItem("ao." + k, JSON.stringify(v)); } catch (e) {} },
   };
 
+  // The states of a session that has ended, as `sessionorc.models.DEAD` has them, written here alone (TD-3425): a test
+  // holds the two equal. `v` is a record as drawn; one that is missing has not ended.
+  AO.DEAD = ["exited", "closed"];
+  AO.ended = (v) => !!v && AO.DEAD.includes(v.state);
+
   // ---- theme (token swap; system default, manual toggle remembered) ----
   function applyTheme() {
     // the same read as `base.html`'s `<head>` makes before the first paint (TD-737): a stored value that
@@ -5187,7 +5192,7 @@
   };
   // ...and whether it is drawn: where the terminal takes keys — neither ended nor unattended, the page
   // with a terminal (`paneGone` false). Its own state: never read from `readOnly`, which an attach resets
-  AO.softShown = (v, paneGone) => !!v && !v.unattended && !["exited", "closed"].includes(v.state) && !paneGone;
+  AO.softShown = (v, paneGone) => !!v && !v.unattended && !AO.ended(v) && !paneGone;
   AO.termClose = function (code, opened, delay, reason) {
     if (code === 4404) return { retry: false, final: true, delay, why: "no terminal for this session" };
     if (code === 1006 && !opened) {
@@ -5357,7 +5362,7 @@
   // record as drawn; `at` when it was read. Null where the card is not drawn: a live record, or one with no agent.
   AO.END_TOP = 5;
   AO.endCard = function (reading, v, at, now) {
-    if (!v || !["exited", "closed"].includes(v.state) || v.agent === false) return null;
+    if (!v || !AO.ended(v) || v.agent === false) return null;
     now = typeof now === "number" ? now : Date.now();
     const asof = Number.isFinite(at) ? usageClock(at, now) : null;
     const days = reading && Array.isArray(reading.days) ? reading.days : [];
@@ -11136,7 +11141,7 @@
     };
     const drawEnd = (v) => {
       if (!endEl) return;
-      const ended = !!v && ["exited", "closed"].includes(v.state) && v.agent !== false;
+      const ended = !!v && AO.ended(v) && v.agent !== false;
       endShown = ended;
       endEl.classList.toggle("hidden", !ended || endAt === null);  // drawn once its one read has answered
       // in the pane's place when the pane is gone: nothing of the terminal is drawn under it
@@ -11682,7 +11687,7 @@
       const g = AO.boxGrid(), v = lastV || s, pane = [term.cols, term.rows];
       fitEl.textContent = fitWait ? "Cancel fit" : fitLabel;
       fitEl.title = AO.fitTitle(pane, g);
-      fitEl.classList.toggle("hidden", !fitWait && (paneGone || ["exited", "closed"].includes(v.state)
+      fitEl.classList.toggle("hidden", !fitWait && (paneGone || AO.ended(v)
         || (!phone.narrow() && (!g || AO.sameGrid(g, pane)))));
     }
     function fitEnd(note) {
@@ -12101,7 +12106,7 @@
         // design §4.4a: the hook still blocks on its node, and an answer from here cannot reach it
         head += ` <span class="meta">${esc(p.kind)}: ${esc(p.text)} — host unreachable: answer it at ${esc(v.host)}, in the tool's own dialog</span>`;
         compose.disabled = true; $("#composehint").textContent = "the host agent cannot be reached: nothing can be sent until it is back";
-      } else if (v.state === "exited" || v.state === "closed" || v.state === "unreachable") {
+      } else if (AO.ended(v) || v.state === "unreachable") {
         // There is no turn to start or steer: the pane is dead or out of reach. The composer used
         // to sit enabled here and say nothing, which was merely useless; saying "starts a new
         // turn" at a dead session would be a lie, so the state that made the hint necessary is
@@ -12113,7 +12118,7 @@
         // there is none (a `shell`, a command run).
         $("#composehint").textContent = v.state === "unreachable"
           ? "the host agent cannot be reached: nothing can be sent until it is back"
-          : (v.state === "exited" || v.state === "closed") && v.adapter_id
+          : AO.ended(v) && v.adapter_id
             ? "this session's process has ended: resume it under its own name, or start a new one, below"
             : "this session's process has ended: start a new session here, below";
       } else {
@@ -12190,7 +12195,7 @@
       const mm = $("#fmodemenu"); if (mm) mm.hidden = v.mode_place !== "menu";
       const fm = $("#fmode"); if (fm) fm.textContent = v.mode_line || (v.unattended ? "unattended" : "interactive");
       // no composer on an unattended session, nor on an ended one, which has nothing to send to (TD-964, TD-1405)
-      const noComposer = !!v.unattended || v.state === "exited" || v.state === "closed";
+      const noComposer = !!v.unattended || AO.ended(v);
       const cp = $("#composer"); if (cp) cp.classList.toggle("hidden", noComposer);
       // the bar goes with the composer on an unattended session, and says why nothing can be sent (TD-500)
       const cb = $("#composerbar");
@@ -12267,7 +12272,7 @@
       // cause only where the record does not name the ending (`ending_unnamed`) and the pane is gone; what was grey
       // text is in its **i** panel's paragraphs (`#help-exited`), and the transcript is the acts line's **Transcript**.
       const ex = $("#fexited");
-      if (v.state === "exited" || v.state === "closed") {
+      if (AO.ended(v)) {
         const q = `dir=${encodeURIComponent(v.dir || "")}&adapter=${encodeURIComponent(v.adapter || "claude-code")}`;
         const gone = AO.paneIsGone(v);
         const words = v.ending_text || v.state;
@@ -12306,7 +12311,7 @@
       if (softEl) softEl.classList.toggle("hidden", !AO.softShown(v, paneGone));
       // the phone's bars (TD-1299): the Watching line on an unattended record, the input bar on any live one, ⌨ where
       // the terminal takes keys; on an ended record neither bar
-      const ended = v.state === "exited" || v.state === "closed";
+      const ended = AO.ended(v);
       const fw = $("#fwatch"); if (fw) fw.classList.toggle("hidden", !v.unattended || ended);
       const fb = $("#fibar"); if (fb) fb.classList.toggle("hidden", ended);
       const fk = $("#fkbd"); if (fk) fk.classList.toggle("hidden", !!v.unattended);

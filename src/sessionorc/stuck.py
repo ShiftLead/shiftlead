@@ -21,9 +21,8 @@ from typing import Any
 
 from sessionorc import agent_common, mail, naming, work, workorders
 from sessionorc import ledger as ledger_mod
-from sessionorc.models import PERSON, MailEntry, Session, normalize_ref, reference_of
+from sessionorc.models import PERSON, MailEntry, Session, is_ended, normalize_ref, reference_of
 
-ENDED = ("exited", "closed")
 PR = "pr:"  # an open pull request's key, `pr:<repo>#<n>`: a number is its repo's own, and the map is the home's
 
 
@@ -112,7 +111,7 @@ def fillable_seat(r: Session, unfillable: Mapping[str, str]) -> bool | str:
     """For a supervised, unattended seat whose record is not live (§6 rule 13 *Acting*, `seat_unable`'s exited or
     closed branch): True where rule 3 fills it — no `unfillable` word this tick and not held (`stop_held`) —, the
     word where `unfillable` holds one; False for any other record."""
-    if not r.seat or not (r.supervised and r.unattended) or r.state not in ENDED:
+    if not r.seat or not (r.supervised and r.unattended) or not is_ended(r):
         return False
     if why := unfillable.get(r.id):
         return str(why)

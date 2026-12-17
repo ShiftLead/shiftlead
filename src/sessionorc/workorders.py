@@ -35,6 +35,7 @@ import yaml
 
 from sessionorc import gitinfo, ledger, ledgerboard, paths, reports, yamltext
 from sessionorc import reading as reading_mod
+from sessionorc.models import is_live
 
 BOARD = Path("docs") / "user_attention.md"  # `board:`'s default (§5 *The seams*): a v3 board's stub, or a v2 file
 BOARD_DIR = Path(ledgerboard.BOARD_DIR)  # a v3 board's directory, the default where no stub names it (TD-1881)
@@ -838,7 +839,7 @@ def holds_pr(record: Any, pr: dict[str, Any]) -> bool:
     `out_of_work`, and either a `progress` entry names it (`pr:<n>`, its `pr`, claimed or done, or the
     `review_pr` a claim keeps while its PR is with a reader, TD-150, TD-1701) or its checkout's branch is
     the PR's head."""
-    if record.state in ("exited", "closed") or record.superseded_by or record.out_of_work:
+    if not is_live(record) or record.out_of_work:
         return False
     n = pr.get("number")
     if any(e.ref == f"{PR_PREFIX}{n}" or e.pr == n or e.review_pr == n for e in record.progress):

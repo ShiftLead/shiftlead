@@ -23,12 +23,14 @@ from sessionorc.agent_common import (
     pushed_ceiling_words,
 )
 from sessionorc.models import (
+    DEAD,
     GRANTS,
     STATE_RANK,
     State,
     context_over,
     context_reading,
     has_control,
+    is_ended,
     open_prompts,
     pr_marks,
     repo_reading,
@@ -410,7 +412,7 @@ def view(
     # record too, so `live` says whether it was running when the link dropped
     d["down_host"] = None
     if state == "unreachable" and s.get("host_link"):
-        live = s.get("last_state") not in ("exited", "closed")
+        live = s.get("last_state") not in DEAD
         d["down_host"] = {
             "since": hl.get("since") or "",
             "why": hl.get("why") or "",
@@ -741,7 +743,7 @@ def view(
     # *Inbox row: restart*, *Inbox row: state*, TD-1494): a one-press Resume starts it attended, whatever mode it
     # ended in, so it asks first in the same words. `member_hold` is the shared sentences alone, which Reopen and
     # push appends to its own confirm.
-    resumable = d["agent"] and bool(s.get("adapter_id")) and s.get("state") in ("exited", "closed") and member
+    resumable = d["agent"] and bool(s.get("adapter_id")) and is_ended(s) and member
     d["resume_confirm"] = (
         f"Resume {who} attended? {MEMBER_HOLD} To resume it unattended, cancel and use Resume with changes… on its "
         "page, with Unattended ticked."
@@ -759,7 +761,7 @@ def view(
     d["wait_until"] = str(s.get("limited_reset") or "") if limited else ""
     # where the toggle is drawn (TD-964, TD-1408): Take over and Hand back share the acts line's one slot,
     # *Switch to unattended* alone is more ▾'s, and an ended record draws it nowhere (§4.5a *Focus: Take over*)
-    if not d["mode_act"] or s.get("state") in ("exited", "closed"):
+    if not d["mode_act"] or is_ended(s):
         d["mode_place"] = ""
     else:
         d["mode_place"] = "slot" if d["mode_act"] in ("Take over", "Hand back") else "menu"
@@ -960,7 +962,7 @@ def brief_unsent(s: Mapping[str, Any]) -> dict[str, str] | None:
     reached the record by `FIRST_PROMPT_BOUND` (TD-348) — *brief not sent · <reason>*, with the cure
     on hover. None while it is not so, and on an ended record."""
     err = s.get("first_prompt_error")
-    if not err or s.get("state") in ("exited", "closed"):
+    if not err or is_ended(s):
         return None
     text = f"brief not sent · {err}"
     # §4.1 *A brief whose first hook is lost* (TD-348): no hook reached the record within the bound
@@ -1410,7 +1412,7 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:
         if d["restart_ceiling"].get("why") == "pushed":  # the pushed restarts' own ceiling (§4.9a, TD-1900)
             text = pushed_ceiling_words(n)
             full = f"{text} (design §4.9a) — it is yours now: Resume it, or Forget it"
-    elif state in ("exited", "closed"):
+    elif state in DEAD:
         if state == "exited":
             # an exit, and how (TD-490): `ending.exit_words`, and the time on hover as the pill says it
             ended = d.get("ended") if isinstance(d.get("ended"), dict) else {}
@@ -1577,7 +1579,7 @@ def keep_words(s: Mapping[str, Any], now: datetime) -> str:
     minute or two* once that has passed. A record that carries neither keeps the closed card's day (`closed_keep`),
     said only where the reap's own clock is set; "" for an exited one, which no reconcile forgets."""
     state = s.get("state")
-    if state not in ("exited", "closed"):
+    if state not in DEAD:
         return ""
     held, at = s.get("held"), _instant(s.get("forget_at"))
     closed = _instant(s.get("closed_at")) if state == "closed" else None
@@ -1619,7 +1621,7 @@ def next_act(d: dict[str, Any]) -> str:
         return "switch"
     if d.get("seat"):
         return "message"
-    if state in ("exited", "closed"):
+    if state in DEAD:
         return "forget"  # nothing is left to close on either (TD-266)
     if state == "idle" and d["ready_ok"] and d.get("own", True):
         return "close"
@@ -1714,7 +1716,6 @@ def ready_to_close(
 
 DEFS_TTL = 5.0  # seconds the events stream keeps the team definitions it read (design §4.5a)
 NO_TEAM = ""  # the group key for sessions carrying no `team` badge: `org_layout` splits it by repo, *No repo* last
-DEAD = ("exited", "closed")
 
 
 def card_order(v: dict[str, Any]) -> tuple[float, bool, bool, str]:

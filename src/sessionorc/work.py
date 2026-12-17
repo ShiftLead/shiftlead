@@ -13,9 +13,7 @@ from typing import Any
 from sessionorc import agent_common, naming
 from sessionorc import ledger as ledger_mod
 from sessionorc.agent_common import FINISHED_SETTLE
-from sessionorc.models import Session, has_control, reference_of, winding
-
-DEAD = ("exited", "closed")
+from sessionorc.models import DEAD, Session, has_control, reference_of, winding
 
 
 def wound_down(sessions: list[dict[str, Any]], seats: Collection[str] = ()) -> str | None:

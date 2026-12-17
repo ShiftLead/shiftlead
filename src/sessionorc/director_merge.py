@@ -22,6 +22,7 @@ from typing import Any
 
 from sessionorc import cadence, held, paths, reports, sync, workorders
 from sessionorc import ledgerboard as lb
+from sessionorc.models import is_live
 
 # what states or steers behaviour, taken out of a repo's docs globs under `merge_paths: docs` (§4.9b, §5): the design
 # and its index, the briefs and the decisions — the repo's `held:` globs beside them
@@ -345,7 +346,7 @@ def holders(n: int, branch: str, files: Iterable[str], records: Iterable[Any], a
     for r in records:
         if r is author or (author is not None and getattr(author, "id", None) == getattr(r, "id", None)):
             continue
-        claims = held.live(r) and any(e.ref in ids and e.status == "claimed" for e in r.progress)
+        claims = is_live(r) and any(e.ref in ids and e.status == "claimed" for e in r.progress)
         if workorders.holds_pr(r, pr) or claims:
             out.append(str(r.name or r.id))
     return out

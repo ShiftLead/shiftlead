@@ -49,6 +49,7 @@ from sessionorc.models import (
     clean_shots_at,
     clean_shots_ref,
     has_control,
+    is_ended,
     permission_entry,
     start_note,
     stop_note,
@@ -1019,7 +1020,7 @@ def resume_blocked(rec: dict[str, Any]) -> str:
     gone, a profile or role that no longer exists, a host that is not connected, a name a live
     record has taken since — is the agent's own refusal, which the caller turns into the same
     fall-through in the agent's own words, so no rule of ours can drift from the one that runs."""
-    if str(rec.get("state") or "") not in ("exited", "closed"):
+    if not is_ended(rec):
         return "this session is still running — there is nothing to resume"
     if not str(rec.get("adapter_id") or ""):
         return "this record holds no tool session id, so there is no conversation to resume"
@@ -4487,7 +4488,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         control_holders = [
             {"id": o["id"], "name": o.get("name") or o["id"], "on_call": teamrun.on_call(o)}
             for o in sessions_now
-            if has_control(o.get("capabilities")) and (o.get("state") not in ("closed", "exited") or teamrun.on_call(o))
+            if has_control(o.get("capabilities")) and (not is_ended(o) or teamrun.on_call(o))
         ]
         # design §4.5a New session **Role** pick: the built-ins, plus what the prefilled directory's
         # repo redefines; `/api/roles` refreshes the list as the directory is typed (TD-040 step a).
@@ -5493,13 +5494,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 if item and not TD_REF.fullmatch(item) and item not in mine:  # the item pressed, read or not
                     mine.append(item)
             name = ref.lower()  # cadence's work-branch shape: the tick derives the claim from it (§4.8)
-            live = [
-                s
-                for s in records
-                if s.get("state") not in ("exited", "closed")
-                and s.get("repo")
-                and Path(str(s["repo"])).resolve() == here
-            ]
+            live = [s for s in records if not is_ended(s) and s.get("repo") and Path(str(s["repo"])).resolve() == here]
             if not card_id:  # the Inbox road: **Open session**, and a second press before the tick — never a second one
                 by_id = sorted(live, key=lambda s: str(s.get("id")))
                 claims = [s for s in by_id if claim_on(s, ref) is not None]

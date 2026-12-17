@@ -127,6 +127,7 @@ from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN
 from sessionorc.gitinfo import changed_files, git_info, work_left
 from sessionorc.models import (
     ALL_GRANTS,
+    DEAD,
     PERSON,
     PR_CLOSED,
     RECENT_FILES,
@@ -138,6 +139,8 @@ from sessionorc.models import (
     Session,
     context_over_text,
     has_work,
+    is_ended,
+    is_live,
     lane_refs,
     now_iso,
     winding,
@@ -864,7 +867,7 @@ class TickMixin:
         newest = self._newest(graph, sid)
         r = graph.get(newest)
         live = r is not None and r.state not in mail._NOT_LIVE
-        empty_seat = r is not None and not live and r.seat is not None and r.state in stuck_mod.ENDED
+        empty_seat = r is not None and not live and r.seat is not None and is_ended(r)
         if live or empty_seat:
             lines = [f"the host agent was not answering when you ran `ao {verb}` at {at}" for at, verb in got]
             tail = ": it may not have landed — check `ao inbox --sent` or `ao status`, and run it again if it did not"
@@ -1218,7 +1221,7 @@ class TickMixin:
         changed = False
         for s in [*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values())]:
             inst = untils.get(s.team) if s.team else None
-            if not inst or not s.unattended or s.state in ("exited", "closed") or s.superseded_by:
+            if not inst or not s.unattended or not is_live(s):
                 continue
             if s.run_until and _parse(s.run_until) <= _parse(inst):
                 continue  # its own earlier stop time, or the team's already
@@ -1352,7 +1355,7 @@ class TickMixin:
             return
         changed = False
         for s in [*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values())]:
-            if s.team != team or s.run_until != old or s.state in ("exited", "closed") or s.superseded_by:
+            if s.team != team or s.run_until != old or not is_live(s):
                 continue
             if new and not s.unattended:
                 # a person took it over: a move is a policy's, and policies leave it alone (§4.2); a Clear clears
@@ -1763,9 +1766,7 @@ class TickMixin:
         that has stood `BRIEF_SETTLE` with the same blob ids writes `brief_changed: {at, paths}`,
         and files that read as recorded again take it away. A node's member is not read: its files
         are that host's (as the replay, slice 2)."""
-        live = [
-            s for s in self.sessions.values() if s.brief and s.state not in ("exited", "closed") and not s.superseded_by
-        ]
+        live = [s for s in self.sessions.values() if s.brief and is_live(s)]
         try:
             read = await asyncio.to_thread(lambda: {s.id: brief_mod.changed(s.brief) for s in live})
         except Exception:  # noqa: BLE001 — a failed read is no mark, never the tick's
@@ -1775,7 +1776,7 @@ class TickMixin:
             del self._brief_differs[sid]
         dirty = False
         for s in live:
-            if self.sessions.get(s.id) is not s or s.state in ("exited", "closed") or s.superseded_by:
+            if self.sessions.get(s.id) is not s or not is_live(s):
                 continue  # forgotten, replaced or ended while the files were read: never saved back
             paths, shas, whole = read[s.id]
             if not whole:
@@ -1945,7 +1946,7 @@ class TickMixin:
         retry = self._closed_by_tick(s, "lost-brief")
         if not (s.supervised and s.unattended) or s.superseded_by or s.suspended or s.sit_out:
             return False
-        if not retry and (s.first_prompt_error != agent_common.FIRST_PROMPT_NO_HOOK or s.state in ("exited", "closed")):
+        if not retry and (s.first_prompt_error != agent_common.FIRST_PROMPT_NO_HOOK or is_ended(s)):
             return False
         if s.restart_ceiling or (s.run_until and now >= _parse(s.run_until)) or winding(s):
             return False
@@ -2210,7 +2211,7 @@ class TickMixin:
         unbriefed = bool(s.first_prompt) and not s.first_prompt_sent_at and adapters.core_runs_start_hooks(s.adapter)
         if s.state == "exited" and not clean and not unbriefed:
             return True
-        if s.state not in ("exited", "closed") and not await self._finished_close(s, "extra_dropped"):
+        if not is_ended(s) and not await self._finished_close(s, "extra_dropped"):
             return True
         at = now_iso()
         dropped = [e for e in s.progress if e.status == "claimed"]
@@ -3014,7 +3015,7 @@ class TickMixin:
             self._save(s)
         seen = set(s.lane_seen.get("ids") or [])
         drops = self._lane_drops(s, [i for i in ids if i in seen])
-        if not (new or drops) or s.state in ("exited", "closed") or s.suspended:
+        if not (new or drops) or is_ended(s) or s.suspended:
             return
         if winding(s) or (s.run_until and now >= _parse(s.run_until)):
             return
@@ -4690,7 +4691,7 @@ class TickMixin:
         stale = [s for s in self.sessions.values() if isinstance(s.moving, dict)]
         for s in stale:
             at = s.moving.get("at") if isinstance(s.moving, dict) else None
-            if s.state in ("exited", "closed") and (not at or not _recent(at, now, MOVE_STALE)):
+            if is_ended(s) and (not at or not _recent(at, now, MOVE_STALE)):
                 log.warning("%s: its move to %s was left marked: the mark is cleared", s.id, s.moving.get("to"))
                 s.moving = None
                 self._save(s)
@@ -5075,12 +5076,12 @@ class TickMixin:
             return
         if self._closed_by_tick(s, "lost-brief"):
             return  # its lost-brief replay is rule 1's, sent again each tick: not filled here (§6 rule 3, TD-2283)
-        ended = s.state in ("exited", "closed")
+        ended = is_ended(s)
         # due or not, a question asks whether rule 3 would fill it (TD-1443), a built-in seat's login too (TD-2068):
         # one the fill below reads is read there
         if ended and not self._unfillable_word(s, now) and self._on_set_login(s) and not s.seat_due:
             await self._builtin_login(s, shared=True)
-        if s.state in ("exited", "closed") and s.seat_due and s.id not in self._send_filling:
+        if is_ended(s) and s.seat_due and s.id not in self._send_filling:
             await self._fill(s, now, records)  # a held extra a send is filling is the send's (TD-1547)
         elif s.state == "idle" and self._seat_done(s) and self._seat_has_run(s, now):
             waits = self._seat_prs(s, records)
@@ -5597,13 +5598,7 @@ class TickMixin:
             return None
         serves = {s.team} if s.team else self._repo_teams(str(s.repo or ""))
         if (s.team or s.builtin == "prompts") and any(
-            r.team in serves
-            and r.unattended
-            and r.state not in work_mod.DEAD
-            and not r.superseded_by
-            and r.seat is None
-            and not r.builtin
-            for r in records
+            r.team in serves and r.unattended and is_live(r) and r.seat is None and not r.builtin for r in records
         ):
             return None  # a wound-down team's session finishing: its question is still answered
         if lack and serves & started:  # a started team's seat held by its repo's lack, never said to be stopped
@@ -5624,9 +5619,7 @@ class TickMixin:
     @staticmethod
     def _live_teams(records: list[Session]) -> set[str]:
         """The teams with an unattended session live (§4.9 *Starting and stopping*)."""
-        return {
-            r.team for r in records if r.team and r.unattended and not r.superseded_by and r.state not in work_mod.DEAD
-        }
+        return {r.team for r in records if r.team and r.unattended and is_live(r)}
 
     def _first_seat(self, root: str, records: list[Session], marked: Any) -> Session | None:
         """Among the repo's seats whose mark `marked` takes and whose team is live — supervised,
@@ -6249,7 +6242,7 @@ class TickMixin:
         claimed = {
             tid
             for s in records
-            if s.state not in ("exited", "closed")
+            if not is_ended(s)
             for p in s.progress or []
             if p.status == "claimed" and (tid := no_lane_mod.norm(p.ref))
         }
@@ -6597,7 +6590,7 @@ class TickMixin:
             return
         live: dict[str, list[Session]] = {}
         for r in self._graph().values():
-            if r.team and r.state not in ("exited", "closed") and not r.superseded_by:
+            if r.team and is_live(r):
                 live.setdefault(r.team, []).append(r)
         touched: set[str] = set()
         dirty = False
@@ -6703,7 +6696,7 @@ class TickMixin:
             if s.team != team or not s.balance_refused:
                 continue
             s.balance_refused = None
-            if s.state in ("exited", "closed"):
+            if is_ended(s):
                 self._save(s)
                 continue
             self._system_note(self._address(s), balance_mod.CLEAR)  # saves the record
@@ -7172,17 +7165,14 @@ class TickMixin:
     ) -> tuple[set[str], set[str], dict[str, str], dict[str, tuple[str, float | None]]]:
         """What a sweep pass, or a dry run, reads of the records: on the loop (the class's one-writer rule); only the
         file work goes to the thread. Sets `_sweep_roots` too."""
-        ended = ("exited", "closed")
-        live = {s.run_log for s in self.sessions.values() if s.run_log and s.state not in ended}
+        live = {s.run_log for s in self.sessions.values() if s.run_log and not is_ended(s)}
         # a round log goes with the last record of its name (§4.6, TD-191): kept while one is live
-        live |= {str(self._rounds_log(s)) for s in self.sessions.values() if s.state not in ended}
+        live |= {str(self._rounds_log(s)) for s in self.sessions.values() if not is_ended(s)}
         # an attachment's folder is kept whole while any record of its session is live (§4.4, TD-469)
-        live_ids = {s.id for s in self.sessions.values() if s.state not in ended}
+        live_ids = {s.id for s in self.sessions.values() if not is_ended(s)}
         # each live record's scratch on this host is kept alive by the sweep (§4.6, TD-1944)
         scratch = {
-            s.id: s.scratch
-            for s in self.sessions.values()
-            if s.scratch and s.state not in ended and s.host == self.host
+            s.id: s.scratch for s in self.sessions.values() if s.scratch and not is_ended(s) and s.host == self.host
         }
         # and every record's, live or ended, so the pass can take an ended one's past its keep (§4.6, TD-1945)
         named = _scratch_named(self.sessions.values(), self.host, snapshot_at)
@@ -7476,10 +7466,9 @@ class TickMixin:
         if not self._pressure_lock.acquire(blocking=False):
             return False
         try:
-            ended = ("exited", "closed")
 
             def live_now(path: str) -> bool:
-                return any(s.scratch == path and s.state not in ended for s in list(self.sessions.values()))
+                return any(s.scratch == path and not is_ended(s) for s in list(self.sessions.values()))
 
             troots, blind = adapters.transcript_roots()
             got = scratch_mod.reclaim(
@@ -7767,10 +7756,9 @@ class TickMixin:
                 tallies["scratch"].keep(scratch[rid], "large scratch")
                 log.warning("large scratch: %s holds more than %d stale files", rid, scratch_mod.SWEEP_TOUCH_FILES)
         if named is not None and not late("scratch"):
-            ended_states = ("exited", "closed")
 
             def live_now(path: str) -> bool:
-                return any(s.scratch == path and s.state not in ended_states for s in list(self.sessions.values()))
+                return any(s.scratch == path and not is_ended(s) for s in list(self.sessions.values()))
 
             kept: list[tuple[str, str]] = []
             try:
@@ -7800,9 +7788,7 @@ class TickMixin:
                             hosts.local_host().scratch_keep_hours,
                             time.time(),
                             lambda twin: any(
-                                s.scratch
-                                and str(scratch_mod.twin_of(s.scratch, croot)) == twin
-                                and s.state not in ended_states
+                                s.scratch and str(scratch_mod.twin_of(s.scratch, croot)) == twin and not is_ended(s)
                                 for s in list(self.sessions.values())
                             ),
                             troots,
@@ -7885,10 +7871,9 @@ class TickMixin:
                 continue
         local = hosts.local_host()
         keep = local.runs_keep_days
-        ended = ("exited", "closed")
 
         def id_live_now(rid: str) -> bool:  # a record created since the snapshot (TD-2124): read just before removal
-            return any(s.id == rid and s.state not in ended for s in list(self.sessions.values()))
+            return any(s.id == rid and not is_ended(s) for s in list(self.sessions.values()))
 
         def log_live_now(path: str) -> bool:
             """Read just before each removal of a run log, by both rules (§4.1 *The disk sweep never removes a log an
@@ -7898,8 +7883,7 @@ class TickMixin:
             if path in set(self._log_paths):  # replaced whole on the loop, never changed in place: a safe copy
                 return True
             return any(
-                s.state not in ended and path in (s.run_log, str(self._rounds_log(s)))
-                for s in list(self.sessions.values())
+                not is_ended(s) and path in (s.run_log, str(self._rounds_log(s))) for s in list(self.sessions.values())
             )
 
         _prune_drafts(now, keep, live_ids, rm, id_live_now)
@@ -7963,8 +7947,7 @@ class TickMixin:
                 return
 
             def live_cwds() -> list[str]:
-                ended = ("exited", "closed")
-                return [s.dir for s in list(self.sessions.values()) if s.host == self.host and s.state not in ended]
+                return [s.dir for s in list(self.sessions.values()) if s.host == self.host and not is_ended(s)]
 
             tempsweep.sweep(
                 Path("/tmp"),
@@ -8612,7 +8595,7 @@ class TickMixin:
         return [
             s
             for s in self.sessions.values()
-            if s.kind == "interactive" and adapters.has_agent(s.adapter) and s.state not in ("exited", "closed")
+            if s.kind == "interactive" and adapters.has_agent(s.adapter) and not is_ended(s)
         ]
 
     def _usage_remote_live(self) -> list[Session]:
@@ -8624,7 +8607,7 @@ class TickMixin:
             s
             for recs in self.remote.values()
             for s in recs.values()
-            if s.kind == "interactive" and adapters.has_agent(s.adapter) and s.state not in ("exited", "closed")
+            if s.kind == "interactive" and adapters.has_agent(s.adapter) and not is_ended(s)
         ]
 
     def _usage_theirs(self, here: set[str]) -> list[tuple[Session, str]]:
@@ -9402,7 +9385,7 @@ class TickMixin:
         last = self._last_hook.get(s.id)
         if last is not None and now - last <= timedelta(seconds=agent_common.TICK_SECONDS):
             return None, f"title {m.state}, but a hook reported within a tick — the hook state wins"
-        if s.state in ("exited", "closed"):
+        if is_ended(s):
             return None, f"title {m.state}, but {s.state} stands"
         # a scraped record the title reaches holds no rule's verdict: `explain` asks the manifest first,
         # so its screen is gone and nothing was saved to restore (§4.3, TD-944) — compared as told
@@ -9450,7 +9433,7 @@ class TickMixin:
         if event.get("subagent"):
             return False
         aid = event.get("adapter_id")
-        if aid and s.adapter_id and aid != s.adapter_id and event.get("state") not in ("exited", "closed"):
+        if aid and s.adapter_id and aid != s.adapter_id and not is_ended(event):
             s.turns = []
         turn = event.get("turn")
         if event.get("turn_start"):
@@ -9476,7 +9459,7 @@ class TickMixin:
         at = event.get("at") if queued else None  # a queue written before the stamp is applied as it was
         stale = isinstance(at, int | float) and at < self._live_hook_at.get(sid, 0.0)
         aid = event.get("adapter_id")
-        if aid and s.adapter_id and aid != s.adapter_id and event.get("state") in ("exited", "closed"):
+        if aid and s.adapter_id and aid != s.adapter_id and is_ended(event):
             # The end of a run this record no longer holds (TD-186): a restart closed the old run and
             # created this one under the same id, and the old run's SessionEnd landed after it. It is
             # not this run's exit, and its tool id is not this run's — applied, it marked a live run
@@ -9484,7 +9467,7 @@ class TickMixin:
             log.info("%s: ignored the end of a previous run (%s; this run is %s)", sid, aid, s.adapter_id)
             return
         killed_run = self._killed_run_at.get(sid)
-        taken = s.state not in ("exited", "closed")  # a new run holds the id
+        taken = not is_ended(s)  # a new run holds the id
         if killed_run is not None and (
             time.monotonic() - killed_run >= KILLED_END_GRACE or (not taken and event.get("state") == "exited")
         ):
@@ -9563,7 +9546,7 @@ class TickMixin:
             # the main thread's own state goes beneath the open prompts, before any of them ends (§4.2
             # *Open prompts are a stack*): the emptied stack restores it, and a `Stop` is not lost
             self._keep_beneath(s, state)
-        if state in ("exited", "closed"):
+        if state in DEAD:
             self._end_waiters(sid, every=True)  # the session's end ends every thread's waiter
         elif event.get("subagents_reset") or (running and not s.subagents):
             self._end_waiters(sid, every=True, subagents=True)  # no subagent is left to ask
@@ -9606,7 +9589,7 @@ class TickMixin:
                 self._push_prompt(s, pending)
         elif state:
             pending = Pending.from_dict(event["pending"]) if event.get("pending") else None
-            if s.pendings and state not in ("exited", "closed"):
+            if s.pendings and state not in DEAD:
                 pass  # written into `kept` above: the stack is the one writer of `pending` while it is open
             else:
                 if state == "working" and s.state == "idle" and s.told and event.get("event"):
@@ -9688,7 +9671,7 @@ class TickMixin:
         `pending` saved with no `pendings` (an older version's) moves into the stack, over `kept` `idle` at
         `tick` with its own `since`; then every permission entry, its waiter gone with the last run, takes
         the question form — the hook's call failed, so the tool drew its dialog. True when it changed."""
-        if s.state in ("exited", "closed"):
+        if is_ended(s):
             return False
         changed = False
         if not s.pendings and s.pending is not None and s.state == "needs-you" and s.confidence == "hook":
@@ -9816,7 +9799,7 @@ class TickMixin:
         list, its own `call: end` leaves it. A thread's list goes at its `SubagentStop` or a `TaskStop` of
         it (TD-1277), every subagent's at a `subagents_reset`, and the session's at its end."""
         threads = self._open_calls.get(sid)
-        if event.get("state") in ("exited", "closed"):
+        if is_ended(event):
             self._open_calls.pop(sid, None)
             return
         thread = event.get("subagent") or None
@@ -9856,12 +9839,7 @@ class TickMixin:
             s.work_at = stamp
         if queued:
             return  # a replayed call is no open one: what it opened has long ended or been cleared
-        if (
-            event.get("prompt")
-            or turn_end
-            or event.get("subagents_reset")
-            or event.get("state") in ("exited", "closed")
-        ):
+        if event.get("prompt") or turn_end or event.get("subagents_reset") or is_ended(event):
             self._tool_open.pop(sid, None)
             s.tool_open_at = None
             return
@@ -10371,7 +10349,7 @@ def _scratch_named(records, host: str, now: datetime) -> dict[str, tuple[str, fl
     for s in records:
         if not s.scratch or s.host != host:
             continue
-        if s.state not in ("exited", "closed"):
+        if not is_ended(s):
             out[s.scratch] = (s.id, None)
             continue
         at = now.timestamp()

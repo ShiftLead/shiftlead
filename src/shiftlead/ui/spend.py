@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-from sessionorc.models import tokens_short
+from sessionorc.models import is_ended, tokens_short
 
 WINDOWS = ("day", "week", "month")
 WINDOW_LABEL = {"day": "Day", "week": "Week", "month": "Month"}
@@ -213,7 +213,7 @@ def _seat_link(seat: Mapping[str, Any], records: Mapping[str, Mapping[str, Any]]
         return ""
     newest = max(known, key=lambda r: str(r.get("created") or ""))
     rid = str(newest.get("id"))
-    return f"/transcript/{rid}" if newest.get("state") in ("exited", "closed") else f"/focus/{rid}"
+    return f"/transcript/{rid}" if is_ended(newest) else f"/focus/{rid}"
 
 
 def _seat_name(seat: Mapping[str, Any]) -> str:

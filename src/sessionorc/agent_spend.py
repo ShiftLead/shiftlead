@@ -31,7 +31,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, _usage_key, log
-from sessionorc.models import PERSON, now_iso
+from sessionorc.models import PERSON, is_ended, now_iso
 
 BILLING_KEEP = 60.0  # seconds a profile's billing, read for the gate, is kept before it is read again
 SEAT_EVERY = 60.0  # seconds between seat passes (§4.4 *Spend per seat*): nothing waits on it
@@ -519,7 +519,7 @@ class SpendMixin:
         keep = timedelta(minutes=settings_mod.unattended_keep(settings_mod.load()))
         out: set[tuple[str, str]] = set()
         for s in list(self.sessions.values()):
-            if not (seat_charged(s) and s.state in ("exited", "closed") and s.unattended):
+            if not (seat_charged(s) and is_ended(s) and s.unattended):
                 continue
             end = work_mod.end_at(s)
             if end is None or now - end >= keep:

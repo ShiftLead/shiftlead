@@ -62,6 +62,8 @@ from sessionorc.models import (
     Session,
     context_over,
     context_reading,
+    is_ended,
+    is_live,
     now_iso,
     permission_entry,
     pr_marks,
@@ -143,7 +145,7 @@ def resolve(ident: str, here: pathlib.Path | None = None) -> str:
         return ident
     here = (here or pathlib.Path.cwd()).resolve()
     named = [s for s in call_sync("list") if s.get("name") == ident and _is_here(s, here)]
-    live = [s for s in named if s["state"] not in ("exited", "closed")] or named
+    live = [s for s in named if not is_ended(s)] or named
     if len(live) == 1:
         return str(live[0]["id"])
     if not live:
@@ -2989,7 +2991,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
             r["holds"] = [
                 {"id": s["id"], "ref": p.get("ref"), "pr": p.get("pr") or p.get("review_pr")}
                 for s in members
-                if s.get("state") not in ("exited", "closed")
+                if not is_ended(s)
                 for p in s.get("progress") or []
                 if isinstance(p, dict) and p.get("status") == "claimed"
             ]
@@ -6769,12 +6771,6 @@ def _switch_over_rehearse(args: argparse.Namespace, answers: pathlib.Path) -> in
     return 0
 
 
-def _undo_alive(rec: dict[str, Any]) -> bool:
-    """A stored record read as live for undo's refusal: neither exited nor closed, and not superseded (`held.live`'s
-    rule, which the check's blockers of the day read too)."""
-    return rec.get("state") not in ("exited", "closed") and not rec.get("superseded_by")
-
-
 def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     """`ao switch-over undo` (§4.9e *Going back*): refused once a team is started since the cut-over or while a session
     launched since lives; else it prints what is lost, asks once on stdin, stops the host agents, reads the refusal
@@ -6791,7 +6787,7 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     def refusal() -> str | None:
         answers, _ = switchover.read_answers()
         journal = sm.Journal.load(sm.journal_file(root))
-        return sm.undo_refusal(journal, sm.answer_teams(answers), _undo_alive, root)
+        return sm.undo_refusal(journal, sm.answer_teams(answers), is_live, root)
 
     try:
         why = refusal()

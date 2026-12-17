@@ -19,6 +19,7 @@ from typing import Any
 
 from sessionorc import builtinstore, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
+from sessionorc.models import is_ended
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import idle_stamp
@@ -602,7 +603,7 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
             raise
         except AgentError:
             was = None  # no record: the close below says whether that is a failure
-        live = isinstance(was, dict) and was.get("state") not in ("exited", "closed")
+        live = isinstance(was, dict) and not is_ended(was)
     try:
         call("close", id=holder, closer={"by": "tick", "why": why})
     except AgentUnavailable:
