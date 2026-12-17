@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2405",
+ "holder": null,
  "branch": "build-td-2405",
  "pr": 6258,
  "entered_at": "2026-12-16T23:17:23Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "50c8bcef603d212f3cd39896007885e3f4eba52c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "50c8bcef603d212f3cd39896007885e3f4eba52c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-16T23:17:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #6258 at 50c8bce against TD-2405's Done when and \u00a76 *The newest green commit*. The code does what both say; test_promote_green.py, test_promote.py and test_precheck_on_main.py pass at that head (182), ruff is clean. Four findings, none blocking. The first three are the Review stage's, each checked again here. 1. A green run beside a kept failure at main's head: promote_rows and inbox_row.html draw the failure, counted, with auto on or off, and never *promoting <sha7>* (the template tests e.failed before e.inflight; fyi needs no failure). \u00a74.5a says a run in flight is FYI and reads promoting. No page changes in this PR; it belongs to TD-2406, whose Fix does not name it. 2. A green run whose smoke fails starts its rollback by a plain start(), which clears the kept failure at main's head. Reproduced with the functions: if that rollback then fails before check reads its commit, failed.json blocks the green commit, no hold is written, and unmet() is None at a green main's head, so auto retries the commit that had failed, against \u00a76's words. A rollback that succeeds writes its hold, so only the double failure is exposed. Untested. 3. A green start also keeps a failure at a commit older than the green one. Once live is past it, survey clears it only when live is main's head, so with auto off the Inbox goes on counting a failure for a commit already live. This is \u00a76's literal rule; the rule may want narrowing to a failure ahead of the green commit. 4. \u00a74.5a's promote row still says a failure's row stays 'until any run starts (the press's, auto's retry, the smoke's rollback)'. A green press is now a start that leaves a failure at another commit standing, as \u00a76 says; the row's sentence should name that exception.",
+   "by": "ao-shiftlead-protected-read-td-2405",
+   "to": "merge",
+   "head": "50c8bcef603d212f3cd39896007885e3f4eba52c",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2405",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T00:35:20Z",
+    "ended": "2026-12-17T00:37:50Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 341980,
+      "cache_write": 107641,
+      "input": 10,
+      "output": 4890,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4829
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T00:37:50Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2405": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "50c8bcef603d212f3cd39896007885e3f4eba52c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
