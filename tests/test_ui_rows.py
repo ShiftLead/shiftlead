@@ -405,7 +405,7 @@ def _home_app(monkeypatch, tmp_path, home: _Home, derived: list[str] | None = No
     async def gated(self):
         got = await build(self)
         if home.gate is not None:  # held after its reads, as a build that is still deriving is
-            for _ in range(250):  # five seconds at most
+            for _ in range(3000):  # a minute at most: past any test's requests on a loaded machine
                 if home.gate.is_set():
                     break
                 await asyncio.sleep(0.02)
@@ -996,28 +996,58 @@ def test_the_ticker_builds_every_tick_with_nothing_pushed(monkeypatch):
     asyncio.run(run())
 
 
+def _request_reads(monkeypatch, ui) -> list[list[float]]:
+    """Each read of the kept rows a request makes from here on, as the seconds it asked to wait, one per wait: empty
+    for a read that waited for nothing. What was asked, never what it took, so a loaded machine moves none of it."""
+    reads: list[list[float]] = []
+    get = rows.RowsKeeper.get
+
+    async def read(self, *a, **k):
+        if ui._ROWS_DEADLINE.get() is not None:  # a request's: the keeper runs in a context of its own
+            reads.append([])
+        return await get(self, *a, **k)
+
+    class Asyncio:
+        def __getattr__(self, name):
+            return getattr(asyncio, name)
+
+        @staticmethod
+        async def wait_for(aw, timeout):
+            if ui._ROWS_DEADLINE.get() is not None:
+                reads[-1].append(timeout)
+            return await asyncio.wait_for(aw, timeout)
+
+    monkeypatch.setattr(rows.RowsKeeper, "get", read)
+    monkeypatch.setattr(rows, "asyncio", Asyncio())
+    return reads
+
+
 def test_one_request_waits_for_the_kept_rows_wait_in_all_never_once_a_read(tmp_path, monkeypatch):
     """A request reads the kept rows more than once (the Queue: its loading check, then a card's mail), and with the
     build held past the wait and one repo's count moved, it waits `WAIT` in all, never `WAIT` a read: the request's
     first wait sets its one deadline (review of #6061, TD-3217). The Inbox, which names no counts since TD-3262, does
-    not wait."""
+    not wait. The waits are counted, not timed: a ceiling on a request's time is one a loaded machine passes
+    (TD-3352)."""
     home = _Home(tmp_path)
     ui = _home_app(monkeypatch, tmp_path, home)
-    monkeypatch.setattr(rows, "WAIT", 0.5)
     with TestClient(ui.create_app()) as c:
         assert "TD-399" in c.get("/api/person/inbox").text  # the first build kept
+        monkeypatch.setattr(rows, "WAIT", 0.2)  # only now: the first build has the whole wait to come in
+        reads = _request_reads(monkeypatch, ui)
         home.gate = threading.Event()  # every build from here on held, past the wait
-        home.press(home.roots[0])  # the `queue` reading past the kept rows: each read below waits
+        home.press(home.roots[0])  # the `queue` reading past the kept rows: each read below is behind it
         try:
             for route in ("/queue", "/queue?part=1"):
-                t0 = time.monotonic()
+                reads.clear()
                 assert c.get(route).status_code == 200
-                took = time.monotonic() - t0
-                assert 0.4 <= took < 0.9, (route, took)  # about WAIT once, never twice it
+                assert len(reads) > 1, (route, reads)  # more than one read, so one wait is not for want of a second
+                waited = [r for r in reads if r]
+                assert len(waited) == 1, (route, reads)  # one read waited, and the rest found the deadline passed
+                assert all(0 < t <= rows.WAIT for t in waited[0]), (route, reads)
             for route in ("/inbox", "/api/person/inbox"):  # read no `queue` reading, and wait on no serial (TD-3262)
-                t0 = time.monotonic()
+                reads.clear()
                 assert c.get(route).status_code == 200
-                assert time.monotonic() - t0 < 0.4, route
+                assert reads and not any(reads), (route, reads)
         finally:
             home.gate.set()
 
