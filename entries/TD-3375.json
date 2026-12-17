@@ -2,22 +2,29 @@
  "id": "TD-3375",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3375",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3375",
  "pr": 6349,
- "entered_at": "2026-12-17T14:07:54Z",
+ "entered_at": "2026-12-17T14:10:48Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "4cb090d8de927b62695ba9de0dfb256ac330c4bb",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T14:07:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4cb090d8d. Changes wanted: one blocking finding, three smaller. Checked and borne out: the functions the indexes name exist; split_later's moved rows do not depend on the due lines, so one call can answer both; the rows build reads no `completed`, no undrawn prs.recent field (pr_refs and mail.work_settles, which read them, run in the host agent) and no doing_log. 1. BLOCKING. A worker thread does not take the compare and the pickle off the loop (\u00a74.4 *What a build's end costs is measured, and off the loop*; TD-3411; the synopsis's \"That moves aside, so pages and terminals keep answering\"). C `pickle.dumps` and a deep `==` of dicts and lists (rows.py:439, 440, 448) hold the GIL for the whole call, so the loop cannot run while the thread does them. Measured on 3.13.3, the live venv's Python, with a 2 ms heartbeat on the loop: `await asyncio.to_thread(pickle.dumps, big)` took 373 ms and the longest loop stall was 373 ms; `a == b` in to_thread took 32 ms and stalled it 32 ms. Only the Python-level part (`unclocked` in rows_parts) would yield. TD-3411's gate test would pass anyway, since a gate releases the GIL, so the build could ship green with the stall unchanged. Wanted: a cure that frees the loop (for example work split into pieces with yields between them, or less to compare and pickle), with a Done-when that reads the loop's longest stall on a real-sized reading; or drop the off-the-loop claim and keep `keep_ms` as the measurement. The synopsis follows. 2. The same point says the keeper's one step reads \"the holds and the press serials as they stand then, so a press made meanwhile keeps its hold\". The press serial must stay the one taken when the build began (rows.py:405); read as it stands after the compare, `_kept_press` covers a press made meanwhile and its taken row draws back. Say which serial is read when. 3. The own work after the largest repo moved is given as about 180 ms, but the PR's table and the history line give 221 ms less 31 of replay copying = 190 (the other three figures do subtract as stated). The headroom under 200 is 10 ms, and the whole build is about 280, not 270; \u00a74.4, TD-3410's Why and the synopsis carry these. 4. \u00a74.4 sets the 200 ms for a build after one repo's reading moved, but the smoke (\u00a76, TD-3411) and TD-3218's Done when judge the median work_ms of all builds, nothing-moved ones (about 120 ms) included, so both can read under budget while the stated case is over. Either word the budget as that median or have the rows line say which case a build was.",
+   "by": "ao-shiftlead-first-read-td-3375",
+   "to": "design",
+   "head": "4cb090d8de927b62695ba9de0dfb256ac330c4bb",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3375",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T14:08:26Z",
+    "ended": "2026-12-17T14:10:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1625551,
+      "cache_write": 129680,
+      "input": 32,
+      "output": 10080,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9447
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T14:10:48Z"
   }
  ],
  "intent": null,
