@@ -23,6 +23,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
 from sessionorc import reading as reading_mod
+from sessionorc.instants import instant
 from sessionorc.models import is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
@@ -54,7 +55,7 @@ from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
 from shiftlead.org import DIRECTOR_TRIGGER
 
-from .common import _age, _instant, card_path, clauses, close_state, editor_file_link, promote_reading, said_text
+from .common import _age, card_path, clauses, close_state, editor_file_link, promote_reading, said_text
 
 # Recently completed's window picker (§4.5 screen 12, §4.5a *Queue page, Recently completed*): its
 # words, in order, and how far back each reaches; *day* is drawn first (26–69 entries close in a day)
@@ -899,9 +900,9 @@ def _when(closed: Any, now: datetime) -> datetime | None:
     day (no later than now), so an entry resolved today is in *day* whatever the hour."""
     s = str(closed or "")
     if DATE_ONLY.fullmatch(s):
-        end = _instant(s + "T23:59:59+00:00")
+        end = instant(s + "T23:59:59+00:00")
         return min(end, now) if end else None
-    return _instant(s)
+    return instant(s)
 
 
 def _aged(closed: Any, at: datetime | None, now: datetime) -> str:

@@ -27,6 +27,7 @@ from sessionorc import naming, witness, workorders
 from sessionorc import rank as rank_mod
 from sessionorc import reading as reading_mod
 from sessionorc import synopsis as synopsis_mod
+from sessionorc.instants import instant
 from sessionorc.mail import LEASE_TTL
 from sessionorc.models import DEAD, is_live
 from sessionorc.models import PERSON as PERSON_ADDRESS
@@ -612,16 +613,10 @@ def _get(o: Any, name: str) -> Any:
 
 
 def _aware(v: Any) -> datetime | None:
-    """An aware UTC time from an ISO string (a `Z` read on 3.11+) or epoch seconds; None for anything else."""
+    """An aware UTC time from an instant or epoch seconds; None for anything else."""
     if isinstance(v, int | float) and not isinstance(v, bool):
         return datetime.fromtimestamp(v, UTC)
-    if not isinstance(v, str) or not v:
-        return None
-    try:
-        t = datetime.fromisoformat(v)
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
+    return instant(v)
 
 
 # a running press's verb under way by its mark's `act` (§4.5a *Inbox row*: the page's own verbs, without the dots), as
@@ -1424,14 +1419,6 @@ def board_hold(
     return {"kind": "board", "asker": held, "closed_at": ln["decided"], "outcome": None, "line": line}
 
 
-def _when(value: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(value))
-    except (TypeError, ValueError):
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def _same_dir(a: Any, b: Any) -> bool:
     if not a or not b:
         return False
@@ -1571,7 +1558,7 @@ def _closed(fields: Mapping[str, str], close: Mapping[str, Any] | None) -> str:
 
 def _closed_order(closed: str) -> datetime:
     """A close as an instant to order by: a commit's time, else a `Resolved:` date as the end of its day."""
-    when = _when(closed if not DATE.fullmatch(closed) else f"{closed}T23:59:59+00:00")
+    when = instant(closed if not DATE.fullmatch(closed) else f"{closed}T23:59:59+00:00")
     return when or datetime.min.replace(tzinfo=UTC)
 
 
@@ -2416,7 +2403,7 @@ def _state_word(
     if own is None and any(_holder_stuck(rec, waiting, now) for rec, _ in claims):
         return "stalled"
     if red and not claims:
-        since = _when(pr.get("red_since"))
+        since = instant(pr.get("red_since"))
         if since and now - since >= QUEUE_STALL_AFTER and not any(workorders.holds_pr(r, dict(pr)) for r in recs):
             return "stalled"
     if red:
@@ -2754,9 +2741,9 @@ def _passed_over(
 
 
 def _first_doing(log: list[Mapping[str, Any]], rid: str, since: str) -> str:
-    start = _when(since)
+    start = instant(since)
     for e in log:
-        if e.get("id") == rid and (start is None or (_when(e.get("at")) or start) >= start):
+        if e.get("id") == rid and (start is None or (instant(e.get("at")) or start) >= start):
             return str(e.get("text") or "")
     return ""
 

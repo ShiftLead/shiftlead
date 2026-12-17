@@ -27,6 +27,7 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import spend as spend_mod
+from sessionorc.instants import must
 from sessionorc.store import _atomic_write
 
 # the classes, in the order they are taken (§4.4 *The member's class*): the first that holds
@@ -201,7 +202,7 @@ def take(
     since = {}  # a review queue's oldest, parsed before the minute is added, so a bad one adds nothing
     for q in queues:
         if q["kind"] == "review" and q.get("oldest"):
-            since[q["name"]] = datetime.fromisoformat(str(q["oldest"]).replace("Z", "+00:00"))
+            since[q["name"]] = must(q["oldest"])
     day = now.astimezone().date().isoformat()
     t = doc["days"].setdefault(day, {}).setdefault(team, {"minutes": 0, "limited": 0, "records": {}, "queues": {}})
     t["minutes"] += 1
@@ -220,7 +221,7 @@ def take(
             mine = {k: mine.get(k, stamp) for k in q.get("ids") or ()}  # an id that left is dropped
             seen[q["name"]] = mine
             depth = len(mine)
-            oldest = max((now - datetime.fromisoformat(v)).total_seconds() for v in mine.values()) if mine else 0.0
+            oldest = max((now - must(v)).total_seconds() for v in mine.values()) if mine else 0.0
         else:
             depth = int(q.get("n") or 0)
             oldest = max(0.0, (now - since.get(q["name"], now)).total_seconds())

@@ -18,6 +18,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.tmux import PaneInfo
 
@@ -626,18 +627,6 @@ def handoff_of(adapter: object, transcript: Path | str | None) -> str:
         return handoff_text(method(Path(transcript)))
     except Exception:  # noqa: BLE001 — an adapter's failed read hands over nothing, never fails the move
         return ""
-
-
-def instant(at: str | None) -> datetime | None:
-    """An RFC 3339 instant as an aware datetime (a trailing `Z` read as UTC), None when it does not parse or
-    carries no offset."""
-    if not at:
-        return None
-    try:
-        got = datetime.fromisoformat(at.replace("Z", "+00:00") if at.endswith("Z") else at)
-    except ValueError:
-        return None
-    return got if got.tzinfo is not None else None
 
 
 def oldest_first(conversations: list[Conversation]) -> list[Conversation]:

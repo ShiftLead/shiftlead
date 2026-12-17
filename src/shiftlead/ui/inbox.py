@@ -51,6 +51,7 @@ from sessionorc.agent_common import (
     restart_waits,
 )
 from sessionorc.client import call_sync
+from sessionorc.instants import instant
 from sessionorc.models import DEAD, PERSON, is_ended, is_live, normalize_ref, open_prompts
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
@@ -64,8 +65,6 @@ from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_vie
 from .common import (
     _age,
     _countdown,
-    _instant,
-    _iso,
     _left,
     aged,
     clauses,
@@ -252,7 +251,7 @@ def unclosed_mark(v: dict[str, Any], now: datetime) -> tuple[str, str] | None:
     and could not close `WRAPUP_GRACE` later — never idle, `needs-you`, `limited`, or holding work
     — else None. Read from the record each time: nothing more is stored, and the row leaves when
     the manager is closed or a member at work takes the wind-down back."""
-    sent = _instant(v.get("finished_sent_at"))
+    sent = instant(v.get("finished_sent_at"))
     if sent is None or not is_live(v):
         return None
     if now - sent < WRAPUP_GRACE:
@@ -302,7 +301,7 @@ def held_mail_mark(v: dict[str, Any], names: Mapping[str, str], now: datetime) -
         return None
     if not (v.get("team") or v.get("controllers")) or not v.get("unread_unrung"):
         return None
-    start = _instant(v.get("held_mail_at"))
+    start = instant(v.get("held_mail_at"))
     if start is None or now - start < HELD_MAIL:
         return None
     held = "held since before this was recorded"
@@ -3413,7 +3412,7 @@ def _trail_rows(trail: Collection[dict[str, Any]], now: datetime) -> list[dict[s
         at = str(t.get("last") or t.get("resolved_at") or "")
         # *up for* is how long the row **stood**, which is its ending minus its start — not its
         # age now, which is a different number and the one a reader would misread it as
-        ended = _instant(at) or now
+        ended = instant(at) or now
         out.append({**t, "row": "trail", "at": at, "age": _age(at, now), "for_words": _age(t.get("since"), ended)})
     return out
 
@@ -3518,7 +3517,7 @@ def inbox_sections(
     for r in states:
         raw = snoozed_rows.get(f"{r.get('sid') or ''}|{r.get('row') or ''}")
         snoozable = r.get("auto_row") or r.get("by_hand") or r.get("retry")  # FYI rows with Snooze ▾ (TD-1559)
-        if r.get("fyi") and not (snoozable and _iso(raw) and _iso(raw) > at):
+        if r.get("fyi") and not (snoozable and instant(raw) and instant(raw) > at):
             # a promote in flight, or one `auto` will make (§4.5a *Inbox row: promote*): FYI, uncounted;
             # the `auto`, retry and installed-by-hand rows have Snooze ▾, so a snoozed one is set aside as any row is
             out["fyi"].append(r)
@@ -3533,7 +3532,7 @@ def inbox_sections(
             if raw == f"dismissed:{r.get('at') or ''}":
                 continue
             raw = None
-        until = _iso(raw)
+        until = instant(raw)
         if until and until > at:
             out["snoozed"].append({**r, "snoozed_until": str(raw), "until_words": _left(str(raw), at)})
         elif r.get("later"):
@@ -3555,7 +3554,7 @@ def inbox_sections(
         {str(w["by"]): e["id"] for e in entries if isinstance(w := _outcome_of(e).get("was"), dict) and w.get("by")}
     )
     for e in entries:
-        snoozed = _iso(e.get("snoozed_until"))
+        snoozed = instant(e.get("snoozed_until"))
         outcome = _outcome_of(e)
         question = e.get("kind") in (*PERSON_ASK_KINDS, "steer")
         if (snoozed and snoozed > at and (_entry_open(e) or not question)) or (e.get("snoozed_for") and _entry_open(e)):
@@ -4544,7 +4543,7 @@ def _hold_inputs(
         for p in s.get("progress") or ():
             if not isinstance(p, Mapping) or p.get("status") != "claimed":
                 continue
-            ref, at = str(p.get("ref") or ""), queue_mod._aware(p.get("at"))
+            ref, at = str(p.get("ref") or ""), instant(p.get("at"))
             if at is None or now - at >= mail_mod.LEASE_TTL:
                 continue
             if ref.startswith(workorders_mod.PREFIX):

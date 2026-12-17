@@ -34,13 +34,14 @@ import re
 import threading
 import weakref
 from collections.abc import Callable, Iterable
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from sessionorc import paths, yamltext
+from sessionorc.instants import instant, must
 from sessionorc.store import _atomic_write
 
 DAY = timedelta(days=1)
@@ -194,16 +195,6 @@ def _pct(value: Any) -> int:
     return value
 
 
-def _when(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
 def days_left(resets: datetime, now: datetime) -> int:
     return max(1, math.ceil((resets - now) / DAY))
 
@@ -212,7 +203,7 @@ def line(reserve: int | dict[str, int], resets: Any, now: datetime) -> int | Non
     """The window's line under this reserve, or None when it makes none (a per-day reserve on a
     window with no `resets`)."""
     if isinstance(reserve, dict):
-        when = _when(resets)
+        when = instant(resets)
         if when is None:
             return None
         return max(0, min(100, 100 - reserve["per_day"] * days_left(when, now)))
@@ -222,7 +213,7 @@ def line(reserve: int | dict[str, int], resets: Any, now: datetime) -> int | Non
 def moves(reserve: int | dict[str, int], resets: Any, now: datetime) -> datetime | None:
     """When this window's line next changes: the next day boundary counted back from `resets` for
     a per-day reserve, or the reset itself — whichever is sooner, as design §6's `next` is."""
-    when = _when(resets)
+    when = instant(resets)
     if when is None or when <= now:
         return None  # a reset already past: a reading kept through failed polls (TD-087) — not known
     if isinstance(reserve, dict):
@@ -249,7 +240,7 @@ def lines(
             continue
         r = by_label[label]
         nxt = moves(r, w.get("resets"), now)
-        ended = (t := _when(w.get("resets"))) is not None and t <= now
+        ended = (t := instant(w.get("resets"))) is not None and t <= now
         unknown = "reset" if ended else w.get("unknown")  # `rate`: past max_age with none to project by
         out.append(
             {
@@ -384,7 +375,7 @@ def parse_spend(value: Any, drop: bool = False) -> dict[str, Any]:
     for key, w in raw.items():
         try:
             if key == "as_of":
-                out["as_of"] = str(w.isoformat() if hasattr(w, "isoformat") else datetime.fromisoformat(str(w)).date())
+                out["as_of"] = str(w.isoformat() if hasattr(w, "isoformat") else must(str(w)).date())
                 continue
             if not str(key).strip() or not isinstance(w, dict) or not w:
                 raise ValueError(f"spend.weights.{key} is a mapping of {', '.join(WEIGHT_KINDS)} to $ per million")
@@ -445,7 +436,7 @@ def parse_scale(value: Any, drop: bool = False) -> dict[str, Any]:
     if "migrated" in got:
         try:
             m = got["migrated"]
-            m = m if hasattr(m, "isoformat") else datetime.fromisoformat(str(m))
+            m = m if hasattr(m, "isoformat") else must(str(m))
             out["migrated"] = (m.date() if isinstance(m, datetime) else m).isoformat()  # a day, whatever was written
         except ValueError:
             if not drop:
@@ -773,20 +764,16 @@ def _each(value: dict[str, Any], checks: dict[str, Any], drop: bool) -> dict[str
     return out
 
 
-def instant(value: Any) -> str:
+def utc_stamp(value: Any) -> str:
     """An ISO instant with its offset, normalised to UTC `…Z` — the clients parse `06:00` and `+8h`
     in the caller's clock and hand an instant over, as `ao until` does. A YAML timestamp a hand edit
     left unquoted arrives as a `datetime` and is taken the same way."""
-    if isinstance(value, datetime):
-        t = value
-    else:
-        try:
-            t = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
-        except ValueError:
-            raise ValueError(f"not an instant: {value!r}") from None
-    if t.tzinfo is None:
+    value = value.strip() if isinstance(value, str) else value
+    must(value)
+    t = instant(value, no_offset="unreadable")
+    if t is None:
         raise ValueError(f"an instant needs its timezone: {value!r}")
-    return t.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return t.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> dict[str, Any]:
@@ -881,7 +868,7 @@ def parse_team(value: Any, drop: bool = False, switched: bool | None = None) -> 
     value = _fields(value, TEAM_KEYS, "a team's settings", drop)
     checks = {
         "schedule": schedule,
-        "until": instant,
+        "until": utc_stamp,
         "reserve": _pct,
         "balance": lambda v: parse_balance(v, drop),
         "on_work": on_work,

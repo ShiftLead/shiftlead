@@ -31,6 +31,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
+from sessionorc.instants import instant
 from sessionorc.models import stop_note
 from sessionorc.settings import BOARD_SHOW_DEFAULT, ON_WORK, ON_WORK_DEFAULT, parse_board_show, parse_file_link
 
@@ -166,12 +167,8 @@ def team_until(team: str) -> str:
     until = t.get("until")
     if not isinstance(until, str) or not until or t.get("passed"):
         return ""
-    try:
-        at = datetime.fromisoformat(until.replace("Z", "+00:00"))
-    except ValueError:
-        return ""
-    at = at if at.tzinfo else at.replace(tzinfo=UTC)
-    return until if at > datetime.now(UTC) else ""
+    at = instant(until)
+    return until if at is not None and at > datetime.now(UTC) else ""
 
 
 def team_starts(team: str) -> str:

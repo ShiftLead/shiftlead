@@ -32,6 +32,7 @@ from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
 from sessionorc.client import AgentError
 from sessionorc.client import call_sync as _call_sync
+from sessionorc.instants import instant
 from sessionorc.ledger import SQUASH as SQUASH_PR
 from sessionorc.models import DEAD, is_ended, tokens_short
 from shiftlead import layers, repoconfig, teamrun, teams
@@ -575,7 +576,7 @@ def usage_read(u: Any, now: datetime) -> dict[str, Any] | None:
     """A reading's age as the chip, its hover and the Settings card say it (§4.5a *The age*, TD-233
     slice 1): `{secs, age, clock, source}`, or None when `fetched` is not a time — an agent before
     TD-087, or a test's placeholder — which is drawn as before, with no age."""
-    at = _instant(u.get("fetched")) if isinstance(u, dict) else None
+    at = instant(u.get("fetched")) if isinstance(u, dict) else None
     if at is None:
         return None
     secs = max(0.0, (now - at).total_seconds())
@@ -716,7 +717,7 @@ def _pace_says(w: dict[str, Any], now: datetime) -> str:
     ):
         return out
     out += f" · {_money(v) if p['unit'] == '$' else f'{tokens_short(int(v))} tok'}/h"
-    at, amount = _instant(p.get("at")), _amount_says(w.get("amount"))
+    at, amount = instant(p.get("at")), _amount_says(w.get("amount"))
     if at is not None and amount:
         local, today = at.astimezone(), now.astimezone().date()
         out += f" · at this pace {amount} by {local.strftime('%H:%M' if local.date() == today else '%a %H:%M')}"
@@ -838,7 +839,7 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
     now = now or datetime.now(UTC)
     read = usage_read(u, now)
     # A window past its reset is unknown until it is read again — never zero, never a cap (§4.4)
-    gone = {id(w) for w in windows if (r := _instant(w.get("resets"))) is not None and r <= now}
+    gone = {id(w) for w in windows if (r := instant(w.get("resets"))) is not None and r <= now}
     rows = [(w, _usage_line(w, u.get("lines"))) for w in windows]
 
     def shown(w: dict[str, Any], r: dict[str, Any] | None) -> float:
@@ -852,7 +853,7 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
     parts = []
     for w, r in ws:
         if id(w) in gone:
-            parts.append(f"{w.get('label')} unknown since its reset at {usage_clock(_instant(w['resets']), now)} "
+            parts.append(f"{w.get('label')} unknown since its reset at {usage_clock(instant(w['resets']), now)} "
                          f"(was {w['pct']:g}%)")  # fmt: skip
         else:
             parts.append(_usage_hover(w, r))
@@ -865,7 +866,7 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
     unknown = id(worst) in gone or (projected is None and read is not None and read["secs"] > USAGE_UNKNOWN)
     if unknown:
         # the number is no longer offered as the account's (§4.5a *The age*); it stays on the hover
-        since = _instant(worst["resets"]) if id(worst) in gone else _instant(u.get("fetched"))
+        since = instant(worst["resets"]) if id(worst) in gone else instant(u.get("fetched"))
         text = f"{prof} · {worst.get('label')} unknown since {usage_clock(since, now)} (was {worst['pct']:g}%)"
         return {"text": text, "title": title, "pct": 0, "cls": "unknown", "near": False, **NO_NUMBER}
     n = shown(worst, row)
@@ -993,7 +994,7 @@ def node_banner(info: dict[str, Any] | None) -> str:
 def _down_since(iso: Any, now: datetime | None = None) -> str:
     """A host's `host_link.since` in local time as its banner row says it (design §4.2, TD-2972): `HH:MM`
     today and `MM-DD HH:MM` on another day; "" for none, or one this cannot read."""
-    at = _instant(iso)
+    at = instant(iso)
     if at is None:
         return ""
     at, today = at.astimezone(), (now or datetime.now(UTC)).astimezone().date()
@@ -1133,7 +1134,7 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
     m = SQUASH_PR.search(str(got.get("subject") or ""))
     if m:
         words.append(f"#{m.group(1)}")
-    if got.get("by") and (t := _instant(got.get("at"))):
+    if got.get("by") and (t := instant(got.get("at"))):
         here = t.astimezone()
         clock = here.strftime("%H:%M" if here.date() == now.astimezone().date() else "%m-%d %H:%M")
         words += [f"promoted {clock} by {got['by']}", _age(got.get("at"), now)]
@@ -1545,32 +1546,13 @@ templates.env.globals["person_terminal"] = uiconf.terminal  # every page hands i
 # -- view model ------------------------------------------------------------------------------------
 
 
-def _instant(iso: Any) -> datetime | None:
-    """An instant off a record, or None for anything this cannot read — the shape check `_age` and
-    `_left` share (review of PR #281).
-
-    A well-formed ISO string **with no offset** parses fine and comes back *naive*, and subtracting
-    a naive instant from an aware one raises `TypeError`, which no caller was catching: one record
-    written by another build, or repaired by hand, would have taken down the page rather than cost
-    its row a line. Today's writers always stamp `Z` (`sessionorc.models.now_iso`), so this is the
-    `_age` rule kept rather than a bug anyone has seen — and a naive stamp is read as UTC, which is
-    what every stamp in the store means."""
-    if not isinstance(iso, str) or not iso:
-        return None
-    try:
-        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-
-
 def _short_age(iso: Any, now: datetime) -> str:
     """An instant as a short age of one unit (§4.5a *team card: Answer needed / Doing*, **Ages and
     columns**, TD-232): *0m* under a minute and for an instant ahead of the clock (TD-418; *just now*
     until then), then *5m*,
     *1h*, *2d* — the largest whole unit and nothing after it — or "" for anything this cannot read.
     `app.js`'s `fmtShortAge` spells it the same way, so the minute's tick changes nothing it lands on."""
-    dt = _instant(iso)
+    dt = instant(iso)
     if dt is None:
         return ""
     secs = int((now - dt).total_seconds())
@@ -1591,7 +1573,7 @@ def _age(iso: str | None, now: datetime) -> str:
     record's timestamps are written by the agent and are well-formed, but a state file that a
     different build, a bug or a hand repair left holding a number or a dict must cost its card a
     line and nothing more, so the shape is checked rather than trusted (review of PR #203)."""
-    dt = _instant(iso)
+    dt = instant(iso)
     if dt is None:
         return ""
     secs = max(0, int((now - dt).total_seconds()))
@@ -1672,7 +1654,7 @@ def _left(iso: str | None, now: datetime) -> str:
     moving: a screenshot, a slow phone and a script error all show the number rather than `…`, and
     nothing on the row jumps when the first tick lands. Same defensiveness as `_age`: a malformed
     instant costs its row a line, never the page."""
-    dt = _instant(iso)
+    dt = instant(iso)
     if dt is None:
         return ""
     secs = int((dt - now).total_seconds())
@@ -1767,15 +1749,3 @@ async def role_icons(sessions: Collection[dict[str, Any]]) -> dict[tuple[str, st
         got = await asyncio.to_thread(resolve)
         _icon_cache.update({k: (now, v) for k, v in got.items()})
     return {k: _icon_cache[k][1] for k in want if k in _icon_cache}
-
-
-def _iso(raw: Any) -> datetime | None:
-    if not isinstance(raw, str) or not raw:
-        return None
-    try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    # a stamp with no offset (a date alone, from a client that sent one) is UTC, as `_instant` reads it:
-    # compared naive against an aware instant it raised and took down the whole Inbox (TD-618's UI check)
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)

@@ -51,6 +51,7 @@ from sessionorc.agent_common import (
     log,
 )
 from sessionorc.agent_stage import TEAM, home_call, switching
+from sessionorc.instants import instant
 from sessionorc.models import PERSON, Session, is_ended, is_live, now_iso
 
 BUILTINS_SECTION = "§4.9d *The built-in seats and their page*"
@@ -629,9 +630,7 @@ class SettingsMixin:
         resets: datetime | None = None
         for w in (self._usage_acct.get(logins.account_of(login, held)) or {}).get("windows") or []:
             if isinstance(w, dict) and w.get("label") == window:
-                with contextlib.suppress(TypeError, ValueError):
-                    t = _parse(str(w.get("resets")))
-                    resets = t.astimezone(UTC) if t.tzinfo is not None else resets
+                resets = instant(w.get("resets"), no_offset="unreadable") or resets
         return resets
 
     def _schedule_starts(self, team: str, rule: Any, now: datetime) -> dict[str, Any]:
@@ -652,11 +651,8 @@ class SettingsMixin:
                 return {"at": None}
 
         def utc(value: Any) -> datetime | None:  # an offset-carrying instant, else None: never a guessed clock
-            try:
-                t = _parse(str(value))
-            except (TypeError, ValueError):
-                return None
-            return t.astimezone(UTC).replace(microsecond=0) if t.tzinfo is not None else None
+            t = instant(value, no_offset="unreadable")
+            return t and t.replace(microsecond=0)
 
         def said(t: datetime) -> str:
             return t.isoformat().replace("+00:00", "Z")

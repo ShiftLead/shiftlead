@@ -21,6 +21,7 @@ from typing import Any, get_args
 from sessionorc import adapters
 from sessionorc.adapters import ENTRY_KINDS, OPTIONAL_METHODS, Conversation, Link, Prompt, Transcript, TranscriptEntry
 from sessionorc.identity import Proc
+from sessionorc.instants import instant
 from sessionorc.models import State
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -134,8 +135,9 @@ def check_conversations(got: object) -> None:
     for c in got:
         assert isinstance(c, Conversation), f"{c!r} is not a Conversation"
         assert c.id and isinstance(c.size, int) and c.size > 0, f"{c!r}"
-        assert adapters.instant(c.first_at) and adapters.instant(c.last_at), f"{c!r} carries an instant that is none"
-        assert adapters.instant(c.first_at) <= adapters.instant(c.last_at), f"{c!r} ends before it starts"
+        first, last = (instant(at, no_offset="unreadable") for at in (c.first_at, c.last_at))
+        assert first and last, f"{c!r} carries an instant that is none"
+        assert first <= last, f"{c!r} ends before it starts"
     assert got == adapters.oldest_first(got), "conversations are not oldest first"
 
 

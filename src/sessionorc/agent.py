@@ -204,6 +204,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     WRAPUP_GRACE,  # noqa: F401
     LeadTyped,
     RpcError,  # noqa: F401
+    _absolute,  # noqa: F401
     _alarm_report,  # noqa: F401
     _alarm_since,  # noqa: F401
     _alarm_words,  # noqa: F401
@@ -322,6 +323,7 @@ from sessionorc.gitinfo import (
     weigh_branches,
     work_left,
 )
+from sessionorc.instants import instant
 from sessionorc.mail import ACTING_RPCS  # noqa: F401 — re-exported: callers read it from the agent
 from sessionorc.models import (
     ALL_GRANTS,
@@ -359,7 +361,7 @@ def _window_bound(value: Any, name: str) -> datetime | None:
     """A digest window's edge (design §4.7 *Feedback*): an RFC 3339 instant with its offset, or None when unset."""
     if value is None or value == "":
         return None
-    got = adapters.instant(value) if isinstance(value, str) else None
+    got = instant(value, no_offset="unreadable") if isinstance(value, str) else None
     if got is None:
         raise RpcError(f"{name} is an RFC 3339 instant with its offset, not {value!r}")
     return got
@@ -602,10 +604,8 @@ def _clock_words(iso: str | None) -> str:
     it does not parse, and *its deadline* with none."""
     if not iso:
         return "its deadline"
-    try:
-        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone().strftime("%H:%M")
-    except ValueError:
-        return iso
+    at = instant(iso)
+    return at.astimezone().strftime("%H:%M") if at else iso
 
 
 def _bound(path: Path) -> socket.socket:
@@ -1653,7 +1653,7 @@ class HostAgent(
         while True:
             prs = (self._repos.get(key) or {}).get("prs") or {}
             at = str(prs.get("at") or "")
-            taken = reports._when(at)
+            taken = instant(at)
             after = taken is not None and taken >= began
             got = next((p for p in prs.get("open") or [] if isinstance(p, dict) and p.get("number") == int(pr)), None)
             if got is not None:
@@ -5477,7 +5477,7 @@ class HostAgent(
             seen.setdefault(c.id, (name, c))
         rows = []
         for name, c in seen.values():
-            first, last = adapters.instant(c.first_at), adapters.instant(c.last_at)
+            first, last = instant(c.first_at), instant(c.last_at)
             if first is None or last is None or (hi is not None and first >= hi) or (lo is not None and last < lo):
                 continue
             rows.append((name, c))

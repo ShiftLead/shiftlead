@@ -54,6 +54,7 @@ from sessionorc.cadence import said as cadence_said
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.client import call_sync as _call_sync
 from sessionorc.gitinfo import work_left
+from sessionorc.instants import instant, must
 from sessionorc.models import (
     CITES_ON_AN_ASK,
     FOLDED_KINDS,
@@ -110,9 +111,8 @@ from shiftlead.ending import (
 
 
 def _age(iso: str) -> str:
-    try:
-        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
+    dt = instant(iso)
+    if dt is None:
         return "?"
     return _span(int((datetime.now(UTC) - dt).total_seconds()))
 
@@ -729,11 +729,10 @@ def stop_time(when: str, flag: str = "--until") -> str:
         wall = datetime.combine(now.date(), dt_time(hour, minute))
         at = wall.astimezone()
         return _utc(at if at > now else (wall + timedelta(days=1)).astimezone())  # today if it is still ahead
-    try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise AgentError(f"{flag}: not a time: {text} (try 06:00, +8h, or an ISO time)") from exc
-    return _utc(parsed if parsed.tzinfo else parsed.astimezone())
+    parsed = instant(text, no_offset="local")
+    if parsed is None:
+        raise AgentError(f"{flag}: not a time: {text} (try 06:00, +8h, or an ISO time)")
+    return _utc(parsed)
 
 
 def _utc(when: datetime) -> str:
@@ -1058,11 +1057,10 @@ def _login_line(lg: dict[str, Any]) -> str:
         bits.append(f"in {', '.join(held)}" if held else "in no team's list")
     state = str(lg.get("state") or "")
     said = logins.STATE_WORDS.get(state, state)
-    with contextlib.suppress(ValueError, TypeError):
-        if state == "limited" and lg.get("till"):  # *limited till 17:50*, the weekday in front past today
-            till = datetime.fromisoformat(str(lg["till"])).astimezone()
-            shape = "%H:%M" if till.date() == datetime.now().astimezone().date() else "%a %H:%M"
-            said += f" till {till:{shape}}"
+    if state == "limited" and (at := instant(lg.get("till"))):  # *limited till 17:50*, the weekday in front past today
+        till = at.astimezone()
+        shape = "%H:%M" if till.date() == datetime.now().astimezone().date() else "%a %H:%M"
+        said += f" till {till:{shape}}"
     bits.append(said + (" — these logins read different accounts" if lg.get("mismatch") else ""))
     return "    " + "  ".join(b for b in bits if b)
 
@@ -2420,10 +2418,7 @@ def _gate_read(reading: Any) -> str:
     """*· read 6h ago (asked)* (design §4.7 `ao gate`, TD-233 slice 1), or "" when the profile's
     reading carries no time — an agent too old to say."""
     fetched = reading.get("fetched") if isinstance(reading, dict) else None
-    try:
-        age = _age(fetched) if isinstance(fetched, str) and fetched else "?"
-    except TypeError:  # a stamp with no offset: not this reader's to guess
-        age = "?"
+    age = _age(fetched) if isinstance(fetched, str) and fetched else "?"
     if age == "?":
         return ""
     source = str(reading.get("source") or "asked")
@@ -2489,11 +2484,11 @@ def _gate_line(prof: str, windows: list[dict[str, Any]], read: str = "") -> str:
         now = f", now {held}%" if isinstance(held, int | float) else ""
         extra = ""
         if isinstance(w.get("reserve"), dict) and w.get("resets"):
-            resets = datetime.fromisoformat(str(w["resets"]).replace("Z", "+00:00"))
+            resets = must(w["resets"])
             left = max(1, math.ceil((resets - datetime.now(UTC)) / timedelta(days=1)))
             extra = f"{left} day{'s' if left != 1 else ''} left"
             if w.get("next"):
-                when = datetime.fromisoformat(str(w["next"]).replace("Z", "+00:00")).astimezone()
+                when = must(w["next"]).astimezone()
                 extra += f", moves {when:%a %H:%M}"
             extra = f" ({extra})"
         after = ""
@@ -2934,9 +2929,8 @@ def _completed_this_week(completed: list[Any], now: datetime | None = None) -> i
     for c in completed:
         if not isinstance(c, dict):
             continue
-        with contextlib.suppress(TypeError, ValueError):
-            at = datetime.fromisoformat(str(c.get("closed") or ""))
-            n += (at if at.tzinfo else at.replace(tzinfo=UTC)) > since
+        at = instant(c.get("closed"))
+        n += at is not None and at > since
     return n
 
 
@@ -3304,10 +3298,10 @@ def _schedule_words(t: dict[str, Any]) -> str:
     starts = t.get("starts") if isinstance(t.get("starts"), dict) else {}
     if not starts.get("at"):
         return f"{head} — no reading of it yet"
-    try:
-        when = datetime.fromisoformat(str(starts["at"]).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    at = instant(starts["at"])
+    if at is None:
         return f"{head} — {starts['at']}"
+    when = at.astimezone()
     # the wait's why (§6 *Schedule*, TD-2514), in the team card's words (`uiconf.held_words`; ui is an extra)
     why = "the tmux server's unit" if starts.get("held") == "tmux" else "a node's link"
     held = f" (held for {why})" if starts.get("held") else ""
@@ -5793,9 +5787,8 @@ def _unanswered_line(stamp: dict[str, Any]) -> str:
 def _left(iso: str) -> str:
     """How long a bound still has to run, in `_age`'s units; `overdue` once it has passed (the
     sweep closes it on the host agent's next tick)."""
-    try:
-        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
+    dt = instant(iso)
+    if dt is None:
         return "?"
     secs = int((dt - datetime.now(UTC)).total_seconds())
     if secs <= 0:

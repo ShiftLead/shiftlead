@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import paths
+from sessionorc.instants import instant
 
 log = logging.getLogger(__name__)
 
@@ -79,14 +80,6 @@ def _iso(at: datetime) -> str:
     return _utc(at).isoformat().replace("+00:00", "Z")
 
 
-def _parse(v: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
-    except (ValueError, TypeError):
-        return None
-    return _utc(at)
-
-
 def month_file(at: datetime, root: Path | None = None) -> Path:
     at = _utc(at)
     return (root or directory()) / f"{at.year:04d}-{at.month:02d}.jsonl"
@@ -95,7 +88,7 @@ def month_file(at: datetime, root: Path | None = None) -> Path:
 def start(root: Path | None = None) -> datetime | None:
     """The instant the log begins, or None before it was written (or when it cannot be read)."""
     try:
-        return _parse((root or directory()).joinpath("start").read_text(encoding="utf-8").strip())
+        return instant((root or directory()).joinpath("start").read_text(encoding="utf-8").strip())
     except OSError:
         return None
 
@@ -134,7 +127,7 @@ def read_month(f: Path) -> list[dict[str, Any]]:
             r = json.loads(line)
         except ValueError:
             continue
-        if isinstance(r, dict) and _parse(r.get("at")) is not None:
+        if isinstance(r, dict) and instant(r.get("at")) is not None:
             out.append(r)
     return out
 
@@ -144,7 +137,7 @@ def records(root: Path | None = None) -> list[dict[str, Any]]:
     d = root or directory()
     files = sorted(f for f in d.glob("*.jsonl") if _MONTH_RE.fullmatch(f.name)) if d.is_dir() else []
     got = [r for f in files for r in read_month(f)]
-    return sorted(got, key=lambda r: _parse(r["at"]) or datetime.min.replace(tzinfo=UTC))
+    return sorted(got, key=lambda r: instant(r["at"]) or datetime.min.replace(tzinfo=UTC))
 
 
 def new_id(at: datetime, taken: Iterable[str] = ()) -> str:
@@ -351,14 +344,14 @@ def precheck_fails(
     for s in statuses:
         if not isinstance(s, dict) or str(s.get("state") or "").lower() not in RED_STATES:
             continue
-        at = _parse(s.get("created_at"))
+        at = instant(s.get("created_at"))
         if at is not None and s.get("id") is not None:
             reds.append((at, str(s["id"]), s.get("description")))
     reds.sort(key=lambda r: r[:2])
     mine = None
     o = own or {}
     failed = isinstance(o.get("exit"), int) and o["exit"] != 0  # a green or unseen run names no test
-    began = _parse(o.get("at")) if o.get("sha") == sha and failed else None
+    began = instant(o.get("at")) if o.get("sha") == sha and failed else None
     if began is not None:
         mine = next((sid for at, sid, _ in reds if at >= began), None)
     out = []

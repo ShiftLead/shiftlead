@@ -46,6 +46,7 @@ from sessionorc.agent_common import (
     _prune_tallies,
     _recent,
 )
+from sessionorc.instants import instant
 from sessionorc.models import (
     ASK_KINDS,
     CITES_ON_AN_ASK,
@@ -162,13 +163,7 @@ def _hhmmz(at: datetime) -> str:
 def _when(raw: Any) -> datetime | None:
     """A replica's ISO time, or None where it is missing, unreadable, or names no zone: an unknown reset (review of
     #3094), never a crash in the send that reads it."""
-    if not raw:
-        return None
-    try:
-        at = _parse(str(raw))
-    except ValueError:
-        return None
-    return at if at.tzinfo is not None else None
+    return instant(raw, no_offset="unreadable")
 
 
 def seat_unable(r: Session, now: datetime, unfillable: dict[str, str] | None = None) -> str | None:

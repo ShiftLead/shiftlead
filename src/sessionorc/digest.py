@@ -19,7 +19,8 @@ from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sessionorc.adapters import Transcript, TranscriptEntry, instant
+from sessionorc.adapters import Transcript, TranscriptEntry
+from sessionorc.instants import instant
 
 PAGE_TURNS = 100  # prompts one page of the backward read asks for
 REPLY_BYTES = 4 * 1024 * 1024  # a reply as the JSON line it is sent as: half the RPC's frame

@@ -20,8 +20,9 @@ from typing import Any
 from sessionorc import agent_common, gitinfo, mail, naming
 from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
-from sessionorc.agent_common import RpcError, _parse, log
+from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_spend import seat_charged
+from sessionorc.instants import instant
 from sessionorc.models import Session, is_ended
 
 # the holds the pass reads, in the view's order (§4.4 *What the card says*)
@@ -75,7 +76,7 @@ class ForgetMixin:
                 continue
             keep_until = end + work_mod.keep_of(s, doc)
             at = keep_until
-            closed = _when(s.closed_at) if s.state == "closed" else None
+            closed = instant(s.closed_at) if s.state == "closed" else None
             if closed is not None and not (_director(s) and not s.superseded_by):
                 at = min(at, closed + agent_common.CLOSED_KEEP)  # the reconcile's day caps all but the director's
             held = self._forget_hold(address, s, end, doc, graph)
@@ -224,13 +225,3 @@ class ForgetMixin:
         if got.get("held"):
             out["held"] = got["held"]
         return out
-
-
-def _when(iso: Any) -> datetime | None:
-    try:
-        at = _parse(str(iso)) if iso else None
-    except ValueError:
-        return None
-    if at is None:
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)

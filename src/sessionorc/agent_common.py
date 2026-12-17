@@ -28,6 +28,8 @@ from typing import Any
 
 from sessionorc import adapters, identity, link, logins, mail, paths
 from sessionorc.gitinfo import absolute_git_dir, toplevel
+from sessionorc.instants import instant
+from sessionorc.instants import must as _parse
 from sessionorc.models import (
     GRANTS,
     HOME_OWNED,
@@ -1283,6 +1285,17 @@ def _start_parts(value: Any) -> list[dict[str, Any]] | None:
     return out
 
 
+def _absolute(field: str, value: str) -> datetime:
+    """`field`'s instant as a call gave it; refused where it is not one, or names no offset."""
+    text = str(value).strip()
+    if instant(text) is None:
+        raise RpcError(f"{field}: not a time: {value}")
+    when = instant(text, no_offset="unreadable")
+    if when is None:
+        raise RpcError(f"{field}: needs a timezone (got {value})")
+    return when
+
+
 def _stop_time(value: str | None) -> str | None:
     """An ISO stop time, normalised to UTC, or None. A malformed one is an error at create rather
     than a session nothing ever stops (design §6, TD-026) — the clients do the friendly parsing of
@@ -1290,13 +1303,8 @@ def _stop_time(value: str | None) -> str | None:
     package only ever deals in absolute instants."""
     if not value:
         return None
-    try:
-        when = _parse(str(value).strip())
-    except ValueError as exc:
-        raise RpcError(f"run_until: not a time: {value}") from exc
-    if when.tzinfo is None:
-        raise RpcError(f"run_until: needs a timezone (got {value})")
-    return when.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    when = _absolute("run_until", value)
+    return when.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _start_time(value: str | None, unattended: bool, run_until: str | None) -> str | None:
@@ -1307,12 +1315,7 @@ def _start_time(value: str | None, unattended: bool, run_until: str | None) -> s
     clients', as `run_until`'s are."""
     if not value:
         return None
-    try:
-        when = _parse(str(value).strip())
-    except ValueError as exc:
-        raise RpcError(f"start_at: not a time: {value}") from exc
-    if when.tzinfo is None:
-        raise RpcError(f"start_at: needs a timezone (got {value})")
+    when = _absolute("start_at", value)
     if not unattended:
         raise RpcError(
             "start_at applies to unattended sessions: a scheduled start is a policy's act, and policies leave an "
@@ -1323,7 +1326,7 @@ def _start_time(value: str | None, unattended: bool, run_until: str | None) -> s
     stop = _stop_time(run_until)
     if stop and _parse(stop) <= when:
         raise RpcError(f"run_until {stop} is not after start_at {value}: a stop comes after the start (design §6)")
-    return when.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return when.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _duration(text: str) -> timedelta | None:
@@ -1481,10 +1484,6 @@ def _restart_reading(s: Session, now: datetime, pushed: str | None = None) -> di
         named = ", ".join(d["ref"] + (f" #{d['pr']}" if d["pr"] else "") for d in new)
         return {"early": False, "repeat": None, "words": f"not early: {named} reported done this run"}
     return {"early": False, "repeat": None, "words": None}
-
-
-def _parse(iso: str) -> datetime:
-    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
 
 
 def subagents_live(s: Session, now: datetime) -> bool:

@@ -7,11 +7,12 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Collection, Iterable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sessionorc import ledger as ledger_mod
 from sessionorc import paths
+from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
 
 NO_LANE_NOTE_AFTER = timedelta(minutes=30)  # a mark stands this long before its taker is told
@@ -56,14 +57,6 @@ def drop_root(store: dict[str, Any], root: str) -> bool:
     return hit
 
 
-def _since(at: Any) -> datetime | None:
-    try:
-        got = datetime.fromisoformat(str(at))
-    except ValueError:
-        return None
-    return got if got.tzinfo else got.replace(tzinfo=UTC)  # a hand-edited stamp never raises on the compare
-
-
 def step(
     store: dict[str, Any],
     key: str,
@@ -103,12 +96,12 @@ def step(
         for tid, e in marks.items():
             why = e["no_lane"].get("why")
             old = was.get(tid) if isinstance(was.get(tid), dict) else {}
-            keep = old.get("why") == why and _since(old.get("since")) is not None
+            keep = old.get("why") == why and instant(old.get("since")) is not None
             marked[tid] = {"why": why, "since": old["since"] if keep else stamp}
         mine = {**mine, "marked": marked}
         for tid, m in marked.items():
             e = marks[tid]
-            since = _since(m["since"])
+            since = instant(m["since"])
             if tid in spent or since is None or now - since < NO_LANE_NOTE_AFTER:
                 continue
             if e["no_lane"].get("case") != "owner" or tid in claimed:
