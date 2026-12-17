@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6377",
+ "holder": null,
  "branch": "lift/TD-3218/live-td3411",
  "pr": 6377,
- "entered_at": "2026-12-17T19:17:16Z",
+ "entered_at": "2026-12-17T19:18:58Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "c3b34ccd1fd771e2a0717bb7e4a95513034767ac",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c3b34ccd1fd771e2a0717bb7e4a95513034767ac",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "c3b34ccd1fd771e2a0717bb7e4a95513034767ac",
    "at": "2026-12-17T19:17:16Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c3b34ccd1fd771e2a0717bb7e4a95513034767ac. The diff drops event (live-td3411) from TD-3218's Blocked by and adds its Log line, nothing else. Check re-run from origin/main eef3c09ce: passed, shiftlead@f88649f33576109b7cc8a1e377cbcc25ebb78223; origin's promote/live and the promote tree both stand at that commit, whose archive holds TD-3410 and TD-3411 resolved. TD-3218 on main is unchanged since the branch, and it merges clean. Outside this diff: TD-3218's Kind line still names #6049 #6061 and not #6369, which design 4.9b has the fix's archiving PR append; it holds nothing.",
+   "by": "ao-shiftlead-protected-read-job-pr-6377",
+   "to": "merge",
+   "head": "c3b34ccd1fd771e2a0717bb7e4a95513034767ac",
+   "at": "2026-12-17T19:18:58Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "c3b34ccd1fd771e2a0717bb7e4a95513034767ac",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
