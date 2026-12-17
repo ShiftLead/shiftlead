@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6116",
+ "holder": null,
  "branch": "td3281-tests-audit",
  "pr": 6116,
- "entered_at": "2026-12-17T04:38:15Z",
+ "entered_at": "2026-12-17T04:47:46Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
    "at": "2026-12-17T04:38:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at e2bdad77f: 13 ledger files, nothing else. Every cited line matches its claim at 0c28cd5a4, and blame puts each on the named cause. With 18 related test modules run under coverage at the head, every line the entries say never runs is still unrun, except as below. Two findings, neither blocking, both from #6100's tests/test_slow_home_browsers.py, merged after the audit's base: (1) TD-3281's last finding, app.py:7983 (8815 at the head), is now held: with the op event not passed on, that module fails, so the builder has nothing to add for it. (2) TD-3284's app.py:1512-1516 (1547-1551 at the head) says these lines never run; 1512, 1513 and 1516 now do. The finding still stands: with the clamp at 500 s that module passes, and the unreadable-wait fallback is still unrun. Not caused by this PR: 3 setup errors in tests/test_ui_queue_rest_browser.py in my run, from one browser fixture (Execution context was destroyed by a navigation); I did not re-run it.",
+   "by": "ao-shiftlead-protected-read-job-pr-6116",
+   "to": "merge",
+   "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
+   "at": "2026-12-17T04:47:46Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "e2bdad77f8e9eeb64b70ebe69f9e181b610531f7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
