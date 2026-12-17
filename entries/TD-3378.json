@@ -13,13 +13,30 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Carry on": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "63f5a9243a1d",
+  "ask": "First read ended as changes wanted, what next?",
+  "context": "Read #6353 at 78040e19. Two findings, one blocking. 1. BLOCKING: Not yet does not stop the rewrite when Not clear was pressed on the entry's own row. Steps: press Not clear on the entry's row (a decided line, Context the bare id, open), then press Not yet on the gate's still-undecided item (the road 4.9c 'The person may answer meanwhile' offers for this case, line 459). Not yet closes only the gate item and lifts nothing. 'The mark lasts as long as the press' (line 430) clears the mark only where NO Not clear line is open on the entry, and the landing guard (line 468) drops the rewrite only on a lifted gate or with no Not clear line open. The entry-row line is still open, so the session keeps running and its rewrite lands: a new item is filed at once for a question the person has just parked for 30 days. A second loss does the same by putting the same question again. 'Applying the answer closes what the press left open' does not reach it, since Not yet is not in the answer map and nothing is applied. Done on that gate item has the same hole. TD-3414's done-when tests Not yet only on the Not-clear item itself and the entry-row press only with a lifting answer, so the build would pass as written. Wanted: say that an answer or Done on the gate's item after an entry-row press closes that line (or otherwise counts as settling the press), clears the mark and drops a recorded rewrite; and give TD-3414 the test: entry-row Not clear, then Not yet on the gate item (and Done on it), session ended, line closed, no new item on any later pass. 2. Not blocking: 4.4 Decide / TD-3455 have a lifting answer re-decide an item that is already decided and land 'as on an undecided item'. ledgerboard's lift_pr_verdict refuses the decide-lift carve-out for exactly that (lift-reanswer: 'the item was answered already, a re-answer takes ordinary review', src/sessionorc/ledgerboard/__init__.py:8349), and check_cadence judges such a PR by it, while the host agent merges its PR at once. So each such answer would read as a merge that owed a review. The tripwire itself passes it. Say which is taken (an upstream ledgerboard rule for a Not clear base, or accepted and named) in TD-3455.",
+  "answers": {
+   "Carry on \u2014 a session makes the move that was stopped, and its limit on repeats starts over": {
+    "blocked": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "at": "2026-12-17T19:43:28Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,20 +435,7 @@
    "at": "2026-12-17T19:43:28Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "First read ended as changes wanted, what next?",
-  "context": "Read #6353 at 78040e19. Two findings, one blocking. 1. BLOCKING: Not yet does not stop the rewrite when Not clear was pressed on the entry's own row. Steps: press Not clear on the entry's row (a decided line, Context the bare id, open), then press Not yet on the gate's still-undecided item (the road 4.9c 'The person may answer meanwhile' offers for this case, line 459). Not yet closes only the gate item and lifts nothing. 'The mark lasts as long as the press' (line 430) clears the mark only where NO Not clear line is open on the entry, and the landing guard (line 468) drops the rewrite only on a lifted gate or with no Not clear line open. The entry-row line is still open, so the session keeps running and its rewrite lands: a new item is filed at once for a question the person has just parked for 30 days. A second loss does the same by putting the same question again. 'Applying the answer closes what the press left open' does not reach it, since Not yet is not in the answer map and nothing is applied. Done on that gate item has the same hole. TD-3414's done-when tests Not yet only on the Not-clear item itself and the entry-row press only with a lifting answer, so the build would pass as written. Wanted: say that an answer or Done on the gate's item after an entry-row press closes that line (or otherwise counts as settling the press), clears the mark and drops a recorded rewrite; and give TD-3414 the test: entry-row Not clear, then Not yet on the gate item (and Done on it), session ended, line closed, no new item on any later pass. 2. Not blocking: 4.4 Decide / TD-3455 have a lifting answer re-decide an item that is already decided and land 'as on an undecided item'. ledgerboard's lift_pr_verdict refuses the decide-lift carve-out for exactly that (lift-reanswer: 'the item was answered already, a re-answer takes ordinary review', src/sessionorc/ledgerboard/__init__.py:8349), and check_cadence judges such a PR by it, while the host agent merges its PR at once. So each such answer would read as a merge that owed a review. The tripwire itself passes it. Say which is taken (an upstream ledgerboard rule for a Not clear base, or accepted and named) in TD-3455.",
-  "answers": {
-   "Carry on \u2014 a session makes the move that was stopped, and its limit on repeats starts over": {
-    "blocked": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-17T19:43:28Z",
-  "nonce": "63f5a9243a1d",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3378": {
