@@ -40,7 +40,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import gitinfo, ledgerboard, paths, workorders
+from sessionorc import gitinfo, ledgerboard, paths, promote, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc.ledgerboard import board as lb_board
 from sessionorc.ledgerboard import ledger as lb_ledger
@@ -1761,6 +1761,11 @@ ARCHIVE_BODY = (
     "shiftlead archives an entry no pull request will archive, through the ledger's writer (design §4.9c *Who archives "
     "the entry*)."
 )
+ARCHIVE_GATED = (
+    " {checks} waited on it: each now waits on its live gate, which lifts once this pull request is in the live copy "
+    "(design §4.9b *A live check waits on a gate for its build to be live*)."
+)
+LIVE_CHECK = "live-check"  # the `Kind:` word of an entry only the live copy can settle (§4.9b)
 
 
 def archive_subject(tid: str) -> str:
@@ -1770,7 +1775,8 @@ def archive_subject(tid: str) -> str:
 
 def archive_entry(root: str | Path, tid: str, why: str) -> dict[str, Any]:
     """**The home archives an entry** (design §4.9c *Who archives the entry*, TD-2051): on origin's head, `tid` archived
-    as it stands, landed as one pull request of the host agent's own. Returns the landing's `{commit, message, pr}`, or
+    as it stands, landed as one pull request of the host agent's own, which also puts a live gate on each open live
+    check that waited on it (§4.9b, TD-3420). Returns the landing's `{commit, message, pr}`, or
     `{"gone": True}` for an entry already archived or missing, so a second call after a crash writes nothing."""
     root = Path(root)
     with tree_lock(root):
@@ -1778,6 +1784,57 @@ def archive_entry(root: str | Path, tid: str, why: str) -> dict[str, Any]:
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
         return _twice(lambda: _archive_entry(root, tid, why, clock))
+
+
+def _gate_live_checks(
+    root: Path, t: Path, led: lb_ledger.Ledger, tid: str, changes: dict[str, str | None]
+) -> tuple[dict[str, str | None], list[str]]:
+    """The open live checks `Blocked by:` the entry `tid`, which `changes` archives, each given its gate in place of
+    that id (design §4.9b *A live check waits on a gate for its build to be live*, TD-3420): the files to write beside
+    `changes`, and the checks' ids. None where the repo has no `promote:` block: it has no live ref to wait on."""
+    number = int(tid[3:])
+
+    def names(item: str) -> bool:
+        return bool(ledgerboard.ID_ITEM_RE.match(item)) and int(item[3:]) == number
+
+    found: list[tuple[str, str, str, dict[str, Any]]] = []
+    for path, was in led.files.items():
+        text = changes.get(path, was)
+        for e in ledgerboard.entries(text) if text else []:
+            waits = ledgerboard.parse_gates(e["blocked_raw"])
+            if not any(names(x) for x in waits["ids"]):
+                continue
+            if (
+                led.entry_file(e["id"]) == (path, False)
+                and ledgerboard.first_word(e["fields"].get("kind")) == LIVE_CHECK
+            ):
+                found.append((path, text, e["id"], waits))
+    if not found:
+        return {}, []
+    try:
+        if promote.block_at(t) is None:
+            return {}, []
+    except ValueError as e:
+        raise Refused(f"whether the repo has a live ref cannot be read: {e}") from None
+    day = datetime.now(UTC).date().isoformat()
+    declared = tuple(ledgerboard.declared(led.texts()[0])[0])
+    out: dict[str, str | None] = {}
+    for path, text, _, waits in found:
+        name, n = f"live-td{tid[3:]}", 2
+        while f"event ({name})" in text.lower():  # a gate's name is never reused: its old text would pass at once
+            name, n = f"live-{n}", n + 1
+        words = (
+            f"The build is live.\ncheck: file-contains {root.name}@{promote.LIVE_TAG.removeprefix('refs/tags/')} "
+            f'{os.path.relpath(path, t)} "**Event ({name}):**"'
+        )
+        text = ledgerboard.edit_entry(
+            text, "edit", section=f"Event ({name})", words=words, today=day, declared_fields=declared
+        )
+        blocked = [x for x in waits["ids"] if not names(x)] + ledgerboard.gate_items(waits)
+        blocked += [x["item"] for x in waits["retired"]] + waits["bad"] + [f"event ({name})"]
+        out[path] = ledgerboard.edit_entry(text, "set", fields={"Blocked by": ", ".join(blocked)}, today=day)
+    lb_ledger.gate(led, {**changes, **out}, today=day)
+    return out, [x for _, _, x, _ in found]
 
 
 def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, Any]:
@@ -1793,7 +1850,9 @@ def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, A
             _reset(t, want)
             return {"gone": True}
         plan = _plan(lb_ledger.plan_archive, led, tid, why, as_is=True)
-        lb_ledger.write(plan.changes)
+        gated, checks = _gate_live_checks(root, t, led, tid, plan.changes)
+        changes = {**plan.changes, **gated}
+        lb_ledger.write(changes)
         rel = os.path.relpath(path, t)
         return _land(
             root,
@@ -1802,8 +1861,8 @@ def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, A
             archive_subject(tid),
             clock,
             lambda: _git(t, "cat-file", "-e", f"origin/{want}:{rel}").returncode == 0,
-            body=ARCHIVE_BODY,
-            also=[os.path.relpath(p, t) for p in plan.changes],
+            body=ARCHIVE_BODY + (ARCHIVE_GATED.format(checks=", ".join(checks)) if checks else ""),
+            also=[os.path.relpath(p, t) for p in changes],
         )
     except (Refused, ledgerboard.Refused, OSError) as e:
         _reset(t, want)

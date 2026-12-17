@@ -334,6 +334,105 @@ def test_a_stray_file_a_crash_left_is_gone_at_the_next_press(repo):
     assert not stray.exists()
 
 
+PROMOTE = "promote:\n  run: make install\n  check: cat live\n"
+WAITER = """## TD-{n}: {title}
+
+**Priority:** Low
+**Added:** 2026-11-01
+**Owner:** grinder
+**Kind:** {kind}
+**Status:** Open
+**Blocked by:** {blocked}
+
+**Why:** a test's.
+{extra}
+**Fix:** Read it.
+
+**Done when:** It is read.
+"""
+
+
+def _waiter(n: int, kind: str, blocked: str = "TD-190", extra: str = "") -> str:
+    return WAITER.format(n=n, title=f"Waiter {n}", kind=kind, blocked=blocked, extra=extra)
+
+
+def _archived_with(root: Path, entries: dict[int, str], promote: str | None = PROMOTE) -> dict[int, str]:
+    """TD-190 archived by the home's road beside `entries`, in one commit on origin: those entries as they then read."""
+    if promote is not None:
+        (root / ".shiftlead.yml").write_text(promote)
+    _push(root, [], {190: _entry(190).replace("**Blocked by:** decision (paul)\n", "").replace(
+        "**Ask:** Go on TD-190?\n\n", ""), **entries})  # fmt: skip
+    before = git(root, "rev-parse", "origin/main")
+    assert board.archive_entry(root, "TD-190", "its last part merged").get("commit")
+    git(root, "fetch", "-q", "origin")
+    assert git(root, "rev-parse", "origin/main~1") == before  # one pull request, one commit
+    tree = _tree(root, "origin/main")
+    assert "docs/ledger/archive/TD-190.md" in tree and "docs/ledger/TD-190.md" not in tree
+    assert (
+        ledgerboard.tripwire(_tree(root, before), tree, git(root, "log", "-1", "--format=%s", "origin/main"), "repo")
+        == []
+    )
+    return {n: tree[f"docs/ledger/TD-{n}.md"] for n in entries}
+
+
+def _blocked(text: str) -> str | None:
+    return ledgerboard.entries(text)[0]["blocked_raw"]
+
+
+def test_the_homes_archive_puts_a_live_gate_on_a_live_check_that_waited_on_the_entry(repo):
+    """TD-3420, §4.9b: the section with its check, and the gate in place of the id, in the archive's own pull request;
+    the check's other blockers stand, and the section reads as an event gate."""
+    got = _archived_with(
+        repo, {191: _waiter(191, "live-check #7"), 192: _waiter(192, "live-check", "TD-190, TD-191, until 2099-01-01")}
+    )
+    assert _blocked(got[191]) == "event (live-td190)"
+    assert (
+        "**Event (live-td190):** The build is live.\n"
+        'check: file-contains repo@promote/live docs/ledger/TD-191.md "**Event (live-td190):**"\n' in got[191]
+    )
+    assert "gate added: event (live-td190)" in got[191] and "**Kind:** live-check #7\n" in got[191]
+    assert _blocked(got[192]) == "TD-191, until 2099-01-01, event (live-td190)"
+    section = next(p for p in got[191].split("\n\n") if p.startswith("**Event ("))
+    read = ledgerboard.parse_event_section(section)
+    assert read["name"] == "live-td190" and not read["problem"], read
+
+
+def test_the_homes_archive_leaves_any_other_waiter_as_it_was(repo):
+    """An entry of another kind, a live check on another entry, and one naming the id in another repo."""
+    was = {
+        191: _waiter(191, "build"),
+        192: _waiter(192, "live-check", "TD-191"),
+        193: _waiter(193, "live-check", "other#TD-190"),
+    }
+    assert _archived_with(repo, was) == was
+
+
+def test_a_live_gates_name_already_on_the_check_is_never_reused(repo):
+    """§4.9b *A gate's name is never reused*: a lifted gate's section is still in the file at the live ref."""
+    used = "".join(
+        f"\n**Event ({n}):** The build is live.\n"
+        f'check: file-contains repo@promote/live docs/ledger/TD-191.md "**Event ({n}):**"\n'
+        for n in ("live-td190", "live-2")
+    )
+    got = _archived_with(repo, {191: _waiter(191, "live-check", extra=used)})[191]
+    assert _blocked(got) == "event (live-3)" and 'TD-191.md "**Event (live-3):**"' in got
+
+
+def test_a_repo_with_no_live_ref_gets_no_live_gate(repo):
+    """§4.9b: with no `promote:` block nothing would ever lift the gate but a person, so the check is left free."""
+    was = {191: _waiter(191, "live-check")}
+    assert _archived_with(repo, was, promote=None) == was
+
+
+def test_an_unreadable_promote_block_archives_nothing_while_a_live_check_waits(repo):
+    (repo / ".shiftlead.yml").write_text("promote: yes\n")
+    _push(repo, [], {191: _waiter(191, "live-check")})
+    with pytest.raises(board.Refused, match="whether the repo has a live ref cannot be read"):
+        board.archive_entry(repo, "TD-190", "its last part merged")
+    git(repo, "cat-file", "-e", "origin/main:docs/ledger/TD-190.md")
+    assert git(board.tree_dir(repo), "status", "--porcelain") == ""
+
+
 MOVED_LOG = "\n**Log:**\n- 2026-11-20: asked by the stage record: n1\n"
 
 
