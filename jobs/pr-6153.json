@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6153",
+ "holder": null,
  "branch": "td3302-tests-audit-findings",
  "pr": 6153,
- "entered_at": "2026-12-17T09:19:12Z",
+ "entered_at": "2026-12-17T09:30:09Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "514aa726bbcbc126e04a72219e26b828c6347be8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "514aa726bbcbc126e04a72219e26b828c6347be8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "514aa726bbcbc126e04a72219e26b828c6347be8",
    "at": "2026-12-17T09:19:12Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 514aa726bbcbc126e04a72219e26b828c6347be8: six ledger files only. I re-ran all 15 mutants of TD-3302..TD-3306 at that head, each alone against the test modules that cover it: every one survives, as filed. TD-3307: with SMOKE_AO_DELAY=0.4 the browser-half test fails and without it passes; the second test's wall-clock assertion is there. No open entry holds the same findings; the ids are free on main; the precheck is green.",
+   "by": "ao-shiftlead-protected-read-job-pr-6153",
+   "to": "merge",
+   "head": "514aa726bbcbc126e04a72219e26b828c6347be8",
+   "at": "2026-12-17T09:30:09Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "514aa726bbcbc126e04a72219e26b828c6347be8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
