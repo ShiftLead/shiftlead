@@ -313,6 +313,24 @@ def test_a_node_not_switched_or_too_large_withholds_nothing_and_is_named(monkeyp
 
 
 @pytest.mark.unit
+def test_a_node_that_reported_cleanly_is_passed_over_for_the_one_whose_read_says_less(monkeypatch):
+    """The aside names the first node, by name, whose read is too large or not switched: one before it that reported
+    cleanly does not end the search, and where every node reported cleanly there is no aside."""
+    clean = {"alpha": _node("alpha")}
+    off = {"host": "off", "reported": False, "switched": False, "link": UP}
+    big = {"host": "big", "too_large": True, "link": UP}
+    accounts = {"claude-code:none": _acct(_on())}
+    off_said, big_said = "off is not switched, so its logins are not read here", "big&#39;s read is too large to report"
+    row = _row(_page(monkeypatch, accounts, {**clean, "off": off}), "claude-code:none")
+    assert off_said in row and ">Clear</button>" in row
+    row = _row(_page(monkeypatch, accounts, {**clean, "off": off, "big": big}), "claude-code:none")
+    assert big_said in row and off_said not in row
+    row = _row(_page(monkeypatch, accounts, clean), "claude-code:none")
+    assert "no login is on it" in row and ">Clear</button>" in row
+    assert off_said not in row and big_said not in row
+
+
+@pytest.mark.unit
 def test_a_host_not_switched_draws_no_kept_reserves(monkeypatch):
     unswitched = {**tree_read(), "switched": False}
     text = _page(monkeypatch, {"claude-code:none": _acct(None)}, {}, home_read=unswitched)
