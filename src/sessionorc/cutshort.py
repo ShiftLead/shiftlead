@@ -20,11 +20,13 @@ import subprocess
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 from sessionorc import board as board_mod
 
 log = logging.getLogger(__name__)
+
+_Ran = subprocess.CompletedProcess[str] | subprocess.TimeoutExpired | OSError  # what `_run` gives back
 
 EVERY = 3600.0  # seconds between the home's passes; the first is at its start
 TIMEOUT = board_mod.GIT_TIMEOUT
@@ -71,15 +73,22 @@ def branch_time(branch: str, repo: str) -> datetime | None:
         return None
 
 
-def _run(cwd: Path, *argv: str) -> subprocess.CompletedProcess[str] | None:
+def _run(cwd: Path, *argv: str) -> _Ran:
+    """The command's result; with none, why: the `OSError` that kept it from starting, or its timeout."""
     try:
         return subprocess.run(list(argv), cwd=str(cwd), capture_output=True, text=True, timeout=TIMEOUT, check=False)
-    except (subprocess.TimeoutExpired, OSError):
-        return None
+    except (subprocess.TimeoutExpired, OSError) as e:
+        return e
 
 
-def _why(cp: subprocess.CompletedProcess[str] | None, what: str) -> str:
-    if cp is None:
+def _ok(cp: _Ran) -> TypeGuard[subprocess.CompletedProcess[str]]:
+    return isinstance(cp, subprocess.CompletedProcess) and cp.returncode == 0
+
+
+def _why(cp: _Ran, what: str) -> str:
+    if isinstance(cp, OSError):
+        return f"{what} could not start: {cp}"
+    if isinstance(cp, subprocess.TimeoutExpired):
         return f"{what} did not finish within {TIMEOUT:g} s"
     lines = (cp.stderr or cp.stdout or "").strip().splitlines()
     return f"{what}: {lines[-1][:200] if lines else f'exit {cp.returncode}'}"
@@ -93,7 +102,7 @@ def _branches(root: Path, repo: str) -> list[str]:
     """Origin's branches a write-back of `repo` names."""
     pats = [f"refs/heads/{p}/{repo}/*" for p in PREFIXES]
     cp = _run(root, "git", "ls-remote", "--heads", "origin", *pats)
-    if cp is None or cp.returncode != 0:
+    if not _ok(cp):
         raise _Unasked(_why(cp, "git ls-remote"))
     out = []
     for line in cp.stdout.splitlines():
@@ -106,7 +115,7 @@ def _branches(root: Path, repo: str) -> list[str]:
 
 def _open_prs(root: Path, gh: str) -> list[dict[str, Any]]:
     cp = _run(root, gh, "pr", "list", "--state", "open", "--limit", LIST_LIMIT, "--json", "number,headRefName,body")
-    if cp is None or cp.returncode != 0:
+    if not _ok(cp):
         raise _Unasked(_why(cp, "gh pr list"))
     try:
         rows = json.loads(cp.stdout or "[]")
@@ -120,9 +129,9 @@ def _open_prs(root: Path, gh: str) -> list[dict[str, Any]]:
 def _delete(root: Path, branch: str) -> str:
     """Delete origin's `branch`; '' when it went (or was gone already), else why not."""
     cp = _run(root, "git", "push", "-q", "origin", "--delete", branch)
-    if cp is not None and cp.returncode == 0:
+    if _ok(cp):
         return ""
-    gone = cp is not None and "remote ref does not exist" in (cp.stderr or "")
+    gone = isinstance(cp, subprocess.CompletedProcess) and "remote ref does not exist" in (cp.stderr or "")
     return "" if gone else _why(cp, "git push --delete")
 
 
@@ -156,7 +165,7 @@ def _repo(root: Path, gh: str, now: datetime, bound: float) -> list[dict[str, An
             if pr is not None:
                 n = str(pr["number"])
                 cp = _run(root, gh, "pr", "close", n, "--comment", COMMENT)
-                if cp is None or cp.returncode != 0:
+                if not _ok(cp):
                     log.warning("cut-short write: pull request #%s of %s not closed (%s)", n, repo, _why(cp, "close"))
                     done.append({"repo": repo, "branch": branch, "pr": pr["number"], "action": "failed"})
                     continue
