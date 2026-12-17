@@ -7,15 +7,18 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import inspect
 import threading
 import time
 import warnings
+from collections.abc import Callable
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from sessionorc import agent_stage, hosts
+from sessionorc import agent_stage, hosts, roomwait
 from sessionorc.agent_stage import STAGE_EVERY, StageMixin, refused_words, rested_words, stage_teams, told
 from sessionorc.client import AgentError, HomeStopping
 
@@ -447,22 +450,96 @@ def test_a_call_on_a_closed_loop_stops_the_pass_and_schedules_nothing() -> None:
     assert agent.dispatched == []
 
 
-def test_a_loop_that_stops_while_a_call_waits_stops_the_pass() -> None:
-    """TD-3116: the home stops under a call in flight; the call says so as a stop, not as an unanswered call."""
-    agent = _Agent()
-
-    async def slow(req: dict[str, Any]) -> dict[str, Any]:
-        await asyncio.sleep(30)
-        return {"id": req["id"], "result": None}
-
-    agent._dispatch_inner = slow  # type: ignore[method-assign]
+def running_loop() -> tuple[asyncio.AbstractEventLoop, threading.Thread]:
+    """A loop running in a thread of its own, as the home's is beside a pass's."""
     loop = asyncio.new_event_loop()
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
     while not loop.is_running():
         time.sleep(0.01)
+    return loop, thread
+
+
+def once_asked(agent: _Agent, loop: asyncio.AbstractEventLoop, then: Callable[[], Any]) -> None:
+    """The agent's dispatch never answers, and `then` runs on the loop once a call is in flight there: from the call
+    itself and never on a timer, which a slow machine can let fire before the call is made (TD-3320)."""
+
+    async def slow(req: dict[str, Any]) -> dict[str, Any]:
+        loop.call_soon(then)
+        await asyncio.sleep(30)
+        return {"id": req["id"], "result": None}
+
+    agent._dispatch_inner = slow  # type: ignore[method-assign]
+
+
+def test_a_call_on_a_loop_stopped_but_not_closed_is_never_scheduled() -> None:
+    """TD-3320: a stopped loop still takes a callback, so only the test before the scheduling keeps the call off it."""
+    agent = _Agent()
+    loop = asyncio.new_event_loop()
+    try:
+        loop.run_until_complete(asyncio.sleep(0))  # it ran, and has stopped
+        with pytest.raises(HomeStopping, match="the home is stopping: host was not asked"):
+            agent._stage_call(loop)("host")
+        assert asyncio.all_tasks(loop) == set()
+        loop.run_until_complete(asyncio.sleep(0))  # a call left scheduled would be dispatched here
+        assert agent.dispatched == []
+    finally:
+        loop.close()
+
+
+def test_a_loop_that_closes_as_a_call_is_scheduled_stops_the_pass_and_closes_the_call() -> None:
+    """TD-3320: the loop runs when the call tests it and is closed before the call is scheduled; the pass stops, and
+    the coroutine that was never scheduled is closed, not left unawaited."""
+    agent = _Agent()
+    loop, thread = running_loop()
+    made: list[Any] = []
+    answer = agent._dispatch_inner
+
+    def closes(req: dict[str, Any]) -> Any:  # called after the running test, before `run_coroutine_threadsafe`
+        loop.call_soon_threadsafe(loop.stop)
+        thread.join(5)
+        loop.close()
+        made.append(answer(req))
+        return made[0]
+
+    agent._dispatch_inner = closes  # type: ignore[method-assign]
+    with pytest.raises(HomeStopping, match="the home is stopping: host was not asked"):
+        agent._stage_call(loop)("host")
+    assert [inspect.getcoroutinestate(c) for c in made] == [inspect.CORO_CLOSED]
+    assert agent.dispatched == []
+
+
+def test_a_pass_the_home_stopped_settles_no_held_room(monkeypatch: pytest.MonkeyPatch, body: list) -> None:
+    """TD-3320: nothing of a stopped pass is taken, so a ref held for room stays held, where the same team's returned
+    pass, its team handed over stopped, settles it."""
+
+    def waiting() -> _Agent:
+        agent = _Agent()
+        agent.host_store = SimpleNamespace(save=lambda _rec: None)  # type: ignore[attr-defined]
+        held = [{"ref": "team:build-r", "scope": "team:build-r", "room": {"host": "here", "why": "memory"}}]
+        agent._host_rec["room_waits"] = roomwait.merge(None, "r", held, (), (), None, datetime.now(UTC))
+        return agent
+
+    returned = waiting()
+    run_pass(returned)
+    assert "room_waits" not in returned._host_rec
+
+    def stopped(**_kw: Any) -> None:
+        raise HomeStopping("the home is stopping: host was not asked")
+
+    monkeypatch.setattr(agent_stage, "home_call", lambda _name: SimpleNamespace(call=stopped, Kept=object))
+    agent = waiting()
+    run_pass(agent)
+    assert list(agent._host_rec["room_waits"]["here"]["repos"]["r"]["refs"]) == ["team:build-r"]
+    assert agent.notes == []
+
+
+def test_a_loop_that_stops_while_a_call_waits_stops_the_pass() -> None:
+    """TD-3116: the home stops under a call in flight; the call says so as a stop, not as an unanswered call."""
+    agent = _Agent()
+    loop, thread = running_loop()
+    once_asked(agent, loop, loop.stop)
     call = agent._stage_call(loop)
-    threading.Timer(0.2, lambda: loop.call_soon_threadsafe(loop.stop)).start()
     try:
         with pytest.raises(HomeStopping, match="the home stopped while create was asked"):
             call("create")
@@ -490,23 +567,13 @@ def test_a_repos_thread_that_the_home_stopped_says_so_once_and_hands_back_nothin
 def test_a_call_the_loops_shutdown_cancels_stops_the_pass() -> None:
     """TD-3116: the shutdown cancels the loop's tasks while it still runs; the call in flight says so as a stop."""
     agent = _Agent()
-
-    async def slow(req: dict[str, Any]) -> dict[str, Any]:
-        await asyncio.sleep(30)
-        return {"id": req["id"], "result": None}
-
-    agent._dispatch_inner = slow  # type: ignore[method-assign]
-    loop = asyncio.new_event_loop()
-    thread = threading.Thread(target=loop.run_forever, daemon=True)
-    thread.start()
-    while not loop.is_running():
-        time.sleep(0.01)
+    loop, thread = running_loop()
 
     def cancel_all() -> None:
         for task in asyncio.all_tasks(loop):
             task.cancel()
 
-    threading.Timer(0.2, lambda: loop.call_soon_threadsafe(cancel_all)).start()
+    once_asked(agent, loop, cancel_all)
     try:
         with pytest.raises(HomeStopping, match="the home stopped while create was asked"):
             agent._stage_call(loop)("create")
