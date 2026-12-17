@@ -378,3 +378,93 @@ async def test_a_failed_lifts_line_on_a_build_ends_at_that_builds_next_operation
     finally:
         agent_ops.PRESS.reset(token)
     assert agent._ops_of()["op-lift"]["also"] == ["ledger:c"] and agent._ops_of()["op-lift"]["target"] == "ledger:a"
+
+
+async def _until(cond, what: str) -> None:
+    """Wait on `cond` under a bound (its events are sent by tasks of their own), never for a fixed time."""
+    for _ in range(3000):
+        if cond():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError(f"not within 30 s: {what}")
+
+
+async def test_a_moved_mark_moves_its_running_operation_and_tells_the_pages(agent, repo, tmp_path, monkeypatch):  # noqa: F811
+    """A Reply the reading turned into a decide (`_remark`, TD-1698): the mark is drawn as the decide with its filled
+    answer, and its operation, still running, moves with it — its words and answer, an `op` event saying so, and
+    `repos` pushed again with the moved mark (TD-3281)."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    heard = await _ops_heard(agent)
+    key = (await _decide_item(agent, repo))["key"]
+    root = str(repo)
+    async with agent._applying_mark(root, key, "reply", "is it go?") as token:
+        (op,) = agent._ops_of().values()
+        await _until(lambda: any(o["id"] == op["id"] for o in heard), "the running event")
+        n0 = agent._repos.n[root]
+        agent._remark(token, "decide", "  Go \n now ")
+        mark = agent._applying[root][key][token]
+        assert mark["act"] == "decide" and mark["answer"] == "Go now"
+        assert op["state"] == "running" and op["words"] == "decide" and op["answer"] == "Go now"
+        await _until(lambda: any(o["words"] == "decide" for o in heard), "the moved operation's event")
+        (told,) = [o for o in heard if o["words"] == "decide"]
+        assert told["id"] == op["id"] and told["state"] == "running" and told["answer"] == "Go now"
+        await _until(lambda: agent._repos.n[root] > n0, "the moved mark's push")
+        view = agent._repo_view(root)
+        item = next(it for b in view["boards"]["boards"] for it in b["items"] if it.get("key") == key)
+        assert item["applying"]["act"] == "decide" and item["applying"]["answer"] == "Go now"
+    agent._remark(token, "reply", "too late")  # a token already cleared changes nothing
+    assert op["words"] == "decide" and agent._applying == {}
+
+
+async def test_a_failed_mark_push_is_a_log_line_and_the_press_goes_on(agent, repo, tmp_path, monkeypatch, caplog):  # noqa: F811
+    """Setting a mark pushes `repos` and a `queue` event (`_applying_start`); a push that raises is logged, never
+    raised into the press, which goes on to its write (TD-3281)."""
+    _gated(repo)
+    await _registered(agent, repo, tmp_path, monkeypatch)
+    key = (await _decide_item(agent, repo))["key"]
+
+    async def broken(ev: dict) -> None:
+        if ev.get("event") in ("repos", "queue"):
+            raise RuntimeError("the stream broke")
+
+    monkeypatch.setattr(agent, "_broadcast", broken)
+    with caplog.at_level("ERROR"):
+        await agent._applying_start(str(repo))
+        async with agent._applying_mark(str(repo), key, "decide", "Go"):
+            ran = True
+    assert ran
+    assert [r for r in caplog.records if r.getMessage() == f"pushing the press mark of {repo} failed"]
+
+
+async def test_a_press_whose_call_fields_are_refused_is_answered_its_error(agent):
+    """A press RPC whose `wait` or `witness` is malformed is refused at once, as any bad parameter is: the reply
+    carries the request's id and the error, and no operation opens (TD-3281)."""
+    got = await agent._dispatch({"id": 7, "method": "board_edit", "params": {"wait": "soon", "op": "op-w"}})
+    assert got == {"id": 7, "error": "a press's wait is a number of seconds, not 'soon'"}
+    got = await agent._dispatch({"id": 8, "method": "board_edit", "params": {"wait": 1, "witness": {"word": "x"}}})
+    assert got == {"id": 8, "error": "a press's witness names its word and its target (design §4.4)"}
+    assert agent._ops_of() == {}
+
+
+def test_the_pages_ops_route_asks_the_home_for_at_most_fifty_ids(monkeypatch):
+    """`GET /api/ops?ids=…` (§4.4 *A press is an operation*, TD-3193): the ids split on commas, blanks dropped, at
+    most fifty, and the home's `ops` answer passed back as it came (TD-3281)."""
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import app as app_mod
+
+    calls: list[tuple[str, dict]] = []
+
+    async def call(m, **p):
+        calls.append((m, p))
+        return {"ops": [{"id": "op-a", "state": "done"}], "started": "s0"} if m == "ops" else {}
+
+    monkeypatch.setattr(app_mod, "agent_call", call)
+    ids = ",".join(["op-a", " op-b ", "", *(f"op-{i}" for i in range(60))])
+    with TestClient(app_mod.create_app()) as c:
+        r = c.get("/api/ops", params={"ids": ids})
+        assert r.status_code == 200 and r.json() == {"ops": [{"id": "op-a", "state": "done"}], "started": "s0"}
+        assert c.get("/api/ops").status_code == 200
+    asked = [p["ids"] for m, p in calls if m == "ops"]
+    assert asked == [["op-a", "op-b", *(f"op-{i}" for i in range(48))], []]
