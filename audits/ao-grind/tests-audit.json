@@ -24,12 +24,13 @@
   }
  ],
  "holder": null,
- "measure": "queued",
+ "measure": "running",
  "measure_by": "2026-12-17T20:05:43Z",
  "offers": 0,
  "person_line": "7dcf20fe",
  "person_reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)",
  "read_from": "fe0358f8e02f39586b03d31b4c87d8f9302ec4d9",
  "repeats": 0,
+ "slot_at": "2026-12-17T20:45:23Z",
  "started_at": "2026-12-17T20:30:14Z"
 }
