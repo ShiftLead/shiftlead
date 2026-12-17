@@ -2,17 +2,18 @@
  "id": "TD-2406",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2406",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2406",
  "pr": 6278,
- "entered_at": "2026-12-17T03:00:38Z",
+ "entered_at": "2026-12-17T03:03:15Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "03badd269a33163530ecd9f8a250add72a1837ee",
+   "head": "d4092d861ca1b970ef4bca3a8c878eba5a277738",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T03:00:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d4092d861. The entry's Done when is met: the Inbox row and the Queue line draw Promote <sha7> and send green with the commit shown, the Queue line is keyed and in no count, the help and design are in the PR, and the four screenshots match the UI check. None of the three findings blocks. 1. app.js patchPromote (`if (!r && own(k)) return`) with AO.qPromoteDiff excluding an own leaving: once the reading drops the pressed line, the drawn line keeps 'promoting <sha7> \u00b7 started <t>' and the bar reads up to date, so no Refresh is offered. The line goes on saying promoting after the run has ended, until a reload or a whole draw on return to the tab. \u00a74.5a says that drawing lasts until the reading drops the line. 2. AO.qPromoteSettle and AO.qPromoteReapply release a kept press only when a reading lacks that commit. After a failed green run, green_of offers the same sha again (green.json is unchanged). If no re-read landed while the run was in flight (a fast failure, or a throttled background tab), the button stays hidden under 'promoting <sha7>', through Refresh too, until a reload. No test covers it. 3. docs/ledger/archive/TD-2406.md dates the resolve and archive 2026-12-17 (UTC); the local date is 2026-12-16, as docs/history/TD-2406.md has it.",
+   "by": "ao-shiftlead-review-td-2406",
+   "to": "protected-read",
+   "head": "d4092d861ca1b970ef4bca3a8c878eba5a277738",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2406",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.351 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T03:01:27Z",
+    "ended": "2026-12-17T03:03:15Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 638032,
+      "cache_write": 125441,
+      "input": 14,
+      "output": 2920,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6586
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 24,
+      "output": 8859,
+      "cache_read": 1211739,
+      "cache_write": 125948,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8348
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T03:03:15Z"
   }
  ],
  "intent": null,
