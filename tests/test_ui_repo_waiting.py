@@ -174,3 +174,38 @@ def test_the_seeded_homes_repo_page_with_eighty_due_lines_is_bound(tmp_path, mon
     wire, decoded = _sizes(html)
     assert wire < WIRE and decoded < DECODED, f"{wire} B gzipped, {decoded} B decoded"
     assert len(_waiting(html)) < 60 * 1000 and "data-find" not in html
+
+
+def _decided_due(root_items):
+    """`_seed`'s home with 20 due lines, then one more due line, `board:3f9a1c07`, decided on 2026-01-01 and stale, a
+    work order of the repo's lanes (the reading's `work_orders`) under the same key."""
+
+    def home(root):
+        repos, fleet, log = _home(root)
+        line = {**_item(0x3F9A1C07, -1), "decided": {"text": "go", "date": "2026-01-01"}}
+        repos[root]["boards"]["boards"][0]["items"] = [*root_items, line]
+        repos[root]["work_orders"] = {
+            "orders": [
+                {
+                    "id": "board:3f9a1c07",
+                    "title": "Seeded board line, decided.",
+                    "work_order": True,
+                    "decided": {"text": "go", "date": "2026-01-01"},
+                    "refs": [],
+                }
+            ]
+        }
+        return repos, fleet, {}
+
+    return home
+
+
+def test_a_decided_due_lines_id_is_its_waiting_row_alone_its_work_order_row_another(tmp_path, monkeypatch):
+    """A decided line past the tenth that is a work order: `id="board:<key>"` is its Waiting on you row's alone, on
+    the load (not sent) and on the whole read; its work-order row in the board's column carries `order-board:<key>`."""
+    c = TestClient(_app(tmp_path, monkeypatch, home=_decided_due([_item(n, -1) for n in range(20)])))
+    html = c.get("/repo/samscrape").text
+    assert html.count('id="board:3f9a1c07"') == 0 and html.count('id="order-board:3f9a1c07"') == 1
+    whole = c.get("/repo/samscrape?part=1&open=waiting").text
+    assert whole.count('id="board:3f9a1c07"') == 1 and "board:3f9a1c07" in _rows(whole)
+    assert whole.count('id="order-board:3f9a1c07"') == 1
