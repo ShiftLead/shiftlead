@@ -59,6 +59,7 @@ from sessionorc import (
     readcount,
     reports,
     roomwait,
+    sessionbin,
     stall,
     start_hooks,
     witness,
@@ -1406,6 +1407,7 @@ class HostAgent(
         sock.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
             sock.unlink()
+        await asyncio.to_thread(self._write_session_bin)
         try:
             self._ensure_server()
         except ServerRefused as e:  # the agent serves all the same; each create is refused with the reason
@@ -3573,7 +3575,7 @@ class HostAgent(
             "source": "resume" if resumed else "startup",
         }
         try:
-            run_env = start_hooks.pane_env(self.tmux, os.environ, env)
+            run_env = sessionbin.pane_env(self.tmux, os.environ, env)
             return start_hooks.start_hooks(
                 payload,
                 project=directory,
@@ -3584,6 +3586,15 @@ class HostAgent(
         except Exception as e:  # noqa: BLE001 — the launch goes on whatever the run does
             log.warning("create %s: start hooks: %s", name, e)
             return ""
+
+    def _write_session_bin(self) -> None:
+        """`<home>/bin`, the links each pane finds `ao` by, where this agent is the one to write them (§4.1 *Who
+        writes it*, TD-3345). A write that fails stops nothing: the panes keep this interpreter's directory."""
+        try:
+            if sessionbin.agent_writes():
+                sessionbin.write()
+        except OSError as e:
+            log.warning("the sessions' bin %s could not be written: %s", sessionbin.bin_dir(), e)
 
     def _ensure_server(self) -> bool:
         """The tmux server a start runs in (design §4.1). Where the home's tmux unit is installed, the unit's alone:
@@ -3602,8 +3613,10 @@ class HostAgent(
     def _new_session(self, sid: str, cwd: Path, argv: list[str] | None, env: dict[str, str], **kw: Any) -> None:
         """`_ensure_server`, then the session: where the unit is installed `new-session` runs under `tmux -N`, so a
         unit's server gone between the two makes no server outside it, and the start is refused in the refusal's
-        words (§4.1, TD-2514)."""
+        words (§4.1, TD-2514). The one road to a pane, so its `PATH` is set here, whatever the server's own says:
+        `<home>/bin` first and not this agent's interpreter's directory (§4.1 *The launch's `PATH`*, TD-3345)."""
         installed = self._ensure_server()
+        env = {**env, "PATH": sessionbin.pane_env(self.tmux, os.environ, env)["PATH"]}
         try:
             self.tmux.new_session(sid, cwd, argv, env, no_start=installed, **kw)
         except ServerRefused as e:
