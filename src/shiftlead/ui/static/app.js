@@ -2367,6 +2367,8 @@
     const at = { ...b.dataset }, atLine = lineText(b), atItem = AO.answerItem(b);
     // the Queue card the press was on, read now: a refusal ends any hold on it (§4.5 screen 12, TD-1761)
     const atCard = (b.closest(".qcard[data-card]") || { dataset: {} }).dataset.card || "";
+    // the Queue's promote line the press was on (TD-2406), by its key: a re-read may have replaced the node
+    const atPromote = (b.closest(".qpromote[data-qid]") || { dataset: {} }).dataset.qid || "";
     // the control's own label, read now: a refusal names it by it (TD-1997), never by its wire name
     const atLabel = String(b.textContent || "").trim();
     let markKey = "", moving = false;  // a no-row press's in-flight key; a press whose answer moves the page
@@ -2585,6 +2587,8 @@
       // design §4.5a **Inbox row: promote** (TD-132 slice 3, TD-226 slice 3): **Promote** and a failure
       // or held row's **Dismiss**, the person's own, to `/api/person/<action>` with the repo alone
       if (action === "promote") body = { repo: b.dataset.repo };
+      // **Promote `<sha7>`** (§6 *The newest green commit*, TD-2406): `green` and the commit the button shows
+      if (action === "promote" && b.dataset.green) body = { repo: b.dataset.repo, green: true, sha: b.dataset.sha || "" };
       // design §4.5a **Inbox row: CI not starting** (TD-687): **Re-run**, the person's own, with the account alone
       if (action === "ci_rerun") body = { owner: b.dataset.owner };
       // design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** is `clear_work` with the
@@ -2983,7 +2987,10 @@
       // the wire name stays `identity_ack`; the control is **Dismiss** (§4.5a, renamed 2026-09-20)
       if (action === "identity_ack") say("dismissed — the agent's log keeps every alarm, a line each", true);
       if (action === "identity_log") say(`logged → ${(res.to && (res.to.name || res.to.id)) || b.dataset.to || "its controller"}: it owes you an outcome on them`, true);  // `to` is {id, name}
-      if (action === "promote") say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}${res.checks && res.checks !== "green" ? ` — checks read ${res.checks}, pressed through` : ""}: a note says when it is live`, true);
+      if (action === "promote" && res.green) say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}, ${res.behind} behind main — no hold, auto goes on: a note says when it is live`, true);
+      else if (action === "promote") say(`promoting ${res.repo} to ${String(res.sha || "").slice(0, 7)}${res.checks && res.checks !== "green" ? ` — checks read ${res.checks}, pressed through` : ""}: a note says when it is live`, true);
+      // the Queue's promote line (TD-2406): its own accepted press hides the button and draws what it started
+      if (action === "promote" && atPromote) AO.qPromotePressed(atPromote, String(res.sha || b.dataset.sha || ""), String(res.started || ""));
       if (action === "ci_rerun") say(`re-run asked of ${res.asked} run${res.asked === 1 ? "" : "s"} in ${res.owner || b.dataset.owner}${res.refused ? ` — GitHub refused ${res.refused}${res.why ? `: ${res.why}` : ""}` : ""}; the row stays while they run`, !res.refused);
       if (action === "ci_rerun" && typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
       if (action === "clear_work") say(res.cleared ? `dismissed — ${(res.ids || []).join(", ") || "those entries"} will not ask again; a later entry does` : "nothing was waiting any more", true);
@@ -3064,6 +3071,8 @@
       const writes = ["reply", "answer", "gowithit", "ledger", "ledger_reply"].includes(action);
       const err = AO.pressErr(writes ? `not written: ${e.message}` : `not ${PRESS_NOT[key] || AO.pressVerb(key).replace(/…$/, "")}: ${e.message}`, AO.maySent(e), atSig, e && e.op);
       if (writes) AO.drawPressErr(b.closest(".mailrow"), err);
+      // the Queue's promote line (TD-2406): a refusal draws its words in place, the button kept
+      if (action === "promote" && atPromote) AO.qPromoteRefused(atPromote, `not promoted: ${e.message}`);
       // a row the press took away comes back with the next refresh, carrying the refusal on its error
       // line until its next press or a reload — the page holds it, nothing at the home does (TD-340)
       if (row && row.dataset.msg && (left || writes)) AO.pressErrs[row.dataset.msg] = err;
@@ -6543,6 +6552,69 @@
     }
     if (!on && w) w.remove();
   };
+  // ---- The Queue's promote line (§4.5a *Queue page, Recently completed: promote line*, TD-2406) ----
+  // A keyed line (`.qpromote[data-qid="promote-<repo>"]`), no card: its words and its button's commit are values,
+  // patched by key and held while the pointer, the focus or an open menu is on it; its arrival is *new* in the bar
+  // and its leaving *done*, the line drawn *gone — refresh* until Refresh — never a leaving its own press caused,
+  // which keeps the press's drawing (`AO.qPromoted`, by key) until Refresh draws the reading without it. Nothing is
+  // counted while Recently completed is folded.
+  AO.qPromoted = {};
+  AO.qPromoteDiff = function (drawn, reading, folded, own) {
+    own = own || (() => false);
+    const keys = (root) => (root ? [...root.querySelectorAll(".qpromote[data-qid]")].map((x) => x.dataset.qid) : []);
+    const a = keys(drawn), b = new Set(keys(reading));
+    const gone = a.filter((k) => !b.has(k) && !own(k));
+    const out = { new: 0, done: 0, gone };
+    if (folded) return out;
+    out.new = [...b].filter((k) => !a.includes(k)).length;
+    out.done = gone.length;
+    return out;
+  };
+  const promoteLine = (k) => document.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`);
+  // *gone — refresh* on a line the reading dropped (a gone row's words and look, §4.5a *Queue card: gone — refresh*):
+  // its button hidden in its place, its height kept; taken off again where a later reading holds it
+  AO.qPromoteGone = function (el, on) {
+    if (!el) return;
+    el.classList.toggle("qgone", on);
+    let w = [...el.children].find((x) => x.classList.contains("qgonew"));
+    if (on && !w) {
+      w = document.createElement("span"); w.className = "qgonew"; w.textContent = "gone — refresh";
+      w.setAttribute("title", "The home no longer offers this commit; Refresh takes the line away.");
+      el.appendChild(w);
+    }
+    if (!on && w) w.remove();
+  };
+  // its own press, drawn at once: the button hidden, *promoting `<sha7>` · started <t>* in its place
+  AO.qPromoteDraw = function (el, f) {
+    if (!el || !f) return;
+    const act = el.querySelector(".qpact");
+    if (act) act.hidden = true;
+    let w = el.querySelector(".qppress");
+    if (!w) { w = document.createElement("span"); w.className = "qsub qppress"; el.appendChild(w); }
+    w.textContent = `promoting ${f.sha.slice(0, 7)} · started `;
+    const t = document.createElement("span"); t.className = "localtime"; t.dataset.at = f.at; t.textContent = f.at;
+    try { if (f.at) t.textContent = new Date(f.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (e) { /* the instant as sent */ }
+    w.appendChild(t);
+    const r = el.querySelector(".qprefused"); if (r) r.remove();
+    AO.qPromoteGone(el, false);
+  };
+  AO.qPromotePressed = function (k, sha, at) {
+    AO.qPromoted[k] = { sha, at };
+    AO.qPromoteDraw(promoteLine(k), AO.qPromoted[k]);
+  };
+  AO.qPromoteRefused = function (k, words) {
+    const el = promoteLine(k); if (!el) return;
+    let w = el.querySelector(".qprefused");
+    if (!w) { w = document.createElement("span"); w.className = "qprefused warnish"; el.appendChild(w); }
+    w.textContent = words;
+  };
+  // after a whole draw: a press still kept draws on its line where the reading still holds it, and is let go where not
+  AO.qPromoteReapply = function (root) {
+    Object.keys(AO.qPromoted).forEach((k) => {
+      const el = root && root.querySelector(`.qpromote[data-qid="${CSS.escape(k)}"]`);
+      if (el) AO.qPromoteDraw(el, AO.qPromoted[k]); else delete AO.qPromoted[k];
+    });
+  };
   // a card's header whose top entry was archived while the card keeps it as its top: *done*, its controls hidden,
   // **Its own page** (a link) staying
   // (`word` *gone* on a card's page whose id left, TD-1762)
@@ -8248,6 +8320,7 @@
         if (head) AO.qHeadDone(head, heads.has(c.dataset.card));
       });
       patchLines();
+      patchPromote(diff, folded);
       qc.applyFolds();
       if (AO.qRecount) AO.qRecount();
       wire();
@@ -8269,6 +8342,23 @@
         if (n === el) return;
         n.hidden = hid; n.classList.toggle("qoff", off);
         if (open) openLine(n);
+      });
+    }
+    // the promote lines (TD-2406): values by key where quiet, *gone — refresh* where the reading dropped one — never
+    // one its own press took off, which stays drawn as pressed — and the arrivals and leavings counted in the bar
+    function patchPromote(diff, folded) {
+      const mine = (k) => !!AO.qPromoted[k];
+      const pd = AO.qPromoteDiff(lists, reading, folded.has("completed"), mine);
+      diff.new += pd.new; diff.done += pd.done;
+      const got = new Map();
+      $$(".qpromote[data-qid]", reading).forEach((r) => { if (!got.has(r.dataset.qid)) got.set(r.dataset.qid, r); });
+      $$(".qpromote[data-qid]", lists).forEach((el) => {
+        const k = el.dataset.qid, r = got.get(k);
+        if (mine(k)) { AO.qPromoteDraw(el, AO.qPromoted[k]); return; }
+        AO.qPromoteGone(el, pd.gone.includes(k));
+        if (!r || !quiet(el) || el.matches(":hover")) return;  // held: its words and its commit wait
+        const n = swapIn(el, r, "promote:" + k);
+        if (n !== el) AO.qPromoteGone(n, pd.gone.includes(k));
       });
     }
     function drawBar(diff) {
@@ -8362,6 +8452,7 @@
       opened.forEach((k) => { const ln = k && $(`.qdline[data-key="${CSS.escape(k)}"]`, lists); if (ln) openLine(ln); });
       AO.reopenFolds(lists);  // a row's *details* the person opened, filled from what was kept (TD-891)
       AO.reopenMenus(lists, menus);
+      AO.qPromoteReapply(lists);  // the promote line's own press (TD-2406)
       apply();
       wire();
       if (!stubbed()) history.replaceState(restMark(history.state), "");

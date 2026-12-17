@@ -470,12 +470,69 @@ def write_wide_spend(home: Path) -> None:
     (home / "seat_spend.json").write_text(json.dumps({"began": began, "days": days, "refs": {}, "hosts": {}}))
 
 
+GREEN_ENV = "LOOK_GREEN_PROMOTE"
+
+
+def green_readings(repo: str) -> dict[str, dict]:
+    """`--green-promote` (TD-2406): two promote readings carrying `green` (§6 *The newest green commit*) — the fixture
+    repo's, `auto` off and main's head prechecking, and a second repo's under `auto` with its checks pending — so the
+    Inbox promote row and the Queue's promote line draw **Promote `<sha7>`**."""
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC)
+    ago = lambda m: (now - timedelta(minutes=m)).isoformat()  # noqa: E731
+    main, live, green = "c0ffee1" + "0" * 33, "dec0de1" + "0" * 33, "a11ce51" + "0" * 33
+    pending = [{"sha": main, "subject": "TD-9: the newest merge"}, {"sha": "b" * 40, "subject": "TD-8: a merge"},
+               {"sha": green, "subject": "TD-7: the fix you want live"}]  # fmt: skip
+    base = {"live": live, "main": main, "ahead": 3, "pending": pending, "moved": ago(12), "unmet": None}
+    g = {"sha": green, "subject": "TD-7: the fix you want live", "at": ago(25), "behind": 2}
+    return {
+        repo: {**base, "checks": "pending", "prechecking": main, "auto": False, "green": g},
+        "zz-other": {**base, "checks": "pending", "auto": True, "acts": {"settles_in": 900}, "green": g},
+    }
+
+
+def _green_fixture(HostAgent) -> None:  # noqa: N803 — the class, patched in the child alone
+    """The agent child's promote reading under `--green-promote`: the fixture readings every pass, and the green press
+    answered at once — started on the fixture repo, so its reading drops `green` and shows the run in flight; refused on
+    the second in §6's words, so a refusal is drawn in place."""
+    repo = os.environ[GREEN_ENV]
+    readings = green_readings(repo)
+
+    async def refresh(self) -> None:
+        for name, r in readings.items():
+            self._promotes.setdefault(name, dict(r))
+        self._promotes_read = True
+
+    async def press(self, repo: str = "", sha: str = "", back: bool = False, green: bool = False, caller=None):
+        from sessionorc.agent_common import RpcError
+
+        name = Path(repo).name if repo else ""
+        r = self._promotes.get(name)
+        if not green or r is None:
+            raise RpcError(f"promote {name} refused — a look home presses nothing but Promote <sha7>")
+        if name != os.environ[GREEN_ENV]:
+            raise RpcError(f"promote {name} --green refused — {sha[:7]} is not ahead of live")
+        from datetime import UTC, datetime
+
+        at = datetime.now(UTC).isoformat()
+        r["inflight"] = {"sha": sha, "at": at, "by": "person", "log": "/dev/null", "green": True}
+        r["green"] = None
+        return {"repo": name, "sha": sha, "kind": "promote", "from": r["live"], "started": at, "log": "/dev/null",
+                "checks": "green", "checks_why": None, "green": True, "behind": 2}  # fmt: skip
+
+    HostAgent._refresh_promotes = refresh
+    HostAgent.rpc_promote = press
+
+
 async def _agent(sock: str) -> None:
     from sessionorc import adapters
     from sessionorc.agent import HostAgent, serve_until_signal
     from sessionorc.tmux import Tmux
 
     adapters.load_all()
+    if os.environ.get(GREEN_ENV):
+        _green_fixture(HostAgent)
     await serve_until_signal(HostAgent(tmux=Tmux(socket_name=sock)))
 
 
@@ -638,6 +695,12 @@ def main(argv: list[str] | None = None) -> int:
         help="with --v2: N archived entries resolved today, so Recently completed's day window runs past its newest "
         "thirty lines (TD-3331)",
     )
+    ap.add_argument(
+        "--green-promote",
+        action="store_true",
+        help="promote readings carrying `green` for the fixture repo and a second, so the Inbox row and the Queue's "
+        "promote line draw Promote <sha7>; its press is answered at once, the second's refused (TD-2406)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -689,6 +752,8 @@ def main(argv: list[str] | None = None) -> int:
             write_wide_spend(home)
         if args.director:
             write_director(home)
+        if args.green_promote:
+            env[GREEN_ENV] = Path(repo).name
         agent = subprocess.Popen([sys.executable, __file__, "--agent", sock], env=env, cwd=ROOT)
         procs.append(agent)
         if not wait_for(lambda: stopping or (home / "agent.sock").exists() or agent.poll() is not None, 15):
