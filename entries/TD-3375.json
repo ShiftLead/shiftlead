@@ -2,17 +2,18 @@
  "id": "TD-3375",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3375",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3375",
  "pr": 6349,
- "entered_at": "2026-12-17T15:17:03Z",
+ "entered_at": "2026-12-17T15:19:58Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4cb090d8de927b62695ba9de0dfb256ac330c4bb",
+   "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T15:17:03Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 36caa97c4. Ready. The four findings of the earlier read are answered; the figures agree across design, entries, history and synopsis; against main's code, the rows build reads neither the repo reading's completed nor the trimmed PR fields, person_states sets doing_log aside unread, split_later's moved rows do not depend on the due lines, and the press serial and holds match RowsKeeper.build_once. Three findings, none blocking: 1. docs/design/4.4-host-agent.md:2892 and :2941 put dated measurement lines into the design ('Read by part on 2026-12-17', 'Read on 2026-12-17 on a reading of 2.5 MB'). This repo's rule puts the dated fact in docs/history/TD-3375.md only, which already holds both; drop the dates from the design. 2. docs/design/4.4-host-agent.md:2877 still says the smoke tells the week's median of the builds past 200 ms, with no pointer or not-built mark, while \u00a74.5:5528 and \u00a76:3136 got one. TD-3411 is told to remove its not-built words, so after it this sentence would contradict \u00a76; point it at What a build costs, or name it in TD-3411's Fix. 3. The judged median (design 4.4 'The budget is the own work', TD-3218's Done when) pools builds after any one repo moved. Moves of small repos are quick and counted, so enough of them can hold the median under 200 ms while every build after the largest repo moved, the case this entry is about, is over it. Naming the moved repo on the rows line, or having TD-3218 also read the largest repo's median, would close that.",
+   "by": "ao-shiftlead-first-read-td-3375",
+   "to": "second-read",
+   "head": "36caa97c414657ddf76cbf9d4195bac6868564b8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3375",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T15:17:54Z",
+    "ended": "2026-12-17T15:19:58Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 1493665,
+      "cache_write": 154450,
+      "input": 30,
+      "output": 10969,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0263
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 46,
+      "output": 14382,
+      "cache_read": 2701546,
+      "cache_write": 140016,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2443
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-17T15:19:58Z"
   }
  ],
  "intent": null,
