@@ -18,8 +18,8 @@ from typing import Any
 from shiftlead import stage_job
 from shiftlead.stage_job import JobAct, JobReading
 from shiftlead.stage_job_start import lane_of
-from shiftlead.stage_make import CREATE_MOVED, MOVED, Made, _came
-from shiftlead.stage_start import NoRoom, NotStarted
+from shiftlead.stage_make import CREATE_MOVED, MOVED, Made, _came, pr_open
+from shiftlead.stage_start import NoRoom, NotStarted, Nudge
 from shiftlead.stagerecord import StageStore, StateMoved
 
 LOST_TWICE = "two job sessions in a row were lost or went silent"
@@ -44,6 +44,7 @@ class JobReach:
     close_line: Callable[[str], None]
     end: Callable[[str], Any]
     look: Callable[[Mapping[str, Any]], str | None] | None = None
+    nudge: Nudge | None = None  # a line to a holder at rest (§4.9c act 4, TD-3459); None: none
 
 
 def _offer(
@@ -158,7 +159,8 @@ def make(
         if act.name == "offer":
             offering = (record, deepcopy(found), held)
         elif act.name == "offer-again" and act.case == "to-person":
-            got = _to_person(store, record, LOST_TWICE, reach)
+            pr = stage_job.open_pr(record, s)  # the work is not lost (§4.9c *A second loss names the pull request*)
+            got = _to_person(store, record, f"{LOST_TWICE}. {pr_open(pr)[:-1]}" if pr else LOST_TWICE, reach)
         elif act.name == "offer-again":
             try:  # a silent holder may still run: it is ended before another takes the job (§4.9d)
                 freed = bool(reach.end(str(held)))  # a live holder's place is the replacement's (TD-2512)

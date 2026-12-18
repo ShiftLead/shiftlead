@@ -205,6 +205,8 @@ PERSON_NODE_BOUND = (HOME_EDITS | NODE_ACTS | frozenset({"inbox", "inbox_delete"
 # runs*, TD-2065): the home's stage pass marks a built-in seat's old record superseded and moves its mail, which the
 # home holds for every host. `team_node_cannot` (§4.9d *A team on a node*, TD-2068): the home's stage pass marks a team
 # on a node *cannot run* on the home's host record, and `builtins_node_cannot` a built-in set's seat on a node.
+# `stage_nudge` (§4.9c act 4 *Nudged before it is replaced*, TD-3459): the home's stage pass alone asks it, and routes
+# it to a node as an act of its own; a node never forwards one.
 HOME_ONLY = frozenset(
     {
         "host_branch",
@@ -216,6 +218,7 @@ HOME_ONLY = frozenset(
         "seat_moved",
         "team_node_cannot",
         "builtins_node_cannot",
+        "stage_nudge",
     }
 )
 # What the home serves to a call a node forwards (§4.4a *A node forwards; the home answers*, TD-2581): an allow list,

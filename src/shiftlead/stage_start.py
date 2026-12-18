@@ -12,10 +12,11 @@ TD-2068), as the team's `team_show` reading names it, and a job's on its repo's 
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from sessionorc import builtinstore, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
@@ -659,3 +660,57 @@ def close_ended(call: Any, holder: str, why: str) -> bool:
         return False
     log.info("%s: closed, %s", holder, why)
     return True
+
+
+NudgeKind = Literal["stage", "job", "audit"]
+
+
+def nudge_line(kind: NudgeKind, ref: str, minutes: int, stage: str | None = None) -> str:
+    """The one line a holder at rest is sent (design §4.9c act 4 *Nudged before it is replaced*, TD-3459): a stage's
+    session names its entry `ref` and `stage`, a job's its key, an audit's its key. `minutes` are its rest's. Nothing in
+    it is a session's words."""
+    what = {
+        "stage": f"your stage is not ended: `{ref}`, stage `{stage}`",
+        "job": f"your job is not ended: `{ref}`",
+        "audit": f"your audit is not ended: `{ref}`",
+    }[kind]
+    return (
+        f"[shiftlead] you have been idle {minutes} minutes and {what}. Carry on from where you stopped, and run "
+        "`ao stage end` when its work is done. If only a person can clear what stops you, ask them with "
+        "`ao msg person`."
+    )
+
+
+def nudge(call: Any, holder: str, rest: datetime, line: str) -> dict[str, Any]:
+    """Ask the host of `holder` to type `line` to it for the rest begun at `rest` (§4.9c act 4 *How it is sent*,
+    TD-3459), with none of the repo's locks held: the answer is `{answer: left|later|tried|sent}`, and `skipped:
+    build` where its node is at another build, so no line can reach it. A record gone answers `left`."""
+    try:
+        got = call("stage_nudge", id=holder, rest=rest.isoformat(), line=line)
+    except AgentUnavailable:
+        raise
+    except AgentError as e:
+        if str(e).startswith(f"no session {holder.split('@', 1)[0]}"):
+            return {"answer": "left"}
+        raise
+    return dict(got) if isinstance(got, Mapping) else {"answer": "left"}
+
+
+Nudge = Callable[[str, datetime, str], Mapping[str, Any]]
+
+
+def nudge_holder(
+    send: Nudge | None, holder: str, rest: datetime | None, minutes: timedelta, kind: NudgeKind, ref: str,
+    stage: str | None = None,
+) -> Mapping[str, Any]:  # fmt: skip
+    """A pass's nudge act (§4.9c act 4, TD-3459) on the holder `holder` at rest since `rest` for `minutes`, through
+    `send` (a reach's `nudge`): the host's answer. With no `send` or no rest, nothing is asked and the answer is
+    `left`; a failure is logged and answered `left`, so the next pass asks again."""
+    if send is None or rest is None:
+        return {"answer": "left"}
+    line = nudge_line(kind, ref, int(minutes.total_seconds() // 60), stage)
+    try:
+        return send(holder, rest, line)
+    except Exception:  # noqa: BLE001 — one nudge's failure is the next pass's to try again
+        log.exception("the nudge of %s for %s failed", holder, ref)
+        return {"answer": "left"}
