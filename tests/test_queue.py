@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import ledger, queue
-from sessionorc.models import ProgressEntry, Session
+from sessionorc.models import MailEntry, ProgressEntry, Session
 
 NOW = datetime(2026, 10, 16, 12, 0, tzinfo=UTC)
 TODAY = NOW.date().isoformat()
@@ -55,6 +55,7 @@ def _rec(rid: str, repo: str, *refs: str, state: str = "working", lane: list[str
     s = Session(id=rid, name=rid, kind="interactive", adapter="shell", dir=repo, repo=repo, state=state)  # type: ignore[arg-type]
     s.progress = [ProgressEntry(ref=r, at=(NOW - timedelta(hours=1)).isoformat()) for r in refs]
     s.lane, s.team, s.unattended = list(lane), team, True
+    s.since = (NOW - timedelta(hours=1)).isoformat()  # at rest past the Queue's five minutes (TD-3421)
     return s
 
 
@@ -191,8 +192,9 @@ def test_each_row_state_word(tmp_path):
         "TD-013": ("stalled", None),
     }
     assert rows["TD-004"]["holder"] == {"id": "w1", "name": "w1", "state": "working"}
-    # an idle holder that waits on a question is not stalled
-    again = _cards({root: r}, recs, waiting={"w2"})["cards"]
+    # an idle holder that waits on a question of its own about the row is not stalled (TD-3421)
+    asked = MailEntry(id="m-1", from_="w2", to=["person"], at=NOW.isoformat(), kind="ask", text="?", about="TD-012")
+    again = _cards({root: r}, recs, questions=[asked])["cards"]
     assert next(c for c in again if c["top"]["id"] == "TD-012")["top"]["state"] == "held by w2"
 
 

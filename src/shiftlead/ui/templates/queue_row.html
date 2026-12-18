@@ -16,7 +16,7 @@
 {%- elif r.then_yours or r.early or r.held_by %}<span class="qstate s-waiting">{{ sw }}</span>{# *waiting, then yours* and *asked early*: teal, their need no test reads (TD-1926, TD-2184) #}
 {%- elif r.needs %}<span class="qstate needs">{{ needs_word(r) }}</span>
 {%- elif r.state %}{% set cls = "qstate s-" ~ ('restart' if r.restart_word else r.state.split(' ')[0] | replace('#', 'pr')) ~ (" done" if r.archived else "") %}
-{%- if opens %}<a class="{{ cls }}" href="/focus/{{ r.holder.id }}" title="open {{ r.holder.name }}">{{ sw }}</a>{% else %}<span class="{{ cls }}"{{ op_by(r.applying) }}>{{ sw }}</span>{% endif %}{% endif %}{% endmacro %}
+{%- if opens %}<a class="{{ cls }}" href="/focus/{{ r.holder.id }}" title="{{ stalled_title(r.holder) if r.state == 'stalled' else 'open ' ~ r.holder.name }}">{{ sw }}</a>{% else %}<span class="{{ cls }}"{{ op_by(r.applying) }}>{{ sw }}</span>{% endif %}{% endif %}{% endmacro %}
 
 {# the row's controls, defined once (design §4.5 screen 12 *any open row*, §4.5a *Queue card: what needs the
    person*; TD-900, built by TD-905): drawn on a Queue card's open rows and imported by the Inbox's ledger row, so

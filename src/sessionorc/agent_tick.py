@@ -6535,9 +6535,9 @@ class TickMixin:
 
     async def _queue_pass(self, now: datetime) -> None:
         """The Queue's reading (§4.4 *The Queue*, TD-769), at the home when the tick finds it due (`_queue_due`) and
-        in a press's own call: derived from the repo readings, the live graph's claims, who waits on a question (the
-        person's, or a reader holding a PR's ask) and the doing log, and told by a `queue` event that carries no
-        reading when it changed — its `at` aside; each page asks for its own (§4.4 *One owner*, TD-2589). A surprise
+        in a press's own call: derived from the repo readings, the live graph's claims and their holders' own
+        questions, the person inbox and the doing log, and told by a `queue` event that carries no reading when it
+        changed — its `at` aside; each page asks for its own (§4.4 *One owner*, TD-2589). A surprise
         is a log line, and the last reading stands."""
         # what this reading is derived from, taken before it is read: a change that lands while it is read is
         # still a change at the next tick
@@ -6547,13 +6547,9 @@ class TickMixin:
         held = False
         try:
             claims = queue_mod.claims_key(self._graph().values())
+            # each holder's own questions are read by the reading itself, from its `outbox` and the person inbox by
+            # its address (§4.4 *When a holder is stuck*, TD-3421)
             graph = list(self._graph().values())
-            # by record id: an inbox names a node's sender `id@host`, as the readers' asks do
-            waiting = {naming.split_address(k)[0] for k in work_mod.waiting_of(self.person_inbox)}
-            for r in graph:
-                for a in (r.prs_waiting(home=self.host) or {}).get("asks") or ():
-                    if isinstance(a, dict) and a.get("from"):
-                        waiting.add(naming.split_address(str(a["from"]))[0])
             doing = {t: list(r) for t, r in self.doing_log.rings.items()}
             applied = {r: self._applied(r, v) for r, v in self._repos.items()}
             # a repo with no archive yet (after a restart, before its first ledger read) keeps the last cards
@@ -6570,7 +6566,7 @@ class TickMixin:
                 held = True
             else:
                 got = queue_mod.reading(
-                    applied, graph, now, waiting=waiting, doing=doing, questions=list(self.person_inbox),
+                    applied, graph, now, doing=doing, questions=list(self.person_inbox),
                     archived=self._archived, host=self.host,
                     # the person's handed asks, the Inbox's own list: the handed cover (TD-1660)
                     handed=handed_list(self._graph()),

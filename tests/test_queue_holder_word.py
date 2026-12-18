@@ -76,7 +76,9 @@ def test_an_unattended_idle_holder_still_reads_stalled_its_pill_the_stuck_record
     assert t["state"] == "stalled" and t["holder"]["id"] == "b-idle", "the record the word stands for, not claim[0]"
     assert c["status"] == "stalled" and c["stalled_holder"]["id"] == "b-idle"
     html = _row_html({**t, "depth": 1})
-    assert '<a class="qstate s-stalled" href="/focus/b-idle" title="open b-idle">stalled</a>' in html
+    # its title says since when and opens it (§4.5a *Queue card: stalled's hover*, TD-3421)
+    assert '<a class="qstate s-stalled" href="/focus/b-idle" title="idle since ' in html
+    assert ' · open b-idle">stalled</a>' in html
     assert 'class="qpill mono" href="/focus/b-idle"' in html
 
 
@@ -118,7 +120,8 @@ def test_the_header_draws_with_you_once_as_a_link_and_one_stalled(tmp_path):
     (shaped,) = _shaped(_cards({root: r}, [_rec("b-idle", root, "TD-001", state="idle")]))
     head = _card_html(shaped).split('<div class="qrows">')[0]
     assert head.count(">stalled<") == 1
-    assert '<a class="qstatus s-stalled" href="/focus/b-idle" title="open b-idle">stalled</a>' in head
+    assert '<a class="qstatus s-stalled" href="/focus/b-idle" title="idle since ' in head
+    assert ' · open b-idle">stalled</a>' in head
     assert 'class="qpill mono" href="/focus/b-idle"' in head, "the top entry's pill stands"
 
 

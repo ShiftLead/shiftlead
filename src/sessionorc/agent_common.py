@@ -21,7 +21,7 @@ import struct
 import tarfile
 import time
 import unicodedata
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -1529,6 +1529,20 @@ def idle_from(s: Session) -> datetime | None:
         with contextlib.suppress(ValueError, TypeError):
             if iso:
                 times.append(_parse(iso))
+    return max(times) if times else None
+
+
+def rest_from(s: Session, questions: Iterable[Any] = ()) -> datetime | None:
+    """When a holder's rest counts from on a Queue row (design §4.4 *When a holder is stuck*, TD-3421): the later of
+    `idle_from(s)` and the newest readable `closed_at` or `expired_at` among `questions`, its own
+    (`queue.own_questions`), since an answer or a lapse rings it; None where none of them is readable. `idle_from`
+    is the idle rules'."""
+    times = [t] if (t := idle_from(s)) else []
+    for q in questions:
+        for name in ("closed_at", "expired_at"):
+            v = q.get(name) if isinstance(q, Mapping) else getattr(q, name, None)
+            if (at := instant(v)) is not None:
+                times.append(at)
     return max(times) if times else None
 
 

@@ -65,7 +65,7 @@ from shiftlead.ending import (
 from shiftlead.org import MANAGER_WHEN
 
 from . import uiconf
-from .common import _age, editor_file, editor_link, host_name, static_url, templates
+from .common import _age, _clock, editor_file, editor_link, host_name, static_url, templates
 from .transcript import transcript_editor
 
 # A record's state as its card's class (§4.5 *The card's anatomy*): the two whose word is not a class name
@@ -950,17 +950,6 @@ def mode_line(s: Mapping[str, Any], by_id: Mapping[Any, Mapping[str, Any]] | Non
     via = MODE_VIA_WORDS.get(str(s.get("mode_via") or ""), "")
     tail = " ".join(x for x in (who, via) if x)
     return f"{word} since {at}" + (f" · {tail}" if tail else "")
-
-
-def _clock(iso: Any) -> str:
-    """An instant as the host's local clock, *14:00*, with the day once it is not today (*Thu
-    14:00*) — `stop_note`'s form, so a time on a card reads the same wherever it is. "" for anything
-    unreadable, which costs a line its time and never the page."""
-    at = instant(iso)
-    if at is None:
-        return ""
-    at = at.astimezone()
-    return ("" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")) + f"{at:%H:%M}"
 
 
 def adapter_missing(s: Mapping[str, Any]) -> dict[str, str] | None:
