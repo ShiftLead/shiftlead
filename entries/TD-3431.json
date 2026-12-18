@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3431",
+ "holder": null,
  "branch": "build-td-3431",
  "pr": 6394,
  "entered_at": "2026-12-18T01:15:28Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "a4d1327c34d6c589219599237625468a52d7c4f0",
+   "head": "42492a34c4b1578220838d63af837018a1e011ae",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -240,6 +240,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T01:15:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 42492a34c. Ready: the eight written-out copies and the seat idle close all call gitinfo.clean_and_pushed (work_left is None), no copy is left under src/sessionorc, design \u00a76 rule 3 and docs/history/TD-3431.md carry the seat change, the table test covers zero, a number, empty, missing, not-a-number and no reading (its missing-count rows fail on main's seat close and pushed outcome), the precheck is green, and the UI check's screenshot shows the card's '1 unpushed' flag as its line says. Two findings, neither blocking. (1) The PR body says 'No page changes: nothing under src/shiftlead/ui/ is touched', but the diff changes src/shiftlead/ui/cards.py (+8 -4), as the body's own bullet above it says; the UI check is there, so only the sentence is wrong. (2) One looser copy still stands outside the entry's listed files: cards.ready_to_close (src/shiftlead/ui/cards.py:1670-1673) reads git.get('dirty', 0) == 0 and git.get('unpushed', 0) == 0, so a missing count draws 'tree clean' and 'branch pushed' as passed, and an empty reading drops both rows; it should read gitinfo.known_count or work_left, in a follow-up entry.",
+   "by": "ao-shiftlead-protected-read-td-3431",
+   "to": "merge",
+   "head": "42492a34c4b1578220838d63af837018a1e011ae",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3431",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T01:21:08Z",
+    "ended": "2026-12-18T01:23:36Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1375513,
+      "cache_write": 76519,
+      "input": 34,
+      "output": 9362,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3427
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 36,
+      "output": 11877,
+      "cache_read": 2150260,
+      "cache_write": 129871,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7292
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T01:23:36Z"
   }
  ],
  "intent": null,
@@ -286,5 +339,10 @@
   }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "42492a34c4b1578220838d63af837018a1e011ae",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
