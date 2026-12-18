@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6401",
+ "holder": null,
  "branch": "lift/TD-297/until-2026-12-18",
  "pr": 6401,
- "entered_at": "2026-12-18T00:23:33Z",
+ "entered_at": "2026-12-18T00:25:14Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "83918d61c18ec8e3080a23ffa9d26c1f991cb224",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "83918d61c18ec8e3080a23ffa9d26c1f991cb224",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "83918d61c18ec8e3080a23ffa9d26c1f991cb224",
    "at": "2026-12-18T00:23:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at head 83918d61c (one commit on 65157439b, mergeable clean, cadence/precheck green). The diff is docs/ledger/TD-297.md alone: the Blocked by line 'until 2026-12-18' goes and one Log line is added, '2026-12-18: gate lifted: until 2026-12-18 \u2014 by kmaster; date reached'. Check re-run from the evidence: date -u reads 2026-12-18, the gate's UTC day (cadence 2.14), so the date is reached; the branch is keyed lift/TD-297/until-2026-12-18 as 2.14 says; the line has the shape of the entry's 2026-11-20 lift and of #6400's. Nothing else in the entry changes; it stays Open, Kind live-check, Owner grinder, now with no gate, which is what the 2026-11-20 look asked for (next look 2026-12-18). No held path, no behaviour, design, control or UI change. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-6401",
+   "to": "merge",
+   "head": "83918d61c18ec8e3080a23ffa9d26c1f991cb224",
+   "at": "2026-12-18T00:25:14Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "83918d61c18ec8e3080a23ffa9d26c1f991cb224",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
