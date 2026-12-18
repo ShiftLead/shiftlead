@@ -1,6 +1,6 @@
 # ADR 2026-12-17: AgentsInTheCloud — a sandboxed desk on your own server, and what shiftlead can learn from it
 
-Status: survey, for discussion (2026-12-17, at Paul's request); lessons 1 and 2 answered. It says what AgentsInTheCloud is, how shiftlead
+Status: survey, for discussion (2026-12-17, at Paul's request); lessons 1 to 3 answered. It says what AgentsInTheCloud is, how shiftlead
 differs from it, and what is worth borrowing. Nothing here changes the design by itself; Paul's answers go under a
 *Decided* section once given.
 
@@ -163,6 +163,11 @@ plan login (note 1 above); and no authentication on the strength of *"keep it on
   to the agent, and whether it names what to allow, so an unattended session can ask the person for a `host:port`
   rather than only failing. It also checks how the person allows a private `host:port` (a repo's database, the
   home's link), and whether a policy can be set per node or per repo, not only per machine. TD-3270 has a note.
+- **Lesson 3, a view of the running app: declined**, as the in-app diff was (TD-2906). Screenshots (`ao msg --shot`)
+  and the person's own tools are enough, and the person opens the worktree when a PR waits. **Kept as a note:** a
+  link only, where a session that starts a dev server registers its address and the Queue card and Focus show it to
+  click (no proxy, no embedded browser). It is to be raised again if the person finds themselves asking sessions
+  where their app runs. No entry is filed.
 
 ## What was checked
 
