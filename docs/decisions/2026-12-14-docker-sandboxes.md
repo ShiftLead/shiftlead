@@ -166,9 +166,17 @@ live ones), by hand, with a repo copy:
    (Only if 4 passes.)
 6. Measure: the VM's start time, memory per idle sandbox, and what the agent can still reach (`curl` to an
    unlisted host, a write to `.git/hooks` of the mounted tree).
+7. (Added 2026-12-18.) The secret guard, with a throwaway token: `git push` over HTTPS and `gh` work while the
+   sandbox holds only a placeholder; the placeholder sent to another host stays one; a secret read from Doppler by
+   `--command` works; a search of the sandbox's environment and files finds no real value, the Claude login's
+   included, before and after a refresh.
+8. (Added 2026-12-18.) The image: load an existing container node's built image with `sbx template load` and start from
+   it. Record what had to change.
+9. (Added 2026-12-18.) The policy: what the agent sees when a host is refused, whether a private `host:port` can be
+   allowed, and whether a rule holds for one sandbox only.
 
 The trial is ended by a short note appended to this document, as the gortex trial's was, with the numbers.
-A pass is items 2, 3 and 4 working; any one failing closes D.
+A pass is items 2, 3 and 4 working; any one failing closes D. Item 7 decides whether a sandbox is also the secret guard.
 
 ### If it passes: where it plugs in
 
@@ -195,6 +203,45 @@ The decision answers two questions below in part: question 1, in that the isolat
 the person who wants it (which of its protections matter most stays open); question 3, in that a sandbox is a
 node, so the sessions in it share it (whether such a node holds one session or many stays open). The rest stay
 open for that entry's design round.
+
+## Addition, 2026-12-18: the secret guard, and bringing our own image
+
+Paul, after the [AgentsInTheCloud survey](2026-12-17-agents-in-the-cloud.md): hiding secrets from the agents is wanted, and
+*"I definitely don't want to reinvent when we can use sandbox tools that make sense"*. So shiftlead builds no
+secret proxy of its own; this section says what `sbx` offers and what the trial has to show. From Docker's docs,
+read 2026-12-18 through a summarising fetch; nothing was run.
+
+**The secret guard.**
+
+- **Any secret, bound to chosen hosts.** A [custom secret](https://docs.docker.com/sandboxes-cli/configuration/credentials/custom-secrets/)
+  names its hosts (`--host`, repeatable) and may belong to one sandbox (`--sandbox`). The process inside sees a placeholder;
+  the proxy on the host puts the real value in, in **request headers only**, and a local sandbox's
+  proxy masks the secret in responses. The command is marked experimental.
+- **The value can come from a command on the host**, run when it is needed (`--command 'gh auth token'` is the docs'
+  example; local sandboxes only). `doppler secrets get <NAME> --plain` should fit the same slot, which would keep Doppler the one store and
+  `doppler run` out of the box. The docs do not name Doppler: **unconfirmed**.
+- **GitHub** is a [built-in service](https://docs.docker.com/ai/sandboxes/security/credentials/). How `git push` over HTTPS
+  gets its token is not described; an example in the [older kit format](https://docs.docker.com/ai/sandboxes/customize/kits/) injects it with the username `x-access-token`
+  for *"Git over HTTPS"*, so the base64 case looks handled. **Unconfirmed.** SSH keys stay on the host, through a
+  forwarded agent that is [on by default](https://docs.docker.com/sandboxes-cli/workflows/git/).
+- **A blocked host** is refused at once and recorded as an [approval request](https://docs.docker.com/ai-governance/local/approvals/).
+  The sandbox gets a message naming the destination (*"Approval required for api.example.com"*), and the person answers with
+  `sbx policy approval respond`, for that sandbox and that destination, port included. A host a deny rule names is refused with no
+  request to approve. Rules can be scoped to one sandbox, so to one node.
+- **Not covered:** a secret that does not travel in an HTTP header (a database password), and how a Claude
+  subscription login's refresh is kept on the host, which the pages read do not say.
+
+**Our own image.** Yes, from a Dockerfile, and most of what a container node has now carries over.
+
+- `sbx` takes [an image of ours](https://docs.docker.com/ai/sandboxes/customize/templates/): Docker's base or any Linux image with
+  curl, git, CA certificates, bash, a non-root user `agent` at uid 1000 that the image runs as, and an `ENTRYPOINT` or `CMD`. No registry is needed:
+  `docker image save`, [`sbx template load`](https://docs.docker.com/sandboxes-cli/usage/), then `--template`.
+- The container node already ends in a built image: the repo's own (`devcontainer build`), then a generated
+  Dockerfile that adds tmux and the `ao` links (§4.4a). That image is what would be loaded, with the `agent` user added.
+- **What does not carry over is the rest of `devcontainer.json`.** The docs do not mention the file. Its features are in the image
+  once built; its lifecycle commands and `remoteUser`, which the node's
+  generated definition keeps today, are not, so the home would run or translate them. The repo's own mounts are dropped
+  already, on purpose (§4.4a); shiftlead's two would need a sandbox's equivalent.
 
 ## Questions for Paul
 

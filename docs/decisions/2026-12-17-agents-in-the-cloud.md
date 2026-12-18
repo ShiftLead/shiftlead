@@ -18,7 +18,8 @@ finding: the desk is a commodity, and the organisation is the product.**
   before a merge, no grants between sessions, no ledger or board, no policy that works on unattended sessions, and no
   pause before a usage limit. It shows usage, but does not act on it.
 - It takes away one claim shiftlead could still make against T3 Code. **Its Claude Code CLI runs in a terminal in
-  the browser**, so being able to take over the agent's own terminal is no longer shiftlead's alone.
+  the browser**, so being able to take over the agent's own terminal does not set shiftlead apart from every
+  desk. §3 rests on the combination, not on the terminal.
 
 ## Context
 
@@ -142,8 +143,8 @@ plan login (note 1 above); and no authentication on the strength of *"keep it on
 ## What this would mean for the design, if Paul agrees
 
 - **§3** gains a row for AgentsInTheCloud.
-- **§4.5c**'s *"the desk is a commodity"* gains another example. Its terminal-takeover sentence should not say any
-  more that only shiftlead has it.
+- **§4.5c**'s *"the desk is a commodity"* gains another example. (Corrected 2026-12-18: this line also said §4.5c
+  claims terminal takeover as shiftlead's alone. It does not, so nothing there is withdrawn.)
 - Lessons 1 and 2: see *Decided*. Both are evaluated under TD-3270, and nothing is built for them now.
 
 ## Decided (Paul, 2026-12-17)
@@ -190,4 +191,4 @@ nothing; its Bitbucket package asks for a pull-request OAuth scope, whose use wa
 ## What this ADR does not do
 
 It designs nothing. It files TD-3483 (lesson 5) and adds two notes to TD-3270 (lessons 1 and 2). The §3 row and
-the §4.5c rewording under *What this would mean for the design* are not made here.
+the §4.5c example under *What this would mean for the design* were made in a PR of their own (2026-12-18).
