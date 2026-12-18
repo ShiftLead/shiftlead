@@ -1,6 +1,6 @@
 # ADR 2026-12-17: AgentsInTheCloud — a sandboxed desk on your own server, and what shiftlead can learn from it
 
-Status: survey, for discussion (2026-12-17, at Paul's request); lesson 1 answered. It says what AgentsInTheCloud is, how shiftlead
+Status: survey, for discussion (2026-12-17, at Paul's request); lessons 1 and 2 answered. It says what AgentsInTheCloud is, how shiftlead
 differs from it, and what is worth borrowing. Nothing here changes the design by itself; Paul's answers go under a
 *Decided* section once given.
 
@@ -157,6 +157,12 @@ plan login (note 1 above); and no authentication on the strength of *"keep it on
   to another host staying a placeholder; how a repo's Doppler secrets reach a sandbox without `doppler run` putting
   the real values inside; and the Claude login's refresh kept on the host. No entry of its own is filed. TD-3270 has
   a note.
+- **Lesson 2, a default network policy: the same answer, evaluated through Docker Sandboxes.** Its egress is
+  already deny-by-default: an allow list of domains, UDP and ICMP blocked, and sandboxes that cannot reach each
+  other. The trial under TD-3270 also checks the part AgentsInTheCloud does better: what a blocked request returns
+  to the agent, and whether it names what to allow, so an unattended session can ask the person for a `host:port`
+  rather than only failing. It also checks how the person allows a private `host:port` (a repo's database, the
+  home's link), and whether a policy can be set per node or per repo, not only per machine. TD-3270 has a note.
 
 ## What was checked
 
