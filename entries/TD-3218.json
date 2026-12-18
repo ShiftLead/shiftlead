@@ -6,11 +6,13 @@
  "holder": null,
  "branch": "check-td-3218-gate",
  "pr": 6408,
- "entered_at": "2026-12-17T23:27:48Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
- "waits": "merging",
+ "entered_at": "2026-12-18T00:16:19Z",
+ "counts": {
+  "build:refused": 1
+ },
+ "moves": 1,
+ "offers": 0,
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -87,6 +89,15 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T00:15:29Z"
+  },
+  {
+   "from": "build",
+   "outcome": "refused",
+   "reason": "the merge gate failed on review",
+   "by": "home",
+   "to": "build",
+   "head": "a5ccc512a66ae1be0f22da2ff6e6f9338de683aa",
+   "at": "2026-12-18T00:16:19Z"
   }
  ],
  "intent": null,
@@ -119,9 +130,5 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": 6408,
- "merging": {
-  "head": "a5ccc512a66ae1be0f22da2ff6e6f9338de683aa",
-  "stage": "build",
-  "outcome": "check-waits"
- }
+ "merging": null
 }
