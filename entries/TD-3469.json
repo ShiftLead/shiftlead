@@ -2,18 +2,18 @@
  "id": "TD-3469",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3469",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
- "entered_at": "2026-12-18T18:32:59Z",
+ "entered_at": "2026-12-18T18:38:57Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:ship": 3,
-  "second-read:changes-wanted": 2
+  "second-read:changes-wanted": 3
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "b2a020ff8c2fae29b8981115fb81f441ba8aa335",
+   "head": "557b5d85a8235fb0ed0013f5f3ea63c0280c89ac",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -395,6 +395,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T18:32:59Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6417 at 557b5d85a against app.js and app.py at that head. The design holds on the Queue; the server side, the gate's spacing, the keep, `data-pressdrawn` and `passed` rules all check out against the code. Synopsis, history and review record fit. Four findings, one blocking. 1. BLOCKING. A card's page on a hidden 304. Rule 4 says of both pages that on a 304 the page \"draws only where the read was asked whole or the page is hidden, a whole draw of the held reading, as such a read draws today\", and TD-3481's Fix says the same (`document.hidden` \u2192 `drawWhole`). That is today's Queue only: its `read()` tests `document.hidden || ask.whole` (app.js:8859), and rule 4's own *A hidden page* sentence names the Queue. The card page's `read()` draws whole only where asked (`if (ask.whole && !boxOpen()) drawWhole(true); else patch()`, app.js:7310), and screen 12 *The card's page* has arrivals and a group change wait for Refresh, hidden or not. Built as written, a hidden card's page redraws its held reading whole at every 304: waiting items are drawn with no Refresh, focus in the card is lost, and a `drawWhole()` without its `back` argument navigates to the Queue where the id left, which screen 12 forbids (*A hidden card's page never navigates*). Wanted: say the hidden whole draw of the Queue alone, and that a card's page draws on a 304 only where the read was asked whole (and no box is open); the same in TD-3481's Fix, with a Done-when line for it. With that, one more case needs a word: the card page's hide ends the pointer's hold with no patch (app.js:7335), so a unit passed over under the pointer is drawn today by the next read's patch and by nothing after a 304; the hide can patch the held reading as every other hold's end does. 2. Not blocking. \"The validator is the reading's\" is not true after a rank move: `setUpnext` (app.js:8399, from `moved` and `refused`) reorders the held reading in place, and the validator still names the served order. Where the home's order comes back to that one by another hand before the next body (a second tab), the read is answered 304 and the page keeps showing its own order; today that read's 200 corrects the reading. Cure: a rank move drops the validator until a body is taken. 3. Not blocking. *One read answers a burst of moves* still says a move that lands while a read is out \"is answered by one more read when that read ends\"; the next sentence and TD-3482 make that no sooner than 5 s after the read ends, outside the page's own press. The older sentence wants the same qualifier. 4. Not blocking (the first read's nit, counted here too). \"Read on the live copy on 2026-12-17 (TD-3315) \u2026 15 of the 17 watched\" is a dated measurement in the design text; the repo's rule puts it in docs/history/TD-3469.md, which already holds it.",
+   "by": "ao-shiftlead-second-read-td-3469",
+   "to": "design",
+   "head": "557b5d85a8235fb0ed0013f5f3ea63c0280c89ac",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T18:34:19Z",
+    "ended": "2026-12-18T18:38:57Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1108830,
+      "cache_write": 136248,
+      "input": 22,
+      "output": 17227,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8637
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 116,
+      "output": 73705,
+      "cache_read": 7915088,
+      "cache_write": 336221,
+      "turns": 58,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.3896
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:38:57Z"
   }
  ],
  "intent": null,
