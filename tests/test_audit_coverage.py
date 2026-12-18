@@ -624,8 +624,7 @@ def test_a_measure_on_a_pin_whose_take_has_no_unattended_still_takes_its_slot(sl
     path = Path(slot_tree["mod"].__file__)
     path.chmod(0o644)  # copied from the read-only cache
     path.write_text(
-        "def take(what, repo='', sid=None, say=None, sleep=None):\n"
-        "    return {'what': what, 'repo': repo}\n"
+        "def take(what, repo='', sid=None, say=None, sleep=None):\n    return {'what': what, 'repo': repo}\n"
     )
     got = stage_audit_measure.slot_taker(Path(__file__).parent.parent)("audit tests")
     assert got is not None and got["what"] == "audit tests"
