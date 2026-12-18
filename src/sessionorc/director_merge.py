@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, held, paths, reports, sync, workorders
+from sessionorc import cadence, held, paths, reports, review_line, sync, workorders
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant
 from sessionorc.models import is_live
@@ -31,7 +31,6 @@ NOT_DOCS = ("docs/design.md", "docs/design/**", "docs/briefs/**", "docs/decision
 MANY_FILES = 100
 DIFF_CUT = 200_000  # `ao pr show`'s diff is cut here, `truncated: true` (§4.7)
 PASSED = ("SHIP", "FIXED")  # the review evidence a ready PR carries (§4.9b *Acting by delegation*)
-REVIEW_HEAD = "cadence-review:"
 GH_TIMEOUT = 30.0
 _LEDGER_FILE = re.compile(r"(?:^|/)(?:archive/)?(TD-\d+)\.md$")
 
@@ -125,14 +124,13 @@ def bound(root: Path | str, setting: Any) -> Bound | str:
 
 
 def evidence(bodies: Iterable[str]) -> str | None:
-    """The verdict word of the newest comment whose first line starts `cadence-review:` (`bodies` oldest first, as gh
-    gives them), whatever head it was posted at — upper-cased, `SHIP`, `FIXED` or `BLOCK` — else None."""
+    """The verdict of the last `cadence-review:` line of the newest comment that has one (`bodies` oldest first, as gh
+    gives them), whatever head it was posted at — `SHIP`, `FIXED` or `BLOCK`, read as the gate reads it
+    (`review_line`, TD-3423) — else None."""
     word = None
     for body in bodies:
-        first = (str(body or "").lstrip().splitlines() or [""])[0].strip()
-        if first.startswith(REVIEW_HEAD):
-            rest = first[len(REVIEW_HEAD) :].strip()
-            word = (re.split(r"[\s·]+", rest, maxsplit=1)[0] or "").upper() or None
+        if hit := review_line.read(body):
+            word = hit[0]
     return word
 
 
