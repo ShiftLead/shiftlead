@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3412",
+ "holder": null,
  "branch": "build-td-3412",
  "pr": 6424,
  "entered_at": "2026-12-18T18:23:30Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "e817946cb73f1cdcb87f818aa2f406fbbd0aa219",
+   "head": "fd6740b04130bedb22d4b2f6e5a7e76ab8219492",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T18:23:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #6424 at fd6740b04130, second round. Ready to ship: 2 findings, none blocking. The three findings of the first read (at e817946) are cured. 1. The synopsis link: stage_end passes the read head, or the branch's head as the worktree last fetched it, through _apply and _to_person to StageStore.fallback, and StageStore.links looks for the entry's own synopsis, then that of the entry its Part of names at that head, open or archived. The three new tests assert the head each path hands on and both linked forms through to the landed item, and each fails by reading without the change. 2. The re-asked context running into one line is filed as TD-3484, Part of TD-3378. 3. test_the_plan_asks_the_homes_question_again_with_one_label_or_none runs gatesweep.plan and fails without the call in plan. What I checked afresh: the 470 tests of test_stagerecord, test_stage_make, test_stage_end, test_stage_merge and test_gate_sweep pass at the head and ruff is clean; the precheck status on the head is green; the branch merges into main cleanly. A probe landed a question with a recommended answer and read it back: the entry holds Back to design (default) first, the item's Recommended line is Back to design and its reason, **In full:** is the context's last nested bullet (the shape main's card fold from TD-3415 looks for), and the mark's digest equals the digest of the Ask and Answers the entry holds, so the gate sweep reads it as the same question. A round counts the end being made, since the history row is written before the question. An old mark with no digest still matches every reader of the mark. No sessionorc import of shiftlead, no control or page change, the design (\u00a74.9c, \u00a74.4's asked) and the history are in the pull request, and the primer needs no change. Findings, neither blocking: 1. The entry's Context holds the links bullet too (- Pull request #12 after Still open), where \u00a74.9c What the item holds says the entry's Context holds about, the rounds and Still open. question_detail writes the links into both. TD-3484's Fix already counts on the links being there, so the cure is the design's sentence: add the links to it, in TD-3484 or a later pull request. 2. A refused merge that goes back to a stage is written by stage_merge with from set to the stage whose outcome reached the merge, so the fallback's round reads Review, 17 December, the same as a review's changes wanted; the test's fixture row uses from: merge, which the home never writes, and so shows Merge, 17 December. The design asks only for stage and day, so this is within it, but the person cannot tell a refused merge from a read that wanted changes. Worth a line in TD-3484 or an entry of its own.",
+   "by": "ao-shiftlead-protected-read-td-3412",
+   "to": "merge",
+   "head": "fd6740b04130bedb22d4b2f6e5a7e76ab8219492",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3412",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T18:23:47Z",
+    "ended": "2026-12-18T18:29:13Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2059554,
+      "cache_write": 160079,
+      "input": 30,
+      "output": 18554,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6444
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 42,
+      "output": 18419,
+      "cache_read": 2174425,
+      "cache_write": 117680,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8186
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:29:13Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fd6740b04130bedb22d4b2f6e5a7e76ab8219492",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
