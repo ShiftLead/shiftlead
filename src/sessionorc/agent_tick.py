@@ -125,7 +125,7 @@ from sessionorc.agent_ids import given_of, settle_key
 from sessionorc.agent_mail import handed_list
 from sessionorc.agent_spend import SEAT_EVERY, _metered_of
 from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN
-from sessionorc.gitinfo import changed_files, git_info, work_left
+from sessionorc.gitinfo import changed_files, clean_and_pushed, git_info, work_left
 from sessionorc.instants import instant
 from sessionorc.models import (
     ALL_GRANTS,
@@ -1975,8 +1975,7 @@ class TickMixin:
             return
         if s.pane and not winding(s) and (s.restart_wanted or self._profile_gated(s.profile, now, s.team)):
             return  # a natural exit rule 2, or rule 1 after the pause, may replay; a kill or a winding one, neither
-        git = s.git or {}
-        if not all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed")):
+        if not clean_and_pushed(s.git):
             return
         if not s.pane:
             why = "killed"
@@ -2218,8 +2217,7 @@ class TickMixin:
         gone = False
         for s in [r for r in records if r.role == "anchor" and not r.suspended]:
             try:
-                git = s.git or {}
-                clean = all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed"))
+                clean = clean_and_pushed(s.git)
                 if s.state == "exited" and not clean:
                     continue  # its work is the *exited with unpushed work* row's, and the person's
                 if s.state == "scheduled" and s.host == self.host:
@@ -2275,8 +2273,7 @@ class TickMixin:
         alone (`_drop_extra` refuses a node's)."""
         if not isinstance(s.scale, dict) or not s.scale.get("drop") or s.host != self.host or s.superseded_by:
             return False
-        git = s.git or {}
-        clean = all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed"))
+        clean = clean_and_pushed(s.git)
         # one stopped before its brief went in never worked, and may carry no git reading yet (§4.3 *No send
         # until it is in*, TD-1637): not `_first_prompt_due`, whose given-up leg may be set on the exited record
         unbriefed = bool(s.first_prompt) and not s.first_prompt_sent_at and adapters.core_runs_start_hooks(s.adapter)
@@ -2348,12 +2345,7 @@ class TickMixin:
             return
         if self._profile_gated(s.profile, now, s.team) or self._just_restarted(s, now):
             return
-        git = s.git or {}
-        clean = (
-            git.get("dirty") == 0
-            and git.get("unpushed") == 0
-            and all(isinstance(git.get(k), int) for k in ("dirty", "unpushed"))
-        )
+        clean = clean_and_pushed(s.git)
         if not (closed_by_tick or clean):
             return  # work left, or not known: its replies keep saying it, and it declares when it can
         if self._window_full(s, now):
@@ -4452,8 +4444,7 @@ class TickMixin:
         sit-out's close is the same close (§4.9c), under `why: sit_out`."""
         if s.state != "idle" or s.suspended or not s.unattended:
             return False
-        git = s.git or {}
-        if not all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed")):
+        if not clean_and_pushed(s.git):
             return False  # work left, or not known: left open, and the Inbox row it is after any wrap-up
         if s.host != self.host and s.host not in self._link_muxes:
             return False  # its link is down: looked at again next tick (§4.4a)
@@ -6102,8 +6093,7 @@ class TickMixin:
         """A seat to close (§6 rule 3): hook-confirmed idle for `SEAT_IDLE_GRACE` — counted from the later
         of `since` and `subagent_at`, with no live subagent (TD-734: a seat that ended its turn on a
         reviewer subagent is working) — with its git known and nothing uncommitted or unpushed — a seat
-        that left work is the board's, as today."""
-        git = s.git or {}
+        that left work is the board's, as today; a seat whose git is not known is not closed (TD-3431)."""
         idle = agent_common.idle_from(s)  # from the later of `since`, `subagent_at` and `shells_at` (TD-734, TD-766)
         return bool(
             s.state == "idle"
@@ -6111,9 +6101,7 @@ class TickMixin:
             and idle is not None
             and now - idle >= (SEAT_ASK_LINGER if (s.seat or {}).get("trigger") == "asks" else SEAT_IDLE_GRACE)
             and not agent_common.on_its_own(s, now)
-            and git
-            and not git.get("dirty")
-            and not git.get("unpushed")
+            and clean_and_pushed(s.git)
             and not s.pending
         )
 

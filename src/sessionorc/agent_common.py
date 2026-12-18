@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import adapters, identity, link, logins, mail, paths
-from sessionorc.gitinfo import absolute_git_dir, toplevel
+from sessionorc.gitinfo import absolute_git_dir, clean_and_pushed, toplevel
 from sessionorc.instants import instant
 from sessionorc.instants import must as _parse
 from sessionorc.models import (
@@ -922,8 +922,9 @@ def _ended_by(s: Session, slot: str, was: str) -> str:
     if s.state == "exited" and was != "unpushed":
         return "the session exited"
     if was == "unpushed":
-        git = s.git if isinstance(s.git, dict) else None
-        return "pushed" if git is not None and not git.get("dirty") and not git.get("unpushed") else ""
+        # *pushed* is a claim a person reads: only a reading that knows both counts are nothing makes it; a count
+        # missing or not a number tells nothing, as a failed read does (TD-3431)
+        return "pushed" if clean_and_pushed(s.git) else ""
     if was in ("permission", "question", "needs"):
         return "answered in the terminal" if s.state != "needs-you" else ""
     if was == "limited":
@@ -1563,7 +1564,6 @@ def tick_ready(s: Session, now: datetime) -> bool:
     gated, hook-confirmed `idle` with nothing pending, no claim in progress, nothing declared, its git
     fields known and showing nothing uncommitted or unpushed, not past its stop or in a wrap-up. The
     home's own halves — the profile's gate, *just restarted*, the host — are the caller's."""
-    git = s.git or {}
     return bool(
         s.supervised
         and s.unattended
@@ -1579,9 +1579,7 @@ def tick_ready(s: Session, now: datetime) -> bool:
         and not s.restart_wanted
         and not any(e.status == "claimed" and e.source == "declared" for e in s.progress)
         and not (winding(s) or (s.run_until and now >= _parse(s.run_until)))
-        and all(isinstance(git.get(k), int) for k in ("dirty", "unpushed"))
-        and git.get("dirty") == 0
-        and git.get("unpushed") == 0
+        and clean_and_pushed(s.git)
     )
 
 
