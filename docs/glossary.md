@@ -128,6 +128,10 @@ not mix:
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
   flow's total cap, `max-moves`, bounds the whole trip. — *proposed* 2026-11-21 (design §4.9c).
+- **stage's question** — what the person reads when a stage's end sends an entry to them: the decision in one
+  sentence, two to four choices each with what it leads to, one of them recommended or none, and a short context. The
+  session that ends the stage writes it; where none could, the home's fallback says so (design §4.9c, TD-3378). *Not:*
+  stage ask.
 - **stage record** — where an entry is in its flow: one file per entry on the repo's `shiftlead/state` branch,
   written only by the home, which the end-of-stage command calls (design §4.9c, §4.4). — *proposed* 2026-11-21.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
