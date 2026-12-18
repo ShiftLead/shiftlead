@@ -2,17 +2,18 @@
  "id": "TD-3469",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3469",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
- "entered_at": "2026-12-18T02:55:23Z",
+ "entered_at": "2026-12-18T03:02:12Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "134fe8a287e8a8088b2110502bb424180c9495f3",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "134fe8a287e8a8088b2110502bb424180c9495f3",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -91,6 +97,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T02:55:23Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6417 at 134fe8a (TD-3469 design), read by refs against app.js, app.py, queue.py and the templates at that head. CHANGES WANTED: 5 findings, 2 blocking. The design's two mechanisms hold up: the full page's part and its first part=1 read are cut alike (page_whole: a load within the whole-at counts is unstubbed and re-reads with open=up_next, one over them is stubbed and re-reads cut), a held card's waiting values are drawn from the held reading at release without a read, a rank move changes the server's markup so it still brings a body, and the gzip middleware passes a non-200 as it is. BLOCKING 1. The spacing delays the person's own press where its result arrives by a move, and the design, the synopsis and the review record say it does not. A press's read is asked (AO.refreshInboxPage -> gate.ask) and waits up to 2 s for the press's rows (rule 1); where the build runs longer (rule 1 names 1.4 to 4 s) the result comes with the rows/counts move, which is gate.moved(), an unasked read, now held 5 s after the end of the asked read that just went out. Screen 6 rule 4 still reads that a board line's Reply, a Suspend, an ask's answer and a mail row's Go with it \"keep following the re-read, some 1.5 s behind the counts' event\" (docs/design/4.5-ui.md line 1785 at the head): that sentence is now false, by up to some 3.5 s plus the read. The synopsis says presses \"are never delayed\" and \"Nothing you press or read changes\"; the record's Reach says no press changes. Either a move inside the page's own press window (AO.pressNow / PRESS_AGE, which read() already sends as press=) is an asked read, with a test in TD-3482, or the design states the cost and line 1785, the synopsis and the Reach line say it. The two lists also leave the card page's boot read and its 5 s retry unnamed (both gate.ask today). 2. TD-3481 does not hold the validator to the reading, and one case breaks as written. The design says a re-read sends \"the validator of the reading it holds\"; TD-3481 says it is kept \"from data-etag at boot and from each 200's ETag\" and names only AO.queue's read and the card page's. (a) A card's page that drew no card holds no reading at boot (app.js 7349) and its first read's body is what carries data-goto (7303-7306): a validator taken from data-etag there gets a 304 and the address never opens. (b) Three other places replace the Queue's reading from fetches of their own: readRest -> restIn (8928), the restore read (9027) and read()'s restIn branch (8851); and read() drops two 200s without taking them (sent < lastMove, a stubbed answer on a whole page). An ETag kept from a dropped answer, or not taken with the rest's, lets the server answer 304 against a reading the page does not hold, and the page then draws nothing until something else moves. TD-3481's Fix should say the validator is set wherever reading is set and nowhere else, none where there is no reading, and its Done when should hold a no-card address's boot read and a dropped answer. NOT BLOCKING 3. On a card's page nothing takes data-pressdrawn off. Only the Queue's patch deletes it (app.js 8602); the card page's patch swaps units and header parts, never the card element (7170-7184), so the mark stands until a whole draw. After one press there, every later read is sent without a validator, so \"while a press's drawing stands\" is not what the mark means on that page, and it is the page the presses are on. Name the condition the card's page uses (a live keep, AO.qcardKept) or have its patch clear the mark. 4. A swap a patch passed over now waits for the next body, not the next re-read. patchCard skips a unit or header part that is not quiet (focus in it, a menu open); the Queue's release() patches only where a card carries data-waits (8437), so with the focus left in a row by a mouse press nothing draws it, and rule 4's own sentence \"until a re-read that holds the card whole finds the part quiet and swaps it\" stands unchanged while such a re-read is now a 304 that patches nothing. Small: say the held reading is patched when the part goes quiet, or that it waits for the next body. 5. Unchecked, for the build to settle: the parts carry no Cache-Control today, and the design adds no-store to a script-fetched answer. Chrome records a no-store answer to a script's request among its back-forward-cache reasons; whether that alone keeps the Queue out of the cache I did not verify. The Back return (One return is one read) leans on that cache, so TD-3481's Done when should show a Back to the Queue still restored from it, or the design should drop no-store (a fetch that sets If-None-Match itself already bypasses the browser's cache). Checked and fine: no control is added or changed (nothing for 4.5a), no page file changes (no UI check owed), the history file carries the dated facts under its section, the synopsis keeps the README's shape (23 non-blank lines, none over 120, no backtick or path) apart from finding 1's sentence, and the primer is untouched by a change that alters no architecture or merge rule.",
+   "by": "ao-shiftlead-second-read-td-3469",
+   "to": "design",
+   "head": "134fe8a287e8a8088b2110502bb424180c9495f3",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T02:55:49Z",
+    "ended": "2026-12-18T03:02:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3023220,
+      "cache_write": 144215,
+      "input": 50,
+      "output": 27097,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9955
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T03:02:12Z"
   }
  ],
  "intent": null,
