@@ -371,6 +371,9 @@ not mix:
   board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
   sheds its own*, TD-2593; built by TD-2639).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.
+- **full spell** — the time a host's temporary disk is too full for any command to start: from under 5% free until
+  10% or more (design §4.6 *A full pool stops every command*, TD-3383, *designed, not built*, TD-3460). *Not:* a *low*
+  pool, which the person is told of earlier, while commands still run.
 - **wake** — a turn that mail caused: a doorbell starting one, or `ao wait` returning on mail.
   **Wake budget** — how many wakes a session may take in a rolling window. — *proposed*; the `wait`
   half and the budget (unlimited until step 6) *built* 2026-09-16 (TD-052 step 3); the doorbell *built* 2026-09-20 (step 7).
