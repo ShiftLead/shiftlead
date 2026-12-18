@@ -2,17 +2,18 @@
  "id": "TD-3412",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3412",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3412",
  "pr": 6424,
- "entered_at": "2026-12-18T17:30:52Z",
+ "entered_at": "2026-12-18T17:38:03Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "e817946cb73f1cdcb87f818aa2f406fbbd0aa219",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e817946cb73f1cdcb87f818aa2f406fbbd0aa219",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T17:30:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Protected read of #6424 at e817946cb73f. Changes wanted: 3 findings, 1 blocking. What holds: the 422 tests of test_stagerecord, test_stage_make, test_stage_end and test_stage_merge pass at the head, ruff is clean, and each Done-when clause has a test that fails without the change. An end-to-end probe (land a question, then ledgerboard's sweep and `_same_questions`, rendered by `item_file`) gave the designed item: the fixed opening, rounds as stage and day, the link, **In full:** last, *None: no session has weighed the answers.*; with a recommended answer, that label first, marked on item and entry; the re-ask reads *Back to design \u2014 recommended when this was first asked.* or *None: none was recommended when this was first asked.* No `sessionorc` import of `shiftlead`, no control or page change, and the design (\u00a74.9c, with \u00a74.4's `asked` already written) and history are in the PR. 1. BLOCKING. The synopsis link is missing on the commonest path, while \u00a74.9c now marks *The fallback* built. `stage_end._to_person` calls `store.fallback(record, facts, said or facts)` with no `head`, and `StageStore.links` adds the synopsis only when given one, so a question raised by a session's `ao stage end` never links a synopsis. `_apply` holds `head` and does not pass it on. Only `stage_make._ask` passes `s.head`. The entry's Fix 3 and the design (*What the item holds*: a links bullet to the pull request and, where its head holds it, the design's synopsis) want it from every caller. No test covers the synopsis link or the linked form of the pull request at all (the fake forge has no web address). Also `links` looks for `docs/synopses/<the record's own id>.md`: a build entry's head holds its design's synopsis (this PR's head holds TD-3378.md, not TD-3412.md), so a build's question never links it; make the code find the design's, or make the design say the link is a design entry's alone. Cure: pass the head through `_to_person`, and add a test with a synopsis at the head. 2. Not blocking. When the sweep asks the same question again, its item's context is the entry's Context read as one line, so the nested bullets run together: *\u2026ended it as not needed. - Review, 16 December - Merge, 17 December - Pull request #12.* The design speaks only of the Recommended line on a re-ask, so this is not against it, but the re-asked card reads worse than the first; worth a follow-up entry or a line in the design. 3. Not blocking. The re-ask tests call `gatesweep._same_questions` directly; nothing in the tests I searched (test_stagerecord, test_stage_*, test_gatesweep*) runs `gatesweep.plan` on such an entry, so the two lines that wire it into `plan` (the own board's key) could be removed with every new test still green.",
+   "by": "ao-shiftlead-protected-read-td-3412",
+   "to": "build",
+   "head": "e817946cb73f1cdcb87f818aa2f406fbbd0aa219",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3412",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T17:31:49Z",
+    "ended": "2026-12-18T17:38:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1904666,
+      "cache_write": 115500,
+      "input": 38,
+      "output": 16081,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5906
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T17:38:03Z"
   }
  ],
  "intent": null,
