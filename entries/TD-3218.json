@@ -3,20 +3,92 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3218",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td-3218-wait-live",
+ "pr": 6419,
  "entered_at": "2026-12-18T02:45:45Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "TD-3475 (#6414) is merged, not live (live 369d2aa); the check waits on event (live-td3475), added in #6419, precheck green, fact-check SHIP",
+   "by": "ao-shiftlead-build-td-3218",
+   "to": "merge",
+   "head": "960c04ae24b1d42cf70a28b8757923db0eef7038",
+   "run": {
+    "session": "ao-shiftlead-build-td-3218",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T02:45:44Z",
+    "ended": "2026-12-18T02:57:39Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1423988,
+      "cache_write": 66413,
+      "input": 42,
+      "output": 6402,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9443
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 87336,
+      "cache_write": 54842,
+      "input": 6,
+      "output": 1596,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2528
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 3092,
+      "output": 84954,
+      "cache_read": 18201531,
+      "cache_write": 702057,
+      "turns": 220,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.9682
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 62,
+      "output": 25269,
+      "cache_read": 1239965,
+      "cache_write": 361221,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9457
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T02:57:39Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -45,5 +117,11 @@
    }
   }
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
+ "check_waits": 6419,
+ "merging": {
+  "head": "960c04ae24b1d42cf70a28b8757923db0eef7038",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
