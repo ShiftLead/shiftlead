@@ -2071,3 +2071,104 @@ def test_a_board_snooze_counts_from_today_and_now_sends_no_date(tmp_path):
     toast = js[js.index('else if (action === "board" && body.action === "snooze" && !body.due)') :]
     toast = toast[: toast.index("\n")]
     assert "res.pr ?" in toast and "back in its section — the board already said so" in toast
+
+
+# ── §4.5 screen 12 *An item's shape*: a stage's question's **In full:** apart (TD-3378, built by TD-3415) ──────
+
+FULL_BLOCK = [
+    "- **Context:** Build ended as not needed: the change is already on main.",
+    "  - First read, 16 December: the reader found it built by #6400.",
+    "  - **In full:** The session's whole reason, <b>first</b> line.",
+    "    It runs on: a page of findings.",
+    "",
+    "    - finding one",
+    "    - finding two",
+    "- **Recommended:** Archive the entry: nothing is left to build.",
+]
+
+
+@pytest.mark.unit
+def test_in_full_under_context_is_split_from_the_rest_of_the_block():
+    """The first nested bullet that opens **In full:** under **Context:** comes out with every line nested under it,
+    its label dropped and its indent removed; the rest is the block without it. One elsewhere, or none, splits
+    nothing."""
+    from shiftlead.ui.inbox import board_in_full
+
+    sp = board_in_full("\n".join(FULL_BLOCK))
+    assert sp["full"] == (
+        "The session's whole reason, <b>first</b> line.\nIt runs on: a page of findings.\n\n"
+        "- finding one\n- finding two"
+    )
+    assert sp["rest"] == "\n".join([*FULL_BLOCK[:2], FULL_BLOCK[-1]])
+    # not under Context: a top bullet of its own, or nested under another label, is text like any other
+    for block in (
+        "- **In full:** x",
+        "- **Question:** q\n  - **In full:** x",
+        "- **Context:** c\n- **Caveats:** v\n  - **In full:** x",
+    ):
+        assert board_in_full(block) == {"rest": block, "full": ""}
+    assert board_in_full(BLOCK_TEXT := "\n".join(BLOCK)) == {"rest": BLOCK_TEXT, "full": ""}
+    empty = "- **Context:** c\n  - **In full:**"
+    assert board_in_full(empty) == {"rest": empty, "full": ""}
+    assert board_in_full("") == {"rest": "", "full": ""}
+
+
+def card_html(tmp_path, monkeypatch, it):
+    """The item as a Queue card draws it whole (`queue_mail.html`, a Decide in `card` mode)."""
+    host(tmp_path, monkeypatch)
+    from shiftlead.ui.app import board_rows, templates
+
+    (row,) = board_rows(report(tmp_path / "samscrape", it))
+    return templates.get_template("queue_mail.html").render(e={**row, "want": "decide"}, section="needs")
+
+
+@pytest.mark.unit
+def test_a_card_draws_its_context_open_and_the_full_text_in_a_closed_fold_named_in_full(tmp_path, monkeypatch):
+    html = card_html(tmp_path, monkeypatch, {**decide_item(), "detail": FULL_BLOCK})
+    ctx = html.index('data-fold="cb:board:')
+    assert html[ctx : html.index(">", ctx)].endswith(" open"), "the context fold is drawn open, its body in place"
+    assert 'data-lazy="1"' not in html[ctx : html.index("</summary>", ctx)]
+    assert "<summary>context</summary>" in html and "First read, 16 December" in html
+    full = html.index('<details class="fold infull" data-fold="full:cb:board:')
+    assert html[full : html.index(">", full)].endswith('"'), "the in-full fold is drawn closed"
+    assert html[full:].startswith('<details class="fold infull"') and "<summary>in full</summary>" in html[full:]
+    assert full > html.index("First read"), "the full text comes after the rest of the block"
+    inner = html[full : html.index("</details>", full)]
+    assert "It runs on: a page of findings." in inner and "<li>finding two</li>" in inner
+    assert "First read" not in inner and "Recommended" not in inner
+    # escaped as the rest of the block is
+    assert "&lt;b&gt;first&lt;/b&gt;" in inner and "<b>first</b>" not in html
+    # the label is drawn by the fold, not as text in the block
+    assert "In full:" not in html
+
+
+@pytest.mark.unit
+def test_a_card_item_with_no_in_full_draws_exactly_as_before(tmp_path, monkeypatch):
+    html = card_html(tmp_path, monkeypatch, {**decide_item(), "detail": BLOCK})
+    ctx = html.index('data-fold="cb:board:')
+    assert html[ctx : html.index(">", ctx)].endswith('data-lazy="1"'), "closed and read on its first open"
+    assert "infull" not in html and "in full" not in html
+    # its body, read on the first open, is the whole block as before
+    host(tmp_path, monkeypatch)
+    from shiftlead.ui.app import board_rows, templates
+
+    (row,) = board_rows(report(tmp_path / "samscrape", {**decide_item(), "detail": BLOCK}))
+    body = templates.get_template("fold_body.html").render(kind="boardcard", e=row)
+    assert '<div class="body md detailblock"><ul><li><strong>Context:</strong>' in body and "infull" not in body
+
+
+@pytest.mark.unit
+def test_the_inbox_row_draws_the_same_in_full_fold_and_the_find_box_keeps_its_words(tmp_path, monkeypatch):
+    rows, html = rows_html(tmp_path, monkeypatch, {**decide_item(), "detail": FULL_BLOCK})
+    assert " open><summary>details</summary>" in html  # answers to press: open as before
+    full = html.index('<details class="fold infull" data-fold="full:board:')
+    assert html[full : html.index(">", full)].endswith('"') and "<summary>in full</summary>" in html[full:]
+    inner = html[full : html.index("</details>", full)]
+    assert "a page of findings" in inner and "&lt;b&gt;first&lt;/b&gt;" in inner
+    assert "First read" in html[:full] and "In full:" not in html
+    assert "a page of findings" in rows[0]["find"] and rows[0]["detail"] == "\n".join(FULL_BLOCK).strip("\n")
+    # the fold's body as `GET /api/fold` draws it on the Inbox: the same second fold
+    from shiftlead.ui.app import templates
+
+    body = templates.get_template("fold_body.html").render(kind="board", e=rows[0])
+    assert 'data-fold="full:board:' in body and "<summary>in full</summary>" in body

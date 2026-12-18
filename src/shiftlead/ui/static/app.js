@@ -3276,6 +3276,10 @@
     const key = d.dataset.fold, put = (html) => {
       Array.from(d.children).forEach((c) => { if (c.tagName !== "SUMMARY") c.remove(); });
       d.insertAdjacentHTML("beforeend", html);
+      // a fold inside the body (a board item's *in full*, TD-3415) keeps the person's press as any fold does
+      (d.querySelectorAll ? $$("details.fold[data-fold]", d) : []).forEach((x) => {
+        if (foldsShut.has(x.dataset.fold)) x.open = false; else if (foldsOpen.has(x.dataset.fold)) x.open = true;
+      });
       const row = d.closest && d.closest(".mailrow[data-paths-ctx]");  // its paths, linked (§4.6, TD-1108)
       if (row && AO.linkItem) AO.linkItem(row, d, false);
     };
