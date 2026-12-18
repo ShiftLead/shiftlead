@@ -1,16 +1,14 @@
 {
  "id": "TD-836",
  "team": "ao-grind",
- "flow": "design-wise",
+ "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": null,
- "branch": "td836-looked-2026-12-03",
- "pr": 5216,
- "entered_at": "2026-12-04T00:50:42Z",
- "counts": {
-  "build:refused": 1
- },
- "moves": 1,
+ "holder": "ao-shiftlead-build-td-836",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-18T00:57:21Z",
+ "counts": {},
+ "moves": 0,
  "offers": 1,
  "waits": null,
  "blocked": null,
@@ -18,167 +16,34 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "Live 97bd5e0 holds #2048, but no member idle over its bound has been told to carry waiting claims (no context_sent_at on 193 records, all 117 restarts are why: fill). The look is noted and the entry waits on until 2026-12-18 (PR #5216, precheck green, Sonnet review SHIP).",
-   "by": "ao-shiftlead-build-td-836",
-   "to": "merge",
-   "head": "c1ae1b8b83c6241bf2fe4191fbc04a00d3a8e93e",
-   "run": {
-    "session": "ao-shiftlead-build-td-836",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-opus-5-5",
-    "tool": "claude-code",
-    "tool_version": "2.1.336 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-04T00:42:40Z",
-    "ended": "2026-12-04T00:47:47Z",
-    "models": {
-     "claude-opus-5-5": {
-      "cache_read": 2158668,
-      "cache_write": 73880,
-      "input": 62,
-      "output": 8245,
-      "turns": 27,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.1879
-      }
-     },
-     "claude-sonnet-5-5": {
-      "cache_read": 186731,
-      "cache_write": 34816,
-      "input": 12,
-      "output": 2342,
-      "turns": 5,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.2001
-      }
-     }
-    },
-    "spent_before": {},
-    "asks": 0,
-    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
-   },
-   "at": "2026-12-04T00:47:47Z"
-  },
-  {
-   "from": "build",
-   "outcome": "refused",
-   "reason": "the head is ef7a2ba5d584, not the one the verdict read",
-   "by": "home",
-   "to": "build",
-   "head": "c1ae1b8b83c6241bf2fe4191fbc04a00d3a8e93e",
-   "at": "2026-12-04T00:50:42Z"
-  },
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "Unchanged look: live 97bd5e0 holds #2048, but no member idle over its bound has been told to carry waiting claims; TD-836 waits on until 2026-12-18. The earlier end was refused on a stale reading of #5216's head (ef7a2ba vs c1ae1b8), filed as TD-2772 in this PR. Head 593e4cb, precheck green, Sonnet fact-check SHIP plus a FIXED follow-up.",
-   "by": "ao-shiftlead-build-td-836",
-   "to": "merge",
-   "head": "593e4cb0c539cc3d75eaf38b1285d81d39314c38",
-   "run": {
-    "session": "ao-shiftlead-build-td-836",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-opus-5-5",
-    "tool": "claude-code",
-    "tool_version": "2.1.336 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-04T00:59:23Z",
-    "ended": "2026-12-04T01:09:37Z",
-    "models": {
-     "claude-opus-5-5": {
-      "cache_read": 3364171,
-      "cache_write": 77812,
-      "input": 86,
-      "output": 13281,
-      "turns": 41,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.5613
-      }
-     },
-     "claude-sonnet-5-5": {
-      "cache_read": 143868,
-      "cache_write": 36052,
-      "input": 8,
-      "output": 1801,
-      "turns": 4,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.191
-      }
-     }
-    },
-    "spent_before": {
-     "claude-opus-5-5": {
-      "input": 68,
-      "output": 8912,
-      "cache_read": 2349246,
-      "cache_write": 74848,
-      "turns": 29,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.2471
-      }
-     },
-     "claude-sonnet-5-5": {
-      "input": 12,
-      "output": 2342,
-      "cache_read": 186731,
-      "cache_write": 34816,
-      "turns": 5,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.2001
-      }
-     }
-    },
-    "asks": 0,
-    "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
-   },
-   "at": "2026-12-04T01:09:37Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-04T01:16:34Z",
+ "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-836": {
    "claude-opus-5-5": {
-    "input": 68,
-    "output": 8912,
-    "cache_read": 2349246,
-    "cache_write": 74848,
-    "turns": 29,
+    "input": 162,
+    "output": 23077,
+    "cache_read": 6011510,
+    "cache_write": 153707,
+    "turns": 73,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 1.2471
+     "\u2248$": 2.8941
     }
    },
    "claude-sonnet-5-5": {
-    "input": 12,
-    "output": 2342,
-    "cache_read": 186731,
-    "cache_write": 34816,
-    "turns": 5,
+    "input": 20,
+    "output": 4143,
+    "cache_read": 330599,
+    "cache_write": 70868,
+    "turns": 9,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 0.2001
+     "\u2248$": 0.3911
     }
    }
   }
  },
- "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": 5216,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
 }
