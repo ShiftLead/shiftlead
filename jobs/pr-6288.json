@@ -5,19 +5,26 @@
  "object": "6288",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6288",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td3374-agents-trust-root",
  "pr": 6288,
- "entered_at": "2026-12-18T03:46:11Z",
+ "entered_at": "2026-12-18T03:48:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6774095a1d80d84e901622dace9203c2e0b942ce",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "6774095a1d80d84e901622dace9203c2e0b942ce",
    "at": "2026-12-18T03:46:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-job-pr-6288",
+   "to": "protected-read",
+   "head": "6774095a1d80d84e901622dace9203c2e0b942ce",
+   "at": "2026-12-18T03:48:05Z"
   }
  ],
  "closed_at": null
