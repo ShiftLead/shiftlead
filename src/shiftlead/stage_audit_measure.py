@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
+import inspect
 import json
 import logging
 import os
@@ -355,7 +356,8 @@ def slot_taker(root: Path | str) -> Callable[[str], Any]:
                 return None
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            return mod.take(what, repo=Path(root).name, sid="", say=log.info)
+            kw = {"unattended": True} if "unattended" in inspect.signature(mod.take).parameters else {}
+            return mod.take(what, repo=Path(root).name, sid="", say=log.info, **kw)  # nobody waits on it (TD-3477)
         except Exception:  # noqa: BLE001 — an uncounted measure, said once in the log
             log.exception("no suite slot could be taken for %s: it runs uncounted", what)
             return None
