@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-td-3421",
  "branch": "build-td-3421",
  "pr": 6415,
  "entered_at": "2026-12-18T17:50:22Z",
@@ -13,7 +13,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 5,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -331,7 +331,19 @@
     }
    }
   },
-  "ao-shiftlead-protected-read-td-3421": {}
+  "ao-shiftlead-protected-read-td-3421": {
+   "claude-fable-5-2": {
+    "input": 44,
+    "output": 17748,
+    "cache_read": 2880236,
+    "cache_write": 154400,
+    "turns": 22,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 4.6959
+    }
+   }
+  }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null
