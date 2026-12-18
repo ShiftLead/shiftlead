@@ -2,18 +2,19 @@
  "id": "TD-3478",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3478",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3478",
  "pr": 6420,
- "entered_at": "2026-12-18T18:57:08Z",
+ "entered_at": "2026-12-18T18:59:22Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:ship": 3,
-  "second-read:changes-wanted": 2
+  "second-read:changes-wanted": 2,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "2d50bdfc40f9918336d4bc73befdad142c89376d",
+   "head": "ffc213b794d2260233d88176983a15119ee4a869",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -443,6 +444,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T18:57:08Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #6420 at ffc213b79. Ready. My last finding is answered: the \u00a74.4 point, the synopsis and the history line say TD-3475 is live (60d885cb9, 04:23 UTC, as installed.json has it) and weigh the key on the builds since. I recomputed every new figure from the live rows-timings.jsonl and sar: 86 builds with moved 1 by 18:33 UTC, median own work 233 ms, 20 under 200, ledger rows 87 ms, next load sample a median 19.6; 58 with ledger rows over 60 ms, and 31 ms off each leaves the median at 208; 13 quiet builds 232 ms, the 7 quiet on both sides 186; TD-3218's 254 ms is in its Log, and its Done when asks the ten builds under the cores the design names as what decides. Done when is met: the design says why every group is derived, with the replay's figures. Synopsis has the shape (30 non-blank lines) and says what the design says; history under \u00a74.4; no control, page or primer change.",
+   "by": "ao-shiftlead-second-read-td-3478",
+   "to": "fact-check",
+   "head": "ffc213b794d2260233d88176983a15119ee4a869",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3478",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T18:57:52Z",
+    "ended": "2026-12-18T18:59:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 399830,
+      "cache_write": 60364,
+      "input": 12,
+      "output": 3825,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4986
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 46,
+      "output": 17607,
+      "cache_read": 1780556,
+      "cache_write": 152741,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3808
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:59:22Z"
   }
  ],
  "intent": null,
