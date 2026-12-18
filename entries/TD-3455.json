@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3455",
+ "holder": null,
  "branch": "build-td-3455",
  "pr": 6422,
  "entered_at": "2026-12-18T03:43:33Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c2cccc3595be785c00fc0d82de778e1a501a091d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c2cccc3595be785c00fc0d82de778e1a501a091d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T03:43:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c2cccc359 (precheck green). The build does what TD-3455's Done when and design \u00a74.4 Decide / case (b) / Where Lift the hold is drawn, \u00a74.5 screen 6 and \u00a74.9c say: edit_item takes only the item's own answers over either Not clear text on an open gate-asking decide item, refuses a second Not clear and any other decided item, and refuses in case (b)'s words on a claim on the item's own key; _lift_on_press drops the entry's holder only where every closed item is Not clear's; lift_here reads the line alone; the five designed-not-built markers are retired, \u00a74.5a's row among them, history is in docs/history/TD-3455.md; tests press through the real RPCs with a live claim and would fail without the change; both shots match their UI check line and the widths line is there. Two findings, neither blocking: (1) the UI check shoots the Queue card only \u2014 the Inbox board row is held by a template test, not a shot, and the line 'TD-004's row draws Lift the hold' cites no shot and its fixture has no session holding the entry, so the new case is shown by the unit test alone; (2) app.js drawDecided hides .sugg and .boardgo only, so while a re-answer lands the row reads 'decided: Go \u2014 landing on the board\u2026' above the still-drawn 'decided: Not clear\u2026' and 'being rewritten \u2014 you can still answer it as it was' (read from the code, not run).",
+   "by": "ao-shiftlead-protected-read-td-3455",
+   "to": "merge",
+   "head": "c2cccc3595be785c00fc0d82de778e1a501a091d",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3455",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T03:44:01Z",
+    "ended": "2026-12-18T03:46:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1658529,
+      "cache_write": 132627,
+      "input": 30,
+      "output": 13557,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7453
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T03:46:49Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3455": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c2cccc3595be785c00fc0d82de778e1a501a091d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
