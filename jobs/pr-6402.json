@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6402",
+ "holder": null,
  "branch": "lift/TD-300/until-2026-12-18",
  "pr": 6402,
- "entered_at": "2026-12-18T00:57:30Z",
+ "entered_at": "2026-12-18T00:58:49Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "54c2636690809d6d85bf46e060c15403035bb589",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "54c2636690809d6d85bf46e060c15403035bb589",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "54c2636690809d6d85bf46e060c15403035bb589",
    "at": "2026-12-18T00:57:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 54c2636: one file, docs/ledger/TD-300.md. The lift removes only the 'until 2026-12-18' gate and adds the Log line ledger.py lift writes; the gate is by UTC day (cadence 2.14) and the commit is dated 2026-12-18 00:01 UTC, so the date is reached. No other gate was on the entry, no behaviour, design, control or held path changes.",
+   "by": "ao-shiftlead-protected-read-job-pr-6402",
+   "to": "merge",
+   "head": "54c2636690809d6d85bf46e060c15403035bb589",
+   "at": "2026-12-18T00:58:49Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "54c2636690809d6d85bf46e060c15403035bb589",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
