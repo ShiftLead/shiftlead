@@ -2,18 +2,19 @@
  "id": "TD-3383",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3383",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3383",
  "pr": 6383,
- "entered_at": "2026-12-17T23:57:36Z",
+ "entered_at": "2026-12-18T00:02:55Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:ship": 3,
-  "second-read:changes-wanted": 2
+  "second-read:changes-wanted": 2,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "741950dde6105623531be08be4441173d5ec8c4f",
+   "head": "05d36a3e7088e1d9ff6f0c9a6ac2e253d8492e68",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -407,6 +408,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-17T23:57:36Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6383 at 05d36a3 against the entry's Done when and the code: ready. The design says when a quiet stage, job or audit session is nudged (20 minutes at rest, act 4, at most three a run), with what line, when it is replaced (two hours, once the line was tried), and that a full-disk loss is free once a stage; the four builds are Part of TD-3383 with the tests the entry asks for. The code it leans on is as it says (the pressure pass holds its next reading while a reclaim runs, the reclaim starts under 25%, the share free counts inodes, shells_at is bounded by SHELL_WAIT, _offer_again's order, NODE_OWNED, if_ended at the home's build). Precheck green. Three findings, none blocking, each a line for the design or the build that touches it: 1. The room warning's third reason is missing where the other two are listed. \u00a74.9 gives the words (kmaster's temporary disk is full: 3% free), but \u00a74.5a's New session form row (Room: \"kmaster is full \u2026 starts over it, or kmaster is short of memory \u2026 starts anyway\") and \u00a74.7's ao new warning still list two, and the form's note has no ending for the disk case. TD-3460's test \"the form's note says the design's words\" has no words to hold; TD-3460 should add them to both rows. 2. What the session is told asks for a command where none starts: \"If the machine stops you (no command starts, the disk is full), say so with ao doing and end your turn\". \u00a74.6 of the same design says no command starts on a full pool, and ao doing is one. Say it in the turn's last words, or \"with ao doing if it runs\" (TD-3459 writes the sentence into the three briefs). 3. TD-3461's test \"A holder that exits in a spell is offered again \u2026 as full-disk\" leaves out the design's condition: only one whose clock for Silent began in the spell (or two minutes before) is free; one idle since an hour before the spell that exits in it is counted. The first read's nit on the Queue word's ten-minute grace stands as it said.",
+   "by": "ao-shiftlead-second-read-td-3383",
+   "to": "fact-check",
+   "head": "05d36a3e7088e1d9ff6f0c9a6ac2e253d8492e68",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3383",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-17T23:58:34Z",
+    "ended": "2026-12-18T00:02:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1618818,
+      "cache_write": 120292,
+      "input": 32,
+      "output": 18291,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7254
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 42,
+      "output": 25499,
+      "cache_read": 2356315,
+      "cache_write": 307062,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.0057
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T00:02:55Z"
   }
  ],
  "intent": null,
