@@ -6,18 +6,18 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6365",
+ "holder": null,
  "branch": "td3422-live-pytest-words",
  "pr": 6365,
- "entered_at": "2026-12-18T19:01:45Z",
+ "entered_at": "2026-12-18T19:02:44Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
   "protected-read:refused": 1
  },
  "moves": 5,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "4335025f17ced9986daed1586915383473560a89",
+   "head": "93876d57902142b5097f9f705dc78a13f93e3225",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -85,8 +85,21 @@
    "to": "protected-read",
    "head": "93876d57902142b5097f9f705dc78a13f93e3225",
    "at": "2026-12-18T19:01:45Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 93876d57902142b5097f9f705dc78a13f93e3225: one file, docs/ledger/TD-3422.md, a filing PR that touches no held path's content. Each claim checked at that head: AGENTS.md:68-70, docs/briefs/builder.md:17 and docs/briefs/auditor.md:41 hold the quoted sentences (unchanged on main since); #6318 (03:07) wrote them and #6321 (03:42, TD-3345) took the live venv's bin off a session's PATH (design 4.1 What else leaves names pytest and ruff), borne out in this session's own PATH, where no pytest is found and ruff is the person's in ~/.local/bin, as Done when allows for; tests/_install_check.py's docstring says the same and Done when now names it, which closes the earlier read's finding; no other file repeats the claim, no duplicate entry or PR, ledger check 0 errors, cadence/precheck green at this head.",
+   "by": "ao-shiftlead-protected-read-job-pr-6365",
+   "to": "merge",
+   "head": "93876d57902142b5097f9f705dc78a13f93e3225",
+   "at": "2026-12-18T19:02:44Z"
   }
  ],
  "closed_at": null,
- "merging": null
+ "merging": {
+  "head": "93876d57902142b5097f9f705dc78a13f93e3225",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
