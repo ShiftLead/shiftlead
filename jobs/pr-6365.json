@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6365",
+ "holder": null,
  "branch": "td3422-live-pytest-words",
  "pr": 6365,
- "entered_at": "2026-12-18T18:01:51Z",
+ "entered_at": "2026-12-18T18:04:29Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "4335025f17ced9986daed1586915383473560a89",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4335025f17ced9986daed1586915383473560a89",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "4335025f17ced9986daed1586915383473560a89",
    "at": "2026-12-18T18:01:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 4335025f17ced9986daed1586915383473560a89: one file, docs/ledger/TD-3422.md. Each claim checked at that head: AGENTS.md:68-70, docs/briefs/builder.md:17 and docs/briefs/auditor.md:41 hold the sentences quoted; #6318 (03:07) wrote them and #6321 (03:42) took the live venv's bin off a session's PATH (design 4.1 What else leaves names pytest and ruff); no other file repeats the claim but tests/_install_check.py's docstring, which Fix names; no duplicate entry; ledger check 0 errors. One finding, not blocking: Done when names the three docs files only, so the docstring Fix says goes with them could be left and the entry still read done; the builder should reword it too.",
+   "by": "ao-shiftlead-protected-read-job-pr-6365",
+   "to": "merge",
+   "head": "4335025f17ced9986daed1586915383473560a89",
+   "at": "2026-12-18T18:04:29Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "4335025f17ced9986daed1586915383473560a89",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
