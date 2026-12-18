@@ -183,6 +183,9 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     SEND_WRITE,  # noqa: F401
     SETTLED,  # noqa: F401
     SHELL_WAIT,  # noqa: F401
+    STAGE_NUDGE_AFTER,  # noqa: F401
+    STAGE_NUDGE_EVERY,  # noqa: F401
+    STAGE_NUDGES,  # noqa: F401
     STALL_AFTER,  # noqa: F401
     START_QUIET,  # noqa: F401
     STEP_TELL_EVERY,  # noqa: F401
@@ -229,6 +232,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _older,  # noqa: F401
     _oldest_first,  # noqa: F401
     _on_login,  # noqa: F401
+    _own_instants,  # noqa: F401
     _pane_title,  # noqa: F401
     _parse,  # noqa: F401
     _peer_args,  # noqa: F401
@@ -275,10 +279,12 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     read_checkout,  # noqa: F401
     read_draft_claim,  # noqa: F401
     rest_from,  # noqa: F401
+    rest_moved,  # noqa: F401
     restart_waits,  # noqa: F401
     restart_waits_of,  # noqa: F401
     run_ended,
     shells_live,  # noqa: F401
+    stage_rest,  # noqa: F401
     stat_dir,  # noqa: F401
     subagents_live,  # noqa: F401
     tick_ready,  # noqa: F401
