@@ -88,6 +88,15 @@ DESIGN_PR = (
 )
 
 
+TO_PERSON = (
+    "\n**An end that goes to the person is refused once**, where its outcome goes to them or a limit on a move is "
+    "spent: you write the question they will read, since only you know what is being decided. The refusal says why it "
+    "goes to them, the shape of the question's file, the moves its answers may make, those one answer at least must "
+    "make, and each round to account for. Write the file in your scratch directory, for someone who has read nothing "
+    "of the work, and run the same command again with `--question <file>`. You need not foresee it."
+)
+
+
 @dataclass(frozen=True)
 class Work:
     """The entry a stage's session is started for, with the branch and pull request its record already carries, and
@@ -226,6 +235,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
         lines.append(LIVE_CHECK)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
+    if work.entry.startswith("TD-"):  # a job's end goes to the person as a plain line, and takes no question
+        lines.append(TO_PERSON)
     if adds_review:
         lines.append(
             "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
