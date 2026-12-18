@@ -2,17 +2,18 @@
  "id": "TD-3378",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3378",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3378",
  "pr": 6353,
- "entered_at": "2026-12-18T01:41:50Z",
+ "entered_at": "2026-12-18T01:46:55Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "f5668dc2ca2062427c4b7f35b35b839fd4a531c9",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "f5668dc2ca2062427c4b7f35b35b839fd4a531c9",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T01:41:50Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read f5668dc against the entry's Done when, the design sections it touches (4.9c, 4.4, 4.5, 4.5a, 4.7, 4.10), the glossary, history, synopsis and the five builds, and checked its claims against the code: every function the builds name exists; ledgerboard's waiting_only, lift-reanswer, case (b) and (d) of the lift, board_objects and the reconcile cases read as the design says; the worked example passes ledgerboard's text rules when run, and the old card's sentence does not fail them today, which is what the new template check is for. Nothing blocks. Five findings, none blocking. 1. The check does not cover all that the ledger's and the board's writers refuse, so a question can pass the end and be refused only at the landing, where it rests as a refused landing: a label or a consequence ending (default) is one (ledgerboard's _answer_parts refuses it, and entry_answers refuses two marked answers once the home marks the recommended one). Wanted in 4.9c The check and TD-3413 item 3: the check also dry-runs the writers on the question as composed, with a test. 2. The synopsis says the stock sentence stands in 'with no session left to write it', but The fallback also keeps it for the merge gate's questions, a far-reaching design's Go at the merge among them, which are among the cards Paul reads most; say so under What it rules out. 3. No build names the primer: docs/briefs/techlead-context.md's line on ao stage end says only that the home refuses an outcome the facts contradict; TD-3413 should carry that line's update for the refusal that asks for a question. 4. Nit, first read's, still there: in 4.5a's Not clear row a full stop is missing before 'The old question goes on taking its answers' and after its closing bracket. 5. Nit: the history's last 4.9c line and its third 4.4 line cite 'first read of #6353, finding 1' and 'finding 2' for what the entry's Log calls the fourth read's findings, where the neighbouring lines number the reads; name it the fourth read.",
+   "by": "ao-shiftlead-second-read-td-3378",
+   "to": "fact-check",
+   "head": "f5668dc2ca2062427c4b7f35b35b839fd4a531c9",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3378",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T01:42:16Z",
+    "ended": "2026-12-18T01:46:55Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2671251,
+      "cache_write": 134024,
+      "input": 48,
+      "output": 18302,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2639
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T01:46:55Z"
   }
  ],
  "intent": null,
