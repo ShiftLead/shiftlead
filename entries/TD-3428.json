@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3428",
+ "holder": null,
  "branch": "build-td-3428",
  "pr": 6390,
  "entered_at": "2026-12-18T01:14:10Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "c95079c4050fafe8401954728a8c692472529139",
+   "head": "867a671f5343dc2b9d1099a37bd110202e6d6ce4",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -252,6 +252,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T01:14:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read of #6390 at 867a671f5343dc2b9d1099a37bd110202e6d6ce4: ready, 0 findings. Both findings of the earlier read (at c95079c40) are cured: the branch is rebased on main and merges clean, logins.reset_at is gone, state_said reads the reset through sessionorc.instants.instant (no fromisoformat left in logins.py), and the history file, the entry's Log and the PR body now say the UTC reading is TD-3426's and this entry changes no reading. Checked at this head: logins.state_said and logins.tree give the words and groups the two old copies gave (STATE_WORDS' limited is the page's old literal; an unknown state as it is; limited with no readable reset; a login not signed in never under its account); cli.py and ui/app.py keep only layout and hold no other rule for a login's words or place; LOGIN_STATES has no user left; sessionorc imports nothing of shiftlead; no 4.5a control changes; design 4.2b A login's state changes in the same PR, present tense, with docs/history/TD-3428.md. tests/test_login_tree_one_rule.py draws one reading both ways, a no-offset reset among them, and fails without logins.state_said and logins.tree. cadence/precheck is green on this head. UI check: heading and page_widths line (360, 721, 1101 px) present; the screenshot shows two logins under Not signed in, each reading not signed in, as its line says.",
+   "by": "ao-shiftlead-protected-read-td-3428",
+   "to": "merge",
+   "head": "867a671f5343dc2b9d1099a37bd110202e6d6ce4",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3428",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T01:18:43Z",
+    "ended": "2026-12-18T01:19:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 307674,
+      "cache_write": 65205,
+      "input": 10,
+      "output": 3189,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5406
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 20,
+      "output": 8216,
+      "cache_read": 1054363,
+      "cache_write": 123716,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1489
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T01:19:40Z"
   }
  ],
  "intent": null,
@@ -298,5 +351,10 @@
   }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "867a671f5343dc2b9d1099a37bd110202e6d6ce4",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
