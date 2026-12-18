@@ -2,18 +2,18 @@
  "id": "TD-3469",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3469",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
- "entered_at": "2026-12-18T18:31:06Z",
+ "entered_at": "2026-12-18T18:32:59Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:changes-wanted": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b2a020ff8c2fae29b8981115fb81f441ba8aa335",
+   "head": "557b5d85a8235fb0ed0013f5f3ea63c0280c89ac",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -342,6 +342,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T18:31:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6417 at 557b5d85a. Design in \u00a74.5 rule 4 matches the Done-when of both builds (TD-3481, TD-3482). Synopsis fits README's shape (31 lines, four sections). History has a line for each fact. No control or UI change. One nit, not blocking: the design says 'Read on the live copy on 2026-12-17 (TD-3315)', a dated measurement in the design text. Main already does this in 12 places, and the same facts are in docs/history/TD-3469.md.",
+   "by": "ao-shiftlead-first-read-td-3469",
+   "to": "second-read",
+   "head": "557b5d85a8235fb0ed0013f5f3ea63c0280c89ac",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T18:32:09Z",
+    "ended": "2026-12-18T18:32:59Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 6479,
+      "cache_read": 756700,
+      "cache_write": 122729,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7071
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:32:59Z"
   }
  ],
  "intent": null,
