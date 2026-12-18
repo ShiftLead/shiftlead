@@ -27,7 +27,17 @@ import yaml
 from sessionorc import board, ledger, ledgerboard, reports, workorders
 from shiftlead import flow3, repoconfig, stage_work
 from shiftlead.stage_start import CHECK_WAITS
-from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, _now, ask_words, run_of, where_now
+from shiftlead.stagerecord import (
+    HOME,
+    StageStore,
+    StateError,
+    StateMoved,
+    _now,
+    ask_words,
+    run_of,
+    stage_words,
+    where_now,
+)
 
 GIT_TIMEOUT = 30.0
 GH_TIMEOUT = 30.0
@@ -483,11 +493,14 @@ def _to_person(
     person: str,
     blocked: dict[str, Any] | None,
 ) -> None:
-    ask, context = ask_words(key, outcome, reason)
+    ask = ask_words(key, outcome)
     if blocked is not None:
         where = {"to": "person"}
     answers = _answers(stage, key, outcome, where, blocked is not None)
-    store.record_intent(record["id"], person, ask, context, answers, blocked=blocked, base=record)
+    said = " ".join(reason.split())
+    facts = f"The session in {stage_words(key)} ended it as {outcome.replace('-', ' ')}."
+    parts = store.fallback(record, facts, said or facts)
+    store.record_intent(record["id"], person, ask, said or facts, answers, blocked=blocked, base=record, parts=parts)
 
 
 def _apply(

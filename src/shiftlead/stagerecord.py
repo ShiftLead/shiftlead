@@ -46,6 +46,7 @@ from typing import Any
 
 from sessionorc import board, gitinfo
 from sessionorc.agent_ids import origin_key
+from shiftlead import review
 
 BRANCH = "shiftlead/state"
 REF = f"refs/heads/{BRANCH}"
@@ -217,15 +218,67 @@ def flow_version(text: str, briefs: list[Mapping[str, Any]]) -> tuple[str, str]:
 PLAIN_STAGE_WORDS = 4  # the most of a stage's name an Ask says (§4.9c)
 
 
-def ask_words(stage: str, outcome: str, reason: str) -> tuple[str, str]:
-    """The Ask and its Context (§4.9c): the Ask one plain sentence from the stage and the outcome alone, the Context
-    the session's whole reason. A stage's name is the flow's to choose, so one that is not a few plain words is said
-    as *This stage*; the reason never enters the Ask, whose rules (§4.10 rule 1) it could break."""
-    said = " ".join(reason.split())
-    words = stage.replace("-", " ").split()
+def stage_words(stage: str) -> str:
+    """A stage's name as the person reads it, capitalised: a name that is not a few plain words is *This stage*, since
+    the flow chooses it (§4.9c *The fallback*)."""
+    words = str(stage).replace("-", " ").split()
     name = " ".join(words) if 0 < len(words) <= PLAIN_STAGE_WORDS and all(w.isalpha() for w in words) else "this stage"
-    head = f"{name[0].upper()}{name[1:]} ended as {outcome.replace('-', ' ')}"
-    return f"{head}, what next?", (said or f"{head}.")
+    return f"{name[0].upper()}{name[1:]}"
+
+
+def ask_words(stage: str, outcome: str) -> str:
+    """The fallback's Ask (§4.9c *The fallback*): one plain sentence from the stage and the outcome alone. The reason
+    never enters it, whose rules (§4.10 rule 1) it could break; it goes to the context's **In full:**."""
+    return f"{stage_words(stage)} ended as {outcome.replace('-', ' ')}, what next?"
+
+
+FALLBACK_OPENING = "No session wrote this question: the home did, from its own record."
+FALLBACK_BECAUSE = "no session has weighed the answers."
+ROUND_OUTCOMES = ("changes-wanted", "design-needs-changing", "refused")  # a round: a move that sent the entry back
+
+
+def _said_day(at: Any) -> str | None:
+    try:
+        d = datetime.strptime(str(at)[:10], "%Y-%m-%d")
+    except ValueError:
+        return None
+    return f"{d.day} {d.strftime('%B')}"
+
+
+def rounds_of(record: Mapping[str, Any]) -> list[tuple[str, str | None]]:
+    """The record's rounds (§4.9c *The context is short and whole*): each `changes-wanted`, `design-needs-changing` or
+    `refused` row of its history since its last `answer` row, or since it began, as its stage said plainly and its
+    day (`16 December`, None where its time cannot be read)."""
+    history = list(record.get("history") or [])
+    last = max((k for k, row in enumerate(history) if row.get("outcome") == "answer"), default=-1)
+    return [
+        (stage_words(str(row.get("from") or "")), _said_day(row.get("at")))
+        for row in history[last + 1 :]
+        if row.get("outcome") in ROUND_OUTCOMES
+    ]
+
+
+def fallback_parts(
+    record: Mapping[str, Any], facts: str, full: str | None = None, *, links: list[str] | None = None
+) -> dict[str, Any]:
+    """**The fallback's question parts** (§4.9c *The fallback*), the one helper every question the home writes uses:
+    its context opens with the fixed sentence, then the case's own `facts`, its rounds as *<stage>, <day>* with no line
+    of their own, the `links`, and **In full:** `full` (the facts where nothing longer is known). It recommends no
+    answer, `by` null: no session wrote it."""
+    said = " ".join(str(facts or "").split())
+    return {
+        "about": f"{FALLBACK_OPENING} {said}".strip(),
+        "rounds": [f"{stage}, {day}" if day else stage for stage, day in rounds_of(record)],
+        "open": None,
+        "links": list(links or []),
+        "full": " ".join(str(full or said).split()) or None,
+        "recommend": None,
+        "because": FALLBACK_BECAUSE,
+        "by": None,
+    }
+
+
+PART_KEYS = ("about", "rounds", "open", "links", "full", "recommend", "because", "by")
 
 
 def answer_move(answers: Mapping[str, Any], label: str) -> tuple[Any, str]:
@@ -776,6 +829,27 @@ class StageStore:
 
     # -- a move to the person --------------------------------------------------------------------------------
 
+    def links(self, record: Mapping[str, Any], head: str | None = None) -> list[str]:
+        """The question's links (§4.9c *What the item holds*): to the record's pull request, and to the entry's
+        synopsis where the pull request's `head` holds one. A forge with no web address gives the number bare and no
+        synopsis link."""
+        out: list[str] = []
+        pr = record.get("pr")
+        if pr:
+            url = review.pr_url(str(self.root), int(pr))
+            out.append(f"[Pull request #{pr}]({url})" if url else f"Pull request #{pr}")
+        base = review.repo_web(str(self.root)) if head else ""
+        path = f"docs/synopses/{record.get('id')}.md"
+        if base and self._git("cat-file", "-e", f"{head}:{path}").returncode == 0:
+            out.append(f"[Synopsis]({base}/blob/{head}/{path})")
+        return out
+
+    def fallback(
+        self, record: Mapping[str, Any], facts: str, full: str | None = None, *, head: str | None = None
+    ) -> dict[str, Any]:
+        """`fallback_parts` with the record's links."""
+        return fallback_parts(record, facts, full, links=self.links(record, head))
+
     @_span
     def record_intent(
         self,
@@ -789,6 +863,7 @@ class StageStore:
         base: dict[str, Any] | None = None,
         after_merge: bool = False,
         kept: bool = False,
+        parts: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         """The first of the move's three writes: that the entry is to go to the person, with the answer map (each
         offered `<label> — <consequence>` to the move it makes) and what was `blocked`. Returns at once; the tick
@@ -796,19 +871,33 @@ class StageStore:
         holding the lock has already changed it, so the move and its intent are one commit.
         `after_merge`: the question is asked knowing the pull request has merged, so that merge does not make its
         answer one applied to nothing. `kept`: the question is set again in place of a standing decision the record
-        adopted, so its wait stays the gate's (§4.9c *A decision already standing is adopted*, TD-3029)."""
+        adopted, so its wait stays the gate's (§4.9c *A decision already standing is adopted*, TD-3029).
+        `parts` (§4.9c *What the item holds*, TD-3412): the context's parts, `recommend` the recommended answer's label
+        or None, `because` and `by`; none given, the fallback's from `context` (`fallback_parts`). The recommended
+        answer is put first. The mark (`nonce`) ends with the digest of the Ask and Answers the entry will hold."""
         record = base if base is not None else self.entry(tid)
         if record is None:
             raise StateError(f"{tid} has no stage record")
         offered = {str(k): v for k, v in answers.items()}
         offered.setdefault(OTHER_ANSWER, None)
+        got = dict(parts) if parts is not None else fallback_parts(record, context)
+        got = {k: got.get(k) for k in PART_KEYS}
+        pick = got["recommend"]
+        if pick is not None:
+            first = next((a for a in offered if a.split(" — ", 1)[0] == pick), None)
+            if first is None:
+                raise StateError(f"the recommended answer {pick!r} is not among the answers offered")
+            offered = {first: offered[first], **{a: m for a, m in offered.items() if a != first}}
+        written = board.marked_answers(list(offered), 0 if pick is not None else None)
         record["intent"] = {
             "person": person,
             "ask": ask,
             "context": context,
             "answers": offered,
+            "parts": got,
             "at": _now(),
-            "nonce": uuid.uuid4().hex[:12],  # names this question in the entry's Log, so it is never landed twice
+            # names this question in the entry's Log, so it is never landed twice; its digest says it is the same
+            "nonce": f"{uuid.uuid4().hex[:12]}-{board.question_digest(ask, written)}",
             "after_merge": after_merge,
             **({"kept": True} if kept else {}),
         }
@@ -847,6 +936,8 @@ class StageStore:
             return {"nothing": True}
         offered = list(intent["answers"])
         labels = [a.split(" — ", 1)[0] for a in offered]
+        parts = question_parts(intent, record)
+        pick = parts.get("recommend")
         got = board.ask_on_entry(
             self.root,
             tid,
@@ -856,6 +947,7 @@ class StageStore:
             offered,
             labels,
             nonce=intent["nonce"],
+            parts={**parts, "recommend": labels.index(pick) if pick in labels else None},
         )
         record["intent"] = None
         if got.get("gone"):
@@ -867,11 +959,22 @@ class StageStore:
         return got
 
 
+def question_parts(question: Mapping[str, Any], record: Mapping[str, Any]) -> dict[str, Any]:
+    """An intent's or an `asked`'s parts; one written before TD-3412 has none, and is the fallback's from its context
+    (§4.9c *The fallback*)."""
+    parts = question.get("parts")
+    if isinstance(parts, Mapping) and parts.get("about") and parts.get("because"):
+        return {k: parts.get(k) for k in PART_KEYS}
+    return fallback_parts(record, "", str(question.get("context") or ""))
+
+
 def asked_from(intent: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The record's `answers` (each label to its move) and `asked` as a landed or adopted `intent` writes them."""
+    """The record's `answers` (each label to its move, never carrying the `(default)` mark) and `asked` as a landed or
+    adopted `intent` writes them, its parts among them."""
     answers = {a.split(" — ", 1)[0]: move for a, move in intent["answers"].items()}
     asked = {
         **{k: intent[k] for k in ("nonce", "ask", "context", "answers")},
+        **({"parts": intent["parts"]} if intent.get("parts") else {}),
         "at": intent.get("at"),
         "after_merge": bool(intent.get("after_merge")),
         **({"kept": True} if intent.get("kept") else {}),

@@ -63,8 +63,13 @@ class Store:
         self.record = record
         self.writes += 1
 
-    def record_intent(self, tid, person, ask, context, answers, *, blocked=None, base=None):
-        base["intent"] = {"person": person, "ask": ask, "context": context, "answers": dict(answers)}
+    def fallback(self, record, facts, full=None, *, head=None):
+        from shiftlead.stagerecord import fallback_parts
+
+        return fallback_parts(record, facts, full)
+
+    def record_intent(self, tid, person, ask, context, answers, *, blocked=None, base=None, parts=None):
+        base["intent"] = {"person": person, "ask": ask, "context": context, "answers": dict(answers), "parts": parts}
         base["blocked"] = blocked
         self.put_entry(base, "intent")
         self.intent = base["intent"]
@@ -261,6 +266,9 @@ def test_not_needed_offers_archive_and_build_it_anyway():
     answers = store.intent["answers"]
     assert answers[stage_end.ARCHIVE] == {"archive": True} and answers[stage_end.BUILD_ANYWAY] == "build"
     assert store.intent["context"] == "already done"
+    parts = store.intent["parts"]  # the home wrote it: the fallback's parts, the reason in full (TD-3412)
+    assert parts["about"].startswith("No session wrote this question") and parts["full"] == "already done"
+    assert parts["recommend"] is None and parts["by"] is None
 
 
 @pytest.mark.parametrize(
