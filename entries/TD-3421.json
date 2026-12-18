@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3421",
+ "holder": null,
  "branch": "build-td-3421",
  "pr": 6415,
  "entered_at": "2026-12-18T17:50:22Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "b749af0a5e42f44e1991aa44c851a0c9d37332f3",
+   "head": "3200d1c37664be493751dd67b076678cd46b9ef0",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -300,6 +300,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T17:50:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 3200d1c37664be493751dd67b076678cd46b9ef0 (precheck green on it). The three findings of the read on b749af0a5 are answered. (1) The stub's stalled link is in the design: \u00a74.5 screen 12 *Only what is shown* names the key, and *A card written in place* says what AO.qStatusPatch draws from it. (2) Both paths are tested: tests/test_queue_holder_rest.py reads up_next_stub's stalled key on a stalled card, a busy one and a stalled one with no holder, and tests/test_ui_queue_rest.py drives AO.qStatusPatch under node with and without the fourth argument, so neither passes with the change taken out. (3) A card stalled in both copies is patched again where its holder or title differs (AO.qStalledKey against AO.qStubStalledKey, in the patch and in the stub branch's same). I read the host-agent half again against \u00a74.4 *When a holder is stuck*: _holder_stuck, own_questions, holds_row in the design's order, rest_from and quiet_since do what it says, the waiting set is gone from reading, _state, _state_word and the tick, and the test file has a case for each line of the entry's Done when. The design, the glossary and the \u00a74.5a row drop *designed, not built*; the history is under \u00a74.4 and \u00a74.5; the UI check has its widths line, and both screenshots show what their line claims. One finding, not blocking: \u00a74.5 screen 12 now says a kept stub's stalled link is a value patched from the reading's copy as its status and director flag are, but app.js's patch of the drawn copy's kept stubs (the past.forEach under the TD-3246 comment) copies status and director alone, so a kept stub keeps the stalled it was drawn with. Nothing reads that copy's stalled today (the patch and the rest both draw from the reading's), so no page shows it wrong: copy r.stub.stalled there too, or word the sentence as the code is.",
+   "by": "ao-shiftlead-protected-read-td-3421",
+   "to": "merge",
+   "head": "3200d1c37664be493751dd67b076678cd46b9ef0",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3421",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T17:52:14Z",
+    "ended": "2026-12-18T17:54:33Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1547015,
+      "cache_write": 108694,
+      "input": 32,
+      "output": 8479,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9849
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 44,
+      "output": 17748,
+      "cache_read": 2880236,
+      "cache_write": 154400,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6959
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T17:54:33Z"
   }
  ],
  "intent": null,
@@ -346,5 +399,10 @@
   }
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3200d1c37664be493751dd67b076678cd46b9ef0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
