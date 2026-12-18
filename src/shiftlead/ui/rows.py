@@ -121,6 +121,7 @@ ROW_KEYS = (
     "killed_row",
     "adapter_id",
     "agent",
+    "adapter_missing",  # its tool's adapter is not on its host (§4.3, TD-3443)
     "by_person",
     "role",
     "host",

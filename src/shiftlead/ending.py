@@ -176,6 +176,14 @@ def clock(iso: Any, now: datetime | None = None) -> str:
     return ("" if at.date() == today else at.strftime("%a ")) + f"{at:%H:%M}"
 
 
+def adapter_missing_words(s: Mapping[str, Any]) -> str:
+    """*no claude-code adapter on kmaster* for a record whose host has not registered its tool's
+    adapter (design §4.3 *An adapter this host does not have*, TD-3443), as the card and `ao status` say it; else ""."""
+    if not s.get("adapter_missing"):
+        return ""
+    return f"no {s.get('adapter') or 'tool'} adapter on {s.get('host') or 'this host'}"
+
+
 def exit_words(s: Mapping[str, Any], names: Mapping[str, str] | None = None, now: datetime | None = None) -> str:
     """**An exit, and how** (design §4.5 row 5 (b), §4.2 the `SessionEnd` row, TD-490), from the record's
     `ended`: *exited · code N* for a dead pane or a tool end that carried its code, *exited · <reason>*

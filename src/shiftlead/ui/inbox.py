@@ -1644,6 +1644,8 @@ def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
         return f"{team} waits for {hosts} to answer"
     if why == "tmux":
         return f"{team} waits for the tmux server's unit to run"
+    if why == "adapter":
+        return f"{team} waits for the {held.get('adapter')} adapter on {held.get('host')}"
     if why == "nothing":
         return f"{team} has no record left to start"
     if why == "wound_down":
@@ -2111,6 +2113,8 @@ def work_held_said(held: Any, now: datetime) -> list[str | dict[str, str]]:
         return [f"{(down[0] if down else held.get('host')) or 'a host'} is unreachable"]
     if why == "tmux":
         return ["the tmux server's unit is not running"]
+    if why == "adapter":  # a member's tool, in the card's own words (§4.3, TD-3443)
+        return [f"no {held.get('adapter')} adapter on {held.get('host')}"]
     if why == "nothing":
         return ["no record to start"]
     if why == "balance":

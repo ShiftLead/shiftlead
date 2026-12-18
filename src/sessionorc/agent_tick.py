@@ -51,6 +51,7 @@ from sessionorc import (
     workorders,
     worktreesweep,
 )
+from sessionorc import agent_steps as steps
 from sessionorc import balance as balance_mod
 from sessionorc import brief as brief_mod
 from sessionorc import cadence as cadence_mod
@@ -371,6 +372,7 @@ class TickMixin:
     # return plain data. So a tick's reconcile step and an RPC handler can never interleave
     # inside a check-then-act sequence — the loop runs them one at a time.
 
+    _tick_panes: dict[str, PaneInfo] = {}  # this tick's pane list (`_list_panes`)
     _first_shape_off = False  # the cut-over's marker as the last readable `settings.yml` held it (§4.9e)
     _first_shape_cut: str | None = None  # …and its date, which says whose record was made before it
 
@@ -409,6 +411,7 @@ class TickMixin:
         except OSError:
             seen = "none"
         if seen == self._setup_seen and time.monotonic() - self._setup_read_at < SETUP_EVERY:
+            steps.step_not_due()
             return
         self._setup_seen, self._setup_read_at = seen, time.monotonic()
 
@@ -447,13 +450,17 @@ class TickMixin:
     async def _version_notes(self) -> None:
         """The home's compare of its seats' tool versions (design §4.3 *An upgraded seat tool asks for the smoke*,
         TD-1727): the home's tick alone, at most every `VERSION_EVERY`; the pass never raises."""
-        if self.mode != "home" or time.monotonic() - self._version_read_at < VERSION_EVERY:
+        if self.mode != "home":
+            return
+        if time.monotonic() - self._version_read_at < VERSION_EVERY:
+            steps.step_not_due()
             return
         self._version_read_at = time.monotonic()
         try:
             self._compare_versions(datetime.now(UTC))
-        except Exception:  # noqa: BLE001 — a failed compare is a log line and the next hour's retry
+        except Exception as e:  # noqa: BLE001 — a failed compare is a log line and the next hour's retry
             log.exception("the seat tool-version pass failed")
+            steps.step_caught(e)
 
     def _compare_versions(self, now: datetime) -> None:
         """Per adapter, seat profile and host, the newest (`created`) seat record carrying a `tool_version`,
@@ -562,23 +569,119 @@ class TickMixin:
             log.exception("writing ended.json failed")
 
     async def _tick_pass(self) -> None:
-        snapshot_at = datetime.now(UTC)
+        """One tick (design §4.4 *One step's fault is not the tick's*, TD-3443): its steps in order, each through
+        `_step`, so that one that raises is a log line and the rest run, but for those `agent_steps.NEEDS` names as
+        relying on it. A step's name is what the log and the person read."""
+        now = datetime.now(UTC)
+        home = self.mode == "home"
+        self._steps_begin()
         self._pane_tick_begun()  # a tick that never reached the pane pass clears its gone marks (§4.1, TD-2932)
-        self._read_cut_over()
-        if self.mode == "home":
+        await self._step("reading the cut-over", self._read_cut_over)
+        if home:
             # first in the home's part of the tick, before any pass reads a reserve (§6 *The migration*)
-            try:
-                await self._migrate_reserves()
-            except Exception:  # noqa: BLE001 — a failed move is a log line and the next tick's retry
-                log.exception("the usage reserve migration failed: the next tick tries again")
-        try:  # the number every suite's holder reads, kept in its file (§6 *Suites at once*, TD-2591)
-            await asyncio.to_thread(self._suites_keep)
-        except Exception:  # noqa: BLE001 — a fault here is a log line, never the tick's
-            log.exception("keeping the suites' limit failed")
-        panes = await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)
+            await self._step("moving the usage reserves", self._migrate_reserves)
+        # the number every suite's holder reads, kept in its file (§6 *Suites at once*, TD-2591)
+        await self._step("keeping the suites' limit", asyncio.to_thread, self._suites_keep)
+        self._tick_panes = {}
+        await self._step(steps.PANES, self._list_panes)
+        panes = self._tick_panes
+        await self._step("noting whose pane is whose", self._id_pass, panes)
+        await self._step(steps.READ, self._read_sessions, panes, now)
+        # an adopted session's run log (§4.1, TD-2855): detached, never failing the tick
+        await self._step("opening an adopted session's run log", self._log_pass, panes)
+        # what a gone unattended pane left is ended (§4.1, TD-2932)
+        await self._step("ending what a gone pane left", self._pane_end_pass)
+        # the sessions the machine ended, before any rule or close reads them (§4.2, TD-2820)
+        await self._step(steps.KILLED, self._killed_pass, now)
+        await self._step("stamping the tick", self._note_tick, now)
+        await self._step("keeping the attention trail", self._note_attention, now)
+        await self._step("telling the person's devices", self._notify_pass, now)
+        await self._step("clearing the worktrees that went", self._clear_gone_kept)
+        await self._step(steps.GIT, self._refresh_git, now)
+        await self._step("reading the models in use", self._refresh_model, now)
+        await self._step("reading the context sizes", self._refresh_context, now)
+        await self._step("reading the background shells", self._refresh_shells, now, panes)
+        # a login's tools shell open: its identity read again (§4.2b)
+        await self._step("polling a tools shell's sign-in", self._tools_poll_due, panes)
+        # a linked node's logins, for its report to the home (§4.2b, TD-2767)
+        await self._step("starting the node's tools report", self._node_pass_due)
+        await self._step("reading the printed links", self._refresh_links, now)
+        await self._step("reading the prompts", self._refresh_prompts, now)
+        await self._step("starting the reports' reading", self._due_reports, now)
+        await self._step("starting the hourly sweep", self._due_sweep, now)
+        await self._step("starting the temporary space's reclaim", self._due_pressure, now)
+        await self._step("starting the memory reading", self._due_memory, now)
+        if home:
+            await self._step("starting the hosts' disk reading", self._due_disk_low, now)
+            await self._step("keeping the container nodes", self._supervise_containers)
+            await self._step("starting the day's backup", self._due_backup)
+            await self._step("pruning the witness log", self._due_witness)
+            await self._step("starting the cut-short writes' sweep", self._due_cutshort)
+            await self._step("starting the repos' reading", self._due_repos)
+            await self._step("marking the teams' balance", self._balance_marks, now)
+            await self._step(steps.RED_PRS, self._red_prs, now)
+            # the director's ready fields, after the orders they read (§4.4, TD-1936)
+            await self._step("reading which pull requests are ready", self._ready_pass)
+            # the director's daily digest, under `review: digest` (TD-1936)
+            await self._step("writing the director's digest", self._director_digest, now)
+            await self._step(steps.QUEUE, self._due_queue, now)
+            await self._step("placing the Queue's cards", self._rank_pass, now)
+            await self._step("sampling the teams' shape", self._shape_tick, now)
+            # the stage pass after the cut-over, detached as the repo facts are (§4.9c, TD-2051)
+            await self._step("starting the stage pass", self._stage_due)
+            # after the reconcile and the stage pass's start, never waiting on one (§4.4 *An ended unattended record
+            # goes by how it ended*, TD-3025)
+            await self._step("forgetting the ended sessions", self._forget_ended, now)
+            await self._step("starting the promotes' reading", self._due_promotes)
+        await self._step("starting the usage and spend readings", self._due_usage)
+        await self._step("reading the adapters' setup notes", self._setup_notes)
+        await self._step("comparing the seat tools' versions", self._version_notes)  # the home's alone (§4.3, TD-1727)
+        await self._step("giving the teams' stop times", self._team_stop_times, now)
+        # after the cut-over the stop time clears the mark (TD-2065)
+        await self._step("clearing the started marks at a stop time", self._team_stop_marks, now)
+        await self._step("carrying a renamed lead to its nodes", self._carry_controllers)
+        await self._step("stopping the sessions past their stop time", self._enforce_stop_times, now)
+        # before the gate and rule 1: a move first (§4.9e, TD-2069)
+        await self._step("moving a session to its next login", self._login_moves, now)
+        await self._step("the usage gate", self._enforce_usage_gate, now)
+        await self._step("reading which sessions work on their own", self._subagent_flips, now)
+        await self._step("retiring the anchor seats", self._retire_anchors)
+        # before any replay this tick supersedes a claim (TD-1462)
+        await self._step(steps.WORKED, self._work_worked, now)
+        # before rule 1 and the fills read that end (TD-1898)
+        await self._step(steps.MANAGERS, self._finished_closed_managers, now)
+        await self._step(steps.KEEP, self._keep_running, now)
+        await self._step(steps.FINISHED, self._finished_pass, now)
+        # rule 14 up, after rule 9's reading of who winds down (TD-1546)
+        await self._step("filling a short line", self._scale_pass, now)
+        await self._step("starting the scheduled teams", self._schedules, now)
+        await self._step("starting a team whose work came", self._work_marks, now)
+        await self._step(steps.MAIL, self._sweep_mail, now)
+        # before routing around: a scaled seat's records first (§4.9, TD-1547)
+        await self._step(steps.SEAT_MOVE, self._seat_move, now)
+        # after the sweep: an expired ask is not moved (§4.9b, TD-1480)
+        await self._step("moving a question its seat cannot answer", self._reroute_waiting, now)
+        # after rule 3's pass, whose `unfillable` it reads (§6 rule 13)
+        await self._step("reading the stuck work", self._stuck_pass, now)
+        # a send that did not land, read every tick (§6 rule 13, TD-1498)
+        await self._step("reading the sends that did not land", self._missed_pass)
+        # the wake decision is re-taken every tick for a session blocked in `wait`
+        await self._step("waking the waits", self._poke_waits)
+        # before the doorbell, which a brief not yet typed holds off
+        await self._step("typing the first prompts", self._send_first_prompts)
+        await self._step("ringing the doorbells", self._ring_doorbells)
+        await self._steps_tell()
+
+    async def _list_panes(self) -> None:
+        self._tick_panes = await asyncio.to_thread(self.tmux.main_panes, naming.PREFIX)
+
+    async def _id_pass(self, panes: dict[str, PaneInfo]) -> None:
         self._id_note_panes(panes)
         self._id_flush()
         await self._id_recheck_detached()
+
+    async def _read_sessions(self, panes: dict[str, PaneInfo], snapshot_at: datetime) -> None:
+        """The tick's reading of every session: the panes' tails, then the records reconciled with them."""
         tails = await asyncio.to_thread(lambda: {sid: self.tmux.capture_tail(sid, TAIL_LINES) for sid in panes})
         # the raw composer rows of a tick-set `working` or `stalled?` alone, for the way back to `idle` (TD-1807)
         waiting = [sid for sid in panes if self._composer_candidate(self.sessions.get(sid))]
@@ -590,34 +693,16 @@ class TickMixin:
             self._reconcile(panes, tails, snapshot_at)
         finally:
             self._oom_hits = {}
-        self._log_pass(panes)  # an adopted session's run log (§4.1, TD-2855): detached, never failing the tick
-        try:  # what a gone unattended pane left is ended (§4.1, TD-2932)
-            await self._pane_end_pass()
-        except Exception:  # noqa: BLE001 — a fault here is a log line, never the tick's
-            log.exception("the pane cgroup pass failed")
-        try:  # the sessions the machine ended, before any rule or close reads them (§4.2, TD-2820)
-            self._killed_pass(snapshot_at)
-        except Exception:  # noqa: BLE001 — a fault here is a log line, never the tick's
-            log.exception("the killed sessions pass failed")
-        self._note_tick(snapshot_at)
-        self._note_attention(snapshot_at)
-        try:
-            self._notify_pass(snapshot_at)
-        except Exception:  # noqa: BLE001 — telling the person is never worth a tick
-            log.exception("the Telegram pass failed")
-        await self._clear_gone_kept()
-        await self._refresh_git(snapshot_at)
-        await self._refresh_model(snapshot_at)
-        await self._refresh_context(snapshot_at)
-        await self._refresh_shells(snapshot_at, panes)
-        self._tools_poll_due(panes)  # a login's tools shell open: its identity read again (§4.2b)
-        self._node_pass_due()  # a linked node's logins, for its report to the home (§4.2b, TD-2767)
-        await self._refresh_links(snapshot_at)
-        await self._refresh_prompts(snapshot_at)
+
+    # -- the passes a tick starts where one is due, each detached ---------------------------------
+
+    def _due_reports(self, now: datetime) -> None:
         if self._derive_task is None or self._derive_task.done():
             # detached for the same reason the usage refresh is: `gh` talks to the network, and the
             # tick and its push must not wait on it (review 2026-09-11)
-            self._derive_task = asyncio.create_task(self._derive_reports(snapshot_at))
+            self._derive_task = asyncio.create_task(self._derive_reports(now))
+
+    def _due_sweep(self, snapshot_at: datetime) -> None:
         # the hourly sweep is a detached pass (§4.6 *The disk sweep*, TD-1945): a tick that finds the last pass still
         # running, or a dry run holding its lock, starts none and leaves `_pruned_at` as it was, to try at the next
         sweeping = (self._prune_task is not None and not self._prune_task.done()) or self._sweep_lock.locked()
@@ -632,60 +717,67 @@ class TickMixin:
             self._prune_task = asyncio.create_task(
                 self._sweep(snapshot_at, live, live_ids, scratch, pruned_before, named)
             )
+        else:
+            steps.step_not_due()
+
+    def _due_pressure(self, now: datetime) -> None:
         pressing = self._pressure_task is not None and not self._pressure_task.done()
-        if snapshot_at - self._pressure_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not pressing:
-            self._pressure_at = snapshot_at
-            self._pressure_task = asyncio.create_task(self._pressure_pass(snapshot_at))
-        reading_memory = self._memory_task is not None and not self._memory_task.done()
-        if snapshot_at - self._memory_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not reading_memory:
-            self._memory_at = snapshot_at  # §4.6 *Told when memory runs short*, TD-2136
+        if now - self._pressure_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not pressing:
+            self._pressure_at = now
+            self._pressure_task = asyncio.create_task(self._pressure_pass(now))
+
+    def _due_memory(self, now: datetime) -> None:
+        reading = self._memory_task is not None and not self._memory_task.done()
+        if now - self._memory_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not reading:
+            self._memory_at = now  # §4.6 *Told when memory runs short*, TD-2136
             self._memory_task = asyncio.create_task(self._memory_pass())
-        if self.mode == "home":
-            reading = self._disk_low_task is not None and not self._disk_low_task.done()
-            if snapshot_at - self._disk_low_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not reading:
-                self._disk_low_at = snapshot_at  # one detached read, never a second beside it (§4.6, TD-2083)
-                self._disk_low_task = asyncio.create_task(self._disk_low_pass())
-            self._supervise_containers()
-            day = datetime.now().astimezone().date().isoformat()
-            if day != self._backed_up and (self._backup_task is None or self._backup_task.done()):
-                self._backed_up = day  # tried once a day: a failure is a log line and tomorrow's retry
-                self._backup_task = asyncio.create_task(self._backup(day))
-            month = datetime.now(UTC).strftime("%Y-%m")
-            if month != self._witness_pruned:  # the first tick of each UTC month (§4.4, TD-1386)
-                self._witness_pruned = month
-                try:
-                    if gone := witness.prune():
-                        log.info("the witness log's months past the kept ones removed: %s", ", ".join(gone))
-                except OSError as e:
-                    log.warning("pruning the witness log failed: %s", e)
+
+    def _due_disk_low(self, now: datetime) -> None:
+        reading = self._disk_low_task is not None and not self._disk_low_task.done()
+        if now - self._disk_low_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not reading:
+            self._disk_low_at = now  # one detached read, never a second beside it (§4.6, TD-2083)
+            self._disk_low_task = asyncio.create_task(self._disk_low_pass())
+
+    def _due_backup(self) -> None:
+        day = datetime.now().astimezone().date().isoformat()
+        if day != self._backed_up and (self._backup_task is None or self._backup_task.done()):
+            self._backed_up = day  # tried once a day: a failure is a log line and tomorrow's retry
+            self._backup_task = asyncio.create_task(self._backup(day))
+
+    def _due_witness(self) -> None:
+        month = datetime.now(UTC).strftime("%Y-%m")
+        if month != self._witness_pruned:  # the first tick of each UTC month (§4.4, TD-1386)
+            self._witness_pruned = month
+            try:
+                if gone := witness.prune():
+                    log.info("the witness log's months past the kept ones removed: %s", ", ".join(gone))
+            except OSError as e:
+                log.warning("pruning the witness log failed: %s", e)
+
+    def _due_cutshort(self) -> None:
         if (
-            self.mode == "home"
-            and (self._cutshort_task is None or self._cutshort_task.done())
-            and time.monotonic() - self._cutshort_at >= cutshort.EVERY
-        ):
+            self._cutshort_task is None or self._cutshort_task.done()
+        ) and time.monotonic() - self._cutshort_at >= cutshort.EVERY:
             # what a write cut short by a stop left at the forge, at the start and each hour, in a task of its own
             # (§4.4 *What a cut-short write leaves*, TD-3205): `gh` and `git` over the network, never the tick's wait
             self._cutshort_at = time.monotonic()
             self._cutshort_task = asyncio.create_task(asyncio.to_thread(cutshort.SWEEP, hosts.local_host().repos()))
-        if self.mode == "home" and (self._repos_task is None or self._repos_task.done()):
+
+    def _due_repos(self) -> None:
+        if self._repos_task is None or self._repos_task.done():
             # detached as the usage refresh is: `gh` talks to the network (§4.4 *Repo facts*)
             self._repos_task = asyncio.create_task(self._refresh_repos())
-        if self.mode == "home":
-            await self._balance_marks(snapshot_at)
-            await self._red_prs(snapshot_at)
-            await self._ready_pass()  # the director's ready fields, after the orders they read (§4.4, TD-1936)
-            await self._director_digest(snapshot_at)  # the director's daily digest, under `review: digest` (TD-1936)
-            if self._queue_due(snapshot_at):  # at ten seconds, or sooner on what it reads (§4.4 *One owner*)
-                await self._queue_pass(snapshot_at)
-            await self._rank_pass(snapshot_at)
-            await self._shape_tick(snapshot_at)
-            self._stage_due()  # the stage pass after the cut-over, detached as the repo facts are (§4.9c, TD-2051)
-            # after the reconcile and the stage pass's start, never waiting on one (§4.4 *An ended unattended record
-            # goes by how it ended*, TD-3025)
-            await self._forget_ended(snapshot_at)  # type: ignore[attr-defined]
-        if self.mode == "home" and (self._promote_task is None or self._promote_task.done()):
+
+    async def _due_queue(self, now: datetime) -> None:
+        if self._queue_due(now):  # at ten seconds, or sooner on what it reads (§4.4 *One owner*)
+            await self._queue_pass(now)
+
+    def _due_promotes(self) -> None:
+        if self._promote_task is None or self._promote_task.done():
             # detached as the repo facts are: a fetch, `gh` and a repo's own `check` (§6 *Promote*)
             self._promote_task = asyncio.create_task(self._refresh_promotes())
+
+    def _due_usage(self) -> None:
         if self._usage_task is None or self._usage_task.done():
             # detached: a slow usage endpoint (10 s timeout) must not hold up the tick or its push
             self._usage_task = asyncio.create_task(self._refresh_usage())
@@ -698,31 +790,6 @@ class TickMixin:
             # node's pass sends its turns home (TD-833)
             self._seats_at = time.monotonic()
             self._seats_task = asyncio.create_task(self._refresh_seats())
-        await self._setup_notes()
-        await self._version_notes()  # the home's alone (§4.3, TD-1727)
-        await self._team_stop_times(snapshot_at)
-        await self._team_stop_marks(snapshot_at)  # after the cut-over the stop time clears the mark (TD-2065)
-        await self._carry_controllers()
-        await self._enforce_stop_times(snapshot_at)
-        await self._login_moves(snapshot_at)  # before the gate and rule 1: a move first (§4.9e, TD-2069)
-        await self._enforce_usage_gate(snapshot_at)
-        await self._subagent_flips(snapshot_at)
-        await self._retire_anchors()
-        await self._work_worked(snapshot_at)  # before any replay this tick supersedes a claim (TD-1462)
-        await self._finished_closed_managers(snapshot_at)  # before rule 1 and the fills read that end (TD-1898)
-        await self._keep_running(snapshot_at)
-        await self._finished_pass(snapshot_at)
-        await self._scale_pass(snapshot_at)  # rule 14 up, after rule 9's reading of who winds down (TD-1546)
-        await self._schedules(snapshot_at)
-        await self._work_marks(snapshot_at)
-        await self._sweep_mail(snapshot_at)
-        await self._seat_move(snapshot_at)  # before routing around: a scaled seat's records first (§4.9, TD-1547)
-        await self._reroute_waiting(snapshot_at)  # after the sweep: an expired ask is not moved (§4.9b, TD-1480)
-        await self._stuck_pass(snapshot_at)  # after rule 3's pass, whose `unfillable` it reads (§6 rule 13)
-        await self._missed_pass()  # a send that did not land, read every tick (§6 rule 13, TD-1498)
-        self._poke_waits()  # the wake decision is re-taken every tick for a session blocked in `wait`
-        self._send_first_prompts()  # before the doorbell, which a brief not yet typed holds off
-        self._ring_doorbells()
 
     async def _stuck_pass(self, now: datetime) -> None:
         """Rule 13 (design §6 *Stuck work*, TD-1496): at the home, each tick, whether open work has a live
@@ -774,8 +841,9 @@ class TickMixin:
                     new[f"ask:{e.id}"] = got
                     if (w := stuck_mod.waiting_until(actors, now, mail.STUCK_ASK_AFTER)) is not None:
                         until[f"ask:{e.id}"] = stuck_mod.iso(w)
-        except Exception:  # noqa: BLE001 — a reading: the last one stands, the next tick reads again
+        except Exception as e:  # noqa: BLE001 — a reading: the last one stands, the next tick reads again
             log.exception("reading the stuck work failed")
+            steps.step_caught(e)
             return
         until = {k: v for k, v in until.items() if k in new}
         flipped, self._stuck_until = until != self._stuck_until, until
@@ -1247,8 +1315,9 @@ class TickMixin:
         try:
             doc = settings_mod.load()
             conf = settings_mod.teams(doc) if teamstore.cut_over(doc) else {}
-        except Exception:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
+        except Exception as e:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
             log.exception("reading the teams' settings for a stop time failed")
+            steps.step_caught(e)
             return
         marks = self._host_rec.get("teams")
         before = copy.deepcopy(marks)
@@ -1385,6 +1454,8 @@ class TickMixin:
         for s in list(self.sessions.values()):
             if not (s.unattended and s.run_until) or s.state in ("exited", "closed", "scheduled"):
                 continue  # a scheduled record has nothing running to stop yet (§6 *Start time*)
+            if s.id in self._unread:
+                continue  # its reading failed: stopped on the first tick that reads it (§4.4, TD-3443)
             if now < _parse(s.run_until):
                 continue
             if not adapters.has_agent(s.adapter):
@@ -1448,6 +1519,8 @@ class TickMixin:
         whole = settings_mod.load()
         changed = False
         for s in list(self.sessions.values()):
+            if s.id in self._unread:
+                continue  # its reading failed: gated or resumed on the first tick that reads it (§4.4, TD-3443)
             if not s.unattended or s.state in ("exited", "closed", "scheduled") or not adapters.has_agent(s.adapter):
                 if s.gated:
                     s.gated = None  # the gate's reach is unattended, live agents alone (§9 invariant 5, §4.3)
@@ -1672,6 +1745,8 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — one pass's read never costs the seats theirs
             log.exception("the director's notes pass failed")
         for s in records:
+            if s.host == self.host and s.id in self._unread:
+                continue  # its reading failed: no rule acts on a state that is not this tick's (§4.4, TD-3443)
             try:
                 self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
                 await self._scheduled_start(s, now)
@@ -3301,8 +3376,9 @@ class TickMixin:
         try:
             doc = settings_mod.load()
             conf = settings_mod.teams(doc)
-        except Exception:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
+        except Exception as e:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
             log.exception("reading the teams' settings for a schedule failed")
+            steps.step_caught(e)
             return
         teams = self._host_rec.setdefault("teams", {})
         by_team: dict[str, list[Session]] = {}
@@ -3429,12 +3505,13 @@ class TickMixin:
         return due
 
     def _schedule_fired(self, which: dict[str, str], rec: dict[str, Any], due: datetime, how: str) -> None:
-        """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait — `wait` (a
-        member's node link down) or `wait-tmux` (the tmux server's refusal, §4.1, TD-2514)."""
-        if how in ("wait", "wait-tmux"):
-            # held, with its why: the same reset, next tick, however long the link stays down or the server is not
-            # the unit's; `held` names which, for the starts note (§6 *Schedule*; an older record's `true` is a link)
-            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": "tmux" if how == "wait-tmux" else "link"}
+        """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait, `SCHEDULE_WAITS`'
+        — a member's node link down, the tmux server's refusal (§4.1, TD-2514) or a member's adapter its host does not
+        have (§4.3, TD-3443)."""
+        if how in SCHEDULE_WAITS:
+            # held, with its why: the same reset, next tick, however long the wait lasts; `held` names which, for the
+            # starts note (§6 *Schedule*; an older record's `true` is a link)
+            rec["schedule_next"] = {**which, "at": _iso_of(due), "held": SCHEDULE_WAITS[how]}
             return
         rec["schedule_fired"] = _iso_of(due)
         if how == "started":
@@ -3443,8 +3520,9 @@ class TickMixin:
     async def _schedule_start(self, team: str, records: list[Session], now: datetime, due: str) -> str:
         """The start at a reset: `started` when records were replayed, `left` when there was nothing to
         start (a live team, one a person stopped, no launch record), `wait` while a member's node link is
-        down, `wait-tmux` while the tmux server would refuse its starts here (§4.1, TD-2514) — either wait tries the
-        reset again on the next tick."""
+        down, `wait-adapter` while a member's adapter is one its host does not have (§4.3, TD-3443), `wait-tmux` while
+        the tmux server would refuse its starts here (§4.1, TD-2514) — each wait tries the reset again on the next
+        tick."""
         if work_mod.team_wound_down(records) is None:
             log.info("schedule: %s at the reset %s is live or stopped: left alone", team, due)
             return "left"
@@ -3456,6 +3534,9 @@ class TickMixin:
         if down:
             log.info("schedule: %s waits for the link to %s", team, ", ".join(dict.fromkeys(down)))
             return "wait"
+        if (gone := self._team_adapter_gone(replays)) is not None:
+            log.info("schedule: %s waits for the adapter %s on %s", team, gone.adapter, gone.host)
+            return "wait-adapter"
         if await self._team_refused(replays):
             # held as for a link: the same reset, next tick, never counted late, nothing written (§4.1, TD-2514)
             return "wait-tmux"
@@ -3500,8 +3581,9 @@ class TickMixin:
             return
         try:
             settings = settings_mod.teams(settings_mod.load())
-        except Exception:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
+        except Exception as e:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
             log.exception("reading the teams' settings for rule 8 failed")
+            steps.step_caught(e)
             return
         by_team: dict[str, list[Session]] = {}
         for r in self._graph().values():
@@ -3852,8 +3934,8 @@ class TickMixin:
         (the techlead's read of #792). An unattended seat is replayed held — `closed`, no pane, its
         entry `held: true` — and the first tick fills it only for a cause (rule 3, TD-660); a member
         and a standing manager replay live. A member on a node whose link is down holds the whole
-        start as `held: {why: link, host, hosts}` — every down host, `host` the first — looked at
-        again on the next tick."""
+        start as `held: {why: link, host, hosts}` — every down host, `host` the first — and one whose
+        adapter its host does not have as `{why: adapter, adapter, host}`, looked at again on the next tick."""
         if mark.get("stopped"):
             # a stopped team is never started by this rule (§6 rule 8 *A team that stopped*, TD-781): its
             # Start is the card's
@@ -3879,6 +3961,8 @@ class TickMixin:
             )
             if down:  # the whole team waits for them, looked at again next tick (§4.4a); `host` for an older page
                 held = {"why": "link", "host": down[0], "hosts": down}
+            elif (gone := self._team_adapter_gone(replays)) is not None:
+                held = {"why": "adapter", "adapter": gone.adapter, "host": gone.host}  # as for a link (§4.3, TD-3443)
             elif await self._team_refused(replays):
                 # before `work_started` is written: a start the tmux server refuses is no start (§4.1, TD-2514)
                 held = {"why": "tmux"}
@@ -4575,7 +4659,9 @@ class TickMixin:
         one typist per pane, never at a dialog, only into an empty composer — someone's half-typed
         words would be submitted with it. Recorded on `sends` as the home's own (`system`). False
         when it was not typed: the tick looks again next time."""
-        adapter = adapters.get(s.adapter)
+        if s.host == self.host and s.id in self._unread:
+            return False  # its reading failed, so whether a dialog is up is not known (§4.4, TD-3443)
+        adapter = adapters.find(s.adapter)
         if not adapters.has_agent(s.adapter):
             return False  # a policy's line typed into a shell runs as a command line (§4.3)
         if self._brief_holds(s):
@@ -4673,7 +4759,7 @@ class TickMixin:
                 log.warning("%s: its move to %s was left marked: the mark is cleared", s.id, s.moving.get("to"))
                 s.moving = None
                 self._save(s)
-        candidates = [s for s in list(self.sessions.values()) if self._movable(s)]
+        candidates = [s for s in list(self.sessions.values()) if self._movable(s) and s.id not in self._unread]
         if self.mode == "node":  # a move the home did not make is asked again once MOVE_STALE has passed, not each tick
             held = time.monotonic() - MOVE_STALE.total_seconds()
             candidates = [s for s in candidates if self._node_move_failed.get(s.id, held) <= held]
@@ -4798,7 +4884,7 @@ class TickMixin:
         handoff — then clear the mark and add the move to `login_moves`. A close or a launch that fails clears the
         mark; after a failed launch the session is ended and its holder lost by §4.9c's own rule, and no crash
         restart applies, since the tick closed it."""
-        if await self._start_refused(s):
+        if await self._start_refused(s, logins.split(to)[0]):
             return  # before the close: it runs on under its login, and the next tick reads it again (TD-2514)
         frm, at = str(s.login), now_iso()
         s.moving = {"at": at, "from": frm, "to": to}
@@ -4867,7 +4953,7 @@ class TickMixin:
         the closed run's mail is the new record's, so a reply to its `ask` still has a thread (TD-352).
         Every entry, a failed one's too, carries `done` and `left` — what the run it replaces reported
         (`agent_common._reported`) — since the new record keeps none of the old one's `progress` (§4.9a, TD-245)."""
-        if not held and await self._start_refused(s):
+        if not held and await self._start_refused(s, _started_on(extra)):
             return  # the server's refusal is the home's, not the member's: no entry, no ceiling (§4.1, TD-2514)
         if why in (
             "start",
@@ -5734,7 +5820,7 @@ class TickMixin:
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
-        if await self._start_refused(s):
+        if await self._start_refused(s, _started_on(on_login)):
             return  # left closed and due, no fill counted: filled once the server is the unit's (§4.1, TD-2514)
         log.info("%s: the seat is due (%s) — filling it", s.id, (s.seat_due or {}).get("by"))
         seat = s.seat or {}
@@ -6502,8 +6588,9 @@ class TickMixin:
                     handed=handed_list(self._graph()),
                 )  # fmt: skip
                 self._queue_read = got
-        except Exception:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
+        except Exception as e:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
             log.exception("reading the queue failed")
+            steps.step_caught(e)
             self._queue_ok = None  # tried again at the next tick, a press's own call too (whose marks gate nothing)
             return
         # a reading held back for an archive not yet read derives nothing from the readings: it is not a success, and
@@ -6561,8 +6648,9 @@ class TickMixin:
         try:
             doc = settings_mod.load()
             settings = settings_mod.teams(doc)
-        except Exception:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
+        except Exception as e:  # noqa: BLE001 — a policy's surprise is a log line; the next tick reads again
             log.exception("reading the teams' settings for the balance failed")
+            steps.step_caught(e)
             return
         if not teams and not any(v.get("balance") for v in settings.values()):
             return
@@ -8205,7 +8293,10 @@ class TickMixin:
                 changed = changed or stamp != live.git_end
                 live.git_end = stamp
             if changed:
-                self.store.save(live)
+                try:  # the reading stands in memory, and the next save of the record writes it
+                    self.store.save(live)
+                except OSError:
+                    log.exception("%s: its git reading could not be written", live.id)
 
     @staticmethod
     def _read_past_end(s: Session, now: datetime) -> str | None:
@@ -8340,10 +8431,12 @@ class TickMixin:
         session that started before the hook carried one — a read of the transcript's tail, in a
         thread, on its own cadence. An adapter that cannot tell leaves the field alone."""
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.adapter_id and s.dir) or s.state == "closed":
                 continue
             if now - self._model_checked.get(s.id, datetime.min.replace(tzinfo=UTC)) <= MODEL_EVERY:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "model_in_use", None)
@@ -8352,6 +8445,8 @@ class TickMixin:
             if fn:
                 due.append((s, fn))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         results = await asyncio.gather(
             *(asyncio.to_thread(fn, str(s.adapter_id), Path(s.dir), s.profile) for s, fn in due),
@@ -8374,10 +8469,12 @@ class TickMixin:
         leaves the field as it was."""
         every = agent_common.CONTEXT_EVERY
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.unattended and s.adapter_id and s.dir) or s.state == "closed":
                 continue
             if now - self._context_checked.get(s.id, datetime.min.replace(tzinfo=UTC)) <= every:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "context", None)
@@ -8386,6 +8483,8 @@ class TickMixin:
             if fn:
                 due.append((s, fn))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         results = await asyncio.gather(
             *(asyncio.to_thread(fn, str(s.adapter_id), Path(s.dir), s.profile) for s, fn in due),
@@ -8472,10 +8571,12 @@ class TickMixin:
         read that fails, leaves the field as it was."""
         every = agent_common.LINKS_EVERY
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.adapter_id and s.dir) or s.state == "closed":
                 continue
             if now - self._links_checked.get(s.id, datetime.min.replace(tzinfo=UTC)) <= every:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "links", None)
@@ -8485,6 +8586,8 @@ class TickMixin:
                 tool, cursor = self._links_cursor.get(s.id, ("", 0))
                 due.append((s, fn, str(s.adapter_id), cursor if tool == s.adapter_id else 0))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         results = await asyncio.gather(
             *(asyncio.to_thread(fn, tool, Path(s.dir), s.profile, cursor=cursor) for s, fn, tool, cursor in due),
@@ -8517,11 +8620,13 @@ class TickMixin:
         again. An adapter without the read, or a read that fails, leaves the field as it was."""
         every = agent_common.LINKS_EVERY
         due = []
+        waiting = False  # a record whose own clock has not come round
         for s in self.sessions.values():
             if not (s.adapter_id and s.dir) or s.state == "closed":
                 continue
             checked = self._prompts_checked.get(s.id, datetime.min.replace(tzinfo=UTC))
             if s.id not in self._prompts_due and now - checked <= every:
+                waiting = True
                 continue
             try:
                 fn = getattr(adapters.get(s.adapter), "prompts", None)
@@ -8531,6 +8636,8 @@ class TickMixin:
                 tool, cursor = self._prompts_cursor.get(s.id, ("", 0))
                 due.append((s, fn, str(s.adapter_id), tool, cursor if tool == s.adapter_id else 0))
         if not due:
+            if waiting:  # a tick between two looks is neither a failure nor a success (§4.4)
+                steps.step_not_due()
             return
         for s, *_ in due:
             self._prompts_due.discard(s.id)
@@ -8615,7 +8722,7 @@ class TickMixin:
         meta: dict[str, dict[str, str]] = {}  # account key → what the chip names it by
         ask: dict[str, tuple[Any, str]] = {}  # account key → (usage_for, the profile asked through)
         for s in live:
-            ad = adapters.get(s.adapter)
+            ad = adapters.find(s.adapter)
             fn = getattr(ad, "usage_for", None)
             if not fn or s.profile in metered:
                 continue
@@ -8631,7 +8738,7 @@ class TickMixin:
         for pair in [p for p in self._usage_remote_keys if p not in remote_live]:
             del self._usage_remote_keys[pair]
         for s, key in self._usage_theirs({s.profile for s in live}):
-            ad = adapters.get(s.adapter)
+            ad = adapters.find(s.adapter)
             account = key.split(":", 1)[1]
             profs = groups.setdefault(key, [])
             if s.profile not in profs:
@@ -8744,7 +8851,7 @@ class TickMixin:
                 self.store.save(s)
                 moved = True
             elif not cap and s.state == "limited" and s.pending and s.pending.kind == "limit":
-                if agent_common.limit_is_modal(s, adapters.get(s.adapter)):
+                if agent_common.limit_is_modal(s, adapters.find(s.adapter)):
                     continue  # the record's own tail is the authority: a restart forgets nothing
                 if not self._hook_lift_due(s, metered):
                     continue  # a hook's `limited` waits for a reading taken after it (TD-1748)
@@ -8789,13 +8896,13 @@ class TickMixin:
         mine = [
             (s, _usage_key(ad, s.adapter, s.profile))
             for s in self._usage_live()
-            if getattr(ad := adapters.get(s.adapter), "usage_for", None)
+            if getattr(ad := adapters.find(s.adapter), "usage_for", None)
         ]
         theirs = [(s, (k, k.split(":", 1)[1])) for s, k in self._usage_theirs({s.profile for s in self._usage_live()})]
         for s, (k, account) in [*mine, *theirs]:
             if k != key:
                 continue
-            ad = adapters.get(s.adapter)
+            ad = adapters.find(s.adapter)
             reading = {**acct, "account": account, "tool": str(getattr(ad, "label", "") or s.adapter)}
             if self._usage.get(s.profile) != reading:
                 self._usage[s.profile] = reading
@@ -8896,61 +9003,102 @@ class TickMixin:
         return out if out != was else None
 
     def _reconcile(self, panes: dict[str, PaneInfo], tails: dict[str, list[str]], snapshot_at: datetime) -> None:
+        """Every record against this tick's panes and tails. One that raises is logged with its id and the rest are
+        read (§4.4 *One step's fault is not the tick's*, TD-3443); the tick ends, closes and types into none whose
+        reading raised (`_unread`)."""
+        unread: set[str] = set()
         for sid, event in self.events.drain():
-            self._apply_event(sid, event, queued=True)
+            try:
+                self._apply_event(sid, event, queued=True)
+            except Exception as e:  # noqa: BLE001 — one event's fault costs its own record's reading alone
+                log.exception("%s: a queued hook event could not be applied", sid)
+                self._record_failed(sid, e)
+                unread.add(sid)
         now = datetime.now(UTC)
         mono = time.monotonic()
         self._removed = {k: v for k, v in self._removed.items() if mono - v[1] < REMOVED_GUARD_SECONDS}
         self._dead_seen = {k: v for k, v in self._dead_seen.items() if k[0] in panes}  # a gone pane's wait is over
         for sid, s in list(self.sessions.items()):
-            if s.state == "closed":
-                if s.closed_at and _parse(s.closed_at) + agent_common.CLOSED_KEEP < now and not _seat_stands(s):
-                    self._forget(sid)
+            if sid in unread:
                 continue
-            if s.state == "scheduled":
-                continue  # no pane yet, by design (§6 *Start time*): the tick's start pass is its judge
-            killed = self._killed_at.get(sid)
-            if killed is not None and killed < snapshot_at:
-                del self._killed_at[sid]  # this snapshot is newer than the kill: the guard is spent
-                killed = None
-            pane = panes.get(sid)
-            if pane is not None and killed is not None:
-                # The pane list was taken before the kill that ended this record, so it still lists
-                # a tmux session that is gone. Observing it would set `pane` back to True and read a
-                # state off the last screen — an `exited` record flipped back to `idle`, which then
-                # refuses its own `remove` ("kill it first"). The window is the two `to_thread` hops
-                # between the snapshot and here, and an RPC runs on the loop inside them (TD-063,
-                # seen on a 3.12 CI runner 2026-09-17).
-                continue
-            if pane is None:
-                # A session created after the pane snapshot was taken is not judged by it.
-                if _parse(s.created) + agent_common.CREATE_GRACE < snapshot_at and (s.state != "exited" or s.pane):
-                    if s.state != "exited" or s.ended is None:
-                        s.ended = self._gone_ending(now)
-                    s.set_state("exited", confidence="tick")
-                    s.pane = False  # gone for good: killed, or the tmux server restarted (TD-023)
-                    self.store.save(s)
-                continue
-            self._observe(s, pane, tails.get(sid, []), now, self._oom_hits.get(sid))
+            try:
+                self._reconcile_one(sid, s, panes, tails, snapshot_at, now)
+            except Exception as e:  # noqa: BLE001 — one record's fault is never another's, nor the tick's
+                self._record_failed(sid, e)
+                unread.add(sid)
+            else:
+                self._record_read(sid)
         # tmux sessions with our prefix that we have no record of (created by hand, or the
         # store was lost): adopt them minimally as shells so they appear in the Org. A pane whose
         # create is still starting it is that create's, not a stranger's (TD-952). A tools shell's
         # (`ao--tools-…`, §4.2b) is adopted as one: `log: false`, named its id less `ao--`.
         for name, pane in panes.items():
             if name not in self.sessions and name not in self._starting and not self._is_removed_pane(name, pane):
-                s = Session(
-                    id=name,
-                    name=naming.adopted_name(name),
-                    kind="interactive",
-                    adapter="shell",
-                    dir="",
-                    host=self.host,
-                    log=not naming.is_tools(name),
-                )
-                s.created = datetime.fromtimestamp(pane.created, UTC).isoformat().replace("+00:00", "Z")
-                self.sessions[name] = s
-                self._mark_record(self.host, name)
-                self._observe(s, pane, tails.get(name, []), now, self._oom_hits.get(name))
+                try:
+                    self._adopt(name, pane, tails.get(name, []), now)
+                except Exception as e:  # noqa: BLE001 — as a record's reading is
+                    self._record_failed(name, e)
+                    unread.add(name)
+        self._unread = frozenset(unread)
+
+    def _adopt(self, name: str, pane: PaneInfo, tail: list[str], now: datetime) -> None:
+        s = Session(
+            id=name,
+            name=naming.adopted_name(name),
+            kind="interactive",
+            adapter="shell",
+            dir="",
+            host=self.host,
+            log=not naming.is_tools(name),
+        )
+        s.created = datetime.fromtimestamp(pane.created, UTC).isoformat().replace("+00:00", "Z")
+        self.sessions[name] = s
+        self._mark_record(self.host, name)
+        self._observe(s, pane, tail, now, self._oom_hits.get(name))
+
+    def _reconcile_one(
+        self,
+        sid: str,
+        s: Session,
+        panes: dict[str, PaneInfo],
+        tails: dict[str, list[str]],
+        snapshot_at: datetime,
+        now: datetime,
+    ) -> None:
+        missing = adapters.find(s.adapter) is None
+        if missing != s.adapter_missing:  # §4.3 *An adapter this host does not have* (TD-3443)
+            log.warning("%s: its adapter %s is %s on this host", sid, s.adapter, "not available" if missing else "back")
+            s.adapter_missing = missing
+            self.store.save(s)
+        if s.state == "closed":
+            if s.closed_at and _parse(s.closed_at) + agent_common.CLOSED_KEEP < now and not _seat_stands(s):
+                self._forget(sid)
+            return
+        if s.state == "scheduled":
+            return  # no pane yet, by design (§6 *Start time*): the tick's start pass is its judge
+        killed = self._killed_at.get(sid)
+        if killed is not None and killed < snapshot_at:
+            del self._killed_at[sid]  # this snapshot is newer than the kill: the guard is spent
+            killed = None
+        pane = panes.get(sid)
+        if pane is not None and killed is not None:
+            # The pane list was taken before the kill that ended this record, so it still lists
+            # a tmux session that is gone. Observing it would set `pane` back to True and read a
+            # state off the last screen — an `exited` record flipped back to `idle`, which then
+            # refuses its own `remove` ("kill it first"). The window is the two `to_thread` hops
+            # between the snapshot and here, and an RPC runs on the loop inside them (TD-063,
+            # seen on a 3.12 CI runner 2026-09-17).
+            return
+        if pane is None:
+            # A session created after the pane snapshot was taken is not judged by it.
+            if _parse(s.created) + agent_common.CREATE_GRACE < snapshot_at and (s.state != "exited" or s.pane):
+                if s.state != "exited" or s.ended is None:
+                    s.ended = self._gone_ending(now)
+                s.set_state("exited", confidence="tick")
+                s.pane = False  # gone for good: killed, or the tmux server restarted (TD-023)
+                self.store.save(s)
+            return
+        self._observe(s, pane, tails.get(sid, []), now, self._oom_hits.get(sid))
 
     async def _oom_pass(self, panes: dict[str, PaneInfo]) -> dict[str, str]:
         """Out of memory, from the kernel's own line (design §4.2 *A session the machine ended*, TD-2818): from the
@@ -9130,7 +9278,7 @@ class TickMixin:
         return created is None or pane.created <= created
 
     def _observe(self, s: Session, pane: PaneInfo, tail: list[str], now: datetime, oom: str | None = None) -> None:
-        adapter = adapters.get(s.adapter)
+        adapter = adapters.find(s.adapter)
         tools = naming.is_tools(s.id)  # a tools shell: nothing of its pane is kept (§4.2b *The tools shell*)
         s.tail = [] if tools else [_clean(t) for t in tail]
         s.title = None if tools else _pane_title(adapter, pane.title)
@@ -9141,6 +9289,8 @@ class TickMixin:
                 s.last_output = mtime.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         if pane.dead:
             self._observe_dead(s, pane, oom)
+        elif adapter is None:
+            pass  # no reader of its screen here: the state stays what it was last read as (§4.3, TD-3443)
         elif adapter.state_source == "scraped":
             st = adapter.classify(pane, tail)
             if st and st != s.state:
@@ -9174,7 +9324,7 @@ class TickMixin:
                 s.set_state(saved[0], confidence=saved[2], pending=saved[1])
         elif self._title_verdict(s, adapter, pane, now):
             pass  # the tool's own title replaced the record's state (§4.2 *A title the tool writes its state into*)
-        if not pane.dead and adapter.state_source != "scraped" and not tools:
+        if not pane.dead and adapter is not None and adapter.state_source != "scraped" and not tools:
             self._stall_check(s, adapter, now)
         self.store.save(s)
 
@@ -9270,7 +9420,7 @@ class TickMixin:
         composer (design §4.2 *A tick's `working` at a waiting composer*, TD-1807)."""
         if s is None or s.state not in ("working", "stalled?") or s.confidence != "tick" or s.pendings:
             return False
-        adapter = adapters.get(s.adapter)
+        adapter = adapters.find(s.adapter)
         return bool(getattr(adapter, "busy_rows", None)) and getattr(adapter, "composer", None) is not None
 
     def _at_waiting_composer(self, s: Session, adapter: Any, now: datetime) -> bool:
@@ -9948,6 +10098,16 @@ class TickMixin:
         self._scrub(sid)
         self._killed_run_at.pop(sid, None)  # kept past `_scrub` for a resume (TD-822), not past a forget
         self._gone.append(sid)
+
+
+# what a schedule's start waits for, as `schedule_next.held` keeps it (§6 *Schedule*)
+SCHEDULE_WAITS = {"wait": "link", "wait-tmux": "tmux", "wait-adapter": "adapter"}
+
+
+def _started_on(params: Mapping[str, Any]) -> str | None:
+    """The adapter a replay's own arguments start it on, for `_start_refused`: the one they name, `""` where a login
+    list they carry is picked from later, None for the record's own."""
+    return str(params["adapter"]) if params.get("adapter") else "" if params.get("login_list") else None
 
 
 def _seat_stands(s: Session) -> bool:

@@ -441,7 +441,7 @@ class RepoStore:
 class HostStore:
     """The home's own `host` record (design §6 *Balance*, TD-239), `{teams: {<team>: {...}},
     last_tick?, first_shape_off?, ci_spells?, disk_low?, memory_low?, left_behind?, ended_runs?, seats_told?, stuck?,
-    stuck_open?, builtins?, room_waits?, install_told?}` — `last_tick` the
+    stuck_open?, builtins?, room_waits?, install_told?, steps_told?}` — `last_tick` the
     agent's newest tick (§4.5 row 5 (b), TD-490), `first_shape_off` the last readable reading of the cut-over's
     marker (§4.9e, TD-2076), `ci_spells` the *CI not starting* rows' spells by owner (§4.4, TD-687), `disk_low`
     the *temporary space low* rows' spells by `<host>:<pool>` (§4.6, TD-2083), `memory_low` the *memory low* rows'
@@ -452,7 +452,9 @@ class HostStore:
     set's `node_cannot_run` by set
     (§4.9d *Where a seat's session launches*, §5, TD-2276), `room_waits` what waits for room by host (§4.9
     *What waits is said*, TD-2887, `sessionorc.roomwait`), `install_told` the `{why, url}` the person was last told of
-    the live copy's install (§6 *The live copy is read as installed*, TD-3346), each shape-checked — written whole each
+    the live copy's install (§6 *The live copy is read as installed*, TD-3346), `steps_told` the tick's failing steps
+    the person was told of, `{<name>: {at}}` (§4.4 *One step's fault is not the tick's*, TD-3443), each
+    shape-checked — written whole each
     time it changes. A missing or unreadable file is an empty record, never a crash: the
     next tick writes what stands."""
 
@@ -489,6 +491,7 @@ class HostStore:
             "left_behind",
             "ended_runs",
             "seats_told",
+            "steps_told",
             "builtins",
             "room_waits",
         ):

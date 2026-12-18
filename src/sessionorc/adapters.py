@@ -802,6 +802,16 @@ def get(name: str) -> Adapter:
         raise KeyError(f"unknown adapter {name!r}; known: {sorted(_REGISTRY)}") from None
 
 
+def find(name: str) -> Adapter | None:
+    """The adapter of a record, or None where this host has not registered it (design §4.3 *An adapter this host does
+    not have*, TD-3443): one `load_all` could not load, one uninstalled, or one a node alone has. What reads a record
+    asks this; what starts one asks `get`, whose refusal names the adapters known."""
+    try:
+        return get(name)
+    except KeyError:
+        return None
+
+
 def names() -> list[str]:
     if not _REGISTRY:
         load_all()

@@ -2729,7 +2729,7 @@ class MailMixin:
     def _read_when_kwargs(self, r: Session, now: datetime, records: Any = None) -> dict[str, Any]:
         """The record's own facts `mail.read_when` reads, as the send computes them; `held` read over `records`
         (the graph where none are given)."""
-        adapter = adapters.get(r.adapter)
+        adapter = adapters.find(r.adapter)
         return {
             "held": self._held_words(r, records),
             "rings": getattr(adapter, "composer", None) is not None,

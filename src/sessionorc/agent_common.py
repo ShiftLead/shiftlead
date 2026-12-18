@@ -223,6 +223,8 @@ RELAUNCH_KEPT = ("profile", "name")
 ROUND_LINE_CAP = 500
 SEND_WRITE = 30.0  # seconds a subscriber may take to accept one event before its stream is ended (§4.4, TD-2575)
 PUSH_WRITE = 60.0  # and one whole push: its every changed record and what went (§4.4, TD-2575)
+STEP_TOLD_AFTER = 30  # ticks in a row a step of the tick fails before the person is told, once (§4.4, TD-3443)
+STEP_TELL_EVERY = 60.0  # seconds between two tries at telling them
 REPORT_WRITE = 5.0  # seconds a node's report may take to write before the link is given up
 # A call in flight (§4.4 *A call whose client has gone*, TD-2490): its connection is looked at every
 # `DISPATCH_POLL` seconds for a client that has gone, and a call still pending at `DISPATCH_SLOW` is logged with

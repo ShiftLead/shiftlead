@@ -121,6 +121,18 @@ class WakeMixin:
         """Reachable in step 3's sense: some connection holds a `wait` for this session now."""
         return any(w.caller == sid for w in self._waits)
 
+    def _takes_a_ring(self, s: Session) -> bool:
+        """Whether the doorbell's line can go into `s`'s composer. A node's record is read by the node's word (§4.3 *An
+        adapter this host does not have*, TD-3443): not where it says the adapter is missing there, and where it has
+        one this home has not, the node's own `_ring_here` reads the composer."""
+        adapter = adapters.find(s.adapter)
+        if s.host != self.host:
+            if s.adapter_missing:
+                return False
+            if adapter is None:
+                return True
+        return getattr(adapter, "composer", None) is not None
+
     def _bell_blocked(self, s: Session, now: datetime) -> str | None:
         """Why the doorbell may not ring for `s` now, or None when it may. The order is the
         design's: a session that cannot be rung at all, then a pending stop, then — in `_ring`, the
@@ -137,7 +149,7 @@ class WakeMixin:
             return "a person's session"  # invariant 5: the chip and the line, nothing typed
         if s.doorbell_held:
             return "holding its mail unread"  # rung and answered with nothing read, DOORBELL_HELD times (TD-347)
-        if getattr(adapters.get(s.adapter), "composer", None) is None:
+        if not self._takes_a_ring(s):
             return "no composer"  # without a submit confirmation a ring could land on a half-typed line
         if winding(s) or (s.run_until and now >= _parse(s.run_until)):
             return "a wrap-up under way"  # mail never pushes a session past its stop
@@ -166,7 +178,7 @@ class WakeMixin:
             if not here and s.host not in self._link_muxes:
                 continue  # its link is down: `unreachable`, and rung once the link is back
             addr = self._address(s)
-            if addr in self._ringing:
+            if addr in self._ringing or (here and s.id in self._unread):
                 continue
             stretch = s.rev if here else s.since
             bell = self._bells.get(addr)
@@ -299,9 +311,9 @@ class WakeMixin:
     async def _ring_here(self, p: dict[str, Any]) -> dict[str, Any]:
         """The home's `ring` act, on the node that holds the pane (§4.4a, TD-1079): `{id, retry, since, line}`
         (a `token` from an older home is ignored). `busy` when the state moved since the home's copy (`since`),
-        a send is typing, a dialog is up or the composer holds words; on a retry those words are an earlier
-        try's line, which is `failed` (*prompt-stuck*). The line is the home's, typed verbatim — only ever the
-        unread line. The node records nothing of the ring but `doorbell_failed`: the home judges it from its
+        its reading failed here, a send is typing, a dialog is up or the composer holds words; on a retry those words
+        are an earlier try's line, which is `failed` (*prompt-stuck*). The line is the home's, typed verbatim — only
+        ever the unread line. The node records nothing of the ring but `doorbell_failed`: the home judges it from its
         own record (§4.10, TD-2592)."""
         line = str(p.get("line") or "")
         if line != mail.unread_line(int("".join(c for c in line if c.isdigit()) or 0)):
@@ -311,7 +323,8 @@ class WakeMixin:
         if s is None:
             return {"result": "busy", "record": None}
         typing = self._typing[sid]
-        if s.since != p.get("since") or typing.locked():
+        # nor into one whose reading failed here: its state is an older one (§4.4, TD-3443)
+        if s.since != p.get("since") or typing.locked() or sid in self._unread:
             return {"result": "busy", "record": s.to_dict()}
         async with typing:
             verdict = await self._ring_here_typing(s, p, line)
@@ -320,7 +333,7 @@ class WakeMixin:
 
     async def _ring_here_typing(self, s: Session, p: dict[str, Any], line: str) -> str:
         sid, since, retry = s.id, s.since, bool(p.get("retry"))
-        adapter = adapters.get(s.adapter)
+        adapter = adapters.find(s.adapter)
         reader = getattr(adapter, "composer", None)
         if reader is None:
             return self._ring_here_failed(s, "no composer", retry=retry)
@@ -379,8 +392,8 @@ class WakeMixin:
         `working` or `stalled?`, never `idle`, when no hook reaches it; `_first_prompt_typing` then
         sends only on a composer that reads empty. An adapter with no composer reader still needs a
         scraped `idle`. None otherwise."""
-        if s.superseded_by:
-            return None
+        if s.superseded_by or adapters.find(s.adapter) is None:
+            return None  # nothing here can read whether it went in (§4.3 *An adapter this host does not have*)
         if s.id in self._last_hook:
             return "hook" if s.state == "idle" and s.told else None
         if s.hook_seen_at or s.first_prompt_tries or s.state in ("needs-you", "exited", "closed"):
@@ -404,7 +417,7 @@ class WakeMixin:
         `hook_seen_at`, which a restart keeps, never from `_last_hook`, which a restart seeds (TD-720)."""
         now = datetime.now(UTC)
         for s in list(self.sessions.values()):
-            if s.id in self._prompting or not self._first_prompt_due(s):
+            if s.id in self._prompting or s.id in self._unread or not self._first_prompt_due(s):
                 continue
             if (
                 not s.hook_seen_at

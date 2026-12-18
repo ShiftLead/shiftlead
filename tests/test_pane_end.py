@@ -781,20 +781,20 @@ async def test_the_hosts_tick_ends_what_a_gone_unattended_pane_left(agent, tmp_p
 
 
 async def test_a_tick_that_raises_before_the_pass_starts_the_grace_again(agent, tmp_path, monkeypatch, clock):
-    """A tick that raises before its pane pass clears the gone marks at the next tick's head (§4.1 *When it ends*,
-    TD-3003): the grace counts again from the first pass after it."""
+    """A tick whose reading raises never reaches its pane pass (§4.4 *One step's fault is not the tick's*, TD-3443), so
+    the gone marks are cleared at the next tick's head (§4.1 *When it ends*, TD-3003): the grace counts again from the
+    first pass after it."""
     async with LocalClient() as c:
         d = await _a_gone_unattended_pane(agent, tmp_path, monkeypatch, c)
         await agent.tick()  # the directory is marked gone
-        real = agent._read_cut_over
+        real = agent._read_sessions
 
-        def boom() -> None:
+        async def boom(*_a) -> None:
             raise RuntimeError("a tick's fault before its pane pass")
 
-        agent._read_cut_over = boom
-        with pytest.raises(RuntimeError):
-            await agent.tick()
-        agent._read_cut_over = real
+        agent._read_sessions = boom
+        await agent.tick()
+        agent._read_sessions = real
         clock[0] += GRACE + 1
         await agent.tick()  # past the first mark's grace, but the marks were cleared: marked again here
         assert (d / "cgroup.kill").read_text() == "0\n", "the grace started again"

@@ -1034,7 +1034,8 @@ is agent code and needs no grant; a session doing the same work does.
        re-read on every tick, so the start follows on the tick the bound lifts; a team with no
        record left to replay is held as `nothing`, and one with a member on a node whose link is
        down as `link` with every down host as `hosts` (and `host`, the first, for a page before it),
-       the whole start waiting for a tick the links are up; one with a record to replay live on this home while
+       the whole start waiting for a tick the links are up; one with a member to replay live whose adapter its host does
+       not have (§4.3, TD-3443) as `adapter` with the `adapter` and the `host`, waiting in the same way; one with a record to replay live on this home while
        the tmux server is not the unit's (§4.1, TD-2514) is held as `tmux`, asked before `work_started` is
        written, so the start it could not make counts toward no `WORK_STARTS_DAY` and is made on the tick
        the unit's server answers. The row is drawn from `held`.
@@ -1932,7 +1933,7 @@ is agent code and needs no grant; a session doing the same work does.
        start cap: <count> idle starts today*; `usage` *<team> is held by the usage gate on `<profile>`
        until <resets>* (with no `resets`, *until its usage reading resets*); `until` *<team> is held until <instant>*; `early` *<team> started at <last> and
        waits to start again*; `balance` *<team> is over its balance line on <repo>*; `link` *<team> waits
-       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
+       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
        `held` (`on_work: ask`) reads *<team> waits for your Start* — a held-only mark (`seats_held` and no
        lane ids, TD-1564) reads as no mark here, since it names no lane work; none at all (`on_work: off`, a
        team stopped), *<team> is not running*; none where the team wound down with the line in its
@@ -3613,8 +3614,9 @@ teams:
   down across it — is counted and starts nothing: a team starts at a reset, never at an arbitrary hour. A member on a node
   whose link is down holds the start to the next tick, the same reset, however long the link stays
   down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
-  TD-2514) where a record would be replayed live on this home: nothing is written until it is. The held reset
-  keeps its why on the home's record (`schedule_next.held`: `link` or `tmux`; an older record's `true` reads as
+  TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
+  have (§4.3, TD-3443): nothing is written until it is. The held reset
+  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux` or `adapter`; an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
   reset counts as fired. One with no launch
