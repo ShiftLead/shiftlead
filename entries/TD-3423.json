@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3423",
+ "holder": null,
  "branch": "build-td-3423",
  "pr": 6413,
  "entered_at": "2026-12-18T02:46:37Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "ca8df5e72e71e97d88e9d81ac0d9c521bf52c8a0",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ca8df5e72e71e97d88e9d81ac0d9c521bf52c8a0",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T02:46:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ca8df5e7 against TD-3423's Done when, design \u00a74.4 and \u00a74.9b, and the pinned gate (check_cadence.py at 1732b79). review_line.LINE is the gate's REVIEW_RE and read() is its loop (any line, the last if several); evidence and sync.compare_review both call it, and compare_review's own question is unchanged. Across comments the two now agree: evidence is the newest comment's verdict, and the gate's row fails only when the latest read review is BLOCK; a comment with an odd word (CLEAN) is skipped by both. The two entry bodies read SHIP and BLOCK, and both assertions fail on the old first-line code. Design says the same rule in the present tense in both sections, history is in docs/history/TD-3423.md, no control or page changes, sessionorc imports nothing of shiftlead, the primer describes only the writer's first line and needs no change. Precheck is green at this head.",
+   "by": "ao-shiftlead-protected-read-td-3423",
+   "to": "merge",
+   "head": "ca8df5e72e71e97d88e9d81ac0d9c521bf52c8a0",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3423",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T02:47:37Z",
+    "ended": "2026-12-18T02:49:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 308115,
+      "cache_write": 69684,
+      "input": 10,
+      "output": 3453,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6435
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T02:49:10Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3423": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ca8df5e72e71e97d88e9d81ac0d9c521bf52c8a0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
