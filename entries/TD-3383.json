@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3383",
+ "holder": null,
  "branch": "design-td-3383",
  "pr": 6383,
  "entered_at": "2026-12-18T02:20:29Z",
@@ -16,7 +16,7 @@
  },
  "moves": 13,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "05d36a3e7088e1d9ff6f0c9a6ac2e253d8492e68",
+   "head": "8d252ce0fe82f020cbe601c3ceebf61505c0b429",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -660,6 +660,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T02:20:29Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-fact-check-td-3383",
+   "to": "merge",
+   "head": "8d252ce0fe82f020cbe601c3ceebf61505c0b429",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3383",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T02:21:01Z",
+    "ended": "2026-12-18T02:21:21Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 12,
+      "output": 1925,
+      "cache_read": 349704,
+      "cache_write": 54323,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3065
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T02:21:21Z"
   }
  ],
  "intent": null,
@@ -720,5 +773,9 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "8d252ce0fe82f020cbe601c3ceebf61505c0b429",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
