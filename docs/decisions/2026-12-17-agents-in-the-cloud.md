@@ -144,8 +144,7 @@ plan login (note 1 above); and no authentication on the strength of *"keep it on
 - **§3** gains a row for AgentsInTheCloud.
 - **§4.5c**'s *"the desk is a commodity"* gains another example. Its terminal-takeover sentence should not say any
   more that only shiftlead has it.
-- Lessons 1 and 2 are written into the container node (§4.4a) or the Docker Sandboxes follow-up, whichever is built
-  first.
+- Lessons 1 and 2: see *Decided*. Both are evaluated under TD-3270, and nothing is built for them now.
 
 ## Decided (Paul, 2026-12-17)
 
@@ -168,11 +167,11 @@ plan login (note 1 above); and no authentication on the strength of *"keep it on
   click (no proxy, no embedded browser). It is to be raised again if the person finds themselves asking sessions
   where their app runs. No entry is filed.
 - **Lesson 4, Next attention: no action.** The Queue's rank is a better order than oldest-first; the Inbox and Sessions
-  pages already move by `j` / `k` (§4.5a); a snooze is a date (§4.10 *Snooze*), and a follow-up from the same session
+  pages already move by `j` / `k` (§4.5a); a snooze lasts until a time (§4.10 *Snooze*), and a follow-up from the same session
   is a new Inbox entry, so it reaches the person anyway.
 - **Lesson 5, words to avoid: yes, as TD-3483.** The glossary's format already has the place for them
-  (*"**term** — meaning. \*Not:\* retired or confusable words"*), but only 46 of its 165 entries use it, and none of
-  the core terms do. TD-3483 fills in the core terms' *Not:* lists from the words that the design reviews' `naming`
+  (*"**term** — meaning. \*Not:\* retired or confusable words"*), but only 71 of its 165 entries use it, and most of
+  the core terms do not (*person* and *agent* do). TD-3483 fills in the missing core terms' *Not:* lists from the words that the design reviews' `naming`
   findings corrected.
 
 ## What was checked
