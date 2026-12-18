@@ -103,6 +103,39 @@ def test_a_line_naming_another_entry_or_no_gate_holds_nothing(tmp_path):
 
 
 @pytest.mark.unit
+def test_held_map_reads_the_lines_once_for_every_design(tmp_path, monkeypatch):
+    """TD-3475: each design's newest line is read from one index of the lines (`_newest_lines`), made once a call,
+    never a scan of every line for each design; the lines a caller has are taken as given, and each design still
+    reads its own newest line, as `held_builds` alone reads it."""
+    entries = [
+        _entry(1, "design one", **HELD),
+        _entry(2, "build of one", **PART),
+        _entry(3, "build of one, an older line", **PART),
+        _entry(4, "design two", **HELD),
+        _entry(5, "build of two", **{**PART, "Part_of": "TD-004"}),
+    ]
+    root, r = _setup(
+        tmp_path,
+        entries,
+        _closed_line("TD-003", "carried to TD-099"),
+        _ask("TD-002"),
+        _ask("TD-005", ctx="TD-004 decision (paul)"),
+        _ask("TD-002, TD-005", ctx="TD-001, TD-004 decision (paul)"),  # names two: no design's newest line
+    )
+    opens = {queue.qid("r", e["id"]): {**e, "repo": "r"} for e in r["ledger"]["entries"]}
+    boards, linked = {"r": list(r["boards"]["boards"])}, queue.open_refs(opens)
+    alone = {b: q for q, e in opens.items() for b in queue.held_builds(e, opens, boards, linked)}
+    assert alone == {"r#TD-002": "r#TD-001", "r#TD-005": "r#TD-004"}
+    lines = queue._board_lines(boards)
+    made = []
+    real = queue._newest_lines
+    monkeypatch.setattr(queue, "_newest_lines", lambda *a: made.append(1) or real(*a))
+    monkeypatch.setattr(queue, "_board_lines", lambda *a: pytest.fail("the caller's lines are read again"))
+    assert queue.held_map(opens, boards, linked, lines=lines) == alone
+    assert made == [1], "one index of the lines for every design"
+
+
+@pytest.mark.unit
 def test_with_held_merges_innermost_first_in_key_order():
     entries = {f"r#TD-00{n}": {"id": f"TD-00{n}", "key": f"0|{n}"} for n in range(1, 8)}
     held = {"r#TD-002": "r#TD-001", "r#TD-003": "r#TD-002"}  # TD-002 is itself a design with a question

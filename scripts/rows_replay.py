@@ -12,7 +12,9 @@ owner alone and refused inside a repository, since it holds the home's records. 
 refuses a session, is never asked for: an empty one stands in for it.
 
 `time` builds on that file, nothing pressed and nothing asked of the home: after a first build, one with **nothing
-moved** and one after the **largest repo's `n` moved**, `--runs` times each. It prints each case's median wall and CPU
+moved**, one after the **largest repo's `n` moved**, its reading the same, and one after **the largest repo's ledger
+moved**, its `n` and the title of its first open entry, as a live build that finds a repo moved meets it (TD-3475),
+`--runs` times each. It prints each case's median wall and CPU
 time, the replay's own copying of the answers (a build is handed each answer afresh, and what it leaves out by `omit`
 is left out here) and the build's **own work**, its wall less that copying; then each named part's median. With
 `--other`, a second checkout's `src` is read the same way, run for run in turn, each in a process of its own, and the
@@ -51,7 +53,7 @@ ALSO_READ = frozenset({"settings", "host"})
 WHOLE = ("repos", "queue")  # asked for whole, so a checkout that leaves out other parts is replayed on the same file
 EXTRA = ("doing_log",)  # what an older checkout's build asks for and this one's does not
 EMPTY = {"entries": [], "trail": [], "handed": [], "rev": 1, "attention_snoozed": {}, "archived_week": 0}
-CASES = ("nothing moved", "largest repo moved")
+CASES = ("nothing moved", "largest repo moved", "largest repo's ledger moved")
 SAID = ("counts", "whole", "read_ms", "repos_n", "work")  # what a build answers beside its rows
 BEAT = 0.002  # seconds between the heartbeat's wakes, in `end`
 # the named parts: the class method or the app module's function a build runs, in both checkouts by the same name
@@ -149,6 +151,15 @@ def stand_in_mail(repos: Mapping[str, Any], fleet: list[dict[str, Any]], n: int,
     return {**EMPTY, "entries": entries}
 
 
+def edit(reading: dict[str, Any], n: int) -> None:
+    """The reading's first open entry's title with ` (edit <n>)` after it, where `n` is past 0: what a live build that
+    finds a repo moved meets, its content moved and not its `n` alone, so what every repo's ledger rows read beside
+    their own is derived again (TD-3475)."""
+    entries = (reading.get("ledger") or {}).get("entries") or []
+    if n and entries and isinstance(entries[0], dict):
+        entries[0] = {**entries[0], "title": f"{entries[0].get('title') or ''} (edit {n})"}
+
+
 class Replay:
     """One checkout's builds on a captured file: `build` makes one and answers its figures in milliseconds."""
 
@@ -161,7 +172,7 @@ class Replay:
         repos, fleet = answers[key("repos", {})], answers[key("list", {})]
         self.inbox = pickle.dumps(stand_in_mail(repos, fleet, mail, at) if mail else EMPTY)
         self.largest = max(repos, key=lambda root: len(json.dumps(repos[root])))
-        self.moved, self.copied, self.rows = 0, 0.0, None
+        self.moved, self.edited, self.copied, self.rows = 0, 0, 0.0, None
         self.parts: dict[str, float] = {}
         self.missing: set[str] = set()
         self.keeper: Any = None  # the checkout's own, made at the first `end`
@@ -182,6 +193,7 @@ class Replay:
             got = pickle.loads(kept)
             if method == "repos" and isinstance(got[self.largest].get("n"), int):
                 got[self.largest]["n"] += self.moved
+                edit(got[self.largest], self.edited)
             return self.omitted(got, params["omit"]) if method in WHOLE and params.get("omit") else got
         finally:
             self.copied += time.perf_counter() - t
@@ -207,8 +219,10 @@ class Replay:
         return awaited if inspect.iscoroutinefunction(real) else run
 
     async def build(self, case: str) -> dict[str, Any]:
-        if case == CASES[1]:
+        if case in CASES[1:]:
             self.moved += 1
+        if case == CASES[2]:
+            self.edited += 1
         self.copied, self.parts = 0.0, {}
         gc.collect()  # the last build's garbage is not this one's time
         t, c = time.perf_counter(), time.process_time()
@@ -390,11 +404,11 @@ def timed(path: Path, runs: int, mail: int, other: Path | None) -> int:
     header(srcs, sides, runs, mail, loads)
     med = lambda xs: statistics.median(xs)  # noqa: E731
     figures = ("wall", "cpu", "copying", "own work")
-    print(f"\n{'':22}{'':8}" + "".join(f"{f:>10}" for f in figures))
+    print(f"\n{'':30}{'':8}" + "".join(f"{f:>10}" for f in figures))
     for case in CASES:
         for name in srcs:
             row = "".join(f"{med([r[f] for r in got[case, name]]):10.1f}" for f in figures)
-            print(f"{case:22}{name:8}{row}")
+            print(f"{case:30}{name:8}{row}")
     for case in CASES:
         print(f"\nby part, {case}" + "".join(f"{n:>10}" for n in srcs))
         for part in PARTS:
