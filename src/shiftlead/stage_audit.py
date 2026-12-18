@@ -42,7 +42,9 @@ FILING_UNREAD_FOR = timedelta(hours=1)  # a gate that reads nothing this long le
 GIVEN_BACK = "given_back"  # a closed handed pull request moved `read_from` back past the read end's base (TD-3122)
 DAY_BEFORE = 24 * 3600  # a first run reads from the first-parent commit this many seconds before its base
 
-AuditActName = Literal["start", "offer-again", "rest", "measure", "measure-again", "measure-stale", "start-session"]
+AuditActName = Literal[
+    "start", "offer-again", "rest", "measure", "measure-again", "measure-stale", "start-session", "nudge"
+]
 QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again (§6 *Suites at once*'s bound)
 STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
 PERSON_KEYS = ("person_line", "person_reason", "repeats")  # the one open board line across repeats (TD-3040)
@@ -177,8 +179,10 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
         return AuditAct("start", "first") if s.may_start and s.within_size else None  # due at once: sets the base
     if run.get("holder"):
         h = s.holder  # None: the holder was not read, so the run waits for a pass that reads it
-        if h is None or not s.may_start or not (h.lost or h.silent or h.ended_by_stop or h.stuck):
+        if h is None or not s.may_start:
             return None
+        if not (h.lost or h.silent or h.ended_by_stop or h.stuck):
+            return AuditAct("nudge") if h.nudge_due else None  # §4.9c act 4 *Nudged before it is replaced*, TD-3459
         if h.ended_by_stop:
             return AuditAct("offer-again", "stopped", counted=False)
         if h.killed and h.lost and not run.get("killed"):  # the machine ended it: no offer, once a run

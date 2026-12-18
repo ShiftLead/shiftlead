@@ -35,7 +35,7 @@ from shiftlead.stagerecord import JOB_KEY
 
 SEATS = ("board-answers", "unheld-pull-requests")
 
-JobActName = Literal["reconcile", "offer", "offer-again"]
+JobActName = Literal["reconcile", "offer", "offer-again", "nudge"]
 PR_KINDS = ("red", "filing", "handed", "sync", "lift", "sweep", "record", "fix")  # a pull request's job's (§4.9c)
 FIX = "fix"  # an audit's fix pull request's job, written at the run's end, never by the trigger (TD-3039)
 
@@ -154,6 +154,17 @@ def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
     return None
 
 
+def open_pr(record: Mapping[str, Any], s: JobReading) -> int | None:
+    """The job's pull request not read as merged or closed, which its second loss names (§4.9c *A second loss names the
+    pull request*, TD-3459): the record's own, a board-answers job's, read as `own_pr`; else, for a pull request's job,
+    its object while it still asks for the job."""
+    pr = record.get("pr")
+    if isinstance(pr, int) and not isinstance(pr, bool):
+        return pr if s.own_pr not in ("merged", "closed") else None
+    obj = str(record.get("object") or "")
+    return int(obj) if record.get("seat") == "unheld-pull-requests" and s.live and obj.isdigit() else None
+
+
 def never_took_spent(record: Mapping[str, Any]) -> bool:
     """Whether the job's current stage has had its uncounted start that never took already: a `lost` row of case
     `never-took` or `review-never-took` at or after the record's `entered_at` (§4.9c act 4, TD-2910)."""
@@ -202,7 +213,7 @@ def choose(record: Mapping[str, Any] | None, s: JobReading) -> JobAct | None:
         h = s.holder
         if h is not None and (h.lost or h.silent or h.ended_by_stop or h.stuck):
             return _offer_again(record, h, s)
-        return None
+        return JobAct("nudge") if h is not None and h.nudge_due and s.may_start else None  # §4.9c act 4, TD-3459
     if not s.at_job_stage:  # at a review stage, a cleared wait among them: that stage's fresh session reads it
         return JobAct("offer", "review") if s.may_start else None
     return JobAct("offer") if s.may_start and not s.seat_busy else None

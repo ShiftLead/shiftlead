@@ -122,6 +122,7 @@ def ago(**delta) -> str:
 
 def session(*, claimed=timedelta(hours=1), **fields) -> Session:
     base = {"state": "idle", "unattended": True, "created": ago(hours=3), "turn_at": ago(minutes=5)}
+    base["since"] = fields.get("turn_at", base["turn_at"])  # idle since its last turn ended
     s = Session(id="build-td-7", name="build-td-7", kind="agent", adapter="claude-code", dir="/r", **{**base, **fields})
     if claimed is not None:
         s.progress = [ProgressEntry(ref="TD-7", at=(NOW - claimed).strftime("%Y-%m-%dT%H:%M:%SZ"))]
@@ -242,7 +243,8 @@ def test_an_index_answers_as_the_texts_do_for_every_entry():
 
 
 def test_a_bare_holder_defaults_are_the_dataclass_ones():
-    want = Holder(idle_for=timedelta(minutes=5), at_composer=True, age=timedelta(hours=3))
+    rest = NOW - timedelta(minutes=5)
+    want = Holder(idle_for=timedelta(minutes=5), at_composer=True, age=timedelta(hours=3), rest=rest)
     assert holder_on(session(), "TD-7", NOW) == want
 
 

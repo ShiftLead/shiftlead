@@ -961,6 +961,8 @@ class HostAgent(
         # submit, and a ring holds it from reading the composer to its own submit — so a ring never
         # pastes into the middle of a `send`, where the two lines would be submitted as one.
         self._typing: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        # when this host last typed a stage pass's nudge (§4.9c act 4, TD-3459): one a minute, in memory
+        self._stage_nudged_at: datetime | None = None
         # (session id, key) → a keyed send still typing: its repeat awaits its outcome (§4.10, TD-806)
         self._keyed_sends: dict[tuple[str, str], asyncio.Future[None]] = {}
         # every open client connection: a stop closes them, or `Server.wait_closed()` waits on the
