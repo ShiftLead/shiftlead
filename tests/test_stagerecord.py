@@ -5,6 +5,7 @@ gate, the Ask, the lifting Answers and the covering decide item, which a crash d
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import subprocess
 import threading
@@ -13,7 +14,7 @@ from pathlib import Path
 import pytest
 from _v3board import write_board
 
-from sessionorc import board, ledgerboard
+from sessionorc import board, gatesweep, ledgerboard
 from sessionorc import ledger as ledger_mod
 from shiftlead import stagerecord
 from shiftlead.stagerecord import (
@@ -98,8 +99,10 @@ def _items(root: Path) -> list[ledgerboard.BoardItem]:
 def _asked(store: StageStore, tid: str = "TD-190") -> dict:
     store.ensure_branch()
     store.put_entry(new_record(tid, "build-review", "build", holder="s1"), "entered")
-    ask, context = ask_words("build", "not-needed", "The fix landed with TD-1900. Nothing is left.")
-    return store.record_intent(tid, "paul", ask, context, ANSWERS, blocked={"stage": "build"})
+    ask = ask_words("build", "not-needed")
+    return store.record_intent(
+        tid, "paul", ask, "The fix landed with TD-1900. Nothing is left.", ANSWERS, blocked={"stage": "build"}
+    )
 
 
 def test_a_record_is_read_back_after_a_restart_and_from_another_clone(repo, tmp_path):
@@ -203,28 +206,16 @@ def test_a_push_that_lost_the_race_writes_nothing_and_raises_moved(repo, tmp_pat
     assert raced and store.audit("t", "a") == {"n": 1} and store.entry("TD-190") is None  # one push, never retried
 
 
-def test_the_ask_is_one_line_with_the_reason_in_its_context():
-    ask, context = ask_words("build", "not-needed", "The fix landed with TD-1900.\nNothing is left.")
-    assert ask == "Build ended as not needed, what next?"
-    assert context == "The fix landed with TD-1900. Nothing is left."
+def test_the_ask_is_the_fallbacks_sentence_alone():
+    assert ask_words("build", "not-needed") == "Build ended as not needed, what next?"
 
 
-@pytest.mark.parametrize(
-    ("stage", "reason"),
-    [
-        ("build", " ".join(["a long reason"] * 13)),
-        ("build", "It broke in `src/shiftlead/stagerecord.py` at ask_words()."),
-        ("protected-read", "Fine."),
-        ("src/x.py", "A stage name holding code."),
-        ("one two three four five six", "A long stage name."),
-    ],
-)
-def test_the_ask_passes_the_sentence_rule_whatever_the_reason_or_stage(stage, reason):
-    ask, context = ask_words(stage, "not-needed", reason)
+@pytest.mark.parametrize("stage", ["build", "protected-read", "src/x.py", "one two three four five six"])
+def test_the_ask_passes_the_sentence_rule_whatever_the_stage(stage):
+    ask = ask_words(stage, "not-needed")
     assert ledgerboard.person_text_problems(ask, question=True) == []
     assert ledgerboard.sentence_problems(ask, question=True, max_words=ledgerboard.SENTENCE_WORDS) == []
     assert "`" not in ask and "/" not in ask and "_" not in ask
-    assert context == " ".join(reason.split())
 
 
 def test_a_move_to_the_person_is_one_pull_request_with_the_gate_and_its_item(repo):
@@ -824,3 +815,258 @@ def test_put_flow_is_written_only_over_the_copy_its_choice_read_and_drop_flow_re
     store.drop_flow("t")
     assert store.flow("t") is None
     store.drop_flow("t")  # nothing to drop: nothing written
+
+
+# -- the question's parts (design §4.9c *What the item holds*, *The fallback*, TD-3412) -------------------------------
+
+ROUNDS = [
+    {"from": "review", "to": "build", "outcome": "changes-wanted", "by": "s2", "at": "2026-12-14T10:00:00Z"},
+    {"from": "build", "to": "person", "outcome": "answer", "by": "paul", "at": "2026-12-15T10:00:00Z"},
+    {"from": "review", "to": "build", "outcome": "changes-wanted", "by": "s3", "at": "2026-12-16T10:00:00Z"},
+    {"from": "merge", "to": "build", "outcome": "refused", "by": "home", "at": "2026-12-17T10:00:00Z"},
+]
+
+
+def _item_of(repo: Path, tid: str = "TD-190") -> ledgerboard.BoardItem:
+    return next(it for it in _items(repo) if (it.context or "").startswith(f"{tid} decision (paul)"))
+
+
+def _with_rounds(store: StageStore, tid: str = "TD-190") -> dict:
+    store.ensure_branch()
+    record = new_record(tid, "build-review", "build", holder="s1")
+    record.update(pr=12, history=list(ROUNDS))
+    store.put_entry(record, "entered")
+    return store.entry(tid)
+
+
+def test_a_fallback_question_says_no_session_wrote_it_lists_its_rounds_and_ends_in_full(repo):
+    store = StageStore(repo)
+    record = _with_rounds(store)
+    parts = store.fallback(record, "The session in Build ended it as not needed.", "The fix landed. Nothing is left.")
+    store.record_intent(
+        "TD-190", "paul", ask_words("build", "not-needed"), "The fix landed.", ANSWERS, base=record, parts=parts
+    )
+    store.land_intent("TD-190")
+    item = _item_of(repo)
+    raw = item.raw
+    ctx = raw[raw.index("- **Context:**") :]
+    assert ctx.startswith(f"- **Context:** {stagerecord.FALLBACK_OPENING} The session in Build ended it as not needed.")
+    # the rounds since the person's last answer, each as stage and day with no line of its own; the link; In full last
+    nested = [ln.strip() for ln in ctx.split("- **Question:**")[0].splitlines()[1:] if ln.strip()]
+    assert nested == [
+        "- Review, 16 December",
+        "- Merge, 17 December",
+        "- Pull request #12",
+        "- **In full:** The fix landed. Nothing is left.",
+    ]
+    assert "**Recommended:** None: no session has weighed the answers." in raw
+    assert item.default is None and "lift the gate" not in raw
+    entry = _on_main(repo, "TD-190")
+    assert "(default)" not in entry and "lift the gate" not in entry
+    assert stagerecord.FALLBACK_OPENING in entry and "In full" not in entry and "- Review, 16 December" in entry
+
+
+WEB = "https://github.com/o/r"
+
+
+def _head_with(repo: Path, files: dict[str, str], base: str = "main") -> str:
+    """A pull request's head holding `files`, on `base`; the checkout is left on main."""
+    git(repo, "checkout", "-q", "-b", "pr-head", base)
+    for path, text in files.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the pull request")
+    head = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "main")
+    return head
+
+
+@pytest.fixture
+def web(monkeypatch):
+    monkeypatch.setattr(stagerecord.review, "repo_web", lambda _d: WEB)
+    monkeypatch.setattr(stagerecord.review, "pr_url", lambda _d, n: f"{WEB}/pull/{n}")
+
+
+@pytest.mark.parametrize("archived", [False, True])
+def test_a_builds_question_links_its_designs_synopsis_at_the_pull_requests_head(repo, web, archived):
+    # §4.9c *What the item holds*: the design's synopsis, which a build's head holds under its Part of's id
+    entry = ENTRY.format(n=190, blocked="**Part of:** TD-189\n")
+    where = "docs/ledger/archive/TD-190.md" if archived else "docs/ledger/TD-190.md"
+    if archived:
+        git(repo, "checkout", "-q", "-b", "archived")
+        git(repo, "rm", "-q", "docs/ledger/TD-190.md")
+        git(repo, "commit", "-q", "-m", "archive")
+        git(repo, "checkout", "-q", "main")
+    head = _head_with(
+        repo, {where: entry, "docs/synopses/TD-189.md": "# TD-189: x\n"}, base="archived" if archived else "main"
+    )
+    store = StageStore(repo)
+    record = _with_rounds(store)
+    assert store.links(record, head) == [
+        f"[Pull request #12]({WEB}/pull/12)",
+        f"[Synopsis]({WEB}/blob/{head}/docs/synopses/TD-189.md)",
+    ]
+    parts = store.fallback(record, "The session in Build ended it as not needed.", head=head)
+    store.record_intent("TD-190", "paul", ask_words("build", "not-needed"), "x", ANSWERS, base=record, parts=parts)
+    store.land_intent("TD-190")
+    raw = _item_of(repo).raw
+    assert (
+        f"[Pull request #12]({WEB}/pull/12)" in raw and f"[Synopsis]({WEB}/blob/{head}/docs/synopses/TD-189.md)" in raw
+    )
+
+
+def test_a_designs_question_links_its_own_synopsis_and_none_where_the_head_holds_none(repo, web):
+    store = StageStore(repo)
+    record = _with_rounds(store)
+    own = _head_with(repo, {"docs/synopses/TD-190.md": "# TD-190: x\n"})
+    assert store.links(record, own)[1:] == [f"[Synopsis]({WEB}/blob/{own}/docs/synopses/TD-190.md)"]
+    git(repo, "branch", "-q", "-D", "pr-head")
+    bare = _head_with(repo, {"docs/ledger/TD-190.md": ENTRY.format(n=190, blocked="**Part of:** TD-189\n")})
+    assert store.links(record, bare) == [f"[Pull request #12]({WEB}/pull/12)"]  # no synopsis at the head
+    assert store.links(record, None) == [f"[Pull request #12]({WEB}/pull/12)"]  # no head read
+
+
+def test_a_recommended_answer_is_named_on_the_line_marked_default_and_its_lift_still_maps_to_its_move(repo):
+    store = StageStore(repo)
+    record = _with_rounds(store)
+    parts = {
+        "about": "This stops a session damaging the running copy.",
+        "rounds": ["The check missed a restart.", "A trial run redirected every live session."],
+        "open": "Only the last is open.",
+        "links": ["Pull request #12"],
+        "full": "The whole reason, long.",
+        "recommend": "Back to design",
+        "because": "Each read found one more place where it misbehaves.",
+        "by": "s1",
+    }
+    store.record_intent("TD-190", "paul", "Drop it or fix it?", "x", ANSWERS, base=record, parts=parts)
+    got = store.land_intent("TD-190")
+    item = _item_of(repo)
+    assert item.default == "Back to design" and item.answers[0] == "Back to design"  # written first, marked
+    assert "**Recommended:** Back to design — Each read found one more place where it misbehaves." in item.raw
+    assert "Still open: Only the last is open." in item.raw and "lift the gate" not in item.raw
+    entry = _on_main(repo, "TD-190")
+    assert "**Answers:** Back to design (default) — a session designs it again | Try again" in entry
+    assert "The whole reason" not in entry and "- Still open: Only the last is open." in entry
+    record = store.entry("TD-190")
+    assert set(record["answers"]) == {"Back to design", "Try again", "Something else: <what>"}  # never the mark
+    assert record["asked"]["parts"]["recommend"] == "Back to design" and record["asked"]["parts"]["by"] == "s1"
+    board.write_back(repo, None, "", "decide", key=got["key"], answer="Back to design")
+    assert 'answer "Back to design"' in _on_main(repo, "TD-190")
+    assert stagerecord.answer_move(store.entry("TD-190")["answers"], "Back to design") == ("design", "Back to design")
+
+
+def test_a_recommended_answer_not_offered_is_refused(repo):
+    store = StageStore(repo)
+    record = _with_rounds(store)
+    parts = {"about": "x", "recommend": "Nope", "because": "y"}
+    with pytest.raises(StateError, match="not among the answers"):
+        store.record_intent("TD-190", "paul", "Which?", "x", ANSWERS, base=record, parts=parts)
+
+
+def test_an_intent_written_before_its_parts_were_kept_still_lands_as_the_fallback(repo):
+    store = StageStore(repo)
+    record = _asked(store)
+    old = dict(record["intent"])
+    old.pop("parts")
+    old["nonce"] = "abcdef012345"  # a mark of before: no digest
+    store.put_entry({**store.entry("TD-190"), "intent": old}, "an intent of before")
+    store.land_intent("TD-190")
+    raw = _item_of(repo).raw
+    assert f"**Context:** {stagerecord.FALLBACK_OPENING}" in raw
+    assert "**In full:** The fix landed with TD-1900. Nothing is left." in raw
+    assert "**Recommended:** None: no session has weighed the answers." in raw
+    assert "asked by the stage record: abcdef012345" in _on_main(repo, "TD-190")
+
+
+def test_the_mark_ends_with_the_digest_of_the_ask_and_answers_the_entry_holds(repo):
+    store = StageStore(repo)
+    record = _asked(store)
+    store.land_intent("TD-190")
+    entry = _on_main(repo, "TD-190")
+    nonce = record["intent"]["nonce"]
+    assert f"asked by the stage record: {nonce}" in entry
+    assert board.mark_digest(nonce) == board.entry_digest(entry) is not None
+    assert board.reasked(entry) == (None, board.NONE_FIRST_ASKED)
+
+
+# -- the gate sweep asks the same question again (§4.9c *What the item holds*) ----------------------------------------
+
+DECIDED = """## TD-{n}: A window to keep
+
+**Priority:** Low
+**Added:** 2026-11-01
+**Owner:** grinder
+**Status:** Open
+**Blocked by:** decision (paul)
+
+**Why:** a test's.
+
+**Ask:** {ask}
+
+**Answers:** {answers}
+
+**Lifts:** Try again | Back to design
+
+**Log:**
+- 2026-11-01: asked by the stage record: {nonce}
+- 2026-11-02: kept waiting: decision (paul) — by paul; answer "Not yet"
+"""
+WRITTEN = ["Try again — a session builds it again", "Back to design — a session designs it again"]
+
+
+def _decided(ask: str, answers: list[str], nonce: str, *, n: int = 190) -> str:
+    return DECIDED.format(n=n, ask=ask, answers=" | ".join(answers), nonce=nonce)
+
+
+def _swept(text: str, tmp_path: Path) -> dict:
+    """The decision item ledgerboard's sweep files for `text`, its Not yet's wait over, as the home's gate sweep hands
+    it on (`gatesweep._same_questions`)."""
+    write_board(tmp_path, BOARD)
+    boards = [("git@github.com:o/repo.git", "repo", board._board(tmp_path, board.BOARD))]
+    out = ledgerboard.sweep([text], boards, {}, "2026-12-12", "2026-12-12", repo="o/repo")
+    items = [it for got in out["to_file"].values() for it in got if it["kind"] == "decide"]
+    assert len(items) == 1
+    plain = copy.deepcopy(items[0])
+    gatesweep._same_questions(items, text)
+    return {"plain": plain, "item": items[0]}
+
+
+@pytest.mark.parametrize("recommend", [1, None])
+def test_the_sweep_asking_the_homes_question_again_names_one_label_or_none(recommend, tmp_path):
+    ask = "Build ended as not needed, what next?"
+    marked = board.marked_answers(WRITTEN, recommend)
+    text = _decided(ask, marked, f"0123456789ab-{board.question_digest(ask, marked)}")
+    got = _swept(text, tmp_path)
+    assert "lift the gate" in got["plain"]["detail"]["recommended"]  # ledgerboard's own line, which is replaced
+    item = got["item"]
+    assert item["default"] == recommend and "lift the gate" not in item["detail"]["recommended"]
+    assert item["detail"]["recommended"] == (board.FIRST_ASKED if recommend is not None else board.NONE_FIRST_ASKED)
+
+
+def test_a_question_whose_ask_is_only_wrapped_afresh_is_still_the_same(tmp_path):
+    ask = "Build ended as not needed, what next?"
+    nonce = f"0123456789ab-{board.question_digest(ask, WRITTEN)}"
+    text = _decided("Build ended as not\n  needed,   what next?", WRITTEN, nonce)
+    assert _swept(text, tmp_path)["item"]["detail"]["recommended"] == board.NONE_FIRST_ASKED
+
+
+@pytest.mark.parametrize(
+    ("ask", "answers"),
+    [
+        ("A later question a session put, what now?", WRITTEN),  # an Ask of its own
+        ("Build ended as not needed, what next?", ["Try again — a session tries", WRITTEN[1]]),  # Answers of its own
+    ],
+)
+def test_a_later_decision_on_the_same_entry_keeps_the_sweeps_own_item(ask, answers, tmp_path):
+    first = "Build ended as not needed, what next?"
+    text = _decided(ask, answers, f"0123456789ab-{board.question_digest(first, WRITTEN)}")
+    got = _swept(text, tmp_path)
+    assert got["item"] == got["plain"]
+
+
+def test_a_mark_with_no_digest_changes_nothing(tmp_path):
+    text = _decided("Build ended as not needed, what next?", WRITTEN, "0123456789ab")
+    got = _swept(text, tmp_path)
+    assert got["item"] == got["plain"] and board.reasked(text) is None

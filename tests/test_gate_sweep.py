@@ -1006,3 +1006,47 @@ def test_a_refused_push_of_the_sweeps_branch_is_raised_in_gits_own_words(tmp_pat
     with pytest.raises(gatesweep.SweepError) as got:
         gatesweep._ship(root, root, "sweep/x", "main", "s", "b")
     assert "\x1b" not in str(got.value) and "failed to push some refs" in str(got.value), str(got.value)
+
+
+REASKED = """## TD-9: Waits on the person, asked by the home
+
+**Priority:** Low
+**Added:** 2026-11-01
+**Status:** Open
+**Blocked by:** decision (paul)
+
+**Why:** w.
+
+**Ask:** {ask}
+
+**Answers:** {answers}
+
+**Lifts:** Try again | Back to design
+
+**Log:**
+- 2026-11-01: asked by the stage record: 0123456789ab-{digest}
+- 2026-11-02: kept waiting: decision (paul) — by paul; answer "Not yet"
+"""
+
+
+@pytest.mark.parametrize("recommend", [1, None])
+def test_the_plan_asks_the_homes_question_again_with_one_label_or_none(repo, recommend):
+    """Design §4.9c *What the item holds* (TD-3412): `plan` itself hands the sweep's items for this repo's own board to
+    the same-question pass, so the item filed again after *Not yet* names the marked answer or none, never the list of
+    the answers that lift."""
+    from sessionorc import board
+
+    root, _ = repo
+    ask = "Build ended as not needed, what next?"
+    written = board.marked_answers(
+        ["Try again — a session builds it again", "Back to design — a session designs it again"], recommend
+    )
+    text = REASKED.format(ask=ask, answers=" | ".join(written), digest=board.question_digest(ask, written))
+    (root / "docs" / "ledger" / "TD-9.md").write_text(text)
+    _commit_push(root, "TD-9")
+    later = date(2026, 12, 12)  # the Not yet's wait is over
+    p = gatesweep.plan(root, [], today_utc=later, today_local=later)
+    (item,) = [i for i in _filed(p, "TD-9") if i["kind"] == "decide"]
+    assert item["default"] == recommend and "lift the gate" not in item["detail"]["recommended"]
+    want = board.FIRST_ASKED if recommend is not None else board.NONE_FIRST_ASKED
+    assert want in item["detail"]["recommended"]
