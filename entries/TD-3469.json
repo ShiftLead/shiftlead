@@ -2,18 +2,18 @@
  "id": "TD-3469",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3469",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
- "entered_at": "2026-12-18T04:18:32Z",
+ "entered_at": "2026-12-18T17:34:26Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "134fe8a287e8a8088b2110502bb424180c9495f3",
+   "head": "b2a020ff8c2fae29b8981115fb81f441ba8aa335",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -240,6 +240,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T04:18:32Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6417, second pass, at b2a020ff8c2fae29b8981115fb81f441ba8aa335 (TD-3469 design), read by refs against app.js, app.py and queue_row.html at that head. CHANGES WANTED: 3 findings, 1 blocking. The five findings of the first pass are answered and each answer holds against the code: (1) a move inside the press window is read as today (AO.pressNow is the tab's kept press, 10 s from its answer, and a slower press ends in AO.opWait's own asked read), the card page's boot read and its retry are named asked, and screen 12's Live line says the spacing; (2) the validator is set only where the reading is: read(), restIn, the restore read and the two boots are the places app.js sets reading, a refused rank move puts the reading's order back (refused -> setUpnext) so a 304 after it is true, and a landed one changes the server's markup; (3) on a card's page the mark comes back through markPress and AO.qcardDraw, both of which call AO.qPressDrawn, and its release patches the held reading whatever is marked; (4) data-passed covers a card's units and header parts, focusout and a menu's closing both reach release; (5) the answer carries no Cache-Control today (queue_page and card_page set none, _Gzip passes a non-200), and TD-3481 holds a Back restored from the back-forward cache. BLOCKING 1. A part outside a card that a patch passes over is never drawn once re-reads are 304s, and the design says it is. The new sentence reads \"A part a patch passed over is drawn when it goes quiet, from the reading held, without a read\", but data-passed is put on a card only, by patchCard. Three pass-overs mark nothing: a promote line whose words and button commit wait while it is not quiet or the pointer is on it (patchPromote, app.js 8655: \"held: its words and its commit wait\"), a Recently completed or other-work line with the focus or a menu in it (patchLines, 8632, and a mouse click that opens a line leaves the focus there), and a held card the reading holds as a stub (8596, returns with no data-waits). release() (8437) looks for a marked .qcard alone, and the pointer leaving a promote line calls it only by way of cardId, so nothing draws the line. Today the next re-read does, within the top bar's 20 s; after TD-3481 that re-read is a 304 that patches nothing, so the promote line keeps offering the old commit (its button's data-sha) until some other change brings a body: about a minute on this home by the PR's own sample (5 bodies in 39 reads), unbounded on a quiet one. The design should say what draws these: either the page notes that its last patch passed anything over, lines and stubs among it, and a hold's end or a 304 then patches the held reading, or a read sends no validator while anything stands passed over. TD-3481's Fix and Done when need the same (a promote line passed over under the pointer is drawn from the held reading with no body). NOT BLOCKING 2. A press's minute lapses only at a patch, and the design's rule 4 still reads \"from the first reading after its minute that still holds it ... the bar counts it ... On both pages an expired keep hides no arrival from the bar\" (4.5-ui.md 5154-5156 at the head). For a Decide or Do row this holds: AO.qcardReapply draws the card's keep at each patch and AO.qcardDraw marks the card again, so reads go without a validator until the keep ends. For a rule 4 row a press took out of any other block AO.qcardOff returns null (Q_BLOCKS is decide and do), a unit patch has no fresh row for AO.restoreRowErrs to take out again, so after the first patch nothing marks the card; a press that never lands then meets 304s and no patch runs at its minute. I did not establish that a rule 4 row leaves from the Read block's lines; the build should show none can, or the rule should be that no validator is sent while any item's keep is live, which also makes the design's sentence about the mark true without the case analysis. NOT BLOCKING 3. The synopsis says a change by someone else shows \"at most about seven seconds after it happens\"; the design says \"within some 7 s of its build where no read is out\". With a read out the wait is that read's rest, then 5 s, then the answer, and the history line of this PR times an answer at 1.0 to 4.0 s, so the synopsis promises more than the design. \"A few seconds later than today\" is what the design bears. Checked and fine: no control is added or changed (nothing for 4.5a); no file under src/shiftlead/ui changes (no UI check owed); the dated facts are in docs/history/TD-3469.md under its section, and the dated reading inside rule 4 follows that rule's standing lines; the synopsis keeps the README's shape and writing rule apart from finding 3; the primer is untouched by a change to no architecture or merge rule; TD-3482's gate is what the design says, with a test for each of its cases; the bound of one unasked read in ten seconds follows from the two 5 s waits.",
+   "by": "ao-shiftlead-second-read-td-3469",
+   "to": "design",
+   "head": "b2a020ff8c2fae29b8981115fb81f441ba8aa335",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T17:25:44Z",
+    "ended": "2026-12-18T17:34:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 4163589,
+      "cache_write": 181051,
+      "input": 58,
+      "output": 35728,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.4489
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 54,
+      "output": 31650,
+      "cache_read": 3350408,
+      "cache_write": 148584,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3923
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T17:34:26Z"
   }
  ],
  "intent": null,
