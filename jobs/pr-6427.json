@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6427",
+ "holder": null,
  "branch": "lift/TD-3218/live-td3475",
  "pr": 6427,
- "entered_at": "2026-12-18T18:08:42Z",
+ "entered_at": "2026-12-18T18:10:38Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "1735c3a2f3165658cf0437be1ae6fc0f7467fe37",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1735c3a2f3165658cf0437be1ae6fc0f7467fe37",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "1735c3a2f3165658cf0437be1ae6fc0f7467fe37",
    "at": "2026-12-18T18:08:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #6427 at 1735c3a2: one file, docs/ledger/TD-3218.md, drops Blocked by: event (live-td3475) and adds the sweep's gate-lifted Log line. Re-ran the check from its evidence: promote/live is 60d885cb on origin and the home's live copy is 60d885cb; docs/ledger/archive/TD-3475.md at that commit holds **Resolved:** (2026-12-18, PR #6414), so file-contains passes. origin/main's entry still carries the gate and is unchanged since the branch point (60d885cb), so the lift applies as written. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-6427",
+   "to": "merge",
+   "head": "1735c3a2f3165658cf0437be1ae6fc0f7467fe37",
+   "at": "2026-12-18T18:10:38Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "1735c3a2f3165658cf0437be1ae6fc0f7467fe37",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
