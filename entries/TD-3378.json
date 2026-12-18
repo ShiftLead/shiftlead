@@ -2,16 +2,17 @@
  "id": "TD-3378",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3378",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3378",
  "pr": 6353,
- "entered_at": "2026-12-18T01:40:41Z",
+ "entered_at": "2026-12-18T01:41:50Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "78040e1938d7305fc44879302eff768f2eec7aa1",
+   "head": "f5668dc2ca2062427c4b7f35b35b839fd4a531c9",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T01:40:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read f5668dc against the entry and the design sections it touches (\u00a74.9c, \u00a74.4, \u00a74.5a, \u00a74.7, \u00a74.10), the history, synopsis and builds. The design is present-tense, the history and synopsis are in the same PR, and the three earlier rounds' findings are answered in the text. Raised one nit, not blocking: in \u00a74.5a's Not clear row, a full stop is missing before 'The old question goes on taking its answers\u2026' and the sentence has no closing one.",
+   "by": "ao-shiftlead-first-read-td-3378",
+   "to": "second-read",
+   "head": "f5668dc2ca2062427c4b7f35b35b839fd4a531c9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3378",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T01:41:13Z",
+    "ended": "2026-12-18T01:41:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 134,
+      "output": 70038,
+      "cache_read": 8427991,
+      "cache_write": 647859,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9777
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T01:41:50Z"
   }
  ],
  "intent": null,
