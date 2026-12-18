@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-job-pr-6365",
  "branch": "td3422-live-pytest-words",
  "pr": 6365,
  "entered_at": "2026-12-18T18:59:51Z",
@@ -16,7 +16,7 @@
   "protected-read:refused": 1
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
