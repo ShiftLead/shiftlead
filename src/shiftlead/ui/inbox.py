@@ -2918,6 +2918,50 @@ def board_detail(it: Mapping[str, Any]) -> str:
     return "\n".join(got).strip("\n")
 
 
+_CONTEXT_BULLET = re.compile(r"^([ \t]*)- \*\*Context:\*\*")
+_IN_FULL_BULLET = re.compile(r"^([ \t]+)- \*\*In full:\*\*[ \t]?(.*)$")
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def board_in_full(detail: Any) -> dict[str, str]:
+    """A detail block split at its **In full:** (§4.5 screen 12 *An item's shape*, §4.5a *Inbox board row: detail
+    block*, TD-3415): a nested bullet that opens `**In full:**` under the block's `**Context:**` bullet — a stage's
+    question's whole `--reason` (§4.9c *The stage's question*) — and the lines nested under it come out as `full`, its
+    label dropped and its common indent removed; `rest` is the block without them. The first such bullet alone; a
+    block with none, or one with no words after its label, is `rest` whole and `full` ''. Text, never a field: both
+    halves are drawn through the closed subset as the block is."""
+    text = str(detail or "")
+    lines = text.split("\n")
+    ctx: int | None = None  # the indent of the `**Context:**` bullet the line is under, None outside one
+    for i, line in enumerate(lines):
+        if (m := _CONTEXT_BULLET.match(line)) is not None:
+            ctx = len(m.group(1))
+            continue
+        if ctx is not None and line.strip() and _indent(line) <= ctx:
+            ctx = None  # a sibling of the Context bullet: out of it
+        f = _IN_FULL_BULLET.match(line)
+        if f is None or ctx is None or len(f.group(1)) <= ctx:
+            continue
+        own, end = len(f.group(1)), i + 1
+        while end < len(lines) and (not lines[end].strip() or _indent(lines[end]) > own):
+            end += 1
+        while end > i + 1 and not lines[end - 1].strip():
+            end -= 1  # the blank lines after it stay with the rest
+        body = lines[i + 1 : end]
+        cut = min((_indent(b) for b in body if b.strip()), default=0)
+        full = "\n".join([f.group(2), *(b[cut:] for b in body)]).strip()
+        if not full:
+            break
+        return {"rest": "\n".join(lines[:i] + lines[end:]).strip("\n"), "full": full}
+    return {"rest": text, "full": ""}
+
+
+templates.env.globals["board_in_full"] = board_in_full
+
+
 def board_subject_text(text: str) -> str:
     """A board item's words, what a head-less item's subject is cut from: its `Due` and `Context` are the record's
     fields (ledgerboard v3.0, TD-1881), so a headline never carries the due date or the answers after it."""

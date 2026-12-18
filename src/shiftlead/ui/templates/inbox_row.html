@@ -88,16 +88,25 @@
    row and `GET /api/fold` both draw — a message's `rest`, a board line's rest and detail block, a ledger
    row's detail. On a Queue card a fold drawn closed is sent as its summary alone (`data-lazy`), its body
    read on its first open; drawn open, and on every other page, it is sent whole. #}
+{#- §4.5a **Inbox board row: detail block** (§4.5 screen 12 *An item's shape*, TD-3415): a board item's block, its
+    **In full:** under **Context:** drawn apart in a closed fold of its own, *in full*, remembered as the other folds
+    are (`data-fold`); a block with none is drawn whole, as before -#}
+{% macro detail_block(e, key) -%}
+{%- if e.detail %}{% set sp = board_in_full(e.detail) %}
+{%- if sp.rest %}<div class="body md detailblock">{{ md(sp.rest, origin) }}</div>{% endif %}
+{%- if sp.full %}<details class="fold infull" data-fold="full:{{ key }}"><summary>in full</summary><div class="body md detailblock">{{ md(sp.full, origin) }}</div></details>{% endif %}
+{%- endif %}
+{%- endmacro %}
 {% macro fold_body(kind, e, rest=none) -%}
 {%- if kind == 'mail' %}<div class="body md">{{ rest if rest is not none else (card_shape(e, origin, False).context if passed_question(e) else shaped(e.text, origin).rest) }}</div>
 {%- elif kind == 'card' %}<div class="body md">{{ rest if rest is not none else card_shape(e, origin).context }}</div>
 {%- elif kind == 'boardcard' %}
 {%- if e.card.context %}<div class="body md">{{ md(e.card.context, origin) }}</div>{% endif %}
 {%- if e.key %}<div class="st"><button class="mono boardkey" type="button" data-copy="{{ e.key }}" data-copied="copied {{ e.key }}" title="the line's id: type it in chat or in ao board show; a click copies it">{{ e.key }}</button></div>{% endif %}
-{%- if e.detail %}<div class="body md detailblock">{{ md(e.detail, origin) }}</div>{% endif %}
+{{- detail_block(e, 'cb:' ~ e.id) }}
 {%- elif kind == 'board' %}
 {%- if e.rest %}<div class="body md">{{ md(e.rest, origin) }}</div>{% endif %}
-{%- if e.detail %}<div class="body md detailblock">{{ md(e.detail, origin) }}</div>{% endif %}
+{{- detail_block(e, e.id) }}
 {%- else %}<div class="body md detailblock">{{ md(e.detail, origin) }}</div>{% endif %}
 {%- endmacro %}
 {#- a Decide or Do item drawn whole on a card folds its *context* in place of *details*, drawn closed even with
@@ -1271,7 +1280,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="body md sentence">{{ md(e.card.sentence, origin) }}</div>
 {%- if e.card.leads %}<div class="body md leads">{{ md(e.card.leads, origin) }}</div>{% endif %}
 {{- holds_line(e) }}
-{%- if e.card.context or e.key or e.detail %}{{ fold('cb:' ~ e.id, fold_open, 'boardcard', e) }}{% endif %}
+{#- an item whose block has its **In full:** apart draws its *context* open at first: what is left is short, and it is
+    what the answers are chosen by (§4.5 screen 12 *An item's shape*, TD-3415); the person's closing holds (`foldsShut`) -#}
+{%- if e.card.context or e.key or e.detail %}{{ fold('cb:' ~ e.id, fold_open or (e.detail and board_in_full(e.detail).full != ''), 'boardcard', e) }}{% endif %}
 {%- for r in e.replies %}
 <div class="st boardreply">{{ r.by }}, {{ r.date }}: {{ md(r.text, origin, inline=True) }}</div>
 {%- endfor %}

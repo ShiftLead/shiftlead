@@ -277,7 +277,9 @@ from .common import (  # re-exported: routes, templates and tests read these fro
 from .counts import CountsKeeper
 from .fanout import FAILED, SAID_MAX, Every, Fanout, OpenRate, Stream, refresh
 from .inbox import (  # re-exported: routes, templates and tests read these from the app (TD-196)
+    _CONTEXT_BULLET,  # noqa: F401
     _FIND_EDGE,  # noqa: F401
+    _IN_FULL_BULLET,  # noqa: F401
     _REPO_REF,  # noqa: F401
     BOARD_ACTS,  # noqa: F401
     BOARD_WAIT_DAYS,  # noqa: F401
@@ -335,6 +337,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _hold_inputs,  # noqa: F401
     _holder_rank,  # noqa: F401
     _holder_where,  # noqa: F401
+    _indent,  # noqa: F401
     _item_prefix,  # noqa: F401
     _ledger_beside,  # noqa: F401
     _ledger_cross,  # noqa: F401
@@ -381,6 +384,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     board_hand_of,  # noqa: F401
     board_head,  # noqa: F401
     board_horizon,  # noqa: F401
+    board_in_full,  # noqa: F401
     board_item_file,  # noqa: F401
     board_line,  # noqa: F401
     board_reading,

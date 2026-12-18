@@ -312,6 +312,31 @@ def child_env(home: Path, sock: str) -> dict[str, str]:
     return env
 
 
+# two stages' questions with a detail block whose **Context:** nests **In full:** (§4.5 screen 12 *An item's shape*,
+# TD-3415): one a session wrote, on TD-001's card, and the home's own fallback, on TD-002's
+STAGE_QUESTIONS = """- [ ] decide {today} (session `look` on look) — **Build found the change already on main: archive the entry?** \
+Context: TD-001. Due: {today}. Answers: Archive the entry — a session archives it and closes its pull request | \
+Build it anyway — a session takes it back to Build.
+  - **Context:** Build ended as not needed: the fixture change is already on main, by #12.
+    - First read, {today}: the reader found nothing left to build.
+    - Still open: whether the archive wants a note.
+    - **In full:** Not needed. The entry asks for a fixture change that #12 already made, on main since this \
+morning; its tests hold each line of the Done when.
+      What the session read, in order:
+      - the entry and its design section;
+      - main's head, where the change stands;
+      - the tests, which pass.
+      Nothing is left to build, so the entry can be archived; its pull request had no commits of its own.
+  - **Recommended:** Archive the entry: nothing is left to build.
+- [ ] decide {today} (n/a) — **Build ended as not needed, what next?** Context: TD-002. Due: {today}. \
+Answers: Archive the entry — a session archives it | Build it anyway — a session takes it back to Build.
+  - **Context:** No session wrote this question: the home did, from its own record.
+    - Build, {today}
+    - **In full:** not needed: the session ended its stage with no words the home could read.
+  - **Recommended:** None: no session has weighed the answers.
+"""
+
+
 def long_board_lines(n: int, today: str) -> str:
     """`n` more due board lines and, with any, three not yet due, none naming an entry, so the Repo page's Waiting on
     you runs past its first ten rows and its *not shown* fold holds lines (TD-3362)."""
@@ -346,6 +371,7 @@ def write_fixtures(
     long_done: int = 0,
     long_board: int = 0,
     not_clear: bool = False,
+    stage_questions: bool = False,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
@@ -353,7 +379,8 @@ def write_fixtures(
     entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`).
     `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`).
     `long_board`: that many more due board lines and three not yet due, covering no entry (`long_board`).
-    `not_clear`: TD-004's question on the board, marked Not clear (`NOT_CLEAR_LINE`)."""
+    `not_clear`: TD-004's question on the board, marked Not clear (`NOT_CLEAR_LINE`).
+    `stage_questions`: the board holds `STAGE_QUESTIONS` too."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -363,8 +390,14 @@ def write_fixtures(
 
     # a v3 board (ledgerboard v3.0, TD-1881): the fixture's v2 text split as `board.py split` leaves it — the
     # directory `docs/user_attention/` and the stub naming it
-    for rel, text in lb.split_board(BOARD.format(today=today).rstrip("\n") + (NOT_CLEAR_LINE.format(today=today) if not_clear else "")
-        + long_board_lines(long_board, today) + "\n", "").items():
+    for rel, text in lb.split_board(
+        BOARD.format(today=today).rstrip("\n")
+        + (NOT_CLEAR_LINE.format(today=today) if not_clear else "")
+        + ("\n" + STAGE_QUESTIONS.format(today=today).rstrip("\n") if stage_questions else "")
+        + long_board_lines(long_board, today)
+        + "\n",
+        "",
+    ).items():
         (repo / "docs" / "user_attention" / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / "docs" / "user_attention" / rel).write_text(text, encoding="utf-8")
     stub = lb.board_stub("User attention", "user_attention")
@@ -753,6 +786,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="TD-004's question on the board, marked Not clear: its answers kept under decided: Not clear… (TD-3455)",
     )
+    ap.add_argument(
+        "--stage-questions",
+        action="store_true",
+        help="two stages' questions on the board whose Context nests In full: a session's, on TD-001's card, and the "
+        "home's fallback, on TD-002's (TD-3415)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -795,6 +834,7 @@ def main(argv: list[str] | None = None) -> int:
             long_done=args.long_completed,
             long_board=args.long_board,
             not_clear=args.not_clear,
+            stage_questions=args.stage_questions,
         )
         if args.team_claims:
             write_claim_prs(home, repo)
