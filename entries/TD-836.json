@@ -3,20 +3,92 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-836",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td836-looked-2026-12-18",
+ "pr": 6410,
  "entered_at": "2026-12-18T00:57:21Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "The live copy (369d2aa) holds #2048, but no member idle over its context bound has been told to carry its waiting claims: no record has context_sent_at, all 12 restarts are fill, and no claim has a PR. The look is noted and the gate is now until 2027-01-01 (#6410, precheck green, fact-check SHIP).",
+   "by": "ao-shiftlead-build-td-836",
+   "to": "merge",
+   "head": "cef86a16cdfd5392a7ab7962a59daf950e486c60",
+   "run": {
+    "session": "ao-shiftlead-build-td-836",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T00:57:19Z",
+    "ended": "2026-12-18T01:08:48Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 897601,
+      "cache_write": 61904,
+      "input": 28,
+      "output": 5417,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7832
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 53456,
+      "cache_write": 35732,
+      "input": 4,
+      "output": 1138,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.165
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 162,
+      "output": 23077,
+      "cache_read": 6011510,
+      "cache_write": 153707,
+      "turns": 73,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8941
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 20,
+      "output": 4143,
+      "cache_read": 330599,
+      "cache_write": 70868,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3911
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T01:08:48Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -45,5 +117,11 @@
    }
   }
  },
- "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+ "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
+ "check_waits": 6410,
+ "merging": {
+  "head": "cef86a16cdfd5392a7ab7962a59daf950e486c60",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
