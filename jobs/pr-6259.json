@@ -5,17 +5,18 @@
  "object": "6259",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6259",
+ "stage": "build",
+ "holder": null,
  "branch": "td3353-tests-audit-kept-rows",
  "pr": 6259,
- "entered_at": "2026-12-17T23:37:16Z",
+ "entered_at": "2026-12-18T00:21:56Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -23,6 +24,11 @@
    "head": "2b3b88ef6bb75a8928cfa09642358f2c83a952d6",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2b3b88ef6bb75a8928cfa09642358f2c83a952d6",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -43,6 +49,15 @@
    "to": "protected-read",
    "head": "2b3b88ef6bb75a8928cfa09642358f2c83a952d6",
    "at": "2026-12-17T23:37:16Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2b3b88ef6bb75a8928cfa09642358f2c83a952d6. One finding, blocking. TD-3358 files two findings that main already holds. Its lines for src/shiftlead/ui/ops.py:151 (reversing lay_mail's sort) and ops.py:153 (dropping the state == \"failed\" guard) say each change leaves the tests passing. That was true at e444d9304, the commit the audit read, and is false on main: TD-3384 (#6334, merged 2026-12-17 05:24 -07:00, ten hours before this PR's last commits) added tests/test_press_ops.py::test_the_newest_failure_on_a_mail_entry_is_the_one_drawn. I made each change alone on main's head (369d2aa10) and ran the three test files that name lay_mail, op_err or failed_ops: that test fails for both (1 failed, 78 passed each time). A grinder taking TD-3358 would be sent to write two tests that exist, and the entry's Done when is already met for those lines. Drop the two lines from TD-3358 (or note them as held by TD-3384), leaving its three others: ops.py:157, ops.py:26 and app.py:7733. What I checked and found right: all 30 findings' lines and ranges match the code at e444d9304; every Cause matches blame (#6061, #6248, #6249); the unrun lines add up to the 17 the body claims; readcount.of has no caller in src/ or tests on main; the code each finding cites still stands on main; ids TD-3353..3360 are free on main. No design, control, UI or primer change: ledger files only. Not checked: I re-ran no other revert to a result. One more (rows.py made_from's rev, TD-3356) still passed its seven covering files on main; a wider sample did not finish in a tree fit to judge it, so the other \"leaves the tests passing\" lines rest on the audit's own runs. Tests merged since e444d9304 touch the same modules (#6250, #6262, #6293-#6308, #6363), so the builder of each entry should re-run its reverts before writing tests.",
+   "by": "ao-shiftlead-protected-read-job-pr-6259",
+   "to": "build",
+   "head": "2b3b88ef6bb75a8928cfa09642358f2c83a952d6",
+   "at": "2026-12-18T00:21:56Z"
   }
  ],
  "closed_at": null
