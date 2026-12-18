@@ -410,7 +410,8 @@ def _same_questions(items: list[dict[str, Any]], text: str) -> None:
     """**The same question asked again** (design §4.9c *What the item holds*, TD-3412): each decision item `sweep()`
     files on this repo's board for an entry whose Log's last `asked by the stage record:` mark ends with the digest of
     the Ask and Answers the entry holds now has its Recommended line written in the design's two forms, from the
-    entry's marked answer, in place of the sweep's list of the answers that lift. Any other keeps the sweep's."""
+    entry's marked answer, in place of the sweep's list of the answers that lift, and its context nested as the first
+    asking's was, from the entry's Context section (TD-3484). Any other keeps the sweep's."""
     texts: dict[str, str] | None = None
     for it in items:
         m = _DECISION_CTX.fullmatch(str(it.get("context") or ""))
@@ -418,9 +419,11 @@ def _same_questions(items: list[dict[str, Any]], text: str) -> None:
             continue
         if texts is None:
             texts = {e["id"]: body for e, body in _entry_texts(text)}
-        got = board_mod.reasked(texts.get(m.group(1), ""))
+        body = texts.get(m.group(1), "")
+        got = board_mod.reasked(body)
         if got is not None:
-            it["default"], it["detail"] = got[0], {**it["detail"], "recommended": got[1]}
+            context = board_mod.asked_context(body) or it["detail"]["context"]
+            it["default"], it["detail"] = got[0], {**it["detail"], "context": context, "recommended": got[1]}
 
 
 # ── writing ───────────────────────────────────────────────────────────────────────────────────
