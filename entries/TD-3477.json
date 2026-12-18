@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3477",
+ "holder": null,
  "branch": "build-td-3477",
  "pr": 6428,
  "entered_at": "2026-12-18T18:43:00Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "3323c8f7af8eca692f1eecc3ee8ae70e196da6fb",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "3323c8f7af8eca692f1eecc3ee8ae70e196da6fb",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -139,6 +144,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T18:43:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Ship, read at head 3323c8f7af8eca692f1eecc3ee8ae70e196da6fb (precheck green). Each Done-when clause holds against the code and agent-cadence's pinned tree 57a661a: the launch environment sets CADENCE_SUITE_UNATTENDED 1/0 by mode (agent.py), _spawn_precheck sets it for both of the home's prechecks, slot_taker passes unattended=True behind a signature guard, a run by hand sets nothing and suite_slot.take reads the environment, precheck-paths-suite = \"on\" is a top-level key precheck.py resolves, and \u00a76 *Suites at once* gains *The order* with its history line. The tests fail without the change. No page, control, primer or sessionorc-import rule is touched. Two findings, neither blocking, both in docs/design/6-policies.md: 1. *The order* says \"the wait line and the holders' and waiters' lists mark an unattended run\". That is true of agent-cadence's own wait line and `suite_slot.py status` only. The lists the same section names under *Where the person sees it* (the Settings page's Hosts section and `ao doctor`'s suites line, both from `sessionorc/suites.py`'s `who`) do not mark it. Say whose lists, or file the mark on ShiftLead's line as its own entry. 2. *The wait* still says the `wait-<pid>` file holds \"its pid, start time and session id\" and is \"rewritten whole when that changes\". At the new pin it also holds `unattended` and `seen`, and is rewritten at every look (every 5 s), which is what *The order*'s 15 s rule reads.",
+   "by": "ao-shiftlead-protected-read-td-3477",
+   "to": "merge",
+   "head": "3323c8f7af8eca692f1eecc3ee8ae70e196da6fb",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3477",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T18:43:24Z",
+    "ended": "2026-12-18T18:45:05Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 394768,
+      "cache_write": 70333,
+      "input": 12,
+      "output": 4485,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7297
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:45:05Z"
   }
  ],
  "intent": null,
@@ -161,5 +207,10 @@
   "ao-shiftlead-protected-read-td-3477": {}
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3323c8f7af8eca692f1eecc3ee8ae70e196da6fb",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
