@@ -2,17 +2,18 @@
  "id": "TD-3478",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3478",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3478",
  "pr": 6420,
- "entered_at": "2026-12-18T03:31:20Z",
+ "entered_at": "2026-12-18T03:35:23Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "f46f7f4ef959259beea618aa6765fc965fb3bd6e",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "f46f7f4ef959259beea618aa6765fc965fb3bd6e",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -91,6 +97,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T03:31:20Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6420 at f46f7f4ef. Changes wanted: 2 findings, 1 blocking. What holds. The entry's Done when is met in form: \u00a74.4 says why every group is derived again, with the replay's figures. I replayed it myself at this head on a fresh capture (scripts/rows_replay.py time, 7 runs, load average 28; then 9 instrumented runs of the case \"largest repo's ledger moved\"): ledger rows median 98 ms (84 to 105 in the quiet runs), _ledger_cross 29 ms, the moved repo's group 15 ms, the other six groups 33 ms, 237 rows in the seven groups (78 + 159). The design's 28 / 14 / 31 ms, 237 rows and 0.19 ms a row are borne out. The reads it lists match the code (queue.board_hold, gate_pair, lift_case_d_item, handed_hold, counted_work; _ledger_cross's key holds every repo's stamp). History is under \u00a74.4, no control, page or primer change, the synopsis has the shape. The indexing trial (89.5 against 88.0 ms) has no code in the PR, so I could not check it. 1. BLOCKING \u2014 the condition the design names as what would change the answer already holds, and neither the design nor the synopsis says so. The new point ends: \"where the smoke's note tells the week's median own work past the budget, this key is about 30 ms to weigh against its list\"; the PR body calls that \"what would change the answer\"; the synopsis says no such rule \"unless the build's own work goes over its 200 ms budget. The smoke check already reports that\". Read today with this head's own smoke.slow_rows on the live home's rows-timings.jsonl, the smoke tells exactly that: \"rows build over budget: median 275 ms of its own work over 320 builds after one repo moved\". \u00a74.4's own TD-3463 point gives 272 ms live, and this point's replay about 250. So as written the design says the key is to be weighed now, while concluding it is not built, and the synopsis tells the person the answer waits on an event that has already happened (and puts \"about 250 ms\" two bullets above a 200 ms budget with no word on it). Wanted: the point says the smoke tells the own work over the budget today, with the figure, and why the key still is not taken (30 ms of 275 leaves it over the budget, so the key alone does not buy the budget), or names a condition that does not already hold; the synopsis's \"What it rules out\" rewritten to match. 2. Not blocking \u2014 the PR body says \"the other six groups 31 ms (237 rows, about 0.19 ms a row)\". The 237 rows are all seven groups' (the moved repo's 78 and the six others' 159), and 0.19 ms a row is 45 ms over 237, as the design text has it. Only the PR body is wrong.",
+   "by": "ao-shiftlead-second-read-td-3478",
+   "to": "design",
+   "head": "f46f7f4ef959259beea618aa6765fc965fb3bd6e",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3478",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T03:32:50Z",
+    "ended": "2026-12-18T03:35:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 566461,
+      "cache_write": 73187,
+      "input": 16,
+      "output": 5181,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8646
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T03:35:23Z"
   }
  ],
  "intent": null,
