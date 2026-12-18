@@ -2,17 +2,18 @@
  "id": "TD-3417",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3417",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3417",
  "pr": 6437,
- "entered_at": "2026-12-18T20:30:17Z",
+ "entered_at": "2026-12-18T20:36:30Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "65471bf5953fd27090af72e438ec9aac7a2e32ee",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "65471bf5953fd27090af72e438ec9aac7a2e32ee",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T20:30:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6437 at 65471bf5953fd27090af72e438ec9aac7a2e32ee: changes wanted. 5 findings, 1 blocking. 1. BLOCKING \u2014 the lanes' share is left on the old reading, so the design's own lines stop adding up. \u00a74.4's new section says the lanes' readers read `for_page` as before, and `ledger.in_lanes` is in no \"Who reads it\" list. But the pickable hover, the lanes *i* and `ao repo`'s parenthesis print `by_kind`'s pickable beside `in_lanes`' share and rest (`ui/org.py` `lanes_line`, `cli.py` `_repo_line`). Once `by_kind` is `classify`'s counts they disagree in two cases: (a) a work order: `teamrun.lane_entries` hands `in_lanes` the decided lines and red PRs, so today's live line \"62 pickable (ao-grind 0 \u00b7 grinder 58, unowned 4)\" on shiftlead would read \"58 pickable (\u2026 grinder 58, unowned 4)\"; (b) an unblocked build the person owns: its `for_page` stays pickable, so `in_lanes` puts it in a team's lanes or in the rest as \"paul n\" while the bar counts it for you (\"0 pickable \u00b7 the other 3 pickable: person 2, paul 1\" on the entry's own agent-cadence case). The Start dialog's lane count (`teamrun.py`, `by_kind` from `for_page` of what `lane_matches` takes) has the same gap. The entry asked for this to be settled (\"All three read the one function\", naming `ledger.in_lanes`), and the design's test compares only the bar and `ao repo`'s kind numbers. Wanted: \u00a74.4 *In a team's lanes* and \u00a74.5a/\u00a74.7 say what the share and the rest count under the one answer (by `counts`, and where work orders go), TD-3487 builds it, and the test holds the share plus the rest to the pickable count. 2. Minor \u2014 the synopsis leaves out a choice the person would weigh: a live check that waits for its build to go live (its `event (live\u2026)` gate) moves from *live check* to *blocked* (the classify table's `waiting` row; \u00a74.7 \"a blocked row from TD-3487\"). It says only \"waits on a date or an event\". 3. Minor \u2014 the record's Reach line and the PR body say what asks the person does not change, but TD-3486 turns a gated `Owner: person` entry from a decision with answers and Lift the hold into *yours to do* with Done, a change TD-1951 held behind Paul's Go on TD-1920. The synopsis says it; the Reach line and the body should too. 4. Minor \u2014 TD-3486 cites `queue.py` \"lines 1100, 1182, 1199\" for \"the two lift tests\"; at this head the owner compares in `sessionorc/queue.py` are at 1430, 2427, 2483 and 2520. Its \"grep again\" covers the builder, but the numbers are wrong as written. 5. Minor \u2014 two dated-fact sentences sit in the present-tense design, which `docs/history/TD-3417.md` already carries: \u00a74.4 \"Counted *pickable*, they made the bar add up to more than its heading\" and \"(TD-3417, correcting the re-read, which named the last alone)\". Checked and found right: `pickable_on` as \"nothing held, plus the team\" takes exactly what it takes today (same kinds, owners, marks and derived pickable); the classify table counts each entry once; the two `_UNBUILT_1920` rows match the marks at the head; the \u00a74.5a row carries its *designed, not built* mark; the synopsis keeps the README's shape (29 lines, four sections, no code); the mockup shows 1 design, 7 for you, 2 blocked of 10 with the header unchanged; the primer names none of this; `sessionorc` stays free of `shiftlead`.",
+   "by": "ao-shiftlead-second-read-td-3417",
+   "to": "design",
+   "head": "65471bf5953fd27090af72e438ec9aac7a2e32ee",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3417",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T20:30:59Z",
+    "ended": "2026-12-18T20:36:30Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3415113,
+      "cache_write": 201097,
+      "input": 44,
+      "output": 26097,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.181
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T20:36:30Z"
   }
  ],
  "intent": null,
