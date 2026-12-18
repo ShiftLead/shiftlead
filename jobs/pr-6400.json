@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6400",
+ "holder": null,
  "branch": "lift/TD-052/until-2026-12-18",
  "pr": 6400,
- "entered_at": "2026-12-18T00:13:07Z",
+ "entered_at": "2026-12-18T00:14:44Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "dd8fec582bf1bb2303af500c9fa953ca1f3a0abd",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "dd8fec582bf1bb2303af500c9fa953ca1f3a0abd",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "dd8fec582bf1bb2303af500c9fa953ca1f3a0abd",
    "at": "2026-12-18T00:13:07Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at dd8fec58: one commit on main's head, one file. It removes TD-052's only gate, until 2026-12-18, and adds the matching Log line; the UTC day is 2026-12-18 (commit at 00:00 UTC), so the date is reached as design \u00a74.4 reads it. No other open PR lifts it, the entry's header stays well formed, precheck green. No findings.",
+   "by": "ao-shiftlead-protected-read-job-pr-6400",
+   "to": "merge",
+   "head": "dd8fec582bf1bb2303af500c9fa953ca1f3a0abd",
+   "at": "2026-12-18T00:14:44Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "dd8fec582bf1bb2303af500c9fa953ca1f3a0abd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
