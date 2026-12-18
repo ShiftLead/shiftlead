@@ -1,8 +1,7 @@
 # ADR 2026-12-17: AgentsInTheCloud — a sandboxed desk on your own server, and what shiftlead can learn from it
 
-Status: survey, for discussion (2026-12-17, at Paul's request); lessons 1 to 3 answered. It says what AgentsInTheCloud is, how shiftlead
-differs from it, and what is worth borrowing. Nothing here changes the design by itself; Paul's answers go under a
-*Decided* section once given.
+Status: survey, answered (2026-12-17, at Paul's request); Paul's answers are under *Decided*. It says what AgentsInTheCloud is, how shiftlead
+differs from it, and what is worth borrowing. Nothing here changes the design by itself.
 
 ## The answer
 
@@ -168,6 +167,13 @@ plan login (note 1 above); and no authentication on the strength of *"keep it on
   link only, where a session that starts a dev server registers its address and the Queue card and Focus show it to
   click (no proxy, no embedded browser). It is to be raised again if the person finds themselves asking sessions
   where their app runs. No entry is filed.
+- **Lesson 4, Next attention: no action.** The Queue's rank is a better order than oldest-first; the Inbox and Sessions
+  pages already move by `j` / `k` (§4.5a); a snooze is a date (§4.10 *Snooze*), and a follow-up from the same session
+  is a new Inbox entry, so it reaches the person anyway.
+- **Lesson 5, words to avoid: yes, as TD-3483.** The glossary's format already has the place for them
+  (*"**term** — meaning. \*Not:\* retired or confusable words"*), but only 46 of its 165 entries use it, and none of
+  the core terms do. TD-3483 fills in the core terms' *Not:* lists from the words that the design reviews' `naming`
+  findings corrected.
 
 ## What was checked
 
@@ -184,4 +190,5 @@ nothing; its Bitbucket package asks for a pull-request OAuth scope, whose use wa
 
 ## What this ADR does not do
 
-It designs nothing and files nothing. The design changes above wait for Paul's answers.
+It designs nothing. It files TD-3483 (lesson 5) and adds two notes to TD-3270 (lessons 1 and 2). The §3 row and
+the §4.5c rewording under *What this would mean for the design* are not made here.
