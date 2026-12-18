@@ -6847,7 +6847,7 @@
   // a drawn card's status and director flag patched from its stub (§4.5 screen 12 *Up next*: *Only what is shown*,
   // TD-3246): its `data-status` and status class, and the status word as the header draws it — *Needs you* where it
   // has no Decide or Do item, *steer* or *stalled*, or Up next's and Waiting's other words
-  AO.qStatusPatch = function (el, status, director) {
+  AO.qStatusPatch = function (el, status, director, stalled) {
     status = status || "";
     const was = el.dataset.status || "";
     if (director) el.dataset.director = ""; else delete el.dataset.director;
@@ -6858,7 +6858,9 @@
     const right = head && head.querySelector(".qright");
     if (!right) return;
     [...right.children].filter((x) => x.classList.contains("qstatus") && !x.classList.contains("s-waits")).forEach((x) => x.remove());
-    const w = document.createElement("span");
+    // a *stalled* that opens its holder keeps the server's link and title (§4.5a *Queue card: stalled's hover*)
+    const w = document.createElement(status === "stalled" && stalled && stalled.id ? "a" : "span");
+    if (w.tagName === "A") { w.href = "/focus/" + encodeURIComponent(stalled.id); w.title = stalled.title || ""; }
     if (status === "needs you") { if (el.classList.contains("wants")) return; w.className = "qstatus needsyou"; w.textContent = "Needs you"; }
     else if (status === "steer" || status === "stalled" || (status && !el.classList.contains("g-in_progress") && !right.querySelector(".s-waits"))) {
       w.className = "qstatus s-" + status.replace(/ /g, "-"); w.textContent = status;
@@ -8591,7 +8593,7 @@
         if (st && st.stub) {
           const said = !!st.stub.director, same = (el.dataset.status || "") === (st.stub.status || "") && (el.dataset.director !== undefined) === said;
           if (holds(el) || AO.qcardKept(el.dataset.card) || same) return;
-          AO.qStatusPatch(el, st.stub.status, said); dropCard(el.dataset.card);
+          AO.qStatusPatch(el, st.stub.status, said, st.stub.stalled); dropCard(el.dataset.card);
           return;
         }
         if (!r || (r.closest(".qgroup") || { dataset: {} }).dataset.group !== (el.closest(".qgroup") || { dataset: {} }).dataset.group) return;

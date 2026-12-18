@@ -55,7 +55,7 @@ from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
 from shiftlead.org import DIRECTOR_TRIGGER
 
-from .common import _age, card_path, clauses, close_state, editor_file_link, promote_reading, said_text
+from .common import _age, card_path, clauses, close_state, editor_file_link, promote_reading, said_text, stalled_title
 
 # Recently completed's window picker (§4.5 screen 12, §4.5a *Queue page, Recently completed*): its
 # words, in order, and how far back each reaches; *day* is drawn first (26–69 entries close in a day)
@@ -2574,6 +2574,11 @@ def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
         "status": str(c.get("status") or ""),
         "director": bool(w.get("director")),
         "keys": keys,
+        # the card's *stalled* as the server draws it, a link to its holder with its title (§4.5a *Queue card:
+        # stalled's hover*, TD-3421); None where it has none
+        "stalled": {"id": str(sh.get("id") or ""), "title": stalled_title(sh)}
+        if c.get("status") == "stalled" and isinstance(sh := c.get("stalled_holder"), Mapping)
+        else None,
     }
 
 
