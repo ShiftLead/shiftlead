@@ -41,7 +41,7 @@ the code for the claims below. Nothing was installed or run. The project moves w
 | Model providers | Anthropic, OpenAI, xAI, GitHub Copilot, OpenRouter, OpenCode Go, custom OpenAI-compatible endpoints. Since 2026-10-22 *"use your Claude subscription with the built-in agent and Pi"*: its own agent sends requests on the person's Claude plan login (`packages/llm/src/server/subscription-cli.ts`). |
 | The person's view | An Agent pane (chat) beside a Work pane of views: Terminal, Browser, **Desktop** (a remote desktop with Chromium), VS Code, Files and **Changes** (commits and diffs, files grouped into buckets such as Tests). A phone layout with its own bottom bars, an installable web app with web push, and dictation. |
 | Attention | Each Workspace, Agent and view has two flags, *busy* and *requesting attention*. **Next attention** opens whichever workspace has waited longest. A **parked** workspace unparks itself when it asks for attention. |
-| Many agents | **Subagents**: an agent spawns children in the same workspace through tools copied from Codex's MultiAgentV2 contract (`spawn_agent`, `send_message`, `wait_agent` …), named as a tree (`/root/review/check`). It is told to delegate *"only when the user explicitly requests"*: *"a model instruction, not a runtime permission gate"*. |
+| Many agents | **Subagents**: an agent spawns children in the same workspace through tools copied from Codex's MultiAgentV2 contract (`spawn_agent`, `send_message`, `wait_agent` …), named as a tree (`/root/review/check`). It is told to delegate only when the user *"explicitly requests subagents or delegation"*: *"a model instruction, not a runtime permission gate"*. |
 | Usage | A Usage page per provider account: limits, balances, **pace** and **estimated time to hit limit**. It shows these figures but does not stop anything when a limit nears. |
 | Automation | Every UI operation is also a JSON operation, described at `GET /openapi.json`, so a script or an agent can create a workspace, wait for it, drive an agent and **present** a view to the person. *Codemode* lets the built-in agent write short scripts that call its tools. |
 | Updates | Self-update on a *Stable* or *Latest* channel, or from the person's own fork. |
@@ -62,7 +62,7 @@ This is the part worth reading closely, because shiftlead's container node (§4.
   `GH_TOKEN` fill in their hosts automatically. The Git hosting token likewise stays outside, *"supplying repository
   access without exposing the token to Agents"*. This is the same pattern Docker Sandboxes uses.
 - **The server outlives its workspaces.** Every workspace container sits in one cgroup pool that leaves 2 GiB of
-  memory and one CPU for the server and host, with bounded swap and task counts. The server itself gets protected
+  memory and one CPU for the server and host, with swap limited. The server itself gets protected
   memory, higher CPU priority and OOM protection.
 - **Honest about gaps.** The networking doc names a *"temporary security gap"* on kernels without `CONFIG_NFT_SOCKET`.
   It also says that shapes without the System container (a Mac host app, nested installs) install no firewall and
@@ -81,12 +81,12 @@ This is the part worth reading closely, because shiftlead's container node (§4.
 | Several machines | no: one installation, one machine | the home and its nodes (§4.4a); a second machine has not yet run live |
 | Users | one, with no authentication | one person, with grants among sessions |
 | Queue of work, roles, seats | none | Queue, ledger, board, seats, flows |
-| Review before merge | the person reads Changes; no stages and no merge flow (a search for PR creation found none) | a flow's review stages by other sessions, then the home merges (§4.9c) |
+| Review before merge | the person reads Changes; no stages and no merge flow (no PR-creation code found in its GitHub, GitLab or git-hosting packages) | a flow's review stages by other sessions, then the home merges (§4.9c) |
 | Who may act on whom | nothing between agents beyond a prompt | grants checked on each act (§4.8) |
 | Usage limits | pace and time to limit, shown | pace shown (§4.2a), and **a pause of every unattended session at the reserve** |
 | Network and secrets around a session | firewall, placeholder secrets, host-held tokens, by default | the OS user; a container node where wanted; whatever credentials the session's user and environment hold |
 | A runaway session | a cgroup pool keeps the server responsive | the tmux unit's `MemoryMax`; an OOM ending is read and reported (§4.2) |
-| See the running app | Browser and Desktop views of the workspace, which an agent can present to the person | none; a builder's own scratch home (§4.9b) |
+| See the running app | Browser and Desktop views of the workspace, which an agent can present to the person | none for the person; a builder checks a UI change in a scratch home of its own (§4.9b) |
 
 Two notes on that table:
 
@@ -158,8 +158,8 @@ presence of `web-push.ts` and the web app manifest, and the installer, read by a
 report.
 
 Not checked: the product running; its phone experience; how its CLI agents report busy (`packages/observable-terminal`
-was not read); its Bitbucket, GitLab and GitHub packages beyond a search for pull-request creation, which found
-nothing. Where this note says something is absent, it means a search found nothing, not that the absence was proved.
+was not read); its GitHub, GitLab and git-hosting packages beyond a search for pull-request creation, which found
+nothing; its Bitbucket package asks for a pull-request OAuth scope, whose use was not checked. Where this note says something is absent, it means a search found nothing, not that the absence was proved.
 
 ## What this ADR does not do
 
