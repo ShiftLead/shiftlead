@@ -792,7 +792,8 @@ def _spawn_precheck(
     argv, env = script
     # the run's own name in the suite slots (§6 *Suites at once*): its bound counts from the slot it holds
     sid = f"home:{repo}:{name}:{str(f.get('sha') or '')[:7]}"
-    env = {**(env if env is not None else os.environ), "CADENCE_SUITE_SID": sid}
+    # nobody waits on the home's run: it goes behind a person's for a slot (§6 *Suites at once*, TD-3477)
+    env = {**(env if env is not None else os.environ), "CADENCE_SUITE_SID": sid, "CADENCE_SUITE_UNATTENDED": "1"}
     argv, env = ownscope.command([*argv, *args], env)
     d = repo_dir(repo)
     d.mkdir(parents=True, exist_ok=True)

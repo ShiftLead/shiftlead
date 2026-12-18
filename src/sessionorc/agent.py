@@ -2622,6 +2622,9 @@ class HostAgent(
                     "SHIFTLEAD_HOME": str(paths.home()),
                     "AGENT_NAME": shown,
                     "CADENCE_ATTENTION_SCOPE": "own" if unattended else "machine",
+                    # an unattended run's suite waits behind a person's for a slot, and an interactive one's is a
+                    # person's whatever the tmux server inherited (§6 *Suites at once*, TD-3477)
+                    "CADENCE_SUITE_UNATTENDED": "1" if unattended else "0",
                     **model_env,
                 }
                 run_log = paths.runs_dir() / f"{sid}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.log"
