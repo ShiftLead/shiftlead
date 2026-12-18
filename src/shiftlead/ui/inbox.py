@@ -3039,6 +3039,14 @@ def board_rows(
                         str(it.get("kind") or ""), offered, _decided(it) is not None
                     ),
                     "decided": _decided(it),
+                    # an item marked Not clear that asks an entry's gate keeps its answers under *decided: Not
+                    # clear…* until it is rewritten (§4.5 screen 6, §4.4 *Decide*, TD-3455)
+                    "reanswer": bool(offered)
+                    and board_mod.reanswers(
+                        it.get("kind"),
+                        (it.get("decided") or {}).get("text") if isinstance(it.get("decided"), Mapping) else "",
+                        it.get("context"),
+                    ),
                     # a press landing (§4.4 *A press is drawn as it lands*, TD-1508): the home's mark, laid over
                     "applying": dict(it["applying"]) if isinstance(it.get("applying"), Mapping) else None,
                     "kind": str(it.get("kind") or ""),
@@ -3982,7 +3990,7 @@ def rail_counts(
 
 
 # **Not clear** on a ledger entry (§4.10 rule 6, *a ledger entry*; TD-1853): the fixed words `ledger_decide` writes
-LEDGER_NOT_CLEAR = "Not clear: rewrite it — the person could not follow it."
+LEDGER_NOT_CLEAR = board_mod.LEDGER_NOT_CLEAR  # its home is `sessionorc.board`, beside the board's (TD-3455)
 
 
 def not_clear_on(e: Mapping[str, Any], how: str) -> bool:

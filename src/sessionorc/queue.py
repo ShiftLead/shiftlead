@@ -21,6 +21,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from sessionorc import board as board_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import naming, witness, workorders
@@ -879,7 +880,8 @@ def open_decided_lines(
     person_only: bool = False,
 ) -> list[tuple[dict[str, Any], set[str]]]:
     """Every open decided board line the home reads (`boards` by repo name, each `{items}`) but an `fyi`, of any
-    kind, beside the entries it covers (`covers`): `[({repo, key, session, decided, by}, covered)]` — the one
+    kind, beside the entries it covers (`covers`): `[({repo, key, session, decided, by, said}, covered)]` (`said` its
+    `Decided:` words, TD-3455) — the one
     enumerator `open_decided_covers` and `lift_here` read (§4.4 *Where Lift the hold is drawn*, TD-1831). A decided
     `fyi` line is no work order and covers nothing; any other decided line is a work order whoever wrote it, as the
     home's own press writes `(by <its person>)` — save with `person_only`, the rows' read, which skips a line
@@ -895,7 +897,8 @@ def open_decided_lines(
                     continue
                 d = it.get("decided") if isinstance(it.get("decided"), Mapping) else {}
                 line = {"repo": repo, "key": str(it.get("key") or ""), "session": str(it.get("session") or ""),
-                        "decided": str(d.get("date") or ""), "by": it.get("decided_by")}  # fmt: skip
+                        "decided": str(d.get("date") or ""), "by": it.get("decided_by"),
+                        "said": str(d.get("text") or "")}  # fmt: skip
                 out.append((line, covers(it.get("refs") or (), it.get("parts") or (), repo, entries, refs_open)))
     return out
 
@@ -1071,8 +1074,10 @@ def lift_here(
     entry still carries `decision (paul)`, is not the person's own (`Owner:` the person: **Done** answers it), an open
     decided line covers it (`lines`, `open_decided_lines(..., person_only=True)`, the very set that hides its item),
     no holder (`line_holder`) holds any such line, the entry or another entry it covers, and case (d) does not hold
-    (`lift_case_d`, read with `held`, `held_map`'s map). The caller clears it on a *with you*, an applying or an
-    archived row."""
+    (`lift_case_d`, read with `held`, `held_map`'s map). Over a line whose `Decided:` is either of Not clear's fixed
+    texts the holder is read on the line alone — a claim on its `board:<key>` or its live recorded session — never a
+    claim on an entry it covers, which the press does not count there (§4.4 case (b), TD-3455). The caller clears it on
+    a *with you*, an applying or an archived row."""
     if not ledger_mod.decided_by(dict(member), PERSON) or str(member.get("owner") or "").lower() == PERSON:
         return False
     me = qid(str(member.get("repo") or ""), str(member.get("id") or ""))
@@ -1080,7 +1085,7 @@ def lift_here(
     if not mine:
         return False
     for ln, cov in mine:
-        covered = [me, *sorted(q for q in cov if q != me)]
+        covered = [] if board_mod.said_not_clear(ln.get("said")) else [me, *sorted(q for q in cov if q != me)]
         if line_holder(str(ln.get("key") or ""), str(ln.get("session") or ""), covered, claims, live):
             return False
     return not lift_case_d(member, boards, entries, repo_key, held)
