@@ -2,20 +2,20 @@
  "id": "TD-3383",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3383",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3383",
  "pr": 6383,
- "entered_at": "2026-12-18T02:18:44Z",
+ "entered_at": "2026-12-18T02:20:29Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:ship": 4,
   "second-read:changes-wanted": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "05d36a3e7088e1d9ff6f0c9a6ac2e253d8492e68",
+   "head": "8d252ce0fe82f020cbe601c3ceebf61505c0b429",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -607,6 +607,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T02:18:44Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6383 at 8d252ce against TD-3383's Done when: ready. This head is a rebase of 05d36a3 onto main: the pull request's own added and removed lines are the same, line for line, as the ones I read and passed there; only context moved, where TD-3380's design (#6364) merged under it. The Queue's waiting for disk space still reads right beside that merged text: it takes stalled's place by stalled's own test (section 4.4, When a holder is stuck), and TD-3462 says it follows whatever that test says. Precheck green on this head. My three findings from the last read are not blocking and still stand, each a line for the build that touches it: 1. The room warning's third reason (the temporary disk is full) is in section 4.9 but not in 4.5a's New session form row nor 4.7's ao new warning, which still list two; TD-3460 should add it to both. 2. What the session is told asks it to say so with ao doing when no command starts, and ao doing is a command; say 'if it runs', or in the turn's last words (TD-3459 writes the sentence). 3. TD-3461's test 'a holder that exits in a spell is offered again as full-disk' leaves out the design's condition, that its rest began in the spell or at most two minutes before. Small: the PR body and the history line call #6364 open; it has merged.",
+   "by": "ao-shiftlead-second-read-td-3383",
+   "to": "fact-check",
+   "head": "8d252ce0fe82f020cbe601c3ceebf61505c0b429",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3383",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T02:19:04Z",
+    "ended": "2026-12-18T02:20:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 394775,
+      "cache_write": 66560,
+      "input": 12,
+      "output": 3320,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5961
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 78,
+      "output": 46512,
+      "cache_read": 4260152,
+      "cache_write": 435826,
+      "turns": 39,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.1079
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T02:20:29Z"
   }
  ],
  "intent": null,
