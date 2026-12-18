@@ -2,17 +2,18 @@
  "id": "TD-3421",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3421",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3421",
  "pr": 6415,
- "entered_at": "2026-12-18T03:31:56Z",
+ "entered_at": "2026-12-18T03:36:45Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "b749af0a5e42f44e1991aa44c851a0c9d37332f3",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b749af0a5e42f44e1991aa44c851a0c9d37332f3",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T03:31:56Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b749af0a5e42f44e1991aa44c851a0c9d37332f3 (precheck green on it). The host-agent half is right: `_holder_stuck`, `own_questions`, `holds_row`, `rest_from` and `quiet_since` do what \u00a74.4 *When a holder is stuck* says, in its order, the `waiting` set is gone from `reading`, `_state`, `_state_word` and the tick, and tests/test_queue_holder_rest.py covers each line of the entry's Done when. The design, glossary and \u00a74.5a row drop *designed, not built*, the history is under \u00a74.4 and \u00a74.5, the UI check has its widths line, and both screenshots show what their line claims. Two things must change, both in the browser half. 1. BLOCKING \u2014 the stub's new field is in the history alone. `up_next_stub` (src/shiftlead/ui/queue.py) now sends `stalled: {id, title}` and `AO.qStatusPatch` draws a link with that title from it. docs/history/TD-3421.md says so, but the design does not: docs/design/4.5-ui.md still reads \"A stub's status and director flag alone are values\" (line 3233) and \"the patch writes the stub's status and director flag into it (`AO.qStatusPatch`, TD-3246)\" (line 5142). AGENTS.md: the design changes first, in the same pull request, never the history alone. Say in \u00a74.5 screen 12 what a stub carries for *stalled* and what the patch draws from it. 2. BLOCKING \u2014 nothing tests that path. No test reads `up_next_stub`'s `stalled` key or calls `AO.qStatusPatch` with a fourth argument: the three changed test files never touch either, so the whole suite passes with the changes to src/shiftlead/ui/queue.py and app.js taken out. The UI check read only server-drawn words (a row's and a card's status), so the body's claim \"AO.qStatusPatch keeps the server's title where it redraws a status\" (the entry's Fix step 4, last sentence) is borne out by nothing. tests/test_ui_queue_rest.py already drives `AO.qStatusPatch` under node: add a stub with `stalled` there (an `a` with the href and title; a plain span with none), and a test of `up_next_stub` for a stalled card and a card that is not. 3. Not blocking \u2014 a stub that stays *stalled* keeps its first holder. app.js's stub branch (about line 8594) returns when the drawn status equals the stub's (`same`), so a card that reads *stalled* from one stub to the next, its stuck holder changed, keeps the earlier holder's href and title until Refresh. Compare `stalled.id` too, or say in the design that it is accepted.",
+   "by": "ao-shiftlead-protected-read-td-3421",
+   "to": "build",
+   "head": "b749af0a5e42f44e1991aa44c851a0c9d37332f3",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3421",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T03:32:44Z",
+    "ended": "2026-12-18T03:36:45Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2539999,
+      "cache_write": 149729,
+      "input": 40,
+      "output": 15118,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3859
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T03:36:45Z"
   }
  ],
  "intent": null,
