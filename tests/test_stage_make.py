@@ -1440,7 +1440,8 @@ def test_a_lift_with_no_label_on_an_adopted_record_sets_its_question_again_kept(
     lifted = replace(gone, lifted="Back to build", lifted_for=got["asked"]["nonce"], lifts=3)
     assert act_on(store, lifted).made
     after = store.entry(TID)
-    assert (after["stage"], after["waits"], after["answer"]) == ("build", None, "Back to build")
+    assert (after["stage"], after["waits"]) == ("build", None)
+    assert after["answer"] == next(a for a in got["asked"]["answers"] if a.startswith("Back to build — "))  # whole
 
 
 def test_a_question_refused_is_written_on_the_intent_once_and_warned_once(store, monkeypatch, caplog):

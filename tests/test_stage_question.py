@@ -141,7 +141,7 @@ def test_a_good_question_passes():
         (context(open="so " * 61), "`open` has 61 words, past 60"),
         (context(open="Read `x.py` first."), "`open` holds code"),
         (context(rounds=["One that was never made."]), "`rounds` has 1 lines and there are 0"),
-        (context(about="**Why:** it keeps a window."), "cannot hold it"),
+        (good(because="Keep it — nothing else needs it."), "cannot hold it"),
         ("ask: a: b: c", "is not YAML"),
         ("- ask", "is not a mapping"),
         ("[" * 5000, "nested too deeply"),
@@ -193,7 +193,7 @@ def test_the_homes_words_on_an_archive_answer_are_added_once_and_counted():
     got, _ = stage_question.read(yaml.safe_dump(doc | {"answers": answer(1, move="archive")["answers"]}), ONE)
     assert not any("closed too" in a for a in got.answers), "no pull request is named"
     doc["answers"][1]["leads"] = "the home archives " + "k" * 150
-    assert "41 of them the home's own words" in problems(doc, held)
+    assert "37 of them the home's own words" in problems(doc, held)
     assert problems(doc, ONE) == ""
 
 
