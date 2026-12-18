@@ -989,6 +989,11 @@ def test_the_mark_ends_with_the_digest_of_the_ask_and_answers_the_entry_holds(re
     assert f"asked by the stage record: {nonce}" in entry
     assert board.mark_digest(nonce) == board.entry_digest(entry) is not None
     assert board.reasked(entry) == (None, board.NONE_FIRST_ASKED)
+    first = [ln for ln in _item_of(repo).detail if board.IN_FULL not in ln]
+    again = board.asked_context(entry)  # what the entry holds reads back as the item's own context (TD-3484)
+    assert [f"- **Context:** {again[0]}", *(f"  - {x}" for x in again[1:])] == first[
+        : first.index(next(ln for ln in first if ln.startswith("- **Question:**")))
+    ]
 
 
 # -- the gate sweep asks the same question again (§4.9c *What the item holds*) ----------------------------------------
