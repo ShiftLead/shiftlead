@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6317",
+ "holder": null,
  "branch": "td3386-tests-audit-findings",
  "pr": 6317,
- "entered_at": "2026-12-18T17:31:22Z",
+ "entered_at": "2026-12-18T18:31:38Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "254bc265c9283823ced9fa7fe8e6bf239f93ba01",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "254bc265c9283823ced9fa7fe8e6bf239f93ba01",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "254bc265c9283823ced9fa7fe8e6bf239f93ba01",
    "at": "2026-12-18T17:31:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 254bc265c. Ledger files only, eleven entries (TD-3386 to TD-3396). All 30 cited places match the code at the run's base 23d286c34, blame gives each named cause, each cause is in the run's range, and no open entry on main already carries any of them. I reran all nine source revert claims in memory against the tests each entry names: every one leaves them green with the counts the entries give (155, 32, 65, 109/110, 65, 89, 89, 54), and a control mutant fails 9 tests. Two notes, neither blocking: (1) TD-3395's Why still says 'found this' though the fact-check split it into two findings; (2) main has moved under two findings since the base: rows.py:471 is folded into one condition at rows.py:556-557 (#6369), so it is a behaviour no test holds rather than an unrun line, and inbox.py:3998's copy.deepcopy is now kept_copy at inbox.py:4148 (#6312); both still stand in substance and their builder should read them at main.",
+   "by": "ao-shiftlead-protected-read-job-pr-6317",
+   "to": "merge",
+   "head": "254bc265c9283823ced9fa7fe8e6bf239f93ba01",
+   "at": "2026-12-18T18:31:38Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "254bc265c9283823ced9fa7fe8e6bf239f93ba01",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
