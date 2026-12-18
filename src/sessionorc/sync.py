@@ -24,7 +24,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import cadence, paths, promote, reports, yamltext
+from sessionorc import cadence, paths, promote, reports, review_line, yamltext
 from sessionorc import held as held_mod
 from sessionorc.instants import must
 from sessionorc.workorders import _git as _git_bytes
@@ -231,7 +231,6 @@ GATE_TIMEOUT = 300.0
 SETTLED = ("merged", "refused", "gate", "error")  # a verdict at a head is final for that head; *off* is not
 REVIEWER = "sync-check"  # named for what it is, never a model (§6 step 3)
 MERGED_BY = "shiftlead-sync"  # step 5's `Merged-by:`, the same policy's second name (§6 *Sync* step 5)
-REVIEW_LINE = re.compile(r"^\s*cadence-review:\s*(SHIP|FIXED|BLOCK)\b(.*)$", re.IGNORECASE)  # the gate's REVIEW_RE
 SHA_RUN = re.compile(r"\b[0-9a-f]{7,40}\b")
 
 
@@ -343,13 +342,13 @@ def compare_review(root: Path | str, number: int, head: str) -> tuple[str | None
     seen = False
     for c in comments if isinstance(comments, list) else []:  # oldest first, as gh gives them
         body = str(c.get("body") or "") if isinstance(c, dict) else ""
-        m = next((hit for line in reversed(body.splitlines()) if (hit := REVIEW_LINE.match(line))), None)
-        if m is None:
+        hit = review_line.read(body)
+        if hit is None:
             continue
-        if m[1].upper() == "BLOCK":
+        if hit[0] == "BLOCK":
             seen = False
             continue
-        reviewer = m[2].strip(" ·-").split("·", 1)[0].strip()
+        reviewer = hit[1].strip(" ·-").split("·", 1)[0].strip()
         if reviewer.lower() != REVIEWER and any(head.startswith(s) for s in SHA_RUN.findall(body)):
             seen = True
     return None, seen
