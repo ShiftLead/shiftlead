@@ -2,18 +2,18 @@
  "id": "TD-3478",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3478",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3478",
  "pr": 6420,
- "entered_at": "2026-12-18T18:10:22Z",
+ "entered_at": "2026-12-18T18:11:11Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f46f7f4ef959259beea618aa6765fc965fb3bd6e",
+   "head": "2d50bdfc40f9918336d4bc73befdad142c89376d",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -235,6 +235,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T18:10:22Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-first-read-td-3478",
+   "to": "second-read",
+   "head": "2d50bdfc40f9918336d4bc73befdad142c89376d",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3478",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T18:10:49Z",
+    "ended": "2026-12-18T18:11:11Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 8,
+      "output": 1176,
+      "cache_read": 211894,
+      "cache_write": 50107,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.2546
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:11:11Z"
   }
  ],
  "intent": null,
