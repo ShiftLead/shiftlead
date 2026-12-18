@@ -215,30 +215,33 @@ read 2026-12-18 through a summarising fetch; nothing was run.
 
 - **Any secret, bound to chosen hosts.** A [custom secret](https://docs.docker.com/sandboxes-cli/configuration/credentials/custom-secrets/)
   names its hosts (`--host`, repeatable) and may belong to one sandbox (`--sandbox`). The process inside sees a placeholder;
-  the proxy on the host puts the real value in, in **request headers only**, and masks the secret in responses. The
-  command is marked experimental.
+  the proxy on the host puts the real value in, in **request headers only**, and a local sandbox's
+  proxy masks the secret in responses. The command is marked experimental.
 - **The value can come from a command on the host**, run when it is needed (`--command 'gh auth token'` is the docs'
-  example). `doppler secrets get <NAME> --plain` should fit the same slot, which would keep Doppler the one store and
+  example; local sandboxes only). `doppler secrets get <NAME> --plain` should fit the same slot, which would keep Doppler the one store and
   `doppler run` out of the box. The docs do not name Doppler: **unconfirmed**.
 - **GitHub** is a [built-in service](https://docs.docker.com/ai/sandboxes/security/credentials/). How `git push` over HTTPS
-  gets its token is not described; an example in the older kit format injects it with the username `x-access-token`
+  gets its token is not described; an example in the [older kit format](https://docs.docker.com/ai/sandboxes/customize/kits/) injects it with the username `x-access-token`
   for *"Git over HTTPS"*, so the base64 case looks handled. **Unconfirmed.** SSH keys stay on the host, through a
-  forwarded agent that is on by default.
+  forwarded agent that is [on by default](https://docs.docker.com/sandboxes-cli/workflows/git/).
 - **A blocked host** is refused at once and recorded as an [approval request](https://docs.docker.com/ai-governance/local/approvals/).
   The sandbox gets a message naming the destination (*"Approval required for api.example.com"*), and the person answers with
-  `sbx policy approval respond`, for that sandbox only. Rules can be scoped to one sandbox, so to one node.
+  `sbx policy approval respond`, for that sandbox and that destination, port included. A host a deny rule names is refused with no
+  request to approve. Rules can be scoped to one sandbox, so to one node.
 - **Not covered:** a secret that does not travel in an HTTP header (a database password), and how a Claude
   subscription login's refresh is kept on the host, which the pages read do not say.
 
 **Our own image.** Yes, from a Dockerfile, and most of what a container node has now carries over.
 
 - `sbx` takes [an image of ours](https://docs.docker.com/ai/sandboxes/customize/templates/): Docker's base or any Linux image with
-  curl, git, CA certificates, bash and a non-root user `agent` at uid 1000. No registry is needed:
+  curl, git, CA certificates, bash, a non-root user `agent` at uid 1000 that the image runs as, and an `ENTRYPOINT` or `CMD`. No registry is needed:
   `docker image save`, [`sbx template load`](https://docs.docker.com/sandboxes-cli/usage/), then `--template`.
 - The container node already ends in a built image: the repo's own (`devcontainer build`), then a generated
   Dockerfile that adds tmux and the `ao` links (§4.4a). That image is what would be loaded, with the `agent` user added.
 - **What does not carry over is the rest of `devcontainer.json`.** The docs do not mention the file. Its features are in the image
-  once built; its lifecycle commands, mounts and user are not, so the home would run or translate them.
+  once built; its lifecycle commands and `remoteUser`, which the node's
+  generated definition keeps today, are not, so the home would run or translate them. The repo's own mounts are dropped
+  already, on purpose (§4.4a); shiftlead's two would need a sandbox's equivalent.
 
 ## Questions for Paul
 

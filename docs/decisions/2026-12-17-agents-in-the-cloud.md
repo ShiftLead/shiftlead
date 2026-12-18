@@ -18,7 +18,8 @@ finding: the desk is a commodity, and the organisation is the product.**
   before a merge, no grants between sessions, no ledger or board, no policy that works on unattended sessions, and no
   pause before a usage limit. It shows usage, but does not act on it.
 - It takes away one claim shiftlead could still make against T3 Code. **Its Claude Code CLI runs in a terminal in
-  the browser**, so being able to take over the agent's own terminal is no longer shiftlead's alone.
+  the browser**, so being able to take over the agent's own terminal does not set shiftlead apart from every
+  desk. §3 rests on the combination, not on the terminal.
 
 ## Context
 
