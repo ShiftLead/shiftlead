@@ -66,6 +66,7 @@ class Store:
     def fallback(self, record, facts, full=None, *, head=None):
         from shiftlead.stagerecord import fallback_parts
 
+        self.linked = head  # the head the question's links are read at (TD-3412)
         return fallback_parts(record, facts, full)
 
     def record_intent(self, tid, person, ask, context, answers, *, blocked=None, base=None, parts=None):
@@ -269,6 +270,18 @@ def test_not_needed_offers_archive_and_build_it_anyway():
     parts = store.intent["parts"]  # the home wrote it: the fallback's parts, the reason in full (TD-3412)
     assert parts["about"].startswith("No session wrote this question") and parts["full"] == "already done"
     assert parts["recommend"] is None and parts["by"] is None
+
+
+def test_a_question_an_end_raises_links_what_the_pull_requests_head_holds():
+    # §4.9c *What the item holds*: the synopsis link is read at the head, on every path a session's end reaches the
+    # person by: a limit after a pushed head, and an outcome that reads no pull request, at the branch as fetched
+    store = _store(moves=25)
+    assert _end(store, "work-pushed")["went"] == "person" and store.linked == HEAD
+    store = _store(branch="td7-thing")
+    assert _end(store, "not-needed", "done", facts=Fake(_pr(), fetched="f" * 40))["went"] == "person"
+    assert store.linked == "f" * 40
+    store = _store()  # no branch yet: nothing to read, so no synopsis link
+    assert _end(store, "not-needed", "done")["went"] == "person" and store.linked is None
 
 
 @pytest.mark.parametrize(

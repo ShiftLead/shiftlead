@@ -492,6 +492,7 @@ def _to_person(
     where: dict[str, Any],
     person: str,
     blocked: dict[str, Any] | None,
+    head: str | None = None,
 ) -> None:
     ask = ask_words(key, outcome)
     if blocked is not None:
@@ -499,7 +500,7 @@ def _to_person(
     answers = _answers(stage, key, outcome, where, blocked is not None)
     said = " ".join(reason.split())
     facts = f"The session in {stage_words(key)} ended it as {outcome.replace('-', ' ')}."
-    parts = store.fallback(record, facts, said or facts)
+    parts = store.fallback(record, facts, said or facts, head=head)
     store.record_intent(record["id"], person, ask, said or facts, answers, blocked=blocked, base=record, parts=parts)
 
 
@@ -517,9 +518,11 @@ def _apply(
     by: str,
     run: dict[str, Any] | None = None,
     findings: tuple[int, int] | None = None,
+    pushed: str | None = None,
 ) -> str:
     """Write the move: returns where the entry went. `run` is what the row keeps of the holder's run, `findings` a
-    review's counts (§4.9c)."""
+    review's counts (§4.9c). A question to the person links what the read `head` holds, else what `pushed` (the
+    branch's head as last fetched) holds (§4.9c *What the item holds*)."""
     to, count = where["to"], f"{key}:{outcome}"
     record["holder"] = None
     record["answer"] = None
@@ -552,7 +555,7 @@ def _apply(
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
         store.put_entry(record, f"{outcome}: merging")
     elif went == "person":
-        _to_person(store, record, stage, key, outcome, reason, where, person, blocked)
+        _to_person(store, record, stage, key, outcome, reason, where, person, blocked, head or pushed)
     else:
         store.put_entry(record, f"{outcome}: to {went}")
     return went
@@ -625,7 +628,8 @@ def end(
         # over*): kept through a refused merge and a wait on the person, cleared by any other outcome taken
         record["check_waits"] = record["pr"] if outcome == CHECK_WAITS else None
         run = run_of(record, caller, session, _reading(spent, tid))
-        went = _apply(store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found)
+        pushed = facts.fetched_head(str(record["branch"])) if head is None and record.get("branch") else None
+        went = _apply(store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found, pushed)
     return {"entry": tid, "outcome": outcome, "went": went, "repeat": False}
 
 

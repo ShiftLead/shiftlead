@@ -45,7 +45,9 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import board, gitinfo
+from sessionorc import ledger as ledger_mod
 from sessionorc.agent_ids import origin_key
+from sessionorc.ledgerboard import parse_part_of
 from shiftlead import review
 
 BRANCH = "shiftlead/state"
@@ -830,19 +832,33 @@ class StageStore:
     # -- a move to the person --------------------------------------------------------------------------------
 
     def links(self, record: Mapping[str, Any], head: str | None = None) -> list[str]:
-        """The question's links (§4.9c *What the item holds*): to the record's pull request, and to the entry's
-        synopsis where the pull request's `head` holds one. A forge with no web address gives the number bare and no
-        synopsis link."""
+        """The question's links (§4.9c *What the item holds*): to the record's pull request, and to the design's
+        synopsis where the pull request's `head` holds it: the entry's own (a design's), else that of the entry its
+        `Part of:` names at that head (a build's). A forge with no web address gives the number bare and no synopsis
+        link."""
         out: list[str] = []
         pr = record.get("pr")
         if pr:
             url = review.pr_url(str(self.root), int(pr))
             out.append(f"[Pull request #{pr}]({url})" if url else f"Pull request #{pr}")
         base = review.repo_web(str(self.root)) if head else ""
-        path = f"docs/synopses/{record.get('id')}.md"
-        if base and self._git("cat-file", "-e", f"{head}:{path}").returncode == 0:
-            out.append(f"[Synopsis]({base}/blob/{head}/{path})")
+        if base and head:
+            for tid in (str(record.get("id") or ""), self._part_of_at(str(record.get("id") or ""), head)):
+                path = f"docs/synopses/{tid}.md"
+                if tid and self._git("cat-file", "-e", f"{head}:{path}").returncode == 0:
+                    out.append(f"[Synopsis]({base}/blob/{head}/{path})")
+                    break
         return out
+
+    def _part_of_at(self, tid: str, head: str) -> str:
+        """The id the entry's `Part of:` names in its file at `head`, open or archived there; "" where none is read."""
+        ledger_dir = ledger_mod.ledger_path(self.root)
+        for path in (f"{ledger_dir}/{tid}.md", f"{ledger_dir}/archive/{tid}.md"):
+            got = self._git("show", f"{head}:{path}")
+            m = re.search(r"^\*\*Part of:\*\*(.*)$", got.stdout, re.M) if got.returncode == 0 else None
+            if m and (parent := parse_part_of(m.group(1))[0]):
+                return parent
+        return ""
 
     def fallback(
         self, record: Mapping[str, Any], facts: str, full: str | None = None, *, head: str | None = None

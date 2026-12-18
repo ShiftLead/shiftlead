@@ -866,6 +866,67 @@ def test_a_fallback_question_says_no_session_wrote_it_lists_its_rounds_and_ends_
     assert stagerecord.FALLBACK_OPENING in entry and "In full" not in entry and "- Review, 16 December" in entry
 
 
+WEB = "https://github.com/o/r"
+
+
+def _head_with(repo: Path, files: dict[str, str], base: str = "main") -> str:
+    """A pull request's head holding `files`, on `base`; the checkout is left on main."""
+    git(repo, "checkout", "-q", "-b", "pr-head", base)
+    for path, text in files.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the pull request")
+    head = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "main")
+    return head
+
+
+@pytest.fixture
+def web(monkeypatch):
+    monkeypatch.setattr(stagerecord.review, "repo_web", lambda _d: WEB)
+    monkeypatch.setattr(stagerecord.review, "pr_url", lambda _d, n: f"{WEB}/pull/{n}")
+
+
+@pytest.mark.parametrize("archived", [False, True])
+def test_a_builds_question_links_its_designs_synopsis_at_the_pull_requests_head(repo, web, archived):
+    # §4.9c *What the item holds*: the design's synopsis, which a build's head holds under its Part of's id
+    entry = ENTRY.format(n=190, blocked="**Part of:** TD-189\n")
+    where = "docs/ledger/archive/TD-190.md" if archived else "docs/ledger/TD-190.md"
+    if archived:
+        git(repo, "checkout", "-q", "-b", "archived")
+        git(repo, "rm", "-q", "docs/ledger/TD-190.md")
+        git(repo, "commit", "-q", "-m", "archive")
+        git(repo, "checkout", "-q", "main")
+    head = _head_with(
+        repo, {where: entry, "docs/synopses/TD-189.md": "# TD-189: x\n"}, base="archived" if archived else "main"
+    )
+    store = StageStore(repo)
+    record = _with_rounds(store)
+    assert store.links(record, head) == [
+        f"[Pull request #12]({WEB}/pull/12)",
+        f"[Synopsis]({WEB}/blob/{head}/docs/synopses/TD-189.md)",
+    ]
+    parts = store.fallback(record, "The session in Build ended it as not needed.", head=head)
+    store.record_intent("TD-190", "paul", ask_words("build", "not-needed"), "x", ANSWERS, base=record, parts=parts)
+    store.land_intent("TD-190")
+    raw = _item_of(repo).raw
+    assert (
+        f"[Pull request #12]({WEB}/pull/12)" in raw and f"[Synopsis]({WEB}/blob/{head}/docs/synopses/TD-189.md)" in raw
+    )
+
+
+def test_a_designs_question_links_its_own_synopsis_and_none_where_the_head_holds_none(repo, web):
+    store = StageStore(repo)
+    record = _with_rounds(store)
+    own = _head_with(repo, {"docs/synopses/TD-190.md": "# TD-190: x\n"})
+    assert store.links(record, own)[1:] == [f"[Synopsis]({WEB}/blob/{own}/docs/synopses/TD-190.md)"]
+    git(repo, "branch", "-q", "-D", "pr-head")
+    bare = _head_with(repo, {"docs/ledger/TD-190.md": ENTRY.format(n=190, blocked="**Part of:** TD-189\n")})
+    assert store.links(record, bare) == [f"[Pull request #12]({WEB}/pull/12)"]  # no synopsis at the head
+    assert store.links(record, None) == [f"[Pull request #12]({WEB}/pull/12)"]  # no head read
+
+
 def test_a_recommended_answer_is_named_on_the_line_marked_default_and_its_lift_still_maps_to_its_move(repo):
     store = StageStore(repo)
     record = _with_rounds(store)
