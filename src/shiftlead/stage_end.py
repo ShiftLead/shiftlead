@@ -10,6 +10,7 @@ are `stage_job_end`'s.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import re
@@ -25,7 +26,7 @@ from typing import Any, NamedTuple, Protocol
 import yaml
 
 from sessionorc import board, ledger, ledgerboard, reports, workorders
-from shiftlead import flow3, repoconfig, stage_work
+from shiftlead import flow3, repoconfig, stage_question, stage_work
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
     HOME,
@@ -37,6 +38,7 @@ from shiftlead.stagerecord import (
     run_of,
     stage_words,
     where_now,
+    with_closing,
 )
 
 GIT_TIMEOUT = 30.0
@@ -230,15 +232,18 @@ class ForgeFacts:
 
     def close_pull_request(self, number: int, comment: str, branch: str) -> None:
         """Close pull request `number` with `comment` and delete its branch `branch` on the forge (an audit's fix pull
-        request its run does not hand on, §4.9c, TD-3039). Neither step touches local git: `gh pr close
+        request its run does not hand on, §4.9c, TD-3039; one whose entry the person's answer archives, TD-3413).
+        Neither step touches local git: `gh pr close
         --delete-branch` run inside the repo would check out the default branch and delete the local branch first, which
-        fails where a worktree holds either. A delete that fails once the pull request is closed is logged, never
+        fails where a worktree holds either. The comment is posted once: a close that failed after it is tried again
+        without another. A delete that fails once the pull request is closed is logged, never
         raised: the close is what the end waits on."""
-        with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8") as f:
-            f.write(comment)
-            f.flush()
-            self._gh("pr", "comment", str(number), "--body-file", f.name)
+        said = json.loads(self._gh("pr", "view", str(number), "--json", "comments"))
+        if comment not in [c.get("body") for c in said.get("comments") or []]:
+            self._comment(number, comment)
         self._gh("pr", "close", str(number))
+        if not branch:
+            return
         ref = urllib.parse.quote(branch, safe="/")
         try:
             self._gh("api", "-X", "DELETE", f"repos/{{owner}}/{{repo}}/git/refs/heads/{ref}")
@@ -252,6 +257,9 @@ class ForgeFacts:
         ]
         if reviews and reviews[-1] == body:
             return  # a repeated call after a crash; only the latest counts, since the gate's row reads the latest
+        self._comment(number, body)
+
+    def _comment(self, number: int, body: str) -> None:
         with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8") as f:
             f.write(body)
             f.flush()
@@ -466,6 +474,28 @@ def _stage_or_none(doc: dict[str, Any], key: str) -> dict[str, Any] | None:
     return None
 
 
+def _flow_answers(where: Mapping[str, Any]) -> dict[str, Any]:
+    """The answers the flow writes for a move to the person, in its words, each to the stage it names."""
+    offered = (where.get("answers") or {}).items()
+    return {f"{label} — a session takes it to {flow3.key_of(to)}": flow3.key_of(to) for label, to in offered}
+
+
+def goes(
+    record: Mapping[str, Any], doc: Mapping[str, Any], key: str, outcome: str, where: Mapping[str, Any]
+) -> tuple[str, dict[str, Any] | None]:
+    """Where `outcome` takes the entry from the stage `key` now, and the move a limit or the cap stopped, where one did
+    (§4.9c *Where an outcome goes*, *Limits*): a move's own limit is read before the cap."""
+    to, count = str(where["to"]), f"{key}:{outcome}"
+    if to in flow3.FIXED:
+        return to, None
+    limit = where.get("limit")
+    if limit is not None and int((record.get("counts") or {}).get(count, 0)) >= int(limit):
+        return "person", {"to": to, "count": count}
+    if int(record.get("moves") or 0) >= int(doc.get("max-moves", flow3.MAX_MOVES)):
+        return "person", {"to": to, "count": count, "cap": True}
+    return to, None
+
+
 def _answers(stage: dict[str, Any], key: str, outcome: str, where: dict[str, Any], stopped: bool) -> dict[str, Any]:
     """The answers a move to the person offers, each to the move it makes (§4.9c): `blocked` takes the stopped move,
     `archive` is the home's, and *Something else* (added by the store) goes back to the stage that asked."""
@@ -475,8 +505,7 @@ def _answers(stage: dict[str, Any], key: str, outcome: str, where: dict[str, Any
     elif outcome == "not-needed":
         out[ARCHIVE] = {"archive": True}
         out[BUILD_ANYWAY] = key
-    for label, to in (where.get("answers") or {}).items():
-        out[f"{label} — a session takes it to {flow3.key_of(to)}"] = flow3.key_of(to)
+    out.update(_flow_answers(where))
     if not out:
         out[f"Back to {stage['name']} — a session takes it back to this stage"] = key
     return out
@@ -493,11 +522,28 @@ def _to_person(
     person: str,
     blocked: dict[str, Any] | None,
     head: str | None = None,
+    question: stage_question.Question | None = None,
+    by: str | None = None,
 ) -> None:
+    """The move's intent: the session's `question`, written by `by`, or with none the fallback (§4.9c)."""
+    if question is not None:
+        full = " ".join(reason.split())
+        parts = {**question.parts, "links": store.links(record, head), "full": full or None, "by": by}
+        store.record_intent(
+            record["id"],
+            person,
+            question.ask,
+            full or question.parts["about"],
+            question.answers,
+            blocked=blocked,
+            base=record,
+            parts=parts,
+        )
+        return
     ask = ask_words(key, outcome)
     if blocked is not None:
         where = {"to": "person"}
-    answers = _answers(stage, key, outcome, where, blocked is not None)
+    answers = with_closing(_answers(stage, key, outcome, where, blocked is not None), record.get("pr"))
     said = " ".join(reason.split())
     facts = f"The session in {stage_words(key)} ended it as {outcome.replace('-', ' ')}."
     parts = store.fallback(record, facts, said or facts, head=head)
@@ -519,29 +565,23 @@ def _apply(
     run: dict[str, Any] | None = None,
     findings: tuple[int, int] | None = None,
     pushed: str | None = None,
+    question: stage_question.Question | None = None,
 ) -> str:
     """Write the move: returns where the entry went. `run` is what the row keeps of the holder's run, `findings` a
     review's counts (§4.9c). A question to the person links what the read `head` holds, else what `pushed` (the
-    branch's head as last fetched) holds (§4.9c *What the item holds*)."""
-    to, count = where["to"], f"{key}:{outcome}"
+    branch's head as last fetched) holds (§4.9c *What the item holds*); `question` is the one its session wrote, None
+    for the fallback."""
+    count = f"{key}:{outcome}"
     record["holder"] = None
     record["answer"] = None
-    went = to
-    blocked: dict[str, Any] | None = None
-    if to not in flow3.FIXED:
+    went, blocked = goes(record, doc, key, outcome, where)
+    if went not in flow3.FIXED:
         counts = record.setdefault("counts", {})
-        limit = where.get("limit")
-        cap = doc.get("max-moves", flow3.MAX_MOVES)
-        if limit is not None and int(counts.get(count, 0)) >= int(limit):
-            blocked, went = {"to": to, "count": count}, "person"
-        elif int(record.get("moves") or 0) >= int(cap):
-            blocked, went = {"to": to, "count": count, "cap": True}, "person"
-        else:
-            counts[count] = int(counts.get(count, 0)) + 1
-            record["moves"] = int(record.get("moves") or 0) + 1
-            record["stage"] = to
-            record["entered_at"] = _now()
-            record["offers"] = 0
+        counts[count] = int(counts.get(count, 0)) + 1
+        record["moves"] = int(record.get("moves") or 0) + 1
+        record["stage"] = went
+        record["entered_at"] = _now()
+        record["offers"] = 0
     row: dict[str, Any] = {"from": key, "outcome": outcome, "reason": reason, "by": by, "to": went, "head": head}
     if blocked is not None:
         row["blocked"] = blocked  # kept on the row, since an answer clears the record's (§4.9c)
@@ -555,10 +595,46 @@ def _apply(
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
         store.put_entry(record, f"{outcome}: merging")
     elif went == "person":
-        _to_person(store, record, stage, key, outcome, reason, where, person, blocked, head or pushed)
+        _to_person(store, record, stage, key, outcome, reason, where, person, blocked, head or pushed, question, by)
     else:
         store.put_entry(record, f"{outcome}: to {went}")
     return went
+
+
+def _decided_by(facts: Facts, records: Records, tid: str, person: str, ref: str) -> bool:
+    """Whether the entry at `ref`, the default branch, already waits on `person`'s decision, which a move to the person
+    adopts (§4.9c *A decision already standing is adopted, never asked over*)."""
+    entry = _entry_at(facts, records, tid, ref)
+    decisions = ledgerboard.parse_gates(entry.get("blocked_raw"))["decisions"] if entry is not None else []
+    return person.lower() in {str(w).lower() for w in decisions}
+
+
+def _question(
+    record: dict[str, Any],
+    doc: dict[str, Any],
+    key: str,
+    outcome: str,
+    reason: str,
+    where: dict[str, Any],
+    question: str | None,
+    can_ask: bool,
+    decided: Callable[[], bool],
+) -> stage_question.Question | None:
+    """The question an end that goes to the person carries, checked (§4.9c *The stage's question*), or None: the end
+    goes elsewhere, its client cannot send one, or the entry already carries the person's decision. `Refused`, with
+    what the session needs to write it, where there is none, and with every problem of one that fails its check."""
+    went, blocked = goes(record, doc, key, outcome, where)
+    if went != "person" or (question is None and (not can_ask or decided())):
+        return None
+    row = {"from": key, "outcome": outcome, "reason": reason, "at": _now()}
+    ended = {**record, "history": [*(record.get("history") or []), row]}  # the end being made is a round as any other
+    asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where))
+    if question is None:
+        raise Refused(stage_question.refusal(asks))
+    got, problems = stage_question.read(question, asks)
+    if got is None:
+        raise Refused(stage_question.refused(problems, asks))
+    return got
 
 
 def end(
@@ -576,6 +652,9 @@ def end(
     spent: Callable[[], Any] | None = None,
     review_counts: tuple[int, int] | None = None,
     leased: bool = False,
+    question: str | None = None,
+    can_ask: bool = False,
+    default: str = "main",
 ) -> dict[str, Any]:
     """Check `outcome` and write its move: `{entry, outcome, went, repeat}`, or `Refused` with nothing written.
     `leased`: the caller holds the entry's live lease, as the host agent read it, so an end on a record that is absent,
@@ -583,7 +662,10 @@ def end(
     and is refused with *run it again* once no repeat is found (§4.9c act 5).
     `session` is the calling session record's fields (`stagerecord.SESSION_FIELDS`), `spent` reads its id's `models`
     sums for the row's `run` (§4.9c); a reading that raises, or none, leaves the row's `models` null.
-    `review_counts` is a review's `(n, m)` as `counts` read them, (0, 0) where none was given."""
+    `review_counts` is a review's `(n, m)` as `counts` read them, (0, 0) where none was given.
+    `question` is the text of `--question`'s file, read only where the end goes to the person, and `can_ask` whether the
+    client can send one: without it such an end takes the fallback (§4.9c *The stage's question*). `default` is the
+    repo's default branch, where an entry already waiting on the person is asked for none."""
     if outcome == CLOSED_UNMERGED:
         raise Refused(PR_JOB_ALONE)
     said = " ".join((reason or "").split())
@@ -612,24 +694,42 @@ def end(
         where = destination(stage, outcome)
         head: str | None = None
         found: tuple[int, int] | None = None  # a review's counts, on its row alone
+        post: Callable[[], None] | None = None  # a review's comment, posted once nothing can refuse the end
+        where_kept = records or Records()
         if outcome == "work-pushed":
             pr = _check_pushed(record, stage, where, doc, facts)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
         elif outcome == CHECK_WAITS:
-            pr = _check_waits(record, stage, facts, records or Records())
+            pr = _check_waits(record, stage, facts, where_kept)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
         elif outcome in ("ship", "changes-wanted"):
             pr, head = _check_read(record, facts, ship=outcome == "ship")
             verdict = "SHIP" if outcome == "ship" else "BLOCK"
             found = review_counts or (0, 0)
-            facts.post_review(pr.number, _review_body(stage, caller, verdict, head, pr.files, said, found[0]))
+            body = _review_body(stage, caller, verdict, head, pr.files, said, found[0])
+            post = functools.partial(facts.post_review, pr.number, body)
             record.setdefault("verdicts", {})[key] = {"head": head, "stage": key, "outcome": outcome}
+        asked = _question(
+            record,
+            doc,
+            key,
+            outcome,
+            said,
+            where,
+            question,
+            can_ask,
+            lambda: _decided_by(facts, where_kept, tid, person, default),
+        )
+        if post is not None:
+            post()
         # the merge of this pull request alone closes the record with its entry open (§4.9c *A merge the person takes
         # over*): kept through a refused merge and a wait on the person, cleared by any other outcome taken
         record["check_waits"] = record["pr"] if outcome == CHECK_WAITS else None
         run = run_of(record, caller, session, _reading(spent, tid))
         pushed = facts.fetched_head(str(record["branch"])) if head is None and record.get("branch") else None
-        went = _apply(store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found, pushed)
+        went = _apply(
+            store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found, pushed, asked
+        )
     return {"entry": tid, "outcome": outcome, "went": went, "repeat": False}
 
 
@@ -701,6 +801,8 @@ def call(
     waive: str | None = None,
     fix_pr: int | None = None,
     whose: Whose | None = None,
+    question: str | None = None,
+    can_ask: bool = False,
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -713,7 +815,9 @@ def call(
     5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038), `waive`
     the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040), and `fix_pr` its `--fix-pr` (§4.9c *An audit may fix
     the docs itself*, TD-3039); each is refused on any other session's end. `whose` is the home's word on whose a
-    pull request is (`reports.outside` by its own login and hand-overs, TD-3150), a node session's read here too."""
+    pull request is (`reports.outside` by its own login and hand-overs, TD-3150), a node session's read here too.
+    `question` is the text of an entry's `--question <file>` and `can_ask` whether the client can send one (§4.9c *The
+    stage's question*, TD-3413); an audit's and a job's end refuse it."""
 
     store = StageStore(root)
     try:
@@ -737,6 +841,8 @@ def call(
                 waive,
                 fix_pr,
                 whose,
+                question,
+                can_ask,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
@@ -963,10 +1069,14 @@ def _call(
     waive: str | None = None,
     fix_pr: int | None = None,
     whose: Whose | None = None,
+    question: str | None = None,
+    can_ask: bool = False,
 ) -> dict:
     from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
 
     found = counts(outcome, findings, blocking)
+    if question is not None and (stage_audit_end.is_ref(tid) or stage_job_end.is_ref(tid)):
+        return {"refused": "`--question` is an entry's: an audit's and a job's end take none"}
     facts = ForgeFacts(directory, whose) if seen is None else NodeFacts(root, seen, whose)
     if stage_audit_end.is_ref(tid):  # an audit run's session holds the run's lease, not an entry (TD-2053)
         return stage_audit_end.end_audit(
@@ -1034,6 +1144,9 @@ def _call(
         spent=spent,
         review_counts=found,
         leased=leased,
+        question=question,
+        can_ask=can_ask,
+        default=board.default_branch(Path(root)),
     )
 
 

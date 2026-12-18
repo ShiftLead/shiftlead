@@ -1219,10 +1219,12 @@ def cmd_flow_check(args: argparse.Namespace) -> int:
 
 
 def cmd_stage_end(args: argparse.Namespace) -> int:
-    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]
-    [--fix-pr <n>]` (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3039, TD-3040): a call to the home, which checks
-    the outcome's fact, a review's counts, an audit's filing and fix pull requests and its waivers (the file read here
-    and sent whole). A refusal or an unreachable home is exit 1, and the session carries on or tries again."""
+    """`ao stage end <outcome> [--reason "…"] [--question <file>] [--findings <n> [--blocking <m>]] [--filing <n>]
+    [--waive <file>] [--fix-pr <n>]` (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3039, TD-3040, TD-3413): a call
+    to the home, which checks the outcome's fact, a review's counts, an audit's filing and fix pull requests and its
+    waivers, and the question an end to the person needs (each file read here and sent whole). The call always says
+    that this client can send a question (`can_ask`), since the home asks for none from one that cannot. A refusal or
+    an unreachable home is exit 1, and the session carries on or tries again."""
     sid = _own_session(args)
     if sid is None:
         return 2
@@ -1232,6 +1234,20 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
             waive = pathlib.Path(args.waive).read_text(encoding="utf-8")
         except OSError as e:
             print(f"error: the waivers' file {args.waive} cannot be read: {e.strerror or e}", file=sys.stderr)
+            return 1
+    question = None
+    if getattr(args, "question", None) is not None:
+        from shiftlead.stage_question import QUESTION_CAP  # read only here: every `ao` command imports this module
+
+        try:
+            raw = pathlib.Path(args.question).read_bytes()
+            question = raw.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            why = getattr(e, "strerror", None) or e
+            print(f"error: the question's file {args.question} cannot be read: {why}", file=sys.stderr)
+            return 1
+        if len(raw) > QUESTION_CAP:
+            print(f"error: the question's file {args.question} is past 16 KB", file=sys.stderr)
             return 1
     got = call_sync(
         "stage_end",
@@ -1243,6 +1259,8 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
         **({"filing": args.filing} if getattr(args, "filing", None) is not None else {}),
         **({"waive": waive} if waive is not None else {}),
         **({"fix_pr": args.fix_pr} if getattr(args, "fix_pr", None) is not None else {}),
+        **({"question": question} if question is not None else {}),
+        can_ask=True,
     )
     again = f" ({got.get('said') or 'already taken'})" if got.get("repeat") else ""
     return emit(args, got, lambda: print(f"{got['entry']}: {got['outcome']} → {got['went']}{again}"))
@@ -7406,6 +7424,12 @@ def build_parser() -> argparse.ArgumentParser:
         "request you closed unmerged",
     )
     q.add_argument("--reason", help="why: needed by every outcome but work-pushed and ship")
+    q.add_argument(
+        "--question",
+        metavar="FILE",
+        help="the question the person reads where the end goes to them, as YAML: an end without one is refused, saying "
+        "what it needs",
+    )
     q.add_argument(
         "--findings", type=int, help="a review's count of every finding it raised, with ship or changes-wanted"
     )

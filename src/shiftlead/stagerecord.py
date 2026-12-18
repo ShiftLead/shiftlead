@@ -247,17 +247,49 @@ def _said_day(at: Any) -> str | None:
     return f"{d.day} {d.strftime('%B')}"
 
 
-def rounds_of(record: Mapping[str, Any]) -> list[tuple[str, str | None]]:
+def round_rows(record: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """The record's rounds (§4.9c *The context is short and whole*): each `changes-wanted`, `design-needs-changing` or
-    `refused` row of its history since its last `answer` row, or since it began, as its stage said plainly and its
-    day (`16 December`, None where its time cannot be read)."""
+    `refused` row of its history since its last `answer` row, or since it began."""
     history = list(record.get("history") or [])
     last = max((k for k, row in enumerate(history) if row.get("outcome") == "answer"), default=-1)
-    return [
-        (stage_words(str(row.get("from") or "")), _said_day(row.get("at")))
-        for row in history[last + 1 :]
-        if row.get("outcome") in ROUND_OUTCOMES
-    ]
+    return [row for row in history[last + 1 :] if row.get("outcome") in ROUND_OUTCOMES]
+
+
+def round_name(row: Mapping[str, Any]) -> str:
+    """A round as the person reads it, its stage said plainly and its day: *First read, 16 December*, the stage alone
+    where its time cannot be read."""
+    stage, day = stage_words(str(row.get("from") or "")), _said_day(row.get("at"))
+    return f"{stage}, {day}" if day else stage
+
+
+CLOSES_PR = "its open pull request is closed too"
+WAIT: Mapping[str, Any] = {"wait": True}  # the move of *Not yet*: it lifts nothing, so no answer map holds it
+
+
+def closing_words(leads: str) -> str:
+    """What an answer that archives leads to, with the home's words that the open pull request is closed, once (§4.9c
+    *The answers are choices, each with a move*)."""
+    said = leads.rstrip(" .")
+    return leads if said.casefold().endswith(CLOSES_PR) else f"{said}; {CLOSES_PR}"
+
+
+def with_closing(answers: Mapping[str, Any], pr: Any, pr_state: str | None = None) -> dict[str, Any]:
+    """`answers` (each line to its move) with `closing_words` on each that archives, wherever the record names a pull
+    request `pr` not read as merged or closed."""
+    if not pr or pr_state in ("merged", "closed"):
+        return dict(answers)
+    out: dict[str, Any] = {}
+    for line, move in answers.items():
+        if isinstance(move, Mapping) and move.get("archive"):
+            label, _, leads = line.partition(" — ")
+            line = f"{label} — {closing_words(leads)}"
+        out[line] = move
+    return out
+
+
+def waits_on(move: Any) -> bool:
+    """Whether a move is *Not yet*'s, which lifts nothing."""
+    return isinstance(move, Mapping) and bool(move.get("wait"))
 
 
 def fallback_parts(
@@ -270,7 +302,7 @@ def fallback_parts(
     said = " ".join(str(facts or "").split())
     return {
         "about": f"{FALLBACK_OPENING} {said}".strip(),
-        "rounds": [f"{stage}, {day}" if day else stage for stage, day in rounds_of(record)],
+        "rounds": [round_name(row) for row in round_rows(record)],
         "open": None,
         "links": list(links or []),
         "full": " ".join(str(full or said).split()) or None,
@@ -295,6 +327,14 @@ def answer_move(answers: Mapping[str, Any], label: str) -> tuple[Any, str]:
             if is_form and offered.split(":", 1)[0].strip().casefold() == head:
                 return move, label
     return answers.get(OTHER), label
+
+
+def answer_words(record: Mapping[str, Any], label: str) -> str:
+    """The lifted `label` with what it leads to, as the question the record asked offered it (§4.9c *What the next
+    session is told*), so two answers with one move reach the next session as different words; a form's fill, and a
+    label the question did not offer, as it is."""
+    offered = (record.get("asked") or {}).get("answers") or {}
+    return next((line for line in offered if line.split(" — ", 1)[0] == label), label)
 
 
 def _span(method: Callable[..., Any]) -> Callable[..., Any]:
@@ -952,6 +992,7 @@ class StageStore:
             return {"nothing": True}
         offered = list(intent["answers"])
         labels = [a.split(" — ", 1)[0] for a in offered]
+        lifts = [label for label, move in zip(labels, intent["answers"].values(), strict=True) if not waits_on(move)]
         parts = question_parts(intent, record)
         pick = parts.get("recommend")
         got = board.ask_on_entry(
@@ -961,7 +1002,7 @@ class StageStore:
             intent["ask"],
             intent["context"],
             offered,
-            labels,
+            lifts,
             nonce=intent["nonce"],
             parts={**parts, "recommend": labels.index(pick) if pick in labels else None},
         )
@@ -985,9 +1026,9 @@ def question_parts(question: Mapping[str, Any], record: Mapping[str, Any]) -> di
 
 
 def asked_from(intent: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The record's `answers` (each label to its move, never carrying the `(default)` mark) and `asked` as a landed or
-    adopted `intent` writes them, its parts among them."""
-    answers = {a.split(" — ", 1)[0]: move for a, move in intent["answers"].items()}
+    """The record's `answers` (each lifting label to its move, never carrying the `(default)` mark) and `asked`
+    as a landed or adopted `intent` writes them, its parts among them."""
+    answers = {a.split(" — ", 1)[0]: move for a, move in intent["answers"].items() if not waits_on(move)}
     asked = {
         **{k: intent[k] for k in ("nonce", "ask", "context", "answers")},
         **({"parts": intent["parts"]} if intent.get("parts") else {}),
