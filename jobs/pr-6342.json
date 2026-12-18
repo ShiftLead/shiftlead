@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6342",
+ "holder": null,
  "branch": "td3403-unheld-lines-install-read",
  "pr": 6342,
- "entered_at": "2026-12-18T17:42:32Z",
+ "entered_at": "2026-12-18T18:01:36Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "c598d24256bd809a18259b1e94a60e5a80a79b63",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c598d24256bd809a18259b1e94a60e5a80a79b63",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "c598d24256bd809a18259b1e94a60e5a80a79b63",
    "at": "2026-12-18T17:42:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c598d242. Ledger files only (TD-3403 to TD-3408, 21 findings). Checked each against the code at that head: every one of the 23 named mutants, applied alone to an exported tree of the head, leaves the test modules its finding names passing (unmutated they pass too); the three uncovered-line findings (installread.py:35 and :101, scratch.py:945) match what the tests reach by reading (the venv fixture replaces purelib, every record carries a string source, no test removes a run before _past_keep); the docstring claim on test_a_build_is_one_reading_whose_files_are_read_once is as written; causes #6327, #6310, #6332, #6321, #6312 are merged in the audited range; cadence/precheck is green on the head. One finding, not blocking: TD-3404 kept two anchors at the audit base's lines while the last commit moved TD-3406's and TD-3408's to main's. At the head `src/sessionorc/agent_tick.py:6676` is `rec[\"balance\"] = new` in the balance pass; the `pdm_live` carry of the failed repo reading is line 6894. `src/sessionorc/store.py:500` is `rec[name] = kept`; the `install_told.why` check is line 502. Each finding's words still name its mutant without doubt, so a builder finds it; move the two numbers when the entry is next touched.",
+   "by": "ao-shiftlead-protected-read-job-pr-6342",
+   "to": "merge",
+   "head": "c598d24256bd809a18259b1e94a60e5a80a79b63",
+   "at": "2026-12-18T18:01:36Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "c598d24256bd809a18259b1e94a60e5a80a79b63",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
