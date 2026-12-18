@@ -6851,7 +6851,7 @@
     status = status || "";
     const was = el.dataset.status || "";
     if (director) el.dataset.director = ""; else delete el.dataset.director;
-    if (was === status) return;
+    if (was === status && AO.qStalledKey(el) === AO.qStubStalledKey(status, stalled)) return;
     el.dataset.status = status;
     el.classList.remove("st-" + was.replace(/ /g, "-")); el.classList.add("st-" + status.replace(/ /g, "-"));
     const head = [...el.children].find((x) => x.classList.contains("qhead"));
@@ -6860,13 +6860,24 @@
     [...right.children].filter((x) => x.classList.contains("qstatus") && !x.classList.contains("s-waits")).forEach((x) => x.remove());
     // a *stalled* that opens its holder keeps the server's link and title (§4.5a *Queue card: stalled's hover*)
     const w = document.createElement(status === "stalled" && stalled && stalled.id ? "a" : "span");
-    if (w.tagName === "A") { w.href = "/focus/" + encodeURIComponent(stalled.id); w.title = stalled.title || ""; }
+    if (w.tagName === "A") { w.setAttribute("href", "/focus/" + encodeURIComponent(stalled.id)); w.setAttribute("title", stalled.title || ""); }
     if (status === "needs you") { if (el.classList.contains("wants")) return; w.className = "qstatus needsyou"; w.textContent = "Needs you"; }
     else if (status === "steer" || status === "stalled" || (status && !el.classList.contains("g-in_progress") && !right.querySelector(".s-waits"))) {
       w.className = "qstatus s-" + status.replace(/ /g, "-"); w.textContent = status;
     } else return;
     right.appendChild(w);
   };
+  // a drawn card's *stalled* link as one key, its holder's id and its title (§4.5 *The page holds still*, TD-3421): ""
+  // where its status is no link; and the same key from a stub's status and `stalled`
+  AO.qStalledKey = function (el) {
+    const head = [...el.children].find((x) => x.classList.contains("qhead"));
+    const a = head && head.querySelector(".qright a.qstatus.s-stalled");
+    if (!a) return "";
+    let id = (a.getAttribute("href") || "").replace(/^\/focus\//, "");
+    try { id = decodeURIComponent(id); } catch (e) { /* kept as drawn */ }
+    return id + "\n" + (a.getAttribute("title") || "");
+  };
+  AO.qStubStalledKey = (status, stalled) => (status === "stalled" && stalled && stalled.id ? stalled.id + "\n" + (stalled.title || "") : "");
   // an age, as the bar says it: *12 s ago*, *3 min ago*, *2 h ago*
   AO.qAge = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : `${Math.floor(s / 3600)} h ago`; };
   AO.QGONE_TITLE = "This item was answered or closed elsewhere; Refresh takes it away.";
@@ -8591,7 +8602,8 @@
         const st = !r && rm.cards.get(el.dataset.card);
         // (never over a press still kept; where it writes, the card is no reading's copy any more; TD-3364)
         if (st && st.stub) {
-          const said = !!st.stub.director, same = (el.dataset.status || "") === (st.stub.status || "") && (el.dataset.director !== undefined) === said;
+          const said = !!st.stub.director, same = (el.dataset.status || "") === (st.stub.status || "") && (el.dataset.director !== undefined) === said
+            && AO.qStalledKey(el) === AO.qStubStalledKey(st.stub.status, st.stub.stalled);
           if (holds(el) || AO.qcardKept(el.dataset.card) || same) return;
           AO.qStatusPatch(el, st.stub.status, said, st.stub.stalled); dropCard(el.dataset.card);
           return;

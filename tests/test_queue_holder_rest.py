@@ -426,3 +426,24 @@ def test_a_stalled_with_no_holder_has_no_title(tmp_path):
     assert c["top"]["state"] == "stalled" and c["top"]["holder"] is None and c["stalled_holder"] is None
     row = str(_templates().get_template("queue_row.html").module.row({**c["top"], "depth": 1}))
     assert '<span class="qstate s-stalled">stalled</span>' in row and "title=" not in row.split("s-stalled")[1][:40]
+
+
+def test_a_stalled_cards_stub_carries_its_link_and_no_other_stub_does(tmp_path):
+    """§4.5 screen 12 *Only what is shown*: a stub carries `stalled` (the holder's id and the title the header's
+    *stalled* carries) only on a card whose status is *stalled* with a holder; every other stub has no such key."""
+    from shiftlead.ui.queue import up_next_stub
+
+    def recs(root):
+        s = _holder(root)
+        s.name = "build-td-3372"
+        s.doing = {"text": "paused", "at": NOW.isoformat()}
+        return [s, _holder(root, "TD-002", idle=A_MINUTE, rid="v")]
+
+    root, r = _two(tmp_path)
+    q = _by_id(_cards({root: r}, recs(root)))
+    stuck, busy = q["r#TD-001"], q["r#TD-002"]
+    assert stuck["status"] == "stalled"
+    assert up_next_stub(stuck)["stalled"] == {"id": "w", "title": stalled_title(stuck["stalled_holder"])}
+    assert "stalled" not in up_next_stub(busy)
+    # a *stalled* with no holder (a red PR nobody holds) is plain: no key
+    assert "stalled" not in up_next_stub({**stuck, "stalled_holder": None})
