@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3443",
+ "holder": null,
  "branch": "build-td-3443",
  "pr": 6376,
  "entered_at": "2026-12-18T01:12:03Z",
@@ -15,7 +15,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "dc8caf72a355e517b1af0c595b8502f7f6420cc9",
+   "head": "0fde95e712af96793c09bc0c21fe586d425b1ea9",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -528,6 +528,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T01:12:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 0fde95e7. The last protected read's finding is fixed as said: the model, context, links and prompts reads call step_not_due on a tick between two looks, and the new test fails without it (the tick between would read clean and drop the count). The step table, the per-record guard, the missing-adapter reading, the held team starts and the told-once note do what the Done when and design \u00a74.3/\u00a74.4 say; the design, its history, the \u00a74.5a rows and the UI check are in the pull request, and the four screenshots match their lines. tests/test_tick_steps.py, test_node_doorbell.py, test_pane_end.py and test_ended_states.py pass here (119), and the head's precheck is green. Two findings, neither blocking. 1. The usage gate logs a warning on every tick for a session whose adapter is missing. _enforce_usage_gate (agent_tick.py:1570, :1588) still calls adapters.get inside its try, and has_agent answers True for an unknown adapter, so a live unattended record over its line with a pause prompt raises KeyError there every 2 s: nothing is typed, as \u00a74.3 says, but the log gains 'would not take the pause prompt; retrying next tick' about 1,800 times an hour for as long as the adapter is gone, and a resume waits the same way. Cure: skip the two sends where adapters.find answers None. 2. \u00a74.4's table in words leaves out three lines of agent_steps.NEEDS under 'reading the sessions': reading the background shells, marking the managers that closed themselves, and retiring the anchor seats (named under git alone). The code's table is the one the test holds, so the words can follow in any later change.",
+   "by": "ao-shiftlead-protected-read-td-3443",
+   "to": "merge",
+   "head": "0fde95e712af96793c09bc0c21fe586d425b1ea9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3443",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T01:12:37Z",
+    "ended": "2026-12-18T01:16:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3220558,
+      "cache_write": 215850,
+      "input": 40,
+      "output": 16550,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.9501
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 54,
+      "output": 34263,
+      "cache_read": 4006759,
+      "cache_write": 415608,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.0275
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T01:16:31Z"
   }
  ],
  "intent": null,
@@ -575,5 +628,9 @@
  },
  "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "0fde95e712af96793c09bc0c21fe586d425b1ea9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
