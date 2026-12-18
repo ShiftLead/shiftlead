@@ -1145,6 +1145,7 @@ def held_builds(
     *,
     lines: list[dict[str, Any]] | None = None,
     asked: set[str] | None = None,
+    newest: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[str]:
     """A design's **held builds** (§4.4 *A design's question is asked once, on the design*, TD-2021, TD-2026), as
     `<repo>#TD-n` in key order: for an open entry (`design`, with its `repo`) carrying `decision (paul)` whose `Owner:`
@@ -1152,29 +1153,20 @@ def held_builds(
     (`_board_lines`, `_line_order`), its `Context:` naming the design alone with that gate — lists in `Parts:`, each
     a bare id of the design's repo, open in `entries`, `Part of` the design, carrying the gate itself, not the
     person's own, and named in the `Context:` of no open undecided line of its own. [] for any other entry. `lines`
-    is `_board_lines(boards)` and `asked` `_asked_lines(lines, linked)`, each passed by a caller that reads many
-    designs (TD-3192)."""
+    is `_board_lines(boards)`, `asked` `_asked_lines(lines, linked)` and `newest` `_newest_lines(lines, linked)`, each
+    passed by a caller that reads many designs (TD-3192, TD-3475)."""
     if not ledger_mod.decided_by(dict(design), PERSON) or str(design.get("owner") or "").lower() == PERSON:
         return []
     repo = str(design.get("repo") or "")
     me = qid(repo, str(design.get("id") or ""))
-    key = lb._gate_key(_GATE)
     lines = _board_lines(boards) if lines is None else lines
-    newest: dict[str, Any] | None = None
-    for ln in lines:
-        if not ln["parts"] or not ln.get("gate") or lb._gate_key(str(ln["gate"])) != key:
-            continue
-        named = {q for r in ln["refs"] if (q := _line_qid(r, ln["repo"], linked))}
-        if named != {me}:
-            continue
-        if newest is None or _line_order(ln) > _line_order(newest):
-            newest = ln
-    if newest is None:
+    line = (_newest_lines(lines, linked) if newest is None else newest).get(me)
+    if line is None:
         return []
     asked = _asked_lines(lines, linked) if asked is None else asked
     out: list[str] = []
-    for p in newest["parts"]:
-        if "#" in p or newest["repo"] != repo:
+    for p in line["parts"]:
+        if "#" in p or line["repo"] != repo:
             continue  # one level, the design's repo alone
         q = _line_qid(p, repo, linked)
         e = entries.get(q or "")
@@ -1186,6 +1178,25 @@ def held_builds(
             continue  # covered by an open undecided line of its own: it reads its own hold
         out.append(str(q))
     return sorted(out, key=lambda q: _key_sort(str(entries[q].get("key") or ""), q))
+
+
+def _newest_lines(lines: Iterable[Mapping[str, Any]], linked: Mapping[str, str]) -> dict[str, Mapping[str, Any]]:
+    """Each design's newest `decide` line with a `Parts:` (`held_builds`'): `{design: line}`, over the `_board_lines`
+    lines whose `Context:` names that one entry alone with the person's gate, the newest by `_line_order`, the first
+    of equals kept. Read once for every design a caller reads (TD-3475): a scan of every line for each design was
+    most of a build's ledger rows once a repo's ledger moved."""
+    key = lb._gate_key(_GATE)
+    out: dict[str, Mapping[str, Any]] = {}
+    for ln in lines:
+        if not ln["parts"] or not ln.get("gate") or lb._gate_key(str(ln["gate"])) != key:
+            continue
+        named = {q for r in ln["refs"] if (q := _line_qid(r, ln["repo"], linked))}
+        if len(named) != 1:
+            continue
+        (me,) = named
+        if (was := out.get(me)) is None or _line_order(ln) > _line_order(was):
+            out[me] = ln
+    return out
 
 
 def _asked_lines(lines: Iterable[Mapping[str, Any]], linked: Mapping[str, str]) -> set[str]:
@@ -1203,14 +1214,17 @@ def held_map(
     entries: Mapping[str, Mapping[str, Any]],
     boards: Mapping[str, Iterable[Mapping[str, Any]]],
     linked: Mapping[str, str],
+    lines: list[dict[str, Any]] | None = None,
 ) -> dict[str, str]:
     """`{build: design}` over every design with a question (§4.4 *A design's question is asked once, on the design*,
-    TD-2026): `held_builds` read for each open entry of `entries`, the one reading every reader of the set reads."""
-    lines = _board_lines(boards)
+    TD-2026): `held_builds` read for each open entry of `entries`, the one reading every reader of the set reads.
+    `lines` is `_board_lines(boards)`, passed by a caller that has it (TD-3475)."""
+    lines = _board_lines(boards) if lines is None else lines
     asked = _asked_lines(lines, linked)
+    newest = _newest_lines(lines, linked)
     out: dict[str, str] = {}
     for q, e in entries.items():
-        for b in held_builds(e, entries, boards, linked, lines=lines, asked=asked):
+        for b in held_builds(e, entries, boards, linked, lines=lines, asked=asked, newest=newest):
             out.setdefault(b, q)
     return out
 

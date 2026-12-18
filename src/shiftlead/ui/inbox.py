@@ -4434,7 +4434,7 @@ def _ledger_cross(
     # each `decision (paul)` member's counted open work (§4.4 *The card's status*, TD-1926), by the Queue's builder
     origins = {n: lb.origin_path(str(r.get("remote") or "")) or "" for n, r in readings.items()}
     # a design with a question takes in its held builds' work (§4.4 *A design's question is asked once*, TD-2026)
-    held_of = queue_mod.held_map(opens, boards, linked)
+    held_of = queue_mod.held_map(opens, boards, linked, lines=lines)
     resolve = queue_mod.item_resolver(origins)
     counted = queue_mod.counted_work(opens, resolve, held_of, today=today)
     # the fact and the early line of each member (§4.4 *A question whose entry only waits is asked early*, TD-2172)
