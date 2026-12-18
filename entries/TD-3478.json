@@ -2,18 +2,18 @@
  "id": "TD-3478",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3478",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3478",
  "pr": 6420,
- "entered_at": "2026-12-18T18:11:11Z",
+ "entered_at": "2026-12-18T18:13:19Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "f46f7f4ef959259beea618aa6765fc965fb3bd6e",
+   "head": "2d50bdfc40f9918336d4bc73befdad142c89376d",
    "stage": "second-read",
    "outcome": "changes-wanted"
   }
@@ -288,6 +288,59 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T18:11:11Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6420 at 2d50bdfc4. Changes wanted: 1 finding, blocking. What holds: both findings of my last read are answered. The \u00a74.4 point, the synopsis's What it rules out and the history line now say the own work is over its 200 ms today (the smoke's 275 ms over 320 builds, TD-3218's 254 ms after TD-3463 was live, both as TD-3218's Log and my own earlier read of the smoke's note have them) and why the key is still not taken; the PR body's 237 rows are all seven groups'. The replay's figures I checked at the last head are unchanged in the text. The synopsis has the shape (29 non-blank lines, four sections, no code). History is under \u00a74.4; no control, page or primer change. 1. BLOCKING: at this head the design and the synopsis say TD-3475 is 'merged and not yet live' and that TD-3218 'reads the live copy once it is', and the reason given for not taking the key rests on it; TD-3475 has been live since 2026-12-18 04:23 UTC (installed.json and the tag promote/live are 60d885cb9, which holds #6414's 26d0315b9; main's b4ede339d, #6427, lifted TD-3218's gate live-td3475). The head commit, which rewrote the synopsis and the history line, was made at 17:28 UTC, 13 hours after. So the design, written in the present tense, says what is not true, and the synopsis tells the person the deciding reading is still to come when its data is already there: the live home's rows-timings.jsonl holds 73 builds with moved 1 since that promote, median work_ms 230.6 (16 under 200), their ledger part 87 ms; the 8 of them made while sar's load average was under 16 have a median of 199.7, too few for TD-3218's ten. That also moves the argument: 'the key's 30 ms alone leaves either over the 200, so it does not buy the budget' is true of 275 and 254, and not plainly of about 230 or 200, where 30 ms is the difference between over and under, or is not needed at all. Wanted: the point, the synopsis and the history line say TD-3475 is live, give the own work read since (TD-3218's reading if it is made first, or the rows file's figures with the load said), and weigh the key's 30 ms against its list on that figure: say why it still is not taken at about 230 ms, or that the budget is met without it, or name the reading that decides.",
+   "by": "ao-shiftlead-second-read-td-3478",
+   "to": "design",
+   "head": "2d50bdfc40f9918336d4bc73befdad142c89376d",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3478",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T18:11:42Z",
+    "ended": "2026-12-18T18:13:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 388303,
+      "cache_write": 65555,
+      "input": 12,
+      "output": 3222,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5694
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 10466,
+      "cache_read": 1048858,
+      "cache_write": 82858,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4429
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:13:19Z"
   }
  ],
  "intent": null,
