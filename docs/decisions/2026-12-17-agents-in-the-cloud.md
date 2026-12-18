@@ -1,6 +1,6 @@
 # ADR 2026-12-17: AgentsInTheCloud — a sandboxed desk on your own server, and what shiftlead can learn from it
 
-Status: survey, for discussion (2026-12-17, at Paul's request). It says what AgentsInTheCloud is, how shiftlead
+Status: survey, for discussion (2026-12-17, at Paul's request); lesson 1 answered. It says what AgentsInTheCloud is, how shiftlead
 differs from it, and what is worth borrowing. Nothing here changes the design by itself; Paul's answers go under a
 *Decided* section once given.
 
@@ -147,6 +147,16 @@ plan login (note 1 above); and no authentication on the strength of *"keep it on
   more that only shiftlead has it.
 - Lessons 1 and 2 are written into the container node (§4.4a) or the Docker Sandboxes follow-up, whichever is built
   first.
+
+## Decided (Paul, 2026-12-17)
+
+- **Lesson 1, placeholder secrets: wanted, as a future feature, and evaluated through Docker Sandboxes rather than
+  built by shiftlead.** Docker Sandboxes already does the same swap: a sentinel in the VM, and the real value
+  substituted by a proxy on the host. The trial under TD-3270 checks it before anything is built: a placeholder
+  `GH_TOKEN` for `git push` over HTTPS (where the token is base64 inside Basic auth) and for `gh`; a placeholder sent
+  to another host staying a placeholder; how a repo's Doppler secrets reach a sandbox without `doppler run` putting
+  the real values inside; and the Claude login's refresh kept on the host. No entry of its own is filed. TD-3270 has
+  a note.
 
 ## What was checked
 
