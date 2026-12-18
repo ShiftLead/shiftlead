@@ -5,17 +5,29 @@
  "object": "6365",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-6365",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-17T16:13:19Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "td3422-live-pytest-words",
+ "pr": 6365,
+ "entered_at": "2026-12-18T18:01:02Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-6365",
+   "to": "review",
+   "head": "4335025f17ced9986daed1586915383473560a89",
+   "at": "2026-12-18T18:01:02Z"
+  }
+ ],
  "closed_at": null
 }
