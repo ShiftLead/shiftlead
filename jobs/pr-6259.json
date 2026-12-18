@@ -6,18 +6,18 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6259",
+ "holder": null,
  "branch": "td3353-tests-audit-kept-rows",
  "pr": 6259,
- "entered_at": "2026-12-18T04:05:57Z",
+ "entered_at": "2026-12-18T19:58:23Z",
  "counts": {
   "build:work-pushed": 3,
   "review:ship": 3,
   "protected-read:changes-wanted": 2
  },
  "moves": 8,
- "offers": 2,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
@@ -26,9 +26,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "230f70152b94a1c4db9d65cc10b8773f5bf6918a",
+   "head": "18f5d100ffecc394a4359d00fdeaeca8cf55fba6",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -103,7 +103,21 @@
    "to": "protected-read",
    "head": "18f5d100ffecc394a4359d00fdeaeca8cf55fba6",
    "at": "2026-12-18T04:05:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 18f5d100ffecc394a4359d00fdeaeca8cf55fba6. Ready. The last read's finding is fixed: TD-3356 no longer files rows.py:120, and that one line is the only change since 230f7015. Main's src and tests moved since that read (six commits, agent_tick.py reworked by TD-3443, new tests among them), so I made each of the 15 remaining 'leaves the tests passing' changes alone on main at 60d885cb9 and ran 161 test files, 4,199 tests, green without a change: every test file changed since the last read or naming the cited code, the three JS-driven files included, the browser files not. All 15 still pass, so every such line stands. Two runs needed a second go: the inbox.py:660 change failed once on a timing assertion in tests/test_rows_work.py (47.5 against a 45 limit, machine load over 20) and passed three of three when rerun alone; the rows.py:98 run timed out with no result and passed all 4,199 when rerun. Each cited piece of code still stands on main, at moved line numbers; the entries say theirs are at e444d9304. Main has four more commits in src and tests since 60d885cb9 (#6415, #6424, #6425, #6428) that these runs did not cover. One finding, not blocking: TD-3356's Why still says 'the max and min of the readings', and with rows.py:120 gone no finding in it is about a maximum. Not checked: the browser test files, and coverage was not measured again for the unrun-line findings. Ledger files only: no design, control, UI or primer change.",
+   "by": "ao-shiftlead-protected-read-job-pr-6259",
+   "to": "merge",
+   "head": "18f5d100ffecc394a4359d00fdeaeca8cf55fba6",
+   "at": "2026-12-18T19:58:23Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "18f5d100ffecc394a4359d00fdeaeca8cf55fba6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
