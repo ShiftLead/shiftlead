@@ -1310,6 +1310,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- set waits = section == 'waiting' %}
 {%- if e.decided %}
 <div class="st decided">decided: {{ e.decided.text }} · {{ e.decided.date }}{% if e.decided.for %} · {{ e.decided.for }}{% endif %}</div>
+{#- an item marked **Not clear** that asks an entry's gate keeps its answers in their place under it, with this line,
+    until it is rewritten: forms among them, the default marked, no second Not clear (§4.5 screen 6, TD-3455) -#}
+{%- if e.reanswer and not e.applying %}<div class="st reanswer">being rewritten — you can still answer it as it was</div>{% endif %}
 {%- endif %}
 {#- §4.5a **Queue card / Inbox: stuck row** (§6 rule 13 *What the person sees*, TD-1497 slice 2): a stuck decided
     line is drawn on its own row, the stuck words a line under it and its **Open** the actor's Focus — moved to
@@ -1329,7 +1332,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- endif %}
 {%- if waits %}
 <div class="st waitingon"{{ op_by(e.applying) }}>{{ e.waiting_on }}</div>
-{%- elif e.decided %}
+{%- endif %}
+{%- if (waits or e.decided) and not (e.reanswer and e.decided and not e.applying) %}
 {%- elif whole %}{#- its answers are its answer bar's, below (TD-1842) #}
 {%- elif e.answers %}
 <div class="row gap wrap sugg" role="group" aria-label="this item's answers">
@@ -1380,7 +1384,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.editor %}{% from "file_link.html" import file_link %}{{ file_link(e.editor, 'Open board', ("open " ~ e.board ~ " at line " ~ e.line) if e.line is not none else ("open the item's file on " ~ e.board), "", role="menuitem") }}{% endif %}
   {%- endcall %}{% endif %}
 {%- endset %}
-{{ bar(answer_row(e, 'board') if not (waits or e.decided) else '', right) }}
+{{ bar(answer_row(e, 'board') if not (waits or e.decided) or (e.reanswer and e.decided and not e.applying) else '', right) }}
 {%- endif %}
 {%- else %}
 <div class="row gap wrap mfoot">

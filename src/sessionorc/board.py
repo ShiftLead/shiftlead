@@ -79,6 +79,9 @@ HAVE_A_SESSION = "have a session do it"
 # taken on a `decide` and an `act` line whatever answers it offers, written to the board alone — no gate lifted
 NOT_CLEAR = "Not clear: rewrite this line — the person could not follow it."
 NOT_CLEAR_KINDS = ("decide", "act")
+# a ledger entry's Not clear (`ledger_decide`'s fixed words, §4.10 rule 6 *a ledger entry*), whose decided line is a
+# board line too: both texts live here, read by one reader (`said_not_clear`, TD-3455)
+LEDGER_NOT_CLEAR = "Not clear: rewrite it — the person could not follow it."
 ONLY_YOU = "only you can do this"
 # where a line's own words end (§4.5 screen 12): ledgerboard's field names, `Doer:` (TD-1661's) and `Due:` in any case
 _MARK_END_RE = re.compile(r"\b(?:Context|Parts|Doer|Hide until|Answers|Lifts|Decided|Closed):|\b(?i:due):")
@@ -159,6 +162,41 @@ def not_clear(text: str | ledgerboard.BoardItem, answer: str) -> bool:
     return said == NOT_CLEAR and said not in own
 
 
+def said_not_clear(said: Any) -> bool:
+    """Whether a line's `Decided:` words are either of Not clear's fixed texts (`NOT_CLEAR`, `LEDGER_NOT_CLEAR`),
+    spaces collapsed: Not clear answers nothing (§4.4 *Decide*, §4.9c *The person may answer meanwhile*, TD-3455)."""
+    return " ".join(str(said or "").split()) in (NOT_CLEAR, LEDGER_NOT_CLEAR)
+
+
+def reanswers(kind: Any, said: Any, context: Any) -> bool:
+    """Whether a line still takes its answers after Not clear (§4.4 *Decide*, §4.5 screen 6, TD-3455): a `decide`
+    line whose `Decided:` words `said` are either of Not clear's fixed texts and whose `Context:` names one entry and
+    its `decision (<person>)` gate. The write's check (`reanswers_not_clear`) and the page's draw read it alike."""
+    if str(kind or "").lower() != "decide" or not said_not_clear(said):
+        return False
+    ref, gate = ledgerboard._context_gate(str(context or ""))
+    return ref is not None and gate is not None and gate.lower().startswith("decision (")
+
+
+def reanswers_not_clear(item: ledgerboard.BoardItem) -> bool:
+    """Whether `item` is an open item marked Not clear that still takes its answers (`reanswers`, TD-3455)."""
+    if item.closed is not None or item.decided is None:
+        return False
+    return reanswers(item.kind, item.decided[0], item.context)
+
+
+def _own_answer(item: ledgerboard.BoardItem, answer: str) -> bool:
+    """Whether `answer` is one of the item's own `Answers:` word for word, or a form among them filled."""
+    said = " ".join(str(answer or "").split())
+    own = list(item.answers)
+    if said in {" ".join(a.split()) for a in own}:
+        return True
+    try:
+        return bool(own and ledgerboard.fill_form(said, own))
+    except ledgerboard.Refused:
+        return False
+
+
 class Refused(Exception):
     """The edit was not made, and why, in words a person reads on the Inbox."""
 
@@ -195,13 +233,19 @@ def edit_item(
     today: str = "",
     answer: str = "",
     why: str = "",
+    holder: dict[str, Any] | None = None,
 ) -> str:
     """The item file of `item` with the item done (`Closed: <today>`, or `Closed: <today> — <why>` with `why`, a
     Done's alone), snoozed to `due` (`Hide until:`), its `Due:` moved (`due`), replied to (`reply`, by `by` on
     `today`, a Log line) or decided (`answer`, on `today`) — ledgerboard v3.0's `edit_item`, which re-reads every
     edit and refuses one the reader would not read back (TD-1881; v2's `edit_line` of one line). Refused, in front
     of the call, for an item that is closed (§4.4 *Board write-back*), a decide on an item already decided (§4.4
-    *Decide*), which ledgerboard would rewrite, and a decide its kind refuses (`_session_check`)."""
+    *Decide*), which ledgerboard would rewrite, and a decide its kind refuses (`_session_check`).
+
+    But one decided item takes a decide (TD-3455): an item marked Not clear (`reanswers_not_clear`) takes one of its
+    own answers, a form among them, which ledgerboard writes in the Not clear's place; a second Not clear on it is
+    refused as already decided, and any answer is refused in case (b)'s words while `holder`, the live session
+    holding the item's own `board:<key>` by an unexpired claim, is given (§4.4 *Decide*)."""
     if action not in ACTIONS:
         raise Refused(f"unknown board action {action!r}: {' or '.join(ACTIONS)}")
     if item.closed is not None:
@@ -215,8 +259,10 @@ def edit_item(
     if action == "decide":
         if not " ".join(str(answer or "").split()):
             raise Refused("a decide needs its answer: one of the item's Answers:")
-        if item.decided is not None:
+        if item.decided is not None and not (reanswers_not_clear(item) and _own_answer(item, answer)):
             raise Refused("this item is already decided: Reply says more to its session, Done closes it")
+        if item.decided is not None and holder is not None:
+            raise Refused(_held_words(item_ref(item), holder))
         _session_check(item, answer)
     to = None
     if action in ("snooze", "due"):
@@ -820,6 +866,7 @@ def write_back(
     key: str = "",
     why: str = "",
     on_decide: Callable[[str], None] | None = None,
+    held: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Make one Snooze, Done, Reply or Decide on the board on origin's head and land it there (§4.4):
     in the host agent's own tree for the repo of the checkout `root`, which is never written.
@@ -836,7 +883,9 @@ def write_back(
     A `reply` whose words fill a form on the found item (`reply_fills`, §4.4 *A Reply that fills a form decides*,
     TD-1698) is that form's decide, read here under the lock after the fetch: written and landed as a decide, by the
     person as its answerer, and answered with `decided`; `on_decide` is called with the filled answer when the
-    reading so turns it (idempotent: a second reading calls it again)."""
+    reading so turns it (idempotent: a second reading calls it again).
+    `held` maps each `board:<key>` a live session holds by an unexpired claim to its holder (`{id, name}`): a decide
+    over an item marked Not clear is refused in case (b)'s words while its own key is held (TD-3455)."""
     root = Path(root)
     if action not in ACTIONS:
         raise Refused(f"unknown board action {action!r}: {' or '.join(ACTIONS)}")
@@ -846,7 +895,7 @@ def write_back(
         due = _day("").isoformat()
     with tree_lock(root):
         clock = _Clock()
-        return _twice(lambda: _write_back(root, text, action, due, reply, answer, clock, key, why, on_decide))
+        return _twice(lambda: _write_back(root, text, action, due, reply, answer, clock, key, why, on_decide, held))
 
 
 def _write_back(
@@ -860,6 +909,7 @@ def _write_back(
     key: str = "",
     why: str = "",
     on_decide: Callable[[str], None] | None = None,
+    held: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if key and not workorders.is_work_order(key):
         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
@@ -892,7 +942,7 @@ def _write_back(
     by = author(root) if action == "reply" else ""
     reply = " ".join(str(reply or "").split())  # a reply typed over several lines is one Log line (§4.4, TD-142)
     # ShiftLead's own checks first (a closed item, a decide on a decided item, its kind), then ledgerboard's
-    edit_item(it, action, due, reply=reply, by=by, answer=answer, why=why)
+    edit_item(it, action, due, reply=reply, by=by, answer=answer, why=why, holder=(held or {}).get(item_ref(it)))
     lifts = None
     only = False
     if action == "decide":
@@ -1546,7 +1596,9 @@ def _lift_on_press(
             if (h := held.get(item_ref(it))) is not None:
                 _reset(t, want)
                 raise Refused(_held_words(item_ref(it), h))
-        if entry_holder is not None:
+        # a claim on the entry is not counted where every such item's `Decided:` is Not clear's: it answers nothing,
+        # and the session rewriting a stage's question holds the entry alone (§4.9c, TD-3455)
+        if entry_holder is not None and not all(it.decided and said_not_clear(it.decided[0]) for it in closes):
             _reset(t, want)
             raise Refused(_held_words(item_ref(closes[0]), entry_holder))
 

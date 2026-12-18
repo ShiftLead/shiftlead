@@ -2128,7 +2128,8 @@
   };
   // a fresh row a re-read drew while a rule 4 press is out, or within its minute after the answer: drawn again,
   // once — a row that already draws the result from the board is left as the board says (TD-1321)
-  const showsPress = (row, f) => (f.kind === "decided" ? !!row.querySelector(".st.decided:not([data-drawn])")
+  // a line marked Not clear that still takes its answers (TD-3455) shows the Not clear, not the press
+  const showsPress = (row, f) => (f.kind === "decided" ? !!row.querySelector(".st.decided:not([data-drawn])") && !row.querySelector(".st.reanswer")
     : f.kind === "reply" ? row.querySelectorAll(".st.boardreply:not([data-drawn])").length > f.replies : false);
   AO.redraw = function (row, f) {
     if (showsPress(row, f)) return false;

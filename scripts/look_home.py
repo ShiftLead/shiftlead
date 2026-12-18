@@ -326,6 +326,16 @@ def long_board_lines(n: int, today: str) -> str:
     return "".join("\n" + line for line in [*due, *later]) if n else ""
 
 
+# `--not-clear` (TD-3455): the question asking TD-004's gate, already marked Not clear, so it keeps its answers under
+# *decided: Not clear…* while it is rewritten (§4.5 screen 6, §4.4 *Decide*)
+NOT_CLEAR_LINE = (
+    "\n- [ ] decide {today} (session `look` on look) — **May the fixture entry go ahead?** Say which. Context: TD-004"
+    " decision (paul). Due: {today}. Answers: Go (default) — a session builds it next | Not yet — it waits 30 days |"
+    " Something else: <what> — a session takes your words back to the stage that asked. Lifts: Go | Something else:"
+    " <what>. Decided: Not clear: rewrite this line — the person could not follow it. ({today})."
+)
+
+
 def write_fixtures(
     home: Path,
     v2: bool = False,
@@ -335,13 +345,15 @@ def write_fixtures(
     long_waiting: int = 0,
     long_done: int = 0,
     long_board: int = 0,
+    not_clear: bool = False,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
     `scratch_root`: the fixture sessions' (`sessions_root`), else `<home>/s`. `claims`: the ledger holds `CLAIMS`'
     entries too. `long_queue`, `long_waiting`: that many more open entries, in Up next and Waiting (`long_ledger`).
     `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`).
-    `long_board`: that many more due board lines and three not yet due, covering no entry (`long_board`)."""
+    `long_board`: that many more due board lines and three not yet due, covering no entry (`long_board`).
+    `not_clear`: TD-004's question on the board, marked Not clear (`NOT_CLEAR_LINE`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -351,7 +363,8 @@ def write_fixtures(
 
     # a v3 board (ledgerboard v3.0, TD-1881): the fixture's v2 text split as `board.py split` leaves it — the
     # directory `docs/user_attention/` and the stub naming it
-    for rel, text in lb.split_board(BOARD.format(today=today) + long_board_lines(long_board, today), "").items():
+    for rel, text in lb.split_board(BOARD.format(today=today).rstrip("\n") + (NOT_CLEAR_LINE.format(today=today) if not_clear else "")
+        + long_board_lines(long_board, today) + "\n", "").items():
         (repo / "docs" / "user_attention" / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / "docs" / "user_attention" / rel).write_text(text, encoding="utf-8")
     stub = lb.board_stub("User attention", "user_attention")
@@ -735,6 +748,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="N more due board lines and three not yet due, so Waiting on you runs past its first ten rows (TD-3362)",
     )
+    ap.add_argument(
+        "--not-clear",
+        action="store_true",
+        help="TD-004's question on the board, marked Not clear: its answers kept under decided: Not clear… (TD-3455)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -776,6 +794,7 @@ def main(argv: list[str] | None = None) -> int:
             long_waiting=args.long_waiting,
             long_done=args.long_completed,
             long_board=args.long_board,
+            not_clear=args.not_clear,
         )
         if args.team_claims:
             write_claim_prs(home, repo)
