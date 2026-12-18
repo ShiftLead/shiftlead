@@ -2,18 +2,18 @@
  "id": "TD-3415",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3415",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3415",
  "pr": 6425,
- "entered_at": "2026-12-18T04:16:50Z",
+ "entered_at": "2026-12-18T18:04:47Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:ship": 1,
   "protected-read:refused": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -114,6 +114,55 @@
    "to": "build",
    "head": "58179acaef2bc266fe6eaf33df6ed3f86d678c84",
    "at": "2026-12-18T04:16:50Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Rebased onto main: look_home.py's conflict with #6422's --not-clear resolved by keeping both fixture flags; page code unchanged, so the UI check stands. Suite and precheck green on 8275ebe80.",
+   "by": "ao-shiftlead-build-td-3415",
+   "to": "review",
+   "head": "8275ebe80f8622c9c4af591c3e5c0919c2f57803",
+   "run": {
+    "session": "ao-shiftlead-build-td-3415",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-5",
+    "tool": "claude-code",
+    "tool_version": "2.1.352 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-18T17:26:44Z",
+    "ended": "2026-12-18T18:04:47Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 1284312,
+      "cache_write": 57095,
+      "input": 42,
+      "output": 5022,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8142
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 134,
+      "output": 27728,
+      "cache_read": 7199298,
+      "cache_write": 121780,
+      "turns": 64,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9692
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
+   },
+   "at": "2026-12-18T18:04:47Z"
   }
  ],
  "intent": null,
