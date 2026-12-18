@@ -5,18 +5,19 @@
  "object": "6365",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
+ "stage": "build",
  "holder": null,
  "branch": "td3422-live-pytest-words",
  "pr": 6365,
- "entered_at": "2026-12-18T18:04:29Z",
+ "entered_at": "2026-12-18T18:05:08Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:refused": 1
  },
- "moves": 2,
+ "moves": 3,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
@@ -57,12 +58,17 @@
    "to": "merge",
    "head": "4335025f17ced9986daed1586915383473560a89",
    "at": "2026-12-18T18:04:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "refused",
+   "reason": "the merge gate failed on pushed",
+   "by": "home",
+   "to": "build",
+   "head": "4335025f17ced9986daed1586915383473560a89",
+   "at": "2026-12-18T18:05:08Z"
   }
  ],
  "closed_at": null,
- "merging": {
-  "head": "4335025f17ced9986daed1586915383473560a89",
-  "stage": "protected-read",
-  "outcome": "ship"
- }
+ "merging": null
 }
