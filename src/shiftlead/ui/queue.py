@@ -2557,15 +2557,15 @@ def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
     """A card past the thirty as its stub (§4.5 screen 12 *Up next*: *Only what is shown*): its id, its open members
     (`ids`), every archived row it draws (`done`: its ✓ n done fold's, and an archived parent drawn in place), every
     mail item it draws that opens a message page (`msgs`, in the card's order: Decide, Do, the person's own and the
-    answered, then Read's lines), its repos, its status, whether it carries the director's open mail, and the keys of
-    its Decide and Do items (`keys`)."""
+    answered, then Read's lines), its repos, its status, whether it carries the director's open mail, the keys of
+    its Decide and Do items (`keys`), and its *stalled* link (`stalled`, `{id, title}`) only where it has one."""
     w = c.get("wants") or {}
     blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered")]
     blocks += [(w.get("read") or {}).get(sec) for sec in READ_LINES]
     msgs = [k for b in blocks for m in b or () if isinstance(m, Mapping) for k, page in [_item_tag(m)] if k and page]
     asks = [m for b in ("decide", "do") for m in w.get(b) or () if isinstance(m, Mapping)]
     keys = [k for m in asks if (k := _item_tag(m)[0])]
-    return {
+    out = {
         "id": str(c["id"]),
         "ids": [str(x) for x in c.get("ids") or ()],
         "done": [str(r.get("qid") or "") for r in c.get("rows") or () if r.get("archived") and r.get("qid")],
@@ -2574,12 +2574,12 @@ def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
         "status": str(c.get("status") or ""),
         "director": bool(w.get("director")),
         "keys": keys,
-        # the card's *stalled* as the server draws it, a link to its holder with its title (§4.5a *Queue card:
-        # stalled's hover*, TD-3421); None where it has none
-        "stalled": {"id": str(sh.get("id") or ""), "title": stalled_title(sh)}
-        if c.get("status") == "stalled" and isinstance(sh := c.get("stalled_holder"), Mapping)
-        else None,
     }
+    # the card's *stalled* as the server draws it, a link to its holder with its title (§4.5a *Queue card: stalled's
+    # hover*, TD-3421): only on a card that has one, so every other stub keeps its bytes
+    if c.get("status") == "stalled" and isinstance(sh := c.get("stalled_holder"), Mapping):
+        out["stalled"] = {"id": str(sh.get("id") or ""), "title": stalled_title(sh)}
+    return out
 
 
 def page_whole(view: Mapping[str, Any], *, whole: bool, load: bool) -> bool:

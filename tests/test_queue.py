@@ -55,6 +55,7 @@ def _rec(rid: str, repo: str, *refs: str, state: str = "working", lane: list[str
     s = Session(id=rid, name=rid, kind="interactive", adapter="shell", dir=repo, repo=repo, state=state)  # type: ignore[arg-type]
     s.progress = [ProgressEntry(ref=r, at=(NOW - timedelta(hours=1)).isoformat()) for r in refs]
     s.lane, s.team, s.unattended = list(lane), team, True
+    s.since = (NOW - timedelta(hours=1)).isoformat()  # at rest past the Queue's five minutes (TD-3421)
     return s
 
 
