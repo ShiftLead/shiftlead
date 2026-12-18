@@ -5,18 +5,18 @@
  "object": "6259",
  "team": "ao-grind",
  "flow": null,
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6259",
+ "stage": "build",
+ "holder": null,
  "branch": "td3353-tests-audit-kept-rows",
  "pr": 6259,
- "entered_at": "2026-12-18T00:33:12Z",
+ "entered_at": "2026-12-18T03:58:30Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "2b3b88ef6bb75a8928cfa09642358f2c83a952d6",
+   "head": "230f70152b94a1c4db9d65cc10b8773f5bf6918a",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -76,6 +76,15 @@
    "to": "protected-read",
    "head": "230f70152b94a1c4db9d65cc10b8773f5bf6918a",
    "at": "2026-12-18T00:33:12Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 230f70152b94a1c4db9d65cc10b8773f5bf6918a. The last read's finding is fixed: TD-3358 no longer files ops.py:151 and :153. One finding, blocking, of the same kind. TD-3356 files a finding main already tests: its line for src/shiftlead/ui/rows.py:120 says replacing later's maximum of one repo's two counts with the second count leaves the tests passing. That was true at e444d9304 and is false on main: TD-3255 (#6250, merged 2026-12-16 18:00 -07:00, before this PR's commits) added to tests/test_press_ops_js.py::test_the_page_waits_on_its_operation_and_draws_the_homes_line the line 'assert want == rows.later(held(got[\"cookie\"]), {\"n\": {\"/r/b\": 4, \"/r/\u00e9\": 5}, ...})', which wants 7 for a repo whose second count is 5. I made the change alone on main (9ef25f941) and ran that test by itself: failed three times of three, passed twice without the change. Drop that line from TD-3356, leaving its other four. This time I ran every remaining 'leaves the tests passing' change, all 16, each alone on main (9ef25f941) against 2,845 tests: every test file changed since e444d9304 or naming the cited code, less the browser files. The other 15 still pass, so those lines stand: TD-3355's five, TD-3356's four others (agent_tick.py:6373 and :6380, rows.py:98, inbox.py:660), TD-3357's, TD-3358's two (ops.py:26, app.py:7733), TD-3359's, TD-3360's two. Four of those 15 failed once on tests/test_ui_rows.py::test_an_end_that_raises_is_a_build_that_failed or a timing test in test_ui_inbox_timing.py and passed when run again; that first test failed under three unrelated changes, so it is flaky under load, not a hold on any of them. Not checked: the browser test files were not run, and I did not measure coverage again for the unrun-line findings; main's src and tests had no commit between the last read and 9ef25f941, where the last read found each cited line standing. Ledger files only: no design, control, UI or primer change.",
+   "by": "ao-shiftlead-protected-read-job-pr-6259",
+   "to": "build",
+   "head": "230f70152b94a1c4db9d65cc10b8773f5bf6918a",
+   "at": "2026-12-18T03:58:30Z"
   }
  ],
  "closed_at": null
