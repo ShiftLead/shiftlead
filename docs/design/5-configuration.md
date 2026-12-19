@@ -105,6 +105,7 @@ repos:                                        # per registered checkout, by its 
 person:                                       # the person's own — nothing here reaches a policy
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
+  answer_undo: 5                              # TD-3492 (designed, not built, TD-3496): seconds an answer pressed on the Queue waits before it is sent, with Undo, 0–30; 0 sends at once; below
   terminal: {size: 13, face: "JetBrains Mono",   # goal 12: ligatures off regardless, monospace always the fallback
              copy_on_select: true,             # a selection in the Focus pane copies itself (§4.5a; default on)
              grid: [120, 40]}                  # columns and rows a new session's pinned window starts at (§4.6, TD-1919); written by a wide Focus's Fit to window; absent, 120 × 40
@@ -203,7 +204,10 @@ reach:                                        # §4.5b *The setting*: the person
   **`wait`**, the seconds between the two, `1` when absent, `0` to `4` (the browser's activation window
   is five; a value outside is refused by `set_settings` as a terminal size outside its bounds is, and
   the file read keeps the default). The Settings page's **You** card draws both under the editor pick
-  (§4.5a *Settings page: You, file link*). A command is not a setting: the page sends URLs and runs
+  (§4.5a *Settings page: You, file link*). **`person.answer_undo`** (TD-3492, *designed, not built*, TD-3496) is how
+  many seconds an answer pressed on the Queue or a card's page is held before it is sent (§4.5 screen 12 *After an
+  answer*): a whole number from `0` to `30`, `5` when absent, `0` for no hold and no **Undo**; a value outside is
+  refused by `set_settings`, and the file read keeps the default, as for `wait`. A command is not a setting: the page sends URLs and runs
   nothing (§4.6). **A template must be
   `scheme://…`, and `javascript`, `data`, `vbscript` and `file` are refused as schemes** — the
   scheme being the part before `://`, parsed, never a substring (`vscode://file…` is scheme

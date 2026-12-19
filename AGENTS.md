@@ -269,6 +269,7 @@ Fix them upstream in agent-cadence and bump the pin (`agent-cadence bump`, a rev
 | Whether AgentsInTheCloud (one person's sandboxed agent workspaces on their own server) takes shiftlead's ground, and what its sandbox teaches (for discussion) | [docs/decisions/2026-12-17-agents-in-the-cloud.md](docs/decisions/2026-12-17-agents-in-the-cloud.md) |
 | How every press and every page come to answer within a second: the live readings, the kept rows and the one record of a press under way, and what was not taken | [docs/decisions/2026-12-12-responsive-ui.md](docs/decisions/2026-12-12-responsive-ui.md) |
 | Whether BMAD and GSD (structured AI-development methods) compete with shiftlead or run inside its sessions, why neither is adopted, and the two ideas worth weighing | [docs/decisions/2026-12-17-bmad-gsd.md](docs/decisions/2026-12-17-bmad-gsd.md) |
+| Why the Queue's orange went quiet: how seven tool apps colour attention, the three palettes tried and the one Paul chose | [docs/decisions/2026-12-18-queue-card-colours.md](docs/decisions/2026-12-18-queue-card-colours.md) |
 | A design in plain words, for the person (one page per design, linked from its Queue card) | [docs/synopses/](docs/synopses/README.md), one `TD-<design>.md` per design |
 | Mockup sources and regeneration | [docs/mockups/README.md](docs/mockups/README.md) |
 | Working cadence (sessions, reviews, TD flow) | `cadence.md` in the pinned agent-cadence (`agent-cadence path cadence.md`; edit it in agent-cadence, never here) |
