@@ -206,8 +206,9 @@ reach:                                        # §4.5b *The setting*: the person
   the file read keeps the default). The Settings page's **You** card draws both under the editor pick
   (§4.5a *Settings page: You, file link*). **`person.answer_undo`** (TD-3492, *designed, not built*, TD-3496) is how
   many seconds an answer pressed on the Queue or a card's page is held before it is sent (§4.5 screen 12 *After an
-  answer*): a whole number from `0` to `30`, `5` when absent, `0` for no hold and no **Undo**; a value outside is
-  refused by `set_settings`, and the file read keeps the default, as for `wait`. A command is not a setting: the page sends URLs and runs
+  answer*): a whole number from `0` to `30`, `5` when absent, `0` for no hold and no **Undo**; a value outside, or
+  not whole, is refused by `set_settings`, and the file read keeps the default, as for `wait`. It is a key of `person`
+  itself, beside `open_in`, not one inside a table. A command is not a setting: the page sends URLs and runs
   nothing (§4.6). **A template must be
   `scheme://…`, and `javascript`, `data`, `vbscript` and `file` are refused as schemes** — the
   scheme being the part before `://`, parsed, never a substring (`vscode://file…` is scheme
