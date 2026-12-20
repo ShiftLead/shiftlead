@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Notes and triage mockup</title>
-<meta name="claude:search" content="A clickable mockup of a notes box and a review section on a work queue page. Jot a note, then accept, fix or drop each item it was sorted into. Dark by default with a light switch; a UI prototype with made-up sample notes.">
+<meta name="claude:search" content="A clickable mockup of a notes box and a review section on a work queue page. Add a note, then accept, fix or drop each item it was sorted into. Dark by default with a light switch; a UI prototype with made-up sample notes.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light dark;
@@ -114,7 +114,7 @@ dialog textarea,.n-fix textarea{width:100%;font:inherit;color:var(--fg);backgrou
 <div class="k ready"><div class="stub">1<small>next in shopfront</small></div><div class="in"><div class="top"><div class="txt"><div class="t">The size check compares a restored file with itself, so it never fails</div><div class="st"><span>shopfront TD-3</span><span class="p-High">High</span></div></div><div class="side"><button class="b">Start session</button><button class="b q">Details</button></div></div></div></div>
 <div class="k ready"><div class="stub">1<small>in Personal</small></div><div class="in"><div class="top"><div class="txt"><div class="t">Renew the passports before the spring trip</div><div class="st"><span>personal TD-8</span><span>Medium</span></div></div><div class="side"><button class="b">Done</button><button class="b q">Details</button></div></div></div></div>
 </main>
-<dialog id="dlg" aria-labelledby="dh"><h3 id="dh">Jot a note</h3><p>As many things as you like, in any order.</p>
+<dialog id="dlg" aria-labelledby="dh"><h3 id="dh">Add a note</h3><p>As many things as you like, in any order.</p>
 <textarea id="words" rows="7" aria-label="Note"></textarea><div id="file" class="n-file" hidden>paste-2026-12-19-1412.png <button class="tog" id="unfile">Remove</button></div>
 <div class="acts"><button class="b" id="att">Attach</button><p>or paste a screenshot, or drop a file on the box.</p></div>
 <div class="n-goes"><label>Goes to <select id="goes"><option value="">Sort it for me</option><option>shopfront</option><option>catalog</option><option>Personal</option></select></label><label id="npri" hidden>Priority <select id="notepri"><option>High</option><option selected>Medium</option><option>Low</option></select></label><span id="goeswhat">You review each item in the Queue before it is filed.</span></div>
