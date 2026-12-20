@@ -80,7 +80,7 @@ summary{cursor:pointer;padding:4px 0}.full{max-width:84ch;margin:6px 0 10px;over
 .comp{margin-top:8px;max-width:720px}.comp label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}.comp textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:7px;padding:8px 10px;resize:vertical}.sub .comp textarea{background:var(--card)}
 .stub{position:relative}.grip{position:absolute;left:2px;top:50%;translate:0 -50%;padding:8px 4px;font-size:15px;letter-spacing:-3px;color:var(--muted);cursor:grab;opacity:0}.you .grip{color:inherit}.k:hover .grip,.hov .grip{opacity:1}@media(hover:none){.grip{display:none}}
 .drop{box-shadow:0 -3px 0 var(--link)}
-.sub{position:relative}.sub>.more{position:absolute;right:8px;top:6px}.sub>.more~*{padding-right:40px}.sub>.more+.ask{margin-top:0}.st.uw a{color:inherit}.st.uw .bad{color:light-dark(#9f1d1d,#fca5a5)}
+.sub{position:relative}.sub>.more{position:absolute;right:8px;top:6px}.sub>.more~*{padding-right:40px}.sub>.more+.ask{margin-top:0}.cd{font-variant-numeric:tabular-nums}.st.uw a{color:inherit}.st.uw .bad{color:light-dark(#9f1d1d,#fca5a5)}
 .k{border:1px solid var(--o,var(--line))}
 @media(max-width:900px){.syn{columns:1}}
 @media(max-width:640px){.syn:not(.all) section+section{display:none}.synb{display:block;min-height:44px}.exp{grid-template-columns:minmax(0,1fr);gap:4px}.exp span{margin-bottom:8px}
@@ -139,7 +139,8 @@ const CARDS=[
 {id:'catalog#TD-3',g:'Up next',s:'ready',place:1,pr:H,t:'The size check compares a restored file with itself, so it never fails'}];
 const SUB={'Recently completed':'in the last day','In progress':'someone is on it','Waiting':'nobody can pick these up yet','Up next':'worked from the top'};
 const V={c:'New card'},P={queue:'Queue',page:'Card page',states:'States'},T={dark:'Dark',light:'Light'};
-let full=false,v='c',p='queue',th='dark',cur='shiftlead#TD-3190',menu='',comp='',draft='';const sent={},fail={};const HOLD=5000;
+let full=false,v='c',p='queue',th='dark',cur='shiftlead#TD-3190',menu='',comp='',draft='';const sent={},fail={};const HOLD=5000,secs=z=>z.at?Math.max(1,Math.ceil((z.at-Date.now())/1000)):HOLD/1000;
+setInterval(()=>document.querySelectorAll('[data-cd]').forEach(e=>{const z=sent[e.dataset.cd],t=z&&` in ${secs(z)}s`;if(t&&e.textContent!==t)e.textContent=t}),100);
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const split=id=>id.replace('#',' '),repo=c=>c.id.split('#')[0];
 const go=(c,h,cls='')=>p==='page'?`<span class="${cls}">${h}</span>`:`<a class="${cls}" href="#c-page" data-go="${c.id}">${h}</a>`;
@@ -151,7 +152,7 @@ const exp=bs=>`<div class="exp">${bs.map(([h,n])=>`${h}<span>${esc(X[n])}</span>
 const left=c=>(c.asks||[]).filter((a,i)=>!(sent[c.id+i]||{}).out);
 const AFTER={'Not yet':'It stays waiting.',Done:'It is closed.','Archive the entry':'The home archives it.'};
 const body=(c,a,i)=>{const key=c.id+i;const z=sent[key];
- if(z)return`<p class="note" role="status">${z.out?(a.do?'Marked done. ':`You answered: <b>${esc(z.a)}</b>. `)+(AFTER[z.a]||'A session picks this up next.'):`Sending: <b>${esc(z.a)}</b> <button class="b" data-undo="${key}">Undo</button>`}</p>${z.out?(p==='page'?exp([[SS(),'Start session']]):`<div class="acts">${SS()}${DT(c)}</div>`):''}`;
+ if(z)return`<p class="note" role="status">${z.out?(a.do?'Marked done. ':`You answered: <b>${esc(z.a)}</b>. `)+(AFTER[z.a]||'A session picks this up next.'):`Sending<span class="cd" aria-hidden="true" data-cd="${key}"> in ${secs(z)}s</span>: <b>${esc(z.a)}</b> <button class="b" data-undo="${key}">Undo</button>`}</p>${z.out?(p==='page'?exp([[SS(),'Start session']]):`<div class="acts">${SS()}${DT(c)}</div>`):''}`;
  if(comp===key)return`<form class="comp" data-comp="${key}"><label for="say">What should happen instead?</label><textarea id="say" rows="3">${esc(draft)}</textarea><div class="acts"><button class="b main">Send</button><button type="button" class="b" data-cancel>Cancel</button></div></form>`;
  if(fail[key])return`<p class="note bad" role="alert">Not sent: <b>${esc(fail[key])}</b>. shiftlead did not respond.</p><div class="acts"><button class="b main" data-retry="${key}">Try again</button><button class="b" data-change="${key}" data-own="${a.do||a.a.includes(fail[key])?'':1}">Change answer</button>${SS()}${DT(c)}</div>`;
  const bs=a.do?[[`<button class="b" data-ans="Done" data-key="${key}">Done</button>`,'Done'],[SS(1),'Start session']]:[...a.a.map((x,n)=>[`<button class="b${a.rec&&!n?' main':''}" data-ans="${esc(x)}" data-key="${key}">${esc(x)}</button>`,x]),[SS(),'Start session']];
@@ -201,7 +202,7 @@ const ST=[['Stalled','its session has gone quiet with the work still open',{s:'s
  .map(([h,n,c,set],i)=>({h,n,set,c:{id:'shiftlead#TD-3417',pr:M,t:'The team card counts entries as pickable that the launcher will not take, so an idle team looks broken',...c,id:'shiftlead#TD-34'+(i+10)}}));
 let seeded=0;const states=()=>{if(!seeded){seeded=1;ST.forEach(x=>x.set&&x.set(x.c.id+0))}return ST.map(x=>`<h2>${x.h}${x.n?`<small>${x.n}</small>`:''}</h2>${card(x.c)}`).join('')};
 const move=(id,to,before)=>{const u=CARDS.filter(c=>c.g==='Up next'),c=u.find(c=>c.id===id);if(!c)return;const o=u.indexOf(c);u.splice(o,1);let at=before?u.findIndex(x=>x.id===before):to==='top'?0:to==='up'?Math.max(0,o-1):Math.min(u.length,o+1);if(at<0)at=u.length;u.splice(at,0,c);if(at===o)return render();c.say=['Moved, lands within a minute'];CARDS.splice(0,CARDS.length,...CARDS.filter(x=>x.g!=='Up next'),...u);render()};
-const answer=(k,a)=>{delete fail[k];comp='';draft='';const z=sent[k]={a};render();setTimeout(()=>{if(sent[k]===z){z.out=1;render()}},HOLD)};
+const answer=(k,a)=>{delete fail[k];comp='';draft='';const z=sent[k]={a,at:Date.now()+HOLD};render();setTimeout(()=>{if(sent[k]===z){z.out=1;render()}},HOLD)};
 let drag='';
 document.addEventListener('input',e=>{if(e.target.id==='say')draft=e.target.value});
 document.addEventListener('submit',e=>{e.preventDefault();const k=e.target.dataset.comp;if(k&&draft.trim())answer(k,draft.trim())});
