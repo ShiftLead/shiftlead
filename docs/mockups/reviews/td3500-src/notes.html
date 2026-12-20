@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Notes and triage mockup</title>
+<meta name="claude:search" content="A clickable mockup of a notes box and a review section on a work queue page. Jot a note, then accept, fix or drop each item it was sorted into. Dark by default with a light switch; a UI prototype with made-up sample notes.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f7,#0f1216);--fg:light-dark(#1c2128,#e6e9ee);--muted:light-dark(#5f6673,#929cab);--line:light-dark(#dfe3e8,#2a313a);
+--card:light-dark(#fff,#171b21);--hover:light-dark(#eef0f3,#232a33);--link:light-dark(#1f5fa8,#7fb2f0);--edge:light-dark(#cbd0d6,#3a424d);
+--you:#f59e0b;--youk:#241500;--youfg:light-dark(#7c3d00,#fde68a);--go:light-dark(#15803d,#166534);--work:light-dark(#16a34a,#22c55e);
+--pri:light-dark(#d8dde4,#3b4450);--prih:light-dark(#cbd1da,#48525f);--prifg:light-dark(#1c2128,#f1f3f6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+#bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+#bar h1{font-size:16px;font-weight:600;margin:0}
+.seg{display:flex;border:1px solid var(--edge);border-radius:6px;overflow:hidden}.seg[hidden]{display:none}
+.seg button{border:0;background:none;padding:7px 12px;min-height:36px}.seg button+button{border-left:1px solid var(--edge)}
+.seg button[aria-pressed=true]{background:var(--pri);color:var(--prifg);font-weight:600}
+#app{padding:16px 20px 80px;max-width:1280px}
+.today img{width:100%;max-width:1240px;display:block}
+h2{font-size:17px;font-weight:600;margin:26px 0 8px}h2:first-child{margin-top:0}h2 small{font-size:14px;font-weight:400;color:var(--muted);margin-left:6px}
+.crumb{display:inline-block;margin-bottom:12px}
+.k{border-radius:12px;display:grid;grid-template-columns:140px minmax(0,1fr);margin-bottom:10px;position:relative}
+.stub{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12px 10px;border-radius:11px 0 0 11px;font-size:21px;line-height:1.1;font-weight:600;background:var(--line)}
+.stub small{font-size:13px;font-weight:500;line-height:1.3;margin-top:4px;overflow-wrap:anywhere}
+
+.in{background:var(--card);border-radius:0 11px 11px 0;padding:12px 16px 14px;position:relative}
+
+.track{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}.track i{position:absolute;inset:auto 0 0;height:4px;background:var(--line)}
+u.f{display:block;height:100%;background:var(--work)}
+.top{display:flex;gap:10px;align-items:flex-start}.txt{flex:1}
+.t{font-weight:600;font-size:17px;line-height:1.35;color:var(--fg);overflow-wrap:anywhere}
+.st{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;font-size:14px;color:var(--muted);margin-top:3px}.st b{font-weight:500;color:var(--fg)}
+.p-High{color:var(--fg);font-weight:600}
+.part{font-size:14px;color:var(--muted);margin-top:12px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}
+.mini{width:72px;height:5px;border-radius:3px;overflow:hidden;background:var(--line)}
+.b{border:1px solid var(--edge);background:none;border-radius:7px;padding:5px 12px;min-height:34px;font-size:14px;font-weight:500}.b:hover{background:var(--hover)}
+.b.main{background:var(--pri);color:var(--prifg);border-color:var(--pri);font-weight:600}.b.main:hover{background:var(--prih);border-color:var(--prih)}.b.q{border-color:transparent;color:var(--muted);padding-inline:8px}
+.side{display:flex;gap:8px}.more{position:relative}.more>.b{width:34px;color:var(--fg)}
+.menu{position:absolute;right:0;top:38px;z-index:5;background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:4px;min-width:180px;box-shadow:0 8px 24px #0005}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:7px;font-size:14px}.menu button:hover{background:var(--hover)}
+.ask{margin-top:10px}.ask p{margin:0}.qq{font-weight:600;overflow-wrap:anywhere}.why{font-size:14px;color:var(--muted);max-width:84ch;overflow-wrap:anywhere}
+.about{font-size:14px;color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.sub{margin-top:10px;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px}.sub>.ask:first-child{margin-top:0}.sub .t{font-size:15px}
+
+.tog{border:0;background:none;padding:0;color:var(--link)}
+.sec{background:var(--card);border-radius:12px;padding:8px 18px;margin-bottom:8px}
+.r{display:grid;grid-template-columns:var(--iw,62px) 58px minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:6px 0 6px calc(var(--d,0)*22px)}
+.r>*{overflow-wrap:anywhere}.id,.pr{font-size:13px;color:var(--muted)}.pr.p-High{color:var(--fg)}.rs{font-size:14px;color:var(--muted);text-align:right}
+.rs.y{color:var(--youfg);font-weight:600}.rs.w{color:light-dark(#166534,#86efac)}
+.deps{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}.r.dep{align-items:center}.r.dep .rs .b{min-height:30px;padding-block:2px}
+.other{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--muted)}
+summary{cursor:pointer;padding:4px 0}.full{max-width:84ch;margin:6px 0 10px;overflow-wrap:anywhere}.refs{display:flex;flex-wrap:wrap;gap:4px 18px;padding:6px 0}
+.exp{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;align-items:center;margin-top:10px}.exp .b{width:100%}.exp span{color:var(--muted);font-size:14px}
+.syn{columns:2;column-gap:40px;padding-top:6px}.syn section{margin-bottom:14px}.syn h3{font-size:15px;font-weight:600;margin:0 0 4px;break-after:avoid}.syn p{margin:0 0 8px}.syn ul{margin:0;padding-left:18px}.syn li{margin-bottom:6px;break-inside:avoid}
+.lines .r+.r{border-top:1px solid var(--line)}
+.synb{display:none}
+:root{--you-f:light-dark(#fcdc8a,#5b3d0a);--you-t:light-dark(#5c3000,#fcd34d);--work-f:light-dark(#d9f2e2,#173626);--work-t:light-dark(#14532d,#86efac);--with-f:light-dark(#dbeafe,#1a2d4d);--with-t:light-dark(#1e40af,#bfdbfe);--wait-f:light-dark(#e9ecf0,#232a33);--wait-t:light-dark(#3a424d,#c3cad4);--ahead-f:light-dark(#d0f4f0,#123a3a);--ahead-t:light-dark(#0f5a52,#99f6e4);--ready-f:light-dark(#ffffff,#171b21);--ready-t:light-dark(#1c2128,#e6e9ee);--work:light-dark(#1f9d57,#3fae6a);--youfg:light-dark(#7a4100,#fcd34d)}
+.you .stub{background:var(--you-f);color:var(--you-t)}
+.k.you{--o:var(--you-f)}
+.work .stub{background:var(--work-f);color:var(--work-t)}
+.k.work{--o:var(--work-f)}
+.with .stub{background:var(--with-f);color:var(--with-t)}
+.k.with{--o:var(--with-f)}
+.wait .stub{background:var(--wait-f);color:var(--wait-t)}
+.k.wait{--o:var(--wait-f)}
+.ahead .stub{background:var(--ahead-f);color:var(--ahead-t)}
+.k.ahead{--o:var(--ahead-f)}
+.ready .stub{background:var(--ready-f);color:var(--ready-t)}
+.k.ready{--o:var(--line)}
+:root{--stall-f:light-dark(#f7d6d6,#4a2227);--stall-t:light-dark(#7f1d1d,#fca5a5)}
+.stall .stub{background:var(--stall-f);color:var(--stall-t)}.k.stall{--o:var(--stall-f)}
+.note{margin:6px 0 0;color:var(--muted);font-size:14px}.note b{color:var(--fg);font-weight:600}.note .b{margin-left:8px}.note.bad{color:light-dark(#9f1d1d,#fca5a5);overflow-wrap:anywhere}
+.comp{margin-top:8px;max-width:720px}.comp label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}.comp textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:7px;padding:8px 10px;resize:vertical}.sub .comp textarea{background:var(--card)}
+.stub{position:relative}.grip{position:absolute;left:2px;top:50%;translate:0 -50%;padding:8px 4px;font-size:15px;letter-spacing:-3px;color:var(--muted);cursor:grab;opacity:0}.you .grip{color:inherit}.k:hover .grip,.hov .grip{opacity:1}@media(hover:none){.grip{display:none}}
+.drop{box-shadow:0 -3px 0 var(--link)}
+.sub{position:relative}.sub>.more{position:absolute;right:8px;top:6px}.sub>.more~*{padding-right:40px}.sub>.more+.ask{margin-top:0}.cd{font-variant-numeric:tabular-nums}.st.uw a{color:inherit}.st.uw .bad{color:light-dark(#9f1d1d,#fca5a5)}
+.k{border:1px solid var(--o,var(--line))}
+@media(max-width:900px){.syn{columns:1}}
+@media(max-width:640px){.syn:not(.all) section+section{display:none}.synb{display:block;min-height:44px}.exp{grid-template-columns:minmax(0,1fr);gap:4px}.exp span{margin-bottom:8px}
+#app,#bar{padding-left:16px;padding-right:16px}.seg{flex:1 1 100%}.seg button{flex:1;padding-inline:6px;min-height:44px}
+.k{grid-template-columns:minmax(0,1fr)}
+.stub{flex-direction:row;justify-content:center;align-items:baseline;gap:8px;padding:8px 16px;font-size:18px;border-radius:11px 11px 0 0;text-align:center}.stub small{margin:0}
+.in{border-radius:0 0 11px 11px}
+.top{flex-wrap:wrap}.side{order:3;flex:1 0 100%}.b{min-height:44px}.more>.b{width:44px;margin:-8px -10px 0 0}
+.r{grid-template-columns:auto auto minmax(0,1fr);padding-left:calc(var(--d,0)*12px)}.r .rt{grid-row:2;grid-column:1/-1}
+}
+
+/* TD-3500: everything above is TD-3492's agreed card, unchanged */
+.n-top{display:flex;align-items:center;gap:8px 18px;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.n-top .n-tabs{display:flex;gap:16px;color:var(--muted)}.n-top .n-tabs b{color:var(--fg)}.n-grow{flex:1}
+.n-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 8px}.n-head h2{margin:0}.n-head .b{margin-left:auto}
+.n-words{margin:8px 0 0;padding-left:12px;border-left:2px solid var(--edge);color:var(--muted);font-size:14px;max-width:84ch}
+.n-to{color:var(--fg);font-weight:500}
+.n-done{background:var(--card);border-radius:12px;padding:8px 18px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;color:var(--muted);font-size:14px}.n-done b{color:var(--fg);font-weight:500}.n-done .b{margin-left:auto}
+dialog{border:1px solid var(--edge);border-radius:12px;background:var(--card);color:var(--fg);width:min(600px,calc(100vw - 32px));padding:16px 18px}dialog::backdrop{background:#0008}
+dialog h3{margin:0 0 4px;font-size:17px}dialog p{margin:0;color:var(--muted);font-size:14px}
+dialog textarea,.n-fix textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:7px;padding:8px 10px;resize:vertical;margin-top:10px}
+.n-fix{margin-top:10px;max-width:720px}.n-fix label{font-size:14px;color:var(--muted)}.n-fix select{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:7px;padding:5px 8px;min-height:34px}
+.n-file{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--edge);border-radius:7px;padding:4px 10px;font-size:13px;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--pri);color:var(--prifg);border-radius:10px;padding:10px 16px}#toast[hidden]{display:none}
+@media(max-width:640px){.n-top{padding-inline:16px;gap:8px}.n-top .n-tabs{gap:10px}.n-head .b{margin-left:0;width:100%}.n-new{display:none}}
+</style></head><body>
+<div class="n-top"><b>ShiftLead</b><div class="n-tabs"><span>Sessions</span><span>Inbox</span><b>Queue</b></div><span class="n-grow"></span>
+<button class="b" id="note">Note</button><button class="b main n-new">+ New</button><button class="b q" id="theme">Light</button></div>
+<main id="app"><section id="tri"></section>
+<h2>Up next <small>worked from the top</small></h2>
+<div class="k ready"><div class="stub">1<small>next in shopfront</small></div><div class="in"><div class="top"><div class="txt"><div class="t">The size check compares a restored file with itself, so it never fails</div><div class="st"><span>shopfront TD-3</span><span class="p-High">High</span></div></div><div class="side"><button class="b">Start session</button><button class="b q">Details</button></div></div></div></div>
+<div class="k ready"><div class="stub">1<small>in Personal</small></div><div class="in"><div class="top"><div class="txt"><div class="t">Renew the passports before the spring trip</div><div class="st"><span>personal TD-8</span><span>Medium</span></div></div><div class="side"><button class="b">Done</button><button class="b q">Details</button></div></div></div></div>
+</main>
+<dialog id="dlg" aria-labelledby="dh"><h3 id="dh">Jot a note</h3><p>As many things as you like, in any order. They are sorted for you to review in the Queue.</p>
+<textarea id="words" rows="7" aria-label="Note"></textarea><div id="file" class="n-file" hidden>paste-2026-12-19-1412.png <button class="tog" id="unfile">Remove</button></div>
+<div class="acts"><button class="b" id="att">Attach</button><p>or paste a screenshot, or drop a file on the box.</p></div>
+<div class="acts"><button class="b main" id="save">Save note</button><button class="b q" id="cancel">Cancel</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+const $=q=>document.querySelector(q),PLACES=["shopfront: new entry","shopfront: board item","catalog: new entry","catalog: board item","Personal"];
+const I=[
+{s:"Entry",p:"shopfront",t:"Search the order list for orders the filters hide",m:"New entry, feature, Medium",w:"also on the filter the ability to search things that are not currently shown so they dont appear lost"},
+{s:"Board item",p:"catalog",t:"Get the catalog far enough along to show Sam",m:"Something for you to do",w:"get catalog to the point we can offer it to sam",q:"What has to work before you would show it?"},
+{s:"To do",p:"Personal",t:"Set up the kids' laptops, and find out what can be done for the tablet",m:"Kept in your private repo",w:"get the kids laptops set up. also look at what we can do for the tablet"},
+{s:"Not sure",p:"Personal, for now",t:"Offer help with websites to people who need it",m:"An idea, and no project fits it",w:"consider offering help to people who need help with their website could be an opportunity for the kids to learn",q:"Is this an idea to keep, or something to start?",u:1}];
+let open=-1;
+function draw(){const left=I.filter(x=>!x.d),sure=left.filter(x=>!x.u&&!x.q).length;
+$("#tri").innerHTML=(I.length?`<div class="n-head"><h2>Notes to review <small>${left.length} of ${I.length} left, from your note 6 minutes ago</small></h2>${sure>1?`<button class="b" data-all>Accept the ${sure} with no question</button>`:""}</div>`:"")+I.map((x,i)=>x.d?`<div class="n-done"><span>${x.d}</span><b>${x.t}</b><button class="b q" data-undo="${i}">Undo</button></div>`:
+`<div class="k ${x.u?"wait":"you"}"><div class="stub">${x.s}<small>${x.p}</small></div><div class="in"><div class="t">${x.t}</div><div class="st"><span>${x.m}</span></div><p class="n-words">${x.w}</p>${x.q?`<div class="ask"><p class="qq">${x.q}</p></div>`:""}
+${open===i?`<div class="n-fix"><label>Put it in <select>${PLACES.map(p=>`<option${p===(x.p.startsWith("Personal")?"Personal":x.p+": "+(x.s==="Entry"?"new entry":"board item"))?" selected":""}>${p}</option>`).join("")}</select></label><textarea rows="3" placeholder="${x.q?"Your answer, or what to change":"What to change, in your own words"}" aria-label="What to change"></textarea><div class="acts"><button class="b main" data-send="${i}">Send</button><button class="b q" data-fix="-1">Cancel</button></div></div>`:
+`<div class="acts"><button class="b ${x.q?"":"main"}" data-ok="${i}">${x.q?"Correct, file as it is":"Correct"}</button><button class="b ${x.q?"main":""}" data-fix="${i}">${x.q?"Answer or fix it":"Fix it"}</button><button class="b" data-drop="${i}">Drop it</button></div>`}</div></div>`).join("")}
+const ok=x=>x.d=x.p.startsWith("Personal")?"Kept in Personal":`Filed in ${x.p}`;
+$("#tri").onclick=e=>{const d=e.target.dataset;if(!e.target.closest("button"))return;
+if("all" in d)I.forEach(x=>{if(!x.d&&!x.u&&!x.q)ok(x)});if(d.ok)ok(I[d.ok]);if(d.drop)I[d.drop].d="Dropped";if(d.undo)I[d.undo].d="";if(d.fix){open=+d.fix}if(d.send){I[d.send].d="Being read again";open=-1}draw();if(d.fix&&open>=0)$(".n-fix textarea").focus()};
+$("#note").onclick=()=>$("#dlg").showModal();$("#cancel").onclick=()=>$("#dlg").close();
+$("#att").onclick=()=>$("#file").hidden=false;$("#unfile").onclick=()=>$("#file").hidden=true;
+$("#save").onclick=()=>{$("#dlg").close();$("#words").value="";$("#file").hidden=true;const t=$("#toast");t.textContent="Note saved. It will be in the Queue once it is sorted.";t.hidden=false;setTimeout(()=>t.hidden=true,3500)};
+const th=m=>{document.documentElement.dataset.theme=m;$("#theme").textContent=m==="dark"?"Light":"Dark"};$("#theme").onclick=()=>th(document.documentElement.dataset.theme==="dark"?"light":"dark");th("dark");draw();
+</script></body></html>
