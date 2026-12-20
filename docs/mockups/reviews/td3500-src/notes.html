@@ -139,7 +139,7 @@ ${open===i?`<div class="n-fix"><label>Put it in <select>${PLACES.map(p=>`<option
 const ok=x=>x.d=x.p.startsWith("Personal")?"Kept in Personal":`Filed in ${x.p}`;
 const hold=(x,l)=>{x.l=l;x.h=5;x.c=setInterval(()=>{x.h--;if(!x.h){clearInterval(x.c);return draw()}const n=document.querySelector(`[data-cd="${I.indexOf(x)}"]`);if(n)n.textContent=x.h+"s"},1000)};
 $("#tri").onclick=e=>{const d=e.target.dataset;if(!e.target.closest("button"))return;
-if(d.back){const x=SENT.splice(d.back,1)[0];I.unshift({s:"Entry",p:x.p,t:x.t,m:"New entry. You brought it back.",r:"Medium",w:x.t.toLowerCase()})}
+if(d.back){open=-1;const x=SENT.splice(d.back,1)[0];I.unshift({s:"Entry",p:x.p,t:x.t,m:"New entry. You brought it back.",r:"Medium",w:x.t.toLowerCase()})}
 if("all" in d)I.forEach(x=>{if(!x.d&&!x.u&&!x.q){ok(x);hold(x,"Correct")}});if(d.ok){ok(I[d.ok]);hold(I[d.ok],"Correct")}if(d.ans){const[a,n]=d.ans.split(",");I[a].d=I[a].a[n][1];hold(I[a],I[a].a[n][0])}if(d.drop){I[d.drop].d="Dropped";hold(I[d.drop],"Drop it")}if(d.undo){clearInterval(I[d.undo].c);I[d.undo].d="";I[d.undo].h=0}if(d.sess)I[d.sess].d="With you in a new session";if(d.fix){open=+d.fix}if(d.send){I[d.send].d="Being read again";hold(I[d.send],"Your words");open=-1}draw();if(d.fix&&open>=0)$(".n-fix textarea").focus()};
 $("#note").onclick=()=>$("#dlg").showModal();$("#cancel").onclick=()=>$("#dlg").close();
 $("#att").onclick=()=>$("#file").hidden=false;$("#unfile").onclick=()=>$("#file").hidden=true;
