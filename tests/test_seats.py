@@ -53,7 +53,7 @@ def test_the_weights_match_the_longest_prefix_and_an_unmatched_model_is_unweighe
     assert seats.weight_for("claude-opus-4-8", W) is W["claude-opus-4"]
     assert seats.weight_for("claude-opus-5-5", W) is W["claude-opus-5-5"]
     assert seats.weight_for("claude-opus-5-1", W) is W["claude-opus-5"]
-    assert seats.weight_for("claude-fable-5-1", W) is W["claude-fable"]
+    assert seats.weight_for("claude-fable-5-1", W) is W["claude-fable-5-1"]
     assert seats.weight_for("gpt-9", W) is None and seats.weight_for("", W) is None
     tokens = {"input": 1_000_000, "output": 0, "cache_read": 2_000_000, "cache_write": 0}
     assert seats.figure_of({"model": "claude-opus-4-8"}, tokens, None, W) == (pytest.approx(6.0), False)
@@ -65,6 +65,16 @@ def test_the_weights_match_the_longest_prefix_and_an_unmatched_model_is_unweighe
     m = _row(ledger, "a")["models"]
     assert list(m) == ["gpt-9"] and (m["gpt-9"]["turns"], m["gpt-9"]["unweighed"], m["gpt-9"]["figure"]) == (1, 1, 0)
     assert m["gpt-9"]["input"] == 1_000_000  # kept in tokens
+
+
+def test_each_family_is_priced_as_its_current_model_and_no_older_models_key_catches_a_newer_one():
+    """§5 `spend.weights` (TD-3519): `claude-opus-5-6` matched the dearer `claude-opus-5` until it had its own key."""
+    for family, current in (("fable", "5-2"), ("opus", "5-6"), ("sonnet", "5-6"), ("haiku", "5-5")):
+        assert seats.weight_for(f"claude-{family}-{current}", W) == W[f"claude-{family}"], family
+    reads = {
+        m: seats.weight_for(m, W)["cache_read"] for m in ("claude-sonnet-5", "claude-sonnet-5-5", "claude-fable-5")
+    }
+    assert reads == {"claude-sonnet-5": 0.2, "claude-sonnet-5-5": 0.1, "claude-fable-5": 1}
 
 
 def test_a_turn_is_charged_by_conversation_then_cwd_then_outside(tmp_path):
@@ -226,7 +236,7 @@ def test_the_reading_merges_a_seats_runs_shares_its_team_and_sums_a_finished_ent
         ("grinder-1", ["w1", "w2"], 6.0, pytest.approx(0.6667, abs=1e-4)),
         ("techlead", ["tl"], 3.0, pytest.approx(0.3333, abs=1e-4)),
     ]
-    assert got["unit"] == "≈$" and got["as_of"] == "2026-10-17" and got["outside"]["figure"] == 0
+    assert got["unit"] == "≈$" and got["as_of"] == W["as_of"] and got["outside"]["figure"] == 0
     (entry,) = got["entries"]
     assert (entry["ref"], entry["figure"], entry["turns"], entry["partial"]) == ("TD-5", 12.0, 4, False)
     assert entry["by_role"] == {"grinder": 9.0, "techlead": 3.0}  # every record's rows, another team's included
