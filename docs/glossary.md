@@ -389,6 +389,14 @@ not mix:
 
 ## Records a person reads
 
+- **entry** — one piece of work, whoever does it and wherever it is kept: the one word the screens use for it.
+  Round it stand *for the team* and *yours* (who does it) and *question* (what it needs the person to answer).
+  Bug, feature or debt is a detail of an entry, never its name. In a repo it is a file of the ledger, and `TD-123` is
+  its number, spelled out nowhere on a screen. *Not:* task, ticket, to-do, technical debt. — **decided** 2026-12-21
+  (Paul); the screens that say otherwise are TD-3505.
+- **board item** — one file of the board: a question or a small step for the person, with a `Due:` date and no number.
+  A word for sessions, files and these docs; on a screen it is a *question*, or an entry that is *yours*. —
+  **decided** 2026-12-21 (Paul), as *entry*.
 - **board** — `docs/user_attention/`: items waiting on the person, one file per item (`<id>.md`, its id
   `YYYY-MM-DD-<8 hex>` and its reference `board:<8 hex>`), each with a `Due:` date; closed ones move under
   `archive/<YYYY-MM>/`, and `docs/user_attention.md` is a stub naming the directory (ledgerboard v3.0). A
