@@ -114,8 +114,8 @@ dialog textarea,.n-fix textarea{width:100%;font:inherit;color:var(--fg);backgrou
 <button class="b main" id="note">+ Entry</button><details class="more n-new"><summary class="b">+ Session ▾</summary><div class="menu"><button>Agent</button><button>Shell</button></div></details><button class="b q" id="theme">Light</button></div>
 <main id="app"><section id="tri"></section>
 <h2>Up next <small>worked from the top</small></h2>
-<div class="k ready"><div class="stub">1<small>next in shopfront</small></div><div class="in"><div class="top"><div class="txt"><div class="t">The size check compares a restored file with itself, so it never fails</div><div class="st"><span>shopfront TD-3</span><span class="p-High">High</span></div></div><div class="side"><button class="b">Start session</button><button class="b q">Details</button></div></div></div></div>
-<div class="k ready"><div class="stub">1<small>in Personal</small></div><div class="in"><div class="top"><div class="txt"><div class="t">Renew the passports before the spring trip</div><div class="st"><span>personal TD-8</span><span>Medium</span></div></div><div class="side"><button class="b">Done</button><button class="b q">Details</button></div></div></div></div>
+<div class="k ready"><div class="stub">1<small>next in shopfront</small></div><div class="in"><div class="top"><div class="txt"><div class="t">The size check compares a restored file with itself, so it never fails</div><div class="st"><span>SHOP-3</span><span class="p-High">High</span></div></div><div class="side"><button class="b">Start session</button><button class="b q">Details</button></div></div></div></div>
+<div class="k ready"><div class="stub">1<small>in Personal</small></div><div class="in"><div class="top"><div class="txt"><div class="t">Renew the passports before the spring trip</div><div class="st"><span>ME-8</span><span>Medium</span></div></div><div class="side"><button class="b">Done</button><button class="b q">Details</button></div></div></div></div>
 </main>
 <dialog id="dlg" aria-labelledby="dh"><h3 id="dh">Add entry</h3><p>One thing or many, in any order. Each becomes its own entry.</p>
 <textarea id="words" rows="7" aria-label="What to add"></textarea><div id="file" class="n-file" hidden>paste-2026-12-19-1412.png <button class="tog" id="unfile">Remove</button></div>
@@ -124,12 +124,12 @@ dialog textarea,.n-fix textarea{width:100%;font:inherit;color:var(--fg);backgrou
 <div class="acts"><button class="b main" id="save">Add</button><button class="b q" id="cancel">Cancel</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script>
-const $=q=>document.querySelector(q),PLACES=["shopfront","catalog","Personal"],WHO={team:"for the team",you:"for you"};
+const $=q=>document.querySelector(q),PLACES=["shopfront","catalog","Personal"],WHO={team:"for the team",you:"yours"};
 const I=[
 {who:"team",p:"shopfront",t:"Search the order list for orders the filters hide",m:"Feature. Could be catalog's instead.",r:"Medium",w:"also on the filter the ability to search things that are not currently shown so they dont appear lost"},
 {who:"team",p:"shopfront",t:"Let a shop owner see their own past orders",m:"Feature",r:"Low",b:"You sent this to catalog, but it reads as shopfront's.",w:"owners should be able to see their past orders"},
-{who:"you",p:"catalog",t:"Get the catalog far enough along to show Sam",m:"",w:"get catalog to the point we can offer it to sam",q:"What has to work before you would show it?",a:[["Answer…",""],["File it, decide later","Filed in catalog, with the question still open"]]},
-{who:"you",p:"Personal",t:"Offer help with websites to people who need it",m:"An idea, and no project fits it",r:"Low",w:"consider offering help to people who need help with their website could be an opportunity for the kids to learn",q:"Is this an idea to keep, or something you mean to do?",u:1,a:[["Keep the idea","Kept in Personal as an idea"],["I'll do it","Added to Personal, for you to do"]]}];
+{who:"you",p:"catalog",t:"Get the catalog far enough along to show Sam",m:"",r:"Medium",w:"get catalog to the point we can offer it to sam",q:"What has to work before you would show it?",a:[["Answer…",""],["File it, decide later","Filed in catalog, with the question still open"]]},
+{who:"you",p:"Personal",t:"Offer help with websites to people who need it",m:"An idea, and no project fits it",r:"Low",w:"consider offering help to people who need help with their website could be an opportunity for the kids to learn",q:"Is this an idea to keep, or something you mean to do?",u:1,a:[["Keep the idea","Kept in Personal as an idea"],["I'll do it","Added to Personal"]]}];
 const SENT=[{t:"The export button is missing on the catalog page",p:"catalog"},{t:"Let a shop owner copy last week's order",p:"shopfront"},{t:"Set up the kids' laptops, and find out what can be done for the tablet",p:"Personal"}];
 let open=-1,sureAsk=false;
 function draw(){const left=I.filter(x=>!x.d),sure=left.filter(x=>!x.u&&!x.q).length;
