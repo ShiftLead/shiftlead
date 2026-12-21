@@ -79,18 +79,20 @@ spend:                                        # §4.4 *Spend per seat* (TD-818):
             claude-opus: {input: 4, output: 20, cache_read: 0.2, cache_write: 8},
             claude-sonnet: {input: 2, output: 10, cache_read: 0.1, cache_write: 4},
             claude-haiku: {input: 0.1, output: 0.5, cache_read: 0.01, cache_write: 0.2},
-            claude-fable-5: {input: 10, output: 50, cache_read: 1, cache_write: 20},      # the longer keys: older models still served, so a /model to one weighs true, and each model a shorter key of an older one would catch (claude-opus-5 catches claude-opus-5-6); the family rows above are the current models' prices
-            claude-fable-5-1: {input: 10, output: 50, cache_read: 0.25, cache_write: 20},
-            claude-fable-5-2: {input: 8, output: 40, cache_read: 0.2, cache_write: 16},
+            claude-fable-5-1: {input: 10, output: 50, cache_read: 0.25, cache_write: 20},      # the older models, each at its own price
+            claude-fable-5: {input: 10, output: 50, cache_read: 1, cache_write: 20},
             claude-opus-5: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
-            claude-opus-5-5: {input: 4, output: 20, cache_read: 0.2, cache_write: 8},
-            claude-opus-5-6: {input: 4, output: 20, cache_read: 0.2, cache_write: 8},
+            claude-opus-4-8: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-7: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-6: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-5: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-1: {input: 15, output: 75, cache_read: 1.5, cache_write: 30},
+            claude-opus-4: {input: 15, output: 75, cache_read: 1.5, cache_write: 30},
             claude-sonnet-5: {input: 2, output: 10, cache_read: 0.2, cache_write: 4},
-            claude-sonnet-5-5: {input: 2, output: 10, cache_read: 0.1, cache_write: 4},
-            claude-sonnet-5-6: {input: 2, output: 10, cache_read: 0.1, cache_write: 4},
-            claude-opus-4: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-sonnet-4-6: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
+            claude-sonnet-4-5: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
             claude-sonnet-4: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
-            claude-haiku-4: {input: 1, output: 5, cache_read: 0.1, cache_write: 2}}   # $ per million tokens per kind, by model prefix (longest wins); a model none matches is drawn unweighed
+            claude-haiku-4-5: {input: 1, output: 5, cache_read: 0.1, cache_write: 2}}   # $ per million tokens per kind, by model prefix (longest wins; a key ending in a version number is that version's alone); a model none matches is drawn unweighed
 usage: {max_age: 1h}                          # §6 *A reading the gate can no longer trust* (read by the gate, set by set_settings, ao gate --max-age and the Settings page's field before the switch, the Tools page's head after it): past it the gate projects; `off` never. A key of its own: every key under usage_gate is an account's usage key, `<adapter>:<account>`
 teams:                                        # per team, by the name org.yml or a repo's teams: defines
   ao-grind:
@@ -134,7 +136,7 @@ reach:                                        # §4.5b *The setting*: the person
   # aud: "4f1c…"                              # cloudflare only: the Access application's audience tag
 ```
 
-  `spend.weights` holds the API's list prices of 2026-12-21 as its default, a key per model family Claude Code reports, at its current model's price, a longer key per older model still served, and one per newer model an older one's key would catch (`claude-opus-5` catches `claude-opus-5-6`) — the values above, the design's own, `as_of` the date they were taken (a newer list price, or a new model's, is put right here and in the code by a pull request that moves `as_of`; the person's own price is a settings change and wins), `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
+  `spend.weights` holds the API's list prices of 2026-12-21 as its default, a key per model family Claude Code reports, at its current model's price, and one per older model whose price differs — the values above, the design's own, `as_of` the date they were taken (a newer list price, or a new model's, is put right here and in the code by a pull request that moves `as_of`; the person's own price is a settings change and replaces its key's), a key matched as a prefix, the longest first, where **a key that ends in a version number is that version's alone**, its dated ids included (`claude-opus-5` is not `claude-opus-5-6`'s), so a family's price, the shipped one or the person's, covers its current models and any newer one no key names, `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
   `usage_gate:` is keyed by **account**, the usage key `<adapter>:<account>` the reading is kept under (§4.2a, §6 *A reserve is the account's*, TD-1581), never by profile. A metered account's reserve is an amount per window (§6 *Usage gate*) — `"claude-code:grind-api": {day: "$5", week: "$20"}` or `{day: "2M tok"}` — read against the account's spend (§4.2a), where a subscription account's is a percent; the unit says which, and one that does not fit the account's billing is refused, naming it. An account absent under `usage_gate:` has no line on any window; a team absent under `teams:` has
   no schedule, no stop time and no priority, and starts the team, or the member, when work appears (`on_work: start`); a repo absent under `repos:` promotes by hand, is pulled (§6 *Pull*: `pull: false` is the opt-out), and has its mechanical sync PRs merged at the home (§6 *Sync*: `sync: {auto: false}` is the opt-out).
   **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own

@@ -472,7 +472,7 @@ def test_the_weights_card_writes_spend_weights_through_set_settings(subprocess_a
 
     with TestClient(create_app()) as c:
         page = c.get("/settings").text
-        assert 'id="setweights"' in page and 'value="claude-opus-5-5"' in page and 'href="/spend"' in page
+        assert 'id="setweights"' in page and 'value="claude-opus-5"' in page and 'href="/spend"' in page
         assert "API-equivalent" in page and 'name="as_of" value="2026-12-21"' in page
         assert 'aria-label="put claude-opus back at its default price on Save"' in page
         rows = [{"model": "claude-opus", "input": "6", "output": "30", "cache_read": "", "cache_write": ""},

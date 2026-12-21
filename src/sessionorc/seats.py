@@ -48,26 +48,28 @@ PAST = (200_000, 300_000)  # the context marks a row's figure is kept past (TD-4
 ROOT_GONE = ""  # a cursor's `root` when the `cwd`'s worktree could not be read: no record by `cwd`
 
 # §5 `spend.weights`' default: the API's list prices of `as_of`, $ per million tokens per kind, by
-# model prefix (the longest wins). A family's bare key is its current model's price. An older model still served,
-# and each model a shorter key of an older one would catch (`claude-opus-5` catches `claude-opus-5-6`), has its own.
+# model prefix (`weight_for`). A family's bare key is its current model's price and covers every model
+# no row names, a newer one too; each other row is an older model at a price of its own.
 WEIGHTS: dict[str, Any] = {
     "as_of": "2026-12-21",
     "claude-fable": {"input": 8, "output": 40, "cache_read": 0.2, "cache_write": 16},
     "claude-opus": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 8},
     "claude-sonnet": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write": 4},
     "claude-haiku": {"input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.2},
-    "claude-fable-5": {"input": 10, "output": 50, "cache_read": 1, "cache_write": 20},
     "claude-fable-5-1": {"input": 10, "output": 50, "cache_read": 0.25, "cache_write": 20},
-    "claude-fable-5-2": {"input": 8, "output": 40, "cache_read": 0.2, "cache_write": 16},
+    "claude-fable-5": {"input": 10, "output": 50, "cache_read": 1, "cache_write": 20},
     "claude-opus-5": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
-    "claude-opus-5-5": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 8},
-    "claude-opus-5-6": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 8},
+    "claude-opus-4-8": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-7": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-6": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-5": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-1": {"input": 15, "output": 75, "cache_read": 1.5, "cache_write": 30},
+    "claude-opus-4": {"input": 15, "output": 75, "cache_read": 1.5, "cache_write": 30},
     "claude-sonnet-5": {"input": 2, "output": 10, "cache_read": 0.2, "cache_write": 4},
-    "claude-sonnet-5-5": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write": 4},
-    "claude-sonnet-5-6": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write": 4},
-    "claude-opus-4": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-sonnet-4-6": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
+    "claude-sonnet-4-5": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
     "claude-sonnet-4": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
-    "claude-haiku-4": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 2},
+    "claude-haiku-4-5": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 2},
 }
 
 
@@ -121,9 +123,15 @@ def text_of(ledger: dict[str, Any], *, yielding: bool = False) -> str:
 # -- weighing ------------------------------------------------------------------------------------
 
 
+def _covers(key: str, model: str) -> bool:
+    """Whether the weight `key` is for `model`: its prefix, but a key that ends in a version number is that version's
+    alone, its dated ids included, so `claude-opus-5` is not `claude-opus-5-6`'s and `grok-4` not `grok-4.7`'s."""
+    return model.startswith(key) and not (key[-1:].isdigit() and re.match(r"\d|[-.]\d{1,2}(?!\d)", model[len(key) :]))
+
+
 def weight_for(model: str, weights: dict[str, Any]) -> dict[str, float] | None:
-    """The weights of the longest key `model` starts with, or None when none matches (unweighed)."""
-    keys = [k for k, v in weights.items() if k != "as_of" and isinstance(v, dict) and model.startswith(k)]
+    """The weights of the longest key that covers `model` (`_covers`), or None when none does (unweighed)."""
+    keys = [k for k, v in weights.items() if k != "as_of" and isinstance(v, dict) and _covers(k, model)]
     return weights[max(keys, key=len)] if model and keys else None
 
 
