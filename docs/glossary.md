@@ -390,7 +390,7 @@ not mix:
 ## Records a person reads
 
 - **entry** — one piece of work, whoever does it and wherever it is kept: the one word the screens use for it.
-  Round it stand *for the team* and *yours* (who does it) and *question* (what it needs the person to answer).
+  Beside it stand *for the team* and *yours* (who does it; see **person's step**) and *question* (what it needs the person to answer).
   Bug, feature or debt is a detail of an entry, never its name. In a repo it is a file of the ledger, and `TD-123` is
   its number, spelled out nowhere on a screen. *Not:* task, ticket, to-do, technical debt. — **decided** 2026-12-21
   (Paul); the screens that say otherwise are TD-3505.
@@ -412,7 +412,7 @@ not mix:
   *proposed* 2026-11-13 (the designer).
 - **ledger** — a v2 directory `docs/ledger/` of one `TD-NNN.md` per entry, as shiftlead's is since TD-1195, or a v1 file `docs/technical_debt.md` (design §4.4 *Either layout*, TD-1143): known issues and deferred work as `TD-NNN` entries. —
   *proposed*.
-- **Add entry** — the form by which the person puts an entry in the ledger from a page: their
+- **Add entry** — the form by which the person puts an entry in a repo's ledger from a page: their
   words and a Type, then **Hand to the techlead** (mail that fills the seat, which drafts the
   entry and lands it by PR) or **Open a session** (an interactive session with the words in its
   composer, not sent). The page writes no file (design §4.9 *Add an entry to the ledger*).
