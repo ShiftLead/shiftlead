@@ -1,5 +1,5 @@
 # Shiftlead's own flow for ao-grind (TD-3041; design §4.9c *Where flows and roles live*, *The built-in flows*):
-# `design-wise`'s stages as they stood at the build, with its two audits narrowed to the paths each reads, the docs
+# `design-wise`'s stages, with its two audits narrowed to the paths each reads, the docs
 # audit fixing the docs wording itself (`fixes:`) and the tests audit measuring coverage first (`coverage:`).
 format: 3
 name: design-wise-shiftlead
