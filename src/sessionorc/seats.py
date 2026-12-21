@@ -5,7 +5,8 @@ on it; this one answers *who spent it*, for every profile, a subscription's incl
 gates on it. Each turn the adapter reports (§4.3 *Spend per turn*) is
 
 - **weighed**: its `cost`, else the metered profile's prices, else the person's weights (§5
-  `spend.weights`) by the turn's `model`'s longest prefix, else *unweighed* and kept in tokens;
+  `spend.weights`) by the longest key that covers the turn's `model` (`weight_for`), else
+  *unweighed* and kept in tokens;
 - **owned**: by the record whose `adapter_id` is the turn's conversation or whose `transcript` is its
   source, else by the record whose `dir` is the turn's `cwd` or above it (the deepest) inside the
   `cwd`'s git worktree, else by *outside shiftlead* — the owner found once per transcript and kept on
