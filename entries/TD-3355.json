@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,10 @@
    "head": "39eb91ac710868c29fd7728bb1b1a7d9869b21c5",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "39eb91ac710868c29fd7728bb1b1a7d9869b21c5",
+   "passed": true
   }
  },
  "history": [
@@ -162,6 +166,15 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T15:11:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "39eb91ac710868c29fd7728bb1b1a7d9869b21c5",
+   "at": "2026-12-22T15:12:03Z"
   }
  ],
  "intent": null,
@@ -183,5 +196,10 @@
   "ao-shiftlead-review-td-3355": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "39eb91ac710868c29fd7728bb1b1a7d9869b21c5",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
