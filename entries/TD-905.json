@@ -2,22 +2,29 @@
  "id": "TD-905",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-905",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-905",
  "pr": 6514,
- "entered_at": "2026-12-22T21:57:42Z",
+ "entered_at": "2026-12-22T22:01:54Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "661b8aded770c891923fb15b2974054aff8d1e90",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -100,6 +107,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T21:57:42Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 661b8aded. Live /queue draws Done\u2026 and Back to design\u2026 in the row menus and no Hold\u2026 control (retired by TD-1297). The press, its tell and its refusal are held end to end by tests/test_board.py's road test, and the tell and road tests pass here (2 and 23). TD-3551's claims match base.html and app.js. The builder's scratch-home presses were not repeated.",
+   "by": "ao-shiftlead-review-td-905",
+   "to": "protected-read",
+   "head": "661b8aded770c891923fb15b2974054aff8d1e90",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-905",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T21:59:11Z",
+    "ended": "2026-12-22T22:01:54Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 220381,
+      "cache_write": 69158,
+      "input": 8,
+      "output": 2455,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6465
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T22:01:54Z"
   }
  ],
  "intent": null,
