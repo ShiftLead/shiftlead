@@ -2,22 +2,29 @@
  "id": "TD-3355",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3355",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3355",
  "pr": 6473,
- "entered_at": "2026-12-22T15:08:15Z",
+ "entered_at": "2026-12-22T15:11:29Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "39eb91ac710868c29fd7728bb1b1a7d9869b21c5",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -114,6 +121,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T15:08:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 39eb91ac7. Tests only, plus the entry archived. Replaced each of the five named lines with pass, one at a time, and ran test_op_counts, test_rank and test_balance: each change fails exactly the one test the PR names; unmodified, 57 pass (four runs). ruff and the ledger check are clean. The full suite was not rerun here; cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-review-td-3355",
+   "to": "protected-read",
+   "head": "39eb91ac710868c29fd7728bb1b1a7d9869b21c5",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3355",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T15:08:56Z",
+    "ended": "2026-12-22T15:11:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 234579,
+      "cache_write": 69864,
+      "input": 8,
+      "output": 2786,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6616
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T15:11:29Z"
   }
  ],
  "intent": null,
