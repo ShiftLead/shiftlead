@@ -10,23 +10,13 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Back to Design": "design",
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "f117c50f137d",
-  "ask": "Design ended as other, what next?",
-  "context": "Already designed and built: design PR #6065 merged 2026-12-14 (Paul's Go after four rounds); its builds TD-3248 (#6097) and TD-3249 (#6111) and its live read TD-3280 are all resolved and archived. TD-3247 is a design entry with no open part, left open only because TD-3249's PR did not archive it: it wants the home's Archive the entry (design \u00a74.9c Who archives the entry), not another design.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-16T09:23:26Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -57,7 +47,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-22T18:10:09Z",
  "spent_before": {
   "ao-shiftlead-design-td-3247": {}
  },
