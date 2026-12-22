@@ -75,8 +75,9 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def test_the_vendoring_script_copies_the_package_and_no_fixtures(tmp_path):
-    """Run on a made-up release, from a copy of the script, so it writes into a tree of its own."""
+def _vendor(tmp_path, run_py=""):
+    """Run the script on a made-up release, from a copy of it, so it writes into a tree of its own; `run_py` is the
+    release's own header check, run from the tag."""
     source, tree = tmp_path / "source", tmp_path / "tree"
     body = b"# a module\n"
     header = f"# ledgerboard v9.9 sha256:{hashlib.sha256(body).hexdigest()}\n".encode()
@@ -84,7 +85,7 @@ def test_the_vendoring_script_copies_the_package_and_no_fixtures(tmp_path):
     for name in PACKAGE_FILES:
         (source / "ledgerboard" / name).write_bytes(header + body)
     (source / "fixtures").mkdir()
-    (source / "fixtures" / "run.py").write_text("")  # the release's header check, run from the tag
+    (source / "fixtures" / "run.py").write_text(run_py)
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t"}
     env |= {"GIT_COMMITTER_EMAIL": "t@t", "LEDGERBOARD_SRC": str(source)}
     for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "r"], ["tag", "v9.9"]):
@@ -98,9 +99,20 @@ def test_the_vendoring_script_copies_the_package_and_no_fixtures(tmp_path):
         ["bash", str(tree / "scripts" / "vendor_ledgerboard.sh"), "v9.9"],
         env=env, capture_output=True, text=True, timeout=60, check=False,
     )  # fmt: skip
+    return got, source, tree
 
+
+def test_the_vendoring_script_copies_the_package_and_no_fixtures(tmp_path):
+    got, source, tree = _vendor(tmp_path)
     assert got.returncode == 0, got.stdout + got.stderr
     tag, files = _manifest(tree / "tests" / "ledgerboard.vendored")
     assert tag == "v9.9"
     assert files == {f"src/sessionorc/ledgerboard/{n}": _sha256(source / "ledgerboard" / n) for n in PACKAGE_FILES}
     assert sorted(p.name for p in (tree / "tests").iterdir()) == ["ledgerboard.vendored"]
+
+
+def test_the_vendoring_script_stops_when_the_releases_header_check_fails(tmp_path):
+    """The tag's own run.py is still run: a release whose header check fails is not vendored."""
+    got, _, tree = _vendor(tmp_path, run_py="import sys\nsys.exit(1)\n")
+    assert got.returncode != 0
+    assert not (tree / "tests" / "ledgerboard.vendored").exists()

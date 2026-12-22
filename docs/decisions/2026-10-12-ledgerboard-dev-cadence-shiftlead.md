@@ -132,7 +132,7 @@ Pure functions over text; anything outside the text is passed in.
   header's hash and tag intact, and as `tests/ledgerboard.vendored` lists it.
 - **A new release reaches ShiftLead in one PR: the sync PR.** The sync brings the new
   `scripts/ledgerboard.py`; the same PR runs `vendor_ledgerboard.sh <tag>` (the tag read from the synced
-  header), which replaces the wheel copy and the fixtures, so the byte-equality test never merges a
+  header), which replaces the wheel copy (and the fixtures, until TD-3512), so the byte-equality test never merges a
   half-taken release and ShiftLead can never run ahead of dev-cadence's lock. A lagging ShiftLead is one
   that has not synced, never one with two versions.
 - **`ledgerboard.py` is in no rule's opt-out set** in `sync.sh`: every consumer that has any of the
