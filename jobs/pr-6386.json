@@ -5,17 +5,29 @@
  "object": "6386",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-6386",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-17T21:07:50Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "td3464-rule13-pr-reading-tests",
+ "pr": 6386,
+ "entered_at": "2026-12-22T15:39:39Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-6386",
+   "to": "review",
+   "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
+   "at": "2026-12-22T15:39:39Z"
+  }
+ ],
  "closed_at": null
 }
