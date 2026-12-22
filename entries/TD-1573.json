@@ -6,28 +6,15 @@
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-05T01:30:33Z",
+ "entered_at": "2026-12-22T17:32:18Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Back to Design": "design",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "48fb40cfa5eb",
-  "ask": "Design ended as other, what next?",
-  "context": "Nothing left to design: TD-1573's re-read design merged (#5123) and its only build TD-2604 merged and archived (#5362), but that PR did not archive TD-1573. Per design \u00a74.9c (Who archives the entry), a design entry left open after its last part merged goes to the person with 'Archive the entry'; that is the archive this entry needs, not another design.",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-05T01:31:16Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: its PR merged; archive the entry.",
  "verdicts": {},
  "history": [
   {
@@ -66,6 +53,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-05T01:31:16Z"
+  },
+  {
+   "from": "design",
+   "outcome": "answer",
+   "reason": "Something else: its PR merged; archive the entry.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-22T17:32:18Z"
   }
  ],
  "intent": null,
@@ -74,5 +70,7 @@
   "ao-shiftlead-design-td-1573": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
