@@ -5,19 +5,26 @@
  "object": "6468",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6468",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3195/until-2026-12-22",
  "pr": 6468,
- "entered_at": "2026-12-22T21:10:08Z",
+ "entered_at": "2026-12-22T21:11:53Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "2ecf9835ba63a8a0a03bc1a678fd9409a3d60864",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "2ecf9835ba63a8a0a03bc1a678fd9409a3d60864",
    "at": "2026-12-22T21:10:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Head 2ecf9835b: the diff drops only 'until 2026-12-22' from TD-3195 and adds its Log line. The UTC date is reached; no other gate stands. Step 0 checked: TD-3191, TD-3192 and TD-3193 are archived Resolved at 2994e1b, which promote/live contains, and press-timings.jsonl holds 174 presses from 2026-12-14 to 2026-12-22, every day covered. Precheck green, mergeable. For information, not a finding: PR #6476, open, already builds TD-3195 and touches the same entry's work, so whichever merges second may need its ledger entry redone by the helper.",
+   "by": "ao-shiftlead-review-job-pr-6468",
+   "to": "protected-read",
+   "head": "2ecf9835ba63a8a0a03bc1a678fd9409a3d60864",
+   "at": "2026-12-22T21:11:53Z"
   }
  ],
  "closed_at": null
