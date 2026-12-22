@@ -533,6 +533,8 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .sc-slot > .status { height: calc(2 * 1.55em); padding: 0 0 0 10px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sc-slot > .status.tail { white-space: pre-line; color: var(--muted); }
 .sc-slot > .caption { height: calc(var(--lh) * 1em); } .sc-slot > .caption.ready { color: var(--fg); }
+/* the adapter line takes an empty caption's room, so the slot above it keeps its two lines (§4.5a, TD-3443) */
+.sc-slot:has(> .no-adapter) > .caption:empty { display: none; }
 /* the foot (TD-095, second pass): the next act outlined at normal strength, the rest plain links at
    normal strength — never the dimmed grey a disabled control wears — and Allow the one filled button */
 .sc-foot .btn.next { background-color: transparent; color: var(--fg); border-color: var(--muted); }

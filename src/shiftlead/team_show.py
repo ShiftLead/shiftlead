@@ -18,6 +18,7 @@ import yaml
 
 from sessionorc import builtinstore, cadence, gitinfo, logins, teamstore
 from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE
+from sessionorc.instants import instant
 from shiftlead import cure, flow3, flow_save, flowdefs, repoconfig, stage_audit, stage_audit_pass
 from shiftlead import org as orgmod
 from shiftlead.stage_acts import switch_case
@@ -103,9 +104,8 @@ def node_note(node: teamstore.HostLogins, now: datetime | None = None) -> str | 
         return f"not checked: {node.why}"
     if node.up:
         return None
-    try:
-        at = datetime.fromisoformat(str(node.passed_at).replace("Z", "+00:00"))
-    except ValueError:
+    at = instant(node.passed_at)
+    if at is None:
         return f"as {node.host} last reported"
     secs = max(0, int(((now or datetime.now(UTC)) - at).total_seconds()))
     n, unit = next(((secs // s, u) for s, u in ((86400, "d"), (3600, "h"), (60, "m")) if secs >= s), (secs, "s"))

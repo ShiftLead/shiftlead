@@ -484,7 +484,7 @@ class SpendMixin:
     async def _read_seats(self, name: str, prof: str, cursors: dict[str, int]) -> dict[str, Any] | None:
         """The adapter's `spend` for `prof` from `cursors`, or None with its reason logged once per change. The pair's
         reason is kept in `_seat_why` (`ok`, `no spend`, or the adapter's), which `_seat_failed` reads (TD-3025)."""
-        ad = adapters.get(name)
+        ad = adapters.find(name)
         if not callable(getattr(ad, "spend", None)):
             self._seat_why[(name, prof)] = "no spend"
             return None

@@ -89,6 +89,27 @@ out.status = { status: z.dataset.status, cls: z.className, director: z.dataset.d
 AO.qStatusPatch(z, "needs you", false);
 out.status_back = { words: right.children.map((x) => [x.className, x.textContent]),
   director: z.dataset.director !== undefined };
+// a *stalled* from a stub with its link is a link to its holder with the stub's title; with none, plain words; a
+// card that reads *stalled* in both is patched again where the holder differs, never keeping the earlier link (TD-3421)
+const words = (el) => el.children[0].children[0].children.map((x) => [x.tagName, x.className, x.textContent,
+  x.getAttribute("href"), x.getAttribute("title")]);
+const s1 = qc("g-up_next st-ready", "ready");
+AO.qStatusPatch(s1, "stalled", false, { id: "w 1", title: "idle since 06:29 · open w" });
+out.stalled_link = words(s1);
+out.stalled_key_drawn = AO.qStalledKey(s1);
+AO.qStatusPatch(s1, "stalled", false, { id: "v", title: "idle since 07:00 · open v" });
+out.stalled_other = words(s1);
+const s2 = qc("g-up_next st-ready", "ready");
+AO.qStatusPatch(s2, "stalled", false);
+out.stalled_plain = words(s2);
+AO.qStatusPatch(s2, "stalled", false, { id: "v", title: "open v" });
+out.stalled_plain_to_link = words(s2);
+// a server-drawn link, as the template draws it: its key is its holder's id and title
+const s3 = h("div", "qcard g-up_next st-stalled", { "data-card": "Z", "data-status": "stalled" }, [
+  h("div", "qhead", {}, [h("span", "qright", {}, [
+    h("a", "qstatus s-stalled", { href: "/focus/w", title: "open w", text: "stalled" })])])]);
+out.stalled_key_server = [AO.qStalledKey(s3), AO.qStubStalledKey("stalled", { id: "w", title: "open w" }),
+  AO.qStubStalledKey("ready", { id: "w", title: "open w" }), AO.qStubStalledKey("stalled", undefined)];
 
 // ---- Waiting's stubs (TD-3330): on `#qwaiting`, `data-wpast` and `data-waiting`, placed in Waiting by its order ----
 const wsec = (order, past, cards) => h("section", "qgroup", { id: "qwaiting", "data-group": "waiting",
@@ -198,6 +219,25 @@ def test_a_drawn_cards_status_is_patched_from_its_stub(got):
         "words": [["qstatus s-ready", "ready"]],
     }
     assert got["status_back"] == {"words": [["qstatus needsyou", "Needs you"]], "director": False}
+
+
+def test_a_stalled_status_from_a_stub_opens_its_holder_with_the_stubs_title(got):
+    title = "idle since 06:29 · open w"
+    assert got["stalled_link"] == [["A", "qstatus s-stalled", "stalled", "/focus/w%201", title]]
+    assert got["stalled_key_drawn"] == "w 1\n" + title
+    assert got["stalled_plain"] == [["SPAN", "qstatus s-stalled", "stalled", None, None]]
+
+
+def test_a_card_stalled_in_both_takes_the_new_holders_link(got):
+    assert got["stalled_other"] == [["A", "qstatus s-stalled", "stalled", "/focus/v", "idle since 07:00 · open v"]]
+    assert got["stalled_plain_to_link"] == [["A", "qstatus s-stalled", "stalled", "/focus/v", "open v"]]
+    assert got["stalled_key_server"] == ["w\nopen w", "w\nopen w", "", ""]
+
+
+def test_the_stub_patch_compares_the_stalled_link():
+    q = _queue_js()
+    assert "AO.qStalledKey(el) === AO.qStubStalledKey(st.stub.status, st.stub.stalled)" in q
+    assert "AO.qStatusPatch(el, st.stub.status, said, st.stub.stalled)" in q
 
 
 # ---- the page's wiring, pinned by its source ----

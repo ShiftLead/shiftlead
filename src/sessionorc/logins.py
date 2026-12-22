@@ -21,12 +21,13 @@ import tempfile
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from sessionorc import defs, naming, paths, reading, yamltext
+from sessionorc import defs, instants, naming, paths, reading, yamltext
 
 LOGINS_FILE = "logins.yml"
 
@@ -44,6 +45,43 @@ STATE_WORDS = {
     "not_signed_in": "not signed in",
     "name_account": "signed in — name its account",
 }
+
+
+def state_said(lg: Mapping[str, Any], now: datetime | None = None) -> str:
+    """A login's state in the words the Tools page and `ao tools` both print (§4.2b *A login's state*): *limited till
+    17:50* in local time, the weekday in front once the reset is not today (a week's cap); *limited* with no reset to
+    read; an unknown state as it is."""
+    state = str(lg.get("state") or "")
+    said = STATE_WORDS.get(state, state)
+    if state == "limited" and (till := instants.instant(lg.get("till"))):  # no offset reads as UTC (§4.4)
+        local = till.astimezone()
+        today = (now or datetime.now(UTC)).astimezone().date()
+        said = f"{said} till {local:{'%H:%M' if local.date() == today else '%a %H:%M'}}"
+    return said
+
+
+def tree(card: Mapping[str, Any]) -> dict[str, Any]:
+    """A tool card's logins in their places, as the Tools page and `ao tools` both draw them (§4.2b *The page*,
+    TD-1974): `accounts`, each account with the logins under it (`{"account": …, "logins": […]}`, a login not signed
+    in is never under one), then `unsigned` (*Not signed in*) and `naming` (*Signed in, account not named*), in the
+    card's order."""
+    logs = list(card.get("logins") or [])
+    accounts = []
+    for a in card.get("accounts") or []:
+        k = str(a.get("key") or "")
+        accounts.append(
+            {
+                "account": a,
+                "logins": [lg for lg in logs if lg.get("account") == k and lg.get("state") != "not_signed_in"],
+            }
+        )
+    placed = {id(lg) for a in accounts for lg in a["logins"]}
+    rest = [lg for lg in logs if id(lg) not in placed]
+    return {
+        "accounts": accounts,
+        "unsigned": [lg for lg in rest if lg.get("state") != "name_account"],
+        "naming": [lg for lg in rest if lg.get("state") == "name_account"],
+    }
 
 
 class LoginError(ValueError):

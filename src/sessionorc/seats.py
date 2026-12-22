@@ -5,7 +5,8 @@ on it; this one answers *who spent it*, for every profile, a subscription's incl
 gates on it. Each turn the adapter reports (§4.3 *Spend per turn*) is
 
 - **weighed**: its `cost`, else the metered profile's prices, else the person's weights (§5
-  `spend.weights`) by the turn's `model`'s longest prefix, else *unweighed* and kept in tokens;
+  `spend.weights`) by the longest key that covers the turn's `model` (`weight_for`), else
+  *unweighed* and kept in tokens;
 - **owned**: by the record whose `adapter_id` is the turn's conversation or whose `transcript` is its
   source, else by the record whose `dir` is the turn's `cwd` or above it (the deepest) inside the
   `cwd`'s git worktree, else by *outside shiftlead* — the owner found once per transcript and kept on
@@ -34,6 +35,7 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import spend as spend_mod
+from sessionorc.instants import instant
 from sessionorc.models import is_ended
 from sessionorc.store import _atomic_write
 
@@ -47,18 +49,28 @@ PAST = (200_000, 300_000)  # the context marks a row's figure is kept past (TD-4
 ROOT_GONE = ""  # a cursor's `root` when the `cwd`'s worktree could not be read: no record by `cwd`
 
 # §5 `spend.weights`' default: the API's list prices of `as_of`, $ per million tokens per kind, by
-# model prefix (the longest wins). A newer price is the person's settings change, not an edit here.
+# model prefix (`weight_for`). A family's bare key is its current model's price and covers every model
+# no row names, a newer one too; each other row is an older model at a price of its own.
 WEIGHTS: dict[str, Any] = {
-    "as_of": "2026-10-17",
-    "claude-fable": {"input": 10, "output": 50, "cache_read": 0.25, "cache_write": 20},
+    "as_of": "2026-12-21",
+    "claude-fable": {"input": 8, "output": 40, "cache_read": 0.2, "cache_write": 16},
     "claude-opus": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 8},
-    "claude-sonnet": {"input": 2, "output": 10, "cache_read": 0.2, "cache_write": 4},
+    "claude-sonnet": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write": 4},
     "claude-haiku": {"input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.2},
+    "claude-fable-5-1": {"input": 10, "output": 50, "cache_read": 0.25, "cache_write": 20},
+    "claude-fable-5": {"input": 10, "output": 50, "cache_read": 1, "cache_write": 20},
     "claude-opus-5": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
-    "claude-opus-5-5": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 8},
-    "claude-opus-4": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-8": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-7": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-6": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-5": {"input": 5, "output": 25, "cache_read": 0.5, "cache_write": 10},
+    "claude-opus-4-1": {"input": 15, "output": 75, "cache_read": 1.5, "cache_write": 30},
+    "claude-opus-4": {"input": 15, "output": 75, "cache_read": 1.5, "cache_write": 30},
+    "claude-sonnet-5": {"input": 2, "output": 10, "cache_read": 0.2, "cache_write": 4},
+    "claude-sonnet-4-6": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
+    "claude-sonnet-4-5": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
     "claude-sonnet-4": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
-    "claude-haiku-4": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 2},
+    "claude-haiku-4-5": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 2},
 }
 
 
@@ -112,9 +124,15 @@ def text_of(ledger: dict[str, Any], *, yielding: bool = False) -> str:
 # -- weighing ------------------------------------------------------------------------------------
 
 
+def _covers(key: str, model: str) -> bool:
+    """Whether the weight `key` is for `model`: its prefix, but a key that ends in a version number is that version's
+    alone, its dated ids included, so `claude-opus-5` is not `claude-opus-5-6`'s and `grok-4` not `grok-4.7`'s."""
+    return model.startswith(key) and not (key[-1:].isdigit() and re.match(r"\d|[-.]\d{1,2}(?!\d)", model[len(key) :]))
+
+
 def weight_for(model: str, weights: dict[str, Any]) -> dict[str, float] | None:
-    """The weights of the longest key `model` starts with, or None when none matches (unweighed)."""
-    keys = [k for k, v in weights.items() if k != "as_of" and isinstance(v, dict) and model.startswith(k)]
+    """The weights of the longest key that covers `model` (`_covers`), or None when none does (unweighed)."""
+    keys = [k for k, v in weights.items() if k != "as_of" and isinstance(v, dict) and _covers(k, model)]
     return weights[max(keys, key=len)] if model and keys else None
 
 
@@ -241,7 +259,7 @@ def take(
         keep = spend_mod._fresh(cur, turns)
         back = backfill and not cur  # a transcript another profile's read already holds reads on as live
         if not cur:  # new to this host: never more than the fortnight, a backfill's or a copied-in file's
-            keep = [(t, k) for t, k in keep if (w := spend_mod._when(t.get("at"))) is not None and w >= oldest]
+            keep = [(t, k) for t, k in keep if (w := instant(t.get("at"))) is not None and w >= oldest]
         owner = cur.get("owner")
         root = cur.get("root")
         if keep and (owner is None or owner == OUTSIDE):
@@ -286,7 +304,7 @@ def _charge(
     now: datetime,
 ) -> None:
     """One turn into its day's row (the day its `at` carries in the home's zone) for record `rid`."""
-    when = spend_mod._when(turn.get("at"))
+    when = instant(turn.get("at"))
     day = (when.astimezone(now.tzinfo) if when else now).date().isoformat()
     row = ledger.setdefault("days", {}).setdefault(day, {}).get(rid)
     if row is None:
@@ -801,5 +819,5 @@ def _finished(figs: dict[str, float]) -> dict[str, Any]:
 
 def _local_day(stamp: str, resets: datetime) -> str:
     """An instant's day in the zone the window's reset is in (the home's), `""` for no instant."""
-    w = spend_mod._when(stamp)
+    w = instant(stamp)
     return w.astimezone(resets.tzinfo).date().isoformat() if w else ""

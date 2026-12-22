@@ -265,8 +265,10 @@ class Run:
         step: Step,
         regroup: Callable[[Any], Awaitable[dict[str, Any]]],
         omit: tuple[str, ...] = (),
+        clear: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self._open, self._seed, self._step, self._regroup = open_client, seed, step, regroup
+        self._clear = clear  # awaited before the flush reads the groups: a build of the rows goes first (TD-3463)
         self._omit = omit  # what the subscription's `repos` events leave out (TD-754)
         self.streams: list[Stream] = []
         self.state: Any = None
@@ -362,6 +364,8 @@ class Run:
         while True:
             await self.dirty.wait()
             await asyncio.sleep(max(0.0, self._at + HEADS_EVERY - time.monotonic()))
+            if self._clear is not None:  # before the lock, so no delta waits with it
+                await self._clear()
             async with self.lock:
                 if not self.dirty.is_set():
                     continue
@@ -460,8 +464,9 @@ class Fanout:
         step: Step,
         regroup: Callable[[Any], Awaitable[dict[str, Any]]],
         omit: tuple[str, ...] = (),
+        clear: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
-        self._parts = (open_client, seed, step, regroup, omit)
+        self._parts = (open_client, seed, step, regroup, omit, clear)
         self.run: Run | None = None
 
     def join(self, s: Stream) -> None:

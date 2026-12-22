@@ -20,6 +20,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import FILL_CEILING, FILL_WINDOW, LEASE_TTL, SCALE_STEP, _parse, _recent, log, on_its_own
 from sessionorc.agent_tick import _orders
+from sessionorc.gitinfo import clean_and_pushed
 from sessionorc.models import DEAD, ProgressEntry, Session, is_live, now_iso, winding
 
 
@@ -335,8 +336,7 @@ class ScaleMixin:
         elif _held_since(s):
             return True
         else:
-            git = s.git or {}
-            if not all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed")):
+            if not clean_and_pushed(s.git):
                 return True  # exited with work left, or not known: kept as it stands, for a person
         at = now_iso()
         for e in s.progress:

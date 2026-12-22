@@ -51,6 +51,7 @@ from sessionorc.agent_common import (
     restart_waits,
 )
 from sessionorc.client import call_sync
+from sessionorc.instants import instant
 from sessionorc.models import DEAD, PERSON, is_ended, is_live, normalize_ref, open_prompts
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
@@ -64,8 +65,6 @@ from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_vie
 from .common import (
     _age,
     _countdown,
-    _instant,
-    _iso,
     _left,
     aged,
     clauses,
@@ -252,7 +251,7 @@ def unclosed_mark(v: dict[str, Any], now: datetime) -> tuple[str, str] | None:
     and could not close `WRAPUP_GRACE` later — never idle, `needs-you`, `limited`, or holding work
     — else None. Read from the record each time: nothing more is stored, and the row leaves when
     the manager is closed or a member at work takes the wind-down back."""
-    sent = _instant(v.get("finished_sent_at"))
+    sent = instant(v.get("finished_sent_at"))
     if sent is None or not is_live(v):
         return None
     if now - sent < WRAPUP_GRACE:
@@ -302,7 +301,7 @@ def held_mail_mark(v: dict[str, Any], names: Mapping[str, str], now: datetime) -
         return None
     if not (v.get("team") or v.get("controllers")) or not v.get("unread_unrung"):
         return None
-    start = _instant(v.get("held_mail_at"))
+    start = instant(v.get("held_mail_at"))
     if start is None or now - start < HELD_MAIL:
         return None
     held = "held since before this was recorded"
@@ -1645,6 +1644,8 @@ def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
         return f"{team} waits for {hosts} to answer"
     if why == "tmux":
         return f"{team} waits for the tmux server's unit to run"
+    if why == "adapter":
+        return f"{team} waits for the {held.get('adapter')} adapter on {held.get('host')}"
     if why == "nothing":
         return f"{team} has no record left to start"
     if why == "wound_down":
@@ -2112,6 +2113,8 @@ def work_held_said(held: Any, now: datetime) -> list[str | dict[str, str]]:
         return [f"{(down[0] if down else held.get('host')) or 'a host'} is unreachable"]
     if why == "tmux":
         return ["the tmux server's unit is not running"]
+    if why == "adapter":  # a member's tool, in the card's own words (§4.3, TD-3443)
+        return [f"no {held.get('adapter')} adapter on {held.get('host')}"]
     if why == "nothing":
         return ["no record to start"]
     if why == "balance":
@@ -2915,6 +2918,50 @@ def board_detail(it: Mapping[str, Any]) -> str:
     return "\n".join(got).strip("\n")
 
 
+_CONTEXT_BULLET = re.compile(r"^([ \t]*)- \*\*Context:\*\*")
+_IN_FULL_BULLET = re.compile(r"^([ \t]+)- \*\*In full:\*\*[ \t]?(.*)$")
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def board_in_full(detail: Any) -> dict[str, str]:
+    """A detail block split at its **In full:** (§4.5 screen 12 *An item's shape*, §4.5a *Inbox board row: detail
+    block*, TD-3415): a nested bullet that opens `**In full:**` under the block's `**Context:**` bullet — a stage's
+    question's whole `--reason` (§4.9c *The stage's question*) — and the lines nested under it come out as `full`, its
+    label dropped and its common indent removed; `rest` is the block without them. The first such bullet alone; a
+    block with none, or one with no words after its label, is `rest` whole and `full` ''. Text, never a field: both
+    halves are drawn through the closed subset as the block is."""
+    text = str(detail or "")
+    lines = text.split("\n")
+    ctx: int | None = None  # the indent of the `**Context:**` bullet the line is under, None outside one
+    for i, line in enumerate(lines):
+        if (m := _CONTEXT_BULLET.match(line)) is not None:
+            ctx = len(m.group(1))
+            continue
+        if ctx is not None and line.strip() and _indent(line) <= ctx:
+            ctx = None  # a sibling of the Context bullet: out of it
+        f = _IN_FULL_BULLET.match(line)
+        if f is None or ctx is None or len(f.group(1)) <= ctx:
+            continue
+        own, end = len(f.group(1)), i + 1
+        while end < len(lines) and (not lines[end].strip() or _indent(lines[end]) > own):
+            end += 1
+        while end > i + 1 and not lines[end - 1].strip():
+            end -= 1  # the blank lines after it stay with the rest
+        body = lines[i + 1 : end]
+        cut = min((_indent(b) for b in body if b.strip()), default=0)
+        full = "\n".join([f.group(2), *(b[cut:] for b in body)]).strip()
+        if not full:
+            break
+        return {"rest": "\n".join(lines[:i] + lines[end:]).strip("\n"), "full": full}
+    return {"rest": text, "full": ""}
+
+
+templates.env.globals["board_in_full"] = board_in_full
+
+
 def board_subject_text(text: str) -> str:
     """A board item's words, what a head-less item's subject is cut from: its `Due` and `Context` are the record's
     fields (ledgerboard v3.0, TD-1881), so a headline never carries the due date or the answers after it."""
@@ -3036,6 +3083,14 @@ def board_rows(
                         str(it.get("kind") or ""), offered, _decided(it) is not None
                     ),
                     "decided": _decided(it),
+                    # an item marked Not clear that asks an entry's gate keeps its answers under *decided: Not
+                    # clear…* until it is rewritten (§4.5 screen 6, §4.4 *Decide*, TD-3455)
+                    "reanswer": bool(offered)
+                    and board_mod.reanswers(
+                        it.get("kind"),
+                        (it.get("decided") or {}).get("text") if isinstance(it.get("decided"), Mapping) else "",
+                        it.get("context"),
+                    ),
                     # a press landing (§4.4 *A press is drawn as it lands*, TD-1508): the home's mark, laid over
                     "applying": dict(it["applying"]) if isinstance(it.get("applying"), Mapping) else None,
                     "kind": str(it.get("kind") or ""),
@@ -3413,7 +3468,7 @@ def _trail_rows(trail: Collection[dict[str, Any]], now: datetime) -> list[dict[s
         at = str(t.get("last") or t.get("resolved_at") or "")
         # *up for* is how long the row **stood**, which is its ending minus its start — not its
         # age now, which is a different number and the one a reader would misread it as
-        ended = _instant(at) or now
+        ended = instant(at) or now
         out.append({**t, "row": "trail", "at": at, "age": _age(at, now), "for_words": _age(t.get("since"), ended)})
     return out
 
@@ -3518,7 +3573,7 @@ def inbox_sections(
     for r in states:
         raw = snoozed_rows.get(f"{r.get('sid') or ''}|{r.get('row') or ''}")
         snoozable = r.get("auto_row") or r.get("by_hand") or r.get("retry")  # FYI rows with Snooze ▾ (TD-1559)
-        if r.get("fyi") and not (snoozable and _iso(raw) and _iso(raw) > at):
+        if r.get("fyi") and not (snoozable and instant(raw) and instant(raw) > at):
             # a promote in flight, or one `auto` will make (§4.5a *Inbox row: promote*): FYI, uncounted;
             # the `auto`, retry and installed-by-hand rows have Snooze ▾, so a snoozed one is set aside as any row is
             out["fyi"].append(r)
@@ -3533,7 +3588,7 @@ def inbox_sections(
             if raw == f"dismissed:{r.get('at') or ''}":
                 continue
             raw = None
-        until = _iso(raw)
+        until = instant(raw)
         if until and until > at:
             out["snoozed"].append({**r, "snoozed_until": str(raw), "until_words": _left(str(raw), at)})
         elif r.get("later"):
@@ -3555,7 +3610,7 @@ def inbox_sections(
         {str(w["by"]): e["id"] for e in entries if isinstance(w := _outcome_of(e).get("was"), dict) and w.get("by")}
     )
     for e in entries:
-        snoozed = _iso(e.get("snoozed_until"))
+        snoozed = instant(e.get("snoozed_until"))
         outcome = _outcome_of(e)
         question = e.get("kind") in (*PERSON_ASK_KINDS, "steer")
         if (snoozed and snoozed > at and (_entry_open(e) or not question)) or (e.get("snoozed_for") and _entry_open(e)):
@@ -3979,7 +4034,7 @@ def rail_counts(
 
 
 # **Not clear** on a ledger entry (§4.10 rule 6, *a ledger entry*; TD-1853): the fixed words `ledger_decide` writes
-LEDGER_NOT_CLEAR = "Not clear: rewrite it — the person could not follow it."
+LEDGER_NOT_CLEAR = board_mod.LEDGER_NOT_CLEAR  # its home is `sessionorc.board`, beside the board's (TD-3455)
 
 
 def not_clear_on(e: Mapping[str, Any], how: str) -> bool:
@@ -4431,7 +4486,7 @@ def _ledger_cross(
     # each `decision (paul)` member's counted open work (§4.4 *The card's status*, TD-1926), by the Queue's builder
     origins = {n: lb.origin_path(str(r.get("remote") or "")) or "" for n, r in readings.items()}
     # a design with a question takes in its held builds' work (§4.4 *A design's question is asked once*, TD-2026)
-    held_of = queue_mod.held_map(opens, boards, linked)
+    held_of = queue_mod.held_map(opens, boards, linked, lines=lines)
     resolve = queue_mod.item_resolver(origins)
     counted = queue_mod.counted_work(opens, resolve, held_of, today=today)
     # the fact and the early line of each member (§4.4 *A question whose entry only waits is asked early*, TD-2172)
@@ -4544,7 +4599,7 @@ def _hold_inputs(
         for p in s.get("progress") or ():
             if not isinstance(p, Mapping) or p.get("status") != "claimed":
                 continue
-            ref, at = str(p.get("ref") or ""), queue_mod._aware(p.get("at"))
+            ref, at = str(p.get("ref") or ""), instant(p.get("at"))
             if at is None or now - at >= mail_mod.LEASE_TTL:
                 continue
             if ref.startswith(workorders_mod.PREFIX):

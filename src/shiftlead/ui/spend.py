@@ -10,10 +10,11 @@ the reading does not hold beyond the names the page links to (a record's Focus, 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
+from sessionorc.instants import instant
 from sessionorc.models import is_ended, tokens_short
 
 WINDOWS = ("day", "week", "month")
@@ -255,10 +256,8 @@ def titles_of(reading: Any) -> dict[str, str]:
 
 def _held(e: Mapping[str, Any]) -> str:
     """How long an entry was held, first claim to done: *5h40m*, *50m*, *2d3h*."""
-    try:
-        a = datetime.fromisoformat(str(e.get("first_claimed")).replace("Z", "+00:00"))
-        b = datetime.fromisoformat(str(e.get("done_at")).replace("Z", "+00:00"))
-    except (TypeError, ValueError):  # a missing stamp, or a naive one beside an aware one
+    a, b = instant(e.get("first_claimed")), instant(e.get("done_at"))
+    if a is None or b is None:
         return ""
     m = max(0, int((b - a).total_seconds() // 60))
     if m >= 1440:

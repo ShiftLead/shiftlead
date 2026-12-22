@@ -21,19 +21,10 @@ from typing import Any
 
 from sessionorc import agent_common, mail, naming, work, workorders
 from sessionorc import ledger as ledger_mod
+from sessionorc.instants import instant
 from sessionorc.models import PERSON, MailEntry, Session, is_ended, normalize_ref, reference_of
 
 PR = "pr:"  # an open pull request's key, `pr:<repo>#<n>`: a number is its repo's own, and the map is the home's
-
-
-def _when(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def iso(t: datetime) -> str:
@@ -41,7 +32,7 @@ def iso(t: datetime) -> str:
 
 
 def _latest(*values: Any) -> datetime | None:
-    times = [t for v in values if (t := v if isinstance(v, datetime) else _when(v)) is not None]
+    times = [t for v in values if (t := v if isinstance(v, datetime) else instant(v)) is not None]
     return max(times) if times else None
 
 
@@ -143,19 +134,19 @@ def comes_back(reason: Mapping[str, Any] | None, r: Session | None = None) -> da
     reason = reason or {}
     state = reason.get("state")
     if state == "scheduled":
-        return _when(reason.get("start_at"))
+        return instant(reason.get("start_at"))
     if state == "limited":
-        return _when(r.limited_reset) if r is not None else None
+        return instant(r.limited_reset) if r is not None else None
     if state == "gated":
-        return _when((reason.get("gate") or {}).get("resets"))
+        return instant((reason.get("gate") or {}).get("resets"))
     held = reason.get("held") if state == "team" else None
     if not isinstance(held, Mapping):
         return None
     if held.get("why") == "early":
-        start = _when(held.get("started"))
+        start = instant(held.get("started"))
         return start + agent_common.WORK_EARLY if start is not None else None
     if held.get("why") == "usage":
-        return _when(held.get("resets"))
+        return instant(held.get("resets"))
     return None
 
 
@@ -231,7 +222,7 @@ def ask_idle_clock(r: Session | None, ask_id: str) -> datetime | None:
     copy = next((e for e in r.inbox if e.id == ask_id), None)
     if copy is not None and copy.read_at:
         return _latest(copy.read_at, r.created)
-    return _when(r.since)
+    return instant(r.since)
 
 
 def reading(actors: Iterable[Actor], now: datetime, wait: timedelta) -> dict[str, Any] | None:
@@ -282,7 +273,7 @@ def open_shape_ok(key: str, value: Any) -> bool:
     asked?}`."""
     if not key.startswith(("board:", PR)) or not isinstance(value, Mapping):
         return False
-    if not isinstance(value.get("at"), str) or _when(value["at"]) is None:
+    if not isinstance(value.get("at"), str) or instant(value["at"]) is None:
         return False
     if not isinstance(value.get("repo"), str) or not value["repo"]:
         return False
@@ -364,7 +355,7 @@ def opened(
     own instant, `holder` cleared then — and the answer — the first tick reading no question that counts
     (`asked` False) where `asked` was set, the tick's own instant, `asked` cleared then. A tick that is both moves
     `at` once; a line first read with a question counting is written with `asked` set and `at` that tick."""
-    at = _when((prev or {}).get("at")) or now
+    at = instant((prev or {}).get("at")) or now
     out: dict[str, Any] = {"repo": repo}
     if held_at is not None:
         at = max(at, held_at)
@@ -390,7 +381,7 @@ def in_snoozed_fold(e: MailEntry, now: datetime) -> bool:
     look with a reviewer (`snoozed_for` set)."""
     if e.snoozed_for:
         return True
-    until = _when(e.snoozed_until)
+    until = instant(e.snoozed_until)
     return until is not None and until > now
 
 

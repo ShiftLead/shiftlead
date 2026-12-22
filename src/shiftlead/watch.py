@@ -38,6 +38,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from sessionorc.instants import instant
+
 WATCH_EVERY = timedelta(minutes=5)  # the timer's period (`OnUnitActiveSec`, shiftlead.service)
 WATCH_SILENCE = timedelta(minutes=10)  # two periods of silence, the manager running, before the person is told
 ASK_SECONDS = 10.0  # the one read's bound
@@ -70,13 +72,6 @@ def _span(d: timedelta) -> str:
     return f"{mins // 60}h{mins % 60:02d}m" if mins >= 60 else f"{mins} min"
 
 
-def _when(iso: Any) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(iso))
-    except (TypeError, ValueError):
-        return None
-
-
 def step(
     state: dict[str, Any], *, now: datetime, answered: bool, started: bool, host: str, on: bool = True
 ) -> tuple[dict[str, Any], list[str]]:
@@ -84,8 +79,8 @@ def step(
     `told` (which of `manager` and `silent` went for this outage) — and the lines to tell, at most one
     of each kind an outage and one on its recovery. With the switch off (`on`) nothing is told and
     nothing is marked told, so a switch turned on mid-outage tells the outage before its recovery."""
-    silent_since = _when(state.get("silent_since"))
-    started_at = _when(state.get("manager_started_at"))
+    silent_since = instant(state.get("silent_since"))
+    started_at = instant(state.get("manager_started_at"))
     told = [t for t in state.get("told") or [] if t in ("manager", "silent")]
     lines = []
     outage = bool(told)  # a line went out in an earlier run: its recovery is told

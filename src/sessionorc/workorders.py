@@ -27,7 +27,7 @@ import subprocess
 import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -35,6 +35,7 @@ import yaml
 
 from sessionorc import gitinfo, ledger, ledgerboard, paths, reports, yamltext
 from sessionorc import reading as reading_mod
+from sessionorc.instants import instant, must
 from sessionorc.models import is_live
 
 BOARD = Path("docs") / "user_attention.md"  # `board:`'s default (§5 *The seams*): a v3 board's stub, or a v2 file
@@ -913,14 +914,9 @@ def red_holders(
                 out[str(pr["number"])] = held
             continue
         since = pr.get("red_since")
-        if not since:
+        red_since = instant(since)
+        if red_since is None:
             continue
-        try:
-            red_since = datetime.fromisoformat(str(since))
-        except ValueError:
-            continue
-        if red_since.tzinfo is None:  # a stamp with no offset is UTC, as every stamp in the store is
-            red_since = red_since.replace(tzinfo=UTC)
         if now - red_since < after:
             continue
         if held := [str(r.name or r.id) for r in records if holds_pr(r, pr)]:
@@ -988,22 +984,13 @@ def is_gate_order(pr: dict[str, Any], reads: dict[str, list[dict[str, Any]]] | N
     return not (_held_names_a_path(pr) and read_open(pr, reads))
 
 
-def _instant(stamp: Any) -> datetime | None:
-    """A stored stamp as an aware instant (UTC where it has no offset, as every stamp in the store is), else None."""
-    try:
-        at = datetime.fromisoformat(str(stamp))
-    except ValueError:
-        return None
-    return at.replace(tzinfo=UTC) if at.tzinfo is None else at
-
-
 def handed_row(pr: dict[str, Any]) -> bool:
     """Another login's PR the person handed over that no head claims (§4.4 *What a hand-over gives*, TD-3162): the
     reading's `handed` with a readable `handed_since`, not a sync PR nor one on a head the gate sweep opens. The
     filing and the red rule leave it alone, whether or not `is_handed_order` passes it now, so it is one order."""
     if pr.get("sync") or reports.gate_head(pr.get("branch")) or theirs(pr):
         return False
-    return pr.get("handed") is True and _instant(pr.get("handed_since")) is not None
+    return pr.get("handed") is True and instant(pr.get("handed_since")) is not None
 
 
 def is_handed_order(pr: dict[str, Any]) -> bool:
@@ -1055,7 +1042,7 @@ def is_filing_order(
             return False
     elif pr.get("held"):
         return False
-    created = _instant(pr.get("created")) if pr.get("created") else None
+    created = instant(pr.get("created")) if pr.get("created") else None
     if created is None or now - created < after:
         return False
     return not read_open(pr, reads)
@@ -1240,14 +1227,9 @@ def red_prs(
         since = pr.get("sync_since") if sync else pr.get("lift_since") if lift else pr.get("red_since")
         since = pr.get("sweep_since") if sweep else pr.get("created") if filing else since
         since = pr.get("handed_since") if handed else since
-        if not since:
+        red_since = instant(since)
+        if red_since is None:
             continue
-        try:
-            red_since = datetime.fromisoformat(str(since))
-        except ValueError:
-            continue
-        if red_since.tzinfo is None:  # a stamp with no offset is UTC, as every stamp in the store is
-            red_since = red_since.replace(tzinfo=UTC)
         num = str(pr["number"])
         # the memory's key is `red_since` whatever the spell: a sync PR's is its `sync_since`
         was = told.get(num) if (told.get(num) or {}).get("red_since") == since else None
@@ -1275,7 +1257,7 @@ def red_prs(
         if was is None:
             kept[num] = {"red_since": since, "at": now.isoformat()}
             notes.extend((r.id, pr) for r in holders)
-        elif now - datetime.fromisoformat(was["at"]) >= after:
+        elif now - must(was["at"]) >= after:
             orders.append(pr_order(pr, priorities))
     orders.sort(key=lambda o: (not o.get("sync"), bool(o.get("filing"))))  # sync first, filing last (stable)
     return orders, kept, notes

@@ -16,6 +16,7 @@ from typing import Any
 from sessionorc import adapters, containers, installread
 from sessionorc import seams as seams_mod
 from sessionorc import suites as suites_mod
+from sessionorc.instants import instant
 from sessionorc.models import TOLD
 
 CHECKS = ("agent", "tmux", "hooks", "identity", "profiles", "nodes", "suites", "org", "repos", "route")
@@ -43,10 +44,8 @@ def _ago(iso: str | None, now: datetime) -> str | None:
 
 
 def _age_s(iso: str | None, now: datetime) -> float | None:
-    try:
-        return max((now - datetime.fromisoformat(str(iso).replace("Z", "+00:00"))).total_seconds(), 0.0)
-    except (TypeError, ValueError):
-        return None
+    at = instant(iso)
+    return max((now - at).total_seconds(), 0.0) if at else None
 
 
 def _words(secs: float) -> str:
@@ -62,10 +61,8 @@ def _words(secs: float) -> str:
 
 def _since(iso: str | None) -> str:
     """A server's start as *Tue 07:02*, in local time."""
-    try:
-        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone().strftime("%a %H:%M")
-    except (TypeError, ValueError):
-        return "an unread start"
+    at = instant(iso)
+    return at.astimezone().strftime("%a %H:%M") if at else "an unread start"
 
 
 def agent(

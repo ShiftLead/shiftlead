@@ -32,6 +32,7 @@ from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
 from sessionorc import suites as suites_mod
 from sessionorc import tools as tools_mod
+from sessionorc.instants import instant, must
 from sessionorc.models import is_live, tokens_short
 from shiftlead import profiles as profiles_mod
 from shiftlead import repoconfig, teamrun
@@ -96,16 +97,6 @@ def parse_reserve_text(text: Any) -> int | dict[str, int] | str | None:
     return {"per_day": int(n)} if per_day else int(n)
 
 
-def _when(iso: Any) -> datetime | None:
-    if not iso:
-        return None
-    try:
-        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
 def spend_text(w: Mapping[str, Any] | None, unit: str = "") -> str:
     """A metered window's spend as the chip draws it (§4.5a): *spent $3.20 · 64% · resets 00:00*, in
     tokens where the amount is tokens or nothing was priced; *no reading yet* before one."""
@@ -117,7 +108,7 @@ def spend_text(w: Mapping[str, Any] | None, unit: str = "") -> str:
     out = f"spent {got}"
     if isinstance(w.get("pct"), int):
         out += f" · {w['pct']}%"
-    if resets := _when(w.get("resets")):
+    if resets := instant(w.get("resets")):
         out += f" · resets {resets.astimezone():%H:%M}"
     return out
 
@@ -139,12 +130,12 @@ def line_text(row: Mapping[str, Any] | None, now: datetime | None = None) -> str
     elif row.get("unknown") == "rate":
         out += " · no rate to project by"
     r = row.get("reserve")
-    resets = _when(row.get("resets"))
+    resets = instant(row.get("resets"))
     if isinstance(r, dict) and resets:
         now = now or datetime.now(UTC)
         left = max(1, math.ceil((resets - now) / timedelta(days=1)))
         out += f" · {left} day{'s' if left != 1 else ''} left"
-    nxt = _when(row.get("next"))
+    nxt = instant(row.get("next"))
     if nxt:
         out += f" · moves {nxt.astimezone():%a %H:%M}"
     return out
@@ -155,7 +146,7 @@ def reading_age(w: Mapping[str, Any], read: Mapping[str, Any] | None, now: datet
     age*; TD-233 slice 1): *week 88% · read 6h ago, asked of the endpoint*; past its reset or past
     `USAGE_UNKNOWN`, *unknown since 22:21 (was 88%)*. Empty for a reading with no time on it."""
     pct = f"{w['pct']:g}%" if _is_num(w.get("pct")) else "?"
-    resets = _when(w.get("resets"))
+    resets = instant(w.get("resets"))
     if resets is not None and resets <= now:
         return f"unknown since its reset at {usage_clock(resets, now)} (was {pct})"
     if read is None:
@@ -356,7 +347,7 @@ def weights_body(rows: Any, as_of: Any = "") -> dict[str, Any]:
     day = str(as_of or "").strip()
     if day and day != WEIGHTS["as_of"]:
         try:
-            out = {"as_of": datetime.fromisoformat(day).date().isoformat(), **out}
+            out = {"as_of": must(day).date().isoformat(), **out}
         except ValueError:
             raise ValueError(f"as of is a date, 2026-10-17, not {day!r}") from None
     return {"weights": out} if out else {}
@@ -424,7 +415,7 @@ def team_cards(
     out = []
     for name, d in defs.items():
         t = (teams or {}).get(name) or {}
-        until = _when(t.get("until"))
+        until = instant(t.get("until"))
         out.append(
             {
                 "name": name,
@@ -1442,9 +1433,9 @@ def telegram(
     tg = tg if isinstance(tg, Mapping) else {}
     now = now or datetime.now(UTC)
     last = last if isinstance(last, Mapping) else {}
-    ok = _when(last.get("last_ok"))
+    ok = instant(last.get("last_ok"))
     err = last.get("last_error") if isinstance(last.get("last_error"), Mapping) else {}
-    bad = _when(err.get("at"))
+    bad = instant(err.get("at"))
     said, failed = "", False
     if bad is not None and (ok is None or bad > ok):
         said, failed = f"last send failed {usage_clock(bad, now)}: {err.get('reason') or 'no reason given'}", True
@@ -1501,15 +1492,15 @@ def push_card(
     for d in v.get("devices") or []:
         if not isinstance(d, Mapping) or not d.get("id"):
             continue
-        ok = _when(d.get("last_ok"))
+        ok = instant(d.get("last_ok"))
         err = d.get("last_error") if isinstance(d.get("last_error"), Mapping) else {}
-        bad = _when(err.get("at"))
+        bad = instant(err.get("at"))
         last, failed = "", False
         if bad is not None and (ok is None or bad > ok):
             last, failed = f"last failed {_push_clock(bad, now)}: {err.get('reason') or 'no reason given'}", True
         elif ok is not None:
             last = f"last told {_push_clock(ok, now)}"
-        since = _when(d.get("since"))
+        since = instant(d.get("since"))
         devices.append({
             "id": str(d["id"]),
             "label": str(d.get("label") or "a device"),
@@ -1581,7 +1572,7 @@ def gauge_view(g: Mapping[str, Any] | None, billing: Any = None) -> dict[str, An
             line = spend_text(spent, "tok" if value.endswith("tok") else "")
         else:
             line = line_text({"line": w.get("line"), "reserve": w.get("reserve"), "resets": w.get("resets")})
-        resets = _when(w.get("resets"))
+        resets = instant(w.get("resets"))
         out["gauges"].append(
             {
                 "label": str(w.get("label")),

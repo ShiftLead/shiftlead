@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import paths
+from sessionorc.instants import instant
 from sessionorc.models import tokens_short
 from sessionorc.store import _atomic_write
 
@@ -71,14 +72,6 @@ class SpendStore:
     def save(self, ledger: dict[str, dict[str, Any]]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         _atomic_write(self.path, json.dumps(ledger, indent=1, sort_keys=True))
-
-
-def _when(value: Any) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def _tokens(t: dict[str, Any]) -> dict[str, int]:
@@ -159,7 +152,7 @@ def _add(
     acct: dict[str, Any], t: dict[str, Any], tokens: dict[str, int], prices: dict[str, float] | None, tz: Any
 ) -> None:
     """One turn into its day's row, on the day its `at` carries in `tz`."""
-    when = _when(t.get("at"))
+    when = instant(t.get("at"))
     day = (when.astimezone(tz) if when else datetime.now(tz)).date().isoformat()
     row = acct.setdefault("days", {}).setdefault(day, {k: 0 for k in KINDS} | {"turns": 0, "cost": None})
     for k in KINDS:
@@ -175,15 +168,15 @@ def _fresh(cur: dict[str, Any], turns: list[dict[str, Any]]) -> list[tuple[dict[
     (the module's docstring has the three rules)."""
     if not cur:
         return [(t, _tokens(t)) for t in turns]
-    last_at = _when(cur.get("at"))
+    last_at = instant(cur.get("at"))
     rewrite = any(t["offset"] < int(cur.get("offset") or 0) for t in turns)
     if rewrite and last_at is not None:
-        at_edge = [i for i, t in enumerate(turns) if _when(t.get("at")) == last_at]
+        at_edge = [i for i, t in enumerate(turns) if instant(t.get("at")) == last_at]
         with_id = [i for i in at_edge if str(turns[i].get("id") or "") == cur.get("id")]
         cut = with_id[-1] if with_id else (at_edge[-1] if at_edge else -1)
-        turns = [t for i, t in enumerate(turns) if i > cut and (w := _when(t.get("at"))) is not None and w >= last_at]
+        turns = [t for i, t in enumerate(turns) if i > cut and (w := instant(t.get("at"))) is not None and w >= last_at]
     elif last_at is not None:
-        turns = [t for t in turns if (w := _when(t.get("at"))) is None or w >= last_at]
+        turns = [t for t in turns if (w := instant(t.get("at"))) is None or w >= last_at]
     out = []
     before = cur.get("tokens") if isinstance(cur.get("tokens"), dict) else {}
     for i, t in enumerate(turns):
@@ -271,7 +264,7 @@ def pace(s: dict[str, Any], amount: dict[str, Any] | None, now: datetime | None)
     and nothing priced — and, under an amount that pace reaches before the reset, the instant it
     would (`at`). None before the window has begun, or with no `begins` (a node's held sums from a
     home before TD-151's rate)."""
-    begins, resets = _when(s.get("begins")), _when(s.get("resets"))
+    begins, resets = instant(s.get("begins")), instant(s.get("resets"))
     if now is None or begins is None or now <= begins:
         return None
     unit = "tok" if (amount or {}).get("unit") == "tok" or s.get("cost") is None else "$"
@@ -304,7 +297,7 @@ def reading(
     before) or None without one, and `spent`/`amount` beside it for the chip, with the window's
     `turns` and its `pace` at `now` (`fetched` when not given; no pace when neither is a time). The
     reading is the account's and the amount the profile's, exactly as a reserve is (§4.2a)."""
-    now = now or _when(fetched)
+    now = now or instant(fetched)
     windows = []
     for label in LABELS:
         s = window_sums[label]
@@ -384,7 +377,7 @@ def figure(
     for label in LABELS:
         m = mine[label]
         h = (held or {}).get(label)
-        if not isinstance(h, dict) or not (w := _when(h.get("resets"))) or w <= now:
+        if not isinstance(h, dict) or not (w := instant(h.get("resets"))) or w <= now:
             out[label] = m  # never held, or rolled since: this window starts from nothing
             continue
         tokens = {k: int((h.get("tokens") or {}).get(k) or 0) + m["tokens"][k] for k in KINDS}

@@ -19,6 +19,7 @@ from sessionorc import ledgerboard as lb
 from sessionorc import mail
 from sessionorc import rank as rank_mod
 from sessionorc.agent_common import RpcError, log
+from sessionorc.agent_steps import step_caught
 from sessionorc.models import now_iso
 
 KINDS = ("rank", "join", "prune")  # a flush's PRs, each kind its own (§4.4 *The rank file*)
@@ -195,8 +196,9 @@ class RankMixin:
             due = (state["intents"] and t - float(state["moved_at"] or 0) >= rank_mod.RANK_FLUSH) or (
                 found and t - float(state["found_at"] or t) >= rank_mod.RANK_FLUSH
             )
-        except Exception:  # noqa: BLE001 — the rank is a convenience: the next tick looks again
+        except Exception as e:  # noqa: BLE001 — the rank is a convenience: the next tick looks again
             log.exception("looking for a rank flush failed")
+            step_caught(e)
             return
         if due:
             self._rank_task = asyncio.create_task(self._rank_run(cards, repos))

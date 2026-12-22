@@ -21,20 +21,25 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from sessionorc import board as board_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import naming, witness, workorders
 from sessionorc import rank as rank_mod
 from sessionorc import reading as reading_mod
 from sessionorc import synopsis as synopsis_mod
+from sessionorc.instants import instant
 from sessionorc.mail import LEASE_TTL
-from sessionorc.models import DEAD, is_live
+from sessionorc.models import ASK_KINDS, DEAD, is_live
 from sessionorc.models import PERSON as PERSON_ADDRESS
 from sessionorc.reports import branch_ref
 
 # A red PR nobody holds reads *stalled* this long after its `red_since` (§4.4 *A row's state*): the
 # red-PR work order told a worker at `ORPHAN_AFTER` already. Not §4.2's `STALL_AFTER`, another bound.
 QUEUE_STALL_AFTER = timedelta(hours=24)
+# An unattended holder at rest reads *stalled* on its row only after this long with nothing it waits on (§4.4 *When a
+# holder is stuck*, TD-3421): a gap between two turns, or the ring after an answer, is no stop
+QUEUE_IDLE_AFTER = timedelta(minutes=5)
 # Completed cards are served this far back, the page's widest window (*month*, §4.5 screen 12)
 COMPLETED_WINDOW = timedelta(days=30)
 # The card's status words, by need (§4.4 *The card's status*); the reading gives the ledger's part —
@@ -400,6 +405,24 @@ def _home_host(host: Any, home: str) -> str:
     return "" if not host or (home and host == home) else host
 
 
+def record_address(rec: Any, home: str = "") -> str:
+    """A record's address against the home `home` (`record_keys`' key): a view dict's `id` as given, a `Session`'s
+    `id` with `@<host>` added where its `host` is set and is not `home` — so a node's `id@host` is never a home
+    record's bare id."""
+    rid = str(_get(rec, "id") or "").strip()
+    if rid and not isinstance(rec, Mapping) and (h := _home_host(_get(rec, "host"), home)):
+        rid = f"{naming.split_address(rid)[0]}@{h}"
+    return rid
+
+
+def mail_address(sender: Any, home: str = "") -> str:
+    """A mail entry's `from` as `record_address` writes the record that sent it: a bare id for one naming the home's
+    own host (or none), else `id@host`."""
+    sid, h = naming.split_address(str(sender or "").strip())
+    h = _home_host(h, home)
+    return f"{sid}@{h}" if h else sid
+
+
 def record_keys(records: Iterable[Any], home: str = "") -> dict[str, tuple[str, str, str]]:
     """`{address: (host, root, team)}` of the caller's records (§4.5 screen 6 *A mail item's bare ref is its sender's
     repo's*, TD-1541), each keyed by its whole address: a view dict's `id` as given (the home's view writes
@@ -409,12 +432,10 @@ def record_keys(records: Iterable[Any], home: str = "") -> dict[str, tuple[str, 
     left out."""
     out: dict[str, tuple[str, str, str]] = {}
     for r in records:
-        rid = str(_get(r, "id") or "").strip()
+        rid = record_address(r, home)
         root = str(_get(r, "repo") or _get(r, "dir") or "")
         if not rid or not root:
             continue
-        if not isinstance(r, Mapping) and (h := _home_host(_get(r, "host"), home)):
-            rid = f"{naming.split_address(rid)[0]}@{h}"
         host = naming.split_address(rid)[1] or ""
         out.setdefault(rid, (host, root, str(_get(r, "team") or "").strip()))
     return out
@@ -612,16 +633,10 @@ def _get(o: Any, name: str) -> Any:
 
 
 def _aware(v: Any) -> datetime | None:
-    """An aware UTC time from an ISO string (a `Z` read on 3.11+) or epoch seconds; None for anything else."""
+    """An aware UTC time from an instant or epoch seconds; None for anything else."""
     if isinstance(v, int | float) and not isinstance(v, bool):
         return datetime.fromtimestamp(v, UTC)
-    if not isinstance(v, str) or not v:
-        return None
-    try:
-        t = datetime.fromisoformat(v)
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
+    return instant(v)
 
 
 # a running press's verb under way by its mark's `act` (§4.5a *Inbox row*: the page's own verbs, without the dots), as
@@ -884,7 +899,8 @@ def open_decided_lines(
     person_only: bool = False,
 ) -> list[tuple[dict[str, Any], set[str]]]:
     """Every open decided board line the home reads (`boards` by repo name, each `{items}`) but an `fyi`, of any
-    kind, beside the entries it covers (`covers`): `[({repo, key, session, decided, by}, covered)]` — the one
+    kind, beside the entries it covers (`covers`): `[({repo, key, session, decided, by, said}, covered)]` (`said` its
+    `Decided:` words, TD-3455) — the one
     enumerator `open_decided_covers` and `lift_here` read (§4.4 *Where Lift the hold is drawn*, TD-1831). A decided
     `fyi` line is no work order and covers nothing; any other decided line is a work order whoever wrote it, as the
     home's own press writes `(by <its person>)` — save with `person_only`, the rows' read, which skips a line
@@ -900,7 +916,8 @@ def open_decided_lines(
                     continue
                 d = it.get("decided") if isinstance(it.get("decided"), Mapping) else {}
                 line = {"repo": repo, "key": str(it.get("key") or ""), "session": str(it.get("session") or ""),
-                        "decided": str(d.get("date") or ""), "by": it.get("decided_by")}  # fmt: skip
+                        "decided": str(d.get("date") or ""), "by": it.get("decided_by"),
+                        "said": str(d.get("text") or "")}  # fmt: skip
                 out.append((line, covers(it.get("refs") or (), it.get("parts") or (), repo, entries, refs_open)))
     return out
 
@@ -1076,8 +1093,10 @@ def lift_here(
     entry still carries `decision (paul)`, is not the person's own (`Owner:` the person: **Done** answers it), an open
     decided line covers it (`lines`, `open_decided_lines(..., person_only=True)`, the very set that hides its item),
     no holder (`line_holder`) holds any such line, the entry or another entry it covers, and case (d) does not hold
-    (`lift_case_d`, read with `held`, `held_map`'s map). The caller clears it on a *with you*, an applying or an
-    archived row."""
+    (`lift_case_d`, read with `held`, `held_map`'s map). Over a line whose `Decided:` is either of Not clear's fixed
+    texts the holder is read on the line alone — a claim on its `board:<key>` or its live recorded session — never a
+    claim on an entry it covers, which the press does not count there (§4.4 case (b), TD-3455). The caller clears it on
+    a *with you*, an applying or an archived row."""
     if not ledger_mod.decided_by(dict(member), PERSON) or str(member.get("owner") or "").lower() == PERSON:
         return False
     me = qid(str(member.get("repo") or ""), str(member.get("id") or ""))
@@ -1085,7 +1104,7 @@ def lift_here(
     if not mine:
         return False
     for ln, cov in mine:
-        covered = [me, *sorted(q for q in cov if q != me)]
+        covered = [] if board_mod.said_not_clear(ln.get("said")) else [me, *sorted(q for q in cov if q != me)]
         if line_holder(str(ln.get("key") or ""), str(ln.get("session") or ""), covered, claims, live):
             return False
     return not lift_case_d(member, boards, entries, repo_key, held)
@@ -1150,6 +1169,7 @@ def held_builds(
     *,
     lines: list[dict[str, Any]] | None = None,
     asked: set[str] | None = None,
+    newest: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[str]:
     """A design's **held builds** (§4.4 *A design's question is asked once, on the design*, TD-2021, TD-2026), as
     `<repo>#TD-n` in key order: for an open entry (`design`, with its `repo`) carrying `decision (paul)` whose `Owner:`
@@ -1157,29 +1177,20 @@ def held_builds(
     (`_board_lines`, `_line_order`), its `Context:` naming the design alone with that gate — lists in `Parts:`, each
     a bare id of the design's repo, open in `entries`, `Part of` the design, carrying the gate itself, not the
     person's own, and named in the `Context:` of no open undecided line of its own. [] for any other entry. `lines`
-    is `_board_lines(boards)` and `asked` `_asked_lines(lines, linked)`, each passed by a caller that reads many
-    designs (TD-3192)."""
+    is `_board_lines(boards)`, `asked` `_asked_lines(lines, linked)` and `newest` `_newest_lines(lines, linked)`, each
+    passed by a caller that reads many designs (TD-3192, TD-3475)."""
     if not ledger_mod.decided_by(dict(design), PERSON) or str(design.get("owner") or "").lower() == PERSON:
         return []
     repo = str(design.get("repo") or "")
     me = qid(repo, str(design.get("id") or ""))
-    key = lb._gate_key(_GATE)
     lines = _board_lines(boards) if lines is None else lines
-    newest: dict[str, Any] | None = None
-    for ln in lines:
-        if not ln["parts"] or not ln.get("gate") or lb._gate_key(str(ln["gate"])) != key:
-            continue
-        named = {q for r in ln["refs"] if (q := _line_qid(r, ln["repo"], linked))}
-        if named != {me}:
-            continue
-        if newest is None or _line_order(ln) > _line_order(newest):
-            newest = ln
-    if newest is None:
+    line = (_newest_lines(lines, linked) if newest is None else newest).get(me)
+    if line is None:
         return []
     asked = _asked_lines(lines, linked) if asked is None else asked
     out: list[str] = []
-    for p in newest["parts"]:
-        if "#" in p or newest["repo"] != repo:
+    for p in line["parts"]:
+        if "#" in p or line["repo"] != repo:
             continue  # one level, the design's repo alone
         q = _line_qid(p, repo, linked)
         e = entries.get(q or "")
@@ -1191,6 +1202,25 @@ def held_builds(
             continue  # covered by an open undecided line of its own: it reads its own hold
         out.append(str(q))
     return sorted(out, key=lambda q: _key_sort(str(entries[q].get("key") or ""), q))
+
+
+def _newest_lines(lines: Iterable[Mapping[str, Any]], linked: Mapping[str, str]) -> dict[str, Mapping[str, Any]]:
+    """Each design's newest `decide` line with a `Parts:` (`held_builds`'): `{design: line}`, over the `_board_lines`
+    lines whose `Context:` names that one entry alone with the person's gate, the newest by `_line_order`, the first
+    of equals kept. Read once for every design a caller reads (TD-3475): a scan of every line for each design was
+    most of a build's ledger rows once a repo's ledger moved."""
+    key = lb._gate_key(_GATE)
+    out: dict[str, Mapping[str, Any]] = {}
+    for ln in lines:
+        if not ln["parts"] or not ln.get("gate") or lb._gate_key(str(ln["gate"])) != key:
+            continue
+        named = {q for r in ln["refs"] if (q := _line_qid(r, ln["repo"], linked))}
+        if len(named) != 1:
+            continue
+        (me,) = named
+        if (was := out.get(me)) is None or _line_order(ln) > _line_order(was):
+            out[me] = ln
+    return out
 
 
 def _asked_lines(lines: Iterable[Mapping[str, Any]], linked: Mapping[str, str]) -> set[str]:
@@ -1208,14 +1238,17 @@ def held_map(
     entries: Mapping[str, Mapping[str, Any]],
     boards: Mapping[str, Iterable[Mapping[str, Any]]],
     linked: Mapping[str, str],
+    lines: list[dict[str, Any]] | None = None,
 ) -> dict[str, str]:
     """`{build: design}` over every design with a question (§4.4 *A design's question is asked once, on the design*,
-    TD-2026): `held_builds` read for each open entry of `entries`, the one reading every reader of the set reads."""
-    lines = _board_lines(boards)
+    TD-2026): `held_builds` read for each open entry of `entries`, the one reading every reader of the set reads.
+    `lines` is `_board_lines(boards)`, passed by a caller that has it (TD-3475)."""
+    lines = _board_lines(boards) if lines is None else lines
     asked = _asked_lines(lines, linked)
+    newest = _newest_lines(lines, linked)
     out: dict[str, str] = {}
     for q, e in entries.items():
-        for b in held_builds(e, entries, boards, linked, lines=lines, asked=asked):
+        for b in held_builds(e, entries, boards, linked, lines=lines, asked=asked, newest=newest):
             out.setdefault(b, q)
     return out
 
@@ -1424,14 +1457,6 @@ def board_hold(
     return {"kind": "board", "asker": held, "closed_at": ln["decided"], "outcome": None, "line": line}
 
 
-def _when(value: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(value))
-    except (TypeError, ValueError):
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def _same_dir(a: Any, b: Any) -> bool:
     if not a or not b:
         return False
@@ -1571,7 +1596,7 @@ def _closed(fields: Mapping[str, str], close: Mapping[str, Any] | None) -> str:
 
 def _closed_order(closed: str) -> datetime:
     """A close as an instant to order by: a commit's time, else a `Resolved:` date as the end of its day."""
-    when = _when(closed if not DATE.fullmatch(closed) else f"{closed}T23:59:59+00:00")
+    when = instant(closed if not DATE.fullmatch(closed) else f"{closed}T23:59:59+00:00")
     return when or datetime.min.replace(tzinfo=UTC)
 
 
@@ -1580,17 +1605,133 @@ def _key_sort(key: str, q: str) -> tuple[tuple[int, ...], int, str]:
     return lb.key_order(key), int(tid[3:]), repo
 
 
-def _holder_stuck(rec: Any, waiting: Collection[str], now: datetime) -> bool:
-    """Whether a claim's holder reads idle or stuck (§4.4 *A row's state*, the holder state of TD-734
-    as `sessionorc` can read it): `stalled?`, or `idle` with nothing it waits on — no open question of
-    the person's or a reader's, no live subagent or background shell of its own."""
+def _is_open(e: Any) -> bool:
+    """`MailEntry.open`, for an entry or its view dict: an `ask` or `steer` with no close."""
+    if isinstance(e, Mapping):
+        return e.get("kind") in ASK_KINDS and not (e.get("closed_reason") or e.get("closed_by") or e.get("expired_at"))
+    return bool(getattr(e, "open", False))
+
+
+def _passed_to(e: Any) -> str | None:
+    """`MailEntry.passed_to`, for an entry or its view dict."""
+    if not isinstance(e, Mapping):
+        return e.passed_to
+    if not e.get("passed_up"):
+        return None
+    passes = e.get("passes") or []
+    return str((passes[-1] if passes else {}).get("to") or PERSON_ADDRESS)
+
+
+def own_questions(records: Iterable[Any], questions: Iterable[Any], home: str = "") -> dict[str, list[Any]]:
+    """`{record address: its own questions}` (§4.4 *When a holder is stuck*, TD-3421): each `ask` and `steer` in the
+    record's `outbox`, and each in the person inbox (`questions`) whose `from` is its address (`record_address`
+    against `home`), one per id, the person inbox's copy first. An entry's `orphaned` and `adopted_at` are not read:
+    the address says whose it is, so a question a closed run of the name asked the person is the next run's. Open and
+    closed alike: a close is a sign of going on (`agent_common.rest_from`)."""
+    records = list(records)
+    by: dict[str, dict[str, Any]] = {record_address(r, home): {} for r in records}
+    for e in questions:
+        if _get(e, "kind") in ASK_KINDS and (got := by.get(mail_address(_get(e, "from_"), home))) is not None:
+            got.setdefault(str(_get(e, "id")), e)
+    for r in records:
+        got = by[record_address(r, home)]
+        for e in getattr(r, "outbox", None) or ():
+            if _get(e, "kind") in ASK_KINDS:
+                got.setdefault(str(_get(e, "id")), e)
+    return {a: list(es.values()) for a, es in by.items()}
+
+
+class Waits(NamedTuple):
+    """What a holder's questions are read against (§4.4 *When a holder is stuck*): each live record's own questions
+    by address (`own_questions`), the home's host the addresses are written against, and the open members' index
+    (`open_refs`) an `about` names an entry through."""
+
+    asks: Mapping[str, list[Any]]
+    home: str = ""
+    linked: Mapping[str, str] | None = None
+
+    def of(self, rec: Any) -> list[Any]:
+        return list(self.asks.get(record_address(rec, self.home)) or ())
+
+
+NO_WAITS = Waits({})
+
+
+class OnRow(NamedTuple):
+    """The row a holder is read on: its entry's qid, its repo (a bare `TD-n` in an `about` with no `repo` is its) and
+    the PR numbers it answers to — its open PR's, and the claim's `pr` and `review_pr`."""
+
+    qid: str = ""
+    repo: str = ""
+    prs: frozenset[int] = frozenset()
+
+
+def on_row(e: Mapping[str, Any], pr: Mapping[str, Any] | None, claim: Any) -> OnRow:
+    """`OnRow` of a ledger entry (`e`, with its `repo`), its open PR and one claim (a `progress` item, or None)."""
+    nums = {(pr or {}).get("number"), getattr(claim, "pr", None), getattr(claim, "review_pr", None)}
+    repo = str(e.get("repo") or "")
+    tid = str(e.get("id") or "")
+    return OnRow(
+        qid(repo, tid) if repo and tid else "",
+        repo,
+        frozenset(n for n in nums if isinstance(n, int) and not isinstance(n, bool)),
+    )
+
+
+def holds_row(e: Any, row: OnRow, linked: Mapping[str, str] | None = None) -> bool:
+    """Whether a holder's open question holds the row (§4.4 *When a holder is stuck*), the first that fits: (1) a
+    request for an entry in another repo (`entry`) holds none; (2) one that waits on a session — the person neither
+    in its `to` nor its `passed_to` — with a `bound` and no `paused_at` holds every row; (3) any other holds the row
+    only where it is about it: a ref of its `about` (a bare `TD-n` its envelope's `repo`'s, else the row's) is the
+    row's entry, through `linked` (`open_refs`) where given, or its `pr` or an `about` of `#n` is one of the row's
+    PRs."""
+    if _get(e, "entry"):
+        return False
+    to = [str(t) for t in _get(e, "to") or ()]
+    on_person = PERSON_ADDRESS in to or _passed_to(e) == PERSON_ADDRESS
+    if not on_person and _get(e, "bound") and not _get(e, "paused_at"):
+        return True
+    about = _get(e, "about")
+    for ref in own_refs(refs(about), str(_get(e, "repo") or "") or row.repo):
+        if row.qid and (linked.get(ref) if linked is not None else ref) == row.qid:
+            return True
+    pr = _get(e, "pr")
+    nums = {pr if isinstance(pr, int) and not isinstance(pr, bool) else None, only_pr(None, about)}
+    return bool(nums & row.prs)
+
+
+def _holder_stuck(rec: Any, now: datetime, waits: Waits = NO_WAITS, row: OnRow | None = None) -> bool:
+    """Whether a claim's holder is stuck on `row` (§4.4 *When a holder is stuck*, TD-3421): `stalled?` at once; `idle`
+    with no live subagent or background shell of its own and no open question of its own that holds the row
+    (`holds_row`), once `QUEUE_IDLE_AFTER` has passed since its rest began (`agent_common.rest_from`) — or at once
+    where no time of it is readable. Any other state is not stuck."""
     from sessionorc import agent_common  # the tick's readers; imported late, as the agent's modules import this
 
     if rec.state == "stalled?":
         return True
-    if rec.state != "idle" or rec.id in waiting:
+    if rec.state != "idle":
         return False
-    return not (agent_common.subagents_live(rec, now) or agent_common.shells_live(rec, now))
+    if agent_common.subagents_live(rec, now) or agent_common.shells_live(rec, now):
+        return False
+    own = waits.of(rec)
+    if any(_is_open(e) and holds_row(e, row or OnRow(), waits.linked) for e in own):
+        return False
+    rest = agent_common.rest_from(rec, own)
+    return rest is None or now - rest >= QUEUE_IDLE_AFTER
+
+
+def quiet_since(rec: Any, waits: Waits = NO_WAITS) -> str | None:
+    """Since when a stuck holder has been quiet (§4.4 *When a holder is stuck*, *The word says why*): `rest_from` for
+    an `idle` record, for `stalled?` the later of `screen_at` and `work_at`, else `since`; an instant, never an age.
+    None where none is readable."""
+    from sessionorc import agent_common  # the tick's readers; imported late, as the agent's modules import this
+
+    if rec.state == "idle":
+        at = agent_common.rest_from(rec, waits.of(rec))
+    else:
+        got = [t for t in (instant(getattr(rec, "screen_at", None)), instant(getattr(rec, "work_at", None))) if t]
+        at = max(got) if got else instant(getattr(rec, "since", None))
+    return at.isoformat() if at else None
 
 
 def _pressing(
@@ -1668,7 +1809,6 @@ def reading(
     records: Iterable[Any],
     now: datetime,
     *,
-    waiting: Collection[str] = (),
     doing: Mapping[str, list[Mapping[str, Any]]] | None = None,
     questions: Iterable[Any] = (),
     archived: Mapping[str, list[dict[str, Any]]] | None = None,
@@ -1678,9 +1818,9 @@ def reading(
     """The `queue` reading (§4.4 *The Queue*): `{cards, completed, other_work, origins, at}`.
 
     `repos` are the home's repo readings by root; `records` the live graph's `Session`s (an ended one
-    holds nothing); `waiting` the ids of sessions that wait on a question (the person's, or a reader
-    holding their ask), which keeps an idle holder from reading *stalled*; `doing` the doing log by
-    team (`{team: [{id, text, at}]}`), whose first line after a claim is a passed-over flag's reason;
+    holds nothing), whose own questions — each `outbox`'s, and those of `questions` from its address — keep an
+    idle holder from reading *stalled* where they hold its row (`own_questions`, `holds_row`, TD-3421); `doing` the
+    doing log by team (`{team: [{id, text, at}]}`), whose first line after a claim is a passed-over flag's reason;
     `questions` the person inbox, whose answered questions about a held entry read *answered — waiting on
     <asker>* (`answered_hold`, TD-1316); `archived` each root's archive entries as its ledger read gave them
     (`ledger.archived`, the host agent's `_archived`, TD-1471) — read through the same compare against origin as
@@ -1843,6 +1983,8 @@ def reading(
                     break
 
     linked = open_refs(open_, rs.origins)
+    # each live record's own questions, read against the rows it holds (§4.4 *When a holder is stuck*, TD-3421)
+    waits = Waits(own_questions(recs, questions, host), host, linked)
     # what a board answer's hold reads (§4.4 *The card's status*, TD-1368): the boards by repo, each live record's
     # unexpired claims — the person's own sessions left out — and the live records by id and name
     boards = {n: list((r.get("boards") or {}).get("boards") or ()) for n, r in rs.by_name.items()}
@@ -1885,7 +2027,7 @@ def reading(
     def row(q: str) -> dict[str, Any]:
         if q in open_:
             e = open_[q]
-            st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, set(waiting), now)
+            st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, now, waits)
             word = st
             # the need rows' `with_you` mark is the person's own session on a row that waits on them (TD-1281); on
             # any other row it holds, its record is the holder alone and the row carries no mark (TD-1567)
@@ -2349,13 +2491,21 @@ def _holder(rec: Any) -> dict[str, Any]:
     return {"id": rec.id, "name": rec.name, "state": rec.state}
 
 
+def _stalled_holder(rec: Any, waits: Waits) -> dict[str, Any]:
+    """A *stalled* row's holder (§4.4 *When a holder is stuck*, *The word says why*, TD-3421): `_holder`'s, with
+    `quiet_since` and `doing` (the record's `ao doing` line, `{text, at}`, or None) — the word's hover."""
+    doing = getattr(rec, "doing", None)
+    doing = {"text": str(doing.get("text") or ""), "at": doing.get("at")} if isinstance(doing, Mapping) else None
+    return {**_holder(rec), "quiet_since": quiet_since(rec, waits), "doing": doing if doing and doing["text"] else None}
+
+
 def _state(
     e: Mapping[str, Any],
     claims: list[tuple[Any, Any]],
     pr: Mapping[str, Any] | None,
     recs: list[Any],
-    waiting: set[str],
     now: datetime,
+    waits: Waits = NO_WAITS,
 ) -> tuple[str, str | None, dict[str, Any] | None, dict[str, Any] | None]:
     """A row's one state word, the first that applies (§4.4 *A row's state*), what it needs of the person —
     `owner` (`Owner: paul`) or `decision` (`decision (paul)`) — when it waits on them, which draws no word, and
@@ -2379,12 +2529,14 @@ def _state(
     if not own and (marked := _restart_holder(claims)):  # before *stalled* (§4.4, TD-1856)
         rec, mark = marked
         return mark["word"], None, _holder(rec), mark
-    word = _state_word(e, claims, pr, recs, waiting, now, own=own[0] if own else None)
+    word = _state_word(e, claims, pr, recs, now, waits, own=own[0] if own else None)
     if own:
         return word, None, _holder(own[0]), None
     if word == "stalled":
-        stuck = sorted((rec for rec, _ in claims if _holder_stuck(rec, waiting, now)), key=lambda r: str(r.id))
-        return word, None, _holder(stuck[0]) if stuck else None, None
+        stuck = sorted(
+            (rec for rec, p in claims if _holder_stuck(rec, now, waits, on_row(e, pr, p))), key=lambda r: str(r.id)
+        )
+        return word, None, _stalled_holder(stuck[0], waits) if stuck else None, None
     return word, None, None, None
 
 
@@ -2405,23 +2557,27 @@ def _state_word(
     claims: list[tuple[Any, Any]],
     pr: Mapping[str, Any] | None,
     recs: list[Any],
-    waiting: set[str],
     now: datetime,
+    waits: Waits = NO_WAITS,
     own: Any = None,
 ) -> str:
     """The state word of a row that needs nothing of the person, the first that applies (§4.4). `own`, the
     person's own session claiming it (TD-1567): the row is never *stalled*, and reads *with you in <name>* where
     it would read *held by <name>*; a red PR is *· being fixed* only while some claim's record is at work."""
     red = pr is not None and (pr.get("conflicting") or pr.get("checks") == "red" or pr.get("failing"))
-    if own is None and any(_holder_stuck(rec, waiting, now) for rec, _ in claims):
+    if own is None and any(_holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims):
         return "stalled"
     if red and not claims:
-        since = _when(pr.get("red_since"))
+        since = instant(pr.get("red_since"))
         if since and now - since >= QUEUE_STALL_AFTER and not any(workorders.holds_pr(r, dict(pr)) for r in recs):
             return "stalled"
     if red:
         word = f"#{pr['number']} conflicting" if pr.get("conflicting") else f"#{pr['number']} failing"
-        fixing = any(not _holder_stuck(rec, waiting, now) for rec, _ in claims) if own is not None else bool(claims)
+        fixing = (
+            any(not _holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims)
+            if own is not None
+            else bool(claims)
+        )
         return word + (" · being fixed" if fixing else "")
     if pr is not None:
         return f"in review #{pr['number']}"
@@ -2754,9 +2910,9 @@ def _passed_over(
 
 
 def _first_doing(log: list[Mapping[str, Any]], rid: str, since: str) -> str:
-    start = _when(since)
+    start = instant(since)
     for e in log:
-        if e.get("id") == rid and (start is None or (_when(e.get("at")) or start) >= start):
+        if e.get("id") == rid and (start is None or (instant(e.get("at")) or start) >= start):
             return str(e.get("text") or "")
     return ""
 

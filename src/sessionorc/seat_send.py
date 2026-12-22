@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from sessionorc.agent_common import on_its_own
+from sessionorc.instants import instant
 from sessionorc.models import DEAD, TOLD, Session, winding
 
 BUSY = ("working", "needs-you")
@@ -75,12 +76,8 @@ def stopping(r: Session, now: datetime) -> bool:
     free (§4.9 *An own record that is live but neither busy nor free*)."""
     if winding(r) or r.gated or r.suspended:
         return True
-    if r.run_until:
-        try:
-            return datetime.fromisoformat(r.run_until.replace("Z", "+00:00")) <= now
-        except ValueError:
-            return False
-    return False
+    until = instant(r.run_until)
+    return until is not None and until <= now
 
 
 def unreported(r: Session) -> bool:

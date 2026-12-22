@@ -183,8 +183,13 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     SEND_WRITE,  # noqa: F401
     SETTLED,  # noqa: F401
     SHELL_WAIT,  # noqa: F401
+    STAGE_NUDGE_AFTER,  # noqa: F401
+    STAGE_NUDGE_EVERY,  # noqa: F401
+    STAGE_NUDGES,  # noqa: F401
     STALL_AFTER,  # noqa: F401
     START_QUIET,  # noqa: F401
+    STEP_TELL_EVERY,  # noqa: F401
+    STEP_TOLD_AFTER,  # noqa: F401
     SUBMIT_SECONDS,  # noqa: F401
     SWEEP_DRY_S,  # noqa: F401
     TAIL_LINES,  # noqa: F401
@@ -204,6 +209,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     WRAPUP_GRACE,  # noqa: F401
     LeadTyped,
     RpcError,  # noqa: F401
+    _absolute,  # noqa: F401
     _alarm_report,  # noqa: F401
     _alarm_since,  # noqa: F401
     _alarm_words,  # noqa: F401
@@ -226,6 +232,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _older,  # noqa: F401
     _oldest_first,  # noqa: F401
     _on_login,  # noqa: F401
+    _own_instants,  # noqa: F401
     _pane_title,  # noqa: F401
     _parse,  # noqa: F401
     _peer_args,  # noqa: F401
@@ -271,10 +278,13 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     pushed_ceiling_words,  # noqa: F401
     read_checkout,  # noqa: F401
     read_draft_claim,  # noqa: F401
+    rest_from,  # noqa: F401
+    rest_moved,  # noqa: F401
     restart_waits,  # noqa: F401
     restart_waits_of,  # noqa: F401
     run_ended,
     shells_live,  # noqa: F401
+    stage_rest,  # noqa: F401
     stat_dir,  # noqa: F401
     subagents_live,  # noqa: F401
     tick_ready,  # noqa: F401
@@ -302,6 +312,7 @@ from sessionorc.agent_settings import SettingsMixin
 from sessionorc.agent_shape import ShapeMixin
 from sessionorc.agent_spend import SpendMixin
 from sessionorc.agent_stage import FLOW, StageMixin, home_call
+from sessionorc.agent_steps import StepsMixin
 from sessionorc.agent_sync import SyncMixin
 from sessionorc.agent_tick import FILLED_FOR, TickMixin
 from sessionorc.agent_wake import WakeMixin
@@ -311,6 +322,7 @@ from sessionorc.gitinfo import (
     TIMED_OUT,
     GitPickError,
     WorktreeError,
+    clean_and_pushed,
     ensure_worktree,
     git_info,
     main_checkout,
@@ -322,6 +334,7 @@ from sessionorc.gitinfo import (
     weigh_branches,
     work_left,
 )
+from sessionorc.instants import instant
 from sessionorc.mail import ACTING_RPCS  # noqa: F401 — re-exported: callers read it from the agent
 from sessionorc.models import (
     ALL_GRANTS,
@@ -359,7 +372,7 @@ def _window_bound(value: Any, name: str) -> datetime | None:
     """A digest window's edge (design §4.7 *Feedback*): an RFC 3339 instant with its offset, or None when unset."""
     if value is None or value == "":
         return None
-    got = adapters.instant(value) if isinstance(value, str) else None
+    got = instant(value, no_offset="unreadable") if isinstance(value, str) else None
     if got is None:
         raise RpcError(f"{name} is an RFC 3339 instant with its offset, not {value!r}")
     return got
@@ -602,10 +615,8 @@ def _clock_words(iso: str | None) -> str:
     it does not parse, and *its deadline* with none."""
     if not iso:
         return "its deadline"
-    try:
-        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone().strftime("%H:%M")
-    except ValueError:
-        return iso
+    at = instant(iso)
+    return at.astimezone().strftime("%H:%M") if at else iso
 
 
 def _bound(path: Path) -> socket.socket:
@@ -679,6 +690,7 @@ class HostAgent(
     SpendMixin,
     ShapeMixin,
     ScaleMixin,
+    StepsMixin,
     IdsMixin,
     RankMixin,
     AttentionMixin,
@@ -955,6 +967,8 @@ class HostAgent(
         # submit, and a ring holds it from reading the composer to its own submit — so a ring never
         # pastes into the middle of a `send`, where the two lines would be submitted as one.
         self._typing: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        # when this host last typed a stage pass's nudge (§4.9c act 4, TD-3459): one a minute, in memory
+        self._stage_nudged_at: datetime | None = None
         # (session id, key) → a keyed send still typing: its repeat awaits its outcome (§4.10, TD-806)
         self._keyed_sends: dict[tuple[str, str], asyncio.Future[None]] = {}
         # every open client connection: a stop closes them, or `Server.wait_closed()` waits on the
@@ -1250,6 +1264,7 @@ class HostAgent(
         self._queue_counts: dict[str, Any] | None = None
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
+        self._steps_init()  # what the tick's steps did (§4.4 *One step's fault is not the tick's*, TD-3443)
         self._scale_init()  # rule 14's readings of the worker lines that scale (§6 rule 14, TD-1546)
         # The home's own `host` record (§6 *Balance*, TD-239): a team's balance mark, kept in `host.json`.
         self.host_store = HostStore()
@@ -1653,7 +1668,7 @@ class HostAgent(
         while True:
             prs = (self._repos.get(key) or {}).get("prs") or {}
             at = str(prs.get("at") or "")
-            taken = reports._when(at)
+            taken = instant(at)
             after = taken is not None and taken >= began
             got = next((p for p in prs.get("open") or [] if isinstance(p, dict) and p.get("number") == int(pr)), None)
             if got is not None:
@@ -1987,8 +2002,7 @@ class HostAgent(
             return False
         if own_seat is not None and r.scale.get("line") == own_seat:
             return False  # two idle extras of one seat never trade places
-        git = r.git or {}
-        if not all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed")):
+        if not clean_and_pushed(r.git):
             return False
         if on_its_own(r, now) or r.unread():
             return False
@@ -2617,6 +2631,9 @@ class HostAgent(
                     "SHIFTLEAD_HOME": str(paths.home()),
                     "AGENT_NAME": shown,
                     "CADENCE_ATTENTION_SCOPE": "own" if unattended else "machine",
+                    # an unattended run's suite waits behind a person's for a slot, and an interactive one's is a
+                    # person's whatever the tmux server inherited (§6 *Suites at once*, TD-3477)
+                    "CADENCE_SUITE_UNATTENDED": "1" if unattended else "0",
                     **model_env,
                 }
                 run_log = paths.runs_dir() / f"{sid}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.log"
@@ -3646,14 +3663,28 @@ class HostAgent(
         pid = self.tmux.server_pid()
         return identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None)
 
-    async def _start_refused(self, s: Session) -> bool:
+    async def _start_refused(self, s: Session, tool: str | None = None) -> bool:
         """The tick's test before a close made to restart `s`, before a replay and before the line that says one is
         made (design §4.1, TD-2514): a member of this host whose start would be refused is left as it is — running,
         or closed for a retry — with no `restarts` entry, so it counts toward no ceiling, and is taken again once
-        the server is the unit's."""
+        the server is the unit's. Refused the same way where the adapter it would start on, `tool` or the record's own
+        (`""`: not known here), is one its host does not have (§4.3 *An adapter this host does not have*, TD-3443)."""
+        if self._adapter_gone(s, tool):
+            return True
+        return s.host == self.host and bool(await self._tick_refusal())
+
+    def _adapter_gone(self, s: Session, tool: str | None = None) -> bool:
+        """Whether the adapter `s` would start on (`tool` as in `_start_refused`) is one its host does not have: read
+        here for this host's, and from the node's word, `adapter_missing`, for a node's (§4.3, TD-3443)."""
         if s.host != self.host:
-            return False
-        return bool(await self._tick_refusal())
+            return tool is None and s.adapter_missing
+        return tool != "" and adapters.find(tool or s.adapter) is None
+
+    def _team_adapter_gone(self, replays: list[Session]) -> Session | None:
+        """A team start's other test (a schedule's, rule 8's), asked before anything is written: the first record it
+        would replay live whose adapter its host does not have, else None. The whole start then waits, as for a link
+        that is down (§4.3 *An adapter this host does not have*, TD-3443)."""
+        return next((r for r in replays if not (r.seat and r.unattended) and self._adapter_gone(r)), None)
 
     async def _team_refused(self, replays: list[Session]) -> str | None:
         """A team start's test (a schedule's at a reset, rule 8's), asked before anything is written (design §4.1,
@@ -3728,6 +3759,7 @@ class HostAgent(
         why?}` (§4.2, TD-490): `by` as `closer_of` reads the caller — `person`, a session's id, or
         the tick's own word handed in as `killer`."""
         s = self._get(id)
+        self._unread_refused(s, killer)
         if s.state == "scheduled":
             # nothing runs, so a kill is its Cancel (design §6 *Start time*, TD-328): a record left
             # `exited` would read as a run that never happened, and no policy would ever start it
@@ -3774,6 +3806,12 @@ class HostAgent(
             raise RpcError("a close's if_ended is the home's word: a session closes without it")
         return await self._close(id, caller, closer, reap, restart, if_ended=if_ended)
 
+    def _unread_refused(self, s: Session, by: Mapping[str, Any] | None) -> None:
+        """The tick ends and closes no session whose reading failed on its last tick (§4.4 *One step's fault is not the
+        tick's*, TD-3443): its state is an older one. Anyone else's kill or close goes on."""
+        if by and by.get("by") == "tick" and s.id in self._unread:
+            raise RpcError(f"{s.id}'s last reading failed: the tick leaves it as it is (design §4.4)")
+
     def _clear_moving(self) -> None:
         """A host agent that starts clears every `moving` mark its records carry (§4.9e *A mark is never left
         standing*): a move a stop cut off is over, and where its old session ended with no new one its holder is lost
@@ -3803,6 +3841,7 @@ class HostAgent(
         take-over or Close since the pass read its copy, a `closed` one included — is left as it is, the
         answer `left: true`; no retry's reap runs."""
         s = self._get(id)
+        self._unread_refused(s, closer)
         if if_ended and not ended_unheld(s):
             return {"id": s.id, "state": s.state, "left": True}
         if s.state == "scheduled":
@@ -5477,7 +5516,7 @@ class HostAgent(
             seen.setdefault(c.id, (name, c))
         rows = []
         for name, c in seen.values():
-            first, last = adapters.instant(c.first_at), adapters.instant(c.last_at)
+            first, last = instant(c.first_at), instant(c.last_at)
             if first is None or last is None or (hi is not None and first >= hi) or (lo is not None and last < lo):
                 continue
             rows.append((name, c))

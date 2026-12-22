@@ -22,6 +22,7 @@ import yaml
 from sessionorc import ledger as ledger_mod
 from sessionorc import paths, yamltext
 from sessionorc import settings as settings_mod
+from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
 
 # The built-in layer under the install's `settle:` and the repo's (§5): a Kind no layer lists settles 0.
@@ -74,14 +75,6 @@ def spans(root: Path | str) -> dict[str, int]:
     """The durations a checkout's entries settle by: its `.shiftlead.yml` `settle:` over the install's
     `settings.yml` `settle:` over the built-in."""
     return durations(settings_mod.load().get("settle"), repo_settle(root))
-
-
-def _when(value: Any) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(value))
-    except (TypeError, ValueError):
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def _kind(entry: dict[str, Any]) -> str:
@@ -162,7 +155,7 @@ def _marks(entries: list[dict[str, Any]], seen: dict[str, Any], spans: dict[str,
         rec = seen.get(str(e.get("id")))
         if not isinstance(rec, dict):
             continue
-        at = _when(rec.get("at"))
+        at = instant(rec.get("at"))
         if at is None:
             continue
         until = at + timedelta(seconds=spans.get(_kind(e), 0))
@@ -206,7 +199,7 @@ def observe(entries: list[dict[str, Any]], key: str, spans: dict[str, int], now:
                 continue
             rec = {k: v for k, v in rec.items() if k != "held"}  # a hold recorded before TD-1297 is ignored
             if rec.get("sig") != sig:
-                at = _when(rec.get("at"))
+                at = instant(rec.get("at"))
                 if at is None or at + timedelta(seconds=spans.get(_kind(e), 0)) > now:
                     rec = {"at": stamp, "sig": sig}  # the person still adding thoughts: the window again
                 else:
@@ -237,7 +230,7 @@ def claim_refusal(entry: dict[str, Any] | None, now: datetime) -> str | None:
         return None
     i = str(entry.get("id") or "")
     tail = "(design §4.4 *A new entry settles before it is pickable*); --force does not pass it"
-    until = _when((entry.get("settling") or {}).get("until")) if isinstance(entry.get("settling"), dict) else None
+    until = instant((entry.get("settling") or {}).get("until")) if isinstance(entry.get("settling"), dict) else None
     if until is not None and until > now:
         return f"{i} settles until {until.astimezone():%H:%M}: the person's window to change it {tail}"
     return None
@@ -255,7 +248,7 @@ def words(entry: dict[str, Any], now: datetime) -> str:
     """What the settle clock's mark on a reading's entry says where the entry is drawn — after its owner
     in `ao repo` and on the Repo page's row (design §4.4 *Shown where it is read*, TD-710): *settles in
     7m*, else ''."""
-    until = _when((entry.get("settling") or {}).get("until")) if isinstance(entry.get("settling"), dict) else None
+    until = instant((entry.get("settling") or {}).get("until")) if isinstance(entry.get("settling"), dict) else None
     left = int((until - now).total_seconds()) if until else 0
     return f"settles in {_span(left)}" if left > 0 else ""
 

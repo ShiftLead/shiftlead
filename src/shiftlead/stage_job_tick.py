@@ -139,6 +139,7 @@ def reach_for(
         close_line=close_line,
         end=lambda holder: stage_start.end(call, holder, "its job record no longer names it", ask=True),
         look=_look_of(looks) if looks is not None else None,
+        nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
 
 

@@ -21,13 +21,15 @@ import struct
 import tarfile
 import time
 import unicodedata
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from sessionorc import adapters, identity, link, logins, mail, paths
-from sessionorc.gitinfo import absolute_git_dir, toplevel
+from sessionorc.gitinfo import absolute_git_dir, clean_and_pushed, toplevel
+from sessionorc.instants import instant
+from sessionorc.instants import must as _parse
 from sessionorc.models import (
     GRANTS,
     HOME_OWNED,
@@ -186,6 +188,12 @@ SHELL_WAIT = timedelta(hours=2)
 # §6 rules 2 and 4 (TD-103 slice 4): how long a member sits hook-confirmed idle with open work before
 # the one nudge, and how long a wanted restart held by work left waits before it is the Inbox's.
 IDLE_NUDGE = timedelta(minutes=20)
+# §4.9c act 4 *Nudged before it is replaced* (TD-3459): how long a stage's, a job's or an audit's holder is at rest
+# before its one line, how far apart one host types two such lines (one at a time, so sessions stopped together start
+# one by one), and how many lines one run is sent
+STAGE_NUDGE_AFTER = IDLE_NUDGE
+STAGE_NUDGE_EVERY = timedelta(minutes=1)
+STAGE_NUDGES = 3
 # §4.5 *A taken-over member* (TD-1440): how long a held member's unrung mail waits, counted from the take-over
 # at the earliest, before the Inbox's *held · mail waiting* row is drawn
 HELD_MAIL = timedelta(minutes=30)
@@ -221,6 +229,8 @@ RELAUNCH_KEPT = ("profile", "name")
 ROUND_LINE_CAP = 500
 SEND_WRITE = 30.0  # seconds a subscriber may take to accept one event before its stream is ended (§4.4, TD-2575)
 PUSH_WRITE = 60.0  # and one whole push: its every changed record and what went (§4.4, TD-2575)
+STEP_TOLD_AFTER = 30  # ticks in a row a step of the tick fails before the person is told, once (§4.4, TD-3443)
+STEP_TELL_EVERY = 60.0  # seconds between two tries at telling them
 REPORT_WRITE = 5.0  # seconds a node's report may take to write before the link is given up
 # A call in flight (§4.4 *A call whose client has gone*, TD-2490): its connection is looked at every
 # `DISPATCH_POLL` seconds for a client that has gone, and a call still pending at `DISPATCH_SLOW` is logged with
@@ -257,6 +267,8 @@ NODE_ACTS = frozenset(
         "disk_dry_run",
         "identity_ack",
         "mark_wind_down",
+        # the stage pass's nudge of a holder at rest (§4.9c act 4, TD-3459), typed on the record's own host
+        "stage_nudge",
         # the Tools page's acts on a node's logins (§4.2b *A node's logins*, TD-2768), addressed by `host`
         "tools_check",
         "login_label",
@@ -918,8 +930,9 @@ def _ended_by(s: Session, slot: str, was: str) -> str:
     if s.state == "exited" and was != "unpushed":
         return "the session exited"
     if was == "unpushed":
-        git = s.git if isinstance(s.git, dict) else None
-        return "pushed" if git is not None and not git.get("dirty") and not git.get("unpushed") else ""
+        # *pushed* is a claim a person reads: only a reading that knows both counts are nothing makes it; a count
+        # missing or not a number tells nothing, as a failed read does (TD-3431)
+        return "pushed" if clean_and_pushed(s.git) else ""
     if was in ("permission", "question", "needs"):
         return "answered in the terminal" if s.state != "needs-you" else ""
     if was == "limited":
@@ -1283,6 +1296,17 @@ def _start_parts(value: Any) -> list[dict[str, Any]] | None:
     return out
 
 
+def _absolute(field: str, value: str) -> datetime:
+    """`field`'s instant as a call gave it; refused where it is not one, or names no offset."""
+    text = str(value).strip()
+    if instant(text) is None:
+        raise RpcError(f"{field}: not a time: {value}")
+    when = instant(text, no_offset="unreadable")
+    if when is None:
+        raise RpcError(f"{field}: needs a timezone (got {value})")
+    return when
+
+
 def _stop_time(value: str | None) -> str | None:
     """An ISO stop time, normalised to UTC, or None. A malformed one is an error at create rather
     than a session nothing ever stops (design §6, TD-026) — the clients do the friendly parsing of
@@ -1290,13 +1314,8 @@ def _stop_time(value: str | None) -> str | None:
     package only ever deals in absolute instants."""
     if not value:
         return None
-    try:
-        when = _parse(str(value).strip())
-    except ValueError as exc:
-        raise RpcError(f"run_until: not a time: {value}") from exc
-    if when.tzinfo is None:
-        raise RpcError(f"run_until: needs a timezone (got {value})")
-    return when.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    when = _absolute("run_until", value)
+    return when.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _start_time(value: str | None, unattended: bool, run_until: str | None) -> str | None:
@@ -1307,12 +1326,7 @@ def _start_time(value: str | None, unattended: bool, run_until: str | None) -> s
     clients', as `run_until`'s are."""
     if not value:
         return None
-    try:
-        when = _parse(str(value).strip())
-    except ValueError as exc:
-        raise RpcError(f"start_at: not a time: {value}") from exc
-    if when.tzinfo is None:
-        raise RpcError(f"start_at: needs a timezone (got {value})")
+    when = _absolute("start_at", value)
     if not unattended:
         raise RpcError(
             "start_at applies to unattended sessions: a scheduled start is a policy's act, and policies leave an "
@@ -1323,7 +1337,7 @@ def _start_time(value: str | None, unattended: bool, run_until: str | None) -> s
     stop = _stop_time(run_until)
     if stop and _parse(stop) <= when:
         raise RpcError(f"run_until {stop} is not after start_at {value}: a stop comes after the start (design §6)")
-    return when.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return when.replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _duration(text: str) -> timedelta | None:
@@ -1483,10 +1497,6 @@ def _restart_reading(s: Session, now: datetime, pushed: str | None = None) -> di
     return {"early": False, "repeat": None, "words": None}
 
 
-def _parse(iso: str) -> datetime:
-    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
-
-
 def subagents_live(s: Session, now: datetime) -> bool:
     """A **live subagent** (design §4.2 *Working on its own*, TD-734): `subagents` above zero and a
     subagent's hook within `STALL_AFTER` of `now` (`subagent_at`), so a lost `SubagentStop` never
@@ -1530,6 +1540,46 @@ def idle_from(s: Session) -> datetime | None:
     return max(times) if times else None
 
 
+def _own_instants(s: Session) -> list[datetime]:
+    """The instants of a holder's rest its own host holds (§4.9c act 4 *Nudged before it is replaced*, TD-3459): its
+    last turn (`turn_at`), its last work (`work_at`), its start (`created`), its state's start (`since`), its last
+    subagent event (`subagent_at`) and the last tick that saw a background shell of its own live (`shells_at`)."""
+    vals = (s.turn_at, s.work_at, s.created, s.since, s.subagent_at, s.shells_at)
+    return [at for v in vals if (at := instant(v)) is not None]
+
+
+def stage_rest(s: Session, closed: datetime | None = None) -> datetime | None:
+    """When a stage's, a job's or an audit's holder's **rest** counts from (design §4.9c act 4 *Nudged before it is
+    replaced*, TD-3459): the latest of Silent's instants — its last turn, its last work, its start and `closed`, the
+    close of its own question about its work, which only the home's mail holds — its state's start, its last subagent
+    event and the last tick that saw a background shell of its own live. The one reader of it: the stage pass's
+    nudge and its Silent for a holder reading `idle` read it. None where no instant is readable."""
+    times = _own_instants(s) + ([closed] if closed is not None else [])
+    return max(times) if times else None
+
+
+def rest_moved(s: Session, rest: datetime) -> bool:
+    """Whether one of the instants the record's host holds itself is later than `rest`, the rest the home sent with a
+    `stage_nudge` (§4.9c act 4 *How it is sent*, TD-3459): the session has taken a turn, worked, changed state, run a
+    subagent or a background shell since. The rest is never worked out again here, since its question's close is the
+    home's mail, which a node does not hold."""
+    return any(at > rest for at in _own_instants(s))
+
+
+def rest_from(s: Session, questions: Iterable[Any] = ()) -> datetime | None:
+    """When a holder's rest counts from on a Queue row (design §4.4 *When a holder is stuck*, TD-3421): the later of
+    `idle_from(s)` and the newest readable `closed_at` or `expired_at` among `questions`, its own
+    (`queue.own_questions`), since an answer or a lapse rings it; None where none of them is readable. `idle_from`
+    is the idle rules'."""
+    times = [t] if (t := idle_from(s)) else []
+    for q in questions:
+        for name in ("closed_at", "expired_at"):
+            v = q.get(name) if isinstance(q, Mapping) else getattr(q, name, None)
+            if (at := instant(v)) is not None:
+                times.append(at)
+    return max(times) if times else None
+
+
 def cache_lapsed(s: Session, now: datetime) -> dict[str, Any] | None:
     """A member whose ring would re-write a lapsed cache (design §4.10 *A lapsed cache is started
     again, not rung*, TD-459): hook-confirmed `idle` for longer than `CACHE_LIFETIME`, its context
@@ -1562,7 +1612,6 @@ def tick_ready(s: Session, now: datetime) -> bool:
     gated, hook-confirmed `idle` with nothing pending, no claim in progress, nothing declared, its git
     fields known and showing nothing uncommitted or unpushed, not past its stop or in a wrap-up. The
     home's own halves — the profile's gate, *just restarted*, the host — are the caller's."""
-    git = s.git or {}
     return bool(
         s.supervised
         and s.unattended
@@ -1578,9 +1627,7 @@ def tick_ready(s: Session, now: datetime) -> bool:
         and not s.restart_wanted
         and not any(e.status == "claimed" and e.source == "declared" for e in s.progress)
         and not (winding(s) or (s.run_until and now >= _parse(s.run_until)))
-        and all(isinstance(git.get(k), int) for k in ("dirty", "unpushed"))
-        and git.get("dirty") == 0
-        and git.get("unpushed") == 0
+        and clean_and_pushed(s.git)
     )
 
 

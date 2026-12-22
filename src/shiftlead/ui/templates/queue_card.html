@@ -69,7 +69,7 @@
       {%- set word = c.status if c.status in ('steer', 'stalled') else '' %}
       {{ pill(c) }}{% if not (n.decide or n.do) and c.status == 'needs you' %}<span class="qstatus needsyou">Needs you</span>{% endif %}
       {#- the card's *stalled* opens the record it stands for, its `stalled_holder` (TD-1724); plain with none #}
-      {%- if word == 'stalled' and c.stalled_holder %}<a class="qstatus s-{{ word }}" href="/focus/{{ c.stalled_holder.id }}" title="open {{ c.stalled_holder.name }}">{{ word }}</a>
+      {%- if word == 'stalled' and c.stalled_holder %}<a class="qstatus s-{{ word }}" href="/focus/{{ c.stalled_holder.id }}" title="{{ stalled_title(c.stalled_holder) }}">{{ word }}</a>
       {%- elif word %}<span class="qstatus s-{{ word }}">{{ word }}</span>{% endif %}
       {%- if c.group == 'waiting' and c.wait %}<span class="qstatus s-waits"{{ help_attr('wait-column') }}>{{ c.wait.phrase }}</span>
       {%- elif c.group != 'in_progress' and c.status and c.status not in ('needs you', 'steer', 'stalled') %}<span class="qstatus s-{{ c.status | replace(' ', '-') }}">{{ c.status }}</span>{% endif %}

@@ -18,18 +18,12 @@ from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sessionorc.instants import instant
+
 ROOM_STALE = timedelta(minutes=30)  # a ref no pass holds again or renews lapses this long after its time
 ROOM_WAIT = timedelta(minutes=15)  # a wait this old is an Inbox row, *Waiting for room*
 JOBS_ALL = "jobs:*"  # a running pass's covers: every seat's jobs, where it was handed `orders` and `pr_orders` both
 SHOWN = 3  # the refs the row's line names before *+<k> more*
-
-
-def _at(text: Any) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def iso(t: datetime) -> str:
@@ -38,7 +32,7 @@ def iso(t: datetime) -> str:
 
 def ref_time(ref: Mapping[str, Any]) -> datetime | None:
     """A ref's time: the later of `held` and `kept`."""
-    times = [t for t in (_at(ref.get("held")), _at(ref.get("kept"))) if t is not None]
+    times = [t for t in (instant(ref.get("held")), instant(ref.get("kept"))) if t is not None]
     return max(times) if times else None
 
 
@@ -208,7 +202,7 @@ def row_text(host: str, wait: Mapping[str, Any]) -> str:
 
 def age_text(since: Any, now: datetime | None = None) -> str:
     """How long a wait has stood: *for 23m* or *for 2h 5m*; *since <since>* where it cannot be read."""
-    t = _at(since)
+    t = instant(since)
     if t is None:
         return f"since {since}"
     mins = max(0, int(((now or datetime.now(UTC)) - t).total_seconds() // 60))
@@ -217,7 +211,7 @@ def age_text(since: Any, now: datetime | None = None) -> str:
 
 def due(wait: Mapping[str, Any], now: datetime) -> bool:
     """Whether a standing wait is a row: its `since` is `ROOM_WAIT` old."""
-    since = _at(wait.get("since"))
+    since = instant(wait.get("since"))
     return since is not None and now - since >= ROOM_WAIT
 
 

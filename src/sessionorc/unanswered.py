@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from sessionorc.instants import instant
 from sessionorc.mail import _NOT_LIVE, taken_over, unserved_is
 from sessionorc.models import Session
 
@@ -43,16 +44,6 @@ STATES = (
 _CEILINGS = ("gone", "suspended", "fills_exhausted", "restart_ceiling")
 
 
-def _when(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
 def _end(r: Session) -> str | None:
     """An `exited` or `closed` record's end: its `ended.at`, else its `closed_at`, else its `since` (a Stop
     or a Forget that no SessionEnd reported)."""
@@ -62,7 +53,7 @@ def _end(r: Session) -> str | None:
 
 def _later(a: str | None, b: str | None) -> bool:
     """Whether instant `a` is strictly later than `b` (an unreadable one: no)."""
-    ta, tb = _when(a), _when(b)
+    ta, tb = instant(a), instant(b)
     return ta is not None and tb is not None and ta > tb
 
 
@@ -173,7 +164,7 @@ _NEEDS = {
 def clock(value: Any, now: datetime | None = None) -> str:
     """A stamp's time as the Inbox draws times: local `HH:MM`, its weekday first when not today; the value
     as given when it is no time."""
-    t = _when(value)
+    t = instant(value)
     if t is None:
         return str(value or "")
     t = t.astimezone()

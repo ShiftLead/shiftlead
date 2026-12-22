@@ -77,12 +77,17 @@ def test_a_replay_moves_the_largest_repo_and_draws_the_captured_rows(replay, tmp
         still = await played.build("nothing moved")
         assert played.rows["counts"]["n"] == {home.roots[0]: 1, home.roots[1]: 1}
         moved = await played.build("largest repo moved")
-        return still, moved
+        title = (await played.call("repos"))[home.roots[1]]["ledger"]["entries"][0]["title"]
+        edited = await played.build("largest repo's ledger moved")  # its content too, as a live build meets it
+        return (still, moved, edited), title, await played.call("repos")
 
-    for ms in asyncio.run(run()):
+    builds, title, after = asyncio.run(run())
+    for ms in builds:
         assert ms["own work"] == pytest.approx(ms["wall"] - ms["copying"]) and set(ms["parts"]) <= set(replay.PARTS)
         assert {"state rows", "sections", "Later's split"} <= set(ms["parts"])
-    assert played.largest == home.roots[1] and played.moved == 1 and not played.missing
+    assert played.largest == home.roots[1] and played.moved == 2 and played.edited == 1 and not played.missing
+    assert after[home.roots[1]]["ledger"]["entries"][0]["title"] == f"{title} (edit 1)", "the n moved alone before"
+    assert after[home.roots[0]] == got[replay.key("repos", {"omit": ["completed"]})][home.roots[0]]
     assert len(played.drawn()["people"][ui.PERSON]["inbox"]["got"]["entries"]) == 3
 
 

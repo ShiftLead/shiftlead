@@ -51,6 +51,7 @@ from sessionorc.agent_common import (
     log,
 )
 from sessionorc.agent_stage import TEAM, home_call, switching
+from sessionorc.instants import instant
 from sessionorc.models import PERSON, Session, is_ended, is_live, now_iso
 
 BUILTINS_SECTION = "§4.9d *The built-in seats and their page*"
@@ -222,7 +223,7 @@ class SettingsMixin:
         no windows."""
         if not adapters.has_agent(s.adapter) or is_ended(s) or not cleaned:
             return None
-        ad = adapters.get(s.adapter)
+        ad = adapters.find(s.adapter)
         # `_metered` is read from this host's profile files, and a node's profile of the same name
         # may be another login there: a node withholds its own metered profiles (the techlead's
         # read of #783)
@@ -629,17 +630,15 @@ class SettingsMixin:
         resets: datetime | None = None
         for w in (self._usage_acct.get(logins.account_of(login, held)) or {}).get("windows") or []:
             if isinstance(w, dict) and w.get("label") == window:
-                with contextlib.suppress(TypeError, ValueError):
-                    t = _parse(str(w.get("resets")))
-                    resets = t.astimezone(UTC) if t.tzinfo is not None else resets
+                resets = instant(w.get("resets"), no_offset="unreadable") or resets
         return resets
 
     def _schedule_starts(self, team: str, rule: Any, now: datetime) -> dict[str, Any]:
         """When a team's schedule next fires (§4.7 `ao schedule`, §4.5a *starts* note, TD-133): the
         upcoming reset the tick last read for this rule (`schedule_next` on the home's host record), else
         the reset in the profile's reading while it is ahead — `{at}`, with `held` while a passed reset
-        waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514); `{at: None}`
-        when nothing is known to wait for."""
+        waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514), `adapter` for a
+        member's adapter its host does not have (§4.3, TD-3443); `{at: None}` when nothing is known to wait for."""
         if not isinstance(rule, dict) or not rule.get("window"):
             return {"at": None}
         login = None
@@ -652,11 +651,8 @@ class SettingsMixin:
                 return {"at": None}
 
         def utc(value: Any) -> datetime | None:  # an offset-carrying instant, else None: never a guessed clock
-            try:
-                t = _parse(str(value))
-            except (TypeError, ValueError):
-                return None
-            return t.astimezone(UTC).replace(microsecond=0) if t.tzinfo is not None else None
+            t = instant(value, no_offset="unreadable")
+            return t and t.replace(microsecond=0)
 
         def said(t: datetime) -> str:
             return t.isoformat().replace("+00:00", "Z")
@@ -667,9 +663,9 @@ class SettingsMixin:
         which = {"login": login, "window": rule["window"]} if login else {k: rule.get(k) for k in ("profile", "window")}
         same = isinstance(nxt, dict) and all(nxt.get(k) == v for k, v in which.items())
         if same and (at := utc(nxt.get("at"))) is not None:
-            # `held` the wait's why, `link` or `tmux` (§6 *Schedule*, TD-2514); an older record's `true` was a link
+            # `held` the wait's why (§6 *Schedule*, TD-2514, TD-3443); an older record's `true` was a link
             held = nxt.get("held")
-            return {"at": said(at), **({"held": "tmux" if held == "tmux" else "link"} if held else {})}
+            return {"at": said(at), **({"held": held if held in ("tmux", "adapter") else "link"} if held else {})}
         if login:
             at = self._login_resets(login, rule["window"])
             return {"at": said(at.replace(microsecond=0))} if at is not None and at > now else {"at": None}

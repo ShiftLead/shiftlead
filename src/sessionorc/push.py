@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sessionorc import paths
+from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
 
 KEY = "key"  # the reading under which push sends
@@ -193,12 +194,8 @@ NO_ANSWER = "no answer"
 
 def hhmm(at: str) -> str:
     """An ISO time as the person's clock reads it: *14:02*."""
-    from datetime import datetime
-
-    try:
-        return datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone().strftime("%H:%M")
-    except ValueError:
-        return at
+    got = instant(at)
+    return got.astimezone().strftime("%H:%M") if got else at
 
 
 def reading_of(line: Any) -> str | None:

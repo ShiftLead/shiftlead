@@ -16,7 +16,7 @@ import json
 import re
 import subprocess
 from collections.abc import Iterable
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,7 @@ from typing import Any
 import yaml
 
 from sessionorc import naming, paths, yamltext
+from sessionorc.instants import must
 from sessionorc.models import PERSON, Session, is_live, review_links
 
 GH_TIMEOUT = 30.0
@@ -153,11 +154,9 @@ def pr_read(pr: int, cwd: str | None = None) -> tuple[list[str], datetime | None
         raise RuntimeError(f"gh could not read PR #{pr}: {why[-1] if why else cp.returncode}")
     try:
         at = json.loads(cp.stdout).get("mergedAt")
-        merged = datetime.fromisoformat(str(at).replace("Z", "+00:00")) if at else None
+        merged = must(at) if at else None
     except (ValueError, TypeError, AttributeError):
         raise RuntimeError(f"gh gave PR #{pr}'s merge in a shape this does not read") from None
-    if merged is not None and merged.tzinfo is None:
-        merged = merged.replace(tzinfo=UTC)
     return files, merged
 
 

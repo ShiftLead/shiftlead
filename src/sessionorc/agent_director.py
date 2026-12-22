@@ -20,15 +20,11 @@ from sessionorc import held as held_mod
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
 from sessionorc.agent_common import RpcError, log
+from sessionorc.instants import must
 from sessionorc.models import PERSON, MailEntry, Session, has_work, now_iso
 
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 READY_FIELDS = ("waits_merge", "evidence", "reader_pass", "ready", "read_head")
-
-
-def _parse(stamp: str) -> datetime:
-    t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def digest_due(now: datetime, at: str, last: str | None) -> bool:
@@ -39,7 +35,7 @@ def digest_due(now: datetime, at: str, last: str | None) -> bool:
     due = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
     if local < due:
         return False
-    return last is None or _parse(last) < due.astimezone(UTC)
+    return last is None or must(last) < due.astimezone(UTC)
 
 
 def digest_text(acts: list[MailEntry]) -> str:

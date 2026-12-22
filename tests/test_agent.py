@@ -2609,19 +2609,21 @@ async def test_a_tool_event_that_wakes_an_idle_session_is_logged(agent, tmp_path
 async def test_a_launch_tells_the_start_hook_whose_board_to_nudge_from(agent, tmp_path):
     """TD-425 (design §4.3, §8): every launch sets `CADENCE_ATTENTION_SCOPE` from the record's mode —
     `own` for an unattended session, `machine` for an interactive one — so agent-cadence's start hook
-    scopes its nudge without asking `ao status` itself."""
+    scopes its nudge without asking `ao status` itself. TD-3477 (§6 *Suites at once*): and
+    `CADENCE_SUITE_UNATTENDED`, `1` for an unattended session, so its suites wait behind a person's for a slot, and
+    `0` for an interactive one, whatever the tmux server's own environment holds."""
     async with LocalClient() as c:
-        for unattended, want in ((True, "own"), (False, "machine")):
-            out = tmp_path / f"scope-{want}.txt"
-            d = tmp_path / want
+        for unattended, want in ((True, "own 1"), (False, "machine 0")):
+            out = tmp_path / f"scope-{unattended}.txt"
+            d = tmp_path / str(unattended)
             d.mkdir()
             s = await c.call(
                 "create",
-                name=f"scope-{want}",
+                name=f"scope-{unattended}".lower(),
                 dir=str(d),
                 adapter="command",
                 unattended=unattended,
-                argv=["bash", "-c", f'echo "$CADENCE_ATTENTION_SCOPE" > {out}; sleep 30'],
+                argv=["bash", "-c", f'echo "$CADENCE_ATTENTION_SCOPE $CADENCE_SUITE_UNATTENDED" > {out}; sleep 30'],
             )
             for _ in range(50):
                 if out.exists() and out.read_text().strip():

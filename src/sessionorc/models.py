@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from sessionorc import naming
 from sessionorc import reading as reading_mod
+from sessionorc.instants import instant
 
 # `scheduled` (design §6 *Start time*, TD-152): a record with a name, a directory, a launch record and
 # the directory's slot, but no pane yet — the home's tick creates the session at its `start_at`
@@ -143,6 +144,7 @@ NODE_OWNED = frozenset(
         "turns",
         "shells",
         "shells_at",
+        "stage_nudge",
         "files",
         "links",
         "prompts",
@@ -151,6 +153,7 @@ NODE_OWNED = frozenset(
         "worktree_reaped_at",
         "worktree_reaping",
         "git_end",
+        "adapter_missing",
         "branch_kept",
         "branches_deleted",
         "wrapup_sent_at",
@@ -443,6 +446,7 @@ def attention_kind(s: Session) -> str:
     a launch branch tracking `origin/main` and pushed to its own ref is *ahead* for ever and is
     not stranded work (review of PR #269)."""
     from sessionorc import adapters  # models is imported by adapters
+    from sessionorc.gitinfo import known_work  # gitinfo imports models, through cadence
 
     pend = s.pending.to_dict() if s.pending else {}
     if s.state == "needs-you":
@@ -454,8 +458,10 @@ def attention_kind(s: Session) -> str:
         return "stalled"
     if s.state == "limited":
         return "limited"
-    git = s.git or {}
-    if s.state == "exited" and (git.get("dirty") or git.get("unpushed")):
+    # the row says work is left, a fact a person reads: it is drawn when either count is a known non-zero number,
+    # whatever the other is, and an unknown count draws nothing (`gitinfo.known_work`, TD-3431). Such a reading is
+    # still work left to every close (`gitinfo.clean_and_pushed`). The page's card flag reads the same counts
+    if s.state == "exited" and known_work(s.git):
         return "unpushed"
     return ""
 
@@ -1070,13 +1076,13 @@ def stop_note(session: dict[str, Any]) -> str:
     when = session.get("run_until")
     if not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         # A record is written through `_stop_time`'s validator, so this needs a hand-edited or
         # corrupted one — and then it is one card's note, not the whole grid: `view()` runs this for
         # every session on the page. The `since` field beside it is read the same way (`_age`).
         return ""
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"stops {day}{at:%H:%M}" + (" · wrap-up sent" if session.get("wrapup_sent_at") else "")
 
@@ -1088,10 +1094,10 @@ def start_note(session: Mapping[str, Any]) -> str:
     when = session.get("start_at")
     if session.get("state") != "scheduled" or not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         return ""  # one card's note, never the grid (see `stop_note`)
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"starts {day}{at:%H:%M}"
 
@@ -1319,6 +1325,11 @@ class Session:
     # tick that read one within `SHELL_WAIT`, never moved back. Both are cleared on exit.
     shells: list[dict[str, Any]] = field(default_factory=list)
     shells_at: str | None = None
+    # The stage pass's nudge (design §4.9c act 4 *Nudged before it is replaced*, TD-3459): `{rest, tried_at, sent_at,
+    # sent}` — the rest the last line was for, as the home sent it, its first try, when the line went in (None until it
+    # did) and how many lines this run has had. Written by the host that typed, so the node's, unlike rule 4's
+    # `nudged_at`: were it the home's, the merge would drop a node's report of it and the home would never see the try.
+    stage_nudge: dict[str, Any] | None = None
     # The files the session's work changed (design §4.2 *The record's `files`*, TD-538): `{path, at, sha}`
     # read from git with the status — the porcelain's paths and the branch's commits since its base —
     # newest first, a path once, at most `RECENT_FILES`, `sha` absent on a dirty path. The Focus Session
@@ -1347,6 +1358,9 @@ class Session:
     # hold, TD-3025), the node's: `{end, how}`, `end` the `record_end` it was read past and `how` `read` (its `git`
     # is that reading) or `none` (no checkout there); None where no reading past the end answered.
     git_end: dict[str, Any] | None = None
+    # Its adapter is not registered on its own host (§4.3 *An adapter this host does not have*, TD-3443), written by
+    # that host's tick, so the home reads a node's record by the node's word and never by its own adapters.
+    adapter_missing: bool = False
     branch_kept: dict[str, str] = field(default_factory=dict)
     branches_deleted: list[str] = field(default_factory=list)
     last_output: str | None = None  # ISO time the run log last grew (no longer the liveness clock, TD-1443)

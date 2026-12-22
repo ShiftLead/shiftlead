@@ -44,6 +44,7 @@ from sessionorc.adapters import (
     same_home,
 )
 from sessionorc.identity import ProcReader
+from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.screen import Manifest, Match, painted_text
 from sessionorc.tmux import PaneInfo
@@ -532,14 +533,6 @@ def context_file(sid: str) -> Path:
     return paths.home() / "statusline" / "context" / f"{Path(sid).name}.json"
 
 
-def _instant(at: object) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else None  # a naive time cannot be compared with an aware one
-
-
 RULES_FILE = Path(__file__).with_name("screen_rules.toml")
 # the vendor's documented install line, the native installer (design §4.2b `install_command`, TD-1971)
 INSTALL_LINE = "curl -fsSL https://claude.ai/install.sh | bash"
@@ -935,7 +928,7 @@ class ClaudeCodeAdapter:
         if reading is None:
             return {"tokens": tokens, "at": at, "window": rep["window"]} if isinstance(tokens, int) else None
         reading = {**reading, "window": rep["window"]}
-        mine, theirs = _instant(at), _instant(reading.get("at"))
+        mine, theirs = instant(at), instant(reading.get("at"))
         if isinstance(tokens, int) and tokens > 0 and mine and theirs and mine > theirs:
             reading.update(tokens=tokens, at=at)
         return reading

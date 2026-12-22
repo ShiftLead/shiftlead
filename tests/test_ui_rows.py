@@ -111,7 +111,7 @@ def test_the_kept_rows_are_the_rows_a_request_derived(tmp_path, monkeypatch):
     }
     assert mine["ledger"]["n"] >= 1 and set(kept) == {
         *("board", "lists", "people"),
-        *("counts", "whole", "read_ms", "repos_n"),  # what the keeper takes off
+        *("counts", "whole", "read_ms", "repos_n", "work"),  # what the keeper takes off
     }
 
 
@@ -1632,11 +1632,15 @@ def test_a_builds_line_says_its_wait_its_own_work_its_end_and_the_repos_that_mov
     lines, keeper = asyncio.run(run())
     assert [x["moved"] for x in lines] == [2, 0, 1, 2]  # every repo at the first build
     for x in lines:
-        assert set(x) == {"at", "control", "build_ms", "read_ms", "work_ms", "keep_ms", "moved"}
+        assert set(x) == {"at", "control", "build_ms", "read_ms", "work_ms", "keep_ms", "moved"} | {
+            *("cpu_ms", "gc_ms", "parts")  # what the build ran itself, and where its time went (TD-3463)
+        }
+        assert x["cpu_ms"] > 0 and 0 <= x["gc_ms"] <= x["cpu_ms"] + 1
+        assert {"inbox", "board", "lists", "ledger", "states", "sections", "later"} <= set(x["parts"])
         assert x["work_ms"] == pytest.approx(x["build_ms"] - x["read_ms"]) and x["work_ms"] > 0
         assert x["read_ms"] >= 50 and x["keep_ms"] >= 0
     assert keeper.work_ms == pytest.approx(lines[-1]["work_ms"], abs=0.2)
-    assert not {"read_ms", "repos_n", "counts", "whole"} & set(keeper.peek())
+    assert not {"read_ms", "repos_n", "counts", "whole", "work"} & set(keeper.peek())
 
 
 def test_a_reading_with_no_n_always_moved():

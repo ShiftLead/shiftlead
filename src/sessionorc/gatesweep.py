@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from sessionorc import board as board_mod
 from sessionorc import cadence, gitinfo, reports
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
@@ -389,15 +390,37 @@ def plan(
         out = lb.sweep([text, archive or ""], boards, results, today_utc, today_local, repo=repo, resolve=resolve)
     except lb.Refused as e:
         raise SweepError(f"sweep() refused: {e}") from None
+    own_key = lb.origin_key(url) or Path(root).name
+    _same_questions(out["to_file"].get(own_key) or [], text)
     return {
         "repo": repo,
         "base": base,
-        "own": lb.origin_key(url) or Path(root).name,
+        "own": own_key,
         "boards": [lb.origin_key(b[0]) or b[1] for b in boards],
         "roots": roots,
         "checks": rows,
         **out,
     }
+
+
+_DECISION_CTX = re.compile(r"(TD-\d+) decision \([^)]+\)")
+
+
+def _same_questions(items: list[dict[str, Any]], text: str) -> None:
+    """**The same question asked again** (design §4.9c *What the item holds*, TD-3412): each decision item `sweep()`
+    files on this repo's board for an entry whose Log's last `asked by the stage record:` mark ends with the digest of
+    the Ask and Answers the entry holds now has its Recommended line written in the design's two forms, from the
+    entry's marked answer, in place of the sweep's list of the answers that lift. Any other keeps the sweep's."""
+    texts: dict[str, str] | None = None
+    for it in items:
+        m = _DECISION_CTX.fullmatch(str(it.get("context") or ""))
+        if it.get("kind") != "decide" or not m or not isinstance(it.get("detail"), dict):
+            continue
+        if texts is None:
+            texts = {e["id"]: body for e, body in _entry_texts(text)}
+        got = board_mod.reasked(texts.get(m.group(1), ""))
+        if got is not None:
+            it["default"], it["detail"] = got[0], {**it["detail"], "recommended": got[1]}
 
 
 # ── writing ───────────────────────────────────────────────────────────────────────────────────

@@ -332,7 +332,7 @@ is agent code and needs no grant; a session doing the same work does.
      after the gate, as a fill would have waited on it (fifteen since the asks that tripped
      the ceiling on 2026-11-05 came 7 to 18 minutes apart; an idle seat at the composer spends no
      tokens, so the linger costs a pane and the context it carries into the next ask, and a fill
-     it saves is one fewer under `FILL_CEILING`) — with nothing dirty or unpushed and **no live subagent and no live background shell** (§4.2 *Working on its own*,
+     it saves is one fewer under `FILL_CEILING`) — with its git known and nothing dirty or unpushed (a count missing or not a number is work left, as rule 2's, TD-3431) and **no live subagent and no live background shell** (§4.2 *Working on its own*,
      TD-734, TD-761: a seat that ended its turn on an Agent-tool reviewer or a background CI wait is working, as its card says; its
      grace — two minutes, or the linger — counts from the later of `since`, `subagent_at` and `shells_at`, as rule 4's do), is
      closed (a seat that left work is the board's) — **unless it waits on a PR of its own**: an open PR on the branch it has checked out, as the
@@ -591,7 +591,9 @@ is agent code and needs no grant; a session doing the same work does.
      rule as the doorbell's *rung only for new mail*. It spends no wake budget (§4.10: it is the
      host agent's own clock, like a lapse). After the nudge the policy is done: what the member
      does next is its own, and a member still idle another `IDLE_NUDGE` later reads *idle · open
-     work* in the slot for a person or its manager to judge.
+     work* in the slot for a person or its manager to judge. **A stage's, a job's or an audit's session is never this
+     rule's** (§4.9e): the stage pass nudges it, by a line of its own, before it may read it silent (§4.9c act 4
+     *Nudged before it is replaced*, TD-3383), so one rule owns each session's nudge.
   **What is left is judgement, and a seat holds it.** Four jobs a standing manager's round once held read
   fields and scripts and no screen — the cadence check (agent-cadence's gate, §5 *The seams*;
   `agent-cadence run check_cadence.py --json` gives a verdict per row), the held-path check (a merged PR's files against `held:`, the reader's reply in a
@@ -1034,7 +1036,8 @@ is agent code and needs no grant; a session doing the same work does.
        re-read on every tick, so the start follows on the tick the bound lifts; a team with no
        record left to replay is held as `nothing`, and one with a member on a node whose link is
        down as `link` with every down host as `hosts` (and `host`, the first, for a page before it),
-       the whole start waiting for a tick the links are up; one with a record to replay live on this home while
+       the whole start waiting for a tick the links are up; one with a member to replay live whose adapter its host does
+       not have (§4.3, TD-3443) as `adapter` with the `adapter` and the `host`, waiting in the same way; one with a record to replay live on this home while
        the tmux server is not the unit's (§4.1, TD-2514) is held as `tmux`, asked before `work_started` is
        written, so the start it could not make counts toward no `WORK_STARTS_DAY` and is made on the tick
        the unit's server answers. The row is drawn from `held`.
@@ -1932,7 +1935,7 @@ is agent code and needs no grant; a session doing the same work does.
        start cap: <count> idle starts today*; `usage` *<team> is held by the usage gate on `<profile>`
        until <resets>* (with no `resets`, *until its usage reading resets*); `until` *<team> is held until <instant>*; `early` *<team> started at <last> and
        waits to start again*; `balance` *<team> is over its balance line on <repo>*; `link` *<team> waits
-       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
+       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
        `held` (`on_work: ask`) reads *<team> waits for your Start* — a held-only mark (`seats_held` and no
        lane ids, TD-1564) reads as no mark here, since it names no lane work; none at all (`on_work: off`, a
        team stopped), *<team> is not running*; none where the team wound down with the line in its
@@ -3140,9 +3143,10 @@ is agent code and needs no grant; a session doing the same work does.
       The script re-runs itself under that venv when it exists. Without it, the HTTP half alone
       judges, the log says *browser half skipped: run scripts/smoke.py --setup*, and the reading before the
       install has no browser half either.
-  **Suites at once** (TD-2511; TD-2590, TD-2591, TD-2892). A host runs at most **N** full test suites at a time.
-  A **suite** is a repo's `precheck` or `[precheck-paths]` command run by agent-cadence's `precheck.py`, unless the
-  repo's `docs/cadence.toml` says `precheck-suite = false`, and a pytest run of this repo with four or more workers,
+  **Suites at once** (TD-2511; TD-2590, TD-2591, TD-2892, TD-3477). A host runs at most **N** full test suites at a
+  time. A **suite** is a repo's `precheck` run by agent-cadence's `precheck.py`, and its `[precheck-paths]` command
+  where the repo's `docs/cadence.toml` sets `precheck-paths-suite = "on"` (this repo does: its docs-only command runs
+  `pdm run test-docs`; unset, agent-cadence counts that command as none, its TD-328), and a pytest run of this repo with four or more workers,
   however it was started (`pytest -n 8` on one file is one). Anything smaller is none, and a session runs those
   one at a time (*A session runs one test run at a time*, below). The host agent starts and stops
   nothing for it: whoever runs a suite takes a slot for it first.
@@ -3150,7 +3154,8 @@ is agent code and needs no grant; a session doing the same work does.
     names a temp one to what it runs, after its own take, so a test that starts `precheck.py` never waits in the real
     line) holds `slot-0` to `slot-<N-1>`. A run takes the first it can lock by `flock`, without waiting, lowest first,
     and writes `{pid, start, sid, repo, what, since}` into it: the holder's pid and start time (field 22 of
-    `/proc/<pid>/stat`), its session id, and what it runs, a pull request, `main` or *by hand*. The lock is the
+    `/proc/<pid>/stat`), its session id, what it runs, a pull request, `main` or *by hand*, and whether it is
+    `unattended` (*The order*, below). The lock is the
     holder's own, never passed to what it runs, so any end of the holder frees it, a kill included, and nothing is
     swept. A reader takes no lock: a slot whose pid and start time are no live process's, or whose text is empty or
     half-written, is free to it. A directory that cannot be made or locked (no write, a file system without `flock`)
@@ -3195,6 +3200,22 @@ is agent code and needs no grant; a session doing the same work does.
     caller's own time limit (a session's `timeout`) counts the wait, and a session runs a suite in the background: a
     foreground call ends at ten minutes, wait included. The wait reaches neither a holder's silence (`SILENT_AFTER`,
     two hours) nor `SHELL_WAIT`.
+  - **The order** (TD-3477, agent-cadence's TD-328). The waiters go in one line: a run a person waits on first, then
+    the one that has waited longest, and a free slot is tried only by a run with fewer waiters ahead of it than slots
+    are free; a waiter not seen for 15 s (a stopped process) is passed over. A run is a person's unless
+    `CADENCE_SUITE_UNATTENDED=1` is in its environment, or its caller takes its slot with `take(unattended=True)`; an
+    unattended run goes in line as a person's once it has waited the machine's `suite-promote-after` minutes (its
+    `cadence.toml`, 20 when unset), so it is never held back for good. The wait line and the holders' and waiters' lists
+    mark an unattended run (*…, 1m, unattended*). ShiftLead marks every run of its own that no person waits on:
+    - **An unattended session.** Its launch environment carries `CADENCE_SUITE_UNATTENDED=1`, and an interactive
+      session's `0`, whatever the tmux server's own environment holds; so its pytest controller's take, its
+      `precheck.py` and anything else it runs inherit the mark. A session switched with `ao mode` keeps the value it
+      was launched with until its next launch: its environment is its process's, which the switch does not reach.
+    - **The home's prechecks.** `_spawn_precheck` starts the precheck on main and a sync PR's with it set, beside its
+      `CADENCE_SUITE_SID`.
+    - **An audit's measure.** `stage_audit_measure.slot_taker` takes its slot with `unattended=True`, where the pinned
+      tree's `take()` has that argument (a pin older than TD-328 takes it unmarked, as before).
+    A run by hand in the person's own shell sets nothing and is a person's.
   - **The home's runs.** `PRECHECK_BOUND` on a main precheck and a sync precheck (`promote.precheck_on_main` and
     `promote.precheck_pr_bound`) counts from the `since` of the slot whose pid or session id is the one in the run's
     file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo
@@ -3249,7 +3270,7 @@ is agent code and needs no grant; a session doing the same work does.
     the lock and waiting for a slot would wait on a precheck holding the slot and waiting for the lock. What escapes the
     lock is still counted, since each precheck takes one of the host's N slots, so a session runs at most one run the
     slots do not count, beside prechecks they do.
-  - **Not here.** Weights per repo, an order or a priority among waiters, other repos' runs by hand, a limit across
+  - **Not here.** Weights per repo, an order among waiters beyond *The order*'s two ranks, other repos' runs by hand, a limit across
     two users, and the suites of a container with its own home (the contractmatch node), which are counted in its own
     directory and beside the host's. A host with no room for one more session (TD-2512) and who sets the units' memory
     limits (TD-2515) are their own.
@@ -3613,8 +3634,9 @@ teams:
   down across it — is counted and starts nothing: a team starts at a reset, never at an arbitrary hour. A member on a node
   whose link is down holds the start to the next tick, the same reset, however long the link stays
   down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
-  TD-2514) where a record would be replayed live on this home: nothing is written until it is. The held reset
-  keeps its why on the home's record (`schedule_next.held`: `link` or `tmux`; an older record's `true` reads as
+  TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
+  have (§4.3, TD-3443): nothing is written until it is. The held reset
+  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux` or `adapter`; an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
   reset counts as fired. One with no launch

@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
 
 KINDS = ("scratch", "worktrees", "runs", "caches", "home")
@@ -228,7 +229,7 @@ def note_pressure(home: str | Path, host: str, removed: int, weak: bool, now: da
         got = _load(path)
         lines = []
         for line in got.get("passes") or []:
-            at = _when(line.get("at")) if isinstance(line, dict) else None
+            at = instant(line.get("at")) if isinstance(line, dict) else None
             if at is not None and at >= cutoff:
                 lines.append(line)
         last = (lines[-1].get("pressure") if lines else None) or {}
@@ -256,13 +257,6 @@ def warnings(free: dict[str, Any]) -> list[str]:
 
 def _stamp(t: datetime) -> str:
     return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _when(s: Any) -> datetime | None:
-    try:
-        return datetime.strptime(str(s), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except ValueError:
-        return None
 
 
 def _load(path: Path) -> dict[str, Any]:
@@ -294,7 +288,7 @@ def branch_kept(home: str | Path) -> dict[tuple[str, str], str]:
 def _branches_30d(lines: list[Any], cutoff: datetime) -> int:
     total = 0
     for line in lines:
-        at = _when(line.get("at")) if isinstance(line, dict) else None
+        at = instant(line.get("at")) if isinstance(line, dict) else None
         if at is None or at < cutoff:
             continue
         try:
@@ -328,7 +322,7 @@ def write(
     with _WRITE:
         lines = []
         for line in _load(path).get("passes") or []:
-            at = _when(line.get("at")) if isinstance(line, dict) else None
+            at = instant(line.get("at")) if isinstance(line, dict) else None
             if at is not None and at >= cutoff:
                 lines.append(line)
         if branches is None:
@@ -529,7 +523,7 @@ def read(
     cutoff = now - timedelta(days=KEEP_DAYS)
     totals = dict.fromkeys(KINDS, 0)
     for line in got.get("passes") or []:
-        at = _when(line.get("at")) if isinstance(line, dict) else None
+        at = instant(line.get("at")) if isinstance(line, dict) else None
         if at is None or at < cutoff:
             continue
         for k in KINDS:

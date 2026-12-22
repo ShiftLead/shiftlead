@@ -471,7 +471,7 @@ class LinkMixin:
                 s.profile
                 for s in self._usage_live()
                 if s.profile not in self._metered
-                and getattr(ad := adapters.get(s.adapter), "usage_for", None)
+                and getattr(ad := adapters.find(s.adapter), "usage_for", None)
                 and _usage_key(ad, s.adapter, s.profile)[0] == key
             }
         )

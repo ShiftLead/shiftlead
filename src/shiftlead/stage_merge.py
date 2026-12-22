@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import cadence, reports, sync
+from sessionorc.instants import instant
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import TRY_AGAIN, _answers, _apply, _stage_or_none, destination
 from shiftlead.stage_make import Made, _ask, _back
@@ -178,10 +179,8 @@ def _no_reading(
             merging["unread_since"] = now.strftime(_STAMP)
             store.put_entry(record, f"merging: no reading yet ({why})")
             return Made(False, why)
-        try:
-            began = datetime.strptime(str(since), _STAMP).replace(tzinfo=UTC)
-        except ValueError:
-            began = now - NO_READING_FOR  # a stamp nobody can read must not keep the record here for good
+        # a stamp nobody can read must not keep the record here for good
+        began = instant(since) or now - NO_READING_FOR
         if now - began < NO_READING_FOR:
             return Made(False, why)
         context = f"The merge gate gave no reading for an hour: {why}."

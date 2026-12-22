@@ -33,6 +33,7 @@ import yaml
 
 from sessionorc import cadence, gitinfo, mail, paths, yamltext
 from sessionorc import ledgerboard as lb
+from sessionorc.instants import instant, must
 from sessionorc.models import is_ended, owner_word
 
 # origin's default branch as last fetched; the two usual names when `origin/HEAD` was never set
@@ -1240,10 +1241,7 @@ def _commit_line(line: str) -> tuple[str | None, datetime | None, int | None, Tr
     at `\\x1f`, each at its first `: ` (§4.4 *Who closed it*, TD-1899)."""
     head, _, tail = line.partition("\x1d")
     parts = head.split(" ", 3)
-    try:
-        at = datetime.fromisoformat(parts[2].strip())
-    except (IndexError, ValueError):
-        at = None
+    at = instant(parts[2].strip()) if len(parts) > 2 else None
     m = SQUASH.search(parts[3]) if len(parts) > 3 else None
     trailers: Trailers = []
     for t in tail.split("\x1f"):
@@ -1717,5 +1715,5 @@ def completed(recent: list[dict[str, Any]] | None, prs: list[dict[str, Any]] | N
                 "url": str((p or {}).get("url") or ""),
             }
         )
-    out.sort(key=lambda c: datetime.fromisoformat(str(c["closed"])), reverse=True)  # offsets differ by committer
+    out.sort(key=lambda c: must(c["closed"]), reverse=True)  # offsets differ by committer
     return out

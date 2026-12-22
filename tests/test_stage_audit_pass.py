@@ -80,7 +80,7 @@ def session(
     sid: str, *, state: str = "working", idle: timedelta = timedelta(minutes=5), claimed: bool = True
 ) -> Session:
     s = Session(id=sid, name=sid, dir="/r", kind="agent", adapter="claude-code", state=state, unattended=True)
-    s.created = s.turn_at = stamp(NOW - idle)
+    s.created = s.turn_at = s.since = stamp(NOW - idle)
     if claimed:
         s.progress = [ProgressEntry(ref=LEASE, at=stamp(NOW - timedelta(hours=1)))]
     return s
@@ -258,6 +258,22 @@ def test_a_silent_holder_is_ended_before_the_run_is_offered_again(store):
     got = one(store, facts(sessions={"s-9": session("s-9", idle=timedelta(hours=3))}), w)
     assert (got.act.name, got.act.case) == ("offer-again", "silent") and got.made.made
     assert w.ended == ["s-9"] and w.started == [("t", "docs", "beef", "silent")]
+
+
+def test_an_audits_holder_at_rest_is_sent_a_line_and_replaced_at_two_hours_where_none_reaches_it(store):
+    """TD-3459, §4.9c act 4 *Nudged before it is replaced*."""
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=5)))
+    before, w, sent = store.audit("t", "docs"), World(), []
+    s = session("s-9", state="idle", idle=timedelta(minutes=20))
+    s.confidence = "hook"
+    reach = replace(w.reach(), nudge=lambda *a: sent.append(a) or {"answer": "sent"})
+    (got,) = stage_audit_pass.audit_pass(store, facts(sessions={"s-9": s}), reach)
+    assert got.act.name == "nudge" and got.made.why == "sent" and store.audit("t", "docs") == before
+    assert sent[0][0] == "s-9" and "audit is not ended: `docs`" in sent[0][2]
+    s.created = s.turn_at = s.since = stamp(NOW - timedelta(hours=2))  # its node at another build
+    reach = replace(w.reach(), nudge=lambda *_a: {"answer": "left", "skipped": "build"})
+    (got,) = stage_audit_pass.audit_pass(store, facts(sessions={"s-9": s}), reach)
+    assert (got.act.name, got.act.case) == ("offer-again", "silent") and got.made.made and w.ended == ["s-9"]
 
 
 def test_lost_a_second_time_the_run_rests_from_the_head_and_the_person_is_told(store):

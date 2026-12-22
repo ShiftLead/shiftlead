@@ -418,9 +418,13 @@ class InboxMixin(OpsMixin):
             said = self._board_answer(action, answer, answers, form)
         except board_mod.Refused as e:
             raise RpcError(str(e)) from None
+        held: dict[str, dict[str, Any]] = {}
         if action == "decide":
             # the reading is keyed by the root's string, as `_board_served` reads it (TD-1955)
             self._refuse_waiting(self._line_covers(str(root), str(key or ""), str(text or "")))  # TD-1926
+            # a decide over an item marked Not clear is refused while a live session holds the item's own
+            # `board:<key>` by an unexpired claim, never for a claim on the entry (§4.4 *Decide*, TD-3455)
+            held = self._board_holders()
         async with self._applying_mark(root, str(key or ""), action, said):  # drawn as it lands (TD-1508)
             try:
                 done = await asyncio.to_thread(
@@ -433,6 +437,7 @@ class InboxMixin(OpsMixin):
                     answer=said,
                     key=str(key or ""),
                     why=str(why or "").strip(),
+                    held=held,
                 )
             except board_mod.Refused as e:
                 raise RpcError(str(e)) from None
@@ -445,6 +450,17 @@ class InboxMixin(OpsMixin):
             "due": due,
             **({"answer": said} if said else {}),
             **done,
+        }
+
+    def _board_holders(self) -> dict[str, dict[str, str]]:
+        """Each `board:<key>` a live session holds by an unexpired claim (`queue.held_claims`), to its holder `{id,
+        name}` — what case (b) reads (§4.4 *Lift the hold is a lift on the press*)."""
+        graph = self._graph()
+        claims = queue_mod.held_claims(graph.values(), self._repos, datetime.now(UTC))
+        return {
+            ref: {"id": sid, "name": str(getattr(graph.get(sid), "name", "") or sid)}
+            for ref, sid in claims.items()
+            if ref.startswith(workorders.PREFIX)
         }
 
     async def rpc_board_find(
@@ -930,9 +946,9 @@ class InboxMixin(OpsMixin):
         d = graph.get(addr)  # the delivered record, whose facts the sentence states, as the send's own does
         s = (graph.get(self._addr(own)) or d) if own and (addr == own or "fill" in (words or {})) else d  # reads as
         down = d is not None and d.host != self.host and not (self.links.get(d.host) or {}).get("up")
-        rings = d is not None and getattr(adapters.get(d.adapter), "composer", None) is not None
+        rings = d is not None and getattr(adapters.find(d.adapter), "composer", None) is not None
         # a modal limit has no reset to name (§4.3, TD-944): read off a record of this host alone
-        modal = d is not None and d.host == self.host and agent_common.limit_is_modal(d, adapters.get(d.adapter))
+        modal = d is not None and d.host == self.host and agent_common.limit_is_modal(d, adapters.find(d.adapter))
         held = self._held_words(d) if d is not None else None  # §6 rule 3 *A stopped team's seats are held*
         return mail.read_when(
             s,
