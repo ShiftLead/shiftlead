@@ -74,8 +74,8 @@ def _synopses() -> list[Path]:
 
 def test_the_readme_states_the_shape_and_the_rule():
     readme = (SYNOPSES / "README.md").read_text()
-    for section in SECTIONS:
-        assert f"## {section}" in readme or f"*{section}*" in readme, section
+    for section in SECTIONS:  # the list line: the README's own "## What it assumes" heading is not the list
+        assert f"- `## {section}`" in readme, section
     assert str(MAX_LINES) in readme and str(MAX_COLUMNS) in readme
 
 
