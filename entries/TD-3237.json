@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": null,
  "blocked": null,
  "answers": {
   "Archive the entry": {
@@ -19,20 +19,7 @@
   "Build it anyway": "build",
   "Something else: <what>": null
  },
- "asked": {
-  "nonce": "9ce01f0b6fd3",
-  "ask": "Build ended as not needed, what next?",
-  "context": "Already done by #6199 (TD-3173, merged after the audit's base 094d3ac1): tests/test_ui_orphaned.py::test_a_switched_homes_orphaned_steer_names_no_team_action builds the Inbox through Readings.person_inbox with an orphaned steer and reads row['then']. Checked: replacing app.py:2267 (e['then'] = inbox_mod.orphan_then(...)) with pass fails both its params; restored, the file's 14 tests pass. Nothing left to build; archive the entry.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Build it anyway \u2014 a session builds it in this stage again": "build",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-16T15:47:54Z",
-  "after_merge": false
- },
+ "asked": null,
  "answer": null,
  "verdicts": {},
  "history": [
@@ -75,7 +62,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-22T18:11:21Z",
  "spent_before": {
   "ao-shiftlead-build-td-3237": {}
  },
