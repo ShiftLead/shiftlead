@@ -119,3 +119,30 @@ async def test_a_pages_orphaned_answer_ends_once_the_queue_holds_its_rev(agent, 
     assert end["state"] == "done", end
     assert end["counts"]["rev"] == agent.person_store.rev and end["counts"]["rev"] != rev0
     assert agent._queue_counts["rev"] == end["counts"]["rev"], "the Queue was derived before the end"
+
+
+async def test_a_new_mapping_of_readings_carries_the_counts_on(agent):
+    """Readings assigned as a new mapping start a serial at the clock: it carries on from the old one's, so counts that
+    have run past the clock never go back (TD-3217, TD-3355)."""
+    agent._repos = {"/r/a": {"name": "a"}}
+    agent._repos._serial += 10**9  # counts run past the clock
+    was = agent._repos.bump("/r/a")
+    agent._repos = {"/r/a": {"name": "a"}}
+    assert agent._repos.n["/r/a"] > was
+
+
+async def test_a_press_mark_cleared_moves_the_repos_count(agent, monkeypatch):
+    """The mark is laid over the repo's view, so clearing it moves the repo's count, and the `repos` push carries the
+    moved one (TD-3217, TD-3355)."""
+    told: list[dict[str, Any]] = []
+
+    async def broadcast(ev: dict[str, Any]) -> None:
+        told.append(ev)
+
+    monkeypatch.setattr(agent, "_broadcast", broadcast)
+    agent._repos["/r/a"] = {"name": "a"}
+    was = agent._repos.n["/r/a"]
+    await agent._applying_push("/r/a")
+    pushed = [e for e in told if e["event"] == "repos"]
+    assert [e["root"] for e in pushed] == ["/r/a"]
+    assert pushed[0]["repo"]["n"] == agent._repos.n["/r/a"] > was
