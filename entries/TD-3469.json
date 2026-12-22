@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3469",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
  "entered_at": "2026-12-22T15:52:18Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -793,6 +798,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T15:52:18Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked #6417 at 95affb5f3 against app.js, app.py, queue.py and the templates; main merges clean, synopsis 36 lines and matches the design. Two minor findings, not blocking, both for TD-3482's builder, both also raised by the second read: (1) the design opens the press window after any operation of the tab's own ends, but the Fix writes its time only in AO.opEnded and AO.opsResume, while opPollSoon ends an operation the home no longer knows, or one a restart lost, by calling its waiter directly; (2) the design spaces an unasked read 5 s from the end of any read, but the Fix keeps that time in AO.readGate, and readRest and the restore read fetch outside the gate.",
+   "by": "ao-shiftlead-fact-check-td-3469",
+   "to": "merge",
+   "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T15:53:18Z",
+    "ended": "2026-12-22T15:56:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2600688,
+      "cache_write": 190353,
+      "input": 38,
+      "output": 21162,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2332
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T15:56:15Z"
   }
  ],
  "intent": null,
@@ -841,6 +887,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
