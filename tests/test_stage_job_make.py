@@ -10,10 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from shiftlead import stage_job, stage_job_make
+from shiftlead import stage_job, stage_job_make, stage_start
 from shiftlead.stage_acts import Holder
 from shiftlead.stage_job import JobAct, JobReading
-from shiftlead.stage_start import NotStarted
+from shiftlead.stage_start import NoRoom, NotStarted
 from shiftlead.stagerecord import StageStore
 
 pytestmark = pytest.mark.unit
@@ -456,3 +456,63 @@ def test_a_job_end_by_the_old_holder_during_an_offer_agains_create_ends_the_new_
 def test_a_jobs_claim_refused_after_the_create_ends_the_new_session(store):
     got = make(store, JobAct("offer", "new"), GO, Creating(lambda: None, refused="claimed by another"))
     assert not got.made and got.end == "s-1" and store.job(KEY) is None
+
+
+def _refusals() -> dict[str, object]:
+    """Every way an offer's start can give nothing: what `start` or `claim` does in place of starting."""
+    return {
+        "room": NoRoom({"host": "kmaster", "why": "full"}),
+        "not-started": NotStarted("every login is at its reserve"),
+        "raises": RuntimeError("tmux"),
+        "no-session": None,
+        "claim": "over its line",
+    }
+
+
+@pytest.mark.parametrize("why", _refusals())
+@pytest.mark.parametrize("state", ["closed", "exited", "idle"])
+def test_a_holder_is_closed_once_while_every_start_is_refused(store, why, state):
+    """TD-3546: the record names the old holder until a start is taken, so later passes find it `closed` and send it
+    no close; the loss is counted once, by the offer that starts."""
+    put(store, holder="s-0", offers=1)
+    states, closes = {"s-0": state, "s-2": "idle"}, []
+
+    def call(method, **kw):
+        if method == "get":
+            return {"state": states[kw["id"]]}
+        closes.append(kw["id"])
+        states[kw["id"]] = "closed"
+
+    refused = _refusals()[why]
+    taken = False
+
+    def start(record, came, freed=False):
+        if taken or why == "claim":
+            return "s-2" if taken else "s-1"
+        if isinstance(refused, Exception):
+            raise refused
+        return refused
+
+    def claim(holder, ref):
+        return None if taken else refused
+
+    def end(holder):
+        return stage_start.end(call, holder, "why", ask=True)
+
+    reach = replace(World().reach(), start=start, claim=claim, end=end)
+    s = JobReading(may_start=True, holder=Holder(ended=True))
+
+    def run():
+        act = stage_job.choose(store.job(KEY), s)
+        return stage_job_make.make(
+            store, KEY, act, s, reach, seat="board-answers", obj="1a2b3c4d", team="t", opened_at="x"
+        )
+
+    for _ in range(3):
+        assert not run().made
+    assert closes == ([] if state == "closed" else ["s-0"])
+    assert (store.job(KEY)["holder"], store.job(KEY)["offers"]) == ("s-0", 1)
+    taken = True
+    assert run().made
+    assert (store.job(KEY)["holder"], store.job(KEY)["offers"]) == ("s-2", 2)
+    assert closes == ([] if state == "closed" else ["s-0"])
