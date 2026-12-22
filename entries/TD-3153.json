@@ -10,10 +10,40 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Close it now": "build",
+  "Wait for a full run": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "66a1c4c79bbf-44becce329ae3e01",
+  "ask": "Is five busy hours of level memory enough to close the question of whether ShiftLead's memory keeps growing?",
+  "context": "No run meets the entry's bar. The nearest had all 40 of its merges in its last 5 of 14 hours, and held near a quiet run's level there. PR #6523 (precheck green) records the reading and moves the gate to 2026-12-24; the entry stays open.",
+  "answers": {
+   "Close it now \u2014 A session closes the entry with this reading, keeping it in pull request 6523.": "build",
+   "Wait for a full run \u2014 A session reads the memory log again on or after 2026-12-24, and asks you again if no run qualifies.": "build",
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "ShiftLead's background program was checked to see whether its memory use levels off while many sessions work, or keeps growing until it is restarted.",
+   "rounds": [],
+   "open": "No run met the agreed test (merges in three of every four hours, for four hours). Five busy hours held at about 870 to 900 MiB. A newer, short run since a reboot reached about 1,000 MiB, too short to judge.",
+   "links": [
+    "[Pull request #6523](https://github.com/ShiftLead/shiftlead/pull/6523)"
+   ],
+   "full": "No run meets the entry's bar. The nearest had all 40 of its merges in its last 5 of 14 hours, and held near a quiet run's level there. PR #6523 (precheck green) records the reading and moves the gate to 2026-12-24; the entry stays open.",
+   "recommend": "Close it now",
+   "because": "The entry is low priority, the busy stretch did not climb away from the quiet level, and updates that restart ShiftLead make a fully qualifying run rare.",
+   "by": "ao-shiftlead-build-td-3153"
+  },
+  "at": "2026-12-22T22:24:39Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -124,34 +154,7 @@
    "at": "2026-12-22T22:24:39Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Is five busy hours of level memory enough to close the question of whether ShiftLead's memory keeps growing?",
-  "context": "No run meets the entry's bar. The nearest had all 40 of its merges in its last 5 of 14 hours, and held near a quiet run's level there. PR #6523 (precheck green) records the reading and moves the gate to 2026-12-24; the entry stays open.",
-  "answers": {
-   "Close it now \u2014 A session closes the entry with this reading, keeping it in pull request 6523.": "build",
-   "Wait for a full run \u2014 A session reads the memory log again on or after 2026-12-24, and asks you again if no run qualifies.": "build",
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "ShiftLead's background program was checked to see whether its memory use levels off while many sessions work, or keeps growing until it is restarted.",
-   "rounds": [],
-   "open": "No run met the agreed test (merges in three of every four hours, for four hours). Five busy hours held at about 870 to 900 MiB. A newer, short run since a reboot reached about 1,000 MiB, too short to judge.",
-   "links": [
-    "[Pull request #6523](https://github.com/ShiftLead/shiftlead/pull/6523)"
-   ],
-   "full": "No run meets the entry's bar. The nearest had all 40 of its merges in its last 5 of 14 hours, and held near a quiet run's level there. PR #6523 (precheck green) records the reading and moves the gate to 2026-12-24; the entry stays open.",
-   "recommend": "Close it now",
-   "because": "The entry is low priority, the busy stretch did not climb away from the quiet level, and updates that restart ShiftLead make a fully qualifying run rare.",
-   "by": "ao-shiftlead-build-td-3153"
-  },
-  "at": "2026-12-22T22:24:39Z",
-  "nonce": "66a1c4c79bbf-44becce329ae3e01",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3153": {
