@@ -5,15 +5,17 @@
  "object": "6521",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
+ "stage": "build",
  "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261222T220058Z",
  "pr": 6521,
- "entered_at": "2026-12-22T22:33:58Z",
- "counts": {},
- "moves": 0,
+ "entered_at": "2026-12-22T22:34:57Z",
+ "counts": {
+  "fact-check:refused": 1
+ },
+ "moves": 1,
  "offers": 0,
- "waits": "merging",
+ "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
@@ -31,6 +33,15 @@
    "to": "merge",
    "head": "3cd9365bbf29a069449cf90644d8d0741faa6278",
    "at": "2026-12-22T22:33:58Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "refused",
+   "reason": "the pull request conflicts with main",
+   "by": "home",
+   "to": "build",
+   "head": "3cd9365bbf29a069449cf90644d8d0741faa6278",
+   "at": "2026-12-22T22:34:57Z"
   }
  ],
  "closed_at": null,
@@ -41,9 +52,5 @@
   "README.md"
  ],
  "opened_at": "2026-12-22T22:32:06Z",
- "merging": {
-  "head": "3cd9365bbf29a069449cf90644d8d0741faa6278",
-  "stage": "fact-check",
-  "outcome": "ship"
- }
+ "merging": null
 }
