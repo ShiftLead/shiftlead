@@ -604,13 +604,20 @@ class RepoFacts:
         return index_ledger(self.read.text, self.read.archive)
 
 
-def _files_for(repo: RepoFacts, live: Mapping[str, Any] | None) -> tuple[str | None, list[str] | None]:
-    """The head and files an `only-when` stage is judged on. Nothing is asked of the forge for any other record."""
-    if live is None or repo.protected is None or not live.get("pr") or not only_when_protected(live, repo.doc):
+def judged_files(
+    root: Path | str,
+    record: Mapping[str, Any],
+    doc: Mapping[str, Any],
+    rows: Iterable[Mapping[str, Any]],
+    protected: Collection[str] | None,
+) -> tuple[str | None, list[str] | None]:
+    """The head and files an `only-when` stage is judged on, for an entry's record or a job's. Nothing is asked of the
+    forge for any other record."""
+    if protected is None or not record.get("pr") or not only_when_protected(record, doc):
         return None, None
-    row = next((r for r in repo.rows if r.get("number") == live["pr"]), None)
+    row = next((r for r in rows if r.get("number") == record["pr"]), None)
     head = row.get("head") if row is not None and row.get("state") == "open" else None
-    return (head, files_at(repo.root, live["pr"], head)) if head else (None, None)
+    return (head, files_at(root, record["pr"], head)) if head else (None, None)
 
 
 def _row_of(entries: Iterable[dict[str, Any]], tid: str) -> dict[str, Any] | None:
@@ -649,7 +656,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         return None
     on = entry_on(repo.root, repo.ref, repo.read, tid, repo.index)
     row = _row_of(repo.entries, tid)
-    read_at, files = _files_for(repo, live)
+    read_at, files = judged_files(repo.root, live, repo.doc, repo.rows, repo.protected) if live else (None, None)
     written_under = live.get("flow") if live else None
     return EntryFacts(
         tid=tid,

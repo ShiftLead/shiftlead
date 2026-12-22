@@ -472,6 +472,7 @@ def test_the_jobs_reach_is_given_each_teams_flow_place_and_directory(
     teams = {"t": TEAM, "m": {**TEAM, "flow": "jobs-own"}, "n": {**TEAM, "flow": "nowhere"}}
     a_pass(root, Kept(), teams=teams, orders=[], pr_orders=[], boards={"boards": []})
     assert callable(ran[0]["reread"]), "a job's merge reads a lagging head again by its number (TD-2772)"
+    assert ran[0]["root"] == root and ran[0]["protected"] == stage_tick.protected_at(root, "origin/main") is not None
     assert given[0]["flows_at"] == {
         "t": ("package", flow3.PACKAGE_DIR / "build"),
         "m": ("repo", mine),
