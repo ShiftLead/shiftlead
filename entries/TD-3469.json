@@ -2,22 +2,22 @@
  "id": "TD-3469",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3469",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
- "entered_at": "2026-12-21T19:49:13Z",
+ "entered_at": "2026-12-22T15:46:53Z",
  "counts": {
-  "design:work-pushed": 4,
+  "design:work-pushed": 5,
   "first-read:ship": 4
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Carry on",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "39af955810bdbc8d24475db4ba031b56d2b08df7",
@@ -615,6 +615,66 @@
    "to": "design",
    "head": null,
    "at": "2026-12-21T19:49:13Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Both findings answered at 95affb5f3: a fold or a pick recounts the bar from the held reading (TD-3481), the press window also runs from an operation's end (TD-3482); main merged in; precheck green",
+   "by": "ao-shiftlead-design-td-3469",
+   "to": "first-read",
+   "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
+   "run": {
+    "session": "ao-shiftlead-design-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T14:59:52Z",
+    "ended": "2026-12-22T15:46:53Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 3713564,
+      "cache_write": 219973,
+      "input": 44,
+      "output": 20917,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.921
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 2002,
+      "output": 94206,
+      "cache_read": 16154288,
+      "cache_write": 590877,
+      "turns": 143,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.85
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T15:46:53Z"
   }
  ],
  "intent": null,
