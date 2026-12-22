@@ -22,7 +22,8 @@ from test_ask_lift import _worker
 from test_ledger_lift_reply import _stopped
 
 from sessionorc import agent_ops, board
-from sessionorc.client import LocalClient, RpcError
+from sessionorc.agent_common import RpcError
+from sessionorc.client import LocalClient
 from sessionorc.tmux import ARG_LIMIT
 
 pytestmark = pytest.mark.integration
