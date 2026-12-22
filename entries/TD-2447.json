@@ -2,22 +2,29 @@
  "id": "TD-2447",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2447",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-2447-done",
  "pr": 6520,
- "entered_at": "2026-12-22T22:18:36Z",
+ "entered_at": "2026-12-22T22:22:40Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "44adccba3bda2c605d38e630191a0cb05206331c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -124,6 +131,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T22:18:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 44adccba3 (ledger only: TD-2447 archived). The Done when holds: on main, conftest's _temp_os_home and _own_git_config (#5061, #5612) give every test process a git identity, and test_tilde_is_a_temp_home_with_a_git_identity guards it. In a clone at this head, with env -i, an empty HOME and no /etc/gitconfig (XDG_CACHE_HOME at the real cache), the three modules the entry names plus test_worktree_sweep, test_no_real_home_writes and test_run_release gave 179 passed. I did not rerun the full suite; the builder's log of it reads 15102 passed, 112 skipped, with no 'unable to auto-detect email address'. 1 finding, not blocking: the archived entry's Context still says a leftover failure is filed as TD-2502, which was never on main; it duplicated TD-2496 (resolved by #5061), and a Log line saying so would save a later reader the search.",
+   "by": "ao-shiftlead-review-td-2447",
+   "to": "protected-read",
+   "head": "44adccba3bda2c605d38e630191a0cb05206331c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2447",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T22:20:32Z",
+    "ended": "2026-12-22T22:22:40Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 211128,
+      "cache_write": 64614,
+      "input": 8,
+      "output": 3251,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6242
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T22:22:40Z"
   }
  ],
  "intent": null,
