@@ -420,9 +420,10 @@ class Runner:
 # -- up, provision, start ----------------------------------------------------------------------------
 
 
-def container_id(r: Runner, name: str) -> str | None:
-    """The one container carrying our id label, running or not."""
-    cp = r.run(["docker", "ps", "-aq", "--filter", f"label={ID_LABEL}={name}"], check=False)
+def container_id(r: Runner, name: str, *, must_answer: bool = False) -> str | None:
+    """The one container carrying our id label, running or not. A docker that does not answer reads as none, but
+    with `must_answer` is an error: `up` builds an image on that word (TD-3539)."""
+    cp = r.run(["docker", "ps", "-aq", "--filter", f"label={ID_LABEL}={name}"], check=must_answer)
     ids = (cp.stdout or "").split()
     return ids[0] if ids else None
 
@@ -474,8 +475,8 @@ def up(n: ContainerNode, r: Runner, *, rebuild: bool = False) -> dict[str, Any]:
     node's definition under our id label. `rebuild` removes the one there is and builds both without
     cache."""
     cli = r.devcontainer()
-    # The definition is read by `up` for its user and lifecycle commands, so a node without one is built.
-    existing = not rebuild and n.config.is_file() and container_id(r, n.name) is not None
+    # `devcontainer up` needs the node's generated definition to read, so a node that has lost it is built.
+    existing = not rebuild and n.config.is_file() and container_id(r, n.name, must_answer=True) is not None
     if not existing:
         write_node(n, build_base(n, r, rebuild=rebuild))
     n.link_dir.mkdir(parents=True, exist_ok=True)

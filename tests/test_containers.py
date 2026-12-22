@@ -311,6 +311,25 @@ def test_a_container_that_exists_is_started_and_nothing_is_built(home):
     assert r.execs("shiftlead-agent serve")
 
 
+def test_a_docker_that_does_not_answer_is_not_read_as_no_container(home):
+    n = containers.node("contractmatch")
+    containers.write_node(n, "developer")
+
+    class Down(Fake):
+        def run(self, cmd, *, check=True, stream=False):
+            if cmd[:2] == ["docker", "ps"]:
+                self.calls.append(list(cmd))
+                if check:
+                    raise ContainerError("docker ps failed (1): Cannot connect to the Docker daemon")
+                return subprocess.CompletedProcess(cmd, 1, "", "Cannot connect to the Docker daemon")
+            return super().run(cmd, check=check, stream=stream)
+
+    r = Down()
+    with pytest.raises(ContainerError, match="docker ps failed"):
+        containers.act(n, r, "up", "")
+    assert not [c for c in r.calls if c[0] == r.cli]
+
+
 def test_a_container_that_is_gone_is_built(home):
     n = containers.node("contractmatch")
     containers.write_node(n, "developer")
