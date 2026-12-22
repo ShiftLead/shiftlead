@@ -5,19 +5,26 @@
  "object": "6441",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6441",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3479/live",
  "pr": 6441,
- "entered_at": "2026-12-22T16:43:00Z",
+ "entered_at": "2026-12-22T16:44:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "50fe4e1a9f059e510705397da9ce9c48a8ebd85d",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "50fe4e1a9f059e510705397da9ce9c48a8ebd85d",
    "at": "2026-12-22T16:43:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 50fe4e1a9: one ledger file, the event (live) gate removed and its lift logged. Re-ran event_checks.py: TD-3479 live passed at promote/live 041a513a8, which contains #6415's merge 9e945d2ca, as does the logged f14b35599. Main's entry still carries the gate, nothing else changes, precheck green.",
+   "by": "ao-shiftlead-review-job-pr-6441",
+   "to": "protected-read",
+   "head": "50fe4e1a9f059e510705397da9ce9c48a8ebd85d",
+   "at": "2026-12-22T16:44:11Z"
   }
  ],
  "closed_at": null
