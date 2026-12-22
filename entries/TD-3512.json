@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3512",
+ "holder": null,
  "branch": "build-td-3512",
  "pr": 6481,
  "entered_at": "2026-12-22T15:09:06Z",
@@ -16,11 +16,73 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "The work is done, but the pull request is too large for ShiftLead to read, so it needs a review and a merge by hand. #6481 removes the copied ledgerboard test files (6514 files changed); its precheck is green on 2a52a66, and it has had no independent review. work-pushed is refused every time with PullRequest.diff too_large: GitHub gives no diff above 300 files. The fault is filed as TD-3531 on the same branch.",
+   "by": "ao-shiftlead-build-td-3512",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-3512",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T15:09:05Z",
+    "ended": "2026-12-22T16:56:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 4960367,
+      "cache_write": 154513,
+      "input": 76,
+      "output": 25935,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3736
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T16:56:41Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Build ended as other, what next?",
+  "context": "The work is done, but the pull request is too large for ShiftLead to read, so it needs a review and a merge by hand. #6481 removes the copied ledgerboard test files (6514 files changed); its precheck is green on 2a52a66, and it has had no independent review. work-pushed is refused every time with PullRequest.diff too_large: GitHub gives no diff above 300 files. The fault is filed as TD-3531 on the same branch.",
+  "answers": {
+   "Back to Build \u2014 a session takes it back to this stage": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "No session wrote this question: the home did, from its own record. The session in Build ended it as other.",
+   "rounds": [],
+   "open": null,
+   "links": [
+    "[Pull request #6481](https://github.com/ShiftLead/shiftlead/pull/6481)"
+   ],
+   "full": "The work is done, but the pull request is too large for ShiftLead to read, so it needs a review and a merge by hand. #6481 removes the copied ledgerboard test files (6514 files changed); its precheck is green on 2a52a66, and it has had no independent review. work-pushed is refused every time with PullRequest.diff too_large: GitHub gives no diff above 300 files. The fault is filed as TD-3531 on the same branch.",
+   "recommend": null,
+   "because": "no session has weighed the answers.",
+   "by": null
+  },
+  "at": "2026-12-22T16:56:41Z",
+  "nonce": "b7ec624de153-e485d0418c4adad8",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3512": {}
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "check_waits": null
 }
