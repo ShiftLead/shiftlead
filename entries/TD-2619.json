@@ -14,10 +14,40 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Close it as done": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "15a7db641780-c387963e3789098d",
+  "ask": "The phase-plan change you approved is already merged, so should this entry now be closed?",
+  "context": "Fact-check: the work is ready. #5197 was merged on 2026-12-04, so there is no open pull request to ship; main's \u00a77 is unchanged from it and Done when is met. 1 minor, not blocking: the entry's Log says '1 then 0' build-changing findings per round, and the review record gives 4 then 0.",
+  "answers": {
+   "Close it as done \u2014 The home archives the entry; the merged change stays, and nothing more is built or reviewed.": {
+    "archive": true
+   },
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The phase plan listed unbuilt work under closed entries, so readers thought it was tracked. It now says each such item is untracked, or dropped.",
+   "rounds": [],
+   "open": "Only the closing. One log line on the entry miscounts the first review round's serious findings (it says 1; the review record says 4). Nothing depends on it.",
+   "links": [],
+   "full": "Fact-check: the work is ready. #5197 was merged on 2026-12-04, so there is no open pull request to ship; main's \u00a77 is unchanged from it and Done when is met. 1 minor, not blocking: the entry's Log says '1 then 0' build-changing findings per round, and the review record gives 4 then 0.",
+   "recommend": "Close it as done",
+   "because": "The entry's one condition is met on the main branch, and the design filed nothing to build.",
+   "by": "ao-shiftlead-fact-check-td-2619"
+  },
+  "at": "2026-12-22T20:59:07Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -289,33 +319,7 @@
    "at": "2026-12-22T20:59:07Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "The phase-plan change you approved is already merged, so should this entry now be closed?",
-  "context": "Fact-check: the work is ready. #5197 was merged on 2026-12-04, so there is no open pull request to ship; main's \u00a77 is unchanged from it and Done when is met. 1 minor, not blocking: the entry's Log says '1 then 0' build-changing findings per round, and the review record gives 4 then 0.",
-  "answers": {
-   "Close it as done \u2014 The home archives the entry; the merged change stays, and nothing more is built or reviewed.": {
-    "archive": true
-   },
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The phase plan listed unbuilt work under closed entries, so readers thought it was tracked. It now says each such item is untracked, or dropped.",
-   "rounds": [],
-   "open": "Only the closing. One log line on the entry miscounts the first review round's serious findings (it says 1; the review record says 4). Nothing depends on it.",
-   "links": [],
-   "full": "Fact-check: the work is ready. #5197 was merged on 2026-12-04, so there is no open pull request to ship; main's \u00a77 is unchanged from it and Done when is met. 1 minor, not blocking: the entry's Log says '1 then 0' build-changing findings per round, and the review record gives 4 then 0.",
-   "recommend": "Close it as done",
-   "because": "The entry's one condition is met on the main branch, and the design filed nothing to build.",
-   "by": "ao-shiftlead-fact-check-td-2619"
-  },
-  "at": "2026-12-22T20:59:07Z",
-  "nonce": "15a7db641780-c387963e3789098d",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2619": {},
