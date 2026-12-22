@@ -46,11 +46,12 @@ from typing import Any
 from sessionorc import gitinfo
 from sessionorc.models import Session
 from shiftlead import audit_globs, coverage, flow3, stage_audit
+from shiftlead.stage_acts import cannot_nudge
 from shiftlead.stage_audit import AuditAct, AuditReading
 from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
 from shiftlead.stage_read import holder_on
 from shiftlead.stage_size import Limits, Room
-from shiftlead.stage_start import NoRoom, NotStarted
+from shiftlead.stage_start import NoRoom, NotStarted, Nudge, nudge_holder
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
@@ -103,6 +104,7 @@ class AuditReach:
     measure: Callable[[str, str, Mapping[str, Any], Mapping[str, Any]], Any] | None = None
     other: Callable[[str, str, Mapping[str, Any], str], Any] | None = None
     close_fix: Callable[[str, str], Any] | None = None
+    nudge: Nudge | None = None  # a line to a holder at rest (§4.9c act 4, TD-3459); None: none
 
 
 @dataclass(frozen=True)
@@ -630,6 +632,13 @@ def step(
     if not counted or room is not None:
         s = replace(s, within_size=counted and room is not None and room.audit_fits())
     act = stage_audit.choose(run, every, s, f.now)
+    if act is not None and act.name == "nudge" and run is not None and s.holder is not None:
+        h = s.holder
+        got = nudge_holder(reach.nudge, str(run["holder"]), h.rest, h.idle_for, "audit", key)
+        if got.get("skipped") != "build":  # writes nothing on the record, spends nothing (§4.9c act 4, TD-3459)
+            return AuditStep(team, key, act=act, made=Made(True, str(got.get("answer") or "left")))
+        s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at two hours, as the act's write reads
+        act = stage_audit.choose(run, every, s, f.now)
     if act is None:  # with no room counted, whether it would have started is unread: no wait it holds is settled
         return AuditStep(team, key, read=counted)
     try:

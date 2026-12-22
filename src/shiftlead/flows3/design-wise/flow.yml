@@ -25,17 +25,17 @@ stages:
     changes-wanted: {to: design, limit: 3}
   - name: Build
     does: build
-    model: opus
+    model: sonnet
     takes: other
     work-pushed: review
   - name: Review
     does: review
-    model: sonnet
+    model: opus
     ship: protected-read
     changes-wanted: {to: build, limit: 3}
   - name: Protected read
     does: review
-    model: fable
+    model: opus
     only-when: protected-files
     ship: {to: merge, refused: {to: build, limit: 3}}
     changes-wanted: {to: build, limit: 3}

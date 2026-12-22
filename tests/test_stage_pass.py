@@ -12,7 +12,7 @@ import threading
 import time
 import warnings
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -267,6 +267,40 @@ def test_a_lost_holder_is_ended_and_its_offer_counted(store):
     assert (got.act.name, got.act.case) == ("offer-again", "lost") and got.made.made
     assert world.ended == ["s1"]
     assert (store.entry(TID)["holder"], store.entry(TID)["offers"]) == (None, 2)
+
+
+def _at_rest(idle: timedelta) -> Session:
+    at = (NOW - idle).isoformat()
+    s = Session(id="s1", name="s1", kind="agent", adapter="claude-code", dir="/r", state="idle", confidence="hook")
+    s.unattended, s.created, s.turn_at, s.since = True, at, at, at
+    return s
+
+
+def test_a_holder_at_rest_is_sent_its_line_and_its_record_is_unchanged(store):
+    """TD-3459, §4.9c act 4 *Nudged before it is replaced*."""
+    before, world, sent = put(store, holder="s1", offers=1), World(), []
+    reach = replace(world.reach, nudge=lambda *a: sent.append(a) or {"answer": "sent"})
+    got = step(store, before, facts(may_start=True, session=_at_rest(timedelta(minutes=20))), reach)
+    assert got.act.name == "nudge" and got.made.made and got.made.why == "sent"
+    assert store.entry(TID) == before and world.ended == []
+    assert sent == [("s1", NOW - timedelta(minutes=20), stage_start.nudge_line("stage", TID, 20, "build"))]
+
+
+def test_a_holder_no_line_reaches_is_replaced_at_two_hours_and_a_failed_nudge_is_its_own(store):
+    """TD-3459: a node at another build is learnt from the answer, and the silent act passes the write's own choice."""
+    record, world = put(store, holder="s1", offers=1), World()
+    reach = replace(world.reach, nudge=lambda *_a: {"answer": "left", "skipped": "build"})
+    assert step(store, record, facts(may_start=True, session=_at_rest(timedelta(hours=1))), reach).act is None
+    got = step(store, record, facts(may_start=True, session=_at_rest(timedelta(hours=2))), reach)
+    assert (got.act.name, got.act.case) == ("offer-again", "silent") and got.made.made and world.ended == ["s1"]
+
+    def down(*_a):
+        raise AgentUnavailable("no answer")
+
+    record = put(store, holder="s1", offers=1)
+    reach = replace(world.reach, nudge=down)
+    got = step(store, record, facts(may_start=True, session=_at_rest(timedelta(hours=1))), reach)
+    assert got.made.why == "left" and store.entry(TID) == record
 
 
 def test_a_record_that_moved_since_its_reading_ends_no_session(store):

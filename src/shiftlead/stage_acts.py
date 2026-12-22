@@ -11,10 +11,11 @@ what is withheld is not passed on to a later act: the record waits for the next 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
+from sessionorc.agent_common import STAGE_NUDGE_AFTER
 from sessionorc.instants import instant
 from shiftlead.stage_work import EntryWork
 
@@ -25,7 +26,7 @@ KILLED = "killed"  # a holder the machine ended, offered again free once a stage
 CLOSED_KEPT = timedelta(days=30)
 SECOND_LOSS = 2
 
-ActName = Literal["reconcile", "answer", "pass", "offer-again", "offer"]
+ActName = Literal["reconcile", "answer", "pass", "offer-again", "offer", "nudge"]
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,13 @@ class Holder:
     `never_took`: its session has taken no turn since it was created, as a record a hook reaches reads it (§4.9c act
     4, TD-2642); `at_composer` and `age` (since it was created) say whether a live one is stuck there. `killed`: its
     session was ended by the machine (`sessionorc.killed.machine_ended`), which spends no offer once a stage (§4.9c act
-    4 *A kill counts no offer, once a stage*, TD-2819)."""
+    4 *A kill counts no offer, once a stage*, TD-2819).
+
+    The nudge (§4.9c act 4 *Nudged before it is replaced*, TD-3459): `told`, its state is the tool's own word; `rest`,
+    for one reading `idle`, when its rest began (`agent_common.stage_rest`), and then `idle_for` runs from it;
+    `nudgeable`, a line can go in (told, a composer its adapter reads, fewer than `STAGE_NUDGES` lines this run, and,
+    for a node, the home's build, which the pass learns from the call's answer); `tried_for`, how long since this
+    rest's line was first tried (None: not tried); `nudged`, this rest's line went in."""
 
     ended: bool = False
     lease_lapsed: bool = False
@@ -49,6 +56,36 @@ class Holder:
     at_composer: bool = False  # the session reads `idle`
     age: timedelta = timedelta(0)
     killed: bool = False
+    told: bool = False
+    rest: datetime | None = None
+    nudgeable: bool = False
+    tried_for: timedelta | None = None
+    nudged: bool = False
+
+    @property
+    def _quiet(self) -> bool:
+        """Live, unattended, not held or stopped, with nothing it waits on and no prompt pending."""
+        return not (self.person or self.held or self.stopped or self.ended or self.waiting or self.permission)
+
+    @property
+    def at_rest(self) -> bool:
+        """At rest (§4.9c act 4 *Nudged before it is replaced*): quiet and reading `idle` by the tool's own word, and
+        not one whose start never took, which has its own ten minutes."""
+        return self._quiet and self.at_composer and self.told and not self.never_took
+
+    @property
+    def nudge_due(self) -> bool:
+        """At rest `STAGE_NUDGE_AFTER`, with a line that can go in and none gone in for this rest."""
+        return self.at_rest and self.nudgeable and not self.nudged and self.idle_for >= STAGE_NUDGE_AFTER
+
+    @property
+    def _nudge_holds_silent(self) -> bool:
+        """Silent comes after the nudge for one at rest: until this rest's line was first tried `STAGE_NUDGE_AFTER`
+        ago, the run's last line among them; one never tried holds it only where a line can go in. A `later` is no
+        try."""
+        if not self.at_rest:
+            return False
+        return self.nudgeable if self.tried_for is None else self.tried_for < STAGE_NUDGE_AFTER
 
     @property
     def lost(self) -> bool:
@@ -68,6 +105,7 @@ class Holder:
             and not self.waiting
             and not self.permission
             and self.idle_for >= SILENT_AFTER
+            and not self._nudge_holds_silent
         )
 
     @property
@@ -304,7 +342,15 @@ def choose(record: Mapping[str, Any] | None, s: Reading) -> Act | None:
         return Act("offer") if s.may_start and s.within_size else None
     if holder is not None and (holder.lost or holder.silent or holder.ended_by_stop or holder.stuck):
         return _offer_again(record, holder, s)
-    return None
+    return NUDGE if holder is not None and holder.nudge_due and s.may_start else None
+
+
+NUDGE = Act("nudge")  # §4.9c act 4 *Nudged before it is replaced* (TD-3459): writes nothing, spends nothing
+
+
+def cannot_nudge(h: Holder) -> Holder:
+    """`h` read as one no line can reach: a node at another build answers so only when asked (§4.9c act 4, TD-3459)."""
+    return replace(h, nudgeable=False, tried_for=None)
 
 
 def closed_expired(record: Mapping[str, Any], now: datetime | None = None) -> bool:

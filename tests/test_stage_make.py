@@ -237,6 +237,38 @@ def test_a_lost_gate_is_asked_again_in_the_same_words_under_a_new_mark(store):
     assert store.entry(TID)["blocked"] == {"to": "polish", "count": "build:work-pushed"}
 
 
+def test_a_gate_asked_again_carries_the_same_parts_and_digest(store):
+    """TD-3412: the parts, the recommended answer and `by` come back unchanged, and the mark keeps its digest."""
+    parts = {
+        "about": "What it is for.",
+        "rounds": ["The first read blocked on a restart."],
+        "open": "Only the last is open.",
+        "links": ["Pull request #3"],
+        "full": "The whole reason.",
+        "recommend": "Polish it",
+        "because": "It is the smaller change.",
+        "by": "s9",
+    }
+    answers = {"Polish it — a session polishes it": "polish", "Go — a session goes": "build"}
+    asked = {"nonce": "n1-0123456789abcdef", "ask": "Polish or go?", "context": "c", "answers": answers, "parts": parts}
+    put(store, waits="person", asked=asked)
+    assert act_on(store, Reading()).made
+    intent = store.entry(TID)["intent"]
+    assert intent["parts"] == parts and list(intent["answers"])[0] == "Polish it — a session polishes it"
+    first = store.entry(TID)["intent"]["nonce"]
+    written = board.marked_answers(list(intent["answers"]), 0)
+    assert board.mark_digest(first) == board.question_digest("Polish or go?", written)
+
+
+def test_a_gate_asked_again_from_before_its_parts_were_kept_has_the_fallbacks(store):
+    asked = {"nonce": "n1", "ask": "Why?", "context": "the old reason", "answers": {"Go — a session goes": "build"}}
+    put(store, waits="person", asked=asked)
+    assert act_on(store, Reading()).made
+    parts = store.entry(TID)["intent"]["parts"]
+    assert parts["about"].startswith("No session wrote this question") and parts["full"] == "the old reason"
+    assert parts["recommend"] is None
+
+
 def test_a_lift_of_an_earlier_question_is_not_applied_to_the_new_one(store):
     put(store, waits="person", asked={"nonce": "new"}, answers={"Polish it": "polish", OTHER: None})
     stale = Reading(gate=True, lifted="Polish it", lifted_for="old")
@@ -927,6 +959,15 @@ def test_each_loss_writes_a_lost_row_carrying_the_holders_run(store, holder, off
         assert record["history"][1]["reason"] == "to-person" and record["intent"]
     else:
         assert len(record["history"]) == 1
+
+
+@pytest.mark.parametrize(("pr", "state", "named"), [(6291, "open", True), (6291, None, True), (None, None, False)])
+def test_a_second_loss_names_the_open_pull_request_in_its_question(store, pr, state, named):
+    """TD-3459, §4.9c *A second loss names the pull request*."""
+    record = put(store, holder="s1", offers=2, pr=pr)
+    reading = Reading(holder=Holder(ended=True), may_start=True, pr_state=state)
+    assert _offer_again(store, record, Act("offer-again", "to-person"), reading, FLOW, "paul", None).made
+    assert ("Its pull request #6291 is open." in store.entry(TID)["intent"]["context"]) is named
 
 
 def test_a_lost_row_of_a_forgotten_session_record_keeps_what_the_home_holds(store):

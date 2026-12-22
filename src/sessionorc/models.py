@@ -144,6 +144,7 @@ NODE_OWNED = frozenset(
         "turns",
         "shells",
         "shells_at",
+        "stage_nudge",
         "files",
         "links",
         "prompts",
@@ -1324,6 +1325,11 @@ class Session:
     # tick that read one within `SHELL_WAIT`, never moved back. Both are cleared on exit.
     shells: list[dict[str, Any]] = field(default_factory=list)
     shells_at: str | None = None
+    # The stage pass's nudge (design §4.9c act 4 *Nudged before it is replaced*, TD-3459): `{rest, tried_at, sent_at,
+    # sent}` — the rest the last line was for, as the home sent it, its first try, when the line went in (None until it
+    # did) and how many lines this run has had. Written by the host that typed, so the node's, unlike rule 4's
+    # `nudged_at`: were it the home's, the merge would drop a node's report of it and the home would never see the try.
+    stage_nudge: dict[str, Any] | None = None
     # The files the session's work changed (design §4.2 *The record's `files`*, TD-538): `{path, at, sha}`
     # read from git with the status — the porcelain's paths and the branch's commits since its base —
     # newest first, a path once, at most `RECENT_FILES`, `sha` absent on a dirty path. The Focus Session

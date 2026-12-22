@@ -225,7 +225,7 @@ not mix:
 - **rank** — the person's order of the cards, which is the pick order by convention (design §4.8): a key per entry, its line in the rank file (`docs/ledger/rank.yml`, named from the ledger's path) when the person has moved its card, else implicit from Priority, Type and id. *Not:* Priority, which still orders every card the person has not moved.
 - **Waiting** — of a Queue card: nobody can pick it now and the person is not what holds it up — every open member that is not the person's own waits on a date, an event, settling, a live build or something past the org's reach (design §4.4 *Waiting*, TD-909). Unnumbered, it does not move, and draws what it waits for where Up next draws the number. *Not:* the status word *waiting*, nor *Waiting on them*, an answered question in a card's Read.
 - **Decide / Do / Read** — the three things a Queue card can want of the person (design §4.5 screen 12 *Three wants*, TD-909): **Decide** a question, a steer, a `decide` or `look` board line or a `decision (paul)` entry; **Do** an `Owner: paul` entry that waits on the person (`decision (paul)`), an `act` board line (TD-1066), or a red PR nobody holds in a repo no team services; both amber and counted on the card's pill. **Read** is everything else attached, folded and counted nowhere. What the person does about them is **Answer**, **Start session** or the **⋯**. *Not:* the Inbox's five section names, which stand on the Inbox.
-- **stalled** — of a Queue row: held by a holder that has stopped (idle five minutes with nothing it waits on, or `stalled?`; design §4.4 *When a holder is stuck*, TD-3380, *designed, not built*, TD-3421: until then any idle holder with nothing it waits on), or a red PR nobody has held for a day; the techlead's to clear, asking the person for nothing (design §4.4 *The Queue*). A holder waiting on a restart only the person can press reads the restart's words instead, *restart wanted · early* and the like (TD-1856). *Not:* the `stalled?` state of a session (design §4.2).
+- **stalled** — of a Queue row: held by a holder that has stopped (idle five minutes with nothing it waits on, or `stalled?`; design §4.4 *When a holder is stuck*, TD-3380), or a red PR nobody has held for a day; the techlead's to clear, asking the person for nothing (design §4.4 *The Queue*). A holder waiting on a restart only the person can press reads the restart's words instead, *restart wanted · early* and the like (TD-1856). *Not:* the `stalled?` state of a session (design §4.2).
 - **for you** — of a ledger entry, the page's kind for what waits on the person, and only that: blocked by `decision (paul)`; an `Owner: paul` alone holds nothing (design §4.4 *Repo facts*, TD-367, TD-1375). *Not:* a decision a session owes — the designer's alone makes the entry *design* (beside an open id, *blocked*); no `decision (anchor)` is written since the anchor seat is retired (TD-418; until then such entries read *design-first* or *other*). — *proposed* 2026-10-07.
 - **person's step** (*yours to <verb>*, a card's *yours*) — an open entry the person owns, its `Owner:` one of the person's owner words (the home's `paul`, or the cadence's generic `person`), that nothing holds and nobody has started: no decision, no open blocker or part, no wait, no claim or PR. It reads *yours to design*, *yours to start* and so on where it would read *ready*, in indigo, and its card's status is *yours*: the person's own move, nothing asked and nothing counted (design §4.4 *The card's status*, TD-1920; designed, not built, TD-1951, and until then such an entry reads *ready*; its indigo designed, not built, TD-1952). *Not:* *for you*, an entry the person must answer (amber), nor *waiting, then yours*, a question held until open work closes (teal).
 - **blocked** — of a ledger entry, the page's kind for one whose `Blocked by:` holds anything but a `decision (…)` — an open id, a cross-repo or unreadable one — whatever its `Kind:` (design §4.4 *Repo facts*, TD-418). It is tested right after *for you*, so a designed entry waiting on its build is blocked, not the designer's. *Not:* not pickable, which a decision alone also makes. — *proposed* 2026-10-08.
@@ -389,6 +389,14 @@ not mix:
 
 ## Records a person reads
 
+- **entry** — one piece of work, whoever does it and wherever it is kept: the one word the screens use for it.
+  Beside it stand *for the team* and *yours* (who does it; see **person's step**) and *question* (what it needs the person to answer).
+  Bug, feature or debt is a detail of an entry, never its name. In a repo it is a file of the ledger, and `TD-123` is
+  its number, spelled out nowhere on a screen. *Not:* task, ticket, to-do, technical debt. — **decided** 2026-12-21
+  (Paul); the screens that say otherwise are TD-3505.
+- **board item** — one file of the board: a question or a small step for the person, with a `Due:` date and no number.
+  A word for sessions, files and these docs; on a screen it is a *question*, or an entry that is *yours*. —
+  **decided** 2026-12-21 (Paul), as *entry*.
 - **board** — `docs/user_attention/`: items waiting on the person, one file per item (`<id>.md`, its id
   `YYYY-MM-DD-<8 hex>` and its reference `board:<8 hex>`), each with a `Due:` date; closed ones move under
   `archive/<YYYY-MM>/`, and `docs/user_attention.md` is a stub naming the directory (ledgerboard v3.0). A
@@ -404,7 +412,7 @@ not mix:
   *proposed* 2026-11-13 (the designer).
 - **ledger** — a v2 directory `docs/ledger/` of one `TD-NNN.md` per entry, as shiftlead's is since TD-1195, or a v1 file `docs/technical_debt.md` (design §4.4 *Either layout*, TD-1143): known issues and deferred work as `TD-NNN` entries. —
   *proposed*.
-- **Add entry** — the form by which the person puts an entry in the ledger from a page: their
+- **Add entry** — the form by which the person puts an entry in a repo's ledger from a page: their
   words and a Type, then **Hand to the techlead** (mail that fills the seat, which drafts the
   entry and lands it by PR) or **Open a session** (an interactive session with the words in its
   composer, not sent). The page writes no file (design §4.9 *Add an entry to the ledger*).

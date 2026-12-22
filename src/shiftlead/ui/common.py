@@ -478,6 +478,37 @@ def cap_first(text: Any) -> Markup:
     return Markup(s[:1].upper() + s[1:])
 
 
+def _clock(iso: Any) -> str:
+    """An instant as the host's local clock, *14:00*, with the day once it is not today (*Thu
+    14:00*) — `stop_note`'s form, so a time on a card reads the same wherever it is. "" for anything
+    unreadable, which costs a line its time and never the page."""
+    at = instant(iso)
+    if at is None:
+        return ""
+    at = at.astimezone()
+    return ("" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")) + f"{at:%H:%M}"
+
+
+def stalled_title(holder: Any) -> str:
+    """The title of a *stalled* that opens its holder (§4.5a *Queue card: stalled's hover*, TD-3421), composed here
+    alone for the row's word, the header's and the card's status: *idle since 06:29* (*no output since 06:29* for a
+    `stalled?` holder) from its `quiet_since`, in the host's clock (`_clock`); *last said: <its doing text>*, left out
+    with none; and *open <name>* — joined by a dot. The text is plain: the template escapes it, as any text."""
+    if not isinstance(holder, Mapping):
+        return ""
+    parts = []
+    if at := _clock(holder.get("quiet_since")):
+        parts.append(f"{'no output' if holder.get('state') == 'stalled?' else 'idle'} since {at}")
+    doing = holder.get("doing")
+    if isinstance(doing, Mapping) and (text := " ".join(str(doing.get("text") or "").split())):
+        parts.append(f"last said: {text}")
+    parts.append(f"open {holder.get('name') or holder.get('id') or ''}")
+    return " · ".join(parts)
+
+
+templates.env.globals["stalled_title"] = stalled_title
+
+
 templates.env.globals["short_date"] = short_date
 templates.env.globals["state_words"] = state_words
 templates.env.globals["bare_id"] = bare_id
