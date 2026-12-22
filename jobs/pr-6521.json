@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-job-pr-6521",
  "branch": "audit-fix/ao-grind/docs-audit/20261222T220058Z",
  "pr": 6521,
  "entered_at": "2026-12-22T22:34:57Z",
@@ -14,7 +14,7 @@
   "fact-check:refused": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {
