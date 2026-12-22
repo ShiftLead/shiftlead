@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6386",
+ "holder": null,
  "branch": "td3464-rule13-pr-reading-tests",
  "pr": 6386,
- "entered_at": "2026-12-22T15:41:25Z",
+ "entered_at": "2026-12-22T15:42:52Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
    "at": "2026-12-22T15:41:25Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at eca1cdb0b against main at deba2a590. Ledger only: five new entries, no held path in the diff. Every cited line was read on main and is the code its finding describes (a few have moved one line since the Log was written); none of the five ids is on main. I did not repeat the coverage or mutation runs; the fact-check comment on the PR carries them. Three minor findings, none blocking. (1) TD-3465: the Fix as worded gives a test that passes without the line. With stage_tick.py 508-509 removed, rows=None raises inside _pr_waits own try, whose except also returns None. The test must also assert that nothing was logged or that the store was not read. (2) TD-3466: the Why says both helpers are called by a re-export; green_words has no caller and no re-export, as its own Log says, so deleting it is the plain fix. (3) TD-3464: the Fix says a test for each line but describes only three of the five; it leaves out until[key] in agent_tick.py _stuck_prs and the None of wait in stage_job_tick.py. The Done when still covers both.",
+   "by": "ao-shiftlead-protected-read-job-pr-6386",
+   "to": "merge",
+   "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
+   "at": "2026-12-22T15:42:52Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
