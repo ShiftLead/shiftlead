@@ -2,18 +2,18 @@
  "id": "TD-3417",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3417",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3417",
  "pr": 6437,
- "entered_at": "2026-12-18T20:36:30Z",
+ "entered_at": "2026-12-22T14:59:16Z",
  "counts": {
-  "design:work-pushed": 1,
+  "design:work-pushed": 2,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -150,6 +150,66 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-18T20:36:30Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "All 5 findings of the second read answered in the design: the lanes' share and rest are counted by the one answer (and not drawn after the cut-over), with the synopsis, Reach line, TD-3486 and TD-3487 updated",
+   "by": "ao-shiftlead-design-td-3417",
+   "to": "first-read",
+   "head": "f1253a54720d1a854bfe83b96413a24d502a446b",
+   "run": {
+    "session": "ao-shiftlead-design-td-3417",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T14:05:52Z",
+    "ended": "2026-12-22T14:59:16Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 3059687,
+      "cache_write": 202759,
+      "input": 40,
+      "output": 23885,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7119
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 3755,
+      "output": 41651,
+      "cache_read": 6914737,
+      "cache_write": 297594,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6117
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T14:59:16Z"
   }
  ],
  "intent": null,
