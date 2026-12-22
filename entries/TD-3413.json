@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3413",
+ "holder": null,
  "branch": "build-td-3413",
  "pr": 6431,
  "entered_at": "2026-12-22T15:01:42Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "a10accdef33cad589acb46183149865a2a6661cc",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a10accdef33cad589acb46183149865a2a6661cc",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -162,6 +167,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T15:01:42Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a10accdef against the entry's Done when and design \u00a74.9c, \u00a74.7, \u00a74.10, the held files (src/sessionorc/agent_stage.py, src/sessionorc/board.py) among them. cadence/precheck is green at that head. Merged with main as it stands, which now holds #6429 (it changes stage_make.py and stage_start.py too), there is no conflict, and 561 tests of the stage question, end, make, record, start and nudge files pass on the merged tree. Checked in the code: a refused end writes no record and posts no review; an unread pull request state gives the pass no reading, so nothing archives past an open pull request; a closed one with the answer still waiting goes on to the archive; the home's own questions carry the closing words. One finding, not blocking, the one Review raised, confirmed: in tests/test_stage_question.py, test_an_answer_that_archives_closes_the_open_pull_request_and_then_archives asserts pr_objects([], ...) == {}, which holds for any code since no order is passed. No defect stands behind it: while the record is open pr_objects skips the pull request it names, and once closed the pull request is no open order.",
+   "by": "ao-shiftlead-protected-read-td-3413",
+   "to": "merge",
+   "head": "a10accdef33cad589acb46183149865a2a6661cc",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3413",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T15:01:52Z",
+    "ended": "2026-12-22T15:44:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1927254,
+      "cache_write": 165368,
+      "input": 32,
+      "output": 11235,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9332
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T15:44:27Z"
   }
  ],
  "intent": null,
@@ -184,5 +230,10 @@
   "ao-shiftlead-protected-read-td-3413": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a10accdef33cad589acb46183149865a2a6661cc",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
