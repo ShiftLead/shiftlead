@@ -5,19 +5,26 @@
  "object": "6386",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6386",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td3464-rule13-pr-reading-tests",
  "pr": 6386,
- "entered_at": "2026-12-22T15:39:39Z",
+ "entered_at": "2026-12-22T15:41:25Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
    "at": "2026-12-22T15:39:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at eca1cdb0b. Ledger only; five new entries, well formed. Every cited line on main was read and matches its finding and the Log's renumbering; no open entry already holds them. The coverage and mutation runs were not repeated here: the PR's fact-check comment carries them. Two minor findings, neither blocking. (1) TD-3465's Fix, taken literally, gives a test that passes without the line: with stage_tick.py 508-509 gone, rows=None reaches stage_job.entry_prs, whose list(None) raises, and _pr_waits's own except returns None too. The Done when still holds the builder to it; the test must also assert that nothing was logged or that the store was not read. (2) TD-3466's Why says both helpers are called by a re-export; green_words has no caller and no re-export, as the entry's own Log says, so the Why is wrong on that and deleting green_words is the plain fix.",
+   "by": "ao-shiftlead-review-job-pr-6386",
+   "to": "protected-read",
+   "head": "eca1cdb0b2ee433d1927deea0678b9bed2859827",
+   "at": "2026-12-22T15:41:25Z"
   }
  ],
  "closed_at": null
