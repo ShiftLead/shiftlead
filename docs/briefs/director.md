@@ -21,7 +21,8 @@ its workers is how two controllers end up sending to one session (design §4.10
 1. Read your inbox first (`ao inbox --unread --json`), then `ao status --json`. **Every member's
    state is read from that reply, every round, and never carried from an earlier round.** For each
    member manager:
-   - `working` or `idle` and inside its run window → nothing.
+   - `working` or `idle` → nothing. (A run window, design §6 *Run window*, is not built, so no
+     hours bound a member.)
    - `closed` with a `seat` on its record → a manager on call between fills (design §6 rule 3 and
      *What is left is judgement, and a seat holds it*): nothing. The tick fills it when one of its
      members needs a reading and closes it once it has acted; a closed seat is not an exit.

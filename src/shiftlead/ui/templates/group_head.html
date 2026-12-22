@@ -80,18 +80,18 @@
 {% if g.flow_changed and not g.live %}<span class="meta flowchanged" title="{% for d in g.flow_changed %}{{ d.line }}&#10;{% endfor %}until Apply or Start, a start by the tick brings back the old names">definition changed</span><button class="btn sm ghost" data-flow-apply="{{ g.team }}" title="apply the definition to the stopped team, as ao team flow {{ g.team }} --apply: a member renamed takes its new name at its next start, one removed is marked sat out — until Apply or Start, a start by the tick brings back the old names" data-confirm="Apply the definition to {{ g.team }}? {{ g.flow_changed | map(attribute='line') | join('; ') }}.">Apply</button>{% endif %}
 {% endif %}
 {% include "team_press.html" %}
-{% if g.run is not boolean and (not g.stopped or g.startable) %}<button class="btn sm ghost stop" data-team-act="stopnow" data-team="{{ g.team }}" title="{{ help_title('stop-now') }}"{% if g.stays %} data-confirm="Stop {{ g.team }} now? {{ g.stays | join('; ') }}."{% endif %}>Stop now</button>
+{% if g.run is not boolean and (not g.stopped or g.startable) %}<button class="btn sm ghost stop" data-team-act="stopnow" data-team="{{ g.team }}"{{ help_attr('stop-now') }}{% if g.stays %} data-confirm="Stop {{ g.team }} now? {{ g.stays | join('; ') }}."{% endif %}>Stop now</button>
 {% endif %}{% endif %}
 {# the fold (design §4.5a *team card: fold*, TD-156 (f), TD-194): any team with sessions folds, and
    the control sits beside Start or Wind down, a chevron and the count — the keyboard's and the
    screen reader's press, which a click on the header's row grows to the mouse; the client keeps
    the choice per team, opens a live or concluded team and folds one with nothing live until a
    choice is made, and sets the glyph, `aria-expanded` and `aria-controls` #}
-{% if g.team and g.members %}<button class="btn sm ghost fold" data-fold="{{ g.team }}" data-n="{{ g.members | length }}" data-live="{{ g.fold_live }}" data-ended="{{ g.fold_ended }}" aria-expanded="{{ 'true' if g.live else 'false' }}" title="{{ help_title('fold') }}">{{ '▾' if g.live else '▸' }} {{ fold_label(g.fold_live, g.fold_ended) }}</button>{% endif %}
+{% if g.team and g.members %}<button class="btn sm ghost fold" data-fold="{{ g.team }}" data-n="{{ g.members | length }}" data-live="{{ g.fold_live }}" data-ended="{{ g.fold_ended }}" aria-expanded="{{ 'true' if g.live else 'false' }}"{{ help_attr('fold') }}>{{ '▾' if g.live else '▸' }} {{ fold_label(g.fold_live, g.fold_ended) }}</button>{% endif %}
 {# design §4.5a team card **Forget all** (TD-071 item 1; beside Start and the fold since TD-156 (f)): on a team with nothing live, one confirm,
    then each card's own Forget — never a card with the dirty / unpushed flag, which the confirm
    names apart, since forgetting the record loses unpushed work's only pointer #}
-{% if g.forget %}{% set kept = g.forget_kept | map(attribute='name') | list %}<button class="btn sm ghost forgetall" data-forget-all="{{ g.team }}" data-ids="{{ g.forget | map(attribute='id') | join(' ') }}" title="{{ help_title('forget-all') }}{% if kept %}; not {{ kept | join(', ') }}, which carry work that exists only on this machine{% endif %}" data-confirm="Forget {{ g.forget | length }} session{{ '' if g.forget | length == 1 else 's' }} of {{ g.team }}: {{ g.forget | map(attribute='name') | join(', ') }}? Each record goes, as its own Forget does; the worktrees stay.{% if kept %} Not forgotten — work that exists only on this machine, forget each by its own Forget with the flag in view: {% for m in g.forget_kept %}{{ m.name }} ({{ m.flag }}){{ ', ' if not loop.last }}{% endfor %}.{% endif %}">Forget all</button>{% endif %}
+{% if g.forget %}{% set kept = g.forget_kept | map(attribute='name') | list %}<button class="btn sm ghost forgetall" data-forget-all="{{ g.team }}" data-ids="{{ g.forget | map(attribute='id') | join(' ') }}" title="{{ help_whole('forget-all') }}{% if kept %}; not {{ kept | join(', ') }}, which carry work that exists only on this machine{% endif %}" data-confirm="Forget {{ g.forget | length }} session{{ '' if g.forget | length == 1 else 's' }} of {{ g.team }}: {{ g.forget | map(attribute='name') | join(', ') }}? Each record goes, as its own Forget does; the worktrees stay.{% if kept %} Not forgotten — work that exists only on this machine, forget each by its own Forget with the flag in view: {% for m in g.forget_kept %}{{ m.name }} ({{ m.flag }}){{ ', ' if not loop.last }}{% endfor %}.{% endif %}">Forget all</button>{% endif %}
 {# design §4.5a the ***i*** mark (TD-157, built by TD-167): after the team card's controls, for a
    team with a definition — the group is its Start, Wind down, Stop now, Forget all and fold, and the
    cards' Forget, Resume, Close and Message…; the panel opens under the header, full width #}
@@ -131,5 +131,5 @@
 {% endif %}
 {%- set ed = editor_file_link(g.source) if g.source else None %}{% if ed %}{% from "file_link.html" import file_link %} {{ file_link(ed, "Open file", "open " ~ g.source ~ " in " ~ ed.label, "btn sm ghost") }}{% endif %}
  <a class="btn sm ghost" href="/settings#team-{{ g.team }}" title="this team's card on the Settings page, where its flow is picked">Flow on Settings →</a></div>
-{% if g.not_concluded %}<div class="meta notconcluded" title="{{ help_title('not-concluded') }}">not concluded: {{ g.not_concluded | join(' · ') }}</div>{% endif %}
+{% if g.not_concluded %}<div class="meta notconcluded"{{ help_attr('not-concluded') }}>not concluded: {{ g.not_concluded | join(' · ') }}</div>{% endif %}
 {% endcall %}{% endif %}

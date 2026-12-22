@@ -245,3 +245,28 @@ async def test_rpc_host_serves_an_ask_entrys_work_and_never_its_text(agent):
     }
     assert "SECRET" not in str(got), "never the subject or the text"
     assert "work" not in got["ask:m-gone"] and "work" not in got["board:k"]
+
+
+def _pr_stuck(n: int = 5, **kw) -> dict:
+    """A `pr:` stuck entry as `rpc_host` serves it (TD-3152)."""
+    base = {"since": at(30), "reason": {"state": "pr", "why": "nobody"}, "repo": "s", "pr": n, "work": {"repo": "s"}}
+    return {f"pr:s#{n}": {**base, **kw}}
+
+
+def test_a_stuck_pull_request_is_a_do_item_on_its_records_entrys_card_else_on_the_one_it_names():
+    from shiftlead.ui.queue import item_home
+
+    (r,) = stuck_rows(_pr_stuck(entry="TD-21", stage="build"), now=NOW)
+    assert "s's PR #5 (TD-21, build)" in r["text"]
+    (named,) = stuck_rows(_pr_stuck(), now=NOW)
+    index = {"s#TD-021": ("s#TD-021", "s#TD-021"), "pr:s#5": ("s#TD-021", "s#TD-021")}
+    for row in (r, named):
+        got = item_home(row, index)
+        assert (got["home"], got["tied"]) == ("queue", {"by": "stuck", "ref": "s#TD-021"})
+    assert (item_home(named, {"s#TD-021": ("s#TD-021", "s#TD-021")}) or {}).get("home") != "queue"
+
+
+def test_a_stuck_pull_request_naming_no_entry_is_an_inbox_needs_you_row():
+    _q, secs, _v = sections(_pr_stuck())
+    (r,) = [x for x in secs["needs"] if x.get("id") == "pr:s#5"]
+    assert r["text"] == "stuck 1d: s's PR #5 — no session holds it and no flow carries it"

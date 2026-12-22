@@ -47,14 +47,8 @@ from sessionorc.agent_common import (
 )
 from sessionorc.agent_mail import _builds as agent_mail_builds
 from sessionorc.agent_mail import kept_since, person_fyi_kept, seat_able
-from sessionorc.models import (
-    ATTENTION_KINDS,
-    PERSON,
-    MailEntry,
-    Session,
-    normalize_ref,
-    now_iso,
-)
+from sessionorc.agent_ops import OpsMixin
+from sessionorc.models import ATTENTION_KINDS, PERSON, MailEntry, Session, is_ended, normalize_ref, now_iso
 
 # A board reply's note quotes the item's head, clipped where the SessionStart line clips an item (§4.4).
 BOARD_HEAD_CHARS = 200
@@ -111,7 +105,7 @@ def _offered_head(label: str) -> str:
     return m.group("head").strip() if m else str(label)
 
 
-class InboxMixin:
+class InboxMixin(OpsMixin):
     # -- the person's own bookkeeping on their inbox (design §4.10, TD-069 step 0) ----------------
     # Each is refused to every session exactly as `inbox_delete` is, and each acts on the org's
     # person inbox: a snooze, a pause and a *Go with it* are the person's, and no session has them.
@@ -424,9 +418,13 @@ class InboxMixin:
             said = self._board_answer(action, answer, answers, form)
         except board_mod.Refused as e:
             raise RpcError(str(e)) from None
+        held: dict[str, dict[str, Any]] = {}
         if action == "decide":
             # the reading is keyed by the root's string, as `_board_served` reads it (TD-1955)
             self._refuse_waiting(self._line_covers(str(root), str(key or ""), str(text or "")))  # TD-1926
+            # a decide over an item marked Not clear is refused while a live session holds the item's own
+            # `board:<key>` by an unexpired claim, never for a claim on the entry (§4.4 *Decide*, TD-3455)
+            held = self._board_holders()
         async with self._applying_mark(root, str(key or ""), action, said):  # drawn as it lands (TD-1508)
             try:
                 done = await asyncio.to_thread(
@@ -439,6 +437,7 @@ class InboxMixin:
                     answer=said,
                     key=str(key or ""),
                     why=str(why or "").strip(),
+                    held=held,
                 )
             except board_mod.Refused as e:
                 raise RpcError(str(e)) from None
@@ -451,6 +450,17 @@ class InboxMixin:
             "due": due,
             **({"answer": said} if said else {}),
             **done,
+        }
+
+    def _board_holders(self) -> dict[str, dict[str, str]]:
+        """Each `board:<key>` a live session holds by an unexpired claim (`queue.held_claims`), to its holder `{id,
+        name}` — what case (b) reads (§4.4 *Lift the hold is a lift on the press*)."""
+        graph = self._graph()
+        claims = queue_mod.held_claims(graph.values(), self._repos, datetime.now(UTC))
+        return {
+            ref: {"id": sid, "name": str(getattr(graph.get(sid), "name", "") or sid)}
+            for ref, sid in claims.items()
+            if ref.startswith(workorders.PREFIX)
         }
 
     async def rpc_board_find(
@@ -936,9 +946,9 @@ class InboxMixin:
         d = graph.get(addr)  # the delivered record, whose facts the sentence states, as the send's own does
         s = (graph.get(self._addr(own)) or d) if own and (addr == own or "fill" in (words or {})) else d  # reads as
         down = d is not None and d.host != self.host and not (self.links.get(d.host) or {}).get("up")
-        rings = d is not None and getattr(adapters.get(d.adapter), "composer", None) is not None
+        rings = d is not None and getattr(adapters.find(d.adapter), "composer", None) is not None
         # a modal limit has no reset to name (§4.3, TD-944): read off a record of this host alone
-        modal = d is not None and d.host == self.host and agent_common.limit_is_modal(d, adapters.get(d.adapter))
+        modal = d is not None and d.host == self.host and agent_common.limit_is_modal(d, adapters.find(d.adapter))
         held = self._held_words(d) if d is not None else None  # §6 rule 3 *A stopped team's seats are held*
         return mail.read_when(
             s,
@@ -1141,14 +1151,16 @@ class InboxMixin:
             name = None
         host = (rec.host if rec else "") or self.host
         context = mail_entry.about if mail_entry is not None else None
-        try:
-            done = await asyncio.to_thread(
-                board_mod.add, root, text, str(due or ""), session=name, host=host, context=context
-            )
-        except board_mod.Refused as e:
-            raise RpcError(str(e)) from None
-        log.info("board %s: %s", root, done["message"])
-        await self._reread_board(root)
+        # an operation on the mail entry (§4.4 *A press is an operation*, TD-3193): the write and its re-read
+        async with self._applying_mark(str(root), f"mail:{entry}", "add", text):
+            try:
+                done = await asyncio.to_thread(
+                    board_mod.add, root, text, str(due or ""), session=name, host=host, context=context
+                )
+            except board_mod.Refused as e:
+                raise RpcError(str(e)) from None
+            log.info("board %s: %s", root, done["message"])
+            await self._reread_board(root)
         out: dict[str, Any] = {"board": str(board), "action": "add", "due": due, **done}
         try:
             out["dismissed"] = (await self.rpc_inbox_dismiss(msg=[entry], caller=caller))["dismissed"]
@@ -1194,7 +1206,9 @@ class InboxMixin:
         self._being_answered(e.id)
         self._board_adding.add(e.id)
         try:
-            return await self._answer_orphan_one(e, answer, reason, picked)
+            # an operation on the mail entry (§4.4 *A press is an operation*, TD-3193): it writes origin
+            async with self._applying_mark("", f"mail:{e.id}", "decide", answer):
+                return await self._answer_orphan_one(e, answer, reason, picked)
         finally:
             self._board_adding.discard(e.id)
 
@@ -1897,22 +1911,44 @@ class InboxMixin:
 
     @contextlib.asynccontextmanager
     async def _applying_mark(self, root: str | Path, key: str, act: str, answer: str = "") -> AsyncIterator[int | None]:
-        """A press drawn as it lands (§4.4 *A press is drawn as it lands*, TD-1508): its token `{act, answer, at}`
-        added to `key`'s mark and `repos` pushed before the write-back starts; removed when the press's call
-        returns — landed and re-read, refused or failed — and `repos` pushed again, so a failure never leaves a row
-        *applying*. A clear removes only its own token, the mark gone with its last. No `key`, no mark. It yields the
-        token (None with no mark), which `_remark` changes in place."""
+        """A press drawn as it lands (§4.4 *A press is drawn as it lands*, TD-1508), and the operation it runs as
+        (*A press is an operation*, TD-3193): the press's operation opened on `key` — its checks from the home's
+        memory passed — and its token `{act, answer, at, op}` added to `key`'s mark and `repos` pushed before the
+        write-back starts, with a `queue` event and no pass of the Queue, which lays the running marks over its
+        reading as it serves it (`rpc_queue`); removed when the write-back ends — landed and re-read, refused or
+        failed — and `repos` pushed again with one pass of the Queue, so both readings hold the result before the
+        operation ends (its call's task ending it, `_press_call`). A clear removes only its own token, the mark gone
+        with its last. No `key`, no mark and no operation. A `mail:<entry id>` key (Put on the board, an orphaned
+        question's answer) is an operation with no mark: it is laid over no reading. It yields the token (None
+        with no mark), which `_remark` changes in place."""
         root, key = str(root), str(key or "")
         if not key:
             yield None
             return
+        press, op = self._op_open(root, key, act, answer)
+        err: BaseException | None = None
+        if key.startswith("mail:"):
+            try:
+                yield None
+            except BaseException as e:
+                err = e
+                raise
+            finally:
+                if not press.wrapped:
+                    self._op_end(press, err, {})
+            return
         self._applying_seq += 1
         token = self._applying_seq
-        mark = {"act": act, "answer": " ".join(str(answer or "").split()), "at": datetime.now(UTC).isoformat()}
+        # who pressed (TD-3242): a row another page or a session pressed reads its verb with their name
+        said = " ".join(str(answer or "").split())
+        mark = {"act": act, "answer": said, "at": op["at"], "op": op["id"], "actor": op["actor"]}
         try:  # the token is added inside: a press cancelled during the first push still clears it (review)
             self._applying.setdefault(root, {}).setdefault(key, {})[token] = mark
-            await self._applying_push(root)
+            await self._applying_start(root)
             yield token
+        except BaseException as e:
+            err = e
+            raise
         finally:
             marks = self._applying.get(root) or {}
             (toks := marks.get(key) or {}).pop(token, None)
@@ -1921,25 +1957,49 @@ class InboxMixin:
             if not marks:
                 self._applying.pop(root, None)
             await self._applying_push(root)
+            if not press.wrapped:  # a mark no press's call holds ends its own operation (`_op_open`)
+                self._op_end(press, err, {})
 
     def _remark(self, token: int | None, act: str, words: str) -> None:
         """A press's mark changed in place (TD-1698): a Reply the reading turned into a decide is drawn as the decide
-        with its filled answer from then on. Idempotent; a token already cleared changes nothing. Called on the
-        agent's loop, it pushes `repos` with the change."""
+        with its filled answer from then on, and its operation moves with it (an `op` event). Idempotent; a token
+        already cleared changes nothing. Called on the agent's loop, it pushes `repos` with the change."""
         if token is None:
             return
         for root, marks in self._applying.items():
             for toks in marks.values():
                 if (mark := toks.get(token)) is not None:
                     mark.update(act=act, answer=" ".join(str(words or "").split()))
-                    asyncio.ensure_future(self._applying_push(root))
+                    if (op := self._ops_of().get(str(mark.get("op") or ""))) is not None and op["state"] == "running":
+                        op.update(words=act, answer=mark["answer"])
+                        self._op_tell(op)
+                    asyncio.ensure_future(self._applying_start(root))
                     return
 
-    async def _applying_push(self, root: str) -> None:
-        """A mark set or cleared: `repos` pushed with it, and the Queue read again over it (TD-1508). A surprise is
-        a log line: the press goes on, and the next tick's push carries the mark as it then stands."""
+    async def _applying_start(self, root: str) -> None:
+        """A mark set or moved: `repos` pushed with it, and the Queue told by a `queue` event, which serves its reading
+        with the running marks laid over it (`rpc_queue`): setting one runs no pass of the Queue (§4.4 *A press is an
+        operation*, TD-3193). The mark is laid over the view, so the repo's count moves (§4.4 *It is never behind a
+        press*, TD-3217), and the `queue` reading's count of it with it where the reading was at the count before:
+        it lays the running marks live, so it is whole at the new one. A surprise is a log line: the press goes on."""
         try:
             if root in self._repos:
+                was = self._repos.n.get(root)
+                now = self._repos.bump(root)
+                said = self._queue_counts
+                if said is not None and was is not None and said["n"].get(root) == was:
+                    said["n"][root] = now
+                await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
+            await self._broadcast({"event": "queue", "counts": self._queue_said()})
+        except Exception:  # noqa: BLE001
+            log.exception("pushing the press mark of %s failed", root)
+
+    async def _applying_push(self, root: str) -> None:
+        """A mark cleared: `repos` pushed, and the Queue read again over it (TD-1508), so both readings hold the result
+        before the operation ends (TD-3193). A surprise is a log line: the next tick's push carries it as it stands."""
+        try:
+            if root in self._repos:
+                self._repos.bump(root)  # the mark is laid over the view: its count moves (TD-3217)
                 await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
             await self._queue_pass(datetime.now(UTC))
         except Exception:  # noqa: BLE001
@@ -2192,7 +2252,7 @@ class InboxMixin:
                 elif r.state == "closed" and r.seat is None and r.scale is None:
                     # a held extra is an empty seat as a seat is (§4.9 *Scaling with the work*): its mail waits
                     self._close_entry(e.id, "expired", stamp)
-                elif r.state in ("exited", "closed") and r.id not in e.pending:
+                elif is_ended(r) and r.id not in e.pending:
                     # a closed seat is an empty one (§6 rule 3): its question waits for the fill as
                     # an exited record's does, however long a ceiling, a gate or a down link holds it
                     self._mark(e.id, pending=r.id)
@@ -2221,7 +2281,7 @@ class InboxMixin:
             self.person_store.save(kept)
         held = frozenset(e.id for e in self.person_inbox)
         for r in self._graph().values():
-            dead_since = r.since if r.state in ("exited", "closed") else None
+            dead_since = r.since if is_ended(r) else None
             mine = director_work.director_seat(r)
             inbox = [e for e in r.inbox if self._keep(e, now, inbox=True, dead_since=dead_since, director=mine)]
             outbox = [e for e in r.outbox if self._keep(e, now, inbox=False, held=held, director=mine)]

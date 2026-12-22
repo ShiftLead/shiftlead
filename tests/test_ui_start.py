@@ -91,7 +91,7 @@ def test_start_now_and_the_notes_time_go_to_set_start(page):
 def test_the_card_carries_the_note_and_start_now_and_cancel():
     v = uiapp.view(rec(), [rec()])
     assert v["start_note"].startswith("starts ") and v["state_class"] == "scheduled"
-    html = uiapp.templates.get_template("card.html").render(s=v, help_title=lambda k: k, role_svg=lambda *a: "")
+    html = uiapp.templates.get_template("card.html").render(s=v, role_svg=lambda *a: "")
     assert 'class="meta startnote"' in html and 'data-act="start" data-id="ao-r-w" data-at="now"' in html
     assert "Cancel w&#39;s start?" in html or "Cancel w's start?" in html
     # TD-328: those two alone — nothing runs, so nothing else under `more ⋯` has anything to act on

@@ -141,10 +141,16 @@
     }
     S.pending = false; render();
   }
-  async function post(path, body) {
-    const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (!res.ok) { let t = res.statusText; try { t = (await res.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
-    return res.json();
+  // a Save or a Delete is a press, timed by the page as `control` (§4.5 *Responsiveness*, TD-3191), its answer drawn
+  // right after `post` returns; the check the page asks for on each edit is no press and is not timed
+  async function post(path, body, control) {
+    const go = async (send) => {
+      const res = await send(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) { let t = res.statusText; try { t = (await res.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
+      return res.json();
+    };
+    const timed = control && typeof window !== "undefined" && window.AO && window.AO.timePress;  // app.js's clock, where loaded
+    return timed ? window.AO.timePress(control, (clock) => go(clock.fetch)) : go(fetch);
   }
   // A walk holds stage indexes, so any edit of the flow ends it.
   const touched = () => { S.walk = null; say(""); ask(); render(); };
@@ -167,7 +173,7 @@
     const f = cur();
     const item = (r) => `<button type="button" class="fl${r === f ? " on" : ""}" data-fl="pick" data-id="${esc(idOf(r))}"${r === f ? ' aria-current="true"' : ""}><span class="flrow1"><span class="mono">${esc(r.name)}</span>${(r.problems || []).length ? badDot : ""}${stripOf(r)}</span><small>${r.place === "repo" ? `${esc(r.repo)} · ` : ""}${esc(sizeOf(r))}</small></button>`;
     const of = (p) => S.rows.filter((r) => r.place === p);
-    const newBtn = `<button type="button" class="btn sm ghost" data-fl="new" title="${esc(page.dataset.helpNew)}">+ New flow</button>`;
+    const newBtn = `<button type="button" class="btn sm ghost" data-fl="new" title="${esc(AO.help("flows-new"))}">+ New flow</button>`;
     // on a phone and in the middle the list is a pick above the page, a failing flow's option marked (§4.5 screen 16)
     const opt = (r) => `<option value="${esc(idOf(r))}"${r === f ? " selected" : ""}>${esc(r.name)}${r.place === "repo" ? ` (${esc(r.repo)})` : ""}${(r.problems || []).length ? " · problems" : ""}</option>`;
     const group = (label, rs) => (rs.length ? `<optgroup label="${label}">${rs.map(opt).join("")}</optgroup>` : "");
@@ -483,10 +489,10 @@
     h += S.pending ? '<span class="note">checking…</span>' : n ? `<span class="flbad">${n} problem${n > 1 ? "s" : ""}</span>` : '<span class="flok">It flows</span>';
     if (f.doc) h += `<span class="flcap">An entry comes to you after ${ro ? `<b>${esc(capOf(f))}</b>` : `<input type="number" min="2" class="input" id="maxm" data-fl="maxm" value="${esc(capOf(f))}" aria-label="Total cap">`} moves</span>`;
     h += '<span class="act">';
-    if (f.doc) h += `<button type="button" class="btn sm" data-fl="copy" title="${esc(page.dataset.helpCopy)}">Copy</button>`;
+    if (f.doc) h += `<button type="button" class="btn sm" data-fl="copy" title="${esc(AO.help("flows-copy"))}">Copy</button>`;
     if (!ro) {
-      h += `<button type="button" class="btn sm ghost" data-fl="${S.del ? "del2" : "del"}" title="${esc(page.dataset.helpDelete)}">${S.del ? "Really delete?" : "Delete"}</button>`;
-      h += `<button type="button" class="btn sm primary" id="flsave" data-fl="save" title="${esc(page.dataset.helpSave)}"${n || S.pending ? " disabled" : ""}>Save</button>`;
+      h += `<button type="button" class="btn sm ghost" data-fl="${S.del ? "del2" : "del"}" title="${esc(AO.help("flows-delete"))}">${S.del ? "Really delete?" : "Delete"}</button>`;
+      h += `<button type="button" class="btn sm primary" id="flsave" data-fl="save" title="${esc(AO.help("flows-save"))}"${n || S.pending ? " disabled" : ""}>Save</button>`;
     }
     h += "</span></div>";
     h += drawChecks(f);
@@ -517,7 +523,7 @@
     // What was sent is what is recorded: the person may edit, or pick another flow, while the reply is on its way.
     const { text, info } = S.check, name = f.name, keys = stagesOf(f).map((s) => [s, keyOf(s.name)]), sent = JSON.stringify(clean(f.doc));
     try {
-      const got = await post("/api/flows/save", { name, text, version: f.version || null, renames: renames(f) });
+      const got = await post("/api/flows/save", { name, text, version: f.version || null, renames: renames(f) }, "flow_save");
       const shown = S.sel === idOf(f);
       f.version = got.version; f.text = text; f.problems = []; f.info = info;
       if (f.name !== name) { f.name = name; f.doc.name = name; if (shown) { S.sel = idOf(f); ask(); } }
@@ -528,7 +534,7 @@
   }
   async function del(f) {
     try {
-      if (f.version) await post("/api/flows/save", { name: f.name, version: f.version, delete: true });
+      if (f.version) await post("/api/flows/save", { name: f.name, version: f.version, delete: true }, "flow_delete");
       S.rows = S.rows.filter((r) => r !== f); select(S.rows[0] || null); say("");
     } catch (e) { S.del = false; say(e.message); }
     render();

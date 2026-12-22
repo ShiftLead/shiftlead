@@ -183,6 +183,25 @@ def test_a_copy_that_disagrees_on_identity_is_another_session():
     assert apply_home(rec(), {"adapter_id": "from-home"}).adapter_id is None  # never from the home's copy
 
 
+@pytest.mark.unit
+def test_the_designs_passages_on_identity_name_the_fields_that_make_one_session():
+    """TD-2958: §4.4a speaks of identity in three passages; each names the five fields `_overlay` refuses a
+    disagreement on (`SAME_SESSION`), so none reads as refusing a renamed record, which `apply_node` takes."""
+    from sessionorc.models import SAME_SESSION
+
+    text = (Path(__file__).parent.parent / "docs/design/4.4a-home-and-nodes.md").read_text()
+    leads = (
+        "a live record that disagrees on one of the five fields",
+        "five identity fields decide that two copies are one session",
+        "Two copies are the same session when",
+    )
+    for lead in leads:
+        at = text.index(lead)
+        named = set(re.findall(r"`([a-z_]+)`", text[at : at + 200]))
+        assert named >= SAME_SESSION, (lead, sorted(SAME_SESSION - named))
+    assert "apply_home` overlays no identity field" in text
+
+
 # -- a node, end to end ---------------------------------------------------------------------------------
 
 

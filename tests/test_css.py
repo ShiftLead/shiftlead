@@ -53,7 +53,7 @@ def test_no_rule_outside_root_names_a_pixel_font_size():
 
 WIDTHS = {"(max-width: 720px)", "(min-width: 721px)", "(max-width: 1100px)", "(min-width: 1101px)"}
 NARROW = "(max-width: 720px), (pointer: coarse) and (max-height: 500px)"  # *Phone layout*'s
-CONTAINERS = {"flmain (max-width: 639.98px)", "teamcard (max-width: 679.98px)"}
+CONTAINERS = {"flmain (max-width: 639.98px)", "teamcard (max-width: 679.98px)", "fmotion (max-width: 419.98px)"}
 UI = CSS.parents[1]
 
 

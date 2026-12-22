@@ -16,7 +16,7 @@ import json
 import re
 import subprocess
 from collections.abc import Iterable
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -24,7 +24,8 @@ from typing import Any
 import yaml
 
 from sessionorc import naming, paths, yamltext
-from sessionorc.models import PERSON, Session, review_links
+from sessionorc.instants import must
+from sessionorc.models import PERSON, Session, is_live, review_links
 
 GH_TIMEOUT = 30.0
 # How long after the merge a held PR may go without its reader's reply before it is a crossing: the
@@ -80,11 +81,6 @@ def held_paths(files: Iterable[str], review: dict[str, Any] | None) -> list[str]
     return match(files, (g for link in review_links(review) for g in link["held"]))  # a chain holds their union
 
 
-def live(s: Session) -> bool:
-    """Live as §6 *Balance* counts it: neither exited nor closed, and not superseded."""
-    return s.state not in ("exited", "closed") and not s.superseded_by
-
-
 def repo_key(root: Path | str, records: Iterable[Session]) -> list[str]:
     """The repo's held key (design §4.4 *A held PR nobody asked is marked, never ordered*, TD-789): its
     `held:` from `.shiftlead.yml` — a list, or the union of its named sets — read directly, as
@@ -102,7 +98,7 @@ def repo_key(root: Path | str, records: Iterable[Session]) -> list[str]:
         globs = {str(g) for g in got if str(g).strip()}
     if not globs:
         root = str(root)
-        globs = {g for s in records if s.repo == root and live(s) for x in review_links(s.review) for g in x["held"]}
+        globs = {g for s in records if s.repo == root and is_live(s) for x in review_links(s.review) for g in x["held"]}
     return sorted(globs)
 
 
@@ -158,11 +154,9 @@ def pr_read(pr: int, cwd: str | None = None) -> tuple[list[str], datetime | None
         raise RuntimeError(f"gh could not read PR #{pr}: {why[-1] if why else cp.returncode}")
     try:
         at = json.loads(cp.stdout).get("mergedAt")
-        merged = datetime.fromisoformat(str(at).replace("Z", "+00:00")) if at else None
+        merged = must(at) if at else None
     except (ValueError, TypeError, AttributeError):
         raise RuntimeError(f"gh gave PR #{pr}'s merge in a shape this does not read") from None
-    if merged is not None and merged.tzinfo is None:
-        merged = merged.replace(tzinfo=UTC)
     return files, merged
 
 
@@ -183,7 +177,7 @@ def _team_roots(team: str | None, graph: dict[str, Session], repos: dict[str, di
     """The registered repos a team's live records name (§6 *Balance* reads a team's repos so)."""
     if not team:
         return set()
-    return _of_remote({s.repo for s in graph.values() if s.team == team and live(s) and s.repo}, repos)
+    return _of_remote({s.repo for s in graph.values() if s.team == team and is_live(s) and s.repo}, repos)
 
 
 def asks(
@@ -228,7 +222,7 @@ def has_reader(root: str, graph: dict[str, Session], repos: dict[str, dict[str, 
     """Whether one of the root's remote's live records carries a `review`: a held PR in a repo with
     none has nobody to ask, and is never *unasked*."""
     mine = _of_remote([root], repos) | {root}
-    return any(s.repo in mine and live(s) and review_links(s.review) for s in graph.values())
+    return any(s.repo in mine and is_live(s) and review_links(s.review) for s in graph.values())
 
 
 def unasked(prs: Iterable[dict[str, Any]], asked: dict[str, Any], reader: bool) -> list[int]:

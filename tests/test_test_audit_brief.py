@@ -28,7 +28,7 @@ def test_the_tests_audit_runs_one_test_run_at_a_time_and_says_how_a_mutation_run
         "one mutant at a time, in one clone under `$SHIFTLEAD_SCRATCH/copies/<name>/`",
         "the tree restored after each",
         "`PYTHONPATH=$PWD/src /home/kmaster/shiftlead/.venv/bin/python -m pytest …`",
-        "without it every mutant survives",
+        "without it the run stops before any test",
         "`sleep 15` inside the loop's own background command",
         "one background command under `timeout 3600`",
         "appended to a file under `$SHIFTLEAD_SCRATCH` as each mutant ends",

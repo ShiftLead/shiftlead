@@ -286,6 +286,59 @@ class Fake(Runner):
         return [c for c in self.calls if c[:2] == ["docker", "exec"] and needle in " ".join(c)]
 
 
+class NoContainer(Fake):
+    """No container carries the label until `devcontainer up` makes one."""
+
+    def run(self, cmd, *, check=True, stream=False):
+        if cmd[:2] == ["docker", "ps"] and not any(c[:2] == [self.cli, "up"] for c in self.calls):
+            self.calls.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return super().run(cmd, check=check, stream=stream)
+
+
+def test_a_container_that_exists_is_started_and_nothing_is_built(home):
+    """TD-3539: after a reboot the container is `exited` and its base image may be gone; a build then copies the
+    whole checkout to make an image `devcontainer up` never uses."""
+    n = containers.node("contractmatch")
+    containers.write_node(n, "developer")
+    was = (n.config.read_text(), (n.config_dir / "Dockerfile").read_text())
+    r = Fake(inspect="exited\n", build="", user="")  # a build would fail, as one on a full disk does
+    containers.act(n, r, *containers.decide("exited", False, "")[:1], "")
+    ours = [c for c in r.calls if c[0] == r.cli]
+    assert [c[1] for c in ours] == ["up"]
+    assert "--expect-existing-container" in ours[0] and "--remove-existing-container" not in ours[0]
+    assert (n.config.read_text(), (n.config_dir / "Dockerfile").read_text()) == was
+    assert r.execs("shiftlead-agent serve")
+
+
+def test_a_docker_that_does_not_answer_is_not_read_as_no_container(home):
+    n = containers.node("contractmatch")
+    containers.write_node(n, "developer")
+
+    class Down(Fake):
+        def run(self, cmd, *, check=True, stream=False):
+            if cmd[:2] == ["docker", "ps"]:
+                self.calls.append(list(cmd))
+                if check:
+                    raise ContainerError("docker ps failed (1): Cannot connect to the Docker daemon")
+                return subprocess.CompletedProcess(cmd, 1, "", "Cannot connect to the Docker daemon")
+            return super().run(cmd, check=check, stream=stream)
+
+    r = Down()
+    with pytest.raises(ContainerError, match="docker ps failed"):
+        containers.act(n, r, "up", "")
+    assert not [c for c in r.calls if c[0] == r.cli]
+
+
+def test_a_container_that_is_gone_is_built(home):
+    n = containers.node("contractmatch")
+    containers.write_node(n, "developer")
+    r = NoContainer()
+    containers.act(n, r, "up", "")
+    ours = [c for c in r.calls if c[0] == r.cli]
+    assert [c[1] for c in ours] == ["build", "up"] and "--expect-existing-container" not in ours[1]
+
+
 def test_host_up_brings_it_up_provisions_it_and_starts_the_agent(home, tmp_path):
     r = Fake()
     out = containers.host_up("contractmatch", r)
@@ -356,7 +409,7 @@ def test_host_up_is_idempotent_and_an_env_file_reaches_the_agent(home):
     r2 = Fake()
     containers.host_up("contractmatch", r2, rebuild=True)
     assert not (n.node_dir / "home" / "agent.pid").exists()  # the old container's pid is not the new one's
-    assert "--no-cache" in r2.calls[0]
+    assert "--no-cache" in r2.calls[0] and "--expect-existing-container" not in r2.calls[2]
     up = r2.calls[2]
     assert "--remove-existing-container" in up and "--build-no-cache" in up
     start = r2.execs("shiftlead-agent serve")
@@ -841,7 +894,7 @@ def test_observe_and_act_through_the_seam(home):
     assert ["docker", "unpause", "abc123def456"] in r.calls
     r = Fake()
     containers.act(n, r, "up", "")
-    assert [c for c in r.calls if c[0] == r.cli][1][1] == "up"  # the whole idempotent host_up
+    assert [c[1] for c in r.calls if c[0] == r.cli] == ["up"]  # the whole idempotent host_up, the container kept
 
 
 @pytest.fixture

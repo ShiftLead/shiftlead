@@ -5,6 +5,7 @@ ready fields*, §6 rule 3 `watch` (the wake on a ready PR), §4.7 `ao pr show` a
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -625,7 +626,10 @@ async def test_the_digest_is_written_once_a_day_and_dismiss_all_closes_it_with_i
         d = await _director(agent, person, tmp_path)
         rec = agent.sessions[d]
         _delegate(review="digest", at="00:00")
-        now = datetime.now(UTC)
+        # TD-3301: local noon today, so `now + 5 minutes` stays on `now`'s day whatever the wall clock reads (a run
+        # started at 23:58 wrote a second digest at 00:03); the seat's `last_digest` is the wall clock's, today's or
+        # just past midnight, after today's 00:00 either way.
+        now = datetime.now().astimezone().replace(hour=12, minute=0, second=0, microsecond=0).astimezone(UTC)
         await agent._director_digest(now)
         assert not [e for e in agent.person_inbox if e.shows == "digest"], "no act: no digest"
         a1 = agent._act_record(rec, "shiftlead#5", "a typo", "notes")
@@ -678,3 +682,147 @@ def test_the_merge_trees_are_the_homes_own(tmp_path, monkeypatch):
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     assert paths.merges_dir() == tmp_path / "home" / "merges", "never the person's checkout (§4.9b)"
+
+
+async def test_a_record_with_no_repo_counts_by_its_directory(agent, tmp_path, monkeypatch):
+    """TD-3130: a session started in a main checkout, or with `-d` on a directory, has `repo: null`; the director's
+    merge reads it as the repo its `dir` is in, as the mail stamp does, so its PR waits on the person's merge, and a
+    live one of the same shape holding the PR as `pr:<n>` refuses the merge as *held by*."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    nested = root / "vendor" / "inner"  # a checkout registered inside it keeps its own records
+    (nested / "docs").mkdir(parents=True)
+    _delegate()
+    _Forge(monkeypatch, tmp_path)
+    monkeypatch.setattr(director_merge, "read_pr", lambda repo, n, timeout=30.0: _live())
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        a = await _author(agent, person, tmp_path)
+        agent.sessions[a].repo, agent.sessions[a].dir = None, str(root)  # the person's own, in the main checkout
+        agent._repos = {**_reading(root, [_row(5)]), str(nested): {"name": "inner", "root": str(nested)}}
+        await agent._ready_pass()
+        row = agent._repos[str(root)]["prs"]["open"][0]
+        assert row["ready"] and row["waits_merge"], "its interactive author is found by its directory"
+        assert "shiftlead#5" in agent.ready_in_paths()
+        # a live record of the same shape, in a subdirectory, holding the PR as a work order
+        (root / "sub").mkdir()
+        h = (await person.call("create", **SHELL, name="h", dir=str(root / "sub")))["id"]
+        assert agent.sessions[h].repo is None
+        agent.sessions[h].unattended = True
+        agent.sessions[h].progress.append(ProgressEntry(ref="pr:5", status="claimed", at=now_iso()))
+        agent.sessions[a].created, agent.sessions[h].created = "2026-12-10T09:00:00Z", "2026-12-10T09:00:01Z"
+        with pytest.raises(RpcError, match="held by h"):
+            await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        # in the nested checkout instead: another repo's record, holding nothing of shiftlead's
+        agent.sessions[h].dir = str(nested)
+        assert h not in {s.id for s in agent._merge_records(root)}
+        assert h in {s.id for s in agent._merge_records(nested)}
+        # the author's directory outside the checkout: no author, so the PR waits on nobody's merge
+        agent.sessions[a].dir = str(tmp_path / "author")
+        await agent._ready_pass()
+        assert not agent._repos[str(root)]["prs"]["open"][0]["waits_merge"]
+        await person.call("kill", id=d)
+
+
+async def test_a_shell_beside_a_session_is_neither_author_nor_holder(agent, tmp_path, monkeypatch):
+    """TD-3130 protected read, finding 1: a shell opened by *Open shell here* in a worker's or an author's worktree has
+    no `repo` and carries that worktree's branch; the branch is the agent's (§4.3 *A record with no agent*), so the
+    shell is neither the PR's author nor its holder."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    tree = root / ".claude" / "worktrees" / "w"
+    tree.mkdir(parents=True)
+    _delegate()
+    forge = _Forge(monkeypatch, tmp_path)
+    monkeypatch.setattr(director_merge, "read_pr", lambda repo, n, timeout=30.0: _live())
+    async with LocalClient() as person:
+        d = await _director(agent, person, tmp_path)
+        w = await _author(agent, person, tmp_path, interactive=False, name="worker")
+        sh = (await person.call("create", **SHELL, name="sh", dir=str(tree)))["id"]
+        shell = agent.sessions[sh]
+        shell.adapter, shell.unattended, shell.git = "shell", False, {"branch": "docs-notes"}
+        assert shell.repo is None
+        agent.sessions[w].created, shell.created = "2026-12-10T09:00:00Z", "2026-12-10T09:00:01Z"
+        agent._repos = _reading(root, [_row(5)])
+        assert sh not in {s.id for s in agent._merge_records(root)}, "a record with no agent is left out"
+        # beside an unattended worker, ended or live: the worker's PR, which the director does not merge
+        for state in ("exited", "idle"):
+            agent.sessions[w].state = state
+            await agent._ready_pass()
+            assert not agent._repos[str(root)]["prs"]["open"][0]["waits_merge"], state
+            with pytest.raises(RpcError, match=re.escape(director_merge.NOT_WAITING)):
+                await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        # beside a live interactive author: the author's PR, merged, the shell named as no holder
+        agent.sessions[w].unattended = False
+        await agent._ready_pass()
+        assert agent._repos[str(root)]["prs"]["open"][0]["waits_merge"]
+        got = await agent.rpc_pr_merge("shiftlead#5", head=HEAD, why="docs", for_="person", caller=d)
+        assert got["merged"] and [m[0] for m in forge.merged] == [5]
+        await person.call("kill", id=d)
+
+
+async def test_the_merge_records_leave_out_each_record_that_is_not_the_repos(agent, tmp_path, monkeypatch):
+    """TD-3338: each record here differs from a counted one in one thing, so a filter lost from `_merge_records` counts
+    another host's, another checkout's or a superseded record, or a shell, as a PR's author or holder."""
+    await park_ticks(agent)
+    root = _repo(tmp_path)
+    other, broken = tmp_path / "other", root / "vendor" / "broken"
+    other.mkdir()
+    broken.mkdir(parents=True)
+    agent._repos = {str(r): {"name": r.name, "root": str(r)} for r in (root, other, broken)}
+
+    def put(name, **kw):
+        fields = {"dir": str(root), "adapter": "agentshell", "host": agent.host, **kw}
+        held = agent.sessions if fields["host"] == agent.host else agent.remote.setdefault(fields["host"], {})
+        held[name] = Session(id=name, name=name, kind="interactive", created=now_iso(), **fields)
+
+    put("unresolved", dir=str(broken))  # first, so the read has to go on past it
+    put("by-dir")
+    put("by-repo", repo=str(root))
+    put("other-host", host="elsewhere")
+    put("superseded", superseded_by="by-dir")
+    put("other-repo", repo=str(other))
+    put("shell-by-repo", repo=str(root), adapter="shell")
+    put("shell-by-dir", adapter="shell")
+
+    resolve, failed = Path.resolve, []
+
+    def failing(self, *a, **kw):
+        if self == broken:
+            failed.append(self)
+            raise OSError("the checkout cannot be resolved")
+        return resolve(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "resolve", failing)
+    got = [s.id for s in agent._merge_records(root)]
+    assert failed, "the record in the checkout that cannot be resolved was matched to it"
+    assert sorted(got) == ["by-dir", "by-repo"]
+
+
+@pytest.mark.unit
+def test_a_record_with_no_repo_on_the_branch_alone_is_the_prs_author_last():
+    """TD-3130 protected read, finding 2: a session in a main checkout carries whatever branch the checkout has out,
+    so checking out an ended worker's PR branch there does not make a newer interactive session the PR's author."""
+
+    def rec(name, at, repo, interactive, *progress, branch="docs-notes"):
+        return Session(id=name, name=name, kind="interactive", dir="/x", repo=repo, adapter="agentshell", created=at,
+                       unattended=not interactive, state="idle", git={"branch": branch},
+                       progress=list(progress))  # fmt: skip
+
+    worker = rec("worker", "2026-12-10T09:00:00Z", "/x", False)
+    person = rec("person", "2026-12-10T10:00:00Z", None, True)
+    assert director_merge.authors(5, "docs-notes", [person, worker])[0] is worker
+    assert not director_merge.waits_merge(5, "docs-notes", [person, worker], None)
+    # alone, or naming the PR in its progress, it is the author as before
+    assert director_merge.authors(5, "docs-notes", [person])[0] is person
+    named = rec("person", "2026-12-10T10:00:00Z", None, True, ProgressEntry(ref="TD-7", pr=5))
+    assert director_merge.authors(5, "docs-notes", [worker, named])[0] is named
+    # a record with no repo that names the PR by its work order is not demoted for holding the branch too (TD-3339 a)
+    taker = rec("taker", "2026-12-10T08:00:00Z", "/x", False, ProgressEntry(ref="pr:5"), branch="main")
+    holder = rec("holder", "2026-12-10T10:00:00Z", None, True, ProgressEntry(ref="pr:5"))
+    assert director_merge.authors(5, "docs-notes", [taker, holder])[0] is holder
+    # only a record of the repo that wrote the PR demotes one with no repo on the branch alone (TD-3339 b)
+    stranger = rec("stranger", "2026-12-10T11:00:00Z", "/x", False, branch="main")
+    alone = rec("alone", "2026-12-10T09:00:00Z", None, True)
+    order = rec("order", "2026-12-10T10:00:00Z", None, False, ProgressEntry(ref="pr:5"), branch="main")
+    assert director_merge.authors(5, "docs-notes", [stranger, order, alone])[0] is alone

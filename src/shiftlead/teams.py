@@ -132,7 +132,9 @@ class Launch:
     review: dict[str, Any] | None = None  # who reads its PRs, from its role (design §4.9b *The reader*)
     context_bound: int | None = None  # tokens past which rule 5 tells it to end its run (§4.8, TD-190)
     prompt_from: dict[str, Any] | None = None  # what `prompt` was made from (§6 rule 7, TD-217)
-    set_aside: bool = False  # its role's own `review:` was set aside under the team's flow (§4.9c item 2)
+    # its role's own `review:` was set aside under the team's flow (the first shape's item 2, §4.9c *What this
+    # replaces*)
+    set_aside: bool = False
     unlisted: bool = False  # no agent-cadence to list the person's layers (§4.8, TD-1016): said once at start
     pool_size: int = 0  # a pool member's definition's member count, for its held line (§4.9b, TD-1476)
     scale: str = ""  # an extra's line or seat (§4.9 *Scaling with the work*, TD-1545): written held, `scale: {line}`
@@ -580,9 +582,9 @@ def flow_for(
     *,
     read: repoconfig.Reader | None = None,
 ) -> repoconfig.UnderFlow | None:
-    """What a session of `role` in `team` is told of the team's current flow (§4.9c item 5): its
-    `{flow}` line and its stage brief, for `Role.compose(flow=…)`. None for a team with no flow, and
-    for one whose current flow is not there, cannot be read or is not usable — the start refuses such a team; a single
+    """What a session of `role` in `team` is told of the team's current flow (the first shape's item 5, §4.9c *What this
+    replaces*): its `{flow}` line and its stage brief, for `Role.compose(flow=…)`. None for a team with no flow, and for
+    one whose current flow is not there, cannot be read or is not usable — the start refuses such a team; a single
     session started into it composes as with no flow. `cfg` is the team's repo, whose `held:` the
     review stage names."""
     name = current_flow(team)
@@ -796,7 +798,9 @@ def _check_flows(org: orgmod.Org, team: orgmod.TeamDef, host: str, here: str, fi
     `plan`). A team with neither key is not read here at all."""
     if not team.flows and not team.entries:
         return
-    home = team.repo  # a team works one repo (§4.9 *Teams*; §4.9c item 2: the repos' `held:` is their union)
+    # a team works one repo (§4.9 *Teams*); the repos' `held:` is their union (the first shape's item 2, §4.9c *What
+    # this replaces*)
+    home = team.repo
     where = f"team {team.name}"
     checkout, read = _checkout(org, team, home, host, here, files, where)
     try:
@@ -852,10 +856,10 @@ class Compiled:
 
     @property
     def reader(self) -> dict[str, Any] | None:
-        """The reader a member stage's role gets (item 2): the techlead on the repos' `held:` when the
-        flow holds a review stage the team can staff — never a `review:` with no `held:`, which would
-        hold every path — else None. A flow whose review is more than the techlead on every held path
-        — another seat's stage, a stage naming a path set, more than one — gives the chain (§4.9c *What this replaces*,
+        """The reader a member stage's role gets (the first shape's item 2): the techlead on the repos' `held:` when the
+        flow holds a review stage the team can staff — never a `review:` with no `held:`, which would hold every path —
+        else None. A flow whose review is more than the techlead on every held path — another seat's stage, a stage
+        naming a path set, more than one — gives the chain (§4.9c *What this replaces*,
         the first shape's "The record carries the chain", TD-315): one link per review stage in the flow's order,
         `reader` the seat's name, `held` that stage's paths; None where a stage has no reader or nothing to hold,
         which the start refuses in its own words."""
@@ -953,8 +957,8 @@ def flow_needs(org: orgmod.Org, team: orgmod.TeamDef, role: str, host: str, here
 def entry_role(
     org: orgmod.Org, team: orgmod.TeamDef, type_: str, host: str, here: str, files: Files | None = None
 ) -> str:
-    """The role **Open a session** starts for `type_` (§4.9, §4.9c item 4): the team's `entries:`
-    word, else, for a feature, the role of the current flow's stage whose lane holds `design-first`,
+    """The role **Open a session** starts for `type_` (§4.9; the first shape's item 4, §4.9c *What this replaces*): the
+    team's `entries:` word, else, for a feature, the role of the current flow's stage whose lane holds `design-first`,
     else the techlead (`TeamDef.entry_role`)."""
     if type_ == "feature" and type_ not in team.entries:
         under = compiled(org, team, host, here, files)
@@ -971,9 +975,9 @@ def flow_redundant(
     shape's "What is shown"):
     each key written that the flow would fill with the same value — what a repo may delete. A
     member's `lane:` equal to its stage's, compared in its written order (its pick order);
-    `entries.feature` equal to the role of the stage whose lane holds `design-first` (item 4); and a
-    member stage's role's `review:` in the repo's own `roles:` equal to the reader the flow gives
-    (item 2), its `held` compared as a set. A team with no usable current flow warns of nothing."""
+    `entries.feature` equal to the role of the stage whose lane holds `design-first` (the first shape's item 4); and a
+    member stage's role's `review:` in the repo's own `roles:` equal to the reader the flow gives (the first shape's
+    item 2), its `held` compared as a set. A team with no usable current flow warns of nothing."""
     under = compiled(org, team, host, here, files)
     if under is None:
         return []
@@ -1048,7 +1052,8 @@ def _launch(  # noqa: PLR0913 — every argument is a distinct part of one defin
     if role.kind != want:
         slot = "manager:" if lead else "a seat" if seat else "a member"
         raise TeamError(f"{where}: {slot} takes a {want} role, and {role_name!r} is a {role.kind} (design §4.9c)")
-    # §4.9c item 1: a member's lane is its own `lane:`, else its stage's, else its role's
+    # the first shape's item 1 (§4.9c *What this replaces*): a member's lane is its own `lane:`, else its stage's, else
+    # its role's
     stage = under.flow.stage_of(role.name) if under is not None else None
     if isinstance(member, orgmod.SeatDef):
         lane: list[str] = []  # a seat has no lane, whatever its role's (§4.9b): its area is its brief's
@@ -1056,8 +1061,8 @@ def _launch(  # noqa: PLR0913 — every argument is a distinct part of one defin
         lane = list(member.lane)
     else:
         lane = list(stage.lane) if stage is not None and stage.lane else list(role.lane)
-    # §4.9c item 2: under a flow every role's own `review:` is set aside, and a member stage's role
-    # takes the flow's reader; a seat, the manager and a member outside the flows take none
+    # the first shape's item 2 (§4.9c *What this replaces*): under a flow every role's own `review:` is set aside, and a
+    # member stage's role takes the flow's reader; a seat, the manager and a member outside the flows take none
     review = dict(role.review) if role.review else None
     if under is not None:
         member_stage = stage is not None and not stage.review and not lead and not seat
@@ -1146,10 +1151,9 @@ def flow_review(
     read: repoconfig.Reader | None = None,
 ) -> tuple[bool, dict[str, Any] | None]:
     """The reader a session started into `team` outside a start takes under the team's current flow
-    (design §4.9c items 2 and 3): `(True, reader)` when the team runs a usable flow — a person's
-    session (`role` None) and a member stage's role take the flow's reader, any other role none, its
-    own `review:` set aside — else `(False, None)`, and the caller keeps today's rule. `cfg` is the
-    team's repo."""
+    (the first shape's items 2 and 3, design §4.9c *What this replaces*): `(True, reader)` when the team runs a usable
+    flow — a person's session (`role` None) and a member stage's role take the flow's reader, any other role none, its
+    own `review:` set aside — else `(False, None)`, and the caller keeps today's rule. `cfg` is the team's repo."""
     name = current_flow(team)
     try:
         flow = flowdefs.load(name, cfg, org.roles, read=read) if name else None
@@ -1399,7 +1403,8 @@ def plan(
     p.extras = _extras(team, p, under, seen)
     _check_flows(org, team, host, here, files)
     if under is not None:
-        # §4.9c item 2: a role's own `review:` set aside under a flow is said once, at start
+        # the first shape's item 2 (§4.9c *What this replaces*): a role's own `review:` set aside under a flow is said
+        # once, at start
         aside = sorted({x.role for x in p.launches if x.set_aside})
         for role in aside:
             p.notes.append(f"{role}'s review: set aside — the flow says what waits")

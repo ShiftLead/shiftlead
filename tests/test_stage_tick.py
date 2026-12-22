@@ -472,6 +472,7 @@ def test_the_jobs_reach_is_given_each_teams_flow_place_and_directory(
     teams = {"t": TEAM, "m": {**TEAM, "flow": "jobs-own"}, "n": {**TEAM, "flow": "nowhere"}}
     a_pass(root, Kept(), teams=teams, orders=[], pr_orders=[], boards={"boards": []})
     assert callable(ran[0]["reread"]), "a job's merge reads a lagging head again by its number (TD-2772)"
+    assert ran[0]["root"] == root and ran[0]["protected"] == stage_tick.protected_at(root, "origin/main") is not None
     assert given[0]["flows_at"] == {
         "t": ("package", flow3.PACKAGE_DIR / "build"),
         "m": ("repo", mine),
@@ -1197,3 +1198,76 @@ def test_a_node_teams_flow_with_coverage_is_a_problem_and_the_homes_is_not(root:
     own = flow_now(root, "design-wise", ref=REF)[0] or ""
     (mine / flow3.FILE).write_text(own[: own.index("repo-set:")].replace("name: design-wise", "name: mine"))
     assert any("measures coverage" in p for p in flow_now(root, "mine", ref=REF, team="n", node="box")[1])
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("error", [stage_tick.StateError("unreadable"), ValueError("bad record")])
+def test_job_records_that_cannot_be_read_hold_the_teams_facts(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    """An entry whose pull request a job may hold is not told from one that waits (TD-3234): job records that cannot be
+    read give no team its facts this pass, so nothing is offered on them."""
+    given: list[str] = []
+
+    def facts(*_a: Any, **kw: Any) -> None:
+        given.append(kw["team"])
+        return None
+
+    def jobs(_self: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
+    a_pass(root, Kept())
+    assert given == ["t"], "read, the job records give the team its facts"
+    monkeypatch.setattr(StageStore, "jobs", jobs)
+    given.clear()
+    got = a_pass(root, Kept())
+    assert given == [] and got is not None and set(got.unread) == {"t"}
+
+
+@pytest.mark.integration
+def test_the_pass_reads_what_each_pull_request_waits_on_once_its_sweeps_are_done(root: Path, quiet: list[str]) -> None:
+    """§6 rule 13 *An open pull request, after the cut-over* (TD-3152): read where the orders were, else not at all."""
+    prs = {"open": [{"number": 4, "state": "open"}, {"number": 5, "state": "open"}], "recent": []}
+    orders = [{"id": "pr:4", "pr": 4, "pr_order": True, "red_since": "2026-11-24"}]
+    got = a_pass(root, Kept(), orders=[], pr_orders=orders, boards={"boards": []}, prs=prs)
+    assert got.pr_waits == {"4": {"why": "no_team"}}, "the one nobody carries has no reading"
+    assert a_pass(root, Kept(), prs=prs).pr_waits is None, "a pass without the orders keeps the last reading"
+
+
+@pytest.mark.integration
+def test_a_reading_that_fails_is_never_the_passes(root: Path, quiet: list[str], monkeypatch) -> None:
+    def broken(*_a: Any, **_k: Any) -> Any:
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(stage_tick.stage_job_tick, "pr_waits", broken)
+    prs = {"open": [{"number": 4, "state": "open"}], "recent": []}
+    got = a_pass(root, Kept(), orders=[], pr_orders=[], boards={"boards": []}, prs=prs)
+    assert got.pr_waits is None and got.jobs is not None
+
+
+@pytest.mark.unit
+def test_a_repo_no_team_names_reads_its_pull_requests_work_with_no_team_started(root: Path) -> None:
+    from shiftlead import stage_job
+
+    store = StageStore(root)
+    store.put_job({**stage_job.new_job("unheld-pull-requests", 5, "t", "2026-11-24"), "waits": "merging"}, "test")
+    prs = {"open": [{"number": n, "state": "open"} for n in (4, 5, 6)], "recent": []}
+    orders = [{"id": "pr:4", "pr": 4, "pr_order": True, "red_since": "2026-11-24"}]
+    got = stage_tick.unteamed_pr_waits(root, prs, orders, local="h")
+    assert got is not None and {n: w["why"] for n, w in got.items()} == {"4": "no_team", "5": "merging"}
+    assert stage_tick.unteamed_pr_waits(root.parent / "gone", prs, orders, local="h") is None
+    assert stage_tick.unteamed_pr_waits(root, {"error": "x"}, orders, local="h") is None
+
+
+@pytest.mark.unit
+def test_a_team_that_cannot_run_is_worded_as_its_page_words_it() -> None:
+    asked: list[Any] = []
+
+    def call(op: str, **kw: Any) -> Any:
+        asked.append((op, kw["team"]))
+        return {"cannot_run": "t cannot run build"} if kw["team"] == "t" else {}
+
+    assert stage_tick.team_cannot_run(call, "t") == "t cannot run build"
+    assert stage_tick.team_cannot_run(call, "u") is None and asked == [("team_show", "t"), ("team_show", "u")]
+    assert stage_tick.team_cannot_run(never, "t") is None, "a reading that fails names no reason"

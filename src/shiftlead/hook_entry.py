@@ -37,14 +37,21 @@ def _event() -> str:
 
 def record(exc: BaseException) -> None:
     """Append one entry for `exc` to the log, then cut it to its last `LOG_LIMIT` bytes."""
+    tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    append(_event(), tb)
+
+
+def append(event: str, body: str) -> None:
+    """Append one entry, its head line `<stamp> session=<id> event=<event>` and then `body`, to the log, then cut
+    it to its last `LOG_LIMIT` bytes. Never fails the hook. A Grok `StopFailure`'s fields come here outside a
+    capture run (design §4.3 *No `limited` yet*, TD-2965)."""
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     session = os.environ.get("SHIFTLEAD_SESSION") or "-"
-    tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
     path = log_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a", encoding="utf-8") as f:
-            f.write(f"{stamp} session={session} event={_event()}\n{tb}\n")
+            f.write(f"{stamp} session={session} event={event}\n{body.rstrip(chr(10))}\n\n")
         if path.stat().st_size > LOG_LIMIT:
             tail = path.read_bytes()[-LOG_LIMIT:]
             cut = tail.find(b"\n")  # start at a whole line

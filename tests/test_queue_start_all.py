@@ -15,8 +15,8 @@ from shiftlead import repoconfig
 from shiftlead.ui.queue import card_wants, items_n, queue_view, walk_mine
 
 CID = "samscrape#TD-020"
-ALL = "Starts one session for every item on this card"  # `card-start-all`'s title
-ONE = "Starts your own session on this card"  # `card-start`'s
+ALL = 'data-tip="card-start-all"'  # its title, by key (TD-3298)
+ONE = 'data-tip="card-start"'
 ITEM = {"section": "needs", "id": "m-1", "item": "m-1", "html": "", "kind": "decide", "want": "decide",
         "red": False, "running": False, "on_row": CID}  # fmt: skip
 

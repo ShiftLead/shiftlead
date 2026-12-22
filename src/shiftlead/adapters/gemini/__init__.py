@@ -304,6 +304,7 @@ class GeminiAdapter:
     permission_channel = False
     # held from its start, through `SessionStart`'s `additionalContext` (design §4.3 `start_context`)
     start_context = True
+    instructions_file = "GEMINI.md"  # in its home: what a login with its own folder does not load (§4.9e, TD-3418)
     # the optional methods it has, tested by the conformance suite (design §4.3, TD-112): the rest come
     # with TD-786's later slices
     implements: frozenset[str] = frozenset(

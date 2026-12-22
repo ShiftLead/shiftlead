@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from sessionorc.models import ProgressEntry, Session
-from shiftlead import stage_job, stage_job_make, stage_job_pass
+from shiftlead import stage_fetch, stage_job, stage_job_make, stage_job_pass
 from shiftlead.stage_job_pass import JobFacts
 from shiftlead.stagerecord import StageStore
 
@@ -70,7 +71,7 @@ class World:
 
 def session(sid: str, *, state: str = "working", ref: str = "board:1a2b3c4d") -> Session:
     s = Session(id=sid, name=sid, dir="/r", kind="agent", adapter="claude-code", state=state, unattended=True)
-    s.created = s.turn_at = (NOW - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    s.created = s.turn_at = s.since = (NOW - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
     s.progress = [ProgressEntry(ref=ref, at=(NOW - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"))]
     return s
 
@@ -196,6 +197,47 @@ def test_a_lost_holder_is_offered_again_and_the_old_one_ended(store):
     assert steps[0].act.name == "offer-again" and steps[0].made.made
     r = store.job("board-1a2b3c4d")
     assert (r["holder"], r["offers"]) == ("s-1", 2) and w.ended == ["s-9"]
+
+
+def _at_rest(idle: timedelta) -> Session:
+    s = session("s-9", state="idle")
+    s.confidence = "hook"
+    s.created = s.turn_at = s.since = (NOW - idle).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return s
+
+
+def test_a_jobs_holder_at_rest_is_sent_a_line_and_its_record_is_unchanged(store):
+    """TD-3459, §4.9c act 4 *Nudged before it is replaced*."""
+    before = put(store, holder="s-9", offers=1)
+    w, sent = World(), []
+    reach = dataclasses.replace(w.reach(), nudge=lambda *a: sent.append(a) or {"answer": "sent"})
+    f = facts(live={"board-1a2b3c4d"}, sessions={"s-9": _at_rest(timedelta(minutes=20))})
+    (got,) = stage_job_pass.seat_pass(store, "board-answers", {}, f, reach)
+    assert got.act.name == "nudge" and got.made.why == "sent" and store.job("board-1a2b3c4d") == before
+    ((holder, rest, line),) = sent
+    assert (holder, rest) == ("s-9", NOW - timedelta(minutes=20)) and "job is not ended: `board-1a2b3c4d`" in line
+
+
+def test_a_jobs_holder_no_line_reaches_is_replaced_at_two_hours(store):
+    """TD-3459: its node is at another build, so the silent act is made, through the write's own choice."""
+    put(store, holder="s-9", offers=1)
+    w = World()
+    reach = dataclasses.replace(w.reach(), nudge=lambda *_a: {"answer": "left", "skipped": "build"})
+    f = facts(live={"board-1a2b3c4d"}, sessions={"s-9": _at_rest(timedelta(hours=2))})
+    (got,) = stage_job_pass.seat_pass(store, "board-answers", {}, f, reach)
+    assert (got.act.name, got.act.case) == ("offer-again", "silent") and got.made.made and w.ended == ["s-9"]
+
+
+@pytest.mark.parametrize(("state", "named"), [("open", True), ("merged", False)])
+def test_a_jobs_second_loss_names_its_open_pull_request(store, state, named):
+    """TD-3459, §4.9c *A second loss names the pull request*."""
+    put(store, holder="s-9", offers=2, pr=77)
+    w = World()
+    rows = [{"number": 77, "state": state}]
+    f = facts(live={"board-1a2b3c4d"}, rows=rows, sessions={"s-9": session("s-9", state="exited")})
+    stage_job_pass.seat_pass(store, "board-answers", {}, f, w.reach())
+    ((_key, reason),) = w.lines
+    assert reason == stage_job_make.LOST_TWICE + (". Its pull request #77 is open" if named else "")
 
 
 def test_an_object_gone_closes_its_record_and_ends_its_session(store):
@@ -340,3 +382,79 @@ def test_a_failed_act_is_that_jobs_and_the_pass_goes_on(store, monkeypatch):
 def test_an_unknown_seat_is_refused(store):
     with pytest.raises(ValueError):
         stage_job_pass.seat_pass(store, "sweeper", {}, facts(), World().reach())
+
+
+# -- an `only-when` review stage with nothing to read is passed with no session (§4.9c, TD-3508) ----------------------
+
+GUARDED = {
+    "stages": [
+        {"name": "build", "does": "build", "takes": "other", "work-pushed": "protected read"},
+        {
+            "name": "protected read",
+            "does": "review",
+            "takes": "none",
+            "only-when": "protected-files",
+            "ship": "merge",
+            "changes-wanted": "build",
+        },
+    ]
+}
+
+
+def a_pr_job(store, monkeypatch, files, *, protected=("src/**",), flow=GUARDED):
+    """A pull request's job standing at `protected read`, its pull request #4's files read as `files`, one pass."""
+    asked: list[tuple[int, str]] = []
+    monkeypatch.setattr(stage_fetch, "files_at", lambda _r, pr, head: asked.append((pr, head)) or files)
+    put(store, "pr-4", "unheld-pull-requests", stage="protected-read", pr=4)
+    f = facts(
+        live={"pr-4"},
+        rows=({"number": 4, "state": "open", "head": "abc"},),
+        docs={"t": flow},
+        root="/r",
+        protected=None if protected is None else list(protected),
+    )
+    w = World()
+    stage_job_pass.seat_pass(store, "unheld-pull-requests", {"pr-4": "2026-11-20"}, f, w.reach())
+    return store.job("pr-4"), w, asked
+
+
+def test_a_jobs_pull_request_touching_no_protected_file_passes_with_no_session_and_waits_on_the_merge(
+    store, monkeypatch
+):
+    record, w, asked = a_pr_job(store, monkeypatch, ["docs/a.md"])
+    assert w.started == [] and w.claims == [] and asked == [(4, "abc")]
+    assert record["verdicts"]["protected-read"] == {"head": "abc", "passed": True}
+    assert record["waits"] == "merging" and record["holder"] is None
+    assert record["merging"] == {"head": "abc", "stage": "protected-read", "outcome": "ship"}
+    last = record["history"][-1]
+    assert (last["outcome"], last["by"], last["to"], last["head"]) == ("ship", "home", "merge", "abc")
+
+
+@pytest.mark.parametrize(
+    ("files", "protected"),
+    [
+        (["docs/a.md", "src/x.py"], ("src/**",)),  # touches a protected file
+        (None, ("src/**",)),  # the files were not read
+        ([], ("src/**",)),
+        (["docs/a.md"], None),  # `held:` was not read
+    ],
+)
+def test_a_jobs_protected_read_is_kept_where_it_has_something_to_read_or_could_not_be_read(
+    store, monkeypatch, files, protected
+):
+    record, w, _ = a_pr_job(store, monkeypatch, files, protected=protected)
+    assert w.started == ["pr-4"] and record["holder"] == "s-1" and not record.get("waits")
+    assert record["verdicts"] == {}
+
+
+def test_a_passed_jobs_move_to_a_further_review_stage_is_counted(store, monkeypatch):
+    further = {
+        "stages": [
+            GUARDED["stages"][0],
+            {**GUARDED["stages"][1], "ship": "second look"},
+            {"name": "second look", "does": "review", "takes": "none", "ship": "merge"},
+        ]
+    }
+    record, w, _ = a_pr_job(store, monkeypatch, ["docs/a.md"], flow=further)
+    assert w.started == [] and record["stage"] == "second-look" and not record.get("waits")
+    assert record["moves"] == 1 and record["counts"] == {"protected-read:ship": 1} and record["offers"] == 0

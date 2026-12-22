@@ -19,6 +19,7 @@ from sessionorc import ledgerboard as lb
 from sessionorc import mail
 from sessionorc import rank as rank_mod
 from sessionorc.agent_common import RpcError, log
+from sessionorc.agent_steps import step_caught
 from sessionorc.models import now_iso
 
 KINDS = ("rank", "join", "prune")  # a flush's PRs, each kind its own (§4.4 *The rank file*)
@@ -30,6 +31,9 @@ class RankMixin:
     def _rank_init(self) -> None:
         self.rank_store = rank_mod.RankStore()
         self._rank_task: asyncio.Task[None] | None = None
+        # the rank's serial (§4.4 *It is never behind a press*, TD-3217): moved by a move kept and by a flush, said
+        # by the `queue` reading and by every answer to a call that writes; begun at the start's milliseconds
+        self._rank_serial = time.time_ns() // 1_000_000
 
     def _rank_caller(self, caller: Any) -> str:
         """A move is the person's and an interactive session's (§4.4 *A move lands*): the person, the
@@ -94,8 +98,11 @@ class RankMixin:
                 state["moved_at"] = time.time()
                 self.rank_store.save(state)
         keys = self._pending_keys(cards, state)
+        if it is not None:
+            self._rank_serial += 1
         if it is not None and self._queue:  # applied on the page at once (§4.4 *A move lands*)
-            await self._broadcast({"event": "queue"})  # no reading: the page asks for its own (TD-2589)
+            # no reading: the page asks for its own (TD-2589); the counts it is at (TD-3217)
+            await self._broadcast({"event": "queue", "counts": self._queue_said()})
         log.info(
             "rank_move by %s: %s between %s and %s%s%s",
             by, want, prev, next, f" in {scope}" if scope else "", "" if it else " (where it is)",
@@ -189,8 +196,9 @@ class RankMixin:
             due = (state["intents"] and t - float(state["moved_at"] or 0) >= rank_mod.RANK_FLUSH) or (
                 found and t - float(state["found_at"] or t) >= rank_mod.RANK_FLUSH
             )
-        except Exception:  # noqa: BLE001 — the rank is a convenience: the next tick looks again
+        except Exception as e:  # noqa: BLE001 — the rank is a convenience: the next tick looks again
             log.exception("looking for a rank flush failed")
+            step_caught(e)
             return
         if due:
             self._rank_task = asyncio.create_task(self._rank_run(cards, repos))
@@ -206,8 +214,10 @@ class RankMixin:
             log.exception("the rank flush failed")
         for root in sorted(landed or ()):
             await self._reread_board(root)
+        self._rank_serial += 1
         if self._queue:
-            await self._broadcast({"event": "queue"})  # no reading: the page asks for its own (TD-2589)
+            # no reading: the page asks for its own (TD-2589); the counts it is at (TD-3217)
+            await self._broadcast({"event": "queue", "counts": self._queue_said()})
 
     def _rank_flush(self, cards: list[dict[str, Any]], repos: Mapping[str, tuple[str, str, Any]]) -> set[str]:
         """One flush (§4.4 *A move lands*): every intent re-derived against `cards` in the order made, its

@@ -24,6 +24,7 @@ import asyncio
 import contextlib
 import fcntl
 import glob
+import itertools
 import json
 import os
 import pwd
@@ -43,8 +44,18 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+import _install_check
 import pytest
 from _pytest.faulthandler import fault_handler_stderr_fd_key
+
+# Before either package is imported, so a name only the branch has reads as the wrong install, never as an ImportError
+# (TD-3377). An xdist worker runs in its controller's environment, which has passed.
+if not os.environ.get("PYTEST_XDIST_WORKER") and (
+    _foreign := _install_check.foreign(Path(__file__).resolve().parent.parent, sys.prefix)
+):
+    print(f"ERROR: {_foreign}", file=sys.__stderr__, flush=True)
+    raise SystemExit(int(pytest.ExitCode.USAGE_ERROR))
+
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
 from sessionorc import paths
@@ -97,6 +108,16 @@ def _no_real_repos_registry(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
 
 
 @pytest.fixture(autouse=True)
+def _no_real_cutshort_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The home's pass over what cut-short writes left at the forge (TD-3205) asks `gh` and origin of every
+    registered root at its first tick. A test never runs it: it reads nothing, and a test of the pass itself puts
+    back `cutshort.SWEEP` from `cutshort.sweep`, the real function."""
+    from sessionorc import cutshort
+
+    monkeypatch.setattr(cutshort, "SWEEP", lambda *a, **k: [])
+
+
+@pytest.fixture(autouse=True)
 def _no_real_gate_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     """The event runner (TD-1376) sweeps every registered root once a day in process (`gatesweep.sweep`),
     which runs the pinned checks, asks the forge and opens PRs. A test never runs it: every root reads as not
@@ -105,6 +126,17 @@ def _no_real_gate_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(gatesweep, "eligible", lambda root: (False, "tests run no gate sweep"))
     monkeypatch.setattr(gatesweep, "sweep", lambda *a, **k: (None, "tests run no gate sweep"))
+
+
+@pytest.fixture(autouse=True)
+def _rows_kept_only_when_marked(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Design §4.4 *The rows a page draws* (TD-3192): the UI keeps the ledger's and the boards' rows, built in the
+    background on its own RPCs. A test of something else counts the RPCs a page makes and reads its rows as the
+    page derives them — the same functions the build runs — so the keeper runs only in a test marked `keeps_rows`."""
+    from shiftlead.ui import rows
+
+    if request.node.get_closest_marker("keeps_rows") is None:
+        monkeypatch.setattr(rows, "KEEP", False)
 
 
 @pytest.fixture(autouse=True)
@@ -489,8 +521,15 @@ def raise_oom_score(path: str = "/proc/self/oom_score_adj") -> bool:
 @pytest.hookimpl(tryfirst=True)  # in the controller before xdist starts its workers, and in each worker
 def pytest_configure(config: pytest.Config) -> None:
     """A test run's processes go before a session when the sessions' unit fills (TD-2625): the controller and each
-    xdist worker raise their own OOM score, whatever the run's size."""
+    xdist worker raise their own OOM score, whatever the run's size. Then, in the controller alone, a run whose
+    installed `shiftlead` declares other entry points than `pyproject.toml` stops before any test, naming them and
+    the cure (TD-3206)."""
     raise_oom_score()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        return
+    stale = _install_check.drift(HERE.parent / "pyproject.toml", _install_check.installed_shiftlead(), sys.prefix)
+    if stale:
+        pytest.exit(stale, returncode=pytest.ExitCode.USAGE_ERROR)
 
 
 SUITE_WORKERS = 4  # a run of this many workers or more is a suite (design §6 *Suites at once*, TD-2590)
@@ -687,17 +726,54 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     session.config._release_base_temp = exitstatus == 0
 
 
+NEAR_FUTURE_S = 366 * 86_400  # the suite's deliberate far dates (2033, 2065) lie past it, and count as no write
+
+
+def redate_near_future(base: Path) -> list[str]:
+    """Set every path under a kept `base` dated between now and a year ahead back to now, and return them, relative
+    (TD-3379): such a date reads as a write until it has passed, so one file kept a failed run's whole tree out of the
+    sweeps for a day. Never through a link; what cannot be read or set is left."""
+    now = time.time()
+    redated: list[str] = []
+    todo = [str(base)]
+    while todo:
+        try:
+            entries = list(os.scandir(todo.pop()))
+        except OSError:
+            continue
+        for e in entries:
+            with contextlib.suppress(OSError):
+                if now < e.stat(follow_symlinks=False).st_mtime <= now + NEAR_FUTURE_S:
+                    os.utime(e.path, (now, now), follow_symlinks=False)
+                    redated.append(os.path.relpath(e.path, base))
+                if e.is_dir(follow_symlinks=False):
+                    todo.append(e.path)
+    with contextlib.suppress(OSError):
+        if now < base.lstat().st_mtime <= now + NEAR_FUTURE_S:
+            os.utime(base, (now, now))
+            redated.append(".")
+    return redated
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Remove the base temp of a run that passed, a caller's `--basetemp` included (TD-2098, design §4.6 *Temporary
     space is a pool of its own*): any other exit keeps its tree for reading. Once, in the xdist controller or a run
     without xdist, here because the workers have ended by now. `pytest-current` goes with it while it still names
-    this run; a concurrent run's tree and link are never touched."""
-    if os.environ.get("PYTEST_XDIST_WORKER") or not getattr(config, "_release_base_temp", False):
+    this run; a concurrent run's tree and link are never touched. A tree kept is left with no near-future date
+    (`redate_near_future`)."""
+    if os.environ.get("PYTEST_XDIST_WORKER"):
         return
     factory = getattr(config, "_tmp_path_factory", None)
     base = getattr(factory, "_basetemp", None)
     if base is None:
+        return
+    if not getattr(config, "_release_base_temp", False):
+        if redated := redate_near_future(base):
+            more = f" and {len(redated) - 3} more" if len(redated) > 3 else ""
+            print(f"\ndated ahead of now, set back to now (TD-3379): {', '.join(redated[:3])}{more}", file=sys.stderr)
+        with contextlib.suppress(OSError):  # the run's end, which the sweep reads as the mark's time (`_past_keep`)
+            os.utime(base / TEST_RUN_MARK)
         return
     current = base.parent / f"{base.name.rsplit('-', 1)[0]}-current"
     with contextlib.suppress(OSError):
@@ -721,15 +797,7 @@ def _scratch_root():
 
     tmpdir = os.environ.get("TMPDIR")
     sweep_stale_scratch_roots(tmpdir=tmpdir)
-    parent = _scratch_parent(tmpdir)
-    with tempfile.TemporaryDirectory(prefix="aoscr-", dir=parent, ignore_cleanup_errors=True) as root:
-        name = os.path.basename(root)
-        with contextlib.suppress(OSError):
-            (Path(root) / TEST_RUN_MARK).write_text(str(os.getpid()))
-        if parent == "/tmp":
-            with contextlib.suppress(OSError):
-                OWNERS.mkdir(exist_ok=True)
-                (OWNERS / name).write_text(str(os.getpid()))
+    with _short_run_root(tmpdir) as root:
         mp = pytest.MonkeyPatch()
         mp.setattr(hosts, "DEFAULT_SCRATCH_ROOT", root)
         mp.setenv("AO_TEST_SCRATCH_ROOT", root)
@@ -740,8 +808,34 @@ def _scratch_root():
             yield root
         finally:
             mp.undo()
+
+
+@contextlib.contextmanager
+def _short_run_root(tmpdir: str | None) -> Iterator[str]:
+    """A short `aoscr-*` root of this run's own: under `$TMPDIR` where it fits, else `/tmp` (`_scratch_parent`), its
+    owner recorded so `sweep_stale_scratch_roots` takes it once the run has ended, and removed at its end."""
+    parent = _scratch_parent(tmpdir)
+    with tempfile.TemporaryDirectory(prefix="aoscr-", dir=parent, ignore_cleanup_errors=True) as root:
+        name = os.path.basename(root)
+        with contextlib.suppress(OSError):
+            (Path(root) / TEST_RUN_MARK).write_text(str(os.getpid()))
+        if parent == "/tmp":
+            with contextlib.suppress(OSError):
+                OWNERS.mkdir(exist_ok=True)
+                (OWNERS / name).write_text(str(os.getpid()))
+        try:
+            yield root
+        finally:
             _rmtree_writable(root)
             _forget_owner(name)
+
+
+@pytest.fixture(scope="session")
+def _homes_root(_scratch_root):
+    """The run's root for the `agent` fixture's homes (TD-3066): a root of its own, apart from the scratch root, whose
+    top-level entries a host agent's pressure pass reads (`scratch.holders`)."""
+    with _short_run_root(os.environ.get("TMPDIR")) as root:
+        yield root
 
 
 @pytest.fixture
@@ -1199,9 +1293,36 @@ def _no_scope_of_the_machines(monkeypatch):
     monkeypatch.setattr("sessionorc.ownscope._used", False)
 
 
+_HOMES = itertools.count(1)  # the `agent` fixture's homes in this worker, each named by its number
+
+
+@contextlib.contextmanager
+def _short_home(tmp_path: Path, homes_root: str) -> Iterator[Path]:
+    """The `agent` fixture's home (TD-3066): a directory under the run's short root, so its `agent.sock` binds within
+    a Unix socket's 108 bytes whatever `$TMPDIR` is (pytest's own path under it takes about 50 more), and
+    `tmp_path / "home"` a link to it, where a test reads and writes it. What a fixture before this one wrote to
+    `tmp_path / "home"` moves into it first. It stays until the run's end, as `tmp_path` does: a scratch left by an
+    earlier test names its home, and one naming a home that no longer exists is this home's to sweep and to size."""
+    home = Path(homes_root) / str(next(_HOMES))
+    home.mkdir()
+    link = tmp_path / "home"
+    if link.is_dir() and not link.is_symlink():
+        for e in list(link.iterdir()):
+            shutil.move(str(e), str(home / e.name))
+        link.rmdir()
+    link.symlink_to(home, target_is_directory=True)
+    yield home
+
+
 @pytest.fixture
-async def agent(tmp_path, monkeypatch):
-    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+async def agent(tmp_path, monkeypatch, _homes_root):
+    with _short_home(tmp_path, _homes_root) as home:
+        async for a in _agent_on(home, tmp_path, monkeypatch):
+            yield a
+
+
+async def _agent_on(home: Path, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))  # never this machine's live registry
     monkeypatch.delenv("SHIFTLEAD_SESSION", raising=False)  # tests run inside an ao session are not a caller
     monkeypatch.setattr("sessionorc.agent_common.TICK_SECONDS", FAST_TICK)
@@ -1516,14 +1637,17 @@ def copy_pinned_ledgerboard(scripts: Path) -> Path:
 @pytest.fixture(params=["plain", "colour-always"])
 def git_colour(request, tmp_path_factory, monkeypatch):
     """Runs the test twice: once on the temp HOME's git config, once on a copy of it set to colour output always,
-    even into a pipe (`color.ui` and a command's own key, which outranks it). The home's readings of git parse that
+    even into a pipe (`color.ui` and a command's own key, which outranks it; `color.remote` colours the forge's
+    `remote:` lines a refused push is read by, TD-3022). The home's readings of git parse that
     output, so each holds only while every git command it runs turns colour off (TD-2788)."""
     if request.param == "colour-always":
         cfg = tmp_path_factory.mktemp("git-colour") / "gitconfig"
         own = Path.home() / ".gitconfig"
         base = own.read_text() if own.is_file() else ""
         cfg.write_text(
-            base + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\ttransport = always\n\tadvice = always\n"
+            base
+            + "[color]\n\tui = always\n\tdiff = always\n\tpush = always\n\tremote = always\n\ttransport = always\n"
+            + "\tadvice = always\n"
         )
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     return request.param
@@ -1541,3 +1665,8 @@ def git_renames(request, tmp_path_factory, monkeypatch):
         cfg.write_text(base + "[diff]\n\trenames = false\n\tnoprefix = true\n[status]\n\trenames = false\n")
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
     return request.param
+
+
+def plain_ages(html: str) -> str:
+    """A page's words with each clock word out of its element (`clock_words.html`), to read a sentence whole."""
+    return re.sub(r'<span class="age"[^>]*>(.*?)</span>', r"\1", html)

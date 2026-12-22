@@ -168,7 +168,7 @@ def test_an_answer_about_another_session_is_not_drawn_on_this_page(probe):
 
 def test_the_press_hands_its_answer_to_the_focus_page_which_draws_and_reattaches():
     src = APP_JS.read_text()
-    press = src.index("      const res = await act(id, action2 || action, body);")
+    press = src.index("      const res = await act(id, action2 || action, body, opPress);")
     wired = 'if (action === "mode" && res && res.mode && typeof AO.modeAnswered === "function") '
     assert wired + "AO.modeAnswered(id, res.mode);" in src[press : press + 400]
     # the hook's decisions are `AO.modeAnswerer`'s, run by the probe; the page hands it its own draw and re-attach

@@ -517,8 +517,9 @@ async def test_every_reply_to_a_member_whose_brief_changed_carries_the_clause(ag
 
 @pytest.mark.unit
 def test_a_template_record_from_before_a_slot_existed_reads_the_file_beside_its_base(tmp_path):
-    # design §6 rule 7, §4.9c item 5: a record whose slots predate `{stage}` and `{flow}` is told what
-    # it was told before — `<stem>.stage.md` beside the template, `none` where there is no such file
+    # design §6 rule 7; the first shape's item 5 (§4.9c *What this replaces*): a record whose slots predate `{stage}`
+    # and `{flow}` is told what it was told before — `<stem>.stage.md` beside the template, `none` where there is no
+    # such file
     base = tmp_path / "grinder.md"
     base.write_text("base: {repo} | {stage} | {flow} | {lane}\n")
     (tmp_path / "grinder.stage.md").write_text("held words for {lane}\n")

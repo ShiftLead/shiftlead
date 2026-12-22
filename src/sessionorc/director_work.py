@@ -12,11 +12,12 @@ import re
 import subprocess
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from sessionorc import ledgerboard, reports, workorders
+from sessionorc.instants import instant
 from sessionorc.models import PERSON as PERSON_ID
 
 # `--shows` on a note (§4.9b *What it tells the person is a Queue item*): the director's own words, then the host
@@ -221,13 +222,8 @@ def _after(part: Any, since: datetime | None) -> bool:
     if since is None:
         return True
     at = part.get("at") if isinstance(part, Mapping) else None
-    try:
-        t = datetime.fromisoformat(str(at)) if at else None
-    except ValueError:
-        return False
-    if t is None:
-        return False
-    return (t if t.tzinfo else t.replace(tzinfo=UTC)) > since
+    t = instant(at)
+    return t is not None and t > since
 
 
 def ref_open(ref: Ref, readings: Mapping[str, Any], since: datetime | None = None) -> bool | None:
@@ -410,11 +406,8 @@ def direct_for_problem(
     answers = list(ask.answers or [])
     if answer.answer is not None and answers and answer.answer == len(answers) - 1 and not_now_last(answers):
         return f"{for_} is the answer that does nothing ({NOT_NOW}): it approves nothing (design §4.9b)"
-    try:
-        old = now - datetime.fromisoformat(str(answer.at).replace("Z", "+00:00")) > timedelta(days=FOR_DAYS)
-    except ValueError:
-        old = True
-    if old:
+    given = instant(answer.at)
+    if given is None or now - given > timedelta(days=FOR_DAYS):
         return f"{for_} is more than {FOR_DAYS} days old: ask again (design §4.9b *Acting by delegation*)"
     want = first_about(ask)
     if not about or about != want:

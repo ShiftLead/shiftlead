@@ -13,10 +13,13 @@ from pathlib import Path
 from typing import Any, Literal
 
 from sessionorc import naming
+from sessionorc import reading as reading_mod
+from sessionorc.instants import instant
 
 # `scheduled` (design §6 *Start time*, TD-152): a record with a name, a directory, a launch record and
 # the directory's slot, but no pane yet — the home's tick creates the session at its `start_at`
 State = Literal["working", "needs-you", "limited", "stalled?", "idle", "exited", "closed", "unreachable", "scheduled"]
+DEAD = ("exited", "closed")  # the states of a session that has ended (design §4.2): written here alone (TD-3425)
 Kind = Literal["interactive", "command"]
 # `tick`: the host agent observed it — a pane dead or gone, a kill, a close, `stalled?` (design §4.2, TD-490);
 # `title`: the tool wrote its state into its terminal title (§4.2 *A title the tool writes its state into*, TD-785)
@@ -141,6 +144,7 @@ NODE_OWNED = frozenset(
         "turns",
         "shells",
         "shells_at",
+        "stage_nudge",
         "files",
         "links",
         "prompts",
@@ -149,6 +153,7 @@ NODE_OWNED = frozenset(
         "worktree_reaped_at",
         "worktree_reaping",
         "git_end",
+        "adapter_missing",
         "branch_kept",
         "branches_deleted",
         "wrapup_sent_at",
@@ -267,6 +272,19 @@ STATE_RANK: dict[str, int] = {
     "exited": 7,
     "closed": 8,
 }
+
+
+def is_ended(s: Any) -> bool:
+    """Whether a record, or its view, has ended: exited or closed, read off its state alone (TD-3425). A view whose
+    host is away reads `unreachable` and has not; ask `is_live` where a superseded record must not count either."""
+    return (s.get("state") if isinstance(s, Mapping) else getattr(s, "state", None)) in DEAD
+
+
+def is_live(s: Any) -> bool:
+    """Live as §6 *Balance* counts it: a record, or its view, neither ended nor superseded (TD-3425)."""
+    return not is_ended(s) and not (
+        s.get("superseded_by") if isinstance(s, Mapping) else getattr(s, "superseded_by", None)
+    )
 
 
 def winding(s: Any) -> bool:
@@ -428,6 +446,7 @@ def attention_kind(s: Session) -> str:
     a launch branch tracking `origin/main` and pushed to its own ref is *ahead* for ever and is
     not stranded work (review of PR #269)."""
     from sessionorc import adapters  # models is imported by adapters
+    from sessionorc.gitinfo import known_work  # gitinfo imports models, through cadence
 
     pend = s.pending.to_dict() if s.pending else {}
     if s.state == "needs-you":
@@ -439,8 +458,10 @@ def attention_kind(s: Session) -> str:
         return "stalled"
     if s.state == "limited":
         return "limited"
-    git = s.git or {}
-    if s.state == "exited" and (git.get("dirty") or git.get("unpushed")):
+    # the row says work is left, a fact a person reads: it is drawn when either count is a known non-zero number,
+    # whatever the other is, and an unknown count draws nothing (`gitinfo.known_work`, TD-3431). Such a reading is
+    # still work left to every close (`gitinfo.clean_and_pushed`). The page's card flag reads the same counts
+    if s.state == "exited" and known_work(s.git):
         return "unpushed"
     return ""
 
@@ -1055,13 +1076,13 @@ def stop_note(session: dict[str, Any]) -> str:
     when = session.get("run_until")
     if not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         # A record is written through `_stop_time`'s validator, so this needs a hand-edited or
         # corrupted one — and then it is one card's note, not the whole grid: `view()` runs this for
         # every session on the page. The `since` field beside it is read the same way (`_age`).
         return ""
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"stops {day}{at:%H:%M}" + (" · wrap-up sent" if session.get("wrapup_sent_at") else "")
 
@@ -1073,10 +1094,10 @@ def start_note(session: Mapping[str, Any]) -> str:
     when = session.get("start_at")
     if session.get("state") != "scheduled" or not when:
         return ""
-    try:
-        at = datetime.fromisoformat(str(when).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(when)
+    if got is None:
         return ""  # one card's note, never the grid (see `stop_note`)
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"starts {day}{at:%H:%M}"
 
@@ -1084,20 +1105,36 @@ def start_note(session: Mapping[str, Any]) -> str:
 PR_MARKS = ("merged", "closed")  # the words a PR that is no longer open carries (§4.5a **the PR's mark**)
 
 
+def repo_reading(repo: Any, repos: Mapping[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """The reading of `repos` whose root is the checkout `repo`, both resolved, as `(root, reading)` — the first of
+    two that resolve alike — or None. Inside a reading the readings are indexed by resolved root once (TD-3410)."""
+
+    def index() -> dict[Path, tuple[str, dict[str, Any]]]:
+        out: dict[Path, tuple[str, dict[str, Any]]] = {}
+        for root, r in repos.items():
+            if isinstance(r, dict):
+                out.setdefault(reading_mod.resolved(root), (root, r))
+        return out
+
+    return reading_mod.once_of("models.repo_reading", (repos,), index).get(reading_mod.resolved(repo))
+
+
 def pr_marks(session: Mapping[str, Any], repos: Mapping[str, Any] | None) -> dict[int, str]:
     """The PRs of the record's repo that are no longer open, by number, as *merged* or *closed* — what
     **the PR's mark** reads (§4.5a card **report line**, TD-193). `repos` is the home's repo facts
     (§4.4 *Repo facts*, the `repos` read: a registered root to its reading, whose `prs` hold the open
     list and the month's `recent`); the record's `repo` — a worktree's main checkout — picks one. A
-    PR the readings do not hold is absent, so it is never guessed; no readings, no marks."""
+    PR the readings do not hold is absent, so it is never guessed; no readings, no marks. A repo's PRs are read
+    once a reading, however many of its records ask (TD-3410): the marks are read, never written."""
     if not repos or not session.get("repo"):
         return {}
-    want = str(Path(str(session["repo"])).resolve())
-    r = next(
-        (r for root, r in repos.items() if isinstance(r, dict) and str(Path(str(root)).resolve()) == want),
-        None,
-    )
-    prs = (r or {}).get("prs") or {}
+    got = repo_reading(session["repo"], repos)
+    return reading_mod.once_of("models.pr_marks", (got[1],), lambda: _pr_marks(got[1])) if got else {}
+
+
+def _pr_marks(r: Mapping[str, Any]) -> dict[int, str]:
+    """One repo reading's PRs no longer open, by number: `pr_marks`' one scan of them."""
+    prs = r.get("prs") or {}
     return {
         p["number"]: str(p.get("state"))
         for p in [*(prs.get("recent") or []), *(prs.get("open") or [])]
@@ -1288,6 +1325,11 @@ class Session:
     # tick that read one within `SHELL_WAIT`, never moved back. Both are cleared on exit.
     shells: list[dict[str, Any]] = field(default_factory=list)
     shells_at: str | None = None
+    # The stage pass's nudge (design §4.9c act 4 *Nudged before it is replaced*, TD-3459): `{rest, tried_at, sent_at,
+    # sent}` — the rest the last line was for, as the home sent it, its first try, when the line went in (None until it
+    # did) and how many lines this run has had. Written by the host that typed, so the node's, unlike rule 4's
+    # `nudged_at`: were it the home's, the merge would drop a node's report of it and the home would never see the try.
+    stage_nudge: dict[str, Any] | None = None
     # The files the session's work changed (design §4.2 *The record's `files`*, TD-538): `{path, at, sha}`
     # read from git with the status — the porcelain's paths and the branch's commits since its base —
     # newest first, a path once, at most `RECENT_FILES`, `sha` absent on a dirty path. The Focus Session
@@ -1316,6 +1358,9 @@ class Session:
     # hold, TD-3025), the node's: `{end, how}`, `end` the `record_end` it was read past and `how` `read` (its `git`
     # is that reading) or `none` (no checkout there); None where no reading past the end answered.
     git_end: dict[str, Any] | None = None
+    # Its adapter is not registered on its own host (§4.3 *An adapter this host does not have*, TD-3443), written by
+    # that host's tick, so the home reads a node's record by the node's word and never by its own adapters.
+    adapter_missing: bool = False
     branch_kept: dict[str, str] = field(default_factory=dict)
     branches_deleted: list[str] = field(default_factory=list)
     last_output: str | None = None  # ISO time the run log last grew (no longer the liveness clock, TD-1443)
@@ -1956,7 +2001,7 @@ class Session:
         self.pending = pending
         if state != "limited":
             self.limited_reset = None  # the spell is over: the next one reads its own reset (§4.3, TD-1474)
-        if state not in ("exited", "closed"):
+        if state not in DEAD:
             self.ended = None  # a run that came back has not ended
         else:
             self.subagents, self.subagent_at = 0, None  # no subagent outlives its process (§4.2, TD-734)

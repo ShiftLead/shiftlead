@@ -10,7 +10,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from conftest import park_ticks
+from conftest import park_ticks, plain_ages
 from test_fork_pr_line import client, fake, fork_row, now, pinned_root, reading, rec
 
 from sessionorc import modes, reports, seams, workorders
@@ -100,6 +100,13 @@ def test_an_unserved_repos_row_has_no_hand_over():
     assert seams.unserved(lacks)
     (row,) = rows(pr(), **lacks)
     assert row["hand"] is None
+
+
+@pytest.mark.unit
+def test_a_repo_entry_that_is_no_mapping_is_passed_over_and_the_others_rows_drawn():
+    """TD-3238: one bad entry in the reading never takes the Inbox build down; it sorts before and after the good one."""
+    repos = {"/r/a-broken": "not a mapping", ROOT: reading(ROOT, pr()), "/r/z-broken": ["nor", "this"]}
+    assert [r["sid"] for r in login_pr_rows(repos, [], "kmaster", now())] == ["login_pr:samscrape:901"]
 
 
 # -- the pages -----------------------------------------------------------------------------------------------
@@ -209,7 +216,7 @@ def test_on_a_card_it_says_whose_its_state_and_yours_to_read():
         ({"sync": True, "checks": "pending"}, "sync · checks pending"),
     ):
         (e,) = rows(pr(**kw))
-        html = card(e, "do").replace("&#39;", "'")
+        html = plain_ages(card(e, "do")).replace("&#39;", "'")
         assert f'<div class="body">#901 mallory\'s — {state}, yours to read — a fix</div>' in html, kw
         assert e["text"] not in html, "the Inbox row's words are the Inbox's"
     assert LINE.replace("&", "&amp;") in card(rows(pr())[0], "do")

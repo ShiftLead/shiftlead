@@ -310,7 +310,7 @@ def test_no_read_of_the_plan_blanks_a_line_or_disables_hand_while_it_waits():
     from shiftlead.ui import app as ui
 
     js = (Path(ui.__file__).parent / "static" / "app.js").read_text()
-    body = js[js.index("    async function plan() {") : js.index("    hand.onclick = async () => {")]
+    body = js[js.index("    async function plan() {") : js.index("    hand.onclick = () => AO.timePress(")]
     assert 'textContent = ""' not in body and 'handWhy = "…"' not in body
     assert "if (el && el.textContent !== text) el.textContent = text;" in js
     assert 'put("#entryline", v.name_why || v.line || "");' in body
@@ -481,8 +481,8 @@ def test_told_at_start_heads_each_part_by_its_source_and_says_when_no_layer_was_
 
 
 def test_under_a_flow_a_feature_opens_its_design_stage(tmp_path, monkeypatch):
-    """§4.9c item 4 (TD-309 slice 3b): with no `entries:` written, a team running `td` opens a
-    feature with the design stage's role — the line under the button says designer — and a debt
+    """The first shape's item 4 (§4.9c *What this replaces*; TD-309 slice 3b): with no `entries:` written, a team
+    running `td` opens a feature with the design stage's role — the line under the button says designer — and a debt
     with the techlead."""
     world(tmp_path)
     doc = yaml.safe_load((tmp_path / "home" / "org.yml").read_text())

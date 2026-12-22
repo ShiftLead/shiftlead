@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks, wait_for
 
+from sessionorc import agent as agent_mod
 from sessionorc import cadence, identity, modes, reports
 from sessionorc.client import AgentError, LocalClient
 from shiftlead.stage_work import entry_work
@@ -37,14 +38,14 @@ def _looks(monkeypatch, at: datetime) -> list[str]:
     """One item per look a wait takes at the reading of `at` from here on. Two looks say the home's wait has
     begun and its first look did not answer (TD-2870)."""
     looks: list[str] = []
-    real = reports._when
+    real = agent_mod.instant
 
-    def counting(value):
+    def counting(value, **kw):
         if value == at.isoformat():
             looks.append(value)
-        return real(value)
+        return real(value, **kw)
 
-    monkeypatch.setattr(reports, "_when", counting)
+    monkeypatch.setattr(agent_mod, "instant", counting)
     return looks
 
 
@@ -173,7 +174,13 @@ def test_the_open_read_writes_prechecked_on_each_row(tmp_path, monkeypatch):
     green = {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"}
     pre = {"__typename": "StatusContext", "context": "cadence/precheck", "state": "SUCCESS"}
     out = [
-        {"number": 1, "headRefOid": "a1", "statusCheckRollup": [green, pre], "mergeStateStatus": "CLEAN"},
+        {
+            "number": 1,
+            "headRefOid": "a1",
+            "statusCheckRollup": [green, pre],
+            "mergeStateStatus": "CLEAN",
+            "updatedAt": "2026-12-01T00:00:00Z",
+        },
         {"number": 2, "headRefOid": "b2", "statusCheckRollup": [green], "mergeStateStatus": "CLEAN"},
     ]
     asked = []
@@ -186,6 +193,8 @@ def test_the_open_read_writes_prechecked_on_each_row(tmp_path, monkeypatch):
     rows = reports._gh_prs(tmp_path, ["--state", "open"], 5, reports.OPEN_PR_FIELDS)
     assert asked and asked[0][:3] == ["gh", "pr", "list"]
     assert {r["number"]: r["prechecked"] for r in rows} == {1: True, 2: False}
+    assert "updatedAt" in asked[0][asked[0].index("--json") + 1].split(","), "rule 13's clock (TD-3152)"
+    assert {r["number"]: r["updated"] for r in rows} == {1: "2026-12-01T00:00:00Z", 2: None}
     assert all(r["checks"] == "green" for r in rows)
     # the closed read asks for no rollup and writes no `prechecked`
     assert all("prechecked" not in r for r in reports._gh_prs(tmp_path, ["--state", "all"], 5))
@@ -242,22 +251,30 @@ async def test_a_number_the_reading_does_not_hold_is_gone_only_after_a_later_rea
             await c.call("pr_wait", root=str(tmp_path / "elsewhere"), pr=7, timeout=1)
 
 
-async def test_a_wait_given_a_head_answers_only_a_reading_of_that_commit(agent, tmp_path):
+async def test_a_wait_given_a_head_answers_only_a_reading_of_that_commit(agent, tmp_path, monkeypatch):
     """TD-953: `--fresh` 30 s after a push answered the head before it (#2252's live read); with `head`
-    a row of another commit is *pending* whatever it says, and the reply names both commits."""
+    a row of another commit is *pending* whatever it says, and the reply names both commits. Each step waits
+    until the home's wait has looked at its reading twice, never a fixed sleep (TD-3172)."""
     await park_ticks(agent)
     agent.PR_WAIT_STEP = 0.05
     root = str(tmp_path)
     old = {**_row(checks="green"), "head": "0ld0000aaaa"}
-    agent._repos[root] = _reading(root, [old], datetime.now(UTC))
+
+    async def write_and_watch(rows: list[dict], at: datetime) -> bool:
+        looks = _looks(monkeypatch, at)
+        agent._repos[root] = _reading(root, rows, at)
+        return await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02)
+
+    before = datetime.now(UTC) - timedelta(minutes=1)
+    looks = _looks(monkeypatch, before)
+    agent._repos[root] = _reading(root, [old], before)
     async with LocalClient() as c:
         call = asyncio.create_task(c.call("pr_wait", root=root, pr=7, timeout=10, fresh=True, head="ABC1234"))
-        await asyncio.sleep(0.15)
-        agent._repos[root] = _reading(root, [old], datetime.now(UTC))  # a fresh read, still of the old head
-        await asyncio.sleep(0.15)
+        assert await wait_for(lambda: len(looks) > 1, timeout=10.0, step=0.02) and not call.done()
+        # a fresh read, still of the old head
+        assert await write_and_watch([old], datetime.now(UTC)), "the wait looks at the fresh read"
         assert not call.done(), "the old head's green is not this commit's"
-        agent._repos[root] = _reading(root, [_row(checks="pending")], datetime.now(UTC))
-        await asyncio.sleep(0.15)
+        assert await write_and_watch([_row(checks="pending")], datetime.now(UTC)), "the wait looks at the new head"
         assert not call.done(), "the new head, still pending"
         agent._repos[root] = _reading(root, [_row(checks="green")], datetime.now(UTC))
         got = await asyncio.wait_for(call, 5)
@@ -451,6 +468,7 @@ def _mr(iid=3, status: str | None = "running", merge="mergeable", conflicts=Fals
         "sha": "fed0987",
         "author": {"username": "u"},
         "created_at": "2026-10-21T00:00:00Z",
+        "updated_at": "2026-10-22T00:00:00Z",
         "source_project_id": 1,
         "target_project_id": 1,
         "has_conflicts": conflicts,
@@ -513,6 +531,7 @@ def test_a_gitlab_origin_reads_its_open_mrs_with_the_fold_conflict_and_required(
     )
     rows = {p["number"]: p for p in got["open"]}
     assert rows[3]["checks"] == "red" and rows[3]["failing"] == ["pipeline 77"] and rows[3]["red_since"]
+    assert rows[3]["updated"] == "2026-10-22T00:00:00Z", "rule 13's clock (TD-3152)"
     assert rows[3]["required"] == ["build", "test"] and rows[3]["head"] == "fed0987" and rows[3]["base"] == "main"
     assert rows[4]["checks"] == "none" and rows[4]["conflicting"] is True and "required" not in rows[4]
     assert reports.pr_wait_word(rows[4]) == "conflicting" and reports.pr_wait_word(rows[5]) == "green"

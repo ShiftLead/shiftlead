@@ -32,7 +32,7 @@ def test_the_page_draws_one_card_with_its_controls_under_its_line_and_bar(tmp_pa
     assert re.findall(r'class="cw\d">([^<]+)<', where) == ["Up next", "1", "s"]  # group, place, repo
     assert "● live — values update in place; nothing here moves" in html
     assert 'id="boardadd"' in html  # Put on the board's dialog, a box the page holds for
-    assert "Counts what changed on this card since it was drawn" in html  # the bar's own help entry
+    assert 'data-tip="card-bar"' in html  # the bar's own help entry, by key (TD-3298)
     assert 'class="qmoves"' in html  # drawn by the Queue's renderer; the page's stylesheet hides the moves
 
 
@@ -150,3 +150,22 @@ def test_the_client_draws_now_on_links_to_other_cards_and_the_left_box():
     assert "`/card/${encodeURIComponent(q)}?row=${encodeURIComponent(q)}`" in body
     # a box open over a card that left: words kept, send disabled, its line
     assert '"the card has left the Queue"' in body and "b.disabled = true" in body
+
+
+def test_a_cards_page_says_where_its_time_went_and_its_loads_are_kept(tmp_path, monkeypatch):
+    """§4.5 *Page loads*, *Measured on every load* (TD-3250): a card's page answers `Server-Timing` naming its
+    steps — its RPCs, its attached mail, its view of the Queue, the render — and `total`, and the load is kept
+    under `/card/{cid}`, its re-read apart."""
+    from shiftlead.ui import timing
+
+    monkeypatch.setattr(timing, "RECENT", {})
+    c = client(monkeypatch, tmp_path, fake(queue()))
+    r = c.get(f"/card/{quote('s#TD-20', safe='')}")
+    assert r.status_code == 200
+    steps = [p.partition(";dur=")[0] for p in r.headers["server-timing"].split(", ")]
+    assert steps[-1] == "total" and {"rpc_queue", "mail", "inbox", "views", "render"} <= set(steps)
+    c.get(f"/card/{quote('s#TD-20', safe='')}?part=1")
+    assert list(timing.RECENT) == ["/card/{cid}", "/card/{cid}?part=1"]
+    kept = timing.RECENT["/card/{cid}"][-1]
+    assert list(kept)[-1] == "total" and all(kept["total"] >= ms for ms in kept.values())
+    assert timing.route_key("/card/loose:other#TD-9/x") == "/card/{cid}" and timing.route_key("/card/") is None

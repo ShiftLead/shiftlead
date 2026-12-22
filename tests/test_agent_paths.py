@@ -487,10 +487,17 @@ async def _no_sweep(a) -> None:
 
 async def _shell(agent, sid: str, cwd, marker: str | None = None, logfile: Path | None = None) -> None:
     """A hand-made `ao-*` pane running bash; with `marker`, it prints `<marker>-42` (the typed line says
-    `<marker>-$((40+2))`, so only the output holds the marker) and the test waits to see it."""
+    `<marker>-$((40+2))`, so only the output holds the marker) and the test waits to see it.
+
+    With a `logfile` too, it waits for the pipe's `cat` to have made that file and written the marker, as `_dead`
+    does: the shell tmux starts for `pipe-pane` opens the file in its own time, and an attempt that reads the runs
+    directory before it has finds no log and makes one of its own (TD-3272)."""
     agent.tmux.new_session(sid, str(cwd), ["bash", "--norc", "--noprofile"], {}, logfile=logfile)
     if marker is not None:
         await _say(agent, f"={sid}:", marker)
+        if logfile is not None:
+            piped = f"{marker}-42".encode()
+            assert await wait_for(lambda: logfile.exists() and piped in logfile.read_bytes()), "no piped log"
 
 
 async def _say(agent, target: str, marker: str) -> None:
@@ -501,9 +508,16 @@ async def _say(agent, target: str, marker: str) -> None:
 
 
 async def _dead(agent, sid: str, cwd, marker: str, logfile: Path | None = None) -> None:
-    """A pane whose program printed `<marker>-42` and exited, kept by `remain-on-exit`."""
+    """A pane whose program printed `<marker>-42` and exited, kept by `remain-on-exit`.
+
+    With a `logfile`, it also waits for the pipe's `cat` to have made that file and written the marker: the program
+    can end before the shell tmux starts for `pipe-pane` has opened the file, so a dead pane alone is no sign the
+    log is there yet (TD-2977)."""
     agent.tmux.new_session(sid, str(cwd), ["sh", "-c", f"echo {marker}-$((40+2)); exit 3"], {}, logfile=logfile)
     assert await wait_for(lambda: _pane(agent, sid).dead), "the pane never died"
+    if logfile is not None:
+        piped = f"{marker}-42".encode()
+        assert await wait_for(lambda: logfile.exists() and piped in logfile.read_bytes()), "no piped log"
 
 
 def _frozen(monkeypatch, at: datetime) -> None:
@@ -785,6 +799,35 @@ async def test_a_lasting_failure_is_tried_once_a_minute(agent, tmp_path, monkeyp
     assert not [f for f in paths.runs_dir().glob("*") if f.name.startswith(sid)]
 
 
+async def test_a_lasting_failure_is_logged_at_error_once(agent, tmp_path, monkeypatch, caplog):
+    """Design §4.1 *An adopted session has a run log from its adoption*: a failed attempt is logged once per record
+    in a host agent's run; each retry after it is a debug line, never a traceback a minute (TD-2956)."""
+    import logging
+
+    from sessionorc import agent_common
+
+    await park_ticks(agent)
+    monkeypatch.setattr(agent_common, "LOG_RETRY", timedelta(0))
+    caplog.set_level(logging.DEBUG, logger="shiftlead.agent")
+    sid = "ao-pipe-3"
+    await _shell(agent, sid, tmp_path, "made")
+    calls = []
+
+    def refused(pane_id, logfile):
+        calls.append(pane_id)
+        raise OSError("pipe refused")
+
+    monkeypatch.setattr(agent.tmux, "pipe_pane_id", refused)
+    for i in range(3):
+        if i:
+            await asyncio.sleep(1.05)  # a new stamp, so each tick's attempt reaches the pipe
+        await _log_tick(agent)
+    assert len(calls) == 3 and agent.sessions[sid].run_log is None
+    ours = [r for r in caplog.records if r.name == "shiftlead.agent" and r.getMessage().startswith(f"{sid}:")]
+    assert [r.levelno for r in ours if r.levelno >= logging.ERROR] == [logging.ERROR]
+    assert len([r for r in ours if r.levelno == logging.DEBUG and "failed again" in r.getMessage()]) == 2
+
+
 async def test_a_split_session_logs_its_main_pane(agent, tmp_path):
     await park_ticks(agent)
     sid = "ao-split-1"
@@ -817,6 +860,56 @@ async def test_a_pane_made_again_mid_attempt_is_not_piped(agent, tmp_path, monke
     assert not [f for f in paths.runs_dir().glob("*") if f.name.startswith(sid)]
 
 
+@pytest.mark.parametrize("gone", ["forgotten", "replaced"])
+@pytest.mark.parametrize("case", ["made", "found"])
+async def test_a_record_gone_while_its_attempt_succeeds_is_not_brought_back(agent, tmp_path, monkeypatch, case, gone):
+    """TD-2955: an attempt that succeeds for a record since forgotten saves nothing (a save writes the file again),
+    and gives its log to no other record made under that id meanwhile (design §4.1). The clock moves a minute while
+    the attempt is held, and its log is still the one (TD-3272)."""
+    from sessionorc import agent_tick
+    from sessionorc.models import Session
+
+    await park_ticks(agent)
+    await _no_sweep(agent)
+    sid = "ao-forgot-1"
+    paths.runs_dir().mkdir(parents=True, exist_ok=True)
+    own = paths.runs_dir() / f"{sid}-{_stamp(time.time() - 60)}.log" if case == "found" else None
+    await _shell(agent, sid, tmp_path, "made", logfile=own)
+    owner, name = (agent_tick, "_found_run_log") if case == "found" else (agent.tmux, "pipe_pane_id")
+    real = getattr(owner, name)
+    done, release, got = threading.Event(), threading.Event(), []
+
+    def held(*a):
+        got.append(real(*a))  # the attempt's last step off the loop has succeeded: only its return is held
+        done.set()
+        assert release.wait(20)
+        return got[-1]
+
+    monkeypatch.setattr(owner, name, held)
+    await agent.tick()
+    assert await asyncio.to_thread(done.wait, 10)
+    _frozen(monkeypatch, datetime.now(UTC) + timedelta(minutes=1))  # a held attempt that takes past a minute
+    s = agent.sessions[sid]
+    assert agent.store.load(sid) is not None
+    agent._forget(sid)
+    assert agent.store.load(sid) is None
+    if gone == "replaced":
+        other = Session(id=sid, name="forgot-1", kind="interactive", adapter="shell", dir="", host=agent.host)
+        agent.sessions[sid] = other
+        agent.store.save(other)
+    release.set()
+    await agent._log_task
+    # the attempt did succeed: its log is there, and no failure was recorded
+    assert len(got) == 1 and len(_logs(sid)) == 1 and sid not in agent._log_failed
+    if case == "found":
+        assert got == [str(own)]
+    if gone == "forgotten":
+        assert agent.store.load(sid) is None and sid not in agent.sessions
+    else:
+        assert agent.store.load(sid).run_log is None and agent.sessions[sid] is other and other.run_log is None
+    assert s.run_log is None
+
+
 async def test_a_tools_shell_is_adopted_with_no_log(agent, tmp_path):
     from sessionorc import naming
 
@@ -830,7 +923,11 @@ async def test_a_tools_shell_is_adopted_with_no_log(agent, tmp_path):
 
 
 async def test_a_name_already_there_is_never_written_into(agent, tmp_path, monkeypatch):
+    """The file dated to 2001 is one the sweep's age rule removes, so no hand tick may start a sweep (TD-2957): the
+    sweep is made due before `_no_sweep`, so a test without it fails every run, not on a loaded machine alone."""
     await park_ticks(agent)
+    agent._pruned_at = datetime.min.replace(tzinfo=UTC)
+    await _no_sweep(agent)
     sid = "ao-taken-1"
     await _shell(agent, sid, tmp_path, "made")
     t0 = datetime.now(UTC).replace(microsecond=0)

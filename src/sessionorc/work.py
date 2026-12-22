@@ -7,15 +7,14 @@ record's `seat` field here and the definition's name on the card, and a test hol
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sessionorc import agent_common, naming
 from sessionorc import ledger as ledger_mod
 from sessionorc.agent_common import FINISHED_SETTLE
-from sessionorc.models import Session, has_control, reference_of, winding
-
-DEAD = ("exited", "closed")
+from sessionorc.instants import instant
+from sessionorc.models import DEAD, Session, has_control, reference_of, winding
 
 
 def wound_down(sessions: list[dict[str, Any]], seats: Collection[str] = ()) -> str | None:
@@ -158,7 +157,7 @@ def keep_of(r: Session, settings: Mapping[str, Any]) -> timedelta:
 
 def end_at(r: Session) -> datetime | None:
     """`record_end` as an instant (a time with no zone is UTC), or None where none is written or it cannot be read."""
-    return _instant(record_end(r))
+    return instant(record_end(r))
 
 
 def begun_past(began: datetime, end: datetime) -> bool:
@@ -166,14 +165,6 @@ def begun_past(began: datetime, end: datetime) -> bool:
     by how it ended*, TD-3025): an end is stamped to the second (`now_iso`), so the record ended within the second it
     names, and only a reading begun in a later second is past it."""
     return began.replace(microsecond=0) > end
-
-
-def _instant(v: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(v))
-    except (TypeError, ValueError):
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
 def _how_stopped(r: Session) -> str | None:
@@ -205,13 +196,13 @@ def _how_stopped(r: Session) -> str | None:
     # it ended naming nobody: after a wrap-up, the person's (Wind down, Wrap up) or the stop time's own; a mark the
     # person's later send left when it cleared `wrapup_at` stands for it
     mine = (
-        _instant(r.wrapup_at)
+        instant(r.wrapup_at)
         if r.wrapup_by == "person"
-        else _instant(wind.get("at"))
+        else instant(wind.get("at"))
         if wind.get("by") == "person"
         else None
     )
-    clock = _instant(r.wrapup_sent_at)
+    clock = instant(r.wrapup_sent_at)
     if mine and clock:
         return "person" if mine >= clock else "until"
     return "person" if mine else "until" if clock else None
@@ -234,7 +225,7 @@ def _last_word(current: Iterable[Session]) -> dict[str, Any] | None:
     held*): over the records whose end `record_end` reads, the newest end and those within `FINISHED_SETTLE` of it
     read by `_how_stopped` — `{by: person|until|other, at}`, `at` the newest end that remains; None where none
     remains. One reading for `stopped_by`'s `by` and `seats_held_by`, so a team's word and its seats' hold agree."""
-    ends = [(r, at) for r in current if not _seat_close(r) and (at := _instant(record_end(r))) is not None]
+    ends = [(r, at) for r in current if not _seat_close(r) and (at := instant(record_end(r))) is not None]
     if not ends:
         return None
     last = max(at for _, at in ends)
@@ -252,7 +243,7 @@ def stopped_by(records: Iterable[Session]) -> dict[str, str]:
     earlier, nor the tick closing an idle seat after it: `person` where one was ended by the person, else `until`
     where one was ended by the stop time, else `other` (and where no end remains)."""
     current = _current(records)
-    ends = [at for r in current if (at := _instant(record_end(r))) is not None]
+    ends = [at for r in current if (at := instant(record_end(r))) is not None]
     if not ends:
         return {"by": "other", "at": ""}
     word = _last_word(current)
@@ -384,10 +375,8 @@ def waiting_of(entries: Iterable[Any]) -> dict[str, list[dict[str, Any]]]:
 
 def bound_words(bound: Any) -> str:
     """A question's bound as a person reads it, in this host's clock (*09:57*); empty for none."""
-    try:
-        return datetime.fromisoformat(str(bound)).astimezone().strftime("%H:%M") if bound else ""
-    except ValueError:
-        return ""
+    at = instant(bound)
+    return at.astimezone().strftime("%H:%M") if at else ""
 
 
 def waiting_clause(name: str, questions: list[dict[str, Any]]) -> str:

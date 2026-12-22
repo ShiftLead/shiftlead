@@ -1,7 +1,0 @@
-{
- "exit": 2,
- "out": {
-  "action": "split",
-  "unusable": "ledger is a v2 directory already"
- }
-}

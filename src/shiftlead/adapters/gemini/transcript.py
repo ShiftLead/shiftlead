@@ -27,7 +27,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from sessionorc.adapters import Conversation, Link, Transcript, TranscriptEntry, instant
+from sessionorc.adapters import Conversation, Link, Transcript, TranscriptEntry
+from sessionorc.instants import instant
 from shiftlead.adapters.claude_code.transcript import urls_in
 
 PREAMBLE = "<session_context>"  # the tool's own first user record: the workspace it set up, not a prompt

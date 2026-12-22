@@ -313,7 +313,7 @@ def precheck_script(root: Path | str) -> tuple[tuple[list[str], dict[str, str] |
     rel = f"files/scripts/{PRECHECK_SCRIPT}" if is_source(root) else f"scripts/{PRECHECK_SCRIPT}"
     if not (Path(root) / rel).is_file():
         return None, absent
-    return (["python3", rel], None), None
+    return ([sys.executable, rel], None), None
 
 
 def precheck_typed(root: Path | str, pr: int) -> str:
@@ -402,7 +402,7 @@ def check(
         argv, env = command(root, "run", GATE_SCRIPT, "--pr", str(pr), "--json", *extra)
     else:
         script = SOURCE_SCRIPT if is_source(root) else SCRIPT
-        argv, env = ["python3", script, "--pr", str(pr), "--json", *extra], None
+        argv, env = [sys.executable, script, "--pr", str(pr), "--json", *extra], None
     try:
         cp = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=str(root), env=env)
     except (OSError, subprocess.TimeoutExpired):

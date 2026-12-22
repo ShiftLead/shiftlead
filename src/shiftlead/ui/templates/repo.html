@@ -11,6 +11,7 @@
 {% include "repo_head.html" %}
 <div id="groups">{% for g in groups %}{% include "org_item.html" %}{% endfor %}</div>
 <div id="repolists">{% include "repo_part.html" %}</div>
+{% from "queue_row.html" import menu_template %}{{ menu_template() }}
 </div>
 {% endblock %}
 {% block scripts %}<script>AO.repo();</script>{% endblock %}

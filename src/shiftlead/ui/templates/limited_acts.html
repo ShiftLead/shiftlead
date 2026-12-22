@@ -5,7 +5,7 @@
     the record's reset, and is not drawn without one: there is nothing to wait until. `cls` is the first button's look:
     the card's outlined `next`, a row's plain. -#}
 {% macro limited_acts(sid, name, hold, until, cls='') -%}
-<button class="btn sm {{ cls }}" data-act="switch-profile" data-id="{{ sid }}" data-name="{{ name }}"{% if hold %} data-hold="{{ hold }}"{% endif %} title="{{ help_title('switch-profile') }}">Switch profile…</button>
+<button class="btn sm {{ cls }}" data-act="switch-profile" data-id="{{ sid }}" data-name="{{ name }}"{% if hold %} data-hold="{{ hold }}"{% endif %}{{ help_attr('switch-profile') }}>Switch profile…</button>
 {%- if until %}
 <button class="btn sm {{ 'link' if cls else '' }}" data-act="attention_snooze" data-id="person" data-sid="{{ sid }}" data-row="limited" data-until="{{ until }}" data-verb="waiting…" title="set the limited row aside until the reset at {{ until }} — the session stays where it is, and the row comes back if it is still limited then">Wait</button>
 {%- endif %}

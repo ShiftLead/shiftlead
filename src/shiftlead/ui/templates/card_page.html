@@ -15,8 +15,9 @@
 </div>
 {#- the card's bar (§4.5 screen 12 *The card's page*): what changed on this card since it was drawn, counted and
     not drawn; **Refresh** draws it #}
-<div class="qbar" id="qbar" role="status"><span class="qbarlive">● live</span> <span class="qbarw">· up to date</span><button type="button" class="btn sm qrefresh" id="qrefresh" title="{{ help_title('card-bar') }}" hidden>Refresh</button></div>
+<div class="qbar" id="qbar" role="status"><span class="qbarlive">● live</span> <span class="qbarw">· up to date</span><button type="button" class="btn sm qrefresh" id="qrefresh"{{ help_attr('card-bar') }} hidden>Refresh</button></div>
 <div id="cardlists">{% include "card_part.html" %}</div>
+{% from "queue_row.html" import menu_template %}{{ menu_template() }}
 {% include "board_add.html" %}
 </div>
 {% endblock %}

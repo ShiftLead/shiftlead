@@ -26,13 +26,14 @@ from typing import Any
 
 import yaml
 
-from sessionorc import hosts, identity, paths, seams, teamstore, work, workorders, yamltext
+from sessionorc import hosts, identity, paths, seams, teamstore, workorders, yamltext
 from sessionorc import promote as promote_mod
 from sessionorc import settings as settings_mod
 from sessionorc import spend as spend_mod
 from sessionorc import suites as suites_mod
 from sessionorc import tools as tools_mod
-from sessionorc.models import tokens_short
+from sessionorc.instants import instant, must
+from sessionorc.models import is_live, tokens_short
 from shiftlead import profiles as profiles_mod
 from shiftlead import repoconfig, teamrun
 
@@ -96,16 +97,6 @@ def parse_reserve_text(text: Any) -> int | dict[str, int] | str | None:
     return {"per_day": int(n)} if per_day else int(n)
 
 
-def _when(iso: Any) -> datetime | None:
-    if not iso:
-        return None
-    try:
-        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
 def spend_text(w: Mapping[str, Any] | None, unit: str = "") -> str:
     """A metered window's spend as the chip draws it (§4.5a): *spent $3.20 · 64% · resets 00:00*, in
     tokens where the amount is tokens or nothing was priced; *no reading yet* before one."""
@@ -117,7 +108,7 @@ def spend_text(w: Mapping[str, Any] | None, unit: str = "") -> str:
     out = f"spent {got}"
     if isinstance(w.get("pct"), int):
         out += f" · {w['pct']}%"
-    if resets := _when(w.get("resets")):
+    if resets := instant(w.get("resets")):
         out += f" · resets {resets.astimezone():%H:%M}"
     return out
 
@@ -139,12 +130,12 @@ def line_text(row: Mapping[str, Any] | None, now: datetime | None = None) -> str
     elif row.get("unknown") == "rate":
         out += " · no rate to project by"
     r = row.get("reserve")
-    resets = _when(row.get("resets"))
+    resets = instant(row.get("resets"))
     if isinstance(r, dict) and resets:
         now = now or datetime.now(UTC)
         left = max(1, math.ceil((resets - now) / timedelta(days=1)))
         out += f" · {left} day{'s' if left != 1 else ''} left"
-    nxt = _when(row.get("next"))
+    nxt = instant(row.get("next"))
     if nxt:
         out += f" · moves {nxt.astimezone():%a %H:%M}"
     return out
@@ -155,7 +146,7 @@ def reading_age(w: Mapping[str, Any], read: Mapping[str, Any] | None, now: datet
     age*; TD-233 slice 1): *week 88% · read 6h ago, asked of the endpoint*; past its reset or past
     `USAGE_UNKNOWN`, *unknown since 22:21 (was 88%)*. Empty for a reading with no time on it."""
     pct = f"{w['pct']:g}%" if _is_num(w.get("pct")) else "?"
-    resets = _when(w.get("resets"))
+    resets = instant(w.get("resets"))
     if resets is not None and resets <= now:
         return f"unknown since its reset at {usage_clock(resets, now)} (was {pct})"
     if read is None:
@@ -177,8 +168,8 @@ def usage_cards(
     now: datetime | None = None,
 ) -> list[dict[str, Any]]:
     """**Usage** (§4.5 screen 8, §4.5a *Settings page: Usage*; §6 *A reserve is the account's*, TD-1610): a
-    card per account — the home's `profiles.yml`'s (none on a switched home, whose caller passes no profiles and
-    `switched_accounts`), and each the `gate` reply's `accounts` names (a node's once it has reported) — its badge
+    card per account — the home's `profiles.yml`'s (drawn only before the switch: a switched home draws no Usage
+    section, TD-3214), and each the `gate` reply's `accounts` names (a node's once it has reported) — its badge
     listing the profiles on it, a row per window label its reading reports, each with the account's reserve as
     the field takes it, the line it makes today, and what the page's preview
     needs to draw a new line before the press lands (`resets`). An account with no reading yet draws the
@@ -356,7 +347,7 @@ def weights_body(rows: Any, as_of: Any = "") -> dict[str, Any]:
     day = str(as_of or "").strip()
     if day and day != WEIGHTS["as_of"]:
         try:
-            out = {"as_of": datetime.fromisoformat(day).date().isoformat(), **out}
+            out = {"as_of": must(day).date().isoformat(), **out}
         except ValueError:
             raise ValueError(f"as of is a date, 2026-10-17, not {day!r}") from None
     return {"weights": out} if out else {}
@@ -424,7 +415,7 @@ def team_cards(
     out = []
     for name, d in defs.items():
         t = (teams or {}).get(name) or {}
-        until = _when(t.get("until"))
+        until = instant(t.get("until"))
         out.append(
             {
                 "name": name,
@@ -1039,11 +1030,7 @@ def sweep_line(path: str, fleet: list[Mapping[str, Any]], switch: Mapping[str, A
     (*sweep-ao-grind (ao-grind) · swept 3 d ago*), *off*, a live team with no seat yet (*ao-grind running:
     its seat comes at its next start*), or *no team: never swept*."""
     root = str(Path(path).resolve())
-    live = {
-        r.get("team")
-        for r in fleet
-        if r.get("team") and r.get("unattended") and not r.get("superseded_by") and r.get("state") not in work.DEAD
-    }
+    live = {r.get("team") for r in fleet if r.get("team") and r.get("unattended") and is_live(r)}
     mine = [
         r
         for r in fleet
@@ -1282,24 +1269,80 @@ def profile_cards(profiles: Mapping[str, profiles_mod.Profile], default: str) ->
     return out
 
 
-def org_cards(defs: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """**Org** (§4.5 screen 8): each team the org defines, read-only — its repo, its manager,
-    its techlead seat, its members by role and count, the host it lands on."""
-    out = []
-    for name, d in defs.items():
-        members: dict[str, int] = {}
-        for m in d.members:
-            members[m.role] = members.get(m.role, 0) + (m.count or 1)
+def _set_text(key: str, v: Any) -> list[tuple[str, str]]:
+    """A role overlay's value as rows of *key, text* (§4.5 screen 8 *Org*): a mapping by its dotted keys
+    (`context.bound 300k`), a token bound as a reading says it, a list joined."""
+    if isinstance(v, Mapping):
+        return [row for k, x in v.items() for row in _set_text(f"{key}.{k}", x)]
+    if key == "context.bound" and isinstance(v, int):
+        return [(key, tokens_short(v))]
+    if isinstance(v, list | tuple):
+        return [(key, ", ".join(str(x) for x in v) or "none")]
+    return [(key, "none" if v is None or v == "" else str(v))]
+
+
+def org_cards(org: Any, *, cut_over: bool = False) -> list[dict[str, Any]]:
+    """**Org** (§4.5 screen 8, screen 16 *What moves*; TD-3215): every top-level key `org.load` reads, read-only,
+    so no value of `org.yml` is drawn nowhere — a card per project, headed by its `title:` with its name beside it
+    where it has one, a row per repo with its checkouts as *host: path*; one for the `roles:` overlay, a row per role
+    with what it sets (*nothing set* for `{}`); one for `place:`, a row per team with its host; the director's, a row
+    per key it sets (*on the defaults* for `director: {}`); and, before the cut-over, a card per team as before. A key
+    the file does not set draws no row, and a card for a key it does not hold is not drawn."""
+    out: list[dict[str, Any]] = []
+    for name, p in (getattr(org, "projects", None) or {}).items():
         rows = [
-            _row("repo", d.repo),
-            _row("manager", f"{d.manager.name} · {d.manager.role}"),
-            _row("techlead", d.techlead.name if d.techlead else None, is_default=d.techlead is None),
-            _row("members", " · ".join(f"{k} ×{n}" for k, n in members.items()) or "none"),
-            _row("host", d.host or "where the start runs", is_default=not d.host),
+            _row(repo, "; ".join(f"{h}: {path}" for h, path in by_host.items()) or "no checkout named")
+            for repo, by_host in p.repos.items()
         ]
-        if d.seats:
-            rows.append(_row("seats", [f"{s.name} ({s.trigger})" for s in d.seats]))
-        out.append({"name": name, "source": str(d.source or ""), "rows": rows})
+        out.append(
+            {
+                "name": p.title or name,
+                "tag": f"project {name}" if p.title else "project",
+                "rows": rows,
+                "empty": "",
+                "mono": not p.title,
+            }
+        )
+    roles = getattr(org, "roles", None) or {}
+    if roles:
+        rows = []
+        for role, block in roles.items():
+            got = [f"{k} {t}" for key, v in block.items() for k, t in _set_text(key, v)]
+            rows.append(_row(role, " · ".join(got) or "nothing set"))
+        out.append({"name": "roles", "tag": "the org's overlay on every role", "rows": rows, "empty": "", "mono": True})
+    if place := getattr(org, "place", None) or {}:
+        rows = [_row(team, host) for team, host in place.items()]
+        out.append({"name": "place", "tag": "where a repo's team lands", "rows": rows, "empty": "", "mono": True})
+    if (d := getattr(org, "director", None)) is not None:
+        rows = []
+        if d.model:
+            rows.append(_row("model", d.model))
+        if d.logins:
+            rows.append(_row("logins", " → ".join(d.logins)))
+        if d.profile:
+            rows.append(_row("profile", d.profile))
+        if d.brief:
+            rows.append(_row("brief", d.brief))
+        out.append(
+            {"name": "director", "tag": "the org's seat", "rows": rows, "empty": "on the defaults", "mono": True}
+        )
+    if not cut_over:
+        for name, d in (getattr(org, "teams", None) or {}).items():
+            members: dict[str, int] = {}
+            for m in d.members:
+                members[m.role] = members.get(m.role, 0) + (m.count or 1)
+            rows = [
+                _row("repo", d.repo),
+                _row("manager", f"{d.manager.name} · {d.manager.role}"),
+                _row("techlead", d.techlead.name if d.techlead else None, is_default=d.techlead is None),
+                _row("members", " · ".join(f"{k} ×{n}" for k, n in members.items()) or "none"),
+                _row("host", d.host or "where the start runs", is_default=not d.host),
+            ]
+            if d.seats:
+                rows.append(_row("seats", [f"{s.name} ({s.trigger})" for s in d.seats]))
+            out.append(
+                {"name": name, "tag": "team", "source": str(d.source or ""), "rows": rows, "empty": "", "mono": True}
+            )
     return out
 
 
@@ -1390,9 +1433,9 @@ def telegram(
     tg = tg if isinstance(tg, Mapping) else {}
     now = now or datetime.now(UTC)
     last = last if isinstance(last, Mapping) else {}
-    ok = _when(last.get("last_ok"))
+    ok = instant(last.get("last_ok"))
     err = last.get("last_error") if isinstance(last.get("last_error"), Mapping) else {}
-    bad = _when(err.get("at"))
+    bad = instant(err.get("at"))
     said, failed = "", False
     if bad is not None and (ok is None or bad > ok):
         said, failed = f"last send failed {usage_clock(bad, now)}: {err.get('reason') or 'no reason given'}", True
@@ -1449,15 +1492,15 @@ def push_card(
     for d in v.get("devices") or []:
         if not isinstance(d, Mapping) or not d.get("id"):
             continue
-        ok = _when(d.get("last_ok"))
+        ok = instant(d.get("last_ok"))
         err = d.get("last_error") if isinstance(d.get("last_error"), Mapping) else {}
-        bad = _when(err.get("at"))
+        bad = instant(err.get("at"))
         last, failed = "", False
         if bad is not None and (ok is None or bad > ok):
             last, failed = f"last failed {_push_clock(bad, now)}: {err.get('reason') or 'no reason given'}", True
         elif ok is not None:
             last = f"last told {_push_clock(ok, now)}"
-        since = _when(d.get("since"))
+        since = instant(d.get("since"))
         devices.append({
             "id": str(d["id"]),
             "label": str(d.get("label") or "a device"),
@@ -1529,7 +1572,7 @@ def gauge_view(g: Mapping[str, Any] | None, billing: Any = None) -> dict[str, An
             line = spend_text(spent, "tok" if value.endswith("tok") else "")
         else:
             line = line_text({"line": w.get("line"), "reserve": w.get("reserve"), "resets": w.get("resets")})
-        resets = _when(w.get("resets"))
+        resets = instant(w.get("resets"))
         out["gauges"].append(
             {
                 "label": str(w.get("label")),
@@ -1554,10 +1597,11 @@ def gauge_view(g: Mapping[str, Any] | None, billing: Any = None) -> dict[str, An
 
 def tools_accounts(read: Mapping[str, Any] | None, nodes: Iterable[Any] = ()) -> set[str] | None:
     """The accounts the Tools page draws on a switched home (design §4.2b *The gauge*, TD-1975): their gauges and
-    reserves are its own, so the Settings page's Usage card leaves them and keeps every other — one no signed-in login
-    draws, or one seen only on a node with no report held. `nodes` are the home's reads of its nodes (§4.2b *A node's
-    logins*, TD-2767), each drawing the accounts of its report. None before the switch, or where the agent served no
-    read, where the card keeps every account."""
+    reserves are its own, and every other the home's `settings.yml` holds a reserve for is a row of its *Kept reserves*
+    (`kept_reserves`) — one no signed-in login draws, or one seen only on a node with no report held. `nodes` are the
+    home's reads of its nodes (§4.2b *A node's logins*, TD-2767), each drawing the accounts of its report.
+    None before the switch, or where the agent served no read, where the Settings page's Usage card draws every
+    account."""
     if not isinstance(read, Mapping) or not read.get("switched"):
         return None
     reads = [read, *(n for n in nodes if isinstance(n, Mapping))]
@@ -1565,37 +1609,119 @@ def tools_accounts(read: Mapping[str, Any] | None, nodes: Iterable[Any] = ()) ->
     return {str(a.get("key")) for c in cards for a in c.get("accounts") or [] if a.get("key")}
 
 
-def switched_accounts(
-    accounts: Mapping[str, Any] | None, read: Mapping[str, Any] | None, drawn: Iterable[str]
-) -> dict[str, Any]:
-    """The `gate` reply's accounts a switched home's Usage cards are drawn from (design §4.5 screen 16 *What moves*,
-    TD-3163): those the Tools page does not draw (`drawn`, `tools_accounts`). The placeholder `default`, which the
-    reply lists where no login holds the name, is left out while nothing is known of it but that name: no reserve, no
-    reading, no node and no record running under it unnamed (`""`). `read` is the home's `tools` read."""
+def _kept_text(v: Any) -> str:
+    """A kept reserve's value as `ao gate` prints it: *5%*, *10/day*, *$5*."""
+    if _is_num(v):
+        return f"{v:g}%"
+    return reserve_text(v)
+
+
+def _login_why(read: Any, lk: str, where: str) -> str:
+    """Why a login on an account draws no gauge, from the read of its host (§4.2b *Kept reserves*): *is not signed
+    in*, *names its account*, *'s tool is not found <where>* (no card of the read has it), else *is on it*."""
+    cards = read.get("tools") or [] if isinstance(read, Mapping) else []
+    for card in cards:
+        for lg in card.get("logins") or []:
+            if f"{card.get('adapter')}:{lg.get('name')}" == lk:
+                st = lg.get("state")
+                return {"not_signed_in": "is not signed in", "name_account": "names its account"}.get(st, "is on it")
+    return f"'s tool is not found {where}"
+
+
+def kept_reserves(
+    accounts: Mapping[str, Any] | None,
+    drawn: Iterable[str] | None,
+    home: Mapping[str, Any] | None,
+    nodes: Iterable[tuple[str, Any]] = (),
+) -> list[dict[str, Any]]:
+    """The Tools page's *Kept reserves* (design §4.2b *Kept reserves*, §4.5a *Tools page: Kept reserves*, TD-3214): on a
+    switched home, a row per account of the `gate` reply whose reserve or amount it carries and that no part of the page
+    draws a gauge for (`drawn`, `tools_accounts`) — its key, each window's reserve as `ao gate` prints it, and why it
+    has no gauge, read from the entry's `on` alone (the host agent's, never a name matched here), in §4.2b's order.
+    `home` is the home's `tools` read and `nodes` its reads of its nodes, `(name, read)`, for each login's state and
+    each node's `tools.unreported`. `can_clear` only on a *no login is on it* row. None of it before the switch."""
+    if drawn is None or not isinstance(home, Mapping) or not home.get("switched"):
+        return []
     drawn = set(drawn)
-    cards = (read or {}).get("tools") or []
-    names = {str(lg.get("name")) for c in cards for lg in c.get("logins") or []}
-    bare = None if profiles_mod.DEFAULT in names else _usage_key(profiles_mod.Profile(name=profiles_mod.DEFAULT))
+    reads = {str(n): r for n, r in nodes if isinstance(r, Mapping)}
+    rows: list[dict[str, Any]] = []
+    for key, a in sorted((accounts or {}).items()):
+        if key in drawn or not isinstance(a, Mapping):
+            continue
+        written = {
+            str(k): v
+            for part in ("reserves", "amounts")
+            for k, v in (a.get(part) or {}).items()
+            if v not in (None, "", {})
+        }
+        if not written:
+            continue
+        row: dict[str, Any] = {
+            "key": key,
+            "label": a.get("label") or "",
+            "windows": [f"{k} {_kept_text(v)}" for k, v in written.items()],
+            "labels": list(written),
+            "can_clear": False,
+            "aside": "",
+        }
+        on = a.get("on") if isinstance(a.get("on"), Mapping) else None
+        held = [n for n in (on or {}).get("nodes") or [] if isinstance(n, Mapping) and n.get("node")]
+        named = next((n for n in held if n.get("logins")), None)
+        unsaid = [str(n) for n in (on or {}).get("unsaid") or []]
+        if on is None:  # a host agent before TD-3214 says nothing of what is on it
+            row |= {"why": "the host agent does not say which logins are on it", "then": "change it with ao gate"}
+        elif logins_on := [str(x) for x in on.get("logins") or []]:
+            lk = logins_on[0]
+            row |= {
+                "why": f"{lk}{_gap(_login_why(home, lk, 'here'))}",
+                "then": f"it applies again once {lk} is back; change it then beside its gauge, or with ao gate",
+            }
+        elif named is not None:
+            node, lk = str(named["node"]), str(named["logins"][0])
+            why = _login_why(reads.get(node), lk, "there")
+            why = f"{lk}'s tool is not found on {node}" if why.startswith("'") else f"{lk} on {node} {why}"
+            row |= {
+                "why": why,
+                "then": f"it applies again once {lk} is back; change it then beside its gauge, or with ao gate",
+            }
+        elif held:
+            node = str(held[0]["node"])
+            r = reads.get(node) or {}
+            if r.get("too_large"):
+                row |= {"why": f"used on {node}, whose read is too large to report", "then": "change it with ao gate"}
+            elif r.get("reported") is False and r.get("switched") is False:
+                row |= {"why": f"used on {node}, which is not switched", "then": "change it with ao gate"}
+            elif r.get("reported") is False or node not in reads:
+                row |= {
+                    "why": f"used on {node}, which has not reported",
+                    "then": "change it beside its gauge there once it reports, or with ao gate",
+                }
+            else:
+                row |= {"why": f"used on {node}", "then": "change it with ao gate"}
+        elif unsaid:
+            node = unsaid[0]
+            r = reads.get(node) or {}
+            why = (
+                f"{node}'s report does not say which accounts its logins are on"
+                if not tools_mod.unreported(r) and node in reads
+                else f"no login here is on it; {node} has not reported"
+            )
+            row |= {"why": why, "then": "clear it once it reports, or with ao gate"}
+        else:
+            row |= {"why": "no login is on it", "then": "", "can_clear": True}
+            for n in sorted(reads, key=str.casefold):
+                r = reads[n]
+                if r.get("too_large"):
+                    row["aside"] = f"{n}'s read is too large to report"
+                elif r.get("reported") is False and r.get("switched") is False:
+                    row["aside"] = f"{n} is not switched, so its logins are not read here"
+                else:
+                    continue
+                break
+        rows.append(row)
+    return rows
 
-    def placeholder(key: str, a: Any) -> bool:
-        return (
-            key == bare
-            and isinstance(a, Mapping)
-            and a.get("profiles") == [profiles_mod.DEFAULT]
-            and not any(a.get(k) for k in ("reserves", "amounts", "fetched", "nodes"))
-        )
 
-    return {k: a for k, a in (accounts or {}).items() if k not in drawn and not placeholder(k, a)}
-
-
-def drawn_under(entry: Any, nodes: Iterable[Any]) -> str:
-    """The node whose part of the Tools page will draw an account the Usage card still holds (§4.2b *A node's logins*):
-    the first by name that has used it and whose report the home holds none of. `?` where the home knows no node that
-    used it and no profile of its own on it, while a node's report is missing: a home just started, which keeps in
-    memory alone what its nodes' sessions ran under. "" where no node will."""
-    silent = {str(n.get("host")) for n in nodes if isinstance(n, Mapping) and tools_mod.unreported(n)}
-    if not isinstance(entry, Mapping) or not silent:
-        return ""
-    if not entry.get("nodes") and not entry.get("profiles"):
-        return "?"
-    return next((n for n in entry.get("nodes") or () if n in silent), "")
+def _gap(why: str) -> str:
+    """*paul is on it*, but *paul's tool is not found here*."""
+    return why if why.startswith("'") else f" {why}"

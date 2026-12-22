@@ -185,6 +185,7 @@ input.input, select.input, textarea.input { width: 100%; } textarea.input.tall {
 /* Deny's optional reason (§4.5a, TD-117): button-height, and it gives way before a button does */
 input.denywhy { height: 26px; font-size: var(--t-small); padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--input); color: var(--fg); font-family: inherit; flex: 0 1 11em; min-width: 5em; width: 11em; }
 .field { display: flex; flex-direction: column; gap: 5px; } .field[hidden], .promptchips[hidden], #dirfield[hidden], #wtchips[hidden], #whenfields[hidden], #memberfield[hidden], #linepick[hidden] { display: none; }  /* a shell's Role and Lane (TD-284); the member line's pick and tick (TD-1167) */ .field > label { font-size: var(--t-cap); font-weight: 600; color: var(--strong); text-transform: uppercase; letter-spacing: .04em; }
+.field > .labelrow { align-items: center; } .field > .labelrow > label { font-size: var(--t-cap); font-weight: 600; color: var(--strong); text-transform: uppercase; letter-spacing: .04em; }  /* the Opening prompt's label beside Saved ▾ (TD-3248) */
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .grid2 > .span2 { grid-column: 1 / -1; }
 @media (max-width: 720px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }  /* the New-session form, one column of fields (§4.5 *Widths*) */
@@ -362,6 +363,8 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .boardkey { font-family: "JetBrains Mono", monospace; font-size: var(--t-mono-s); font-weight: 400 !important; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; cursor: copy; }
 .boardkey:hover { color: var(--fg); background: var(--hover); }
 .inboxpage .mailrow .st { font-size: var(--t-mono-s); color: var(--muted); } .inboxpage .mailrow .st.dflt { color: var(--strong); }
+/* a failed press's line (TD-3193) wraps its words' long paths in a narrow column, the Repo page's For you */
+.mailrow .rowerr { overflow-wrap: anywhere; }
 /* the whole text, no scroll box: a 2,000-character message reads in full, and an unbroken token wraps */
 .inboxpage .mailrow .body { font-size: var(--t-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* §4.5a **subject** (§4.10 *A subject on every entry*, TD-566): the row's first text line, bold, one line
@@ -530,6 +533,8 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .sc-slot > .status { height: calc(2 * 1.55em); padding: 0 0 0 10px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sc-slot > .status.tail { white-space: pre-line; color: var(--muted); }
 .sc-slot > .caption { height: calc(var(--lh) * 1em); } .sc-slot > .caption.ready { color: var(--fg); }
+/* the adapter line takes an empty caption's room, so the slot above it keeps its two lines (§4.5a, TD-3443) */
+.sc-slot:has(> .no-adapter) > .caption:empty { display: none; }
 /* the foot (TD-095, second pass): the next act outlined at normal strength, the rest plain links at
    normal strength — never the dimmed grey a disabled control wears — and Allow the one filled button */
 .sc-foot .btn.next { background-color: transparent; color: var(--fg); border-color: var(--muted); }
@@ -664,6 +669,37 @@ details.side .doing { margin-top: 8px; font-size: var(--t-small); line-height: 1
 .prfrom { margin-right: 6px; font-style: italic; color: var(--muted); }
 .prreply { color: var(--muted); }
 .prmiss { padding: 0 2px 4px; white-space: normal; }
+/* its two tabs in the heading (§4.5 *The Prompts card*, *Two tabs*; TD-3249): *Sent n* and *Saved n*, the one shown
+   underlined; a lone tab is the heading alone, no press. The tabs never shrink: the count line after them gives
+   way, so the summary's gap always stands between *Saved n* and it (TD-3295) */
+.ptabs { display: inline-flex; gap: 2px; flex: none; }
+.ptab { background: none; border: none; border-bottom: 2px solid transparent; padding: 2px 6px; color: var(--muted); font: inherit; font-size: var(--t-small); cursor: pointer; white-space: nowrap; }
+.ptab:hover:not(.lone) { color: var(--fg); }
+.ptab.on:not(.lone) { color: var(--fg); border-bottom-color: var(--link); }
+.ptab.lone { cursor: inherit; padding-left: 0; }
+.ptab .ptn { color: var(--muted); margin-left: 2px; }
+@media (pointer: coarse) { .ptab { min-height: 40px; padding: 2px 10px; } }  /* a touch window's 40 px presses */
+.ppane[hidden], .pfilter[hidden], .prow[hidden] { display: none; }
+.pfilter { display: block; width: 100%; margin-top: 6px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--input); color: var(--fg); font: inherit; font-size: var(--t-small); }
+/* a Saved row (§4.5 *Saved prompts*, *A row*): the press, ✎ at its right; the last picked marked; one that does not
+   read in the stalled colour, no press */
+.srow { display: flex; align-items: stretch; }
+.srow > .prbtn { flex: 1 1 auto; min-width: 0; }
+.srow .spinned { margin-left: 6px; font-family: inherit; font-size: inherit; font-style: italic; }
+.srow .sbad .prtext.mono { font-size: var(--t-mono-s); }
+.prompts > summary #promptscount { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow.picked > .prbtn { box-shadow: inset 2px 0 0 var(--link); }
+.srow .prbtn[aria-disabled="true"] { cursor: not-allowed; }
+.srow .sbad { cursor: default; } .srow .sbad .prreply { color: var(--stalled-fg); }
+.srow .sedit { flex: none; display: flex; align-items: center; padding: 0 6px; color: var(--muted); text-decoration: none; }
+.srow .sedit:hover { color: var(--fg); background: var(--hover); }
+@media (pointer: coarse) { .srow .sedit { min-width: 40px; justify-content: center; } }
+.savedlist .snone, .savedlist .smore { padding: 4px 2px; font-size: var(--t-small); }
+.savedfoot { margin-top: 6px; align-items: center; }
+.savedfoot:empty { display: none; }
+.savedfoot .sfolder { overflow-wrap: anywhere; }
+/* no pinned prompt: their places drawn empty, for the Saved tab's read to fill (TD-3249) */
+.promptchips.nopins, .composerbar .pinbar.nopins { display: none; }
 /* a Transcript opened at a prompt (§4.5 screen 9 `?at=`, TD-977) */
 .tprompt.tfound { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 4px; }
 /* design §4.5 *The Focus screen's anatomy* (TD-156): the header is two lines — the identity line
@@ -705,6 +741,16 @@ details.side .kv { margin-top: 10px; } details.side .kv dd .grants, details.side
 .composer.overlay.folded { display: none; } .composer.overlay textarea { height: auto; }
 .composerbar { padding: 6px 10px; align-items: center; }
 .composerbar .cbtext { min-width: 0; text-align: left; padding: 6px 4px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--t-body); cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the pinned prompts on the folded bar (§4.5a **the bar**, TD-3248): four and +n ▾, one row that never wraps */
+/* the bar's text keeps room to be read: a chip that does not fit beside it wraps to a second row the bar hides, and
+   `app.js` puts it in +n ▾ (TD-3248); a bar too narrow for its text and one whole chip draws none — every pinned
+   prompt stays on the open composer */
+.composerbar .cbtext { flex: 1 0 9em; }
+.composerbar .pinbar { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.composerbar .pinrow { display: flex; gap: 8px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; max-height: 32px; overflow: hidden; }
+.composerbar .pinbar .chip { white-space: nowrap; }
+@media (pointer: coarse) { .composerbar .pinrow { max-height: 40px; } }  /* a touch window's 40 px presses */
+.composerbar .pinbar.nofit { display: none; }
 .composerbar .cbtext:hover { color: var(--fg); } .composerbar .cbtext.draft { color: var(--fg); } .composerbar .cbtext.off { cursor: default; }
 .composer textarea { width: 100%; height: 72px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--input); color: var(--fg); font-size: var(--t-body); line-height: var(--lh); font-family: inherit; resize: vertical; }
 .termro { margin: 0 0 4px; }
@@ -978,6 +1024,14 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
   .mrow .mtitle, .mrow .mpr { grid-column: 1 / -1; } .mrow .mtitle { grid-row: 2; } .mrow .mpr { grid-row: 3; }
   .mrow :is(.mtitle, .mpr):empty { display: none; }
 }
+/* …and so in a facet under 420 px wide, a desk's narrow end, where its three facets stand side by side and the fixed tracks
+   left a title 10 px at 1101 (§4.5 *Widths*, §4.5a *team card: TDs in motion*, TD-3265): the same rules as above */
+.fmotion { container: fmotion / inline-size; }
+@container fmotion (max-width: 419.98px) {
+  .mrow { grid-template-columns: var(--phase-w) 18px calc(var(--ref-n, 6) * var(--mch)) minmax(0, 1fr); }
+  .mrow .mtitle, .mrow .mpr { grid-column: 1 / -1; } .mrow .mtitle { grid-row: 2; } .mrow .mpr { grid-row: 3; }
+  .mrow :is(.mtitle, .mpr):empty { display: none; }
+}
 .phase { flex: none; font-size: var(--t-cap); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 3px; color: var(--seg-fg); }
 /* the stage chip's colour, a palette name of the flow's stage (§4.9c `color`, TD-704); grey where no stage holds the
    claim — *you*, a role's word */
@@ -1002,6 +1056,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .drow .dage { flex: none; width: 4ch; text-align: right; }
 .drow .name { font-family: "JetBrains Mono", monospace; color: var(--fg); text-decoration: none; flex: none; width: calc(var(--doer-n, 12) * 1ch); overflow: hidden; text-overflow: ellipsis; }
 .drow .dtext { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dfeed .dmore { flex: none; } /* the feed's last row, *+n more on the Repo page* (TD-3197): never shrunk away */
 .repopage .rrow.drow .dtext { white-space: normal; overflow-wrap: anywhere; } /* the Repo page's words wrap */
 @media (max-width: 720px) { .drow .dtext { white-space: normal; overflow-wrap: anywhere; } } /* the columns hold */
 /* the compact card (§4.5a *card: compact*): name and pill, one line, the foot — and no state glyph */
@@ -1264,6 +1319,14 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .toolspage .toolnr { color: var(--muted); }
 .toolspage .toolnrname { font-weight: 600; }
 .toolspage .toolnrver { font-size: var(--t-mono-s); }
+/* *Kept reserves* (§4.2b, TD-3214): a ruled list in the login rows' four columns, why it has no gauge in the state's */
+.toolspage .toolskept { border-bottom: 1px solid var(--line); }
+.toolspage .toolkeptrow { display: grid; grid-template-columns: var(--tl-cols); gap: 4px 16px; align-items: start;
+  padding: 10px 14px; border-top: 1px solid var(--line); min-width: 0; box-sizing: border-box; }
+.toolspage .toolkeptrow .tlname .mono { font-weight: 600; }
+.toolspage .toolkeptrow .tlwhere { font-size: var(--t-mono-s); }
+.toolspage .toolkeptaside { margin-top: 2px; color: var(--warn-fg); }
+.toolspage .toolkeptrow:not(:has(.toolkeptclear)) .tlstate { grid-column: 3 / 5; }  /* no Clear: the why takes its room */
 @media (max-width: 720px) {
   /* on a phone a login's row is the label at the left and the state at the right, the folder and its lines under the
      label, the actions at the bottom right; a *Not ready* row stacks the same way */
@@ -1274,6 +1337,9 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
   .toolspage .tlacts:empty { display: none; }
   .toolspage .toolnr { grid-template-columns: minmax(6em, max-content) minmax(0, 1fr); }
   .toolspage .toolnr:not(:has(.toolinstall)) .tlstate { grid-column: auto; }
+  /* a kept row's why is a sentence: under the key and its reserves, never squeezed beside them */
+  .toolspage .toolkeptrow { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "where" "state" "acts"; }
+  .toolspage .toolkeptrow .tlstate, .toolspage .toolkeptrow:not(:has(.toolkeptclear)) .tlstate { text-align: left; grid-column: auto; }
   .toolspage .toolfound { padding: 0 4px; }
 }
 @media (max-width: 720px), (pointer: coarse) {
@@ -1284,6 +1350,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setpage .setpair .setrow { grid-template-columns: 160px minmax(0, 1fr); } .setpage .setpair .setrow > .note { grid-column: 2; }  /* half a row wide: the note under its field */
 .setpage .setrow { display: grid; grid-template-columns: 160px minmax(0, max-content) minmax(0, 1fr); gap: 10px; align-items: start; }
 .setpage .setrow[hidden] { display: none; }  /* .setrow sets display, which beats [hidden]: the Director card's **watch every** showed with **work** off (TD-1934) */
+/* the Director card (TD-3268): the level's pick, whose options carry what each level means, gives its note room beside
+   it and shrinks to its column; a layer's path wraps and its Open file keeps a column of its own (§4.5 *Widths*) */
+.setpage .setrow.setdirlevelrow { grid-template-columns: 160px minmax(0, max-content) minmax(12em, 1fr); }
+.setpage .setdirlevelrow > .setin { min-width: 0; }
+.setpage .setrow.setdirlayer { grid-template-columns: 160px minmax(0, 1fr) auto; }
+.setpage .setdirlayer > .note { overflow-wrap: anywhere; min-width: 0; } .setpage .setdirlayer > .btn { justify-self: start; }
 .setpage .setpullcol { display: flex; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; align-items: baseline; min-width: 0; }  /* the pull row's note and its reading, one column (TD-296 #17) */
 .setpage .setage { grid-column: 3; margin-top: -8px; }  /* the reading's age under its line (TD-233) */
 .setpage .setpicks { display: flex; flex-direction: column; gap: 4px; } .setpage .setpicks label { white-space: nowrap; max-width: 100%; } .setpage .setpicks label .note { white-space: normal; }
@@ -1307,6 +1379,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 @media (max-width: 720px) {
   .setpage .setrow, .setpage .setvals { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .setpage .setrow.setschedule, .setpage .setpair .setrow { grid-template-columns: minmax(0, 1fr); }
+  .setpage .setrow:is(.setdirlevelrow, .setdirlayer) { grid-template-columns: minmax(0, 1fr); }  /* the Director card's level and layers (TD-3268) */
   .setpage .setpair .setrow > .note { grid-column: auto; }  /* **settle**, **keep ended sessions**: one column, the note under the field */
   .setpage .setage { grid-column: auto; margin-top: 0; }
   .setpage .setweight { grid-template-columns: repeat(4, minmax(0, 1fr)) 2em; }
@@ -1473,13 +1546,17 @@ a.qstate:hover, a.qstatus:hover { text-decoration: none; color: var(--link); }
 .qmail details.more:not(.qdots) { display: none; }  /* every row's Snooze: the Queue has no Snooze (§4.5 screen 12) */
 /* the three verbs (§4.5 screen 12 *Three verbs*, TD-914): the Answer row's buttons, the recommended one outlined
    with no caption, what each leads to beside it; the ⋯, one mark always drawn, its menu the page's `details.more` */
-.qanswers .qans { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; }
+/* a button and what it leads to stay together; a consequence with no room beside its button goes under it (TD-3269) */
+.qanswers .qans, .sugg .qans { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; max-width: 100%; }
+.qans > .btn.answer { flex-shrink: 0; }
 /* the answer a could-not-be-done item was given, ticked and not pressable (TD-1843) */
 .qanswers .answer.taken:disabled { opacity: 1; cursor: default; border-style: dashed; }
 .qanswers .btn.answer { max-width: 30ch; }
 .qanswers .btn.answer .alabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qanswers .btn.answer.rec { border: 2px solid var(--link); }
 .qanswers .alead { color: var(--muted); }
+/* a board row's answer's consequence on the Inbox (TD-3269), as a card's */
+.sugg .alead { color: var(--muted); }
 /* the answer bar (§4.5 screen 12 *One answer set*, TD-1832, built by TD-1842): every Decide, Do and grey item on a card
    ends in one row — its answers, Answer…, a thin rule, Start session, a gap, then Dismiss, Copy, Open and ⋯ at the right
    edge; the answer row's buttons sit in the bar itself (`display: contents`), so the bar wraps as one row of buttons and
@@ -1549,6 +1626,13 @@ details.qdots { display: inline-block; }
 .qwin:first-child { border-left: 0; }
 .qwin[aria-pressed="true"] { background: var(--hover); color: var(--strong); font-weight: 600; }
 .qdline { border-top: 1px solid var(--line2); }
+/* Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246): the line at its foot, and a stand-in for a
+   card past the thirty that the rest no longer holds open — one quiet line, a folded card's header high, no control */
+#qupnext button.qmore, #qwaiting button.qmore, #qcompleted button.qmore { display: block; width: 100%; padding: 8px 4px; background: transparent; border: 0; border-top: 1px solid var(--line2);
+  text-align: left; cursor: pointer; font: inherit; color: var(--muted); }
+#qcompleted button.qmore { padding: 8px 14px; }  /* level with the lines' own text (TD-3331) */
+.qcard.qstand > .qhead { display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+
 .qdline:first-child { border-top: 0; }
 .qdhead { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 8px 14px; }
 .qdline.opens > .qdhead { cursor: pointer; }
@@ -1599,6 +1683,12 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .qfind input { font: inherit; font-size: var(--t-small); padding: 4px 9px; width: 18em; }
 .qfindmiss { padding-left: 0; margin-top: 6px; }
 .qring { outline: 2px solid var(--needs-fg); outline-offset: 2px; border-radius: 4px; }
+/* the promote line (§4.5a *promote line*, TD-2406): at Recently completed's head, a keyed line, no card */
+.qpromotes { margin: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.qpromote { padding: 8px 14px; font-size: var(--t-small); align-items: baseline; }
+.qpromote + .qpromote { border-top: 1px solid var(--line); }
+.qpromote .qptext { min-width: 0; overflow-wrap: anywhere; }
+.qpromote .qpact[hidden] { display: none; }
 .qother { display: flex; gap: 10px; align-items: baseline; padding: 8px 14px 8px 17px; border-top: 1px solid var(--line); font-size: var(--t-small); }
 @media (max-width: 720px) {
   /* a card's head is one wrapping row at the card's padding: the grip, the place, the moves, the id and the priority;
@@ -1666,7 +1756,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .spendpage .hatch { background: repeating-linear-gradient(45deg, var(--line), var(--line) 2px, transparent 2px, transparent 4px) !important; border: 1px solid var(--border); }
 .spendpage .spbars { display: flex; gap: 6px; align-items: stretch; height: 210px; margin-top: 10px; }
 .spendpage .spbar { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-decoration: none; color: var(--muted); }
-.spendpage .spbar .sptotal { font-size: var(--t-cap); text-align: center; white-space: nowrap; overflow: hidden; font-family: var(--mono, monospace); }
 .spendpage .spbar .spcol { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 .spendpage .spbar .spstack { flex: none; display: flex; flex-direction: column; justify-content: flex-end; border: 2px solid transparent; border-radius: 2px; box-sizing: border-box; min-height: 3px; }
 .spendpage .spbar .spstack i { display: block; min-height: 1px; }
@@ -1697,7 +1786,6 @@ html[data-qpend] #queuelists, html[data-qpend] #qfilters { visibility: hidden; }
 .spendpage .shroles .splegend { margin-top: 10px; }
 .spendpage .spkey.shfree { border: 1px solid var(--border); }
 @media (max-width: 720px) {
-  .spendpage .spbar .sptotal { display: none; }
   .spendpage .spbars { gap: 1px; }
   /* a date under every fifth bar and the picked one, over its neighbours' room, since a bar is narrower than a date */
   .spendpage .spbar .splabel { display: flex; justify-content: center; overflow: visible; visibility: hidden; }
@@ -1758,6 +1846,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .queuepage .qheldw { display: inline-block; visibility: hidden; margin: 0 4px; font-size: var(--t-mono-s); color: var(--muted); }
 .queuepage .qcard[data-waits] .qheldw { visibility: visible; }
 .qgone button, .qgone details.more, .qgone details.qdots, .qgone input, .qgone textarea, .qgone form { visibility: hidden; }
+/* a failed operation's line another page pressed, the home's, is drawn on no row the reading no longer holds; this
+   tab's own refusal stays, answered at once or by its operation (§4.4 *A press is an operation*, §4.5a, TD-3199) */
+.qgone .qpress.qp-err[data-held], .qgone .rowerr[data-held] { visibility: hidden; }
 .qgone { opacity: .7; }
 .qgonew { visibility: visible; margin-right: 8px; color: var(--muted); font-style: italic; }
 .qheaddone > .qmain > .qright button, .qheaddone > .qmain > .qright details.qdots, .qheaddone > .qmain > .qright details.more { visibility: hidden; }
@@ -2150,6 +2241,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setarea .teamtab, .setarea .setrail a { display: inline-flex; align-items: center; }
   .setarea .page a:not(.btn):not(.teamtab) { position: relative; padding-block: 13px; }  /* positioned: over the words beside it, which would take its press */
   .setarea .page .toollists a:not(.btn):not(.teamtab) { display: inline-block; padding-block: 0; line-height: 40px; }  /* links that wrap: lines 40 px apart, so none covers the next */
+  .setarea .page .cure a:not(.btn) { display: inline-block; padding-block: 0; line-height: 40px; }  /* a cure's links (*add a login*, *Tools*) the same: a line that holds one is as tall as its press, so it covers neither the line above nor the stop's − under it (TD-3221) */
+  .setarea .page .cure .btn.link { display: inline-block; height: auto; min-height: 0; padding-block: 0; line-height: 40px; vertical-align: baseline; }  /* and its presses (*Sign in*, *Clear pin*, *Check again*, *Add*), which a desk draws as words in the line (above): on a touch window at any width a press as tall as those links (TD-3271) */
   .setarea .page a.teampill:not(.btn):not(.teamtab) { padding-block: 1px; }  /* drawn as it is, its press an `::after` in the room between the rows */
   .setarea .page .teampill::after { content: ""; position: absolute; inset: -11px 0; }
   .setarea .page .teampills { gap: 22px 4px; margin-block: 14px 12px; }
@@ -2159,6 +2252,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .setarea input[type="checkbox"]::after { content: ""; position: absolute; inset: -12px -5px; }
   .setarea .page .imark { position: relative; margin-block: 12px; }
   .setarea .page .sechead:has(> a.note) { padding-bottom: 3px; }  /* clear of a link in the words under it */
+  .setpage .setcard[data-section="teams"] > .note:has(> a) { margin-block: 3px; }  /* *its team page*: clear of **Open file** over it and the **flow** pick under it (TD-3400) */
   .setarea .page .sechead .imark { margin-block: 0; }  /* centred on its head's name, which has the room */
   .setarea .page .imark::after { content: ""; position: absolute; inset: -13px; }
   .setpage .setboard .setpicks label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .35em; min-height: 40px; }  /* a radio's press is its label's */

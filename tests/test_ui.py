@@ -1153,13 +1153,13 @@ def test_the_composer_says_whether_send_starts_a_turn_or_steers_one():
     # A dead or out-of-reach session has no turn to start or steer, and the composer used to sit
     # enabled there saying nothing. Merely useless before; "starts a new turn" at a killed session
     # would be a lie, so those states are excluded ahead of the branch that says it.
-    dead = js[js.index('} else if (v.state === "exited"') : js.index("design §4.3: one button, two jobs")]
-    assert '"closed"' in dead and '"unreachable"' in dead and "compose.disabled = true" in dead
+    dead = js[js.index("} else if (AO.ended(v) ||") : js.index("design §4.3: one button, two jobs")]
+    assert '"unreachable"' in dead and "compose.disabled = true" in dead
     assert "this session's process has ended" in dead and "cannot be reached" in dead
     # the banner offers Resume only on `exited` with an adapter id, so the hint must not promise it
     # from TD-081 step 2 a `closed` record resumes too: the hint promises Resume exactly where the
     # banner offers it — on a record that holds a tool session id, whichever of the two states
-    assert '(v.state === "exited" || v.state === "closed") && v.adapter_id' in dead
+    assert "AO.ended(v) && v.adapter_id" in dead
     assert "start a new session here" in dead and "resume it under its own name" in dead
 
     # `stalled?` is a working session that stopped producing output (§4.2) — a turn in flight, so
@@ -1540,7 +1540,7 @@ def test_the_card_shows_what_the_session_says_it_is_doing_before_the_tail(tmp_pa
     at = (datetime.now(UTC) - timedelta(minutes=11)).isoformat().replace("+00:00", "Z")
     text = "rebasing the branch onto main and re-running the suite"
     said = view({**base, "doing": {"text": text, "at": at}})
-    assert said["doing"] == {"text": text, "age": "11m"}
+    assert said["doing"] == {"text": text, "age": "11m", "at": at}
     html = card.render(s=said)
     assert text in html and "says · 11m ago" in html
     assert "bypass permissions on" not in html  # the tool's chrome gives way to the session's word
@@ -1558,7 +1558,7 @@ def test_the_card_shows_what_the_session_says_it_is_doing_before_the_tail(tmp_pa
         assert "bypass permissions on" in card.render(s=d)
     # an instant it cannot read is still a line: the age is empty, the words stand
     noage = view({**base, "doing": {"text": text, "at": "half six"}})
-    assert noage["doing"] == {"text": text, "age": ""}
+    assert noage["doing"] == {"text": text, "age": "", "at": "half six"}
     assert text in card.render(s=noage)
 
 
@@ -2097,39 +2097,35 @@ def test_the_definition_names_its_roles_in_order_with_their_holders():
     )
 
 
-def test_a_roles_saved_prompts_are_chips_on_focus_and_new_session(tmp_path, monkeypatch):
-    """design §4.5a *Focus composer* and *New session* **prompt chips** (§4.8, TD-161, built by
-    TD-170): the role's `prompts:` in the file's order, each a chip whose `title` and `data-text` are
-    its text — the definition's words, escaped; none for a record whose role has none; `/api/roles`
-    and New session's options carry them for the Role pick."""
+def test_pinned_prompts_stand_on_focus_and_saved_is_on_new_session(tmp_path, monkeypatch):
+    """design §4.5a *Focus composer* **pinned prompts** and *New session* **Saved ▾** (§4.5 *Saved prompts*,
+    TD-3248, in place of TD-170's role chips): the Focus render draws the person's pinned prompts it is handed, each
+    chip's `data-text` the body, escaped; New session draws **Saved ▾** beside the Opening prompt where its count is
+    above none, and a role's options carry no prompts."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     from shiftlead.ui import app as uiapp
 
-    (tmp_path / ".shiftlead.yml").write_text(
-        "roles:\n  plain:\n    prompts:\n      - {label: review PR, text: 'Review PR <9> now.'}\n"
-        "      - {label: sweep, text: /stranded-work}\n"
-    )
     rec = {"id": "ao-p", "name": "mine", "kind": "agent", "adapter": "claude-code", "dir": str(tmp_path),
            "repo": str(tmp_path), "state": "idle", "role": "plain", "unattended": False, "pane": True, "tail": [],
            "since": "2026-09-19T16:00:00Z", "created": "2026-09-19T15:00:00Z", "confidence": "hook"}  # fmt: skip
-    prompts = uiapp.role_prompts(rec)
-    assert [p["label"] for p in prompts] == ["review PR", "sweep"]
-    assert uiapp.role_prompts({**rec, "role": "grinder"}) == [] and uiapp.role_prompts({**rec, "role": ""}) == []
+    pinned = [{"file": "10-a.md", "title": "review PR", "body": "Review PR <9> now.", "opening": "Review PR <9> now."},
+              {"file": "20-b.md", "title": "sweep", "body": "/stranded-work", "opening": "/stranded-work"}]  # fmt: skip
     v = uiapp.view(rec)
     html = uiapp.templates.get_template("focus.html").render(
-        s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions", prompts=prompts
+        s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions", pinned=pinned
     )
     chips = html[html.index('id="promptchips"') : html.index('id="send"')]
-    assert chips.index(">review PR<") < chips.index(">sweep<")  # the file's order
-    assert 'data-text="Review PR &lt;9&gt; now." title="Review PR &lt;9&gt; now."' in chips
+    assert chips.index(">review PR<") < chips.index(">sweep<")  # the files' order
+    assert 'data-text="Review PR &lt;9&gt; now."' in chips
     bare = uiapp.templates.get_template("focus.html").render(
         s={**v, "grants_all": [], "ready": []}, host="h", active="Sessions"
     )
-    assert 'id="promptchips"' not in bare  # a role without prompts, or an unattended record: no chips
-    roles = {r.name: r for r in uiapp.repoconfig.roles(uiapp.repoconfig.load(tmp_path))}
-    assert roles["plain"].to_dict()["prompts"][1]["text"] == "/stranded-work"
-    new = (uiapp.HERE / "templates" / "new.html").read_text()  # the Role pick's options carry the list
-    assert 'id="newchips"' in new and "data-prompts='{{ (r.prompts or []) | tojson }}'" in new
+    # nothing pinned: no chips, their places drawn empty for the Saved tab's read to fill (TD-3249)
+    chips = bare[bare.index('id="promptchips"') : bare.index('id="send"')]
+    assert 'nopins" id="promptchips"' in bare and "pinchip" not in chips
+    new = (uiapp.HERE / "templates" / "new.html").read_text()
+    assert 'id="newsaved"' in new and "{%- if saved_count %}" in new
+    assert "prompts" not in new.split('id="role"')[1][:900]
 
 
 def test_the_page_reads_person_through_the_agents_settings_read(client, tmp_path):

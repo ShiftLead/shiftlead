@@ -83,6 +83,29 @@ def test_a_found_row_is_drawn_only_for_a_signed_in_default_home(monkeypatch, tmp
     }
 
 
+def test_a_found_row_is_drawn_only_where_add_takes_the_folder(monkeypatch, tmp_path):
+    """A signed-in default home that is not the tool's home (`is_home` False) draws no found row: **Add** would refuse
+    it (design §4.2b *The page*, TD-3000)."""
+
+    class Homed(_Stub):
+        implements = _Stub.implements | {"is_home"}
+
+        def __init__(self, *a, home_ok, **kw):
+            super().__init__(*a, **kw)
+            self._home_ok = home_ok
+
+        def is_home(self, path):
+            return self._home_ok
+
+    _registry(
+        monkeypatch,
+        Homed("homed", found="/bin/h", home=tmp_path / "h", creds=True, home_ok=True),
+        Homed("bare", found="/bin/b", home=tmp_path / "b", creds=True, home_ok=False),
+    )
+    got = {t["adapter"]: t["found"] for t in tools.read(b"s" * 32, env={}, home=tmp_path)["tools"]}
+    assert got == {"homed": [{"folder": str(tmp_path / "h"), "own_home": False, "billing": None}], "bare": []}
+
+
 def test_an_own_home_tools_found_row_says_so(monkeypatch, tmp_path):
     own = tmp_path / ".grok"
     _registry(monkeypatch, _Stub("own", found="/bin/o", home=own, creds=True, own_home=own))
@@ -321,3 +344,34 @@ def test_a_stop_is_never_held_by_the_start_read(tmp_path, monkeypatch):
         if proc.poll() is None:
             proc.kill()
         kill_private_server(Tmux(socket_name=sock_name))
+
+
+def test_a_login_off_its_tools_default_home_says_it_has_its_own_setup(monkeypatch, tmp_path):
+    """`own_setup` (design §4.2b, TD-3418): null on the default home, else the adapter's `instructions_file`; a tool
+    with no `home_env` says nothing."""
+
+    class Homed(_Stub):
+        implements = _Stub.implements | {"home_env"}
+
+        def home_env(self, home):
+            return {} if home == self._home else {"X_HOME": str(home)}
+
+    named = Homed("alpha", found="/bin/a", home=tmp_path / "a")
+    named.instructions_file = "ALPHA.md"
+    _registry(
+        monkeypatch,
+        named,
+        Homed("beta", found="/bin/b", home=tmp_path / "b"),
+        _Stub("gamma", found="/bin/c", home=tmp_path / "c"),
+    )
+    rows = {"alpha:default": "a", "alpha:work": "w", "beta:work": "w", "gamma:work": "w"}
+    data = {"logins": {k: {"folder": str(tmp_path / f)} for k, f in rows.items()}, "accounts": {}, "forgotten": {}}
+    monkeypatch.setattr(tools.logins, "load", lambda home=None: data)
+    cards = tools.read(b"s" * 32, env={}, home=tmp_path)["tools"]
+    got = {f"{c['adapter']}:{lg['name']}": lg["own_setup"] for c in cards for lg in c["logins"]}
+    assert got == {
+        "alpha:default": None,
+        "alpha:work": {"instructions": "ALPHA.md"},
+        "beta:work": {"instructions": None},
+        "gamma:work": None,
+    }

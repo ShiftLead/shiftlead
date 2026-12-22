@@ -341,3 +341,13 @@ def test_a_start_pressed_on_the_sessions_card_of_a_team_whose_repo_is_unserved_i
     assert 'data-team-act="start"' in lb_head(c)
     r = c.post("/api/teams/lb-grind/start", json={})
     assert r.status_code == 400 and r.json()["detail"] == words
+
+
+def test_an_op_event_is_passed_to_every_page_as_it_comes(tmp_path, monkeypatch):
+    """A press's operation moved (§4.4 *A press is an operation*, TD-3193): the `op` event reaches a full and a light
+    page as the home sent it, the page waiting on it ending its press by it (TD-3281)."""
+    op = {"id": "op-page-1", "state": "done", "kind": "board_edit", "target": "board:abc", "words": "decide"}
+    pushed = first_then({"event": "op", "op": op})
+    for path in ("/events", "/events?light=1"):
+        evs = received(client(monkeypatch, tmp_path, pushed, wait=0), path)
+        assert [e for e in evs if e["event"] == "op"] == [{"event": "op", "op": op}], path

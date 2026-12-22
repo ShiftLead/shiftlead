@@ -19,7 +19,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import scratch_dir
+from conftest import plain_ages, scratch_dir
 from fastapi.testclient import TestClient
 
 UI = pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui"
@@ -1403,7 +1403,9 @@ def test_log_td_is_drawn_exactly_where_the_home_says_a_session_answers_for_the_r
     assert 'if (action === "identity_log") body = { id: b.dataset.who || "" };' in js
     assert "res.to.name || res.to.id" in js  # the RPC answers `to` as {id, name}, never a bare string
     # an answer, so the row goes (only Suspend and a board decide leave it standing), and a refusal names the control
-    assert "AO.handRing(row); row.remove(); left = true;" in js  # a state row leaves on the press (TD-340)
+    assert (
+        "AO.handRing(row); AO.qPressDrawn(row); row.remove(); left = true;" in js
+    )  # a state row leaves on the press (TD-340)
     assert 'identity_log: "Log TD"' in js and "${name} failed" in js  # a row's press: `named[action]` (TD-1997)
 
 
@@ -1641,6 +1643,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = 'class="fold"' in tag or 'class="fold boardfold"' in tag or 'class="fold ledgerfold"' in tag
             # …or the Repo board's *no lane takes these* fold (TD-903): rows, never closed by a press
             fold = fold or 'class="bfold"' in tag
+            # …or a board item's *in full*, nested in its *details* or *context* (TD-3415): remembered as they are
+            fold = fold or 'class="fold infull"' in tag
             # …or a Queue card's Read (TD-911): rows with controls, never closed by a press
             fold = fold or 'class="qread"' in tag
             # …or a Read item's one line on a card (TD-911): its row with controls, never closed by a press
@@ -1807,7 +1811,7 @@ def test_an_answered_question_waits_on_them_and_is_in_neither_number():
     assert [x["id"] for x in got["waiting"]] == ["m-1"] and got["count"] == 0
     assert not got["needs"] and not got["fyi"]
     html = rows("waiting", got["waiting"])
-    assert "you answered &ldquo;merge it&rdquo;" in html and "1h 0m ago" in html
+    assert "you answered &ldquo;merge it&rdquo;" in html and "1h 0m ago" in plain_ages(html)
     assert "waiting on w1 to report the outcome" in html
     assert 'data-act="dismiss" data-id="person" data-msg="m-1"' in html
     # a question still open owes nothing yet, and a declined or lapsed one never will (§4.10)
@@ -1883,7 +1887,7 @@ def test_an_entry_handed_to_a_seat_waits_on_them_until_its_outcome_and_blocked_i
     assert "entry · debt" in html and "for shiftlead" in html and "the Inbox hides a board item" in html
     assert 'href="/focus/ao-shiftlead-techlead-ao-1"' in html and "ao-grind" in html
     assert "waiting on techlead-ao-1 to report the entry and its PR" in html
-    assert "doing: drafting TD-240 · says 10m ago" in html
+    assert "doing: drafting TD-240 · says 10m ago" in plain_ages(html)
     assert 'data-act="dismiss" data-id="person" data-msg="m-h1"' in html
     assert 'data-act="reply"' not in html and 'data-act="snooze"' not in html
     # its holder exited half way: still waiting, uncounted, and the row says so
@@ -2117,7 +2121,7 @@ def test_the_asker_doing_line_is_the_shape_every_other_surface_draws():
     got = sections_of([e], fleet=[{"id": "ao-w1", "state": "working",
                                    "doing": {"text": "rebasing #269", "at": "2026-09-19T11:30:00Z"}}])  # fmt: skip
     html = rows("waiting", got["waiting"])
-    assert "doing: rebasing #269 · says 30m ago" in html
+    assert "doing: rebasing #269 · says 30m ago" in plain_ages(html)
     # no `doing`, no line — and a malformed one costs the line, never the page
     assert "doing:" not in rows("waiting", sections_of([answered("m-2")], fleet=[{"id": "ao-w1"}])["waiting"])
     assert "doing:" not in rows(
@@ -2463,7 +2467,9 @@ def test_suspend_is_offered_only_where_there_is_something_to_stop_and_leaves_the
         'const keeps = ["suspend", "board_decide", "board_hand", "board_reply", "board_notright", "board_add"]'
         ".includes(key);" in js
     )
-    assert "AO.handRing(row); row.remove(); left = true;" in js  # a state row leaves on the press (TD-340)
+    assert (
+        "AO.handRing(row); AO.qPressDrawn(row); row.remove(); left = true;" in js
+    )  # a state row leaves on the press (TD-340)
     assert 'if (action === "suspend") body = { id: b.dataset.who || "" };' in js
     assert "why:" not in js.split('action === "suspend"')[1][:200]  # the agent composes the reason
 
@@ -3638,7 +3644,7 @@ def test_restart_is_on_the_restart_row_and_the_cards_menu_and_never_on_a_seat(tm
     restart = {r["sid"]: r for r in state_rows_of(records) if r["row"] == "restart"}
     member, seat = rows("needs", [restart["ao-m"]]), rows("needs", [restart["ao-s"]])
     assert member.index('data-act="restart" data-id="ao-m"') < member.index('data-act="resume" data-id="ao-m"')
-    assert 'data-act="restart" data-id="ao-s" title=' in seat and "data-confirm" not in seat
+    assert 'data-act="restart" data-id="ao-s" data-tip=' in seat and "data-confirm" not in seat
     assert 'data-act="resume" data-id="ao-s"' in seat and ">Dismiss<" in seat
     # the caption (§4.5a, TD-1422): a plain fill mark fills again after the hour; every other, held too, is yours
     assert ">fills again after the hour<" in seat and "yours now" not in seat
@@ -3663,7 +3669,7 @@ def test_restart_is_on_the_restart_row_and_the_cards_menu_and_never_on_a_seat(tm
         return html[html.index('class="menu"') :]
 
     by = {r["id"]: menu(r) for r in records}
-    assert 'data-act="restart" data-id="ao-m" title=' in by["ao-m"]  # a mark stands: the press is its answer
+    assert 'data-act="restart" data-id="ao-m" data-tip=' in by["ao-m"]  # a mark stands: the press is its answer
     assert 'data-act="restart" data-id="ao-i" data-confirm="Restart i? It is closed if still there' in by["ao-i"]
     for sid in ("ao-s", "ao-w", "ao-u", "ao-o"):  # a seat, a working one, one nothing supervises, a superseded one
         assert 'data-act="restart"' not in by[sid], sid
@@ -3744,24 +3750,27 @@ def test_every_inbox_control_has_its_verb_under_way():
     assert 'board_done: "checking off…"' in js
     row = (root / "templates/inbox_row.html").read_text()
     macro = row[row.index("{% macro row(e, section") :]
-    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 5  # each of the five row shapes
-    assert row.count('class="st rowerr"') == 5  # and nowhere else, so a row has one
+    # each of the five row shapes: a board, a ledger, a trail and a mail row by `rowerr(e)`, which draws the line the
+    # home holds for a failed press (TD-3193; a mail row's, TD-3242), hidden where there is none
+    assert macro.count('<div class="st rowerr" role="alert" hidden></div>') == 1
+    assert macro.count("{{ rowerr(e) }}") == 4
+    assert row.count('class="st rowerr"') == 3  # and nowhere else (the macro's two branches), so a row has one
     # the frame of a press: marked before the request leaves, the row out first when the press takes it
     assert (
         'pressed(key === "board_decide" ? body.answer : undefined);\n'
-        "      const res = await act(id, action2 || action, body);" in js
+        "      const res = await act(id, action2 || action, body, opPress);" in js
     )
     assert (
         'waiting = AO.toast(lifting ? "lifting the hold…" : r4 ? `${r4[0]} — writing on the board…` : '
         'action === "board" ? '
         "`${what} — landing on the board…` : `${what}…`, true, null, true);" in js
     )
-    assert "const err = AO.pressErrs[msg] || kept[msg];" in js
+    assert "const mine = AO.pressErrs[msg] || kept[msg];" in js
     # `say` is the handler's own, declared partway down it: nothing above the declaration may call it
     handler = js[js.index('const b = ev.target.closest("[data-act], [data-copy]");') :]
     assert "say(" not in handler[: handler.index("const say = ")]
     # a poll's swap keeps a press in flight as it was: out, or pending (the review of #1144)
-    assert "if (f.leaves) r.remove(); else AO.markPending(r, f.verb);" in js
+    assert "if (f.leaves) { AO.qPressDrawn(r); r.remove(); } else AO.markPending(r, f.verb);" in js
 
 
 @pytest.mark.unit

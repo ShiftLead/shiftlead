@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from sessionorc.instants import instant
 
 from . import paths
 from .scratch import LEFT_ENDED_KEEP, LEFT_ENDED_RUNS
@@ -29,10 +30,8 @@ def path() -> Path:
 
 
 def _epoch(stamp: Any) -> float | None:
-    try:
-        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
-    except (AttributeError, ValueError):
-        return None
+    at = instant(stamp)
+    return at.timestamp() if at else None
 
 
 def _clean(doc: Any) -> dict[str, list[dict[str, Any]]]:

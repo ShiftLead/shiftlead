@@ -126,6 +126,10 @@ def test_an_orphaned_steers_time_says_what_its_bound_does_for_its_team():
     assert orphan_then(e, stopped, lambda t: "start") == f"{stands} and ao-grind waits for Start"
     assert orphan_then(e, live, lambda t: "ask") == stands
     assert orphan_then(orphan("m-2", "steer", orphaned={"team": ""}), wound, lambda t: "ask") == stands
+    # TD-3173 (§4.9e): after the cut-over rule 8 writes no work, so a switched home names no team action
+    for how in ("ask", "start", "off"):
+        assert orphan_then(e, wound, lambda t, how=how: how, cut_over=True) == stands
+    assert orphan_then(e, stopped, lambda t: "start", cut_over=True) == stands
 
     then = f"{stands} and ao-grind is asked to start"
     row = {**e, "then": then, "from_open": "", "standing": {"text": "x"}}
@@ -258,6 +262,12 @@ def test_a_build_looks_row_names_no_holder_and_its_go_with_it_confirms_by_its_de
     html = rows("steering", [works])
     assert "21m left, then its default stands" in html and 'data-then="then its default stands"' in html
     assert 'data-confirm="Go with it? Works closes it: nothing is written and nobody is told."' in html
+    # TD-2992: a default whose label carries the `(default)` mark is Works too
+    marked = build_look("m-14", "steer", default="Works (default) — it reads right", bound=None)
+    marked["standing"] = mail.orphan_standing(marked, fleet, NOW)
+    assert 'data-confirm="Go with it? Works closes it: nothing is written and nobody is told."' in rows(
+        "needs", [marked]
+    )
     html = rows("needs", [other, plain, ask])
     assert 'data-confirm="Go with it? Its default is written on the board, where a session picks it up."' in html
     assert (
@@ -406,3 +416,30 @@ def test_a_live_checks_orphaned_look_keeps_the_open_lines_standing():
     assert "21m left, then its default stands" in html and "waits on you" not in html
     assert "Works closes it" not in html
     assert 'data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever' in html
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("off", [False, True])
+def test_a_switched_homes_orphaned_steer_names_no_team_action(monkeypatch, off):
+    """TD-3173 (§4.5a *Inbox row: orphaned question*; §4.9e): the page's person read of an orphaned `steer` whose
+    asker's team is wound down under `on_work: start` names the team start on a home of the first shape, and on a
+    switched home, where §6 rule 8 writes no work after the cut-over, reads *then its default stands* alone."""
+    import asyncio
+
+    from sessionorc import teamstore
+    from shiftlead.ui import app as uiapp
+    from shiftlead.ui import uiconf
+
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: off)
+    monkeypatch.setattr(uiconf, "team_on_work", lambda team: "start")
+    monkeypatch.setattr(uiapp, "org_here", lambda: (switched_org(), []))
+    e = orphan("m-1", "steer", default="drop it", bound=iso(datetime.now(UTC) + timedelta(minutes=21)))
+    done = {"at": iso(datetime.now(UTC) - timedelta(hours=1))}
+    fleet = [{**rec("ao-x", "grinder-ao-2", "closed"), "team": "ao-grind", "unattended": True, "out_of_work": done}]
+
+    async def call(method, **params):
+        return {"entries": [e], "trail": [], "handed": []} if method == "inbox" else []
+
+    (row,) = asyncio.run(uiapp.Readings(call).person_inbox(fleet, choices=[]))["entries"]
+    stands = "then its default stands"
+    assert row["then"] == (stands if off else f"{stands} and ao-grind is started")

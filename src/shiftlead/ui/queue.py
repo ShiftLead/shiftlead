@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timedelta
+from html import unescape as html_unescape
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,9 @@ from sessionorc import board as board_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
+from sessionorc import reading as reading_mod
+from sessionorc.instants import instant
+from sessionorc.models import is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
@@ -51,7 +55,7 @@ from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
 from shiftlead.org import DIRECTOR_TRIGGER
 
-from .common import _age, _instant, card_path, close_state, editor_file_link, promote_reading
+from .common import _age, card_path, clauses, close_state, editor_file_link, promote_reading, said_text, stalled_title
 
 # Recently completed's window picker (§4.5 screen 12, §4.5a *Queue page, Recently completed*): its
 # words, in order, and how far back each reaches; *day* is drawn first (26–69 entries close in a day)
@@ -274,10 +278,13 @@ def _item_home(
     elif kind == "stuck":
         # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
         # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
-        # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card
+        # first an open card holds, a Do item; else the Inbox's *Needs you*: never a kept or a loose card. A pull
+        # request's (TD-3152) is its stage record's entry, else the entry it names in its repo's rows
         w = e.get("work") if isinstance(e.get("work"), Mapping) else {}
         repo = str(w.get("repo") or "").strip() or None
         held, _ = held_refs(w.get("about"), " ".join(str(r) for r in w.get("refs") or ()), index, repo)
+        if not w.get("about") and (named_by := pr_entry(index, repo, w.get("pr"))) in index:
+            held = [str(named_by)]
         if not held:
             return inbox
         card, row = index[held[0]][:2]
@@ -606,12 +613,19 @@ def synopsis_view(syn: Any) -> dict[str, Any] | None:
     TD-1536): `{editor, web}` — `editor` the person's file link to the copy on this host's disk (`editor_file_link`,
     None under `open_in: none`, a template with no `{path}`, or no copy on the disk), `web` the file on GitHub,
     `<repo_web>/blob/<branch>/<path>`, the branch percent-encoded with its `/` kept ('' where the repo's origin is
-    no GitHub). `syn` is the reading's `{editor_path, branch, path, root}` (a mapping, or `card_index`'s tuple of
-    them in that order); None where there is neither link, or no synopsis."""
+    no GitHub; read once a reading for one synopsis, TD-3410). `syn` is the reading's `{editor_path, branch, path,
+    root}` (a mapping, or `card_index`'s tuple of them in that order); None where there is neither link, or no
+    synopsis."""
     if isinstance(syn, tuple):
         syn = dict(zip(("editor_path", "branch", "path", "root"), syn, strict=False))
     if not isinstance(syn, Mapping) or not syn.get("path"):
         return None
+    key = ("queue.synopsis_view", *(str(syn.get(k) or "") for k in ("editor_path", "branch", "path", "root")))
+    got = reading_mod.once(key, lambda: _synopsis_links(syn))
+    return dict(got) if got else None
+
+
+def _synopsis_links(syn: Mapping[str, Any]) -> dict[str, Any] | None:
     editor = editor_file_link(str(syn["editor_path"])) if syn.get("editor_path") else None
     base = review_mod.repo_web(str(syn.get("root") or "")) if syn.get("root") and syn.get("branch") else ""
     web = f"{base}/blob/{quote(str(syn['branch']), safe='/')}/{syn['path']}" if base else ""
@@ -710,17 +724,36 @@ def covered(e: Mapping[str, Any], entries: Mapping[str, Mapping[str, Any]] | Non
     parts = [q for p in e.get("parts") or () for r in _refs(str(p)) if (q := own(r))]
     out = list(dict.fromkeys([*ctx, *parts]))
     if entries:
+        kids = held_members(entries)
         for ref in dict.fromkeys(ctx):
-            kids = [
-                q
-                for q, x in entries.items()
-                if isinstance(x, Mapping)
-                and (x.get("part_of") or x.get("part_of_raw"))
-                and parent_qid({**x, "repo": x.get("repo") or q.partition("#")[0]}) == ref
-                and ledger_mod.decided_by(dict(x), PERSON)
-            ]
-            out.extend(q for q in sorted(kids, key=_td_num) if q not in out)
+            out.extend(q for q in kids.get(ref, ()) if q not in out)
     return out
+
+
+# the last `entries` mapping `held_members` indexed, its size then and its index (TD-3347): one build hands every line
+# the same mapping, so each line reads the index rather than every entry; the mapping is held, so its id is not reused
+_HELD_MEMBERS: tuple[Mapping[str, Any], int, dict[str, tuple[str, ...]]] | None = None
+
+
+def held_members(entries: Mapping[str, Mapping[str, Any]]) -> dict[str, tuple[str, ...]]:
+    """`entries`' open members that carry `decision (<the person>)`, by the `<repo>#TD-n` of the entry each is directly
+    `Part of`, by number within each (TD-3347): what `covered` adds for a `Context:` ref. Indexed once a mapping — the
+    last one asked for is kept, while it is the same object of the same size — rather than every entry read again for
+    each line's each ref."""
+    global _HELD_MEMBERS
+    kept = _HELD_MEMBERS
+    if kept is not None and kept[0] is entries and kept[1] == len(entries):
+        return kept[2]
+    by: dict[str, list[str]] = {}
+    for q, x in entries.items():
+        if not isinstance(x, Mapping) or not (x.get("part_of") or x.get("part_of_raw")):
+            continue
+        ref = parent_qid({**x, "repo": x.get("repo") or q.partition("#")[0]})
+        if ref and ledger_mod.decided_by(dict(x), PERSON):
+            by.setdefault(ref, []).append(q)
+    index = {ref: tuple(sorted(qs, key=_td_num)) for ref, qs in by.items()}
+    _HELD_MEMBERS = (entries, len(entries), index)
+    return index
 
 
 def session_asks(e: Mapping[str, Any]) -> bool:
@@ -867,9 +900,9 @@ def _when(closed: Any, now: datetime) -> datetime | None:
     day (no later than now), so an entry resolved today is in *day* whatever the hour."""
     s = str(closed or "")
     if DATE_ONLY.fullmatch(s):
-        end = _instant(s + "T23:59:59+00:00")
+        end = instant(s + "T23:59:59+00:00")
         return min(end, now) if end else None
-    return _instant(s)
+    return instant(s)
 
 
 def _aged(closed: Any, at: datetime | None, now: datetime) -> str:
@@ -882,6 +915,12 @@ def _aged(closed: Any, at: datetime | None, now: datetime) -> str:
         days = (now.date() - at.date()).days
         return "today" if days <= 0 else f"{days}d"
     return _age(at.isoformat(), now)
+
+
+def _aged_from(closed: Any, at: datetime | None) -> str:
+    """The instant `_aged`'s words count from, which the page's tick reads, or "" for a date alone, whose *today* or
+    *3d* moves once a day and is no clock word (§4.5 *Responsiveness* rule 4, TD-3364)."""
+    return at.isoformat() if at is not None and not DATE_ONLY.fullmatch(str(closed or "")) else ""
 
 
 def _wins(closed: Any, at: datetime | None, now: datetime) -> list[str]:
@@ -1002,14 +1041,17 @@ def blocked_unreplied(e: Mapping[str, Any]) -> bool:
 
 
 def outcome_lifts(rows: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, str]]:
-    """`{question id: {root, id}}` from every ledger row whose `answered.lift` is stamped (§4.4 *Where Lift the hold is
-    drawn*, TD-1879): the wants join a `blocked` outcome's mail row to its entry's Lift by `mid` (TD-1843)."""
+    """`{question id: {root, id, target}}` from every ledger row whose `answered.lift` is stamped (§4.4 *Where Lift the
+    hold is drawn*, TD-1879): the wants join a `blocked` outcome's mail row to its entry's Lift by `mid` (TD-1843).
+    `target` is the lift's operation's, `ledger:<repo>#TD-n`, which the mail row names too (TD-3199)."""
     out: dict[str, dict[str, str]] = {}
     for e in rows:
         a = e.get("answered") if e.get("row") == "ledger" else None
         lift = a.get("lift") if isinstance(a, Mapping) else None
         if isinstance(lift, Mapping) and lift.get("id") and lift.get("root") and a.get("mid"):
-            out[str(a["mid"])] = {"root": str(lift.get("root") or ""), "id": str(lift["id"])}
+            tid = str(lift["id"])
+            target = f"ledger:{qid(str(e.get('name') or ''), tid)}" if e.get("name") else ""
+            out[str(a["mid"])] = {"root": str(lift.get("root") or ""), "id": tid, "target": target}
     return out
 
 
@@ -1504,6 +1546,12 @@ def _find_text(rows: list[Mapping[str, Any]]) -> str:
     return " ".join(bits).lower()
 
 
+def _line_find(rows: list[Mapping[str, Any]]) -> str:
+    """A completed line's find text: `_find_text`'s, each id and each word written once (§4.5 screen 12 *Recently
+    completed*, TD-3331) — a line's top entry is its card's id and title again, and a bare id its own whole form."""
+    return " ".join(dict.fromkeys(_find_text(rows).split()))
+
+
 def _finds(w: str, text: str) -> bool:
     """A find word in a card's or line's find text: an id whole — `TD-7` never finds TD-70 or TD-77 — and a
     title's words as written, anywhere."""
@@ -1579,7 +1627,7 @@ def card_session(card: Mapping[str, Any], fleet: Iterable[Mapping[str, Any]] | N
         rows = [
             r for r in [card.get("top"), *(card.get("rows") or [])] if isinstance(r, Mapping) and not r.get("archived")
         ]
-    live = [s for s in fleet or () if s.get("state") not in ("exited", "closed") and s.get("repo")]
+    live = [s for s in fleet or () if not is_ended(s) and s.get("repo")]
 
     def of(q: str) -> tuple[str, list[Mapping[str, Any]]]:
         repo, _, ref = q.partition("#")
@@ -1799,6 +1847,67 @@ def _tree(rows: list[dict[str, Any]], top: dict[str, Any]) -> list[dict[str, Any
     return out
 
 
+def green_words(g: Mapping[str, Any], subject: bool = False) -> str:
+    """`green_said`'s words, plain."""
+    return said_text(green_said(g, subject))
+
+
+def green_said(g: Mapping[str, Any], subject: bool = False) -> list[str | dict[str, str]]:
+    """The newest green commit's words (§4.5a *Inbox row: promote*, *promote line*; TD-2406): *passed precheck:
+    `<sha7>` <age>, n behind main* on the Inbox row, and with `subject` the Queue line's *passed precheck: `<sha7>`
+    <subject> · <age>, m behind main*. `behind` is the reading's place of the commit in `pending`, from 0.
+    As `parts` (TD-3364)."""
+    head = f"passed precheck: {g.get('sha7') or str(g.get('sha') or '')[:7]}"
+    if subject and g.get("subject"):
+        head += f" {g['subject']}"
+    n = g.get("behind")
+    tail = f"{n} behind main" if isinstance(n, int) else "behind main"
+    age = [{"since": str(g.get("at") or ""), "age": str(g["age"])}] if g.get("age") else []
+    if subject:
+        return [f"{head} · ", *age, f", {tail}" if age else tail]
+    return [head, *([" "] if age else []), *age, f", {tail}"]
+
+
+def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
+    """Recently completed's promote lines (§4.5a *Queue page, Recently completed: promote line*, §6 *The newest
+    green commit*; TD-2406): one per repo whose promote reading carries `green`, in repo-name order — *`<repo>` · live
+    `<sha7>` · main `<sha7>`, n ahead · <main's checks part> · passed precheck: `<sha7>` <subject> · <age>, m behind
+    main* — the checks part the reading's `checks` alone in the Inbox row's words, never a failure's, a standing wait's
+    or `auto`'s clause. In no count; keyed `promote-<repo>` (`qid`); its press is the Inbox row's
+    **Promote `<sha7>`**."""
+    out: list[dict[str, Any]] = []
+    for repo, r in sorted((promotes or {}).items()) if isinstance(promotes, Mapping) else ():
+        if not isinstance(r, Mapping) or not isinstance(r.get("green"), Mapping) or not r["green"].get("sha"):
+            continue
+        g = r["green"]
+        main7 = str(r.get("main") or "")[:7]
+        green = {
+            "sha": str(g["sha"]),
+            "sha7": str(g["sha"])[:7],
+            "at": str(g.get("at") or ""),
+            "age": _age(g.get("at"), now),
+            "behind": g.get("behind"),
+            "subject": str(g.get("subject") or ""),
+        }
+        checks = str(r.get("checks") or "unknown")
+        if r.get("prechecking") and r.get("prechecking") == r.get("main"):
+            part = f"prechecking {main7}"
+        elif checks == "failed":
+            part = f"checks failed on {main7}"
+        elif checks == "unknown" and r.get("checks_why"):
+            part = f"checks unknown — {r['checks_why']}"
+        else:
+            part = f"checks {checks}"
+        ahead = r.get("ahead")
+        main = f"main {main7 or 'unknown'}" + (f", {ahead} ahead" if isinstance(ahead, int) and ahead else "")
+        live = str(r.get("live") or "")[:7] or "unknown"
+        said = clauses(str(repo), f"live {live}", main, part, green_said(green, subject=True))
+        out.append(
+            {"repo": str(repo), "qid": f"promote-{repo}", "text": said_text(said), "parts": said, "green": green}
+        )
+    return out
+
+
 def queue_view(
     queue: Mapping[str, Any] | None,
     now: datetime,
@@ -1816,7 +1925,9 @@ def queue_view(
       partials, and `chips` on each where the home reads more than one repo: its `places` (a Waiting card's
       `would_be`, TD-918) are drawn each with its repo;
     - `other`: the *other work* lines, each hold that names no open entry, with its holder;
+    - `promote`: Recently completed's promote lines (`promote_lines`, TD-2406), in no count;
     - `upnext`: the whole Up next order, each card's id (a move's neighbours, §4.4 *A move lands*);
+    - `waits`: the whole Waiting order, each card's id (`#qwaiting`'s `data-waiting`, where a stub is placed);
     - `n`: the counts — cards (the whole Queue, the summary's *of m*), in progress, waiting and up next (the
       group headings), and those whose status is *needs you* (drawn nowhere; the summary counts the cards shown,
       `apply_picks`' `bar` and `summary`, TD-1311).
@@ -1902,9 +2013,10 @@ def queue_view(
                 "id": str(c.get("id") or ""),
                 "ids": [str(e.get("qid") or "") for e in ents if e.get("qid")],
                 "repo": str(c.get("id") or "").partition("#")[0],
-                "find": _find_text([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
+                "find": _line_find([*ents, {"qid": c.get("id"), "title": top.get("title")}]),
                 "at": at,
                 "age": _aged(c.get("at") or c.get("closed"), at, now),
+                "since": _aged_from(c.get("at") or c.get("closed"), at),
                 "show": _show(str(c.get("id") or ""), one_repo),
                 "priority": str(top.get("priority") or "").lower(),
                 "title": str(top.get("title") or (c.get("titles") or {}).get(c.get("id")) or ""),
@@ -1938,9 +2050,10 @@ def queue_view(
                     "kind": "row",
                     "ids": [str(r.get("qid") or "")] if r.get("qid") else [],  # the Queue's find matches it (TD-1762)
                     "repo": str(r.get("repo") or str(r.get("qid") or "").partition("#")[0]),
-                    "find": _find_text([r]),
+                    "find": _line_find([r]),
                     "at": at,
                     "age": _aged(r.get("closed"), at, now),
+                    "since": _aged_from(r.get("closed"), at),
                     "show": r["show"],
                     "priority": r["priority"],
                     "title": r.get("title") or "",
@@ -1983,6 +2096,8 @@ def queue_view(
     }
     return {
         "completed": {"lines": lines, "counts": counts},
+        # the promote lines (TD-2406): at the group's head, above any kept card, in no count
+        "promote": promote_lines(promotes, now),
         "kept": kept,
         "loose": loose,
         "in_progress": in_progress,
@@ -1990,6 +2105,7 @@ def queue_view(
         "up_next": up_next,
         "other": other,
         "upnext": [str(c["id"]) for c in up_next],
+        "waits": [str(c["id"]) for c in waiting],
         "n": n,
         "one_repo": one_repo,
         "repos": sorted(repos - {""}),
@@ -2317,6 +2433,19 @@ def filter_chips(teams: Mapping[str, str], repos: Any, picked: Any, director: bo
     }
 
 
+def card_passes(c: Mapping[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> bool:
+    """Whether an open card passes the chips and the switch, as `apply_picks` judges them: one of its repos a picked
+    chip's (or the Director chip while it carries the director's open mail), and its status *needs you* while the switch
+    is on. The find is not read: the cut is made over the whole group, and a find leaves every stub."""
+    repos: set[str] = set()
+    if picks.get("team"):
+        repos = {teams.get(t, t) for t in picks["team"] if t != DIRECTOR_PICK} - {""} or {"\0"}
+    mine = DIRECTOR_PICK in (picks.get("team") or ()) and bool((c.get("wants") or {}).get("director"))
+    if repos and not repos & set(c.get("repos") or ()) and not mine:
+        return False
+    return picks.get("filter") != "needs-you" or c.get("status") == "needs you"
+
+
 def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
     """Mark what the picks hide (`off`), never drop it: a move's neighbours are the whole Up next order,
     whatever a filter hides (§4.4 *A move lands*). A card passes when its status fits `filter` (*needs you*,
@@ -2395,3 +2524,153 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     view["summary"] = {"cards": view["shown"], "needs": k, "of": int((view.get("n") or {}).get("cards") or 0)}
     view["sumwords"] = summary_words(view["bar"], view["summary"], view["filtered"])
     return view
+
+
+# Up next's first paint (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3223, built by TD-3246): a load and a
+# re-read send the first thirty Up next cards and a stub for each of the rest, every count whole; a load of
+# thirty-five cards or fewer is sent whole, since a line for five cards or fewer is not worth its read
+UP_NEXT_SHOWN = 30
+UP_NEXT_WHOLE_AT = 35
+# Waiting's the same way (screen 12 *Waiting*: *Only what is shown*, TD-3324, built by TD-3330): its first ten, and a
+# load is whole only where Waiting has fifteen cards or fewer too (*A page is cut or whole as one*)
+WAITING_SHOWN = 10
+WAITING_WHOLE_AT = 15
+# Recently completed's lines the same way (screen 12 *Recently completed*: *Only the window's newest thirty lines are
+# sent*, TD-3324, built by TD-3331): the window's newest thirty, and a load is whole only where the day window holds
+# thirty-five lines or fewer too
+COMPLETED_SHOWN = 30
+COMPLETED_WHOLE_AT = 35
+
+_MAILROW = re.compile(r'<div class="mailrow\b[^"]*"[^>]*>')
+_ATTR = re.compile(r'\sdata-(msg|page)="([^"]*)"')
+
+
+def _item_tag(m: Mapping[str, Any]) -> tuple[str, bool]:
+    """A drawn item's key and whether it opens a message page: its row's `data-msg` and `data-page`, read off the
+    item's own drawn row, so a stub names it as the card names it (`AO.qUnitKey`). ("", False) where it draws none."""
+    got = _MAILROW.search(str(m.get("html") or ""))
+    attrs = dict(_ATTR.findall(got.group(0))) if got else {}
+    return html_unescape(attrs.get("msg") or ""), "page" in attrs
+
+
+def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
+    """A card past the thirty as its stub (§4.5 screen 12 *Up next*: *Only what is shown*): its id, its open members
+    (`ids`), every archived row it draws (`done`: its ✓ n done fold's, and an archived parent drawn in place), every
+    mail item it draws that opens a message page (`msgs`, in the card's order: Decide, Do, the person's own and the
+    answered, then Read's lines), its repos, its status, whether it carries the director's open mail, the keys of
+    its Decide and Do items (`keys`), and its *stalled* link (`stalled`, `{id, title}`) only where it has one."""
+    w = c.get("wants") or {}
+    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered")]
+    blocks += [(w.get("read") or {}).get(sec) for sec in READ_LINES]
+    msgs = [k for b in blocks for m in b or () if isinstance(m, Mapping) for k, page in [_item_tag(m)] if k and page]
+    asks = [m for b in ("decide", "do") for m in w.get(b) or () if isinstance(m, Mapping)]
+    keys = [k for m in asks if (k := _item_tag(m)[0])]
+    out = {
+        "id": str(c["id"]),
+        "ids": [str(x) for x in c.get("ids") or ()],
+        "done": [str(r.get("qid") or "") for r in c.get("rows") or () if r.get("archived") and r.get("qid")],
+        "msgs": msgs,
+        "repos": [str(r) for r in c.get("repos") or ()],
+        "status": str(c.get("status") or ""),
+        "director": bool(w.get("director")),
+        "keys": keys,
+    }
+    # the card's *stalled* as the server draws it, a link to its holder with its title (§4.5a *Queue card: stalled's
+    # hover*, TD-3421): only on a card that has one, so every other stub keeps its bytes
+    if c.get("status") == "stalled" and isinstance(sh := c.get("stalled_holder"), Mapping):
+        out["stalled"] = {"id": str(sh.get("id") or ""), "title": stalled_title(sh)}
+    return out
+
+
+def page_whole(view: Mapping[str, Any], *, whole: bool, load: bool) -> bool:
+    """Whether a reading is sent whole, every group at once (§4.5 screen 12 *Up next*: *A page is cut or whole as
+    one*, TD-3324): `whole` (`open=up_next`, or a load with a find), or a load with Up next within `UP_NEXT_WHOLE_AT`,
+    Waiting within `WAITING_WHOLE_AT` and the day window's completed lines within `COMPLETED_WHOLE_AT` (TD-3331); a
+    re-read otherwise is cut, however few are past each group's n."""
+    if whole:
+        return True
+    day = sum(1 for ln in (view.get("completed") or {}).get("lines") or () if "day" in (ln.get("wins") or ()))
+    return load and (
+        len(view.get("up_next") or ()) <= UP_NEXT_WHOLE_AT
+        and len(view.get("waiting") or ()) <= WAITING_WHOLE_AT
+        and day <= COMPLETED_WHOLE_AT
+    )
+
+
+# a cut group's keys: its cards, how many it draws, its stubs and the stubs the picks pass (its *+n more* line)
+_CUTS = {"up_next": (UP_NEXT_SHOWN, "past", "more"), "waiting": (WAITING_SHOWN, "wpast", "wmore")}
+
+
+def cut_group(view: dict[str, Any], group: str, picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
+    """One group cut to what the first paint draws (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*),
+    after `apply_picks` has counted it whole: its first n cards in key order (`UP_NEXT_SHOWN`, `WAITING_SHOWN`) — the
+    first n a team chip or the switch passes (`team=`, `filter=needs-you`), each at its place, where the request
+    carries one — and a stub (`up_next_stub`) for every other card of the group in key order, under `past` (Up next)
+    or `wpast` (Waiting), None where nothing is past the n; `more` / `wmore` the stubs the picks pass (the group's
+    *+n more* line, a find leaving every stub). The group's whole order (`upnext`, `waits`) is kept."""
+    shown, past_key, more_key = _CUTS[group]
+    cards = list(view.get(group) or ())
+    if picks.get("filter") or picks.get("team"):
+        passed = [c for c in cards if card_passes(c, picks, teams)]
+        drawn = {id(c) for c in passed[:shown]}
+    else:
+        drawn = {id(c) for c in cards[:shown]}
+    past = [c for c in cards if id(c) not in drawn]
+    view[group] = [c for c in cards if id(c) in drawn]
+    view[past_key] = [up_next_stub(c) for c in past] or None  # nothing past the n: the group is drawn whole
+    view[more_key] = sum(1 for c in past if card_passes(c, picks, teams))
+    return view
+
+
+def line_stub(ln: Mapping[str, Any]) -> dict[str, Any]:
+    """A completed line past the window's newest thirty (§4.5 screen 12 *Recently completed*, TD-3331): what the picks,
+    the window picker's counts, the heading's share and an anchor read of it — its key (`data-key`), its entries' ids,
+    its `n`, its repos and its windows (`data-w`)."""
+    return {
+        "key": f"{ln.get('kind')}:{ln.get('show')}",
+        "ids": list(ln.get("ids") or ()),
+        "n": int(ln.get("n") or 1),
+        "repos": [str(ln.get("repo") or "")],
+        "w": list(ln.get("wins") or ()),
+    }
+
+
+def cut_lines(view: dict[str, Any], picks: Mapping[str, Any]) -> dict[str, Any]:
+    """Recently completed's sent window cut on a stubbed reading (§4.5 screen 12 *Recently completed*: *Which rule sends
+    the lines*, TD-3331), after `apply_picks` has marked each line and `send_window` picked the window: a request with
+    a find sends the window's lines whole (a stub holds no words for it); one with the switch sends every line as a stub
+    (the switch passes no line, so none is drawn and `more` is 0); any other draws the window's newest `COMPLETED_SHOWN`
+    the team chips pass and stubs the rest (`line_stub`). `completed.sent` is what is drawn, `completed.past` the stubs
+    newest first (None where nothing is past), `completed.more` the stubs the picks pass (*+n more completed*)."""
+    done = view.setdefault("completed", {"lines": [], "counts": {}})
+    sent = list(done.get("sent") if done.get("sent") is not None else done.get("lines") or ())
+    if picks.get("find"):
+        return view
+    if picks.get("filter"):
+        drawn: list[Mapping[str, Any]] = []
+    else:
+        drawn = [ln for ln in sent if not ln.get("off")][:COMPLETED_SHOWN]
+    keep = {id(ln) for ln in drawn}
+    past = [ln for ln in sent if id(ln) not in keep]
+    done["sent"] = drawn
+    done["past"] = [line_stub(ln) for ln in past] or None  # nothing past the thirty: the window is drawn whole
+    done["more"] = 0 if picks.get("filter") else sum(1 for ln in past if not ln.get("off"))
+    return view
+
+
+def bound_queue(
+    view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[str, str], *, whole: bool, load: bool
+) -> dict[str, Any]:
+    """The Queue cut to what the first paint draws, as one page (§4.5 screen 12 *Up next*: *A page is cut or whole as
+    one*): the page's judgement (`page_whole`) made once, then Up next and Waiting each cut at its own n (`cut_group`)
+    and Recently completed's window at its newest thirty (`cut_lines`, TD-3331), or none of them (`past` and `wpast`
+    None, `more` and `wmore` 0, `completed.past` None)."""
+    for _, past_key, more_key in _CUTS.values():
+        view[past_key], view[more_key] = None, 0
+    done = view.setdefault("completed", {"lines": [], "counts": {}})
+    done["past"], done["more"] = None, 0
+    if page_whole(view, whole=whole, load=load):
+        return view
+    for group in _CUTS:
+        cut_group(view, group, picks, teams)
+    return cut_lines(view, picks)

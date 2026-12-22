@@ -421,12 +421,37 @@ _UNBUILT_2740 = [
 ]  # fmt: skip
 
 
+_MARK_2740 = r"\*designed,\s+not\s+built\*"
+
+
+def _raw_2740(num: str) -> str:
+    return next(p for p in DIR.glob("*.md") if p.name.split("-", 1)[0] == num).read_text(encoding="utf-8")
+
+
+def _marked_2740(raw: str, named: str) -> bool:
+    """Whether `named`'s own paragraph or list item marks it *designed, not built* within 200 characters after it
+    (TD-3009): the window stops at a blank line or the next list item, so a neighbour's mark never counts."""
+    blocks = [re.sub(r"\s+", " ", b) for b in re.split(r"\n\s*\n|\n(?=\s*(?:[-*]|\d+\.)\s)", raw)]
+    own = [b for b in blocks if named in b]
+    return len(own) == 1 and bool(re.search(_MARK_2740, own[0][own[0].find(named) + len(named) :][:200]))
+
+
 @pytest.mark.parametrize(("num", "named"), _UNBUILT_2740, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2740)])
 def test_td_2740_ready_to_close_passages_say_they_are_not_built(num, named):
     text = _td1920_texts()[num]
     assert text.count(named) == 1, f"§{num} names {named!r} {text.count(named)} times, not once"
-    after = text[text.find(named) + len(named) :][:200]
-    assert re.search(r"\*designed, not built\*", after), f"§{num} states {named!r} as built: mark it"
+    assert _marked_2740(_raw_2740(num), named), f"§{num} states {named!r} as built: mark it"
+
+
+@pytest.mark.parametrize(("num", "named"), _UNBUILT_2740, ids=[f"{n}:{i}" for i, (n, _) in enumerate(_UNBUILT_2740)])
+def test_td_3009_each_ready_to_close_case_fails_with_its_own_mark_removed(num, named):
+    # TD-3009: a neighbour's mark once fell inside the ledger row's window; each row's case reads only its own mark.
+    raw = _raw_2740(num)
+    at = re.search(r"\s+".join(map(re.escape, named.split())), raw)
+    assert at, f"§{num} no longer names {named!r}"
+    mark = re.compile(_MARK_2740).search(raw, at.end())
+    assert mark, f"§{num} has no mark after {named!r}"
+    assert not _marked_2740(raw[: mark.start()] + raw[mark.end() :], named), f"§{num}: {named!r} passes unmarked"
 
 
 def test_td_2740_the_skill_names_the_checklist_not_ready_when():
@@ -557,3 +582,47 @@ def test_td_2862_every_4_9c_citation_in_code_and_tests_names_a_passage_of_4_9c()
                 if not all(p in said for p in parts if p):
                     stale.append(f"{path.relative_to(ROOT)}: *{cite}*")
     assert not stale, "\n".join(stale)
+
+
+def test_td_2961_glossary_design_and_reader_agree_on_pickable():
+    # TD-2961: the glossary's *pickable* and design 4.4's *Pickable is derived* name every gate the reader holds
+    # on, and say that an archived blocker releases only when it closed done or was superseded to one that did.
+    from sessionorc import ledgerboard as lb
+
+    def entry(n: int, blocked: str = "", status: str = "Open") -> str:
+        line = f"**Blocked by:** {blocked}\n" if blocked else ""
+        return f"## TD-{n}: entry {n}\n\n**Status:** {status}\n{line}\n"
+
+    cases = {
+        1: ("", True),
+        2: ("until 2099-01-01", False),
+        3: ("event (x)", False),
+        4: ("TD-90", True),
+        5: ("TD-91", False),
+        6: ("TD-92", True),
+        7: ("TD-93", False),
+        8: ("until 2000-01-01", True),
+        9: ("TD-94", False),
+    }
+    live = "# Ledger\n\n" + "".join(entry(n, b) for n, (b, _) in cases.items())
+    archive = "# Archive\n\n" + "".join(
+        entry(n, status=s)
+        for n, s in [
+            (90, "Resolved"),
+            (91, "Dropped"),
+            (92, "Superseded by TD-90"),
+            (93, "Superseded by TD-91"),
+            (94, "Frobbed"),
+        ]
+    )
+    got = {e["id"]: e["pickable"] for e in lb.pickable(live, archive, today="2026-12-15")["entries"]}
+    assert got == {f"TD-{n}": want for n, (_, want) in cases.items()}
+
+    glossary = (DIR.parent / "glossary.md").read_text(encoding="utf-8")
+    words = re.sub(r"\s+", " ", glossary[glossary.index("- **pickable** —") :].split("\n- **", 1)[0])
+    design = re.sub(r"\s+", " ", section("4.4"))
+    rule = design[design.index("**Pickable is derived, never written**") :][:3000]
+    for text in (words, rule):
+        for gate in ("decision (<person>)", "event (<name>)", "until YYYY-MM-DD", "retired", "Superseded", "Dropped"):
+            assert gate in text, gate
+    assert "every entry it names archived" not in words

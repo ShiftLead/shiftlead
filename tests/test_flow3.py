@@ -129,6 +129,9 @@ def test_the_builtins_are_the_paths_the_design_names():
         ("Review", "review", None, None),
         ("Protected read", "review", None, "protected-files"),
     ]
+    stages = yaml.safe_load((flow3.PACKAGE_DIR / "design-wise" / flow3.FILE).read_text())["stages"]
+    models = {s["name"]: s["model"] for s in stages}
+    assert (models["Build"], models["Review"], models["Protected read"]) == ("sonnet", "opus", "opus")
     every = "20 merged-pull-requests"
     assert [(a["brief"], a["every"]) for a in audits] == [("docs", every), ("tests", every)]
     records = ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**"]

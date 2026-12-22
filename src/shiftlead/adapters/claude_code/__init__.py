@@ -44,6 +44,7 @@ from sessionorc.adapters import (
     same_home,
 )
 from sessionorc.identity import ProcReader
+from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.screen import Manifest, Match, painted_text
 from sessionorc.tmux import PaneInfo
@@ -180,12 +181,50 @@ def global_config_file(profile: Profile) -> Path:
     return (d / ".claude.json") if d else Path("~/.claude.json").expanduser()
 
 
+def repository_root(cwd: Path) -> Path | None:
+    """The main worktree of the git repository `cwd` is in, read from the `.git` above it without running git
+    (`launch` runs on the host agent's loop): a `.git` directory's parent, or, for a linked worktree's `.git` file,
+    the parent of its `commondir`. None outside a repository, for a bare one, or where a file cannot be read."""
+    for d in (cwd, *cwd.parents):
+        dot = d / ".git"
+        try:
+            if dot.is_dir():
+                return d
+            if not dot.is_file():
+                continue
+            line = dot.read_text(encoding="utf-8").strip()
+            if not line.startswith("gitdir:"):
+                return None
+            gitdir = Path(line.removeprefix("gitdir:").strip())
+            gitdir = gitdir if gitdir.is_absolute() else d / gitdir
+            common = gitdir / "commondir"
+            if common.is_file():
+                gitdir = gitdir / common.read_text(encoding="utf-8").strip()
+            gitdir = Path(os.path.normpath(gitdir))
+            return gitdir.parent if gitdir.name == ".git" else None
+        except (OSError, ValueError):
+            return None
+    return None
+
+
 def pretrust(cwd: Path, profile: Profile) -> bool:
     """First-run quirk: mark `cwd` as trusted so the "trust this folder?" dialog never blocks a
-    launched session (no hook reports it). Read-modify-write of the tool's own file, atomic
-    replace, skipped when the flag is already set. Returns True when it wrote."""
+    launched session (no hook reports it), and the root of the git repository it is in: since 2.1.347
+    Claude Code keys a worktree's trust by that root, records an accepted dialog there, and asks again
+    where the root's entry, one it wrote itself, says false (TD-3366). It reads both by the folder's real
+    path, so where a symlink is on the way the entry is written there as well as at the path given
+    (TD-3368). The home folder is never written as a root: the tool keeps no trust for it.
+    Read-modify-write of the tool's own file, atomic replace, skipped when every flag is already set.
+    Returns True when it wrote."""
     path = global_config_file(profile)
     lock = path.with_name(path.name + ".shiftlead-lock")
+    real = Path(os.path.realpath(cwd))
+    home = os.path.realpath(Path.home())
+    folders = [str(cwd), str(real)]
+    # the real path's root is looked up on its own: a link inside one repository can lead into another
+    for root in (repository_root(cwd), repository_root(real)):
+        if root is not None and os.path.realpath(root) != home:
+            folders += [str(root), os.path.realpath(root)]
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with lock.open("a") as lk:
@@ -195,10 +234,14 @@ def pretrust(cwd: Path, profile: Profile) -> bool:
             fcntl.flock(lk, fcntl.LOCK_EX)
             data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
             projects = data.setdefault("projects", {})
-            entry = projects.setdefault(str(cwd), {})
-            if entry.get("hasTrustDialogAccepted") is True:
+            wrote = False
+            for folder in folders:
+                entry = projects.setdefault(folder, {})
+                if entry.get("hasTrustDialogAccepted") is not True:
+                    entry["hasTrustDialogAccepted"] = True
+                    wrote = True
+            if not wrote:
                 return False
-            entry["hasTrustDialogAccepted"] = True
             tmp = path.with_suffix(".json.shiftlead-tmp")
             tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
             tmp.chmod(0o600)
@@ -334,14 +377,13 @@ def repo_wires_cadence(cwd: Path) -> bool:
 
 
 def hook_command() -> str | None:
-    """`shiftlead-hook` on PATH, else the one beside this interpreter: a container node's host agent
-    runs from `/shiftlead/venv` with that directory off its PATH (TD-301), and a venv's console
-    scripts sit next to its python."""
-    found = shutil.which("shiftlead-hook")
-    if found is not None:
-        return found
+    """The `shiftlead-hook` beside this interpreter, by absolute path, else the one on PATH (design §4.1 *The hook
+    needs no `PATH`*, TD-3345): a venv's console scripts sit next to its python, and that directory is on no
+    unit's PATH, nor on a container node's (TD-301)."""
     beside = Path(sys.executable).parent / "shiftlead-hook"
-    return str(beside) if beside.is_file() and os.access(beside, os.X_OK) else None
+    if beside.is_file() and os.access(beside, os.X_OK):
+        return str(beside)
+    return shutil.which("shiftlead-hook")
 
 
 def _resolves(command: str) -> bool:
@@ -393,7 +435,9 @@ def write_hooks_file(profile: Profile, cwd: Path | None = None, unattended: bool
         # A bare name that the launched session cannot resolve either means no state feed at
         # all for this adapter — say so, since nothing downstream can tell.
         log.warning(
-            "shiftlead-hook not on PATH (%s); hooks for profile %s may never fire", os.environ.get("PATH"), profile.name
+            "shiftlead-hook neither beside the interpreter nor on PATH (%s); hooks for profile %s may never fire",
+            os.environ.get("PATH"),
+            profile.name,
         )
         cmd = "shiftlead-hook"
     layer = hooks_settings(profile, cmd, cadence_line, unattended, padding)
@@ -489,14 +533,6 @@ def context_file(sid: str) -> Path:
     return paths.home() / "statusline" / "context" / f"{Path(sid).name}.json"
 
 
-def _instant(at: object) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else None  # a naive time cannot be compared with an aware one
-
-
 RULES_FILE = Path(__file__).with_name("screen_rules.toml")
 # the vendor's documented install line, the native installer (design §4.2b `install_command`, TD-1971)
 INSTALL_LINE = "curl -fsSL https://claude.ai/install.sh | bash"
@@ -508,6 +544,12 @@ FAMILIES = ("fable", "opus", "sonnet", "haiku")
 # the families each plan offers, by `planDisplayName`, only where a host has run each (TD-1971: `Ultra` ran all four on
 # kmaster, 2026-11-19); a plan not here offers every family, unconfirmed
 PLAN_FAMILIES: dict[str, tuple[str, ...]] = {"Ultra": FAMILIES}
+
+
+def _record(home: Path) -> Path:
+    """The sign-in record a launch on `home` reads (§4.2b `identity`, `is_home`): `~/.claude.json` for `~/.claude`,
+    the folder's own `.claude.json` otherwise."""
+    return Path("~/.claude.json").expanduser() if same_home(home, "~/.claude") else home / ".claude.json"
 
 
 def model_family(model: object) -> str | None:
@@ -629,6 +671,7 @@ class ClaudeCodeAdapter:
     permission_channel = True  # a pending permission is answered through the hook's decision (§4.3, §4.5a)
     asking_args = ASKING_ARGS  # added to an unattended launch under `permission_prompts: all` (§4.3, TD-823)
     skip_args = [SKIP_FLAG]  # an unattended launch's own, which skip its prompts (§4.3 `skip_args`, TD-2071)
+    instructions_file = "CLAUDE.md"  # in its home: what a login with its own folder does not load (§4.9e, TD-3418)
     cadence_hook_line = CADENCE_HOOK_LINE  # the repo's own SessionStart is compared with it (§5 *The seams*)
     cadence_hook_lines_past = CADENCE_HOOK_LINES_PAST  # the earlier seeds a repo may still carry (TD-1023)
     # the optional methods it has, tested by the conformance suite (design §4.3, TD-112); no `mail`: a
@@ -885,7 +928,7 @@ class ClaudeCodeAdapter:
         if reading is None:
             return {"tokens": tokens, "at": at, "window": rep["window"]} if isinstance(tokens, int) else None
         reading = {**reading, "window": rep["window"]}
-        mine, theirs = _instant(at), _instant(reading.get("at"))
+        mine, theirs = instant(at), instant(reading.get("at"))
         if isinstance(tokens, int) and tokens > 0 and mine and theirs and mine > theirs:
             reading.update(tokens=tokens, at=at)
         return reading
@@ -1106,10 +1149,11 @@ class ClaudeCodeAdapter:
         return [self.binary]
 
     def is_home(self, path: Path) -> bool:
-        """Whether `path` is a home of this tool, by what the tool writes there (§4.2b): its sign-in record or its
-        credentials — never a repo's `.claude/` of settings alone."""
+        """Whether `path` is a home of this tool, by what the tool writes there (§4.2b): its sign-in record — the
+        `.claude.json` a launch on it reads, `~/.claude.json` for `~/.claude` (TD-3000) — or its credentials; never a
+        repo's `.claude/` of settings alone."""
         p = Path(path).expanduser()
-        return any((p / mark).exists() for mark in HOME_MARKS)
+        return _record(p).exists() or any((p / mark).exists() for mark in HOME_MARKS)
 
     def new_home(self, name: str) -> Path:
         """A new login's suggested folder (§4.2b *How a login is found and made*): `~/.claude-<name>`, beside the
@@ -1125,10 +1169,8 @@ class ClaudeCodeAdapter:
         `~/.claude.json` for `~/.claude`, the folder's own otherwise. `match` is the salted `accountUuid`, which never
         leaves here; `display` is `displayName`, never an email; `plan` `planDisplayName`; `billing` read from
         `billingType`. None with no account recorded (signed out, or an API key alone)."""
-        h = Path(home).expanduser()
-        record = Path("~/.claude.json").expanduser() if same_home(h, "~/.claude") else h / ".claude.json"
         try:
-            account = json.loads(record.read_text(encoding="utf-8")).get("oauthAccount")
+            account = json.loads(_record(Path(home).expanduser()).read_text(encoding="utf-8")).get("oauthAccount")
         except (OSError, ValueError, AttributeError):
             return None
         key = account.get("accountUuid") if isinstance(account, dict) else None

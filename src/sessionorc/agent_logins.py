@@ -21,9 +21,9 @@ from typing import Any
 from sessionorc import adapters, agent_common, agent_settings, builtinstore, containers, logins
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
+from sessionorc.models import is_ended
 
 SECTION = "§4.2b *Controls and verbs*"
-ENDED = ("exited", "closed")
 
 
 class LoginsMixin:
@@ -71,7 +71,7 @@ class LoginsMixin:
         return [
             s.id
             for s in list(self.sessions.values())  # a copy: forget reads it from the write's thread
-            if s.state not in ENDED and logins.record_key(s.adapter, getattr(s, "login", None), s.profile) == lk
+            if not is_ended(s) and logins.record_key(s.adapter, getattr(s, "login", None), s.profile) == lk
         ]
 
     def _login_ended(self, lk: str) -> int:
@@ -79,7 +79,7 @@ class LoginsMixin:
         (§4.9e *A record's `profile`*, TD-2288): what a Forget leaves reading nothing until the folder is added again.
         A `<tool>:default` counts every record with no `login` or `profile`, of any tool."""
         return sum(
-            s.state in ENDED and logins.counts_for(lk, s.adapter, getattr(s, "login", None), s.profile)
+            is_ended(s) and logins.counts_for(lk, s.adapter, getattr(s, "login", None), s.profile)
             for s in list(self.sessions.values())
             if adapters.has_agent(s.adapter)
         )

@@ -30,6 +30,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from sessionorc.instants import instant
 from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_audit import LEASE_PREFIX
 from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, PullRequest, Refused, not_ours
@@ -59,13 +60,6 @@ def named(reason: str) -> list[str]:
     return list(dict.fromkeys(TID.findall(reason or "")))
 
 
-def _at(value: Any) -> datetime | None:
-    try:
-        return datetime.strptime(str(value), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except ValueError:
-        return None
-
-
 def _bare(address: str) -> str:
     """A session's id with no `@<host>`: the id service records its caller as the call reached the home, which may
     name a node's session bare where its holder is written `<id>@<node>`."""
@@ -75,12 +69,12 @@ def _bare(address: str) -> str:
 def filed_in_run(given: Iterable[Mapping[str, Any]], holder: str, started_at: Any) -> set[str]:
     """The ids the home handed out to `holder` (by its bare id) at or after `started_at`: the entries the run could
     have filed."""
-    start = _at(started_at)
+    start = instant(started_at)
     if start is None:
         return set()
     out, bare = set(), _bare(holder)
     for g in given:
-        at = _at(g.get("at"))
+        at = instant(g.get("at"))
         if _bare(str(g.get("by") or "")) == bare and at is not None and at >= start and g.get("id"):
             out.add(str(g["id"]))
     return out

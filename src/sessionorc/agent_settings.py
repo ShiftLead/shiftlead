@@ -51,11 +51,8 @@ from sessionorc.agent_common import (
     log,
 )
 from sessionorc.agent_stage import TEAM, home_call, switching
-from sessionorc.models import (
-    PERSON,
-    Session,
-    now_iso,
-)
+from sessionorc.instants import instant
+from sessionorc.models import PERSON, Session, is_ended, is_live, now_iso
 
 BUILTINS_SECTION = "§4.9d *The built-in seats and their page*"
 SWITCH_SECTION = "§4.9d *The flow pick and a switch*"
@@ -224,9 +221,9 @@ class SettingsMixin:
         a node keyed its session's profile by, or the one this host keys it by. The account key it
         merged under, or None for a session that is no live tool session, a metered profile, or
         no windows."""
-        if not adapters.has_agent(s.adapter) or s.state in ("exited", "closed") or not cleaned:
+        if not adapters.has_agent(s.adapter) or is_ended(s) or not cleaned:
             return None
-        ad = adapters.get(s.adapter)
+        ad = adapters.find(s.adapter)
         # `_metered` is read from this host's profile files, and a node's profile of the same name
         # may be another login there: a node withholds its own metered profiles (the techlead's
         # read of #783)
@@ -338,8 +335,9 @@ class SettingsMixin:
         node's logins*), whose billing it takes where no profile names it. One with no reading carries
         `windows: []`, so its card can take a first reserve; an orphan key no profile names carries `profiles: []`,
         so it is seen. An account whose profiles disagree on billing (§4.2a) is `billing: "mixed"`, each profile's in
-        `billings`, with both its percents and its amounts. A profile with unattended sessions live makes the
-        account's rows the gate's (`_gate_windows`), projected past `max_age` as the gate reads them."""
+        `billings`, with both its percents and its amounts, as is an orphan key holding both. A profile with
+        unattended sessions live makes the account's rows the gate's (`_gate_windows`), projected past `max_age` as
+        the gate reads them."""
         doc, amounts = settings_mod.reserves(whole), settings_mod.amounts(whole)
         keys = {str(k) for k in raw if settings_mod.account_key(k)}
         # each profile's account resolved once for the reading: `_account_on` asks it of every profile for every key
@@ -351,6 +349,7 @@ class SettingsMixin:
         told = self._node_accounts()
         keys |= {k for k in told if settings_mod.account_key(k)}
         records = [*self.sessions.values(), *(r for recs in self.remote.values() for r in recs.values())]
+        on_each = self._gate_on()
         # the unnamed default profile a record runs under (§6 *The profiles on an account*): `_account_on`
         # counts it as the listed name it stands for, but a reading and a chip are keyed `""`, so the
         # reply lists it on the account it resolves to, where its reading and its chip's line are found
@@ -397,8 +396,13 @@ class SettingsMixin:
                     **({"source": reading.get("source") or "asked"} if reading.get("fetched") else {}),
                 }
                 entry["windows"] = rows if billing == "subscription" else [*entry["windows"], *rows]
-            # the nodes an account was met on (§4.2b *A node's logins*): the Settings card says which will draw it. The
-            # spend ledger is on disk, so a home just started still names a metered account's
+            if not bills and billing == "subscription" and amounts.get(key):
+                # an orphan key holding both a percent and an amount carries both, so the Tools page's *Kept
+                # reserves* draws and clears every label it holds (§4.2b *Kept reserves*)
+                written = raw.get(key) if isinstance(raw.get(key), dict) else {}
+                entry["amounts"] = {label: written[label] for label in amounts[key] if label in written}
+            # the nodes an account was met on (§4.2b *A node's logins*): on a host not switched the Settings card says
+            # which will draw it. The spend ledger is on disk, so a home just started still names a metered account's
             on_nodes = {h for (h, _), k in self._usage_remote_keys.items() if k == key}
             on_nodes |= {h for h, accts in self._spend_named.items() if key in accts}
             on_nodes |= {str(h) for h in (self._spend.get(key) or {}).get("hosts") or ()}
@@ -406,8 +410,59 @@ class SettingsMixin:
             on_nodes.discard(self.host)
             if on_nodes:
                 entry["nodes"] = sorted(on_nodes)
+            if on_each is not None:
+                entry["on"] = on_each(key)
             out[key] = entry
         return out
+
+    def _gate_on(self) -> Callable[[str], dict[str, Any]] | None:
+        """What is on each account, as the `gate` entry's `on` says it on a switched host (§6 *The readers*, §4.2b
+        *Kept reserves*, TD-3214): for a key, `{logins, nodes, unsaid}` — the home's `logins.yml` logins whose account
+        is the key (its own `held`, never the entry's `profiles`, whose names are unique only per host); each node of
+        `hosts.yml` still on it, `{node, logins}`, by its held report's `held`, or, with no report held, by a use of the
+        key kept for the run (`_usage_used`, `_spend_named`, the spend ledger's `hosts`) with `logins` empty; and the
+        nodes that can say and have not — not reported (`tools.unreported`'s *has not reported its logins*), or a held
+        report with no `held`. None before the switch, where the entry carries no `on`. A node gone from `hosts.yml` is
+        in none, whatever the ledger keeps of it. A `logins.yml` that does not parse leaves `on` out too: the reply
+        still answers, and a row with no `on` withholds **Clear**."""
+        try:
+            data = logins.load()
+        except logins.LoginError:
+            return None
+        if data is None:
+            return None
+        mine = {str(lk): logins.account_of(str(lk), e) for lk, e in (data.get("logins") or {}).items()}
+        names = sorted((n for n in hosts.nodes() if n != self.host), key=str.casefold)
+        said: dict[str, dict[str, str]] = {}  # a node whose held report says what its logins are on
+        silent: set[str] = set()  # a node whose report the home does not hold
+        unsaid: list[str] = []
+        for n in names:
+            kept = self._node_tools.get(n) or {}
+            if "read" in kept and not kept.get("too_large"):
+                held = kept["read"].get("held")
+                if isinstance(held, dict):
+                    said[n] = held
+                else:
+                    unsaid.append(n)  # its host agent predates `held`
+                continue
+            silent.add(n)
+            if not kept.get("too_large") and (self.links.get(n) or {}).get("switched") is not False:
+                unsaid.append(n)  # it can report and has not: a home just started, a node re-linking
+
+        def on(key: str) -> dict[str, Any]:
+            used = {h for h, k in self._usage_used if k == key}
+            used |= {h for h, accts in self._spend_named.items() if key in accts}
+            used |= {str(h) for h in (self._spend.get(key) or {}).get("hosts") or ()}
+            nodes: list[dict[str, Any]] = []
+            for n in names:
+                if n in said:
+                    if held := sorted(lk for lk, k in said[n].items() if k == key):
+                        nodes.append({"node": n, "logins": held})
+                elif n in silent and n in used:
+                    nodes.append({"node": n, "logins": []})
+            return {"logins": sorted(lk for lk, k in mine.items() if k == key), "nodes": nodes, "unsaid": list(unsaid)}
+
+        return on
 
     def _gate_profiles(self) -> dict[str, bool]:
         """The profiles the `gate` reply lists, each to whether its adapter's `profiles()` bills it
@@ -470,6 +525,12 @@ class SettingsMixin:
             "switched_hosts": {
                 str(n): str(t.get("host") or "")
                 for n, t in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {}).items()
+                if teamstore.switched(doc, str(n))
+            },
+            # each switched team's logins in order: what New session opens on under a Team pick (§4.9e, TD-3418)
+            "switched_logins": {
+                str(n): teamstore.login_list(doc, str(n))
+                for n in (doc.get("teams") if isinstance(doc.get("teams"), dict) else {})
                 if teamstore.switched(doc, str(n))
             },
             "cut_over": teamstore.cut_over(doc),  # what **+ New team** and Delete are gated on (§4.9d)
@@ -569,17 +630,15 @@ class SettingsMixin:
         resets: datetime | None = None
         for w in (self._usage_acct.get(logins.account_of(login, held)) or {}).get("windows") or []:
             if isinstance(w, dict) and w.get("label") == window:
-                with contextlib.suppress(TypeError, ValueError):
-                    t = _parse(str(w.get("resets")))
-                    resets = t.astimezone(UTC) if t.tzinfo is not None else resets
+                resets = instant(w.get("resets"), no_offset="unreadable") or resets
         return resets
 
     def _schedule_starts(self, team: str, rule: Any, now: datetime) -> dict[str, Any]:
         """When a team's schedule next fires (§4.7 `ao schedule`, §4.5a *starts* note, TD-133): the
         upcoming reset the tick last read for this rule (`schedule_next` on the home's host record), else
         the reset in the profile's reading while it is ahead — `{at}`, with `held` while a passed reset
-        waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514); `{at: None}`
-        when nothing is known to wait for."""
+        waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514), `adapter` for a
+        member's adapter its host does not have (§4.3, TD-3443); `{at: None}` when nothing is known to wait for."""
         if not isinstance(rule, dict) or not rule.get("window"):
             return {"at": None}
         login = None
@@ -592,11 +651,8 @@ class SettingsMixin:
                 return {"at": None}
 
         def utc(value: Any) -> datetime | None:  # an offset-carrying instant, else None: never a guessed clock
-            try:
-                t = _parse(str(value))
-            except (TypeError, ValueError):
-                return None
-            return t.astimezone(UTC).replace(microsecond=0) if t.tzinfo is not None else None
+            t = instant(value, no_offset="unreadable")
+            return t and t.replace(microsecond=0)
 
         def said(t: datetime) -> str:
             return t.isoformat().replace("+00:00", "Z")
@@ -607,9 +663,9 @@ class SettingsMixin:
         which = {"login": login, "window": rule["window"]} if login else {k: rule.get(k) for k in ("profile", "window")}
         same = isinstance(nxt, dict) and all(nxt.get(k) == v for k, v in which.items())
         if same and (at := utc(nxt.get("at"))) is not None:
-            # `held` the wait's why, `link` or `tmux` (§6 *Schedule*, TD-2514); an older record's `true` was a link
+            # `held` the wait's why (§6 *Schedule*, TD-2514, TD-3443); an older record's `true` was a link
             held = nxt.get("held")
-            return {"at": said(at), **({"held": "tmux" if held == "tmux" else "link"} if held else {})}
+            return {"at": said(at), **({"held": held if held in ("tmux", "adapter") else "link"} if held else {})}
         if login:
             at = self._login_resets(login, rule["window"])
             return {"at": said(at.replace(microsecond=0))} if at is not None and at > now else {"at": None}
@@ -1494,12 +1550,7 @@ class SettingsMixin:
         records = [r for r in self._graph().values() if r.team == team]
         if doc is not None and teamstore.cut_over(doc) and teamstore.switched(doc, team):
             live = sum(  # a seat, built-in or not, is counted against no team's numbers (§4.9d *Sessions at once*)
-                r.unattended
-                and r.state not in work_mod.DEAD
-                and not r.superseded_by
-                and r.seat is None
-                and not r.builtin
-                for r in records
+                r.unattended and is_live(r) and r.seat is None and not r.builtin for r in records
             )
             marks = self._host_rec.get("teams")
             if teamstore.started(marks, team):
@@ -1849,11 +1900,7 @@ class SettingsMixin:
         where = director_work.brief_dir()
         graph = self._graph()
         here = next(
-            (
-                r
-                for r in graph.values()
-                if Path(r.dir).expanduser() == where and r.state not in ("closed", "exited") and r.by_person
-            ),
+            (r for r in graph.values() if Path(r.dir).expanduser() == where and not is_ended(r) and r.by_person),
             None,
         )
         if here is not None:

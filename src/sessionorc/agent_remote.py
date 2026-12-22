@@ -58,6 +58,7 @@ from sessionorc.models import (
     Session,
     apply_node,
     has_control,
+    is_ended,
     now_iso,
 )
 
@@ -352,7 +353,7 @@ class RemoteMixin:
         graph = self._graph() if graph is None else graph
         for c in self._ctl(s):
             other = graph.get(c)
-            if other is not None and other.state not in ("exited", "closed"):
+            if other is not None and not is_ended(other):
                 return {"id": self._address(other), "name": other.name}
         return None
 
@@ -651,7 +652,7 @@ class RemoteMixin:
         wt = Path(directory).resolve()
 
         def inside(r: Any) -> bool:
-            if r.state in ("exited", "closed") or not r.dir:
+            if is_ended(r) or not r.dir:
                 return False
             p = Path(r.dir).resolve()
             return p == wt or wt in p.parents
@@ -688,6 +689,14 @@ class RemoteMixin:
             ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
             if not ours or theirs != ours:
                 return {"id": params.get("id"), "left": True, "skipped": "build"}
+        if method == "stage_nudge":
+            # the stage pass's nudge (§4.9c act 4, TD-3459): the home's word alone, sent only to a node at this home's
+            # build — an older node knows no such call, and its record could not carry the try
+            if not mail.is_person(caller):
+                raise RpcError("a stage_nudge is the home's own pass's: a session sends none")
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                return {"id": params.get("id"), "answer": "left", "skipped": "build"}
         if method == "remove" and params.get("if_end") is not None:
             # the forget pass's remove (§4.4 *How it goes*, TD-3025): the home's word alone, sent only to a node at this
             # home's build — an older node would drop `if_end` unread and forget whatever it holds
@@ -940,6 +949,8 @@ class RemoteMixin:
                 return await self._take_answered_by_rule(host, params)
             if method == "missed":
                 return await self._take_missed(host, params)
+            if method == "tick_fault":
+                return await self._take_tick_fault(host, params)
             if method == "login_move":
                 return await self._take_login_move(host, params)
             if method == "forward":
@@ -1017,6 +1028,7 @@ class RemoteMixin:
         if not windows or not any(r is s for r in self._usage_remote_live()):
             return  # a report for a record that is no live tool session names no key
         self._usage_remote_keys[(host, s.profile)] = key  # before the merge, whose spread reads it
+        self._usage_used.add((host, key))  # the use outlives the session (§6 *The readers*, TD-3214)
         await self._usage_merge_report(s, windows, bool(params.get("fresh")), key)
 
     async def _push_usage_readings(self) -> None:

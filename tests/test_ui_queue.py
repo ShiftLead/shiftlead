@@ -253,6 +253,8 @@ def test_the_bar_draws_three_tabs_in_their_keys_order_then_the_readings_and_the_
         tools,
     )
     assert gear and gear.group(1).startswith("Settings: ")  # its word on hover and as its accessible name
+    # it holds before and after the switch: reserves are the Tools page's there, a team's stop time its page's (TD-3214)
+    assert not re.search(r"reserve|stop time|priority", gear.group(1)), gear.group(1)
     # TD-937: a toothed ring round a hub, not a sun — the sun's eight rays read as the brightness control beside it
     svg = tools[tools.index('<svg class="gear"') : tools.index("</svg>")]
     assert "<circle" in svg and svg.count("a1.65") >= 8 and "v2M" not in svg
@@ -958,7 +960,7 @@ def test_the_page_draws_the_filter_row_and_hides_what_a_pick_hides(tmp_path, mon
     assert html.index('id="qfilters"') < html.index('id="queuelists"')
     part = c.get("/queue?part=1").text
     assert 'id="qfilters"' not in part and ">Queue<" not in part
-    assert '<span id="qcounts" hidden></span>' in part
+    assert '<span id="qcounts" hidden data-sent="/queue"></span>' in part
 
 
 def test_a_passed_over_flag_is_drawn_on_its_card(tmp_path, monkeypatch):
@@ -1183,7 +1185,7 @@ def test_a_card_dots_done_or_back_to_design_draws_its_state_on_the_press():
     assert ".qstate.s-pressed { color: var(--fg); }" in css  # a state word, not dimmed
     # a refusal: the cell as it was, the ledger item's error line kept by the page; a re-read redraws one still out
     assert "const t = AO.qFind(qkey); if (t) AO.unDrawQState(t);" in js
-    assert "AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig); delete AO.inflight[qled];" in js
+    assert "AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op); delete AO.inflight[qled];" in js
     assert 'if (f && f.kind === "qrow") AO.drawQState(t, f.text, true);' in js
 
 

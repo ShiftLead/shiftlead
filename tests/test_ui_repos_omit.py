@@ -110,9 +110,11 @@ async def test_the_repos_rpc_serves_each_reading_without_what_omit_names(agent, 
     whole = copy.deepcopy(agent._repos[root])
     await agent._refresh_repos()  # a pass between the set and the calls keeps it
     async with LocalClient() as c:
-        assert await c.call("repos") == {root: whole}  # no omit: whole, as ever
+        served = await c.call("repos")
+        assert {root: {k: v for k, v in served[root].items() if k != "n"}} == {root: whole}  # no omit: whole, as ever
+        assert served[root]["n"] == agent._repos.n[root]  # and its count (§4.4 *It is never behind a press*, TD-3217)
         got = await c.call("repos", omit=["ledger.recent", "prs.recent.head", "completed"])
-    assert set(got[root]) == set(whole) - {"completed"}
+    assert set(got[root]) == set(whole) - {"completed"} | {"n"}
     assert "recent" not in got[root]["ledger"] and "head" not in got[root]["prs"]["recent"][0]
     assert got[root]["prs"]["recent"][0]["state"] == "merged"
     assert agent._repos[root]["ledger"]["recent"]  # the agent's own reading keeps every part
@@ -276,8 +278,9 @@ async def test_a_subscriber_with_an_omit_is_sent_repos_events_without_it_and_one
 
 
 def test_the_pages_one_subscriber_asks_for_its_events_and_its_seed_without_what_the_pages_omit(tmp_path, monkeypatch):
-    """The UI's fan-out keeps the reading the Org, the Repo page and a card draw, so its subscription,
-    its seed and the Inbox's counts keeper all ask for it with the page's omit (TD-754)."""
+    """The UI's fan-out keeps the reading the Org, the Repo page and a card draw, so its subscription and its seed
+    ask for it with the page's omit (TD-754); the keepers of the counts and the rows read none of a `repos` event but
+    its kind, so theirs leave out the facts (TD-3463)."""
     import asyncio
 
     from test_ui_events_light import received
@@ -315,7 +318,10 @@ def test_the_pages_one_subscriber_asks_for_its_events_and_its_seed_without_what_
     monkeypatch.setattr(ui, "LocalClient", Fake)
     received(TestClient(ui.create_app()), "/events")
     subs = [o for m, o in asked if m == "subscribe"]
-    assert subs and all(o == list(ui.REPOS_OMIT_PAGE) for o in subs)
+    assert list(ui.REPOS_OMIT_PAGE) in subs and all(
+        o in (list(ui.REPOS_OMIT_PAGE), list(ui.REPOS_OMIT_ASK)) for o in subs
+    )
+    assert list(ui.REPOS_OMIT_ASK) in subs  # the counts keeper's
     assert ("repos", list(ui.REPOS_OMIT_PAGE)) in asked  # the run's seed
     assert ("repos", None) not in asked  # nothing in the stream reads the reading whole
 

@@ -33,7 +33,8 @@ import yaml
 
 from sessionorc import cadence, gitinfo, mail, paths, yamltext
 from sessionorc import ledgerboard as lb
-from sessionorc.models import owner_word
+from sessionorc.instants import instant, must
+from sessionorc.models import is_ended, owner_word
 
 # origin's default branch as last fetched; the two usual names when `origin/HEAD` was never set
 DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master")
@@ -462,7 +463,7 @@ def in_lanes(
     rest = [{"owner": o, "n": len(ids), "ids": ids} for o, ids in by_owner.items()]
     rest.sort(key=lambda r: (-r["n"], r["owner"]))
     # live = not ended: the UI's `cards.DEAD`, written out since sessionorc never imports shiftlead
-    alive = [frozenset(r["lane"]) for r in records if r.get("lane") and r.get("state") not in ("exited", "closed")]
+    alive = [frozenset(r["lane"]) for r in records if r.get("lane") and not is_ended(r)]
     members = []
     for r in records:
         if not r.get("lane"):
@@ -1105,6 +1106,20 @@ def pick_repo[K](repo: str, paths: Mapping[K, str], names: Mapping[K, str] | Non
     return hits[0] if len(hits) == 1 else None
 
 
+def _archived(archive: str | None) -> dict[str, dict[str, Any]]:
+    """Each archived entry's `status` (its Status as written) and `successor` (a Superseded entry's id after
+    `by`, else None), by its id written `TD-NNN`: what ledgerboard's resolver protocol reads of an archived
+    entry in another repo (TD-2961). Every id `ids_in` finds is archived, whatever its fields read."""
+    gone = lb._archived_status(archive or "")
+    read: dict[str, dict[str, Any]] = {}
+    for e in lb.entries(archive or ""):  # the first entry of an id wins, as `_archived_status` reads it
+        read.setdefault(
+            _norm(e["id"]),
+            {"status": e["fields"].get("status") or "", "successor": gone.get(lb._num(e["id"]), {}).get("successor")},
+        )
+    return {tid: read.get(tid, {"status": "", "successor": None}) for tid in ids_in(archive)}
+
+
 class Registry:
     """Resolves `<repo>#TD-NNN` through the home's registry (§4.4 *Repo facts*: the host's
     `repos()`), as the script's roster does: `<repo>` is a checkout's directory name, or its origin's
@@ -1112,11 +1127,13 @@ class Registry:
     archive are read at `origin/<default>`, or in the working tree where that ref is missing. Each repo is read
     once, and only when asked; a name two checkouts share, a checkout not listed, a ledger that cannot be read or
     is a faulted v2 directory (`v2_faults`), or an id in neither file is `unresolved`, which keeps the
-    block. Each answer is ledgerboard's `(state, why)`, `why` empty unless it is unresolved (TD-585)."""
+    block. Each answer is ledgerboard's `(state, why)`, `why` empty unless it is unresolved (TD-585); an archived
+    entry's is a mapping that also carries its `status` and, Superseded, its `successor`, so ledgerboard's `_ended`
+    releases it as it does a local one — closed done, or Superseded by a chain ending in one (TD-2961)."""
 
     def __init__(self, roots: list[str]) -> None:
         self.roots = [Path(r) for r in roots]
-        self._read: dict[Path, tuple[set[str], set[str]] | None] = {}
+        self._read: dict[Path, tuple[set[str], dict[str, dict[str, Any]]] | None] = {}
         self._why: dict[Path, str] = {}  # why a checkout's ledger reads as None: unreadable, or faulted
         self._origins: dict[Path, str] = {}
 
@@ -1131,7 +1148,7 @@ class Registry:
             return pick_repo(repo, {r: self._origin(r) for r in self.roots})
         return pick_repo(repo, {}, {r: r.name for r in self.roots})
 
-    def _repo(self, root: Path) -> tuple[set[str], set[str]] | None:
+    def _repo(self, root: Path) -> tuple[set[str], dict[str, dict[str, Any]]] | None:
         if root not in self._read:
             ref = default_ref(root)
             rel = ledger_path(root)
@@ -1139,10 +1156,10 @@ class Registry:
             at, led, arch, faults = read_pair(rel, io) if io is not None else (rel, None, None, [])
             if led is None:
                 self._why[root] = fault_words(at, faults) if faults else f"{rel} cannot be read"
-            self._read[root] = None if led is None else (ids_in(led), ids_in(arch))
+            self._read[root] = None if led is None else (ids_in(led), _archived(arch))
         return self._read[root]
 
-    def __call__(self, item: str) -> tuple[str, str]:
+    def __call__(self, item: str) -> tuple[str, str] | dict[str, Any]:
         m = lb.XREPO_ITEM_RE.match(item)
         if m is None:
             return "unresolved", f"{item!r} is not <repo>#TD-NNN"
@@ -1154,7 +1171,7 @@ class Registry:
             return "unresolved", f"{root}'s {self._why[root]}"
         tid = _norm(m.group(2))
         if tid in got[1]:
-            return "archived", ""
+            return {"state": "archived", "why": "", **got[1][tid]}
         if tid in got[0]:
             return "open", ""
         return "unresolved", f"{m.group(2)} is in neither {root.name}'s ledger nor its archive"
@@ -1224,10 +1241,7 @@ def _commit_line(line: str) -> tuple[str | None, datetime | None, int | None, Tr
     at `\\x1f`, each at its first `: ` (§4.4 *Who closed it*, TD-1899)."""
     head, _, tail = line.partition("\x1d")
     parts = head.split(" ", 3)
-    try:
-        at = datetime.fromisoformat(parts[2].strip())
-    except (IndexError, ValueError):
-        at = None
+    at = instant(parts[2].strip()) if len(parts) > 2 else None
     m = SQUASH.search(parts[3]) if len(parts) > 3 else None
     trailers: Trailers = []
     for t in tail.split("\x1f"):
@@ -1701,5 +1715,5 @@ def completed(recent: list[dict[str, Any]] | None, prs: list[dict[str, Any]] | N
                 "url": str((p or {}).get("url") or ""),
             }
         )
-    out.sort(key=lambda c: datetime.fromisoformat(str(c["closed"])), reverse=True)  # offsets differ by committer
+    out.sort(key=lambda c: must(c["closed"]), reverse=True)  # offsets differ by committer
     return out

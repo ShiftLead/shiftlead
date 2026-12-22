@@ -1,6 +1,6 @@
 {#- the cure after a *cannot run* (design §4.9d *A team that cannot run says why*; §4.5a *Team page, Built-in seats page: cannot run*, TD-2770), from `shiftlead.cure`. `add` is the band's **Add a login** (`#teamadd`, `#badd`), where Add is a press, or the page whose list it is, where it is a link. `AO.cures` sends the presses -#}
 {% macro tools_link(one, node, words) %}<a href="/tools#{{ ('login-' ~ (node ~ '.' if node else '') ~ one.login) | urlencode }}">{{ words }}</a>{% endmacro %}
-{% macro press(act, one, node, words) %}<button class="btn sm link" type="button" data-cure="{{ act }}" data-cure-login="{{ one.login }}"{% if node %} data-cure-host="{{ node }}"{% endif %}{% if act == 'pin' %} data-cure-version="{{ one.version or '' }}" title="{{ help_title('clear-pin') }}"{% endif %}>{{ words }}</button>{% endmacro %}
+{% macro press(act, one, node, words) %}<button class="btn sm link" type="button" data-cure="{{ act }}" data-cure-login="{{ one.login }}"{% if node %} data-cure-host="{{ node }}"{% endif %}{% if act == 'pin' %} data-cure-version="{{ one.version or '' }}"{{ help_attr('clear-pin') }}{% endif %}>{{ words }}</button>{% endmacro %}
 {% macro named(one, node) %}<span class="mono" title="{{ one.login }}">{{ one.shown }}</span>{% endmacro %}
 {% macro cure(c, add) %}{% if c %}<span class="cure"> —{% if c.said %} {{ c.said }}{% if c.to_tools %} · <a href="/tools">Tools</a>{% endif %}{% endif %}
 {%- for x in c.logins %}{% if not loop.first %};{% endif %}

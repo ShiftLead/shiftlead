@@ -188,8 +188,10 @@ async def test_the_settings_answer_names_each_switched_teams_host(agent):
     "" where it names none, so a page's press refuses a team on another host; a team that is not switched has none."""
     await park_ticks(agent)
     settings_mod.settings_file().write_text(
-        "cut_over: 2026-11-28\nteams:\n  sam-grind: {repo: samscrape, host: laptop}\n  gd: {repo: g}\n"
+        "cut_over: 2026-11-28\nteams:\n  sam-grind: {repo: samscrape, host: laptop, logins: [claude-code:b, grok:a]}\n"
+        "  gd: {repo: g}\n"
         "  plain: {until: '2026-12-01T00:00:00Z'}\n"
     )
     got = await agent.rpc_settings()
     assert got["switched_hosts"] == {"sam-grind": "laptop", "gd": ""}
+    assert got["switched_logins"] == {"sam-grind": ["claude-code:b", "grok:a"], "gd": []}, "in order (TD-3418)"

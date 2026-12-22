@@ -276,3 +276,39 @@ def test_two_runs_of_one_session_go_one_after_the_other_the_second_saying_why(tm
             if p.poll() is None:
                 p.kill()
                 p.wait(timeout=10)
+
+
+def test_a_run_waiting_for_its_sessions_lock_holds_no_suite_slot(session, slot_tree, tmp_path, monkeypatch):  # noqa: F811
+    """TD-3007: `pytest_sessionstart` takes the session's lock before the suite slot, so a suite of four workers that
+    waits for its session's other run holds none of the machine's slots while it waits, and takes one once it runs."""
+    import fcntl
+    from functools import partial
+
+    other = os.open(session["lock"], os.O_RDWR | os.O_CREAT)  # the session's other run holds the lock
+    fcntl.flock(other, fcntl.LOCK_EX)
+    cfg = _config()
+    session["cfgs"].append(cfg)
+    cfg.option = type("Opt", (), {"numprocesses": 4})
+    cfg._tmp_path_factory = type("F", (), {"getbasetemp": staticmethod(lambda: tmp_path / "bt")})
+    seen = []
+
+    def sleep(_s):
+        seen.append((getattr(cfg, "_suite_slot", None), slot_tree["mod"].holders(slot_tree["dir"])))
+        os.close(other)
+
+    monkeypatch.setattr(conftest, "_take_run_lock", partial(conftest._take_run_lock, sleep=sleep))
+    for name in ("_temp_os_home", "sweep_dead_pytest_runs", "_mark_run", "make_git_template"):
+        monkeypatch.setattr(conftest, name, lambda *a, **k: None)
+    for var in ("PYTEST_XDIST_WORKER", "PYTEST_CURRENT_TEST"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("CADENCE_SUITE_DIR", str(slot_tree["dir"]))  # restored after: the hook sets both
+    monkeypatch.setenv("GIT_TEMPLATE_DIR", os.environ.get("GIT_TEMPLATE_DIR", ""))
+    try:
+        conftest.pytest_sessionstart(type("S", (), {"config": cfg}))
+        assert seen == [(None, [])], "a run waiting for its session's lock held a suite slot"
+        assert isinstance(cfg._run_lock_fd, int) and cfg._suite_slot is not None
+        assert [h["slot"] for h in slot_tree["mod"].holders(slot_tree["dir"])] == [cfg._suite_slot.path.name]
+    finally:
+        slot = getattr(cfg, "_suite_slot", None)
+        if slot is not None:
+            slot.release()

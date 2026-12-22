@@ -75,12 +75,15 @@ def test_the_tests_audit_counts_code_and_tests_and_measures_python_coverage():
     (tool,) = c.tools
     assert (tool.name, tool.paths, tool.format) == ("python", ("src/**/*.py",), "cobertura")
     # every module under src/ is listed, a module no test imports at nought (§4.9c *A changed file its tool's report
-    # does not list*), and the report goes where the home reads it
+    # does not list*); the report is written under the command's own temp and copied where the home reads it, since
+    # the suite refuses a write under the runner's home (TD-3203)
     assert "--cov=src" in tool.run
-    assert f'--cov-report=xml:"${cov.REPORT_ENV}"' in tool.run
+    assert '--cov-report=xml:"$T/report.xml"' in tool.run
     assert "pdm sync" in tool.run
-    # a failed test is the precheck's to read; the measure fails only where no report is written
-    assert tool.run.rstrip().endswith(f'test -s "${cov.REPORT_ENV}"; }}')
+    # a failed test is the precheck's to read; the measure fails only where no report is written or copied
+    assert tool.run.rstrip().endswith(
+        f'test -s "$T/report.xml"; }} && cp "$T/report.xml" "${cov.REPORT_ENV}" && test -s "${cov.REPORT_ENV}"'
+    )
     assert c.ignore == ("tests/**", "docs/**", "**/*.md")
     assert c.unlisted == "ignore"
     assert c.waive_max == 20

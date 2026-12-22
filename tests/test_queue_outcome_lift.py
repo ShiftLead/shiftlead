@@ -34,7 +34,7 @@ def test_an_unreplied_blocked_outcome_draws_its_entrys_lift_and_hides_the_answer
     # the answered item gives way: only the outcome is drawn, carrying the entry's stamp as its Lift
     assert [e.get("row") for e in drawn] == [None]
     (o,) = drawn
-    assert o["lift_reply"] == {"root": str(tmp_path / "r"), "id": "TD-60"}
+    assert o["lift_reply"] == {"root": str(tmp_path / "r"), "id": "TD-60", "target": "ledger:r#TD-060"}
     assert c["wants"]["answered"] == [] and c["wants"]["hidden"] == [Q]
     # out of every count and the walk, and its entry out of the walk's own entries
     assert all(m.get("item") != Q for w in ("decide", "do", "with_you", "answered") for m in c["wants"][w])
@@ -139,3 +139,13 @@ def test_an_outcome_in_the_inbox_alone_or_on_another_card_hides_nothing():
 def test_a_failed_reply_after_the_lift_ends_the_cards_hold_as_a_refusal():
     branch = APP_JS.split("if (lifting && at.liftReply) {")[1].split("if (lifting) {")[0]
     assert "AO.qcardBack(msgOf)" in branch and "refusedOn = true;" in branch
+
+
+def test_a_blocked_outcomes_row_names_its_lifts_target_beside_its_own(tmp_path):
+    """TD-3199: the row's Lift the hold is `ledger_lift_reply`, whose operation's target is the entry's
+    (`ledger:<repo>#TD-n`), not the mail row's `mail:<id>`: the row names both in `data-target`, so `AO.opEndsLines`
+    ends this tab's own failed line there at the entry's next operation on any page."""
+    _, drawn = _world(tmp_path, [_ask(outcome=BLOCKED)], asks=[_outcome()])
+    (o,) = drawn
+    head = re.search(r'<div class="mailrow"[^>]*>', card(o, "do")).group(0)
+    assert f'data-msg="{o["id"]}"' in head and f'data-target="mail:{o["id"]} ledger:{Q}"' in head

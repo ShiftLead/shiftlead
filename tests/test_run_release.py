@@ -5,10 +5,13 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 from conftest import assert_unlisted_in_real_seat, make_git_template
+
+from sessionorc import scratch
 
 HERE = Path(__file__).parent
 PASSES = "def test_ok(tmp_path):\n    (tmp_path / 'f').write_text('x')\n"
@@ -53,6 +56,45 @@ def test_a_failed_run_keeps_its_tree(tmp_path, bare, xdist):
     assert r.returncode == 1, r.stdout + r.stderr
     assert list(base.rglob("f"))
     assert_unlisted_in_real_seat(base)
+
+
+DATED = """import os, time
+
+def test_no(tmp_path):
+    now = time.time()
+    for name, ahead in (("soon", 86_401), ("month", 30 * 86_400), ("far", 40 * 366 * 86_400), ("old", -3600)):
+        (tmp_path / name).write_text("x")
+        os.utime(tmp_path / name, (now + ahead, now + ahead))
+    (tmp_path / "d").mkdir()
+    os.symlink("nowhere", tmp_path / "d" / "link")
+    os.utime(tmp_path / "d" / "link", (now + 500, now + 500), follow_symlinks=False)
+    os.utime(tmp_path / "d", (now + 500, now + 500))
+    assert False
+"""
+
+
+@pytest.mark.parametrize("xdist", [(), ("-n", "2")], ids=["alone", "xdist"])
+def test_a_failed_run_leaves_no_path_dated_within_a_year_ahead_and_the_release_takes_it(tmp_path, bare, xdist):
+    """TD-3379: one file dated a day ahead kept a failed run's whole tree from the sweeps until the date had passed."""
+    root, home = bare, tmp_path / "h"
+    home.mkdir()
+    seat = scratch.ensure_parent(root) / "aaaaaaaa"
+    seat.mkdir(mode=0o700)
+    scratch.write_owner(seat, "ao-x", home)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("TMPDIR", str(seat))
+        mp.setenv("SHIFTLEAD_SCRATCH", str(seat))
+        r = _run(tmp_path, DATED, *xdist)
+    now = time.time()
+    assert r.returncode == 1, r.stdout + r.stderr
+    (base,) = (p for p in seat.glob("pytest-of-*/pytest-*") if not p.is_symlink())
+    dated = {p.name: p.lstat().st_mtime for p in base.rglob("*")}
+    assert {"soon", "month", "far", "old", "d", "link"} <= dated.keys()
+    assert [n for n, t in dated.items() if now < t <= now + 365 * 86_400] == []
+    assert dated["far"] > now + 365 * 86_400 and dated["old"] < now - 3000
+    assert "set back to now (TD-3379)" in r.stderr and "soon" in r.stderr
+    assert scratch.release(root, home, [], now + scratch.TEST_KEEP_S - 60) == [] and base.exists()
+    assert scratch.release(root, home, [], now + scratch.TEST_KEEP_S + 60) == [] and not base.exists()
 
 
 def test_a_numbered_run_is_released_and_its_current_link_with_it(tmp_path, monkeypatch):

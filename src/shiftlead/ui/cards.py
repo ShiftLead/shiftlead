@@ -22,15 +22,20 @@ from sessionorc.agent_common import (
     _counted,
     pushed_ceiling_words,
 )
+from sessionorc.gitinfo import known_count
+from sessionorc.instants import instant
 from sessionorc.models import (
+    DEAD,
     GRANTS,
     STATE_RANK,
     State,
     context_over,
     context_reading,
     has_control,
+    is_ended,
     open_prompts,
     pr_marks,
+    repo_reading,
     report_head,
     report_line,
     report_ref,
@@ -44,6 +49,7 @@ from shiftlead import layers, repoconfig, teamrun
 from shiftlead import profiles as profiles_mod
 from shiftlead.ending import (
     NO_CLOSER,
+    adapter_missing_words,
     closer_words,
     ending_hover,
     ending_unnamed,
@@ -59,7 +65,7 @@ from shiftlead.ending import (
 from shiftlead.org import MANAGER_WHEN
 
 from . import uiconf
-from .common import _age, _instant, editor_file, editor_link, host_name, static_url, templates
+from .common import _age, _clock, editor_file, editor_link, host_name, static_url, templates
 from .transcript import transcript_editor
 
 # A record's state as its card's class (§4.5 *The card's anatomy*): the two whose word is not a class name
@@ -192,10 +198,8 @@ def pr_repo(s: Mapping[str, Any], repos: Mapping[str, Any] | None) -> str:
     reading of it."""
     if not repos or not s.get("repo"):
         return ""
-    want = str(Path(str(s["repo"])).resolve())
-    return next(
-        (str(root) for root, r in repos.items() if isinstance(r, dict) and str(Path(str(root)).resolve()) == want), ""
-    )
+    got = repo_reading(s["repo"], repos)
+    return str(got[0]) if got else ""
 
 
 def repo_pr_marks(root: str, reading: Any) -> dict[str, str]:
@@ -411,7 +415,7 @@ def view(
     # record too, so `live` says whether it was running when the link dropped
     d["down_host"] = None
     if state == "unreachable" and s.get("host_link"):
-        live = s.get("last_state") not in ("exited", "closed")
+        live = s.get("last_state") not in DEAD
         d["down_host"] = {
             "since": hl.get("since") or "",
             "why": hl.get("why") or "",
@@ -466,15 +470,18 @@ def view(
     # or `host /` before the directory of a session with no repo
     d["place_prefix"] = f"{d['place']} · " if s.get("repo") else f"{d['host']} / "
     flags = []
-    if git.get("dirty"):
+    # a known count alone draws a flag, as it draws the home's *unpushed* row (`gitinfo.known_count`, TD-3431):
+    # the two halves of the parity pair read the same counts
+    dirty, unpushed = known_count(git, "dirty"), known_count(git, "unpushed")
+    if dirty:
         flags.append("dirty")
-    if git.get("unpushed"):
+    if unpushed:
         # the one measure (design §4.2, TD-080): *exists only on this machine*, never *unmerged*
-        flags.append(f"{git['unpushed']} unpushed")
+        flags.append(f"{unpushed} unpushed")
     d["flag"] = " · ".join(flags) if state in ("idle", "exited", "stalled?", "needs-you") and flags else ""
     # the compact card's form (TD-200): clipped to fit, *47 unpushed* once read *⚠ 4* — a different
     # count. The number alone stays true; the full words are its `title`.
-    short = [f for f in ("dirty" if git.get("dirty") else "", str(git.get("unpushed") or "")) if f]
+    short = [f for f in ("dirty" if dirty else "", str(unpushed or "")) if f]
     d["flag_short"] = " · ".join(short) if d["flag"] else ""
     prof = s.get("profile") or ""
     # the Session card's summary value (design §4.5 *The Focus screen's anatomy*, TD-964): the model
@@ -635,7 +642,7 @@ def view(
     doing = s.get("doing")
     doing = doing if isinstance(doing, dict) else {}
     text = str(doing.get("text") or "").strip() if isinstance(doing.get("text"), str) else ""
-    d["doing"] = {"text": text, "age": _age(doing.get("at"), now)} if text else None
+    d["doing"] = {"text": text, "at": str(doing.get("at") or ""), "age": _age(doing.get("at"), now)} if text else None
     # design §4.5a card / Focus header **title** (§4.3 `title()`, TD-074): the session's name as its
     # tool holds it, observed from the pane and cleaned there. Display only and always shown when
     # there is one — it is a name, not a status, so it is not a fallback for the `doing` line. Empty
@@ -689,6 +696,7 @@ def view(
     # §4.5a card **held** line (§6 rule 3, TD-1564): a seat its team's stop holds says what waits for its Start
     d["stop_held_line"] = stop_held_line(s, fleet or ())
     d["stop_held_title"] = stop_held_title(s, d["stop_held_line"])
+    d["adapter_missing"] = adapter_missing(s)  # §4.5a **adapter not available** (TD-3443): a line, never the slot's
     d["brief_unsent"] = brief_unsent(s)  # §4.5a **brief not sent** (TD-339): the slot's and Focus's mark
     d["grants_all"] = list(GRANTS)
     # §4.3 *A record with no agent* (TD-665, built by TD-666): what is typed at it is a command line,
@@ -742,7 +750,7 @@ def view(
     # *Inbox row: restart*, *Inbox row: state*, TD-1494): a one-press Resume starts it attended, whatever mode it
     # ended in, so it asks first in the same words. `member_hold` is the shared sentences alone, which Reopen and
     # push appends to its own confirm.
-    resumable = d["agent"] and bool(s.get("adapter_id")) and s.get("state") in ("exited", "closed") and member
+    resumable = d["agent"] and bool(s.get("adapter_id")) and is_ended(s) and member
     d["resume_confirm"] = (
         f"Resume {who} attended? {MEMBER_HOLD} To resume it unattended, cancel and use Resume with changes… on its "
         "page, with Unattended ticked."
@@ -760,7 +768,7 @@ def view(
     d["wait_until"] = str(s.get("limited_reset") or "") if limited else ""
     # where the toggle is drawn (TD-964, TD-1408): Take over and Hand back share the acts line's one slot,
     # *Switch to unattended* alone is more ▾'s, and an ended record draws it nowhere (§4.5a *Focus: Take over*)
-    if not d["mode_act"] or s.get("state") in ("exited", "closed"):
+    if not d["mode_act"] or is_ended(s):
         d["mode_place"] = ""
     else:
         d["mode_place"] = "slot" if d["mode_act"] in ("Take over", "Hand back") else "menu"
@@ -944,15 +952,20 @@ def mode_line(s: Mapping[str, Any], by_id: Mapping[Any, Mapping[str, Any]] | Non
     return f"{word} since {at}" + (f" · {tail}" if tail else "")
 
 
-def _clock(iso: Any) -> str:
-    """An instant as the host's local clock, *14:00*, with the day once it is not today (*Thu
-    14:00*) — `stop_note`'s form, so a time on a card reads the same wherever it is. "" for anything
-    unreadable, which costs a line its time and never the page."""
-    at = _instant(iso)
-    if at is None:
-        return ""
-    at = at.astimezone()
-    return ("" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")) + f"{at:%H:%M}"
+def adapter_missing(s: Mapping[str, Any]) -> dict[str, str] | None:
+    """design §4.5a **adapter not available** line (§4.3 *An adapter this host does not have*, TD-3443): the record's
+    host has not registered the adapter of its tool, so nothing there reads its screen — on a live card and an ended
+    one, `adapter_missing_words`' sentence, what it means on hover. None while it has it."""
+    text = adapter_missing_words(s)
+    if not text:
+        return None
+    what = (
+        "it cannot be started again there until the adapter is back"
+        if is_ended(s)
+        else "its state is the last one that was read, and the host agent types nothing into it and does not restart "
+        "it until the adapter is back; its terminal works as ever"
+    )
+    return {"text": text, "full": f"{text}: {what} (design §4.3)"}
 
 
 def brief_unsent(s: Mapping[str, Any]) -> dict[str, str] | None:
@@ -961,7 +974,7 @@ def brief_unsent(s: Mapping[str, Any]) -> dict[str, str] | None:
     reached the record by `FIRST_PROMPT_BOUND` (TD-348) — *brief not sent · <reason>*, with the cure
     on hover. None while it is not so, and on an ended record."""
     err = s.get("first_prompt_error")
-    if not err or s.get("state") in ("exited", "closed"):
+    if not err or is_ended(s):
         return None
     text = f"brief not sent · {err}"
     # §4.1 *A brief whose first hook is lost* (TD-348): no hook reached the record within the bound
@@ -993,7 +1006,7 @@ def gated_view(raw: Any) -> dict[str, str] | None:
     text = f"paused · usage{team} — {prof} {raw.get('label') or '?'} {pct:g}% ≥ {line:g}%"
     if nxt := _clock(raw.get("next")):
         # a flat reserve's line moves only at the reset, where the honest word is *resets* (§4.5a)
-        same = _instant(raw.get("next")) is not None and _instant(raw.get("next")) == _instant(raw.get("resets"))
+        same = instant(raw.get("next")) is not None and instant(raw.get("next")) == instant(raw.get("resets"))
         text += f", {'resets' if same else 'line moves'} {nxt}"
     if raw.get("sent_at"):
         text += " · pause sent"
@@ -1111,13 +1124,8 @@ def starting(s: Mapping[str, Any], now: datetime) -> bool:
     wait is drawn from the record, never from the browser; 20 s on with the record still scheduled, it is pressable."""
     if s.get("state") != "scheduled" or s.get("restart_ceiling") or not s.get("start_at"):
         return False
-    try:
-        at = datetime.fromisoformat(str(s["start_at"]).replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    if at.tzinfo is None:
-        at = at.replace(tzinfo=UTC)
-    return at <= now <= at + STARTING_FOR
+    at = instant(s["start_at"])
+    return at is not None and at <= now <= at + STARTING_FOR
 
 
 def restarted_view(restarts: Any, now: datetime, ceiling: Any = None) -> dict[str, str] | None:
@@ -1134,7 +1142,7 @@ def restarted_view(restarts: Any, now: datetime, ceiling: Any = None) -> dict[st
     entries = [r for r in restarts if isinstance(r, dict)] if isinstance(restarts, list) else []
     window = []
     for r in entries:
-        at = _instant(r.get("at"))
+        at = instant(r.get("at"))
         if at is not None and now - at < RESTART_WINDOW and r.get("why") not in ("start", "fill"):
             window.append((at, r))
     if not window:
@@ -1169,10 +1177,8 @@ def brief_changed_view(bc: Any) -> dict[str, str] | None:
     never pressable, and not a state; a malformed field costs the chip and not the grid."""
     if not isinstance(bc, dict) or not bc.get("at"):
         return None
-    try:
-        when = datetime.fromisoformat(str(bc["at"]).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        when = "?"
+    at = instant(bc["at"])
+    when = at.astimezone().strftime("%Y-%m-%d %H:%M") if at else "?"
     paths = bc.get("paths") if isinstance(bc.get("paths"), list) else []
     names = ", ".join(Path(str(p)).name for p in paths) or "its files"
     return {
@@ -1292,7 +1298,7 @@ def seat_occupant(occupants: list[str], fleet: Collection[Mapping[str, Any]], no
         for p in rec.get("progress") or ()
         if isinstance(p, Mapping) and p.get("status") == "claimed" and (p.get("source") or "declared") == "declared"
     ]
-    live = [p for p in claims if (at := _instant(p.get("at"))) is not None and now - at < mail.LEASE_TTL]
+    live = [p for p in claims if (at := instant(p.get("at"))) is not None and now - at < mail.LEASE_TTL]
     claim = max(live, key=lambda p: str(p.get("at") or ""), default=None)
     what = f"a seat, {state}" + (f" · {claim['ref']}" if claim and claim.get("ref") else "")
     return f"{rec.get('name') or sid} holds it ({what})"
@@ -1411,7 +1417,7 @@ def card_slot(d: dict[str, Any]) -> dict[str, Any]:
         if d["restart_ceiling"].get("why") == "pushed":  # the pushed restarts' own ceiling (§4.9a, TD-1900)
             text = pushed_ceiling_words(n)
             full = f"{text} (design §4.9a) — it is yours now: Resume it, or Forget it"
-    elif state in ("exited", "closed"):
+    elif state in DEAD:
         if state == "exited":
             # an exit, and how (TD-490): `ending.exit_words`, and the time on hover as the pill says it
             ended = d.get("ended") if isinstance(d.get("ended"), dict) else {}
@@ -1578,10 +1584,10 @@ def keep_words(s: Mapping[str, Any], now: datetime) -> str:
     minute or two* once that has passed. A record that carries neither keeps the closed card's day (`closed_keep`),
     said only where the reap's own clock is set; "" for an exited one, which no reconcile forgets."""
     state = s.get("state")
-    if state not in ("exited", "closed"):
+    if state not in DEAD:
         return ""
-    held, at = s.get("held"), _instant(s.get("forget_at"))
-    closed = _instant(s.get("closed_at")) if state == "closed" else None
+    held, at = s.get("held"), instant(s.get("forget_at"))
+    closed = instant(s.get("closed_at")) if state == "closed" else None
     if held:
         words = f"kept while {HOLD_WORDS.get(str(held), str(held))}"
         if closed is not None:
@@ -1592,12 +1598,16 @@ def keep_words(s: Mapping[str, Any], now: datetime) -> str:
     return closed_keep() if closed is not None else ""
 
 
+# what outlives the record (§4.5 *The Focus screen's anatomy* item 3, §4.6 *Run-log retention*; TD-3185)
+LOG_STAYS = "its run log stays on its host after that, until the disk sweep takes it."
+
+
 def keep_line(s: Mapping[str, Any], words: str) -> str:
     """The Details banner's **i** paragraph on how long the record stays (§4.5 *The Focus screen's anatomy* item 3,
     TD-964, TD-3026): the record's own words where its view carries them, else the closed record's day."""
     if words and (s.get("held") or s.get("forget_at")):
-        return f"This record is {words}; until then its run log stays readable."
-    return f"A closed record is {closed_keep()}; until then its run log stays readable."
+        return f"This record is {words}; {LOG_STAYS}"
+    return f"A closed record is {closed_keep()}; {LOG_STAYS}"
 
 
 def next_act(d: dict[str, Any]) -> str:
@@ -1616,7 +1626,7 @@ def next_act(d: dict[str, Any]) -> str:
         return "switch"
     if d.get("seat"):
         return "message"
-    if state in ("exited", "closed"):
+    if state in DEAD:
         return "forget"  # nothing is left to close on either (TD-266)
     if state == "idle" and d["ready_ok"] and d.get("own", True):
         return "close"
@@ -1711,7 +1721,6 @@ def ready_to_close(
 
 DEFS_TTL = 5.0  # seconds the events stream keeps the team definitions it read (design §4.5a)
 NO_TEAM = ""  # the group key for sessions carrying no `team` badge: `org_layout` splits it by repo, *No repo* last
-DEAD = ("exited", "closed")
 
 
 def card_order(v: dict[str, Any]) -> tuple[float, bool, bool, str]:

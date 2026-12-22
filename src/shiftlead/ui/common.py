@@ -15,7 +15,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from datetime import date as date_cls
 from pathlib import Path
@@ -27,13 +27,14 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
+from sessionorc import queue as queue_mod
+from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
 from sessionorc.client import AgentError
 from sessionorc.client import call_sync as _call_sync
+from sessionorc.instants import instant
 from sessionorc.ledger import SQUASH as SQUASH_PR
-from sessionorc.models import (
-    tokens_short,
-)
+from sessionorc.models import DEAD, is_ended, tokens_short
 from shiftlead import layers, repoconfig, teamrun, teams
 from shiftlead import org as orgmod
 from shiftlead.cli import stop_time as clistop
@@ -65,6 +66,9 @@ templates = _Templates(directory=str(HERE / "templates"), context_processors=[_w
 # The role badge's picture (design §4.8 *Role presets*, TD-074): the markup lives in one place and
 # the template asks for it by name, so no config file ever carries an SVG.
 templates.env.globals["role_svg"] = role_svg
+# Whether a record has ended, asked by a template as Python asks it (`{% if s is ended %}`; TD-3425)
+templates.env.tests["ended"] = is_ended
+templates.env.globals["DEAD"] = DEAD
 # The size of a Focus attachment's piece (§4.4 *Attachment drop*, TD-478), served on the Attach button
 # so the page slices by the host agent's own constant.
 templates.env.globals["attach_piece"] = paths.ATTACH_PIECE_BYTES
@@ -95,7 +99,8 @@ def static_url(name: str) -> str:
     no `Cache-Control`, so a browser keeps a copy it guesses is fresh for hours, and after a promote
     it drew new markup with the old stylesheet (2026-09-26). The hash moves when the file does; the
     UI restarts on every promote, so it is read once per process."""
-    digest = hashlib.sha256((HERE / "static" / name).read_bytes()).hexdigest()[:12]
+    body = helpmod.helps_js() if name == helpmod.HELPS_JS else (HERE / "static" / name).read_bytes()
+    digest = hashlib.sha256(body).hexdigest()[:12]
     return f"/static/{name}?v={digest}"
 
 
@@ -136,6 +141,25 @@ def suggested_answers(e: Any) -> list[str]:
 
 
 templates.env.globals["suggested_answers"] = suggested_answers
+
+
+def op_by(mark: Any, rest: Any = "") -> Markup:
+    """The attributes a running press's words carry where the person pressed it (§4.4 *A press is an operation*,
+    TD-3242): its operation's id and the words a page that did not press it draws, *deciding — by you, on another
+    page*; the page that pressed it keeps the words as drawn (`AO.drawOpBy`). `rest`: what follows the words where
+    they lead a whole line (a Queue item's press line), the line then given whole, with a capital and a stop. A
+    session's press is named in its words already (`queue.applying_words`), and a mark with no operation carries
+    nothing."""
+    if not isinstance(mark, Mapping) or not mark.get("op") or str(mark.get("actor") or "person") != "person":
+        return Markup("")
+    other = queue_mod.applying_by(mark, "you, on another page")
+    if rest:
+        line = str(Markup(other + str(rest)).unescape())
+        other = line[:1].upper() + line[1:] + ("" if line.endswith((".", "?", "!")) else ".")
+    return Markup(' data-opby="{}" data-opother="{}"').format(str(mark["op"]), other)
+
+
+templates.env.globals["op_by"] = op_by
 
 
 def suggested_heads(e: Any) -> list[str]:
@@ -454,6 +478,37 @@ def cap_first(text: Any) -> Markup:
     return Markup(s[:1].upper() + s[1:])
 
 
+def _clock(iso: Any) -> str:
+    """An instant as the host's local clock, *14:00*, with the day once it is not today (*Thu
+    14:00*) — `stop_note`'s form, so a time on a card reads the same wherever it is. "" for anything
+    unreadable, which costs a line its time and never the page."""
+    at = instant(iso)
+    if at is None:
+        return ""
+    at = at.astimezone()
+    return ("" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")) + f"{at:%H:%M}"
+
+
+def stalled_title(holder: Any) -> str:
+    """The title of a *stalled* that opens its holder (§4.5a *Queue card: stalled's hover*, TD-3421), composed here
+    alone for the row's word, the header's and the card's status: *idle since 06:29* (*no output since 06:29* for a
+    `stalled?` holder) from its `quiet_since`, in the host's clock (`_clock`); *last said: <its doing text>*, left out
+    with none; and *open <name>* — joined by a dot. The text is plain: the template escapes it, as any text."""
+    if not isinstance(holder, Mapping):
+        return ""
+    parts = []
+    if at := _clock(holder.get("quiet_since")):
+        parts.append(f"{'no output' if holder.get('state') == 'stalled?' else 'idle'} since {at}")
+    doing = holder.get("doing")
+    if isinstance(doing, Mapping) and (text := " ".join(str(doing.get("text") or "").split())):
+        parts.append(f"last said: {text}")
+    parts.append(f"open {holder.get('name') or holder.get('id') or ''}")
+    return " · ".join(parts)
+
+
+templates.env.globals["stalled_title"] = stalled_title
+
+
 templates.env.globals["short_date"] = short_date
 templates.env.globals["state_words"] = state_words
 templates.env.globals["bare_id"] = bare_id
@@ -475,8 +530,24 @@ TOPBAR_TITLES = {
 }
 templates.env.globals["topbar_titles"] = TOPBAR_TITLES
 # design §4.5a *The help text* (TD-167): a control's `title` is its paragraph's first sentence, and a
-# mark's panel the group's paragraphs — every one of them from `help.py`, the one table
-templates.env.globals["help_title"] = helpmod.first_sentence
+# mark's panel the group's paragraphs — every one of them from `help.py`, the one table. The sentence is
+# sent once a page, by its key (§4.5 *Page loads*: *Each fixed text once a page*, TD-3298): the control
+# carries `data-tip="<key>"`, and `helps.js`' listener sets its `title` on the first hover or focus.
+
+
+def help_attr(key: str, words: Any = None) -> Markup:
+    """A control's help title, by key: ` data-tip="<key>"`, or ` title="<words>"` where this render has
+    other words in the sentence's place (*goes to <team>'s techlead seat* for **Have a session do it**)."""
+    if words:
+        return Markup(' title="{}"').format(words)
+    helpmod.BY_KEY[key]  # a key the table does not hold fails the render, as `help_title` did
+    return Markup(' data-tip="{}"').format(key)
+
+
+templates.env.globals["help_attr"] = help_attr
+# a help sentence joined to live words is sent whole (**Message…**, **Forget all**, a kept key's **Clear**,
+# **» put away**): the only `title`s that carry one, each named by `tests/test_help.py`
+templates.env.globals["help_whole"] = helpmod.first_sentence
 templates.env.globals["help_text"] = lambda k: helpmod.BY_KEY[k].text  # a panel's whole paragraph
 templates.env.globals["help_group"] = lambda g: [helpmod.BY_KEY[k] for k in helpmod.GROUPS[g]]
 templates.env.globals["help_names"] = lambda g: ", ".join(helpmod.BY_KEY[k].name for k in helpmod.GROUPS[g])
@@ -536,7 +607,7 @@ def usage_read(u: Any, now: datetime) -> dict[str, Any] | None:
     """A reading's age as the chip, its hover and the Settings card say it (§4.5a *The age*, TD-233
     slice 1): `{secs, age, clock, source}`, or None when `fetched` is not a time — an agent before
     TD-087, or a test's placeholder — which is drawn as before, with no age."""
-    at = _instant(u.get("fetched")) if isinstance(u, dict) else None
+    at = instant(u.get("fetched")) if isinstance(u, dict) else None
     if at is None:
         return None
     secs = max(0.0, (now - at).total_seconds())
@@ -622,7 +693,7 @@ def usage_accounts(usage: Any, sessions: Any = None) -> dict[str, Any]:
     its profile's own chip."""
     live: dict[str, list[str]] = {}
     for s in sessions or []:
-        if isinstance(s, dict) and s.get("state") not in ("exited", "closed"):
+        if isinstance(s, dict) and not is_ended(s):
             live.setdefault(str(s.get("profile") or ""), []).append(str(s.get("name") or s.get("id")))
     out: dict[str, Any] = {}
     for prof, u in (usage or {}).items():
@@ -677,7 +748,7 @@ def _pace_says(w: dict[str, Any], now: datetime) -> str:
     ):
         return out
     out += f" · {_money(v) if p['unit'] == '$' else f'{tokens_short(int(v))} tok'}/h"
-    at, amount = _instant(p.get("at")), _amount_says(w.get("amount"))
+    at, amount = instant(p.get("at")), _amount_says(w.get("amount"))
     if at is not None and amount:
         local, today = at.astimezone(), now.astimezone().date()
         out += f" · at this pace {amount} by {local.strftime('%H:%M' if local.date() == today else '%a %H:%M')}"
@@ -799,7 +870,7 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
     now = now or datetime.now(UTC)
     read = usage_read(u, now)
     # A window past its reset is unknown until it is read again — never zero, never a cap (§4.4)
-    gone = {id(w) for w in windows if (r := _instant(w.get("resets"))) is not None and r <= now}
+    gone = {id(w) for w in windows if (r := instant(w.get("resets"))) is not None and r <= now}
     rows = [(w, _usage_line(w, u.get("lines"))) for w in windows]
 
     def shown(w: dict[str, Any], r: dict[str, Any] | None) -> float:
@@ -813,7 +884,7 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
     parts = []
     for w, r in ws:
         if id(w) in gone:
-            parts.append(f"{w.get('label')} unknown since its reset at {usage_clock(_instant(w['resets']), now)} "
+            parts.append(f"{w.get('label')} unknown since its reset at {usage_clock(instant(w['resets']), now)} "
                          f"(was {w['pct']:g}%)")  # fmt: skip
         else:
             parts.append(_usage_hover(w, r))
@@ -826,7 +897,7 @@ def usage_chip(prof: str, u: Any, now: datetime | None = None) -> dict[str, Any]
     unknown = id(worst) in gone or (projected is None and read is not None and read["secs"] > USAGE_UNKNOWN)
     if unknown:
         # the number is no longer offered as the account's (§4.5a *The age*); it stays on the hover
-        since = _instant(worst["resets"]) if id(worst) in gone else _instant(u.get("fetched"))
+        since = instant(worst["resets"]) if id(worst) in gone else instant(u.get("fetched"))
         text = f"{prof} · {worst.get('label')} unknown since {usage_clock(since, now)} (was {worst['pct']:g}%)"
         return {"text": text, "title": title, "pct": 0, "cls": "unknown", "near": False, **NO_NUMBER}
     n = shown(worst, row)
@@ -895,7 +966,7 @@ def _as_session_id(ident: str, fleet: list[dict[str, Any]], *, must_exist: bool 
     if any(o.get("id") == ident for o in fleet) or not must_exist:
         return ident
     named = [o for o in fleet if o.get("name") == ident]
-    live = [o for o in named if o.get("state") not in ("exited", "closed")] or named
+    live = [o for o in named if not is_ended(o)] or named
     if len(live) == 1:
         return str(live[0]["id"])
     if not live:
@@ -954,7 +1025,7 @@ def node_banner(info: dict[str, Any] | None) -> str:
 def _down_since(iso: Any, now: datetime | None = None) -> str:
     """A host's `host_link.since` in local time as its banner row says it (design §4.2, TD-2972): `HH:MM`
     today and `MM-DD HH:MM` on another day; "" for none, or one this cannot read."""
-    at = _instant(iso)
+    at = instant(iso)
     if at is None:
         return ""
     at, today = at.astimezone(), (now or datetime.now(UTC)).astimezone().date()
@@ -1094,7 +1165,7 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
     m = SQUASH_PR.search(str(got.get("subject") or ""))
     if m:
         words.append(f"#{m.group(1)}")
-    if got.get("by") and (t := _instant(got.get("at"))):
+    if got.get("by") and (t := instant(got.get("at"))):
         here = t.astimezone()
         clock = here.strftime("%H:%M" if here.date() == now.astimezone().date() else "%m-%d %H:%M")
         words += [f"promoted {clock} by {got['by']}", _age(got.get("at"), now)]
@@ -1243,7 +1314,8 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     the picker at *none*, as the strip notes it. After the cut-over every switched team is listed too (§4.9d *The
     pages' display readings know a switched team*, TD-2584), on its setting's repo and host (`uiconf.switched_host`,
     which may name a node; a defined team's setting over its file's): one only `settings.yml` holds has no roles,
-    member lines or manager here, so its Role is `plain` alone."""
+    member lines or manager here, so its Role is `plain` alone. `logins` is a switched team's list in order, which the
+    Login pick opens on (§4.9e *A session the person starts*, TD-3418)."""
     org, _notes = org_here()
     here = host_name()
     said = uiconf.switched_teams()
@@ -1261,15 +1333,15 @@ def teams_for_form(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "manager": mid if mid and teamrun.can_control(sessions, mid) else "",
                 "lines": [{"line": m.name, "role": m.role} for m in t.members if m.role],
                 "not_running": teamrun.not_running(t, sessions),
+                "logins": uiconf.switched_logins(t.name),
             }
         )
     for name, repo in said.items():
         if name not in org.teams:
             host = uiconf.switched_host(name) or here
             dirs = [str(path)] if (path := org.checkout(repo, host)) else []
-            out.append(
-                {"name": name, "host": host, "dirs": dirs, "roles": [], "manager": "", "lines": [], "not_running": ""}
-            )
+            bare = {"roles": [], "manager": "", "lines": [], "not_running": ""}
+            out.append({"name": name, "host": host, "dirs": dirs, **bare, "logins": uiconf.switched_logins(name)})
     return out
 
 
@@ -1326,8 +1398,8 @@ def team_reader(
         cfg = cfg or repoconfig.discover(directory or os.getcwd())
     except ValueError as e:
         return {"review": None, "line": f"⚠ {e}"}
-    # §4.9c items 2 and 3 (TD-309): under the team's current flow the flow says who reads, and
-    # `flow` tells the caller a role's own `review:` is set aside
+    # the first shape's items 2 and 3 (§4.9c *What this replaces*; TD-309): under the team's current flow the flow says
+    # who reads, and `flow` tells the caller a role's own `review:` is set aside
     flowed, review = teams.flow_review(org, t, cfg, role)
     if flowed:
         if review is None:
@@ -1429,8 +1501,12 @@ def checkout_of(path: str) -> str:
     checkouts, the inner."""
     real = os.path.realpath(os.path.expanduser(path))
     best, depth = "", -1
-    for root in hosts.local_host().repos():
-        top = os.path.realpath(os.path.expanduser(root))
+    # the registry's checkouts and their real paths, read once per reading (TD-3372): a build links every row
+    tops = reading_mod.once(
+        ("common.checkout_tops",),
+        lambda: [(root, os.path.realpath(os.path.expanduser(root))) for root in hosts.local_host().repos()],
+    )
+    for root, top in tops:
         if (real == top or real.startswith(top.rstrip("/") + "/")) and len(top) > depth:
             best, depth = root, len(top)
     return best
@@ -1447,6 +1523,21 @@ def editor_file_link(path: str, folder: bool = True, line: int = 1) -> dict[str,
     return uiconf.editor_file_link(
         path, local=h.local, remote=h.vscode_host, folder_url=ed["url"] if ed else None, line=line
     )
+
+
+def run_log_name(path: str, host: str, there: bool) -> dict[str, Any]:
+    """The run log's name on the Session card (design §4.5a *Focus side panel, Session card: run log*, TD-3185):
+    `{name, title, link}`. `link` is a file link, one launch since the file lies in no checkout, for a record on this
+    host whose file is `there` and an editor with a file form; else None, the name is text and the hover says why."""
+    got: dict[str, Any] = {"name": path.rsplit("/", 1)[-1], "title": path, "link": None}
+    if host != host_name():
+        got["title"] = f"{path} — on {host}: read it there"
+    elif not there:
+        got["title"] = f"{path} — removed from disk"
+    elif link := editor_file_link(path):
+        got["link"] = link
+        got["title"] = f"{path} — opens the pane's raw output in {link['label']}, control codes and all"
+    return got
 
 
 def ledger_link(path: str) -> dict[str, Any] | None:
@@ -1486,32 +1577,13 @@ templates.env.globals["person_terminal"] = uiconf.terminal  # every page hands i
 # -- view model ------------------------------------------------------------------------------------
 
 
-def _instant(iso: Any) -> datetime | None:
-    """An instant off a record, or None for anything this cannot read — the shape check `_age` and
-    `_left` share (review of PR #281).
-
-    A well-formed ISO string **with no offset** parses fine and comes back *naive*, and subtracting
-    a naive instant from an aware one raises `TypeError`, which no caller was catching: one record
-    written by another build, or repaired by hand, would have taken down the page rather than cost
-    its row a line. Today's writers always stamp `Z` (`sessionorc.models.now_iso`), so this is the
-    `_age` rule kept rather than a bug anyone has seen — and a naive stamp is read as UTC, which is
-    what every stamp in the store means."""
-    if not isinstance(iso, str) or not iso:
-        return None
-    try:
-        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-
-
 def _short_age(iso: Any, now: datetime) -> str:
     """An instant as a short age of one unit (§4.5a *team card: Answer needed / Doing*, **Ages and
     columns**, TD-232): *0m* under a minute and for an instant ahead of the clock (TD-418; *just now*
     until then), then *5m*,
     *1h*, *2d* — the largest whole unit and nothing after it — or "" for anything this cannot read.
     `app.js`'s `fmtShortAge` spells it the same way, so the minute's tick changes nothing it lands on."""
-    dt = _instant(iso)
+    dt = instant(iso)
     if dt is None:
         return ""
     secs = int((now - dt).total_seconds())
@@ -1532,7 +1604,7 @@ def _age(iso: str | None, now: datetime) -> str:
     record's timestamps are written by the agent and are well-formed, but a state file that a
     different build, a bug or a hand repair left holding a number or a dict must cost its card a
     line and nothing more, so the shape is checked rather than trusted (review of PR #203)."""
-    dt = _instant(iso)
+    dt = instant(iso)
     if dt is None:
         return ""
     secs = max(0, int((now - dt).total_seconds()))
@@ -1562,6 +1634,47 @@ templates.env.globals["folded"] = folded
 templates.env.globals["age_now"] = age_now
 
 
+def aged(iso: Any, now: datetime) -> dict[str, str]:
+    """An age inside a row's sentence (design §4.5 *Responsiveness* rule 4, TD-3364): its instant and its words now,
+    one part of the sentence's `parts`, which the template draws as `.age[data-since]`."""
+    return {"since": str(iso or ""), "age": _age(iso, now)}
+
+
+def ends_in(iso: Any, now: datetime, lead: str) -> dict[str, str]:
+    """A time left inside a row's sentence, as `aged` is an age: drawn as `.endsin[data-deadline]`, `lead` its words
+    before the time, and nothing at all once it is past."""
+    return {"until": str(iso or ""), "lead": lead, "left": _left(iso, now)}
+
+
+def said_text(parts: Iterable[str | Mapping[str, str]]) -> str:
+    """A sentence's `parts` as its plain words (`text`, which `ao card` and Find read): the strings, and each instant
+    in the words it was built with."""
+    out = []
+    for p in parts:
+        if isinstance(p, str):
+            out.append(p)
+        elif "until" in p:
+            out.append(p["lead"] + p["left"] if p.get("left") else "")
+        else:
+            out.append(p["age"])
+    return "".join(out)
+
+
+def clauses(*said: str | list[str | dict[str, str]]) -> list[str | dict[str, str]]:
+    """A sentence's `parts` from its clauses, the empty ones left out and *·* between the rest."""
+    out: list[str | dict[str, str]] = []
+    for c in said:
+        if c:
+            out += [*([" · "] if out else []), *([c] if isinstance(c, str) else c)]
+    return out
+
+
+def stood(word: str, iso: Any, now: datetime) -> list[str | dict[str, str]]:
+    """*red 3h 5m*, or the word alone where its instant cannot be read: a clause of a sentence's `parts`."""
+    got = aged(iso, now)
+    return [f"{word} ", got] if got["age"] else [word]
+
+
 def _left(iso: str | None, now: datetime) -> str:
     """A deadline off an entry as *3m 05s* or *1h 5m*, "" for a deadline already past or for
     anything this cannot read — `_age`'s rule, pointed the other way (design §4.5 screen 6
@@ -1572,7 +1685,7 @@ def _left(iso: str | None, now: datetime) -> str:
     moving: a screenshot, a slow phone and a script error all show the number rather than `…`, and
     nothing on the row jumps when the first tick lands. Same defensiveness as `_age`: a malformed
     instant costs its row a line, never the page."""
-    dt = _instant(iso)
+    dt = instant(iso)
     if dt is None:
         return ""
     secs = int((dt - now).total_seconds())
@@ -1649,24 +1762,6 @@ def _look_for(repo: str, role: str, org_roles: Any) -> tuple[str, str, str]:
         return "", repoconfig.default_label(role), str((repoconfig.PRESETS.get(role) or {}).get("message") or "")
 
 
-def role_prompts(s: Mapping[str, Any]) -> list[dict[str, str]]:
-    """A record's role's `prompts:` (design §4.8 *A role has saved prompts*, TD-170), layered as the
-    icon is — the repo's own `roles:` over the org's over the built-in, the list replaced whole per
-    layer. A record with no role, a repo that cannot be read, a role nothing defines: no chips."""
-    role, repo = str(s.get("role") or ""), str(s.get("repo") or "")
-    if not role:
-        return []
-    try:
-        try:
-            org_roles = org_here()[0].roles
-        except (ValueError, OSError):
-            org_roles = None
-        cfg = repoconfig.load(repo) if repo else repoconfig.RepoConfig()
-        return repoconfig.resolve_role(cfg, role, org_roles).prompts
-    except (KeyError, ValueError, OSError):
-        return []
-
-
 async def role_icons(sessions: Collection[dict[str, Any]]) -> dict[tuple[str, str], tuple[str, str, str]]:
     """The (icon, label, message) per (repo, role) the fleet carries, off the loop and cached for `ICON_TTL`
     seconds — a role redefined by hand shows on the next load, or within that, exactly as a team
@@ -1685,15 +1780,3 @@ async def role_icons(sessions: Collection[dict[str, Any]]) -> dict[tuple[str, st
         got = await asyncio.to_thread(resolve)
         _icon_cache.update({k: (now, v) for k, v in got.items()})
     return {k: _icon_cache[k][1] for k in want if k in _icon_cache}
-
-
-def _iso(raw: Any) -> datetime | None:
-    if not isinstance(raw, str) or not raw:
-        return None
-    try:
-        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    # a stamp with no offset (a date alone, from a client that sent one) is UTC, as `_instant` reads it:
-    # compared naive against an aware instant it raised and took down the whole Inbox (TD-618's UI check)
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)

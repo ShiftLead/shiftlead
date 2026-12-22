@@ -370,6 +370,7 @@ const audit = { name: "Docs", model: "opus", every: "20 merged-pull-requests", b
 const doc = { format: 3, name: "one", stages: [{ name: "Build", does: "build", model: "opus", takes: "any", "work-pushed": "merge" }], audits: [audit] };
 el("flowsdata").textContent = JSON.stringify({ flows: [{ name: "one", place: "own", version: "v1", text: "", problems: [], info: [], doc }], models: ["opus"], briefs: {} });
 global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };  // helps.js (TD-3298): the page's sentences by key
 const checks = [];
 global.fetch = async (path, o) => {
   const body = JSON.parse(o.body);
@@ -431,6 +432,7 @@ const doc = { format: 3, name: "one", stages, audits: [all, none, half] };
 const row = (place) => ({ name: "one", place, version: "v1", text: "", problems: [], info: [], doc: JSON.parse(JSON.stringify(doc)) });
 el("flowsdata").textContent = JSON.stringify({ flows: [row("own"), { ...row("org"), name: "two" }], models: ["opus"], briefs: {} });
 global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };  // helps.js (TD-3298): the page's sentences by key
 const checks = [];
 global.fetch = async (path, o) => {
   const body = JSON.parse(o.body);

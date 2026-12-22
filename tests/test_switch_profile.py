@@ -104,8 +104,8 @@ class _Agent:
     """The host agent as the route sees it: a `limited` record, `tools` with two logins of its tool and one of
     another, and a `create` that may be refused."""
 
-    def __init__(self, rec: dict, refuse: str = ""):
-        self.rec, self.refuse, self.calls = rec, refuse, []
+    def __init__(self, rec: dict, refuse: str = "", node_read: dict | None = None):
+        self.rec, self.refuse, self.calls, self.node_read = rec, refuse, [], node_read
 
     async def call(self, method, **kw):
         from sessionorc.client import AgentError
@@ -116,6 +116,8 @@ class _Agent:
         if method == "kill":
             self.rec = {**self.rec, "state": "exited", "pane": False}
             return dict(self.rec)
+        if method == "tools" and kw.get("host"):  # the home's read of a node: its last report, or none held
+            return {"host": kw["host"], "reported": False} if self.node_read is None else self.node_read
         if method == "tools":
             return {
                 "tools": [
@@ -178,13 +180,13 @@ def test_switch_profile_lists_the_other_logins_of_its_tool_and_resumes_under_the
 @pytest.mark.unit
 def test_switch_profile_is_refused_before_anything_is_touched(tmp_path, monkeypatch):
     """A record no longer `limited`, one with no conversation id, its own login and a pick it does not offer are each
-    refused with nothing killed; a node's record lists nothing, naming Resume with changes…."""
+    refused with nothing killed; a node's record whose node has not reported lists nothing and says so."""
     for rec, pick, words in (
         (_limited(state="working"), "claude-code:other", "not limited"),
         (_limited(adapter_id=""), "claude-code:other", "no tool session id"),
         (_limited(), "claude-code:paul", "not a profile this session can move to"),
         (_limited(), "gemini-cli:gem", "not a profile this session can move to"),
-        (_limited(host="worker1"), "claude-code:other", "Resume with changes"),
+        (_limited(host="worker1"), "claude-code:other", "worker1 has not reported its logins"),
     ):
         agent = _Agent(rec)
         c = _client(monkeypatch, tmp_path, agent)
@@ -192,7 +194,55 @@ def test_switch_profile_is_refused_before_anything_is_touched(tmp_path, monkeypa
         assert r.status_code == 409 and words in r.json()["detail"], (rec, r.json())
         assert not [m for m, _ in agent.calls if m in ("kill", "create")]
     got = _client(monkeypatch, tmp_path, _Agent(_limited(host="worker1"))).get("/api/sessions/ao-x-w/switch_profile")
-    assert got.json()["choices"] == [] and "Resume with changes" in got.json()["why"]
+    assert got.json()["choices"] == [] and got.json()["why"] == "worker1 has not reported its logins"
+    unswitched = _Agent(_limited(host="worker1"), node_read={"host": "worker1", "reported": False, "switched": False})
+    got = _client(monkeypatch, tmp_path, unswitched).get("/api/sessions/ao-x-w/switch_profile")
+    assert got.json()["choices"] == [] and got.json()["why"] == "worker1 is not switched"
+
+
+NODE_READ = {
+    "host": "worker1",
+    "passed_at": "2026-12-09T11:00:00Z",
+    "link": {"up": True, "since": None, "why": ""},
+    "tools": [
+        {"adapter": "claude-code",
+         "accounts": [{"key": "b1", "label": "paul@w"}, {"key": "b2", "label": "spare@w"}],
+         "logins": [{"name": "paul", "account": "b1"}, {"name": "spare", "account": "b2"}]},
+        {"adapter": "gemini-cli", "accounts": [], "logins": [{"name": "gem", "account": "g"}]},
+    ],
+}  # fmt: skip
+
+
+@pytest.mark.unit
+def test_a_nodes_record_lists_its_nodes_reported_logins_and_moves_onto_one(tmp_path, monkeypatch):
+    """TD-3165, §4.5a *card: Switch profile…*: a node's record lists the other logins of its tool from its node's last
+    report (`tools {host}`), never the home's own; the press kills it and makes the create on the record's host under
+    the pick, as a one-press Resume of that record would."""
+    agent = _Agent(_limited(host="worker1", id="ao-x-w@worker1"), node_read=NODE_READ)
+    c = _client(monkeypatch, tmp_path, agent)
+    got = c.get("/api/sessions/ao-x-w@worker1/switch_profile").json()
+    assert [x["key"] for x in got["choices"]] == ["claude-code:spare"] and got["blocked"] == ""
+    assert got["choices"][0]["label"] == "claude-code:spare · spare@w" and got["why"] == ""
+    assert ("tools", {"host": "worker1"}) in agent.calls and ("tools", {}) not in agent.calls
+    # the home's own login, which the node's report does not hold, is no choice for it
+    r = c.post("/api/sessions/ao-x-w@worker1/switch_profile", json={"profile": "claude-code:other"})
+    assert r.status_code == 409 and not [m for m, _ in agent.calls if m in ("kill", "create")]
+    r = c.post("/api/sessions/ao-x-w@worker1/switch_profile", json={"profile": "claude-code:spare"})
+    assert r.status_code == 200 and r.json() == {"ok": True, "id": "ao-x-w@worker1", "profile": "claude-code:spare"}
+    assert [m for m, _ in agent.calls if m in ("kill", "create")] == ["kill", "create"]
+    [create] = [kw for m, kw in agent.calls if m == "create"]
+    assert create["host"] == "worker1" and create["login"] == "claude-code:spare" and create["profile"] == ""
+    assert create["name"] == "w" and create["resume"] == "sess-1" and create["unattended"] is False
+
+
+@pytest.mark.unit
+def test_before_the_switch_over_a_nodes_record_lists_none(tmp_path, monkeypatch):
+    """Before the switch-over the choices are `profiles.yml`'s, the home's: a node's record lists none and names
+    Resume with changes…, and no node's read is asked for."""
+    agent = _Agent(_limited(host="worker1", login=None), node_read=NODE_READ)
+    got = _client(monkeypatch, tmp_path, agent, switched=False).get("/api/sessions/ao-x-w/switch_profile").json()
+    assert got["choices"] == [] and "Resume with changes" in got["why"]
+    assert not [kw for m, kw in agent.calls if m == "tools"]
 
 
 @pytest.mark.unit

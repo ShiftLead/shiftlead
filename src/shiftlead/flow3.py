@@ -17,7 +17,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import adapters, briefs, cadence, paths, teamstore
+from sessionorc import adapters, briefs, cadence, ledgerboard, paths, teamstore
 from shiftlead import audit_globs, coverage, repoconfig
 
 FORMAT = 3
@@ -446,6 +446,11 @@ def _move(
             bad.append(f"{name}: `{where}`: answers are a mapping of a label to a stage")
             answers = None
         for label, a in (answers or {}).items():
+            if ledgerboard.waiting_only(str(label)):
+                bad.append(
+                    f"{name}: `{where}`: the answer {label!r} only waits, and a flow's answers all lift: give it "
+                    "another label"
+                )
             got = a if isinstance(a, str) and a in FIXED else key_of(a)
             if got in stages:
                 st["edges"].append((where, got, "person"))

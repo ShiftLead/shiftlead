@@ -390,3 +390,20 @@ async def test_the_tells_words_cannot_break_or_run_inside_the_quoted_why(agent, 
     note = _notes(worker, "TD-003")[0]
     assert note.startswith('TD-003 is fixed "x" $(rm -rf ~)'), "the words are the note's"
     assert note.endswith('`ao progress drop TD-003 --why "fixed x (rm -rf ~) id n"`.'), note
+
+
+def test_design_5_and_4_4_state_the_built_in_settle_that_durations_lays_under_both_maps():
+    """TD-2962: a `settle:` that lists another Kind alone still settles design-first by the built-in, and both
+    design sections say so, naming `settle.DEFAULT` as written."""
+    from pathlib import Path
+
+    assert settle.durations({"build": "1m"}, None) == {"design-first": 300, "build": 60}
+    assert settle.durations(None, {"live-check": "2m"})["design-first"] == 300
+    docs = Path(__file__).resolve().parents[1] / "docs" / "design"
+    built_in = "{" + ", ".join(f"{k}: {v}" for k, v in settle.DEFAULT.items()) + "}"
+    example = next(ln for ln in (docs / "5-configuration.md").read_text().splitlines() if ln.startswith("settle: "))
+    section = (docs / "4.4-host-agent.md").read_text()
+    section = " ".join(section[section.index("**How long, by Kind.**") :][:800].split())
+    for text in (example, section):
+        assert f"built-in `{built_in}`" in text or f"built-in {built_in}" in text
+        assert "a Kind no layer lists settles 0" in text.replace("A Kind", "a Kind")

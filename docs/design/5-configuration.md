@@ -29,7 +29,7 @@
   what it keeps). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
     `settle`, `unattended_keep` (TD-3025), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
-    `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
+    `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `reserve`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
     `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
@@ -51,7 +51,7 @@
   - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
     account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
     joined, kept or dropped.
-  - **The person's hand**: `permissions`, `scale.live`, `scale.suites`, and `director`'s fields but `level` and
+  - **The person's hand**: `permissions`, `scale.live`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
     TD-1938), which no call writes; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
@@ -72,19 +72,28 @@ usage_gate:                                   # §6 *Usage gate* — per account
   "claude-code:paul": {"5h": 30, week: {per_day: 10}}   # every profile on the account reads it: line 70% on the session window; 100 − 10 × days left on the weekly
   "claude-code:grind-api": {day: "$5", week: "$20"}     # a metered account's reserve is an amount (§4.2a): the window's 100; "2M tok" without prices
 unattended_keep: 30                           # TD-3025 (the Settings page's field, TD-3026); §4.4 *An ended unattended record goes by how it ended* (TD-2868): minutes an unattended session that ended badly is kept, 5 to 1440, 30 when absent; a clean end is forgotten at once; set_settings and the Settings page's **keep ended sessions**
-settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before a lane may take it; a Kind not listed 0; a repo's .shiftlead.yml settle: wins key by key; set_settings and the Settings page's field
+settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before a lane may take it; a repo's .shiftlead.yml settle: wins key by key, and both lie over the built-in {design-first: 5m}, so a map that lists another Kind alone still settles design-first 5m; a Kind no layer lists settles 0; set_settings and the Settings page's field
 spend:                                        # §4.4 *Spend per seat* (TD-818): what a turn with no cost of its own is weighed at; read by the seat pass, set by set_settings and the Settings page
-  weights: {as_of: "2026-10-17",              # the date the defaults were taken from the API's list prices; shown beside them
-            claude-fable: {input: 10, output: 50, cache_read: 0.25, cache_write: 20},
+  weights: {as_of: "2026-12-21",              # the date the defaults were taken from the API's list prices; shown beside them
+            claude-fable: {input: 8, output: 40, cache_read: 0.2, cache_write: 16},
             claude-opus: {input: 4, output: 20, cache_read: 0.2, cache_write: 8},
-            claude-sonnet: {input: 2, output: 10, cache_read: 0.2, cache_write: 4},
+            claude-sonnet: {input: 2, output: 10, cache_read: 0.1, cache_write: 4},
             claude-haiku: {input: 0.1, output: 0.5, cache_read: 0.01, cache_write: 0.2},
-            claude-opus-5: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},      # the longer keys: older generations still served, so a /model to one weighs true; claude-opus-5-5 is the current one, as the family row
-            claude-opus-5-5: {input: 4, output: 20, cache_read: 0.2, cache_write: 8},
-            claude-opus-4: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-fable-5-1: {input: 10, output: 50, cache_read: 0.25, cache_write: 20},      # the older models, each at its own price
+            claude-fable-5: {input: 10, output: 50, cache_read: 1, cache_write: 20},
+            claude-opus-5: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-8: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-7: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-6: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-5: {input: 5, output: 25, cache_read: 0.5, cache_write: 10},
+            claude-opus-4-1: {input: 15, output: 75, cache_read: 1.5, cache_write: 30},
+            claude-opus-4: {input: 15, output: 75, cache_read: 1.5, cache_write: 30},
+            claude-sonnet-5: {input: 2, output: 10, cache_read: 0.2, cache_write: 4},
+            claude-sonnet-4-6: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
+            claude-sonnet-4-5: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
             claude-sonnet-4: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
-            claude-haiku-4: {input: 1, output: 5, cache_read: 0.1, cache_write: 2}}   # $ per million tokens per kind, by model prefix (longest wins); a model none matches is drawn unweighed
-usage: {max_age: 1h}                          # §6 *A reading the gate can no longer trust* (read by the gate, set by set_settings, ao gate --max-age and the Settings page's field): past it the gate projects; `off` never. A key of its own: every key under usage_gate is an account's usage key, `<adapter>:<account>`
+            claude-haiku-4-5: {input: 1, output: 5, cache_read: 0.1, cache_write: 2}}   # $ per million tokens per kind, by model prefix (longest wins; a key ending in a version number is that version's alone); a model none matches is drawn unweighed
+usage: {max_age: 1h}                          # §6 *A reading the gate can no longer trust* (read by the gate, set by set_settings, ao gate --max-age and the Settings page's field before the switch, the Tools page's head after it): past it the gate projects; `off` never. A key of its own: every key under usage_gate is an account's usage key, `<adapter>:<account>`
 teams:                                        # per team, by the name org.yml or a repo's teams: defines
   ao-grind:
     schedule: {start: reset, profile: grind, window: week}   # §6 *Schedule* (TD-133)
@@ -105,6 +114,8 @@ repos:                                        # per registered checkout, by its 
 person:                                       # the person's own — nothing here reaches a policy
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
+  answer_undo: 5                              # TD-3492 (designed, not built, TD-3496): seconds an answer pressed on the Queue waits before it is sent, with Undo, 0–30; 0 sends at once; below
+  doing_reminder: 5                           # TD-3526 (designed, not built, TD-3527): your prompts since a session's last `ao doing` before it is reminded, 0–50; 0 never; below
   terminal: {size: 13, face: "JetBrains Mono",   # goal 12: ligatures off regardless, monospace always the fallback
              copy_on_select: true,             # a selection in the Focus pane copies itself (§4.5a; default on)
              grid: [120, 40]}                  # columns and rows a new session's pinned window starts at (§4.6, TD-1919); written by a wide Focus's Fit to window; absent, 120 × 40
@@ -126,7 +137,7 @@ reach:                                        # §4.5b *The setting*: the person
   # aud: "4f1c…"                              # cloudflare only: the Access application's audience tag
 ```
 
-  `spend.weights` holds the API's list prices of 2026-10-17 as its default, a key per model family Claude Code reports, its current generation, and a longer key per older generation still served — the values above, the design's own, `as_of` the date they were taken (a newer price is the person's settings change, never a build-time correction), `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
+  `spend.weights` holds the API's list prices of 2026-12-21 as its default, a key per model family Claude Code reports, at its current model's price, and one per older model whose price differs — the values above, the design's own, `as_of` the date they were taken (a newer list price, or a new model's, is put right here and in the code by a pull request that moves `as_of`; the person's own price is a settings change and replaces its key's), a key matched as a prefix, the longest first, where **a key that ends in a version number is that version's alone**, its dated ids included (`claude-opus-5` is not `claude-opus-5-6`'s), so a family's price, the shipped one or the person's, covers its current models and any newer one no key names, `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
   `usage_gate:` is keyed by **account**, the usage key `<adapter>:<account>` the reading is kept under (§4.2a, §6 *A reserve is the account's*, TD-1581), never by profile. A metered account's reserve is an amount per window (§6 *Usage gate*) — `"claude-code:grind-api": {day: "$5", week: "$20"}` or `{day: "2M tok"}` — read against the account's spend (§4.2a), where a subscription account's is a percent; the unit says which, and one that does not fit the account's billing is refused, naming it. An account absent under `usage_gate:` has no line on any window; a team absent under `teams:` has
   no schedule, no stop time and no priority, and starts the team, or the member, when work appears (`on_work: start`); a repo absent under `repos:` promotes by hand, is pulled (§6 *Pull*: `pull: false` is the opt-out), and has its mechanical sync PRs merged at the home (§6 *Sync*: `sync: {auto: false}` is the opt-out).
   **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
@@ -203,7 +214,14 @@ reach:                                        # §4.5b *The setting*: the person
   **`wait`**, the seconds between the two, `1` when absent, `0` to `4` (the browser's activation window
   is five; a value outside is refused by `set_settings` as a terminal size outside its bounds is, and
   the file read keeps the default). The Settings page's **You** card draws both under the editor pick
-  (§4.5a *Settings page: You, file link*). A command is not a setting: the page sends URLs and runs
+  (§4.5a *Settings page: You, file link*). **`person.answer_undo`** (TD-3492, *designed, not built*, TD-3496) is how
+  many seconds an answer pressed on the Queue or a card's page is held before it is sent (§4.5 screen 12 *After an
+  answer*): a whole number from `0` to `30`, `5` when absent, `0` for no hold and no **Undo**; a value outside, or
+  not whole, is refused by `set_settings`, and the file read keeps the default, as for `wait`. It is a key of `person`
+  itself, beside `open_in`, not one inside a table. **`person.doing_reminder`** (TD-3526, *designed, not built*, TD-3527) is how many of the
+  person's prompts an attended session takes with no new `ao doing` before it is reminded (§4.8 *A person's session says
+  its topic*): a whole number from `0` to `50`, `5` when absent, `0` for never, refused and defaulted as `answer_undo` is.
+  The host the pane is on reads it, a node from its replica, at each prompt, so a change needs no restart. A command is not a setting: the page sends URLs and runs
   nothing (§4.6). **A template must be
   `scheme://…`, and `javascript`, `data`, `vbscript` and `file` are refused as schemes** — the
   scheme being the part before `://`, parsed, never a substring (`vscode://file…` is scheme
@@ -225,6 +243,9 @@ reach:                                        # §4.5b *The setting*: the person
   repos are not registered anywhere: New session takes a path, and the host agent remembers recent
   ones per host in `~/.shiftlead/recent_dirs`, and the login the person last started a session on, per tool, in
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
+- The person's saved prompts: `~/.shiftlead/prompts/*.md` on the home (`$SHIFTLEAD_HOME/prompts/`), one prompt a file, written in the person's
+  editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247, built by TD-3248). ShiftLead
+  writes nothing there but the two prompts it makes with the folder where there is none, and **+ New**'s empty file. ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
   `agentorc`, is read by nothing; `ao org check` names a registered checkout that holds only it (TD-553):
 
@@ -242,14 +263,15 @@ roles:                                # §4.8 presets; every key optional, built
   hunter: {brief: docs/briefs/hunter.md, icon: search}   # icon: §4.8, one name from the fixed set
   manager: {brief: docs/briefs/manager.md, grants: [control]}
   techlead: {primer: docs/briefs/techlead-context.md}   # §4.9d: the built-in tech lead's first read (TD-2522's build)
-  plain: {prompts: [{label: review PR, text: "Review the PR I name next as the cadence says, then report."},
-                    {label: sweep, text: /stranded-work},
-                    {label: waiting on me, text: "What is waiting on me across this repo's board and my inbox?"}]}   # prompts: §4.8, the chips beside Send (TD-161)
+  # no prompts: here — a role carries none (§4.8); saved prompts are files in ~/.shiftlead/prompts/ (§4.5, TD-3247)
 controllers: [manager-ao-1]           # §4.8: who may act on a session started here (a preset may
                                       # override it with its own `controllers:`); omitted = nobody
 # ledger:                             # unset: docs/ledger where that is a directory, else docs/technical_debt.md (§4.4 *Either layout*) — what a TD-NNN reference resolves to: a ledger in ledgerboard format (*The seams*)
 board: docs/user_attention.md         # the person's board (*The seams*); unset: docs/user_attention.md, else docs/user_attention/; missing: a warning, the Inbox the channel
-worktree_setup: scripts/hydrate_worktree.sh   # run in every new worktree (*The seams*)
+# worktree_setup: scripts/hydrate_worktree.sh   # run in every new worktree (*The seams*); unset, the default is
+                                      # `hydrate_command`'s: a pinned repo's pinned tree's, else the checkout's own
+                                      # executable copy. Set it only to a command the checkout holds: in a pinned
+                                      # repo with no copy, this line as written fails every create
 held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
 
 settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over settings.yml's settle:, key by key
@@ -403,7 +425,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   - **`worktree_setup:`** — a command run by the shell in each new worktree, its path `$1`, after it is created
     (`sessionorc.gitinfo.ensure_worktree`; a worktree reused is not set up again), default
     `scripts/hydrate_worktree.sh` when present and executable, given the worktree's path — in a pinned
-    repo the pinned tree's, run through the resolver (`cadence.command(repo, "run", "hydrate_worktree.sh",
+    repo the pinned tree's whether or not the checkout holds a copy (`gitinfo.hydrate_command`, the same
+    script the worktree reap runs, §4.1), run through the resolver (`cadence.command(repo, "run", "hydrate_worktree.sh",
     <path>)`, said *agent-cadence run hydrate_worktree.sh*), as the reaper's `--check` and `--dehydrate` are
     (TD-1044), and a pin the launcher refuses fails the create in its words; unset and
     absent, nothing runs and the Repo page says *no worktree setup* (TD-589). A setup that fails

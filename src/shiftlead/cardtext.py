@@ -5,8 +5,9 @@ one renderer `ao card` prints and a **Start session**'s opening prompt carries. 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
 from typing import Any
+
+from sessionorc.instants import instant
 
 MAIL_WORDS_CUT = "its words are the person's to read"
 # the rows that are no mail, so whose words are printed whole (`shiftlead.ui.queue.NOT_MAIL`)
@@ -98,10 +99,8 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
 
 def _card_time(at: Any) -> str:
     """A message's time as §4.7's example writes it, `2026-11-05 14:12`; anything unparsable as it is."""
-    try:
-        return datetime.fromisoformat(str(at)).strftime("%Y-%m-%d %H:%M")
-    except ValueError:
-        return str(at)
+    got = instant(at)
+    return got.strftime("%Y-%m-%d %H:%M") if got else str(at)
 
 
 def _card_row_line(r: Mapping[str, Any]) -> str:

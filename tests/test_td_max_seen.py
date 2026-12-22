@@ -104,7 +104,7 @@ def test_the_card_badge_rows_and_header_draw_it():
 
     groups = team_groups([v(r) for r in fleet if r["state"] != "closed"], [row])
     (g,) = [x for x in groups if x["team"] == "ao-grind"]
-    head = templates.get_template("group_head.html").render(g=g, help_title=lambda k: k)
+    head = templates.get_template("group_head.html").render(g=g)
     assert ">td-max</span>" in head
     assert "grinder-ao 3–6 +1 · +1 at 14:02: 4 pickable, every grinder claimed</div>" in head
     assert "techlead-ao-1 1–3 +2 idle</div>" in head

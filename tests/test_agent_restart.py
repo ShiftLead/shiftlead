@@ -223,7 +223,7 @@ async def test_stop_closes_a_subscriber_and_a_blocked_wait(tmp_path, monkeypatch
 
 def test_prune_runs_keeps_live_logs(tmp_path, monkeypatch):
     """Run-log retention (design §4.6, TD-004): logs older than `runs_keep_days` go, except a running
-    session's; `0` keeps everything."""
+    session's; `0` turns off the age rule alone, `runs_keep_mb` still bounding."""
     import os
     from datetime import UTC, datetime
 
@@ -262,7 +262,7 @@ def test_prune_runs_keeps_live_logs(tmp_path, monkeypatch):
         a._pruned_at -= timedelta(hours=2)
         (paths.home() / "hosts.yml").write_text("local:\n  runs_keep_days: 0\n")
         asyncio.run(tick_and_drain(a))
-        assert fresh.exists()  # due, but 0 keeps everything
+        assert fresh.exists()  # due, but 0 turns off the age rule, and it is far under runs_keep_mb
         (paths.home() / "hosts.yml").write_text("local:\n  runs_keep_days: 7\n")
         a._pruned_at -= timedelta(hours=2)
         asyncio.run(tick_and_drain(a))

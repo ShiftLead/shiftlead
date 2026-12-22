@@ -259,3 +259,11 @@ A dated log. Each entry: the question, the decision, and where the reasoning liv
       defined role a directory of whole files, so a page can create them later (Paul, on the third).
       Reviewed in Fable rounds.
 
+
+- [ ] **Saved prompts beyond one home** (raised 2026-12-14, TD-3247; Paul: *as a user being able to
+      change a prompt in one place and have it work on every instance seems quite useful. Maybe we wait
+      to see the demand for that*). Each home reads its own `~/.shiftlead/prompts/` (§4.5 *Saved
+      prompts*), which already serves every host, repo and tool that home runs; a person with two homes
+      keeps two folders. Open until someone asks: a `prompts_dir` setting pointing at a folder the person
+      syncs themselves (a git clone) is the smallest answer; a repo's own folder, shown under the
+      person's, is the other shape asked about and not taken.

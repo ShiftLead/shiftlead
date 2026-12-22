@@ -256,7 +256,7 @@ def test_the_three_tables_draw_a_tokens_cell_and_the_totals_and_bars_carry_token
         "Sat 17 Oct: ≈$150 + 1k tok unweighed · 88.3M tok",
         "ao-grind: ≈$138 · 88.3M tok",
     ]
-    assert bar["total"] == "≈$150 + 1k tok unweighed"  # the total above a bar stays money alone
+    assert "total" not in bar  # no figure over a bar, at any width (§4.5 screen 13, TD-3264)
 
     mine = seats.reading(led, "day", NOW, team="ao-grind", weights=W) | {"unknown": {}}
     t = spend_view(mine, spend_picks({"team": "ao-grind"}), fleet=FLEET, today=TODAY)
@@ -341,6 +341,7 @@ def test_the_page_draws_the_reading_and_a_pick_re_reads_its_body(tmp_path, monke
     assert "≈ API-equivalent at your weights" in html and 'id="usagechip" href="/spend"' in html
     assert re.search(r'<a href="/spend\?window=week" data-spend aria-pressed="false">Week</a>', html)
     assert re.search(r'class="spbar picked( tick)?"', html) and re.search(r'class="spbar before( tick)?"', html)
+    assert "sptotal" not in html, "no figure over a bar, at any width (TD-3264)"
     calls.clear()
     part = c.get("/spend?team=ao-grind&window=week&part=1").text
     assert calls[0] == {"window": "week", "team": "ao-grind"} and calls[1] == {"window": "week"}  # the chips' teams
@@ -431,9 +432,9 @@ def test_the_weights_card_draws_the_read_weights_and_saves_only_what_differs_fro
 
     card = weights_card({**W, "claude-opus": {"input": 6, "output": 30}, "my-model": {"input": 1.5}})
     rows = {r["model"]: r for r in card["rows"]}
-    assert card["as_of"] == "2026-10-17" and list(rows)[0] == "claude-fable"
-    assert rows["claude-fable"] == {"model": "claude-fable", "input": "10", "output": "50", "cache_read": "0.25",
-                                         "cache_write": "20", "default": True, "shipped": True}  # fmt: skip
+    assert card["as_of"] == W["as_of"] == "2026-12-21" and list(rows)[0] == "claude-fable"
+    assert rows["claude-fable"] == {"model": "claude-fable", "input": "8", "output": "40", "cache_read": "0.2",
+                                         "cache_write": "16", "default": True, "shipped": True}  # fmt: skip
     assert not rows["claude-opus"]["default"] and rows["claude-opus"]["cache_read"] == ""
     assert not rows["my-model"]["shipped"] and weights_card(None)["rows"][0]["default"]
     assert weights_card({"x": {"input": 0.1234567, "output": 12345678}})["rows"][0]["input"] == "0.1234567"
@@ -441,8 +442,8 @@ def test_the_weights_card_draws_the_read_weights_and_saves_only_what_differs_fro
     same = [
         {k: r[k] for k in ("model", "input", "output", "cache_read", "cache_write")} for r in weights_card(W)["rows"]
     ]
-    assert weights_body(same, "2026-10-17") == {}  # nothing differs: the default holds
-    assert weights_body(same[1:], "2026-10-17") == {}  # a shipped row removed comes back at its default
+    assert weights_body(same, W["as_of"]) == {}  # nothing differs: the default holds
+    assert weights_body(same[1:], W["as_of"]) == {}  # a shipped row removed comes back at its default
     priced = [{**same[1], "input": "$5", "cache_read": ""}, {"model": " mine ", "input": "2", "output": "8"}]
     assert weights_body(priced, "2026-11-01") == {
         "weights": {"as_of": "2026-11-01", "claude-opus": {"input": 5.0, "output": 20.0, "cache_write": 8.0},
@@ -471,12 +472,12 @@ def test_the_weights_card_writes_spend_weights_through_set_settings(subprocess_a
 
     with TestClient(create_app()) as c:
         page = c.get("/settings").text
-        assert 'id="setweights"' in page and 'value="claude-opus-5-5"' in page and 'href="/spend"' in page
-        assert "API-equivalent" in page and 'name="as_of" value="2026-10-17"' in page
+        assert 'id="setweights"' in page and 'value="claude-opus-5"' in page and 'href="/spend"' in page
+        assert "API-equivalent" in page and 'name="as_of" value="2026-12-21"' in page
         assert 'aria-label="put claude-opus back at its default price on Save"' in page
         rows = [{"model": "claude-opus", "input": "6", "output": "30", "cache_read": "", "cache_write": ""},
                 {"model": "mine", "input": "1", "output": "", "cache_read": "", "cache_write": ""}]  # fmt: skip
-        assert c.post("/api/settings/spend", json={"rows": rows, "as_of": "2026-10-17"}).json()["ok"]
+        assert c.post("/api/settings/spend", json={"rows": rows, "as_of": "2026-12-21"}).json()["ok"]
         got = call_sync("settings")["spend"]["weights"]
         assert got["claude-opus"] == {"input": 6.0, "output": 30.0} and got["mine"] == {"input": 1.0}
         assert got["claude-fable"] == W["claude-fable"]  # the rows not sent keep the default

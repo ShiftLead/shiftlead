@@ -635,7 +635,9 @@ def test_ao_org_lists_each_switched_team_and_after_the_cut_over_never_the_first_
     blocks it no longer reads; before the cut-over the first shape's line stands."""
     tmp_path, home, org = world
     monkeypatch.setattr(cli.teamstore, "first_shape_off", lambda: cut)
-    settings = {"teams": {"cm-grind": {"repo": "beta", "host": "devenv"}, "ao-grind": {"repo": "alpha"}, "x": {}}}
+    # `span` is switched too, but `org.yml` defines it: listed once, as its definition (TD-2995)
+    teams = {"cm-grind": {"repo": "beta", "host": "devenv"}, "ao-grind": {"repo": "alpha"}, "span": {"repo": "alpha"}}
+    settings = {"teams": {**teams, "x": {}}}
     (home / "settings.yml").write_text(yaml.safe_dump(settings))
     assert cli.main(["--json", "org"]) == 0
     got = json.loads(capsys.readouterr().out)
@@ -650,6 +652,11 @@ def test_ao_org_lists_each_switched_team_and_after_the_cut_over_never_the_first_
     assert lines["cm-grind"] == f"repo: beta on devenv [{src}]"
     assert lines["ao-grind"] == f"repo: alpha on the home [{src}]"
     assert "no team" not in out
+    assert [ln.split()[0] for ln in out.splitlines() if ln.strip()].count("span") == 1
+    # the count takes in both kinds, `span` once (TD-2995): `ao-grind` and `cm-grind` switched, `span` defined, and
+    # before the cut-over `alpha`'s `alpha-grind` too; after it that block is read by nothing, and warned of
+    assert cli.main(["org", "check"]) == 0
+    assert capsys.readouterr().out.strip().splitlines()[-1] == ("ok: 3 teams, 1 warning" if cut else "ok: 4 teams")
 
     # no definition and no switched team
     (home / "settings.yml").write_text(yaml.safe_dump({"teams": {}}))

@@ -86,10 +86,10 @@ def test_another_repos_item_resolves_through_its_v2_ledger(tmp_path):
     open_id = next(e["id"] for e in lb.entries(LEDGER))
     archived = next(e["id"] for e in lb.entries(ARCHIVE))
     assert reg(f"two#{open_id}") == ("open", "")
-    assert reg(f"two#{archived}") == ("archived", "")
+    assert reg(f"two#{archived}")["state"] == "archived"
     _commit(two)
     _git(two, "update-ref", "refs/remotes/origin/main", "HEAD")
-    assert ledger.Registry([str(two)])(f"two#{archived}") == ("archived", "")  # at origin/main, through git_io
+    assert ledger.Registry([str(two)])(f"two#{archived}")["state"] == "archived"  # at origin/main, through git_io
 
 
 def test_the_default_rule(tmp_path):

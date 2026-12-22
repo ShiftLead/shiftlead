@@ -18,6 +18,7 @@ from typing import Any
 from sessionorc import (
     adapters,
     agent_common,
+    agent_ops,
     identity,
     link,
     logins,
@@ -42,6 +43,7 @@ from sessionorc.agent_common import (
     _reply_line,
     log,
 )
+from sessionorc.instants import instant
 from sessionorc.models import (
     Session,
     context_over_text,
@@ -51,11 +53,7 @@ from sessionorc.models import (
 
 def _instant_key(at: str) -> datetime:
     """An instant off a record, for ordering; an unreadable one sorts first, so it never moves a clock on."""
-    try:
-        got = agent_common._parse(str(at))
-    except (TypeError, ValueError):
-        return datetime.min.replace(tzinfo=UTC)
-    return got if got.tzinfo else got.replace(tzinfo=UTC)
+    return instant(at) or datetime.min.replace(tzinfo=UTC)
 
 
 def _peer_gone(writer: Any) -> bool:
@@ -146,10 +144,10 @@ class ServeMixin:
         # §4.2 *A background shell task* (TD-766): a live shell is working on its own too
         v["shells_live"] = agent_common.shells_live(s, now)
         down = s.host != self.host and not (self.links.get(s.host) or {}).get("up")
-        rings = getattr(adapters.get(s.adapter), "composer", None) is not None
+        rings = self._takes_a_ring(s)
         # a lapsed cache (TD-467); none after the cut-over, when the doorbell rings every session (§4.9e, TD-2580)
         cache = not self._first_shape_off and s.host == self.host and agent_common.cache_restarts(s, now)
-        modal = s.host == self.host and agent_common.limit_is_modal(s, adapters.get(s.adapter))  # §4.3, TD-944
+        modal = s.host == self.host and agent_common.limit_is_modal(s, adapters.find(s.adapter))  # §4.3, TD-944
         held = self._held_words(s, graph)  # §6 rule 3 *A stopped team's seats are held* (TD-1564)
         v["read_when"] = {
             k: mail.read_when(s, k, now, unreachable=down, rings=rings, cache=cache, modal_limit=modal, held=held)
@@ -629,6 +627,27 @@ class ServeMixin:
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
 
+    async def _counts_answer(self, req: dict[str, Any], resp: dict[str, Any], said: dict[str, Any]) -> None:
+        """A call's answer carries the readings' counts when its write moved one (§4.4 *It is never behind a press*,
+        TD-3217) — done, refused or failed: a press's mark laid and cleared moves its repo's count too — and a read,
+        which moves none, carries none, so a page's read never names counts to wait for. A call of the person's that
+        moved the person inbox derives the Queue in its own call before it answers, as a press's mark does
+        (`_applying_push`), so the counts it answers with are the Queue's as well and a re-read waits on no tick."""
+        now = self._counts()
+        if now == said:
+            return
+        queue = self._queue_counts
+        # a page's press that ended in its wait may have derived it already (`_op_settle`, TD-3255)
+        if (
+            mail.is_person(req.get("caller"))
+            and now.get("rev") != said.get("rev")
+            and queue is not None
+            and queue.get("rev") != now.get("rev")
+        ):
+            await self._queue_pass(datetime.now(UTC))
+            now = self._counts()
+        resp["counts"] = now
+
     async def _dispatch(
         self,
         req: dict[str, Any],
@@ -670,8 +689,15 @@ class ServeMixin:
                     refused = {"id": req.get("id"), "error": identity.CHECK_FAILED}
             if refused is not None:
                 return refused
+        said: dict[str, Any] | None = None
+        if self.mode == "home" and str(req.get("method") or "") not in identity.READS:
+            with contextlib.suppress(Exception):
+                said = self._counts()  # the readings' counts before the call (TD-3217)
         resp = await self._dispatch_inner(req, link_host=link_host)
         via_home = resp.pop("_via_home", False)
+        if said is not None:
+            with contextlib.suppress(Exception):
+                await self._counts_answer(req, resp, said)
         caller = req.get("caller")
         if not mail.is_person(caller) and self.mode == "node" and not via_home and "mail" not in resp:
             # A read this node served alone (§4.4a, step 4b.2): the inbox is at the home, and the
@@ -738,6 +764,14 @@ class ServeMixin:
             # `try` and drop the connection without a reply (red-team of PR #248)
             return {"id": rid, "error": "params must be an object"}
         params = dict(req.get("params") or {})
+        press: agent_ops.Press | None = None
+        if name in agent_ops.PRESS_RPCS:  # the call's own, never the method's (§4.4 *A press is an operation*)
+            try:
+                who = req.get("caller")
+                who = who if mail.is_person(who) else self._caller_address(who, link_host)
+                press = agent_ops.Press.take(params, str(name), who)
+            except RpcError as e:
+                return {"id": rid, "error": str(e)}
         if ignored := _drop_unknown(method, params):
             # logged with the method, because the reply cannot tell a client newer than this agent
             # from a caller bug of the same age, and the second is worth finding in a log
@@ -780,7 +814,10 @@ class ServeMixin:
                 # after the gate: a client that put its own `caller` in `params` does not get to
                 # choose who it is.
                 params["caller"] = caller
-            resp: dict[str, Any] = {"id": rid, "result": await method(**params)}
+            if press is not None:  # run as an operation's task: answered *running* past the page's wait (TD-3193)
+                resp: dict[str, Any] = {"id": rid, "result": await self._press_call(press, method, params)}
+            else:
+                resp = {"id": rid, "result": await method(**params)}
         except RpcError as e:
             resp = {"id": rid, "error": str(e), **({"error_data": e.data} if e.data else {})}
         except TypeError as e:

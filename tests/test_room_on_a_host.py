@@ -223,6 +223,48 @@ async def test_the_room_is_the_sessions_units_and_its_cache_is_room(agent, tmp_p
     assert not got["room"] and got["why"] == "memory" and got["share_free"] < 0.2
 
 
+def _tree(tmp_path, monkeypatch, *, meminfo=True, stat=True):
+    """A `/proc` and a cgroup tree under `tmp_path`, the agent's own path limited to 8 GB with 7.1 GB in use."""
+    proc, cg = tmp_path / "proc", tmp_path / "cg"
+    (proc / "self").mkdir(parents=True)
+    if meminfo:
+        (proc / "meminfo").write_text(f"MemTotal: {31 * GB // 1024} kB\nMemAvailable: {26 * GB // 1024} kB\n")
+    (proc / "self" / "cgroup").write_text("0::/agent.service\n")
+    here = cg / "agent.service"
+    here.mkdir(parents=True)
+    (here / "memory.max").write_text(str(8 * GB))
+    (here / "memory.current").write_text(str(int(7.1 * GB)))
+    if stat:
+        (here / "memory.stat").write_text(f"inactive_file {7 * GB}\n")
+    monkeypatch.setattr(memory, "PROC", str(proc))
+    monkeypatch.setattr(memory, "CGROUP", str(cg))
+
+
+@pytest.mark.integration
+async def test_an_unreadable_memory_stat_counts_nothing_as_reclaimable(agent, tmp_path, monkeypatch):
+    """TD-3229: with no `memory.stat` under the limit, nothing in use is reclaimable: 0.9 GB of 8 GB free, no room;
+    the same limit with its use cache has room."""
+    await park_ticks(agent)
+    _tree(tmp_path, monkeypatch, stat=False)
+    avail, total = memory.read_bytes()
+    assert total == 8 * GB and avail == 8 * GB - int(7.1 * GB)
+    got = await agent.rpc_room()
+    assert not got["room"] and got["why"] == "memory" and got["share_free"] == 0.113
+    (tmp_path / "cg" / "agent.service" / "memory.stat").write_text(f"inactive_file {7 * GB}\n")
+    assert (await agent.rpc_room())["room"]
+
+
+@pytest.mark.integration
+async def test_an_unreadable_meminfo_is_no_reading_and_never_refuses(agent, tmp_path, monkeypatch):
+    """TD-3229: with no `/proc/meminfo` the host's room is unknown: no reading, no halves, and memory refuses no
+    create, even under a full limit."""
+    await park_ticks(agent)
+    _tree(tmp_path, monkeypatch, meminfo=False, stat=False)
+    assert memory.read_bytes() is None and memory.read_halves() is None
+    got = await agent.rpc_room()
+    assert got["room"] and got["why"] is None and got["share_free"] is None
+
+
 @pytest.mark.integration
 async def test_a_session_created_within_the_warm_spell_counts_its_memory(agent, tmp_path, monkeypatch):
     """Room for one more above 20% free, by a quarter of a session: a live record created a moment ago takes it."""

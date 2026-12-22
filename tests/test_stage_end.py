@@ -63,8 +63,18 @@ class Store:
         self.record = record
         self.writes += 1
 
-    def record_intent(self, tid, person, ask, context, answers, *, blocked=None, base=None):
-        base["intent"] = {"person": person, "ask": ask, "context": context, "answers": dict(answers)}
+    def links(self, record, head=None):
+        self.linked = head
+        return [f"Pull request #{record['pr']}"] if record.get("pr") else []
+
+    def fallback(self, record, facts, full=None, *, head=None):
+        from shiftlead.stagerecord import fallback_parts
+
+        self.linked = head  # the head the question's links are read at (TD-3412)
+        return fallback_parts(record, facts, full)
+
+    def record_intent(self, tid, person, ask, context, answers, *, blocked=None, base=None, parts=None):
+        base["intent"] = {"person": person, "ask": ask, "context": context, "answers": dict(answers), "parts": parts}
         base["blocked"] = blocked
         self.put_entry(base, "intent")
         self.intent = base["intent"]
@@ -261,6 +271,21 @@ def test_not_needed_offers_archive_and_build_it_anyway():
     answers = store.intent["answers"]
     assert answers[stage_end.ARCHIVE] == {"archive": True} and answers[stage_end.BUILD_ANYWAY] == "build"
     assert store.intent["context"] == "already done"
+    parts = store.intent["parts"]  # the home wrote it: the fallback's parts, the reason in full (TD-3412)
+    assert parts["about"].startswith("No session wrote this question") and parts["full"] == "already done"
+    assert parts["recommend"] is None and parts["by"] is None
+
+
+def test_a_question_an_end_raises_links_what_the_pull_requests_head_holds():
+    # §4.9c *What the item holds*: the synopsis link is read at the head, on every path a session's end reaches the
+    # person by: a limit after a pushed head, and an outcome that reads no pull request, at the branch as fetched
+    store = _store(moves=25)
+    assert _end(store, "work-pushed")["went"] == "person" and store.linked == HEAD
+    store = _store(branch="td7-thing")
+    assert _end(store, "not-needed", "done", facts=Fake(_pr(), fetched="f" * 40))["went"] == "person"
+    assert store.linked == "f" * 40
+    store = _store()  # no branch yet: nothing to read, so no synopsis link
+    assert _end(store, "not-needed", "done")["went"] == "person" and store.linked is None
 
 
 @pytest.mark.parametrize(
@@ -757,9 +782,16 @@ def test_closing_a_pull_request_touches_no_local_git_and_deletes_its_branch_on_t
     which fails where a worktree holds either (TD-3039): the close and the delete are the forge's alone."""
     facts = stage_end.ForgeFacts("/nowhere")
     calls: list[tuple] = []
-    monkeypatch.setattr(facts, "_gh", lambda *a: calls.append(a) or "")
+    said: list[str] = []
+
+    def answer(*a):
+        calls.append(a)
+        return json.dumps({"comments": [{"body": b} for b in said]}) if a[:2] == ("pr", "view") else ""
+
+    monkeypatch.setattr(facts, "_gh", answer)
     monkeypatch.setattr(facts, "_git", lambda *a: pytest.fail(f"git {a} run on a close"))
     facts.close_pull_request(77, "closed by the home", "audit/core/docs-audit-1")
+    calls.pop(0)  # its comments, read first
     assert [c[:3] for c in calls] == [("pr", "comment", "77"), ("pr", "close", "77"), ("api", "-X", "DELETE")]
     assert calls[1] == ("pr", "close", "77"), "no --delete-branch"
     assert calls[2][3] == "repos/{owner}/{repo}/git/refs/heads/audit/core/docs-audit-1"
@@ -768,12 +800,16 @@ def test_closing_a_pull_request_touches_no_local_git_and_deletes_its_branch_on_t
         calls.append(a)
         if a[0] == "api":
             raise stage_end.Refused("the forge did not answer (Reference does not exist): try again")
-        return ""
+        return answer(*a) if calls.pop() else ""
 
     monkeypatch.setattr(facts, "_gh", gh)
     calls.clear()
     facts.close_pull_request(78, "closed by the home", "gone")  # a failed delete after the close refuses nothing
-    assert [c[:2] for c in calls] == [("pr", "comment"), ("pr", "close"), ("api", "-X")]
+    assert [c[:2] for c in calls] == [("pr", "view"), ("pr", "comment"), ("pr", "close"), ("api", "-X")]
+    said.append("closed by the home")  # a close tried again after its comment landed posts no second one
+    calls.clear()
+    facts.close_pull_request(78, "closed by the home", "gone")
+    assert [c[:2] for c in calls] == [("pr", "view"), ("pr", "close"), ("api", "-X")]
     assert "#78 is closed but its branch gone was not deleted" in caplog.text
 
 
@@ -1296,3 +1332,34 @@ def test_many_ends_waiting_on_one_repos_lock_leave_the_default_pool_free(monkeyp
         return created
 
     assert asyncio.run(run()) == "created"
+
+
+def test_an_audits_filing_pull_request_is_read_on_the_forge_with_whose_it_is(tmp_path: Path) -> None:
+    """`--filing <n>` reads the pull request on the forge and builds its checked facts from that reading (TD-3038): the
+    entries it adds against its base, its head, and whose it is (`not_ours`, TD-3234) — another login's is refused by
+    the end, the org's own goes on to the entries it adds."""
+    (tmp_path / "docs" / "ledger").mkdir(parents=True)
+    head = "f" * 40
+    reads: list[tuple[str, str]] = []
+
+    class Forge:
+        outside: str | None = None
+
+        def pull_request(self, _branch: str | None, number: int | None) -> PullRequest:
+            files = ("docs/ledger/TD-1.md", "docs/ledger/TD-2.md")
+            return PullRequest(7, head, "f", "OPEN", False, True, files, outside=self.outside)
+
+        def text_at(self, path: str, ref: str) -> str | None:
+            reads.append((path, ref))
+            return "x" if path == "docs/ledger/TD-2.md" and ref == "main" else None
+
+    forge = Forge()
+    forge.outside = "author m is not the home's"
+    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)
+    assert (why, at) == ("#7 is not the org's own: author m is not the home's", head)
+    forge.outside = reports.LOGIN_UNREAD
+    assert stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)[0] == f"{reports.LOGIN_UNREAD}: try again"
+    forge.outside = None
+    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1", "TD-2"], 7, {}, 5)
+    assert why == "TD-2: #7 does not add its file" and at == head, "TD-2 is at the base: only TD-1 is added"
+    assert ("docs/ledger/TD-2.md", "main") in reads

@@ -70,6 +70,7 @@ READS = frozenset(
         "pr_show",
         "doing_log",
         "queue",
+        "ops",
         "stage_show",
         "shape",
         "gate",

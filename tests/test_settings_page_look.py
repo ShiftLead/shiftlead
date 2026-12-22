@@ -105,14 +105,14 @@ def test_on_a_switched_host_usage_and_profiles_move_and_sweep_draws_no_profile()
     assert "sweep" in heads(page) and 'name="sweep_every"' in page  # **on** and **every** stay
 
 
-def test_an_account_seen_only_on_a_node_keeps_usage_drawn_without_trust_a_reading_for():
+def test_a_switched_host_draws_no_usage_whatever_the_cards_hold():
+    """TD-3214 (§4.5 screen 16 *What moves*): an account seen only on a node is a row of the Tools page's *Kept
+    reserves*, so a switched host draws no Usage section and lists none in its index, whatever is handed to it."""
     card = {"account": "claude-code:node", "badge": "on a node", "rows": [], "metered": False, "mixed": ""}
     page = render(usage_moved=True, cut_over=False, usage_cards=[card])
-    assert heads(page)[:2] == ["usage", "prices"] and 'data-account="claude-code:node"' in page
-    assert 'id="setmaxage"' not in page and "tools on each host →" in page
-    assert "when it reports" not in page
-    page = render(usage_moved=True, cut_over=False, usage_cards=[card | {"under": "box"}])
-    assert 'drawn under <span class="mono">box</span> on the Tools page when it reports' in page
+    assert "usage" not in heads(page) and 'data-account="claude-code:node"' not in page
+    assert "Usage" not in index(page, "railsecs") and "Usage" not in index(page, "setchips")
+    assert "when it reports" not in page and "keep their reserves beside their gauges" not in page
 
 
 def test_past_the_cut_over_no_teams_section_is_drawn():

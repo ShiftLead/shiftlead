@@ -167,7 +167,7 @@ async def test_a_seats_life_on_the_stub(name, agent, tmp_path, monkeypatch):
             assert env["SHIFTLEAD_SESSION"] == sid and env["SHIFTLEAD_HOME"] == str(paths.home())
             got_id, _field = harness.session_id(argv, env)
             assert got_id and got_id == (await c.call("get", id=sid))["adapter_id"]
-            # the layer the launch names names the suite's own hook (`stub_setup` put it first on `PATH`)
+            # the layer the launch names names the suite's own hook (`stub_setup` named it there)
             assert shutil.which(shlex.split(launch["hook"])[0]) == str(tmp_path / "suite-bin" / "shiftlead-hook")
 
             # the brief typed at the first hook-confirmed idle plays the first turn

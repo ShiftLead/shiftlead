@@ -475,7 +475,7 @@ def test_the_repo_page_numbers_a_card_by_its_place_in_the_repo_and_sends_the_sco
     c = client(monkeypatch, tmp_path, fake(repos(tmp_path), _placed(), moves))
     html = c.get("/repo/samscrape").text
     held = cards_of(html, "foryou")["samscrape#TD-30"]
-    assert '<span class="qplace" title="' in held and '">2</span>' in held  # samscrape's 2
+    assert '<span class="qplace" data-tip="' in held and '">2</span>' in held  # samscrape's 2
     assert re.search(r'class="qcards bcards" data-upnext=\'[^\']*\' data-scope="samscrape"', html)
     got = c.post(
         "/api/rank/move",

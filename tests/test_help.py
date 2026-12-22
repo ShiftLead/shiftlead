@@ -11,6 +11,7 @@ import re
 
 import pytest
 from design_doc import section
+from markupsafe import escape
 
 ROOT = pathlib.Path(__file__).parents[1]
 UI = ROOT / "src" / "shiftlead" / "ui"
@@ -38,7 +39,7 @@ def test_every_mark_and_titled_control_names_a_key():
     from shiftlead.ui.help import BY_KEY, GROUPS, SCREENS
 
     text = "".join(p.read_text(encoding="utf-8") for p in (UI / "templates").glob("*.html"))
-    titled = set(re.findall(r"help_title\('([\w-]+)'\)", text))
+    titled = set(re.findall(r"help_(?:attr|whole)\('([\w-]+)'", text)) | set(re.findall(r'data-tip="([\w-]+)"', text))
     marks = set(re.findall(r"\bhm2?\.(?:mark|panel)\('([\w-]+)'", text))
     assert titled and titled <= set(BY_KEY), titled - set(BY_KEY)
     assert marks == set(GROUPS), marks
@@ -94,7 +95,7 @@ def test_the_help_page_carries_every_paragraph_once(subprocess_agent):
         page = c.get("/help")
     assert page.status_code == 200
     for h in HELP:
-        assert page.text.count(h.text.replace("'", "&#39;").replace('"', "&#34;")) == 1, h.key
+        assert page.text.count(str(escape(h.text))) == 1, h.key  # escaped as all help text is: `<placeholder>`
         assert f'id="{h.key}"' in page.text
     assert 'id="org"' in page.text and 'id="focus"' in page.text
     body = page.text.split('class="page helppage"')[1]
@@ -143,3 +144,73 @@ def test_no_paragraph_sends_the_person_to_the_unbuilt_resumable_list():
     assert len(rows) == 4, rows
     assert all("designed, not built*" in r for r in rows), rows
     assert "phases 1–3 ship the plain list" not in section("4.5a")
+
+
+# §4.5 *Page loads*: *Each fixed text once a page* (TD-3294, built by TD-3298): a help sentence joined to live words
+# is sent whole, and these are the only such titles — a new one fails here until it is named
+WHOLE = {
+    ("card.html", "message"): 2,
+    ("focus.html", "message"): 1,
+    ("group_head.html", "forget-all"): 1,
+    ("tools.html", "tools-kept-clear"): 1,
+    ("focus.html", "side-panel"): 1,
+}
+
+
+def test_no_template_calls_help_title_and_the_whole_titles_are_the_six():
+    whole: dict[tuple[str, str], int] = {}
+    for p in sorted((UI / "templates").glob("*.html")):
+        text = p.read_text(encoding="utf-8")
+        assert "help_title" not in text, p.name
+        assert "data-title-" not in text and "data-help-new" not in text, p.name
+        for key in re.findall(r"help_whole\('([\w-]+)'\)", text):
+            whole[(p.name, key)] = whole.get((p.name, key), 0) + 1
+        # a help mark keeps its group in `data-help` and never carries `data-tip`
+        if p.name == "help_mark.html":
+            assert "data-tip" not in text and "data-help=" in text
+    assert whole == WHOLE
+
+
+def test_help_attr_is_the_key_or_this_renders_words():
+    from shiftlead.ui.common import help_attr
+
+    assert help_attr("forget") == ' data-tip="forget"'
+    assert help_attr("schedule", "") == ' data-tip="schedule"'
+    assert help_attr("schedule", 'no <seat> "here"') == ' title="no &lt;seat&gt; &#34;here&#34;"'
+    with pytest.raises(KeyError):
+        help_attr("no-such-key")
+
+
+def test_helps_js_carries_each_first_sentence_and_the_listener():
+    import json
+
+    from shiftlead.ui.help import BY_KEY, first_sentence, helps_js
+
+    js = helps_js().decode()
+    table = json.loads(js.split("const H = ", 1)[1].split(";\n", 1)[0])
+    assert table == {k: first_sentence(k) for k in BY_KEY}
+    # added to the `window.AO` that `app.js` made, never a new one; one listener for each road, where no title is
+    assert "const AO = window.AO || (window.AO = {})" in js and "AO.help = " in js
+    assert '"pointerover", tip' in js and '"focusin", tip' in js and '!el.hasAttribute("title")' in js
+    # nothing in `app.js`'s own run calls it: `helps.js` loads after `app.js`, before the page's scripts
+    base = (UI / "templates" / "base.html").read_text(encoding="utf-8")
+    at = base.index("static_url('app.js')")
+    assert at < base.index("static_url('helps.js')") < base.index("{% block scripts %}")
+
+
+def test_helps_js_is_served_cached_immutable_and_gzipped(monkeypatch, tmp_path):
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui.app import create_app, static_url
+    from shiftlead.ui.help import helps_js
+
+    url = static_url("helps.js")
+    assert url.startswith("/static/helps.js?v=") and len(url.split("?v=")[1]) == 12
+    with TestClient(create_app()) as c:
+        r = c.get(url, headers={"Accept-Encoding": "gzip"})
+        bare = c.get("/static/helps.js")
+    assert r.status_code == 200 and r.content == helps_js()
+    assert r.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert r.headers["content-encoding"] == "gzip" and "javascript" in r.headers["content-type"]
+    assert bare.headers["cache-control"] == "no-cache"

@@ -24,10 +24,23 @@ from typing import Any
 import yaml
 
 from sessionorc import agent_ids as ids_mod
+from sessionorc import (
+    balance,
+    hosts,
+    installread,
+    ledgerboard,
+    logins,
+    naming,
+    paths,
+    promote,
+    reports,
+    roomwait,
+    teamstore,
+    workorders,
+)
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
 from sessionorc import director_work as director_mod
-from sessionorc import hosts, ledgerboard, logins, naming, paths, promote, reports, roomwait, teamstore, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
@@ -41,6 +54,7 @@ from sessionorc.cadence import said as cadence_said
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.client import call_sync as _call_sync
 from sessionorc.gitinfo import work_left
+from sessionorc.instants import instant, must
 from sessionorc.models import (
     CITES_ON_AN_ASK,
     FOLDED_KINDS,
@@ -49,6 +63,8 @@ from sessionorc.models import (
     Session,
     context_over,
     context_reading,
+    is_ended,
+    is_live,
     now_iso,
     permission_entry,
     pr_marks,
@@ -84,6 +100,7 @@ from shiftlead.cardtext import (  # `ao card`'s names, kept where they were (TD-
 )
 from shiftlead.cardtext import card_text as _card_text
 from shiftlead.ending import (
+    adapter_missing_words,
     closer_words,
     exit_words,
     own_work,
@@ -95,9 +112,8 @@ from shiftlead.ending import (
 
 
 def _age(iso: str) -> str:
-    try:
-        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
+    dt = instant(iso)
+    if dt is None:
         return "?"
     return _span(int((datetime.now(UTC) - dt).total_seconds()))
 
@@ -130,7 +146,7 @@ def resolve(ident: str, here: pathlib.Path | None = None) -> str:
         return ident
     here = (here or pathlib.Path.cwd()).resolve()
     named = [s for s in call_sync("list") if s.get("name") == ident and _is_here(s, here)]
-    live = [s for s in named if s["state"] not in ("exited", "closed")] or named
+    live = [s for s in named if not is_ended(s)] or named
     if len(live) == 1:
         return str(live[0]["id"])
     if not live:
@@ -373,6 +389,8 @@ def cmd_status(args: argparse.Namespace) -> int:
     id_names = {str(s["id"]): str(s.get("name") or "") for s in sessions}
     for s in sessions:
         print(status_line(s, w, waits[s["id"]]))
+        if line := adapter_missing_words(s):  # why its state may be an old one (§4.3, TD-3443)
+            print(f"{'':<{w}}      {line}")
         if args.verbose:
             if s["state"] == "closed":  # who closed it, in the card's words (§4.5 row 5 (b), TD-265)
                 when = f" {_age(s['closed_at'])} ago" if s.get("closed_at") else ""
@@ -714,11 +732,10 @@ def stop_time(when: str, flag: str = "--until") -> str:
         wall = datetime.combine(now.date(), dt_time(hour, minute))
         at = wall.astimezone()
         return _utc(at if at > now else (wall + timedelta(days=1)).astimezone())  # today if it is still ahead
-    try:
-        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise AgentError(f"{flag}: not a time: {text} (try 06:00, +8h, or an ISO time)") from exc
-    return _utc(parsed if parsed.tzinfo else parsed.astimezone())
+    parsed = instant(text, no_offset="local")
+    if parsed is None:
+        raise AgentError(f"{flag}: not a time: {text} (try 06:00, +8h, or an ISO time)")
+    return _utc(parsed)
 
 
 def _utc(when: datetime) -> str:
@@ -788,7 +805,8 @@ def _team_defaults(args: argparse.Namespace, defaults: dict[str, Any]) -> str:
                 print(f"under {held.get('name') or mid} · on call: whoever fills the seat may act on it")
     flowed, reader = teams.flow_review(org, team, cfg, role)
     if flowed:
-        # §4.9c items 2 and 3: under the team's flow its reader, whatever the role's own `review:`
+        # the first shape's items 2 and 3 (§4.9c *What this replaces*): under the team's flow its reader, whatever the
+        # role's own `review:`
         defaults["review"] = reader
         if reader is None:
             return f"no reader: team {name}'s flow {teams.current_flow(team)} holds nothing for this role"
@@ -817,12 +835,33 @@ def _last_login(tool: str, host: str | None) -> str | None:
     return str(got[tool]) if isinstance(got, dict) and got.get(tool) else None
 
 
+def _team_login(args: argparse.Namespace) -> str | None:
+    """The login `ao new --team` takes with none named (§4.9e *A session the person starts*, TD-3418): the first of the
+    team's list that the session's host holds, of the tool `--adapter` names where it names one. None with no team, a
+    team with no list, none of it held there, or a host whose logins are not served: the last used then stands. None
+    for a resume too: its conversation is in the folder of the login it ran on, which the team's list does not know."""
+    if getattr(args, "resume", None):
+        return None
+    order = teamstore.login_list(settings_mod.load(), getattr(args, "team", None) or "")
+    if not order:
+        return None
+    host = getattr(args, "host", None)
+    try:
+        read = call_sync("tools", **({"host": host} if host else {})) or {}
+    except AgentUnavailable:
+        raise
+    except AgentError:
+        return None
+    held = [f"{t.get('adapter')}:{lg.get('name')}" for t in read.get("tools") or [] for lg in t.get("logins") or []]
+    return teamstore.own_login(order, held, args.adapter if getattr(args, "adapter_named", False) else "")
+
+
 def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, Any]:
     """`ao new`'s launch on a login (§4.7 *ao new*, §4.9e *The launch on a login*, TD-2068): after the cut-over a
-    session the person starts takes `--login <tool>:<name>`, else the login last used for its tool (`--adapter`) on its
-    host, and `--model` (else the login's pin or the tool's default stands); `--profile` is refused. The role's profile
-    is dropped and the login's tool is the adapter. Before the cut-over `--login` and `--model` are refused, and a
-    shell refuses both."""
+    session the person starts takes `--login <tool>:<name>`, else its team's own (`_team_login`), else the login last
+    used for its tool (`--adapter`) on its host, and `--model` (else the login's pin or the tool's default stands);
+    `--profile` is refused. The role's profile is dropped and the login's tool is the adapter. Before the cut-over
+    `--login` and `--model` are refused, and a shell refuses both."""
     login, model = getattr(args, "login", None), getattr(args, "model", None)
     if args.adapter == "shell":
         if login or model:
@@ -834,7 +873,7 @@ def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, 
         return {}
     if args.profile:
         raise AgentError(f"{NO_PROFILE} (ao new --login <tool>:<name>, design §4.9e)")
-    login = login or _last_login(args.adapter, getattr(args, "host", None))
+    login = login or _team_login(args) or _last_login(args.adapter, getattr(args, "host", None))
     if not login:
         raise AgentError(
             f"no {args.adapter} login was used here yet: name one (ao new --login <tool>:<name>, design §4.9e)"
@@ -848,6 +887,8 @@ def _new_login(args: argparse.Namespace, defaults: dict[str, Any]) -> dict[str, 
 
 
 def cmd_new(args: argparse.Namespace) -> int:
+    args.adapter_named = args.adapter is not None  # a tool typed narrows the team's login list to its own (§4.9e)
+    args.adapter = args.adapter or teams.profiles.DEFAULT_ADAPTER
     defaults = _launch_defaults(args)
     reader = _team_defaults(args, defaults)
     on_login = _new_login(args, defaults)
@@ -1017,13 +1058,7 @@ def _login_line(lg: dict[str, Any]) -> str:
         held += [f"built-in set {_shown_as(str(x['name']), x.get('label'))}" for x in lg["lists"].get("sets") or ()]
         held += ["the director's list"] if lg["lists"].get("director") else []
         bits.append(f"in {', '.join(held)}" if held else "in no team's list")
-    state = str(lg.get("state") or "")
-    said = logins.STATE_WORDS.get(state, state)
-    with contextlib.suppress(ValueError, TypeError):
-        if state == "limited" and lg.get("till"):  # *limited till 17:50*, the weekday in front past today
-            till = datetime.fromisoformat(str(lg["till"])).astimezone()
-            shape = "%H:%M" if till.date() == datetime.now().astimezone().date() else "%a %H:%M"
-            said += f" till {till:{shape}}"
+    said = logins.state_said(lg)  # *limited till 17:50*, the weekday in front past today (§4.2b)
     bits.append(said + (" — these logins read different accounts" if lg.get("mismatch") else ""))
     return "    " + "  ".join(b for b in bits if b)
 
@@ -1032,22 +1067,16 @@ def _login_tree_prose(t: dict[str, Any]) -> None:
     """A tool card's login tree on a switched host, as the Tools page draws it (§4.2b *The page*, §4.5a *Tools page*):
     each account by its label (its key beside it), its logins under it, then *Not signed in* and *Signed in, account
     not named* (TD-2465: every account and login told by its label where one is set)."""
-    logs = t.get("logins") or []
-    placed: set[int] = set()
-    for a in t.get("accounts") or []:
+    placed = logins.tree(t)
+    for each in placed["accounts"]:
+        a = each["account"]
         key = str(a.get("key") or "")
         plan = a.get("plan") or "plan not recorded by the tool"
         billing = f", {a['billing']}" if a.get("billing") else ""
         print(f"  account {_shown_as(key, a.get('label_shown', a.get('label')))}  {plan}{billing}")
-        for lg in logs:
-            if lg.get("account") == key and lg.get("state") != "not_signed_in":
-                placed.add(id(lg))
-                print(_login_line(lg))
-    rest = [lg for lg in logs if id(lg) not in placed]
-    for head, group in (
-        ("Not signed in", [lg for lg in rest if lg.get("state") != "name_account"]),
-        ("Signed in, account not named", [lg for lg in rest if lg.get("state") == "name_account"]),
-    ):
+        for lg in each["logins"]:
+            print(_login_line(lg))
+    for head, group in (("Not signed in", placed["unsigned"]), ("Signed in, account not named", placed["naming"])):
         if group:
             print(f"  {head}:")
             for lg in group:
@@ -1136,8 +1165,6 @@ def cmd_roles(args: argparse.Namespace) -> int:
             print(f"{r.name:<{w}}  [{r.source}]  " + "  ".join(bits))
             if r.message:  # when to message it (design §4.8, TD-171): its own line, since it is a sentence
                 print(f"{'':<{w}}  message: {r.message}")
-            if r.prompts:  # its saved prompts (design §4.8, TD-170): the labels, the text is the file's
-                print(f"{'':<{w}}  prompts: {', '.join(p['label'] for p in r.prompts)}")
 
     return emit(args, result, prose)
 
@@ -1192,10 +1219,12 @@ def cmd_flow_check(args: argparse.Namespace) -> int:
 
 
 def cmd_stage_end(args: argparse.Namespace) -> int:
-    """`ao stage end <outcome> [--reason "…"] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]
-    [--fix-pr <n>]` (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3039, TD-3040): a call to the home, which checks
-    the outcome's fact, a review's counts, an audit's filing and fix pull requests and its waivers (the file read here
-    and sent whole). A refusal or an unreachable home is exit 1, and the session carries on or tries again."""
+    """`ao stage end <outcome> [--reason "…"] [--question <file>] [--findings <n> [--blocking <m>]] [--filing <n>]
+    [--waive <file>] [--fix-pr <n>]` (design §4.7, §4.9c, TD-2050, TD-2159, TD-3038, TD-3039, TD-3040, TD-3413): a call
+    to the home, which checks the outcome's fact, a review's counts, an audit's filing and fix pull requests and its
+    waivers, and the question an end to the person needs (each file read here and sent whole). The call always says
+    that this client can send a question (`can_ask`), since the home asks for none from one that cannot. A refusal or
+    an unreachable home is exit 1, and the session carries on or tries again."""
     sid = _own_session(args)
     if sid is None:
         return 2
@@ -1205,6 +1234,20 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
             waive = pathlib.Path(args.waive).read_text(encoding="utf-8")
         except OSError as e:
             print(f"error: the waivers' file {args.waive} cannot be read: {e.strerror or e}", file=sys.stderr)
+            return 1
+    question = None
+    if getattr(args, "question", None) is not None:
+        from shiftlead.stage_question import QUESTION_CAP  # read only here: every `ao` command imports this module
+
+        try:
+            raw = pathlib.Path(args.question).read_bytes()
+            question = raw.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            why = getattr(e, "strerror", None) or e
+            print(f"error: the question's file {args.question} cannot be read: {why}", file=sys.stderr)
+            return 1
+        if len(raw) > QUESTION_CAP:
+            print(f"error: the question's file {args.question} is past 16 KB", file=sys.stderr)
             return 1
     got = call_sync(
         "stage_end",
@@ -1216,6 +1259,8 @@ def cmd_stage_end(args: argparse.Namespace) -> int:
         **({"filing": args.filing} if getattr(args, "filing", None) is not None else {}),
         **({"waive": waive} if waive is not None else {}),
         **({"fix_pr": args.fix_pr} if getattr(args, "fix_pr", None) is not None else {}),
+        **({"question": question} if question is not None else {}),
+        can_ask=True,
     )
     again = f" ({got.get('said') or 'already taken'})" if got.get("repeat") else ""
     return emit(args, got, lambda: print(f"{got['entry']}: {got['outcome']} → {got['went']}{again}"))
@@ -2383,10 +2428,7 @@ def _gate_read(reading: Any) -> str:
     """*· read 6h ago (asked)* (design §4.7 `ao gate`, TD-233 slice 1), or "" when the profile's
     reading carries no time — an agent too old to say."""
     fetched = reading.get("fetched") if isinstance(reading, dict) else None
-    try:
-        age = _age(fetched) if isinstance(fetched, str) and fetched else "?"
-    except TypeError:  # a stamp with no offset: not this reader's to guess
-        age = "?"
+    age = _age(fetched) if isinstance(fetched, str) and fetched else "?"
     if age == "?":
         return ""
     source = str(reading.get("source") or "asked")
@@ -2452,11 +2494,11 @@ def _gate_line(prof: str, windows: list[dict[str, Any]], read: str = "") -> str:
         now = f", now {held}%" if isinstance(held, int | float) else ""
         extra = ""
         if isinstance(w.get("reserve"), dict) and w.get("resets"):
-            resets = datetime.fromisoformat(str(w["resets"]).replace("Z", "+00:00"))
+            resets = must(w["resets"])
             left = max(1, math.ceil((resets - datetime.now(UTC)) / timedelta(days=1)))
             extra = f"{left} day{'s' if left != 1 else ''} left"
             if w.get("next"):
-                when = datetime.fromisoformat(str(w["next"]).replace("Z", "+00:00")).astimezone()
+                when = must(w["next"]).astimezone()
                 extra += f", moves {when:%a %H:%M}"
             extra = f" ({extra})"
         after = ""
@@ -2794,7 +2836,8 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
     9c1e0f2, 3 ahead · checks green · auto off*, under `auto` what the home will do (*auto on · settles
     in 6 min*, TD-581), then a run in flight — *checking `<sha7>` live* while its smoke runs (TD-811) —
     a failure and the commit it blocks (TD-1554), *installed by hand* for a copy at main's head no run
-    finished at, or the first precondition that stands."""
+    finished at, or the first precondition that stands. While the reading carries `green`, the checks part gains
+    *· passed precheck: `<sha7>` <age>, m behind main* (§6 *The newest green commit*, TD-2405)."""
     live = str(r.get("live") or "")[:7] or f"unknown ({r.get('live_why') or 'not read'})"
     main = str(r.get("main") or "")[:7] or f"unknown ({r.get('main_why') or 'not read'})"
     ahead = r.get("ahead")
@@ -2802,6 +2845,10 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
         f", {ahead} ahead" if isinstance(ahead, int) and ahead else (", live" if r.get("live") == r.get("main") else "")
     )
     checks = str(r.get("checks") or "unknown") + (f" ({r['checks_why']})" if r.get("checks_why") else "")
+    if (g := r.get("green")) and isinstance(g, dict):  # §6 *The newest green commit* (TD-2405): never under a hold
+        age = promote._age(g.get("at"), datetime.now(UTC))
+        when = f" {balance.duration(age)}" if age is not None else ""
+        checks += f" · passed precheck: {str(g.get('sha') or '')[:7]}{when}, {g.get('behind')} behind main"
     if h := r.get("held"):  # §6 *The hold*: live is older than main because a person (or a failed smoke) put it there
         by = " by the smoke" if h.get("by") == "smoke" else ""
         live += f", rolled back{by} from {str(h.get('from') or '')[:7] or 'unknown'}"
@@ -2838,15 +2885,18 @@ def cmd_promote(args: argparse.Namespace) -> int:
     press from a terminal, through the home's `promote` RPC — a person's own, refused to a session —
     or the readings it keeps (`promotes` on `host`). The press returns once the run is started: the
     outcome is `check`'s on a later tick, and for this repo the host agent goes away under it.
-    `--sha <commit>` and `--back` are the rollback (§6 *A rollback*, TD-226). There is no `ao promote
+    `--sha <commit>` and `--back` are the rollback (§6 *A rollback*, TD-226); `--green` the newest commit of main
+    the home's precheck passed, a forward promote (§6 *The newest green commit*, TD-2405). There is no `ao promote
     clear` (TD-1554): a press clears a failure as it starts, and one that concludes ends a hold."""
     if args.repo == "status":
         got = call_sync("host")
         if "promotes" not in got:
             raise AgentError(f"the promote runs at the home ({got.get('home')}): run ao promote status there")
-        promotes = got["promotes"]
+        promotes, install = got["promotes"], got.get("install")
 
         def status() -> None:
+            if installread.broken(install):  # the home's own install, above the repos' (§4.7, TD-3346)
+                print(installread.line(install))
             for name, r in promotes.items():
                 print(_promote_line(name, r))
             if not promotes and got.get("promotes_read") is False:  # an older agent sends no field
@@ -2854,17 +2904,21 @@ def cmd_promote(args: argparse.Namespace) -> int:
             elif not promotes:
                 print("no registered repo carries a promote: block (design §5) — nothing promotes")
 
-        return emit(args, promotes, status)
+        return emit(args, promotes if install is None else {"host.install": install, **promotes}, status)
     repo = args.repo or _main_checkout(os.getcwd())
     if not repo:
         raise AgentError("this directory is not in a git checkout; name the repo: ao promote <repo>")
-    if args.sha and args.back:
-        raise AgentError("ao promote takes --sha or --back, not both")
+    if sum(map(bool, (args.sha, args.back, args.green))) > 1:
+        raise AgentError("ao promote takes one of --sha, --back and --green")
     extra: dict[str, Any] = {"sha": args.sha} if args.sha else ({"back": True} if args.back else {})
+    if args.green:
+        extra = {"green": True}
     got = call_sync("promote", repo=repo, **extra)
 
     def prose() -> None:
-        if got.get("kind") == "rollback":
+        if got.get("green"):
+            print(f"promoting {got['repo']} {got['sha'][:7]}, {got.get('behind')} behind main — log: {got['log']}")
+        elif got.get("kind") == "rollback":
             frm = str(got.get("from") or "")[:7] or "an unread live"
             print(f"rolling back {got['repo']} to {got['sha'][:7]} from {frm} — log: {got['log']}")
         else:
@@ -2885,9 +2939,8 @@ def _completed_this_week(completed: list[Any], now: datetime | None = None) -> i
     for c in completed:
         if not isinstance(c, dict):
             continue
-        with contextlib.suppress(TypeError, ValueError):
-            at = datetime.fromisoformat(str(c.get("closed") or ""))
-            n += (at if at.tzinfo else at.replace(tzinfo=UTC)) > since
+        at = instant(c.get("closed"))
+        n += at is not None and at > since
     return n
 
 
@@ -2942,7 +2995,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
             r["holds"] = [
                 {"id": s["id"], "ref": p.get("ref"), "pr": p.get("pr") or p.get("review_pr")}
                 for s in members
-                if s.get("state") not in ("exited", "closed")
+                if not is_ended(s)
                 for p in s.get("progress") or []
                 if isinstance(p, dict) and p.get("status") == "claimed"
             ]
@@ -3255,12 +3308,13 @@ def _schedule_words(t: dict[str, Any]) -> str:
     starts = t.get("starts") if isinstance(t.get("starts"), dict) else {}
     if not starts.get("at"):
         return f"{head} — no reading of it yet"
-    try:
-        when = datetime.fromisoformat(str(starts["at"]).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    at = instant(starts["at"])
+    if at is None:
         return f"{head} — {starts['at']}"
+    when = at.astimezone()
     # the wait's why (§6 *Schedule*, TD-2514), in the team card's words (`uiconf.held_words`; ui is an extra)
-    why = "the tmux server's unit" if starts.get("held") == "tmux" else "a node's link"
+    whys = {"tmux": "the tmux server's unit", "adapter": "a tool's adapter"}
+    why = whys.get(str(starts.get("held")), "a node's link")
     held = f" (held for {why})" if starts.get("held") else ""
     return f"{head} — {when:%a %H:%M}{held}"
 
@@ -4422,7 +4476,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     for check in [c for c in doctor.CHECKS if c in wanted]:
         if check == "agent":
             watch = None if node else service.watch_reading()  # the watch stands (§4.10, TD-497)
-            rows += doctor.agent(_version(), _this_promote(host), _build_ahead(host), node, watch)
+            rows += doctor.agent(_version(), _this_promote(host), _build_ahead(host), node, watch, host.get("install"))
         elif check == "tmux":
             rows += doctor.tmux(reading["tmux"])
         elif check == "hooks":
@@ -5052,10 +5106,11 @@ def cmd_td_next(args: argparse.Namespace) -> int:
     registered name, or by its origin's `owner/repo` when checkouts of different origins share that name; an open PR
     the home could not read is said on standard error, and so are an id not reserved on origin's counter and each of
     the script's warnings (TD-970), the exit still 0. The branch of the directory it runs in goes with the call when
-    that directory is a checkout of the repo named (§4.4 *The branch*, TD-1089), and the take's `**Id take:**` line,
-    where the home gives one, is said on standard error, and so, last, is the script's filing question where the repo
-    sets `review-outcomes` on (TD-1282). `--out <file>` writes the `--json` reply whole to the file before anything is
-    printed, and `--show <take|last>` reads again the ids one call already gave, spending nothing (TD-1484)."""
+    that directory is a checkout of the repo named (§4.4 *The branch*, TD-1089), and the command that files an
+    entry (`FILE_NEXT`) is said on standard error where the home gives the take's `id_take_line`, and so, last, is the
+    script's filing question where the repo sets `review-outcomes` on (TD-1282). `--out <file>` writes the `--json`
+    reply whole to the file before anything is printed, and `--show <take|last>` reads again the ids one call already
+    gave, spending nothing (TD-1484)."""
     if args.show and args.count is not None:
         raise SystemExit("ao td reserve: --show reads a take again and spends nothing, so it takes no --count")
     if args.repo and re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo) and not pathlib.Path(args.repo).expanduser().exists():
@@ -5110,6 +5165,14 @@ def _td_out_kept(args: argparse.Namespace) -> None:
         print(f"--out {args.out} not written: the call was refused; any file there is not its reply", file=sys.stderr)
 
 
+# The next step after a take, said on standard error (§4.7 *Entries*, TD-3381): `new` writes the `Id take` line itself
+# and refuses one given again, so the line is never asked for; `--json` still carries it.
+FILE_NEXT = (
+    "file each id with `agent-cadence run ledger.py new --id TD-n` (`scripts/ledger.py` in a repo that pins no "
+    "agent-cadence); it writes the entry's `Id take` line itself"
+)
+
+
 def _td_show(args: argparse.Namespace, name: str) -> int:
     """`ao td reserve --show <take|last>`: the home's `td_take`, its ids one a line, and on standard error when and
     to whom they were given, and that nothing new was spent."""
@@ -5119,7 +5182,7 @@ def _td_show(args: argparse.Namespace, name: str) -> int:
     _td_out(args, out)
     print(f"given to {out['by']} at {out['at']}; read again, nothing new spent", file=sys.stderr)
     if out["id_take_line"]:
-        print(f"write `{out['id_take_line']}` in each entry's header", file=sys.stderr)
+        print(FILE_NEXT, file=sys.stderr)
     return emit(args, out, lambda: print("\n".join(out["ids"])))
 
 
@@ -5161,7 +5224,7 @@ def _td_next_send(args: argparse.Namespace, name: str, branch: str = "") -> int:
     for line in out["warnings"]:
         print(line, file=sys.stderr)
     if take_line:
-        print(f"write `{take_line}` in each entry's header", file=sys.stderr)
+        print(FILE_NEXT, file=sys.stderr)
     if getattr(args, "td_alias", False):  # the old name (TD-1200): its bare ids, and its new name said once
         code = emit(args, out, lambda: print("\n".join(out["ids"])))
         if out["ids"]:
@@ -5735,9 +5798,8 @@ def _unanswered_line(stamp: dict[str, Any]) -> str:
 def _left(iso: str) -> str:
     """How long a bound still has to run, in `_age`'s units; `overdue` once it has passed (the
     sweep closes it on the host agent's next tick)."""
-    try:
-        dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
-    except ValueError:
+    dt = instant(iso)
+    if dt is None:
         return "?"
     secs = int((dt - datetime.now(UTC)).total_seconds())
     if secs <= 0:
@@ -6713,12 +6775,6 @@ def _switch_over_rehearse(args: argparse.Namespace, answers: pathlib.Path) -> in
     return 0
 
 
-def _undo_alive(rec: dict[str, Any]) -> bool:
-    """A stored record read as live for undo's refusal: neither exited nor closed, and not superseded (`held.live`'s
-    rule, which the check's blockers of the day read too)."""
-    return rec.get("state") not in ("exited", "closed") and not rec.get("superseded_by")
-
-
 def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     """`ao switch-over undo` (§4.9e *Going back*): refused once a team is started since the cut-over or while a session
     launched since lives; else it prints what is lost, asks once on stdin, stops the host agents, reads the refusal
@@ -6735,7 +6791,7 @@ def cmd_switch_over_undo(args: argparse.Namespace) -> int:
     def refusal() -> str | None:
         answers, _ = switchover.read_answers()
         journal = sm.Journal.load(sm.journal_file(root))
-        return sm.undo_refusal(journal, sm.answer_teams(answers), _undo_alive, root)
+        return sm.undo_refusal(journal, sm.answer_teams(answers), is_live, root)
 
     try:
         why = refusal()
@@ -7235,9 +7291,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("new", help="start a session")
     p.add_argument("name")
     p.add_argument("-d", "--dir", help="directory (default: cwd)")
-    p.add_argument("-a", "--adapter", default="claude-code")
+    p.add_argument("-a", "--adapter", help="the tool (default: claude-code)")
     p.add_argument("-p", "--profile", help="tool · account · model profile name (before the switch-over)")
-    p.add_argument("--login", help="the login it runs on, <tool>:<name> (after the switch-over; else the last used)")
+    p.add_argument(
+        "--login",
+        help="its login, <tool>:<name> (after the switch-over; else the team's unless --resume, else the last used)",
+    )
     p.add_argument("--model", help="the model family it runs (after the switch-over; else the login's pin)")
     p.add_argument("--repo", help="repo root when dir is a worktree")
     p.add_argument(
@@ -7365,6 +7424,12 @@ def build_parser() -> argparse.ArgumentParser:
         "request you closed unmerged",
     )
     q.add_argument("--reason", help="why: needed by every outcome but work-pushed and ship")
+    q.add_argument(
+        "--question",
+        metavar="FILE",
+        help="the question the person reads where the end goes to them, as YAML: an end without one is refused, saying "
+        "what it needs",
+    )
     q.add_argument(
         "--findings", type=int, help="a review's count of every finding it raised, with ship or changes-wanted"
     )
@@ -7753,6 +7818,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--sha", help="roll back to this commit of main: its hex, seven or more (design §6 A rollback)")
     p.add_argument("--back", action="store_true", help="roll back to what was live before the last promote")
+    p.add_argument(
+        "--green",
+        action="store_true",
+        help="promote the newest commit of main the home's precheck passed, while main's head is still checked",
+    )
     p.set_defaults(fn=cmd_promote)
 
     p = add("director", help="the director's verbs for the person: brief (§4.9b Brief me)")

@@ -988,7 +988,7 @@ def new_session():
     <div class="field"><label>At (optional)</label><span class="input mono" style="color: #9ca3af;">now</span><span class="note"><span class="mono">20:00</span>, <span class="mono">+2h</span></span></div>
     <div class="field"><label>Until (optional)</label><span class="input mono">06:00</span><span class="note">an unattended session only</span></div>
   </div>
-  <div class="field"><label>Opening prompt (optional)</label><div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;"><span class="btn sm ghost">review PR</span><span class="btn sm ghost">sweep</span><span class="btn sm ghost">waiting on me</span></div><span class="input" style="height: 60px; align-items: flex-start; padding: 8px 10px; color: #9ca3af;">Empty: the role's brief is sent, filled from its template.</span></div>
+  <div class="field"><div style="display: flex; gap: 8px; align-items: center;"><label>Opening prompt (optional)</label><span class="btn sm" title="your saved prompts, files in ~/.shiftlead/prompts/: a pick puts one in, its first placeholder selected">Saved ▾</span></div><span class="input" style="height: 60px; align-items: flex-start; padding: 8px 10px; color: #9ca3af;">Empty: the role's brief is sent, filled from its template.</span></div>
   <div class="field"><label>Controllers</label>
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
       <div class="radio on" style="gap: 8px;"><span class="rb"></span><div><div>manager-ao-1 <span class="pill plain s-ended">◇ on call</span></div><div class="note mono">ao-shiftlead-manager-ao-1</div></div></div>
@@ -1612,7 +1612,7 @@ def inbox(picks=False):
             + mcard("#cbd0d6", "board", "dev-cadence", "dc-grind", '<span class="mono" style="font-size: 12px;" title="the line&#39;s id (TD-603): type it in chat or in ao board show; a click copies it">board:b20e7d51</span> · due in 6 d · Oct 4',
                     '<div class="txt" style="color: #4b5563;">Decide whether the sweep reads worktrees of a repo that is not in the roster.</div>',
                     b("Reply") + b("Snooze ▾") + b("Done") + b("Open board", "ghost"))
-            + '<div class="muted" style="padding: 2px 2px 8px; font-size: 12px;"><span style="font-size: 10px;">▸</span> not shown (14)</div><div class="muted" style="padding: 2px 2px 8px; font-size: 12px;">showing the next 10 board items per team · 14 not shown, the next due Oct 12 — <a href="#">show</a> · <a href="#">Settings</a></div>')
+            + '<div class="muted" style="padding: 2px 2px 8px; font-size: 12px;"><span style="font-size: 10px;">▸</span> not shown (14)</div><div class="muted" style="padding: 2px 2px 8px; font-size: 12px;">showing the next 10 board items per repo · 14 not shown, the next due Oct 12 — <a href="#">show</a> · <a href="#">Settings</a></div>')
         gap = '<span style="flex-grow: 1;"></span>'
         # TD-560: the ledger's entries that wait on the person, in *Later* — each a mail row: kind, repo, team, age, the title, details, its answers, Reply, Open
         lrow = lambda tid, pri, title, why, repo, team, held="", detail="", answers=None: mcard("#cbd0d6", f"ledger · {why}", repo, team, f"added Oct 7 · {pri}" + (f" · held by {held}" if held else ""),
@@ -1974,7 +1974,7 @@ def settings_page():
     you = card("yours everywhere", "",
         '<div class="txt">' + field("editor", "vscode", "the card’s and Focus’s button; none removes it") + '</div>'
         '<div class="txt">' + field("file link", "☑ opens the folder first", "so the file lands in the worktree’s window", 190) + field("wait", "1", "s before the file, 0–4 · your browser may ask twice until you tell it to always allow this site", 50) + '</div>'
-        '<div class="txt">' + field("terminal size", "13", "px", 60) + field("terminal face", "JetBrains Mono", "monospace always the fallback · ligatures off", 160) + field("board items shown", "the next 10 per team ▾", "or: only what is past due · due this week · all — what is due is always shown; the rest is under not shown (TD-207)", 190) + '</div>',
+        '<div class="txt">' + field("terminal size", "13", "px", 60) + field("terminal face", "JetBrains Mono", "monospace always the fallback · ligatures off", 160) + field("board items shown", "the next 10 per repo ▾", "or: only what is past due · due this week · all — what is due is always shown; the rest is under not shown (TD-207)", 190) + '</div>',
         b("Save", "primary"))
     telegram = card("when you are not looking", "Telegram · TD-092",
         '<div class="txt">' + field("tell me on Telegram", "on", "one message when a session or a team is stopped until you answer", 50) + '</div>'

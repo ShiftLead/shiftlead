@@ -35,7 +35,9 @@ layer repo, the one personal home (§4.8 *The person's own additions*).
   a diff walker uses its line predicates. shiftlead carries the package in its wheel,
   `src/sessionorc/ledgerboard/`, vendored by `scripts/vendor_ledgerboard.sh` in the pin bump that brings
   its release; the pinned agent-cadence tree carries its own (`scripts/ledgerboard/`), and each copy's
-  files' `# ledgerboard v<release> sha256:<hash>` header is the parity (§5 *The seams*, TD-1013, TD-1330); a field's value past its first word (but the `Answers:`
+  files' `# ledgerboard v<release> sha256:<hash>` header is the parity (§5 *The seams*, TD-1013, TD-1330). The release's
+  fixtures are not copied into shiftlead: a wrong release is ledgerboard's checks to catch, and a wrong copy shiftlead's
+  tests (the package's bytes against the pinned tree's, its header's hash and tag, and the vendoring record); a field's value past its first word (but the `Answers:`
   grammar) is the consumer's to read; a behaviour that needs a new line shape is a ledgerboard change
   first. "A second reader held equal by a parity test" is retired: cadence §7's ledger and board rows
   read *both read through ledgerboard*.

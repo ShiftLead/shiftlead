@@ -90,6 +90,24 @@ async def _linked(agent):
         agent._link_muxes.pop(HOST, None)
 
 
+async def test_a_session_on_an_adapter_only_its_node_has_is_rung_through_it(agent):
+    """§4.3 *An adapter this host does not have* (TD-3443): the home goes by the node's word, never its own adapters."""
+    async with _linked(agent) as node:
+        node.rec.adapter = "gone-tool"
+        node.rec.adapter_missing = True
+        agent.remote[HOST].pop(RID)  # a record keeps its adapter for life: this one is new to the home
+        _report(agent, node)
+        _mail(agent)
+        await _ring(agent)
+        assert node.rings == [], "the node has no such adapter either"
+        missing = agent._view(agent.remote[HOST][RID])["read_when"]["note"]
+        node.rec.adapter_missing = False
+        _report(agent, node)
+        assert agent._view(agent.remote[HOST][RID])["read_when"]["note"] != missing
+        await _ring(agent)
+        assert len(node.rings) == 1
+
+
 async def test_a_node_record_is_rung_once_per_idle_stretch_with_the_homes_line(agent):
     async with _linked(agent) as node:
         _mail(agent)

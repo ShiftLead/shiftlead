@@ -606,6 +606,30 @@ def test_a_real_measure_takes_a_slot_its_tool_runs_nested_in_and_frees_it(tmp_pa
     assert (tree / "src" / "shiftlead" / "flow3.py").read_text() == "a = 1\nb = 2\nc = 3\nd = 4\n"
 
 
+def test_a_measures_slot_is_taken_marked_unattended(slot_tree):  # noqa: F811
+    """TD-3477 (§6 *Suites at once*): nobody waits on an audit's measure, so its take is marked unattended and waits
+    behind a person's run, whatever the home's own environment says."""
+    slot = stage_audit_measure.slot_taker(Path(__file__).parent.parent)("audit tests")
+    try:
+        assert slot is not None
+        rec = json.loads((slot_tree["dir"] / f"slot-{slot.n}").read_text())
+        assert (rec["what"], rec["unattended"]) == ("audit tests", True)
+    finally:
+        slot.release()
+
+
+def test_a_measure_on_a_pin_whose_take_has_no_unattended_still_takes_its_slot(slot_tree):  # noqa: F811
+    """TD-3477: a pin older than agent-cadence's TD-328 has a `take()` with no `unattended`; the measure takes its slot
+    there as before, rather than run uncounted on a refused argument."""
+    path = Path(slot_tree["mod"].__file__)
+    path.chmod(0o644)  # copied from the read-only cache
+    path.write_text(
+        "def take(what, repo='', sid=None, say=None, sleep=None):\n    return {'what': what, 'repo': repo}\n"
+    )
+    got = stage_audit_measure.slot_taker(Path(__file__).parent.parent)("audit tests")
+    assert got is not None and got["what"] == "audit tests"
+
+
 def test_the_real_checkout_moves_its_tree_to_the_base_and_keeps_ignored_files(tmp_path):
     repo, first, second = _repo(tmp_path)
     tree = tmp_path / "tree"
@@ -628,6 +652,78 @@ def test_the_real_run_tool_says_a_failed_commands_exit_and_last_line(tmp_path):
     tool = cov.Tool("pytest", ("src/**",), "echo first >&2; echo boom >&2; exit 3", "cobertura")
     with pytest.raises(cov.Unanswered, match=r"pytest's command failed \(exit 3: boom\)"):
         stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+
+
+def test_a_failed_tools_output_is_kept_beside_its_report_and_named_in_the_reason(tmp_path):
+    """TD-3203: pytest prints an INTERNALERROR on stdout, which was sent nowhere, and its last stderr line said
+    nothing."""
+    kept = tmp_path / "r.output"
+    tool = cov.Tool("pytest", ("src/**",), "echo INTERNALERROR the cause; echo resolving >&2; exit 3", "cobertura")
+    with pytest.raises(cov.Unanswered) as e:
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert str(e.value) == f"pytest's command failed (exit 3: resolving); its output is in {kept}"
+    assert kept.read_text() == "== stdout ==\nINTERNALERROR the cause\n\n== stderr ==\nresolving\n"
+    assert sorted(f.name for f in tmp_path.iterdir()) == ["r.output"]
+    fine = cov.Tool("pytest", ("src/**",), "echo fine", "cobertura")
+    stage_audit_measure.run_tool(fine, tmp_path, tmp_path / "r", {})
+    assert kept.read_text() == "== stdout ==\nfine\n\n== stderr ==\n"  # replaced each run
+
+
+def test_a_tools_kept_output_is_the_tail_of_each_stream(tmp_path, monkeypatch):
+    monkeypatch.setattr(stage_audit_measure, "OUTPUT_KEEP", 40)
+    run = "for i in $(seq 1 30); do echo line$i; echo err$i >&2; done; exit 1"
+    with pytest.raises(cov.Unanswered, match=r"\(exit 1: err30\); its output is in"):
+        stage_audit_measure.run_tool(cov.Tool("pytest", ("src/**",), run, "lcov"), tmp_path, tmp_path / "r", {})
+    out, _, err = (tmp_path / "r.output").read_text().partition("== stderr ==\n")
+    assert out.startswith("== stdout ==\n[... the first ") and out.rstrip().endswith("line30")
+    assert "line1\n" not in out and err.startswith("[... the first ") and err.endswith("err30\n")
+    assert len(out) < 200 and len(err) < 100
+
+
+def _audit_command(flow_file: str) -> str:
+    """The tests audit's coverage command as `flow_file` gives it."""
+    doc = yaml.safe_load((REPO / flow_file).read_text())
+    if flow_file == ".shiftlead.yml":
+        audit = doc["flows"]["design-wise"]["audits"]["tests-audit"]
+    else:
+        audit = next(a for a in doc["audits"] if a["name"] == "Tests audit")
+    return audit["coverage"]["tools"][0]["run"]
+
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+@pytest.mark.parametrize("flow_file", [".shiftlead.yml", ".shiftlead/flows/design-wise-shiftlead/flow.yml"])
+def test_the_tests_audits_report_step_writes_its_report_where_the_home_names_it_under_the_runners_home(
+    tmp_path, monkeypatch, flow_file
+):
+    """TD-3203: the home names the report under `~/.shiftlead/audits/`, and the suite refuses every write a pytest
+    process makes under the runner's home (TD-2446); the command's own pytest, on one test, with a scratch `HOME` the
+    suite takes for the runner's, writes its report there all the same. The sync is left out: the suite's own venv
+    runs it."""
+    import sys
+
+    run = _audit_command(flow_file)
+    for part in (
+        'pdm use -q "$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)" && ',
+        'TMPDIR="$T" pdm sync -q -G ui -G dev && ',
+    ):
+        assert run.count(part) == 1, part
+        run = run.replace(part, "")
+    one = "tests/test_audit_coverage.py::test_a_goal_over_no_lines_is_met"
+    for old, new in (("pdm run pytest", f'"{sys.executable}" -m pytest {one}'), ("-n 8", "-n 2")):
+        assert run.count(old) == 1, old
+        run = run.replace(old, new)
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("SHIFTLEAD_TEST_REAL_HOME", str(home))
+    at = stage_audit_measure.place("ao-grind", "tests-audit", home / ".shiftlead")
+    at.mkdir(parents=True)
+    report = at / "python.report"
+    stage_audit_measure.run_tool(cov.Tool("python", ("src/**/*.py",), run, "cobertura"), REPO, report, {})
+    roots, names = cov.cobertura(report.read_text())
+    assert any(names.values()) and "shiftlead/coverage.py" in names
 
 
 def test_the_real_run_tool_kills_the_whole_group_past_its_timeout(tmp_path):
@@ -792,6 +888,36 @@ def test_a_tools_run_is_kept_while_it_runs_and_dropped_after(tmp_path):
     kept, pid = seen.read_text().splitlines()
     assert json.loads(kept)["pid"] == int(pid) and json.loads(kept)["start"] > 0
     assert not list(tmp_path.glob("r.run*"))
+
+
+def test_a_run_record_that_cannot_be_written_leaves_the_tool_running_and_the_measure_going(tmp_path, caplog):
+    """TD-3231: the record is best effort; a write that fails is logged, and the tool runs to its end."""
+    (tmp_path / "r.run.tmp").mkdir()  # the record's half file cannot be written
+    out = tmp_path / "ran"
+    tool = cov.Tool("pytest", ("src/**",), f"echo done > {out}", "lcov", timeout=20)
+    stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert out.read_text() == "done\n" and not (tmp_path / "r.run.json").exists()
+    assert "the run of r was not kept" in caplog.text
+
+
+def test_a_failed_tools_unwritable_output_keeps_neither_half_nor_older_output(tmp_path, monkeypatch, caplog):
+    """TD-3231: the half file and an earlier run's output are removed, so no older output is read as this run's, and
+    the reason names no output."""
+    kept = tmp_path / "r.output"
+    kept.write_text("== stdout ==\nan earlier run\n")
+    real = Path.replace
+
+    def replace(self, target):
+        if self.name == "r.output.tmp":
+            raise OSError("disk full")
+        return real(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    tool = cov.Tool("pytest", ("src/**",), "echo boom >&2; exit 3", "cobertura")
+    with pytest.raises(cov.Unanswered) as e:
+        stage_audit_measure.run_tool(tool, tmp_path, tmp_path / "r", {})
+    assert str(e.value) == "pytest's command failed (exit 3: boom)"
+    assert list(tmp_path.iterdir()) == [] and "the output of r was not kept" in caplog.text
 
 
 # the body's `Waived:` list, read where whole

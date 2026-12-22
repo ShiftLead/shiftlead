@@ -190,7 +190,7 @@ def test_a_stalled_row_listed_before_the_restart_row_leaves_the_stuck_line_to_th
             "actor": {"id": "s"}}  # fmt: skip
     out = {"needs": [stalled, restart, line], "steering": [], "waiting": [], "snoozed": []}
     stuck_onto_holders(out, lambda r: "")
-    assert restart["stuck_lines"] == [{"id": "ask:m-1", "text": "stuck 1h"}]
+    assert restart["stuck_lines"] == [{"id": "ask:m-1", "text": "stuck 1h", "parts": ["stuck 1h"]}]
     assert "stuck_lines" not in stalled and out["needs"] == [stalled, restart], "the stuck row is a line, no row"
 
 

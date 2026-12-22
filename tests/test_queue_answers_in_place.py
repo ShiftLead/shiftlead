@@ -67,7 +67,7 @@ def test_the_queue_draws_every_item_whole_with_every_control_and_no_preview(tmp_
     assert ">Lift the hold</button>" in html and 'data-words="done"' in html
     # the header's ⋯ on the top entry, and each row's
     head = card20[: card20.index('class="qgap"')]
-    assert 'class="more qdots"' in head and 'href="/repo/s#TD-20" role="menuitem"' in head
+    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head  # its mark alone (TD-3299)
     assert card20.count('class="more qdots"') >= 3  # the header's, the item's and the row's
 
 
@@ -77,9 +77,9 @@ def test_the_header_draws_start_session_and_its_dots_then_its_own_page(tmp_path,
     head = _card(html, "s#TD-30", None)
     head = head[: head.index('class="qgap"')]
     assert head.index(">Start session</button>") < head.index('class="more qdots"') < head.index("Its own page")
-    own = re.search(r'<a class="qownpage" href="([^"]+)" data-cardhref title="([^"]+)">Its own page</a>', head)
+    own = re.search(r'<a class="qownpage" href="([^"]+)" data-cardhref data-tip="([\w-]+)">Its own page</a>', head)
     assert own and own.group(1) == "/card/s%23TD-30"
-    assert own.group(2).startswith("Opens this card alone on a page of its own")
+    assert own.group(2) == "card-open-card"  # its help sentence, by key (TD-3298)
     # every Queue card draws it, once, in its header
     assert html.count(">Its own page</a>") == html.count('<div class="qhead"')
 
@@ -220,7 +220,8 @@ def test_the_queues_patches_and_whole_draws_keep_a_reason_typed_in_why():
     assert w.index("lists.innerHTML = readingHtml;") < w.index("AO.restoreDenyWhys(lists, whys);")
     # …and before the focus is moved, so a box the person was in keeps its focus and its card's header does not take it
     assert w.index("AO.restoreDenyWhys(lists, whys);") < w.index("if (focusCard && !back)")
-    assert "drawWhole({ slide: true });" in Q and "if (document.hidden || whole) drawWhole({ keepOpen: true });" in Q
+    assert "drawWhole({ slide: true });" in Q
+    assert "if (document.hidden || ask.whole) drawWhole({ keepOpen: true, anchor: ask.anchor });" in Q
 
 
 def test_the_cards_pages_patch_and_whole_draw_keep_a_reason_typed_in_why():
@@ -314,10 +315,10 @@ def test_a_reason_is_kept_by_its_permissions_call_where_the_box_carries_one(prob
 def test_a_gone_item_and_a_done_header_keep_its_own_page(probe):
     assert probe["gone_unit"] == {"marked": True, "own": True, "word": "gone — refresh"}
     assert probe["done_head"] == {"marked": True, "own": True, "word": "done", "href": "/card/A"}
-    # what *gone* and *done* hide is the controls, never a link
+    # what *gone* and *done* hide is the controls and a failed operation's line, the home's (TD-3199), never a link
     css = (UI / "static" / "app.css").read_text()
     hide = [ln for ln in css.splitlines() if ln.startswith((".qgone ", ".qheaddone ")) and "visibility: hidden" in ln]
-    assert len(hide) == 2 and not any(re.search(r"(^|[\s,>])a([\s,.{:\[]|$)", ln.split("{")[0]) for ln in hide)
+    assert len(hide) == 3 and not any(re.search(r"(^|[\s,>])a([\s,.{:\[]|$)", ln.split("{")[0]) for ln in hide)
 
 
 # -- ‹ Queue from a card opened by Its own page -----------------------------------------------------------------------
@@ -336,8 +337,9 @@ def test_queue_back_from_a_card_opened_by_its_own_page_returns_to_it(tmp_path, m
     assert 'from.card === id && ref === "/queue" && history.length > 1' in CP
     # a back-forward return reads the entry, clears it, and draws whole anchored on that card
     show = Q[Q.index('window.addEventListener("pageshow"') :]
-    show = show[: show.index("});")]
+    show = show[: show.index('document.addEventListener("visibilitychange"')]
     assert show.index("AO.qSess.set(CARD_FROM, null)") < show.index('nav.type === "back_forward"')
-    assert "anchorOn = o && o.card ? o : null;" in show and "whole = true;" in show
+    assert "const at = o && o.card ? o : null;" in show
+    assert "gate.ask({ whole: true, anchor: at, returned: true });" in show
     draw = Q[Q.index("function drawWhole(") : Q.index("function slide(")]
     assert "ownG.dataset.group === at.group ? own : (at.after || []).map(at1).find(Boolean)" in draw

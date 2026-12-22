@@ -25,12 +25,15 @@ from typing import Any
 from sessionorc import balance as balance_mod
 from sessionorc import hosts, naming, teamstore
 from sessionorc import ledger as ledger_mod
+from sessionorc import reading as reading_mod
 from sessionorc import reports as reports_mod
 from sessionorc import seams as seams_mod
 from sessionorc import workorders as workorders_mod
 from sessionorc.agent_common import ORPHAN_AFTER
 from sessionorc.client import AgentError
 from sessionorc.gitinfo import work_left
+from sessionorc.instants import instant
+from sessionorc.models import DEAD, is_ended
 from sessionorc.shape import lane_stage
 from sessionorc.work import (
     closed_finished,
@@ -60,7 +63,6 @@ def waiting_of_home(call: Call, *, strict: bool = False) -> Waiting:
 
 
 SETTLED = ("idle", "exited", "closed")  # what "wrapped up" looks like from outside (design §4.2)
-DEAD = ("exited", "closed")
 WRAPUP_POLL = 2.0  # seconds between reads while a stop waits for the members to settle
 STOP_TIMEOUT = 300.0  # the default wrap-up window (§4.9)
 # a run under this many seconds, first start to last close, says *after 40 s* on the wound-down note
@@ -176,7 +178,7 @@ def on_call(s: dict[str, Any]) -> bool:
     `closed`. Its id and its grants survive the close, so whoever fills it is the controller a
     session names now (design §4.5a New session **Controllers**, TD-269)."""
     # a held extra is capacity its seat stands for, never a seat on call (§4.9 *Scaling with the work*)
-    return bool(s.get("seat")) and s.get("state") in ("exited", "closed") and not s.get("scale")
+    return bool(s.get("seat")) and is_ended(s) and not s.get("scale")
 
 
 # A Start's and an Apply's line for a manager on call, written held (§6 rule 3, TD-410): the card's words
@@ -269,10 +271,10 @@ def balance_marks(repos: dict[str, dict[str, Any]], host: dict[str, Any] | None 
 
 def _clock(iso: Any) -> str:
     """An instant in this host's clock, the weekday before it when it is not today."""
-    try:
-        at = datetime.fromisoformat(str(iso).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(iso)
+    if got is None:
         return ""
+    at = got.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")
     return f"{day}{at:%H:%M}"
 
@@ -322,10 +324,8 @@ def balance_now(
         roots = [root] if root in repos else []
 
     def age(iso: Any) -> int | None:
-        try:
-            return int((now - datetime.fromisoformat(str(iso).replace("Z", "+00:00"))).total_seconds())
-        except (TypeError, ValueError):
-            return None
+        at = instant(iso)
+        return int((now - at).total_seconds()) if at else None
 
     counts: list[int] = []
     ages: list[int] = []
@@ -602,14 +602,6 @@ def role_holders(t: orgmod.TeamDef) -> list[dict[str, Any]]:
     return list(out.values())
 
 
-def _when(iso: Any) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
 def wound_down_note(t: orgmod.TeamDef, mine: list[dict[str, Any]], names: dict[str, str]) -> dict[str, Any]:
     """**Who, how soon, and why** on a wound-down team's note (design §4.5a *wound down* note, TD-262,
     built by TD-265): `closed_by` from the run's records' closer — the manager's name when it closed
@@ -630,8 +622,8 @@ def wound_down_note(t: orgmod.TeamDef, mine: list[dict[str, Any]], names: dict[s
     elif closers:
         s, by = closers[0]
         closed_by = {"person": "you", "tick": "the tick"}.get(by) or names.get(by) or by
-    starts = [w for s in run if (w := _when(s.get("created")))]
-    ends = [w for s in run if (w := _when(s.get("closed_at")))]
+    starts = [w for s in run if (w := instant(s.get("created")))]
+    ends = [w for s in run if (w := instant(s.get("closed_at")))]
     secs = int((max(ends) - min(starts)).total_seconds()) if starts and ends else None
     after = ""
     if secs is not None and 0 <= secs < SHORT_RUN:
@@ -1700,9 +1692,9 @@ def pick_flow(call: Call, org: orgmod.Org, name: str, here: str, flow: str) -> d
     `set_settings` — a person's own — and nothing more: Apply is the one gate that moves the running
     team (TD-356). Returns `{team, flow, differences, feature}` read against the written org — the
     records' differences (`flow_changed`, empty where they cannot be read: the flows' own lines say
-    why), and `feature`, the role **Add entry**'s *feature* now opens where the pick moved it (§4.9c
-    item 4), else None. What a switch leaves with a reader is Apply's to say (`apply`'s `stays`, §4.9c
-    *What this replaces*, the first shape's "What a switch leaves alone"), since a pick moves nothing (TD-365)."""
+    why), and `feature`, the role **Add entry**'s *feature* now opens where the pick moved it (the first shape's item 4,
+    §4.9c *What this replaces*), else None. What a switch leaves with a reader is Apply's to say (`apply`'s `stays`,
+    §4.9c *What this replaces*, the first shape's "What a switch leaves alone"), since a pick moves nothing (TD-365)."""
     check_pick(call, org, name, here, flow)
     t = teams.find(org, name)
     host = t.host or here
@@ -1874,18 +1866,24 @@ def repo_lanes(
 
 
 def in_repo(sessions: Collection[Mapping[str, Any]], root: str | Path) -> list[Mapping[str, Any]]:
-    """The records of a repo — `repo` its checkout, never one resumed as another — live or ended."""
-    here = Path(root).resolve()
-    return [
-        s for s in sessions if s.get("repo") and Path(str(s["repo"])).resolve() == here and not s.get("superseded_by")
-    ]
+    """The records of a repo — `repo` its checkout, never one resumed as another — live or ended. Inside a reading
+    the records are sorted by their repo once, however many repos ask (TD-3410)."""
+
+    def index() -> dict[Path, list[Mapping[str, Any]]]:
+        out: dict[Path, list[Mapping[str, Any]]] = {}
+        for s in sessions:
+            if s.get("repo") and not s.get("superseded_by"):
+                out.setdefault(reading_mod.resolved(s["repo"]), []).append(s)
+        return out
+
+    return list(reading_mod.once_of("teamrun.in_repo", (sessions,), index).get(reading_mod.resolved(root), ()))
 
 
 def serviced(root: str | Path, sessions: Collection[Mapping[str, Any]]) -> bool:
     """Whether a team services the repo: one of its records here carries a team (§4.4 *In a team's
     lanes*, `repo_lanes`' teams). A repo none does has no lane for a red PR's order, which is then an
     Inbox row (§4.5a *Inbox row: red PR*, TD-613)."""
-    return any(s.get("team") for s in in_repo(sessions, root))
+    return workorders_mod.serviced(root, sessions)
 
 
 DRAFT_WHOSE = "no order while a draft"  # §4.4 *A draft is no work order*, TD-745
@@ -2017,14 +2015,9 @@ def red_prs(
                 }
             )
             continue
-        if not p.get("red_since"):
+        since = instant(p.get("red_since"))
+        if since is None:
             continue
-        try:
-            since = datetime.fromisoformat(str(p["red_since"]))
-        except ValueError:
-            continue
-        if since.tzinfo is None:  # a stamp with no offset is UTC, as every stamp in the store is (`_instant`)
-            since = since.replace(tzinfo=UTC)
         whose = ""
         if now - since >= ORPHAN_AFTER:
             held = [str(x) for x in holders.get(str(p["number"])) or []]
@@ -2921,10 +2914,10 @@ def _extra_of(s: Mapping[str, Any]) -> str:
 def _clock(at: Any) -> str:
     """An ISO instant in the host's clock, *14:02*, with the day once it is not today (*Mon 14:02*), as the
     card's stops note reads one; '' where it does not parse."""
-    try:
-        t = datetime.fromisoformat(str(at).replace("Z", "+00:00")).astimezone()
-    except ValueError:
+    got = instant(at)
+    if got is None:
         return ""
+    t = got.astimezone()
     return f"{'' if t.date() == datetime.now().astimezone().date() else t.strftime('%a ')}{t:%H:%M}"
 
 

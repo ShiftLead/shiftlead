@@ -165,3 +165,18 @@ def test_ao_org_check_has_a_lack_for_each_problem_of_the_file_as_it_stands(root:
     (branch / ".shiftlead.yml").write_text(BAD)
     (only,) = lacks(root, {str(root): branch})
     assert only.startswith(f"{branch}: .shiftlead.yml: flows.design-wise")
+
+
+@pytest.mark.parametrize("bad", ["bytes", "dir"], ids=["not UTF-8", "refused"])
+def test_settings_that_cannot_be_read_are_a_problem_not_none(tmp_path: Path, bad: str) -> None:
+    """A `.shiftlead.yml` that cannot be read says so as a problem, by its error's name, never as *no settings*
+    (TD-3233)."""
+    path = tmp_path / ".shiftlead.yml"
+    if bad == "bytes":
+        path.write_bytes(b"flows: {}\n\xff\xfe\n")
+        want = "UnicodeDecodeError"
+    else:
+        path.mkdir()
+        want = "IsADirectoryError"
+    got = flow3.repo_flows_in(tmp_path)
+    assert got.problem == f".shiftlead.yml: the file could not be read ({want})"

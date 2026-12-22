@@ -31,7 +31,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from sessionorc.adapters import Conversation, Link, Prompt, Transcript, TranscriptEntry, instant
+from sessionorc.adapters import Conversation, Link, Prompt, Transcript, TranscriptEntry
+from sessionorc.instants import instant
 
 CHUNK = 256 * 1024  # bytes read per step backwards
 HEAD = 64 * 1024  # bytes read from the file's start for its first timestamp

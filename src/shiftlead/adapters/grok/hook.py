@@ -19,6 +19,10 @@ captured from the installed 1.0.77 (`tests/conformance/fixtures/grok/captured/ho
   `shutdown`) is dropped.
 - `SessionEnd` → `exited` with its `reason`, but a clear's, which is dropped.
 
+A `StopFailure`'s `error`, `promptId` and `errorDetails`, which `translate` drops, are captured under the walk's
+`--capture` and otherwise appended by `main` to the home's `hook-errors.log` (`failure_entry`, §4.3 *No `limited`
+yet*, TD-2965), so a first limit leaves a trace outside a capture run.
+
 A subagent's payload (one carrying `subagentType`) is forwarded only where it can end a prompt or moves the count
 (§4.3 *A subagent's events*, TD-1817): its `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` and a
 `StopCancelled` of a permission's refusal, with `subagent` (its `sessionId`) and `subagent_seen` and no state,
@@ -48,8 +52,9 @@ import sys
 import time
 from typing import Any
 
+from sessionorc.adapters import CAPTURE_ENV
 from sessionorc.store import EventQueue
-from shiftlead import wait_guard
+from shiftlead import hook_entry, wait_guard
 from shiftlead.adapters.claude_code.hook import Refused, call_agent, capture
 from shiftlead.kill_guard import refuse
 
@@ -69,6 +74,7 @@ END_TURN = "end_turn"  # the one `Stop` reason that ends a turn; the session end
 PERMISSION_STOPS = {"permission_rejected", "permission_cancelled"}
 KILL_TOOL = "kill_command_or_subagent"  # its `PostToolUse` names the task it stopped (`toolInput.task_id`)
 TEXT_CAP = 200
+DETAIL_CAP = 2000  # a failed turn's `errorDetails`, as logged outside a capture run
 SHELL_TOOL = "run_terminal_command"  # the tool's shell tool, both guards' (§4.3 *The kill guard and the wait guard*)
 # tools whose `toolInput.command` runs a shell command unasked under `--always-approve`: the kill guard's
 COMMAND_TOOLS = {SHELL_TOOL, "monitor"}
@@ -249,6 +255,20 @@ def report(params: dict[str, Any], session: str) -> Any:
     return None
 
 
+def failure_entry(payload: dict[str, Any]) -> str | None:
+    """A `StopFailure`'s entry for the hook's log (§4.3 *No `limited` yet*, TD-2965): `error`, the turn's
+    `promptId` and `errorDetails` (cut to `DETAIL_CAP`), the fields `translate` drops. None for any other event."""
+    if payload.get("hook_event_name") != "StopFailure":
+        return None
+    error = payload.get("error")
+    turn = payload.get("promptId")
+    details = _get(payload, "errorDetails", "error_details")
+    head = f"error={error if isinstance(error, str) and error else '?'}"
+    if isinstance(turn, str) and turn:
+        head += f" turn={turn}"
+    return head + (f"\n{details[:DETAIL_CAP]}" if isinstance(details, str) and details else "")
+
+
 def main() -> int:
     session = os.environ.get("SHIFTLEAD_SESSION")
     if not session:
@@ -261,6 +281,8 @@ def main() -> int:
     capture("hooks", raw)
     if not isinstance(payload, dict):
         return 0
+    if not os.environ.get(CAPTURE_ENV) and (entry := failure_entry(payload)):
+        hook_entry.append("StopFailure", entry)  # kept under `--capture` by `capture` above
     ask_wait = False
     if reason := refused_command(payload):
         # the hook's own decision, before the host agent is asked anything: one it cannot reach still

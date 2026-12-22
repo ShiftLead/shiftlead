@@ -13,7 +13,7 @@ import functools
 import re
 import time
 from collections.abc import Callable, Mapping
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from datetime import UTC, datetime
 from importlib.metadata import entry_points
 from pathlib import PurePath
@@ -23,7 +23,7 @@ from sessionorc import gatesweep, hosts, naming, roomwait, seams, seats, teamsto
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
-from sessionorc.client import AgentError, AgentUnavailable
+from sessionorc.client import AgentError, AgentUnavailable, HomeStopping
 from sessionorc.mail import PERSON
 from sessionorc.models import Session, lane_refs
 
@@ -109,6 +109,19 @@ def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
     return [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
 
 
+def pr_readings(reading: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A repo reading's pull requests and their orders, as copies, for rule 13's reading of a repo no team names (§6
+    rule 13 *An open pull request, after the cut-over*, TD-3152). None for an unserved repo, and for pull requests or
+    orders missing or failed: the last reading stands. A repo never red has no `pr_orders` key."""
+    if seams.unserved(reading):
+        return None
+    prs, pos = reading.get("prs"), reading.get("pr_orders", {})
+    if not all(isinstance(x, Mapping) and "error" not in x for x in (prs, pos)):
+        return None
+    orders = [copy.deepcopy(dict(o)) for o in pos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]
+    return {"prs": copy.deepcopy(dict(prs)), "orders": orders}  # type: ignore[arg-type]
+
+
 def _named(path: Any, name: str) -> bool:
     """Whether a checkout's path is the registered repo `name`, by its last component as the readings name a repo
     (`queue.record_repo`); a node's path is never resolved here."""
@@ -173,6 +186,20 @@ def home_call(name: str) -> Any:
     raise RpcError(f"this install has no {GROUP} entry point {name}: reinstall shiftlead, then try again")
 
 
+STOPPED = object()  # a repo's pass the home's stop ended (`_stage_thread`): nothing of it is taken
+
+
+def _stage_thread(calls: Any, root: str, args: dict[str, Any]) -> Any:
+    """One repo's stage pass, in its thread: `calls.call(**args)`, or `STOPPED` where the home stopped under it. A
+    stopping home ends the whole pass at its first call on the home, its sweeps, jobs and audits alike, with this one
+    line and no traceback (TD-3116); what the pass had written stands, and the next start's first pass reads it."""
+    try:
+        return calls.call(**args)
+    except HomeStopping as e:
+        log.info("the stage pass of %s stopped: %s", root, e)
+        return STOPPED
+
+
 def stage_calls() -> Any:
     """The module holding the stage calls."""
     return home_call(NAME)
@@ -229,11 +256,15 @@ class StageMixin:
         filing: int | None = None,
         waive: str | None = None,
         fix_pr: int | None = None,
+        question: str | None = None,
+        can_ask: bool = False,
     ) -> dict[str, Any]:
-        """`ao stage end <outcome> [--reason] [--findings <n> [--blocking <m>]] [--filing <n>] [--waive <file>]
-        [--fix-pr <n>]`: only the session itself may end its stage, and the entry is the one it holds. The body checks
-        the outcome's fact, a review's counts, an audit's filing and fix pull requests (TD-3038, TD-3039) and its
-        waivers (`waive`, the file's text), and writes the move; a refusal changes nothing."""
+        """`ao stage end <outcome> [--reason] [--question <file>] [--findings <n> [--blocking <m>]] [--filing <n>]
+        [--waive <file>] [--fix-pr <n>]`: only the session itself may end its stage, and the entry is the one it holds.
+        The body checks the outcome's fact, a review's counts, an audit's filing and fix pull requests (TD-3038,
+        TD-3039) and its waivers (`waive`, the file's text), the question an end to the person carries (`question`, the
+        file's text, asked for only of a client that says it can send one, `can_ask`, TD-3413), and writes the move; a
+        refusal changes nothing."""
         s = self._find(id)  # type: ignore[attr-defined]
         if not self._is_self(s, caller):  # type: ignore[attr-defined]
             raise RpcError("this entry is not yours: a stage is ended by the session that holds it")
@@ -261,6 +292,8 @@ class StageMixin:
             **({"filing": filing} if filing is not None else {}),
             **({"waive": waive} if waive is not None else {}),
             **({"fix_pr": fix_pr} if fix_pr is not None else {}),
+            **({"question": question} if question is not None else {}),
+            **({"can_ask": True} if can_ask else {}),
         )
         # on its origin's own thread, so ends waiting for one repo's lock hold no thread a create or another repo needs
         got = await asyncio.get_running_loop().run_in_executor(pool, body)
@@ -435,7 +468,9 @@ class StageMixin:
     async def _unteamed_waits(
         self, calls: Any, doc: Mapping[str, Any], by_repo: Mapping[str, Any], roots: list[Any]
     ) -> None:
-        """Rule 13's reading of the decided lines' jobs (`_board_waits`) where the stage pass does not read it (§4.9e
+        """Rule 13's reading of the decided lines' jobs (`_board_waits`), and of what each open pull request's work
+        waits on (`_pr_waits`, §6 rule 13, TD-3152: its records read the same way by `stage_tick.unteamed_pr_waits`,
+        from the pull requests and their orders, `pr_readings`), where the stage pass does not read them (§4.9e
         *Rule 13*, TD-2539). A repo that left the roster drops its reading, and so does one a team names that the pass
         does not read this minute (a switch under way, a team not switched): it reports none of its lines until a pass
         reads it. After the cut-over a registered repo that no team names at all is read here, its job records with no
@@ -450,25 +485,34 @@ class StageMixin:
         }
         names = {PurePath(str(r)).name: str(r) for r in roots}
         kept: dict[str, Any] = self.__dict__.setdefault("_board_waits", {})
-        for name in list(kept):
-            if name not in names or (name in named and name not in by_repo):
-                del kept[name]
-        read = getattr(calls, "unteamed_waits", None)
-        if not self._first_shape_off or read is None:  # type: ignore[attr-defined]
+        kept_prs: dict[str, Any] = self.__dict__.setdefault("_pr_waits", {})
+        for held in (kept, kept_prs):
+            for name in list(held):
+                if name not in names or (name in named and name not in by_repo):
+                    del held[name]
+        if not self._first_shape_off:  # type: ignore[attr-defined]
             return
+        read = getattr(calls, "unteamed_waits", None)
+        read_prs = getattr(calls, "unteamed_pr_waits", None)
         for name, root in sorted(names.items()):
             if name in named:
                 continue
-            orders = board_orders(self._repos.get(root) or {})  # type: ignore[attr-defined]
-            if orders is None:
-                continue  # an unread or unserved reading: the last reading stands
-            try:
-                got = await asyncio.to_thread(read, root, orders, local=self.host)  # type: ignore[attr-defined]
-            except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
-                log.exception("rule 13's reading of %s failed", root)
-                continue
-            if isinstance(got, Mapping):
-                kept[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
+            reading = self._repos.get(root) or {}  # type: ignore[attr-defined]
+            # an unread or unserved reading: the last reading stands
+            orders, prs = board_orders(reading), pr_readings(reading)
+            for into, call, args in (
+                (kept, read, None if orders is None else (orders,)),
+                (kept_prs, read_prs, None if prs is None else (prs["prs"], prs["orders"])),
+            ):
+                if call is None or args is None:
+                    continue
+                try:
+                    got = await asyncio.to_thread(call, root, *args, local=self.host)  # type: ignore[attr-defined]
+                except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
+                    log.exception("rule 13's reading of %s failed", root)
+                    continue
+                if isinstance(got, Mapping):
+                    into[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
 
     async def _stage_nodes(
         self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None
@@ -512,15 +556,20 @@ class StageMixin:
     ) -> None:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of
         each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss. What
-        its jobs' pass read of each decided line's job is kept for rule 13 (`_board_waits`, by the root's name), and
+        its jobs' pass read of each decided line's job, and what it read of each open pull request's work once every
+        sweep was done, are kept for rule 13 (`_board_waits`, `_pr_waits`, by the root's name), and
         what it read of each team's holders for the forget pass (`_stage_holds`, by team, with `began`, TD-3025)."""
         try:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
                 pool = self.__dict__["_stage_pool"] = ThreadPoolExecutor(STAGE_POOL, thread_name_prefix="stage-pass")
-            got = await asyncio.get_running_loop().run_in_executor(pool, lambda: calls.call(**args))
+            got = await asyncio.get_running_loop().run_in_executor(
+                pool, functools.partial(_stage_thread, calls, root, args)
+            )
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)
+            return
+        if got is STOPPED:
             return
         holds = getattr(got, "holds", None)
         if began is not None and isinstance(holds, Mapping):  # team by team: one left out keeps its older reading
@@ -531,11 +580,13 @@ class StageMixin:
                     frozenset(getattr(tp, "holders", ()) or ()),
                     frozenset(getattr(tp, "closing", ()) or ()),
                 )
-        waits = getattr(got, "board_waits", None)
-        if isinstance(waits, Mapping):  # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539)
-            self.__dict__.setdefault("_board_waits", {})[PurePath(root).name] = {
-                str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
-            }  # type: ignore[attr-defined]
+        # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539) and of the pull requests' work (TD-3152)
+        for field, kept_as in (("board_waits", "_board_waits"), ("pr_waits", "_pr_waits")):
+            waits = getattr(got, field, None)
+            if isinstance(waits, Mapping):
+                self.__dict__.setdefault(kept_as, {})[PurePath(root).name] = {
+                    str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
+                }
         self._room_taken(root, got, name or PurePath(root).name, args)
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
@@ -602,21 +653,31 @@ class StageMixin:
     def _stage_call(self, loop: asyncio.AbstractEventLoop) -> Callable[..., Any]:
         """The host agent's call as the pass's thread makes it: the RPC dispatched on the loop with no session caller,
         so a close keeps the tick as its closer (slice 31). A refusal raises `AgentError` as the client's does, and a
-        loop that does not answer in `STAGE_CALL_WAIT`, or stops, raises `AgentUnavailable`. A call that times out is
-        never cancelled, since a create cancelled after its pane came up would leave a session no record names; it
-        finishes on the loop and the next pass reads what it made."""
+        loop that does not answer in `STAGE_CALL_WAIT` raises `AgentUnavailable`. A loop that has stopped or closed —
+        before the call is scheduled, or while it is answered — raises `HomeStopping`, which ends the repo's whole pass
+        (`_stage_repo`, TD-3116). A call that times out is never cancelled, since a create cancelled after its pane came
+        up would leave a session no record names; it finishes on the loop and the next pass reads what it made."""
 
         def call(method: str, **params: Any) -> Any:
+            if loop.is_closed() or not loop.is_running():
+                raise HomeStopping(f"the home is stopping: {method} was not asked")
             req = {"id": f"stage-{method}", "method": method, "params": params}
-            fut = asyncio.run_coroutine_threadsafe(self._dispatch_inner(req), loop)  # type: ignore[attr-defined]
+            coro = self._dispatch_inner(req)  # type: ignore[attr-defined]
+            try:
+                fut = asyncio.run_coroutine_threadsafe(coro, loop)
+            except RuntimeError:  # the loop closed after the test above
+                coro.close()
+                raise HomeStopping(f"the home is stopping: {method} was not asked") from None
             end = time.monotonic() + STAGE_CALL_WAIT
             while True:
                 try:
                     resp = fut.result(timeout=1.0)
                     break
+                except CancelledError:  # only the loop's shutdown cancels a stage call: `STAGE_CALL_WAIT` never does
+                    raise HomeStopping(f"the home stopped while {method} was asked") from None
                 except TimeoutError:
-                    if not loop.is_running():
-                        raise AgentUnavailable(f"the home stopped while {method} was asked") from None
+                    if loop.is_closed() or not loop.is_running():
+                        raise HomeStopping(f"the home stopped while {method} was asked") from None
                     if time.monotonic() >= end:
                         raise AgentUnavailable(
                             f"the home did not answer {method} within {STAGE_CALL_WAIT:.0f}s"

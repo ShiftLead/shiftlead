@@ -13,7 +13,7 @@
 {%- endmacro %}
 
 {% macro panel(group, id, who=None) -%}
-<div class="note secinfo helppanel" id="help-{{ id }}"{% for h in help_group(group) %} data-title-{{ h.key }}="{{ help_title(h.key) }}"{% endfor %} hidden>
+<div class="note secinfo helppanel" id="help-{{ id }}" hidden>
   {%- if caller is defined %}{{ caller() }}{% endif %}
   {%- for h in help_group(group) %}
   {%- if h.key != 'who-for-what' %}

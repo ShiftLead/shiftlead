@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import ledger, queue
-from sessionorc.models import ProgressEntry, Session
+from sessionorc.models import MailEntry, ProgressEntry, Session
 
 NOW = datetime(2026, 10, 16, 12, 0, tzinfo=UTC)
 TODAY = NOW.date().isoformat()
@@ -55,6 +55,7 @@ def _rec(rid: str, repo: str, *refs: str, state: str = "working", lane: list[str
     s = Session(id=rid, name=rid, kind="interactive", adapter="shell", dir=repo, repo=repo, state=state)  # type: ignore[arg-type]
     s.progress = [ProgressEntry(ref=r, at=(NOW - timedelta(hours=1)).isoformat()) for r in refs]
     s.lane, s.team, s.unattended = list(lane), team, True
+    s.since = (NOW - timedelta(hours=1)).isoformat()  # at rest past the Queue's five minutes (TD-3421)
     return s
 
 
@@ -191,8 +192,9 @@ def test_each_row_state_word(tmp_path):
         "TD-013": ("stalled", None),
     }
     assert rows["TD-004"]["holder"] == {"id": "w1", "name": "w1", "state": "working"}
-    # an idle holder that waits on a question is not stalled
-    again = _cards({root: r}, recs, waiting={"w2"})["cards"]
+    # an idle holder that waits on a question of its own about the row is not stalled (TD-3421)
+    asked = MailEntry(id="m-1", from_="w2", to=["person"], at=NOW.isoformat(), kind="ask", text="?", about="TD-012")
+    again = _cards({root: r}, recs, questions=[asked])["cards"]
     assert next(c for c in again if c["top"]["id"] == "TD-012")["top"]["state"] == "held by w2"
 
 
@@ -294,7 +296,9 @@ async def test_the_home_serves_the_reading_and_pushes_it_when_it_changes(agent, 
     await agent._queue_pass(NOW)
     got = await agent.rpc_queue()
     assert [c["id"] for c in got["cards"]] == ["r#TD-002", "r#TD-001"]
-    assert sent == [{"event": "queue"}]  # it carries no reading (TD-2589): each page asks for its own
+    # it carries no reading (TD-2589): each page asks for its own
+    assert [{k: v for k, v in e.items() if k != "counts"} for e in sent] == [{"event": "queue"}]
+    assert all(isinstance(e.get("counts"), dict) for e in sent)  # the counts it was derived from (TD-3217)
     await agent._queue_pass(NOW + timedelta(seconds=2))  # nothing changed but `at`: no push
     assert len(sent) == 1
     assert "completed" not in await agent.rpc_queue(omit=["completed"])

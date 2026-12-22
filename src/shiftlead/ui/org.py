@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import quote
 
 from sessionorc import ledger, teamstore, work, workorders
+from sessionorc.instants import instant
 from sessionorc.models import open_prompts, pr_marks, stop_note
 from sessionorc.reports import branch_ref
 from shiftlead import flowdefs, teamrun
@@ -30,7 +31,7 @@ from .cards import (
     subagent_held,
     terminal_only,
 )
-from .common import _age, _instant, _short_age, templates
+from .common import _age, _short_age, templates
 from .inbox import NEEDS_YOU_ROWS, PERSON_ASK_KINDS, _entry_open, state_kind
 
 # -- the team-first Org (design §4.5 screen 1 *The Sessions page, team-first*, TD-176 slice 3) ---------------
@@ -136,7 +137,7 @@ def completed_in(r: Mapping[str, Any], window: str, now: datetime) -> list[dict[
     return [
         c
         for c in r.get("completed") or ()
-        if isinstance(c, dict) and (at := _instant(c.get("closed"))) is not None and at > since
+        if isinstance(c, dict) and (at := instant(c.get("closed"))) is not None and at > since
     ]
 
 
@@ -389,8 +390,8 @@ def _reading_of(m: Mapping[str, Any], repos: Mapping[str, Any] | None) -> Mappin
     )
 
 
-GREY_YOU = "you"  # the chip of a claim the person has (§4.9c rule 2), grey, sorted last
-NO_ROLE = "session"  # the chip of a holder with no role (§4.9c rule 5)
+GREY_YOU = "you"  # the chip of a claim the person has (§4.9c *A claim's chip is its stage*), grey, sorted last
+NO_ROLE = "session"  # the chip of a holder with no role (§4.9c *A claim's chip is its stage*)
 
 
 def _stage_named(m: Mapping[str, Any] | None, stages: Any, whats: Mapping[str, Collection[str]]) -> bool:
@@ -410,7 +411,7 @@ def _stage_named(m: Mapping[str, Any] | None, stages: Any, whats: Mapping[str, C
 
 def _chip_of_role(role: str, stages: Any, review: bool, named: bool, colors: Mapping[str, str]) -> tuple[str, str]:
     """(word, palette name) for a role: the stage of its kind whose `role` it is where its name is read, else
-    the role's own word in grey (§4.9c rules 3–5)."""
+    the role's own word in grey (§4.9c *A claim's chip is its stage*)."""
     if named:
         for st in stages or ():
             if st.review == review and st.role == role:
@@ -484,7 +485,8 @@ def motion_rows(
     rows: dict[tuple[str, str], dict[str, Any]] = {}
     for m in members:
         named = _stage_named(m, stages, whats)
-        # the claim's PR, its state and its reads are its own record's repo's (§4.9c rule 2), the team's where unread
+        # the claim's PR, its state and its reads are its own record's repo's (§4.9c *A claim's chip is its stage*), the
+        # team's where unread
         mr = _reading_of(m, repos) or r
         reads = ((mr or {}).get("pr_orders") or {}).get("reads") or {}
         m_prs, by_branch = (prs, branches(r)) if mr is r else (_pr_states(mr), branches(mr))
@@ -722,6 +724,23 @@ def answer_members(answers: Collection[Mapping[str, Any]]) -> int:
 REF_WIDTH = 10  # *TDs in motion*'s reference column at most, in characters (§4.5a **Columns**, TD-252)
 HOLDERS_WIDTH = 14  # …and its holders column: one ordinary name; a longer list is cut and whole on hover
 DOER_WIDTH = 18  # the Doing list's doer column at most, in characters; a longer name is cut (§4.5a)
+DOING_SHOWN = 50  # a Doing list sends its newest this many rows at load (§4.5 *Page loads*, TD-3197)
+DOING_PER_MEMBER = 5  # …and each member's newest this many beside them (§4.8 *the doing log*, TD-705)
+
+
+def doing_shown(rows: list[dict[str, Any]], members: Collection[str]) -> list[dict[str, Any]]:
+    """What a page sends of a Doing list (§4.5 *Page loads*: *only what is shown*, TD-3197): of `rows`, newest first,
+    the newest `DOING_SHOWN`, and beside them each of the team's `members`' newest five (§4.8 *the doing log*: a
+    seldom member, an auditor, is never pushed out by busy grinders, TD-705), in the list's order. A doer that is
+    no member now — every stage's session is a doer of its own — is past the fifty only on the Repo page's read."""
+    seen: dict[str, int] = {}
+    out = []
+    for i, d in enumerate(rows):
+        who = str(d.get("id") or "")
+        seen[who] = seen.get(who, 0) + 1
+        if i < DOING_SHOWN or (who in members and seen[who] <= DOING_PER_MEMBER):
+            out.append(d)
+    return out
 
 
 def doing_rows(
@@ -734,7 +753,7 @@ def doing_rows(
     for e in reversed(list((doing or {}).get(team) or [])):
         if not isinstance(e, dict):
             continue
-        at = _instant(e.get("at"))
+        at = instant(e.get("at"))
         rows.append(
             {
                 "at": str(e.get("at") or "") if at else "",
@@ -839,6 +858,11 @@ def team_summary(
         "doing": (drows := doing_rows(team, doing, {m["id"]: str(m.get("name") or m["id"]) for m in members}, now)),
         # the doer column's width, set here from the names in the list so a filter moves no column (§4.5a)
         "doer_w": min(max((len(d["name"]) for d in drows), default=1), DOER_WIDTH),
+        # only what is shown (§4.5 *Page loads*, TD-3197): the card sends the newest fifty and each member's newest
+        # five, the rest a link to the Repo page's Doing, which reads them on its *+n more*
+        "doing_sent": (dsent := doing_shown(drows, {str(m.get("id") or "") for m in members})),
+        "doing_more": len(drows) - len(dsent),
+        "doing_repo": str((r or {}).get("name") or ""),
         "face": "answer" if answers else "doing",
         # the facets drawn: all three on a live team and on the Repo page; `drawn_facets` narrows it
         # for a team with nothing live (TD-418)

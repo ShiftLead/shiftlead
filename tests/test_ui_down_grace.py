@@ -147,3 +147,40 @@ def test_the_inbox_polls_banner_waits_out_the_grace_and_a_recovery_resets_it(tmp
     assert got["back_within_grace"] == {"banner": False, "polls": 6, "pending": 0}
     assert got["after_cancelled"] == {"banner": False, "polls": 6, "pending": 0}
     assert got["down_for_the_grace_again"] == {"banner": True, "polls": 8, "pending": 0}
+
+
+HOSTDOWN_PROBE = (
+    PROBE.split("const AO = window.AO;")[0]
+    + """
+const AO = window.AO;
+const hostdown = el();
+hostdown.hidden = false;
+const base = document.querySelector;
+document.querySelector = (s) => (s === "#hostdown" ? hostdown : base(s));
+const out = {};
+AO.setDown(true); advance(2000); out.within_grace = hostdown.hidden;
+advance(1100); out.after_grace = hostdown.hidden;
+AO.setDown(false); out.back = hostdown.hidden;
+hostdown.hidden = true; AO.setDown(false); out.rendered_hidden_shown = hostdown.hidden;
+console.log(JSON.stringify(out));
+"""
+)
+
+
+@pytest.mark.unit
+def test_the_unreachable_hosts_rows_hide_under_the_down_banner_and_return_with_it(tmp_path):
+    """Design §4.2 *`unreachable` is a host's* (TD-2972, pinned by TD-3031): while the down banner shows, the
+    views are the last kept and `#hostdown`'s rows are not drawn. `drawDown` hides the box itself, read here
+    with no redraw between (`drawHostDown`'s own line would cover a missing one): not within the grace,
+    hidden once the banner is drawn, shown again when the socket answers, a box the server rendered hidden
+    included."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
+    probe = tmp_path / "hostdown_probe.js"
+    probe.write_text(HOSTDOWN_PROBE)
+    run = subprocess.run([node, str(probe), str(APP)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == {
+        "within_grace": False, "after_grace": True, "back": False, "rendered_hidden_shown": False,
+    }  # fmt: skip

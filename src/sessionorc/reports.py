@@ -22,6 +22,7 @@ from urllib.parse import quote
 
 from sessionorc import adapters, cadence, gitinfo, held, ledger
 from sessionorc import ledgerboard as lb
+from sessionorc.instants import instant
 from sessionorc.models import PR_CLOSED, FindingEntry, ProgressEntry, normalize_ref
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -280,21 +281,12 @@ def merged_prs(directory: Path | str, limit: int = 100, timeout: float = 20.0) -
     times: list[datetime] = []
     for p in out:
         m = p.get("mergedAt") if isinstance(p, dict) else None
-        try:
-            times.append(datetime.fromisoformat(str(m).replace("Z", "+00:00")))
-        except ValueError:
-            continue
+        if (at := instant(m)) is not None:
+            times.append(at)
     return times
 
 
 PR_WINDOWS = ledger.WINDOWS  # one set of windows for the ledger and the PRs
-
-
-def _when(v: Any) -> datetime | None:
-    try:
-        return datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else None
-    except ValueError:
-        return None
 
 
 PR_FIELDS = "number,title,url,state,createdAt,closedAt,mergedAt,headRefName,headRefOid,author,isDraft"
@@ -417,7 +409,8 @@ def witness_prechecks(
 # `author`, whether it is another login's (TD-3150)
 PR_VIEW_FIELDS = "state,mergedAt,headRefOid,baseRefName,statusCheckRollup,isCrossRepository,author"
 OPEN_PR_FIELDS = (
-    f"{PR_FIELDS},statusCheckRollup,mergeStateStatus,baseRefName,isCrossRepository"  # the open read alone (TD-613)
+    # the open read alone (TD-613); `updatedAt` is rule 13's clock (TD-3152)
+    f"{PR_FIELDS},statusCheckRollup,mergeStateStatus,baseRefName,isCrossRepository,updatedAt"
 )
 # a sync PR (design §4.4 *A sync PR is the team's at once*, TD-684): its head branch as agent-cadence's
 # `sync-all.sh` names it, and the lock among its changed files — or, a bump of a pin, the pin's file (TD-1015)
@@ -495,7 +488,7 @@ NOT_STARTED = "The job was not started because"  # GitHub's annotation on a job 
 GITHUB_ORIGIN = re.compile(r"(^|[@/])github\.com[:/]")  # a remote on GitHub, ssh or https (TD-686)
 JOBS_CAP = 50  # failing jobs read per PR per head (design §4.4 *CI that never started*, TD-686)
 
-RED_CONCLUSIONS = frozenset({"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"})
+RED_CONCLUSIONS = frozenset({"FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"})
 RED_STATES = frozenset({"FAILURE", "ERROR"})  # a commit status's (`StatusContext`) words for red
 
 
@@ -530,7 +523,7 @@ def failing_items(rollup: Any) -> tuple[list[dict[str, Any]], bool]:
 def fold_checks(rollup: Any) -> tuple[str, list[str]]:
     """An open PR's `statusCheckRollup` folded into one word and the failing checks' names (design
     §4.4 *Repo facts*, TD-613): *red* when any check run concluded one of `RED_CONCLUSIONS` (failed,
-    cancelled, timed out, waiting on an approval, never started) or a commit status reads one of
+    cancelled, timed out, waiting on an approval, never started, gone stale) or a commit status reads one of
     `RED_STATES`, *pending* while any runs, *green* when all passed, *none* with no checks. Red outranks pending:
     one failed check is red however many still run."""
     if not isinstance(rollup, list) or not rollup:
@@ -875,6 +868,7 @@ def _gh_prs(
             row["merge_state"] = str(p.get("mergeStateStatus") or "").upper()
             row["conflicting"] = row["merge_state"] == "DIRTY"
             row["fork"] = bool(p.get("isCrossRepository"))
+            row["updated"] = p.get("updatedAt") or None  # the forge's own: a push, a comment, a review (TD-3152)
         prs.append(row)
     return prs
 
@@ -1149,6 +1143,7 @@ def _gitlab_reading(directory: Path | str, where: str, now: datetime, timeout: f
             "author": str(author.get("username") or "") if isinstance(author, dict) else "",
             "draft": bool(mr.get("draft") or mr.get("work_in_progress")),
             "created": mr.get("created_at") or None,
+            "updated": mr.get("updated_at") or None,  # rule 13's clock, as GitHub's `updatedAt` (TD-3152)
             "closed": None,
             "fork": mr.get("source_project_id") not in (None, mr.get("target_project_id")),
         }
@@ -1327,8 +1322,10 @@ def pr_reading(
     windows = _gh_counts(directory, now, timeout)
     if isinstance(windows, str):
         return {"error": windows}
-    recent = [p for p in prs if ((t := _when(p["created"])) and t > since) or ((c := _when(p["closed"])) and c > since)]
-    recent.sort(key=lambda p: max(filter(None, (_when(p["created"]), _when(p["closed"])))), reverse=True)
+    recent = [
+        p for p in prs if ((t := instant(p["created"])) and t > since) or ((c := instant(p["closed"])) and c > since)
+    ]
+    recent.sort(key=lambda p: max(filter(None, (instant(p["created"]), instant(p["closed"])))), reverse=True)
     open_.sort(key=lambda p: p["created"] or "")
     out = {"open": open_, "windows": windows, "recent": recent, "at": now.isoformat()}
     # each open PR's base branch's required check names (TD-637), read where the PRs are

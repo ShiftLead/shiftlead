@@ -16,6 +16,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from sessionorc.instants import instant
+from sessionorc.models import is_ended
+
 from .scratch import (
     LEFT_AGE,
     LEFT_CLEAR,
@@ -35,7 +38,6 @@ HALVES = ("ram", "swap")
 # `memory.stat`'s keys for what the kernel gives back on demand, so counted as available under a limit (TD-3161)
 RECLAIMABLE = ("active_file", "inactive_file", "slab_reclaimable")
 HOLDERS = 3
-ENDED = ("exited", "closed")
 _ANCESTORS = 64  # a parent chain longer than this is read no further
 
 
@@ -357,10 +359,8 @@ def walk(
 
 
 def _epoch(stamp: str) -> float | None:
-    try:
-        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
-    except (AttributeError, ValueError):
-        return None
+    at = instant(stamp)
+    return at.timestamp() if at else None
 
 
 def live_runs(records: list[Any]) -> dict[str, tuple[str, float]]:
@@ -369,7 +369,7 @@ def live_runs(records: list[Any]) -> dict[str, tuple[str, float]]:
     out: dict[str, tuple[str, float]] = {}
     for r in records:
         created = _epoch(str(getattr(r, "created", "") or ""))
-        if getattr(r, "state", None) not in ENDED and created is not None:
+        if not is_ended(r) and created is not None:
             out[str(r.id)] = (str(getattr(r, "name", "") or r.id), created)
     return out
 
@@ -380,7 +380,7 @@ def ended_records(records: list[Any]) -> dict[str, float]:
     out: dict[str, float] = {}
     for r in records:
         created = _epoch(str(getattr(r, "created", "") or ""))
-        if getattr(r, "state", None) in ENDED and getattr(r, "unattended", False) and created is not None:
+        if is_ended(r) and getattr(r, "unattended", False) and created is not None:
             out[str(r.id)] = created
     return out
 

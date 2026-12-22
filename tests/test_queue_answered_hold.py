@@ -233,7 +233,9 @@ async def test_the_home_hands_its_person_inbox_to_the_reading_it_pushes(agent, t
 
     monkeypatch.setattr(agent, "_broadcast", push)
     await agent._queue_pass(NOW)
-    assert sent == [{"event": "queue"}]  # the event carries no reading (TD-2589): the page asks
+    # the event carries no reading (TD-2589): the page asks
+    assert [{k: v for k, v in e.items() if k != "counts"} for e in sent] == [{"event": "queue"}]
+    assert all(isinstance(e.get("counts"), dict) for e in sent)  # the counts it was derived from (TD-3217)
     assert _by_id(await agent.rpc_queue())["r#TD-001"]["status"] == "needs you"  # nothing in the inbox yet
     agent.person_inbox.append(_q())
     await agent._queue_pass(NOW + timedelta(seconds=2))

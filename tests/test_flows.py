@@ -399,8 +399,8 @@ def test_the_designer_is_a_preset_whose_template_wraps_it_flow_or_none(tmp_path)
 
 
 def test_a_session_started_into_a_team_reads_its_current_flow(world, tmp_path):  # noqa: F811
-    # §4.9c item 5, TD-309 slice 2a: `ao new --team` and the form's Team pick (`teams.brief_ids` with
-    # the role and its repo) fill `{flow}` and `{stage}` from the team's current flow
+    # the first shape's item 5 (§4.9c *What this replaces*), TD-309 slice 2a: `ao new --team` and the form's Team pick
+    # (`teams.brief_ids` with the role and its repo) fill `{flow}` and `{stage}` from the team's current flow
     root = tmp_path / "shiftlead"
     (root / ".shiftlead.yml").write_text("held: [src/sessionorc/**]\n")
     cfg = repoconfig.load(root)
@@ -573,8 +573,9 @@ def test_a_member_the_current_flow_does_not_use_sits_out(world, tmp_path):  # no
 
 
 def test_a_session_started_into_a_team_takes_the_flows_reader(world, tmp_path):  # noqa: F811
-    """§4.9c items 2 and 3 outside a start: a person's session and a member stage's role take the
-    flow's reader; a role with no member stage takes none; a team with no flow keeps today's rule."""
+    """The first shape's items 2 and 3 (§4.9c *What this replaces*) outside a start: a person's session and a member
+    stage's role take the flow's reader; a role with no member stage takes none; a team with no flow keeps today's
+    rule."""
     root = tmp_path / "shiftlead"
     (root / ".shiftlead.yml").write_text("held: [src/sessionorc/**]\n")
     cfg = repoconfig.load(root)
@@ -626,8 +627,8 @@ def test_remove_refuses_the_last_member_of_a_role_a_listed_flow_needs(world, tmp
 
 
 def test_a_feature_entry_opens_the_flows_design_stage(world, tmp_path):  # noqa: F811
-    """§4.9c item 4: `entries.feature` defaults to the role of the current flow's stage whose lane
-    holds `design-first`; a debt stays the techlead's; the team's own `entries:` wins."""
+    """The first shape's item 4 (§4.9c *What this replaces*): `entries.feature` defaults to the role of the current
+    flow's stage whose lane holds `design-first`; a debt stays the techlead's; the team's own `entries:` wins."""
     (tmp_path / "shiftlead" / ".shiftlead.yml").write_text("held: [src/sessionorc/**]\n")
     org = _with(tmp_path, flows=["td"], techlead={"name": "techlead-ao"})
     team = org.teams["ao-grind"]
@@ -1069,8 +1070,9 @@ def test_a_flow_named_is_written_and_nothing_more(world, tmp_path, capsys, monke
 
 
 def test_a_pick_says_what_add_entrys_feature_now_opens(world, tmp_path, monkeypatch):  # noqa: F811
-    """§4.5a team card **Flow** pick, §4.9c item 4: a pick to a flow with no design stage says
-    *feature* now opens a techlead; a pick back to `td`, the designer; a pick that leaves it, nothing."""
+    """§4.5a team card **Flow** pick, the first shape's item 4 (§4.9c *What this replaces*): a pick to a flow with no
+    design stage says *feature* now opens a techlead; a pick back to `td`, the designer; a pick that leaves it,
+    nothing."""
     from shiftlead import cli, teamrun
 
     _switching(world, tmp_path, monkeypatch, ["td", "build-review", "build"])

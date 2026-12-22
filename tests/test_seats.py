@@ -50,10 +50,10 @@ def _fig(row):
 
 
 def test_the_weights_match_the_longest_prefix_and_an_unmatched_model_is_unweighed():
-    assert seats.weight_for("claude-opus-4-8", W) is W["claude-opus-4"]
-    assert seats.weight_for("claude-opus-5-5", W) is W["claude-opus-5-5"]
-    assert seats.weight_for("claude-opus-5-1", W) is W["claude-opus-5"]
-    assert seats.weight_for("claude-fable-5-1", W) is W["claude-fable"]
+    assert seats.weight_for("claude-opus-4-8", W) is W["claude-opus-4-8"]
+    assert seats.weight_for("claude-opus-5-5", W) is W["claude-opus"]
+    assert seats.weight_for("claude-opus-5-20260701", W) is W["claude-opus-5"]
+    assert seats.weight_for("claude-fable-5-1", W) is W["claude-fable-5-1"]
     assert seats.weight_for("gpt-9", W) is None and seats.weight_for("", W) is None
     tokens = {"input": 1_000_000, "output": 0, "cache_read": 2_000_000, "cache_write": 0}
     assert seats.figure_of({"model": "claude-opus-4-8"}, tokens, None, W) == (pytest.approx(6.0), False)
@@ -65,6 +65,24 @@ def test_the_weights_match_the_longest_prefix_and_an_unmatched_model_is_unweighe
     m = _row(ledger, "a")["models"]
     assert list(m) == ["gpt-9"] and (m["gpt-9"]["turns"], m["gpt-9"]["unweighed"], m["gpt-9"]["figure"]) == (1, 1, 0)
     assert m["gpt-9"]["input"] == 1_000_000  # kept in tokens
+
+
+def test_a_key_ending_in_a_version_is_that_versions_alone_and_the_family_covers_the_rest():
+    """§5 `spend.weights` (TD-3519): `claude-opus-5-6` was weighed at the dearer `claude-opus-5`."""
+    for model in ("claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-5", "claude-sonnet-5-6", "claude-haiku-5-5"):
+        assert seats.weight_for(model, W) is W[model[: model.index("-5-")]], model
+    assert seats.weight_for("claude-opus-5-7", W) is W["claude-opus"]  # one not released yet: the family's
+    for model in ("claude-opus-5", "claude-opus-5[1m]", "claude-sonnet-4-5-20250929", "claude-opus-4-20250514"):
+        assert seats.weight_for(model, W) is W[re.sub(r"\[1m\]|-\d{8}$", "", model)], model
+    mine = {"grok-4": {"input": 1}, "grok": {"input": 2}, "gemini-2.5": {"input": 3}}
+    assert seats.weight_for("grok-4.7-build-fast", mine) == {"input": 2}
+    assert seats.weight_for("gemini-2.5-flash", mine) == {"input": 3}
+
+
+def test_the_persons_family_price_covers_the_current_models():
+    got = settings.weights({"spend": {"weights": {"claude-sonnet": {"input": 7.0}}}})
+    assert seats.weight_for("claude-sonnet-5-6", got) == {"input": 7.0}
+    assert seats.weight_for("claude-sonnet-4-6", got) is W["claude-sonnet-4-6"]  # an older model's row stands
 
 
 def test_a_turn_is_charged_by_conversation_then_cwd_then_outside(tmp_path):
@@ -226,7 +244,7 @@ def test_the_reading_merges_a_seats_runs_shares_its_team_and_sums_a_finished_ent
         ("grinder-1", ["w1", "w2"], 6.0, pytest.approx(0.6667, abs=1e-4)),
         ("techlead", ["tl"], 3.0, pytest.approx(0.3333, abs=1e-4)),
     ]
-    assert got["unit"] == "≈$" and got["as_of"] == "2026-10-17" and got["outside"]["figure"] == 0
+    assert got["unit"] == "≈$" and got["as_of"] == W["as_of"] and got["outside"]["figure"] == 0
     (entry,) = got["entries"]
     assert (entry["ref"], entry["figure"], entry["turns"], entry["partial"]) == ("TD-5", 12.0, 4, False)
     assert entry["by_role"] == {"grinder": 9.0, "techlead": 3.0}  # every record's rows, another team's included

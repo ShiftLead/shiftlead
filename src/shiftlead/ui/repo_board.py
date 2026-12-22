@@ -12,7 +12,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
-from sessionorc.models import owner_word
+from sessionorc.models import is_ended, owner_word
 from shiftlead import flowdefs, repoconfig
 from shiftlead import org as orgmod
 from shiftlead import teams as teams_mod
@@ -126,7 +126,7 @@ def _people(roles: list[tuple[str, str]], members: Collection[Mapping[str, Any]]
     out = []
     for team, role in roles:
         held = [m for m in members if m.get("team") == team and str(m.get("role") or "") == role]
-        live = [m for m in held if m.get("state") not in ("exited", "closed")]
+        live = [m for m in held if not is_ended(m)]
         if not live:
             out.append({"team": team, "text": f"no {role} running", "none": True})
             continue

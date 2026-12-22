@@ -11,6 +11,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from conftest import plain_ages
 from test_queue import NOW, _entry, _rec
 from test_queue_board_hold import HELD, _board, _open, _read, _row, _setup
 
@@ -196,7 +197,7 @@ def test_ledger_for_you_draws_the_handed_row_grey_with_lift_the_hold_in_its_dots
     a = row["answered"]
     assert a["kind"] == "handed" and a["name"] == "techlead" and a["age"] == "5h 0m" and a["mid"] == "m-h1"
     html = _render(row)
-    assert '<span class="st qans">handed to techlead · 5h 0m</span>' in html
+    assert '<span class="st qans">handed to techlead · 5h 0m</span>' in plain_ages(html)
     assert "you handed this step on to techlead — its outcome ends this hold" in html
     assert "its answers" not in html and ">Reply<" not in html and ">Start session<" not in html
     dots = html.split('class="more qdots"')[1]

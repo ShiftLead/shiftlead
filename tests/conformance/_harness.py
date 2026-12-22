@@ -21,6 +21,7 @@ from typing import Any, get_args
 from sessionorc import adapters
 from sessionorc.adapters import ENTRY_KINDS, OPTIONAL_METHODS, Conversation, Link, Prompt, Transcript, TranscriptEntry
 from sessionorc.identity import Proc
+from sessionorc.instants import instant
 from sessionorc.models import State
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -134,8 +135,9 @@ def check_conversations(got: object) -> None:
     for c in got:
         assert isinstance(c, Conversation), f"{c!r} is not a Conversation"
         assert c.id and isinstance(c.size, int) and c.size > 0, f"{c!r}"
-        assert adapters.instant(c.first_at) and adapters.instant(c.last_at), f"{c!r} carries an instant that is none"
-        assert adapters.instant(c.first_at) <= adapters.instant(c.last_at), f"{c!r} ends before it starts"
+        first, last = (instant(at, no_offset="unreadable") for at in (c.first_at, c.last_at))
+        assert first and last, f"{c!r} carries an instant that is none"
+        assert first <= last, f"{c!r} ends before it starts"
     assert got == adapters.oldest_first(got), "conversations are not oldest first"
 
 
@@ -224,8 +226,8 @@ class RecordedProc:
 
 
 def suite_bin(tmp: Path, monkeypatch: Any) -> Path:
-    """The suite's own `shiftlead-hook` and `ao`, first on `PATH` (the test's, so a launch's layer names this
-    hook, and the pane's, which the stub's wrapper exports): each runs this interpreter on the code under test."""
+    """The suite's own `shiftlead-hook` and `ao`, first on `PATH` (the test's, and the pane's, which the
+    stub's wrapper exports): each runs this interpreter on the code under test."""
     import shiftlead
 
     d = tmp / "suite-bin"
@@ -295,8 +297,12 @@ class ClaudeCodeHarness:
     skip_flags = ("--dangerously-skip-permissions",)
 
     def stub_setup(self, tmp: Path, monkeypatch: Any) -> None:
-        """Nothing for the layer, which is the `--settings` file the launch writes; the suite's hook on `PATH`."""
-        suite_bin(tmp, monkeypatch)
+        """Nothing for the layer, which is the `--settings` file the launch writes, but the suite's hook named in it
+        (`hook_command` patched: the real one is the interpreter's own `bin/`, design §4.1, TD-3345)."""
+        from shiftlead.adapters import claude_code
+
+        hook = suite_bin(tmp, monkeypatch) / "shiftlead-hook"
+        monkeypatch.setattr(claude_code, "hook_command", lambda: str(hook))
 
     # a home of the tool's, for §4.2b's reads (TD-1971): what a sign-in writes, what the tool writes there, and
     # what a folder that is no home may hold (a repo's own `.claude/` has settings alone)

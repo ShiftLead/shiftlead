@@ -30,6 +30,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from sessionorc import paths, sessionbin
+
 UNIT_DIR = Path("~/.config/systemd/user").expanduser()
 UNITS = ("shiftlead-agent", "shiftlead-ui")
 TMUX_UNIT = "shiftlead-tmux"  # the system unit (design §4.1, TD-495)
@@ -55,13 +57,14 @@ def _bin(name: str) -> str:
     return shutil.which(name) or name
 
 
-def _path_env(home: str | None = None) -> str:
-    """PATH for the units: the venv's bin (shiftlead-hook must resolve at launch), the user's
-    ~/.local/bin (where `claude` usually lives), then the system defaults. `home` is the person's
-    home directory where the caller is not the person (root, at `install --system`)."""
+def _path_env(home: str | None = None, sessions: Path | None = None) -> str:
+    """PATH for the units (design §4.1 *The units*, TD-3345): the sessions' bin `sessions` where the unit has one, the
+    user's ~/.local/bin (where `claude` usually lives), then the system defaults — never the venv's bin, whose
+    `python3` and `pip` a session would find by name. `home` is the person's home directory where the caller
+    is not the person (root, at `install --system`)."""
     parts = [
-        str(Path(sys.executable).parent),
-        str(Path(home) / ".local" / "bin") if home else str(Path("~/.local/bin").expanduser()),
+        *([str(sessions)] if sessions else []),
+        str(Path(home or "~").expanduser() / ".local" / "bin"),
         "/usr/local/bin",
         "/usr/bin",
         "/bin",
@@ -72,8 +75,6 @@ def _path_env(home: str | None = None) -> str:
 def unit_home(name: str) -> Path | None:
     """The home an installed user unit serves (design §4.8a, TD-2514): its `SHIFTLEAD_HOME=` line, else the default
     home, resolved; None where the unit is not installed or cannot be read."""
-    from sessionorc import paths
-
     try:
         text = (UNIT_DIR / f"{name}.service").read_text()
     except OSError:
@@ -118,7 +119,7 @@ def unit_text(
     route_port: int | None = None,
     allow_hosts: tuple[str, ...] | list[str] = (),
 ) -> str:
-    env = [f"PATH={_path_env()}"]
+    env = [f"PATH={_path_env(sessions=sessionbin.bin_dir(Path(home or paths.DEFAULT_HOME).expanduser()))}"]
     if home:
         env.append(f"SHIFTLEAD_HOME={home}")
     env_lines = "\n".join(f"Environment={e}" for e in env)
@@ -168,8 +169,9 @@ def tmux_unit_text(user: str, home: str | None = None) -> str:
     lets the host agent give each pane a cgroup of its own (§4.8a). No `XDG_RUNTIME_DIR` and no
     `DBUS_SESSION_BUS_ADDRESS`, so tmux opens no scope under the user manager. The tmux binary is
     the one the agent unit's PATH finds first, so client and server are one version; the text is
-    the same made by the person or by root for them (`home`)."""
-    path = _path_env(home)
+    the same made by the person or by root for them (`home`), so its sessions' bin is always the default
+    home's under the person's home directory: root sees no `SHIFTLEAD_HOME` of theirs."""
+    path = _path_env(home, sessionbin.bin_dir(Path(home or "~").expanduser() / ".shiftlead"))
     tmux = shutil.which("tmux", path=path) or "/usr/bin/tmux"
     return f"""[Unit]
 Description=shiftlead tmux server (every session's panes, outside the user manager)
@@ -235,8 +237,6 @@ def system_units(user: str, uid: int, home: str | None = None) -> dict[str, str]
 
 
 def _staged() -> Path:
-    from sessionorc import paths
-
     return paths.home() / "systemd"
 
 
@@ -487,6 +487,15 @@ def install(
         wheel = None
     if wheel is not None:
         written.append(str(wheel))
+    # Which install the units run, and the links every session finds `ao` by (design §4.1 *Who writes it*, §6 *The
+    # live copy is read as installed*, TD-3345): before the restart, so the restarted agent reads its own prefix in
+    # the record and its first launch finds the links. Never fatal to the units, as the wheel is not.
+    root = Path(home).expanduser() if home else paths.home()
+    for what, write in (("install record", sessionbin.write_record), ("sessions' bin", sessionbin.write)):
+        try:
+            write(root)
+        except OSError as e:
+            print(f"shiftlead: the {what} could not be written ({e}); units go ahead", file=sys.stderr)
     # At the home the directory becomes a work tree that tracks its definition files (design
     # §4.9 *What is left at the home has a history*, TD-229); never on a node, never fatal to the units.
     try:
@@ -512,7 +521,7 @@ def install(
 def _home_history(home: str | None) -> str | None:
     """`~/.shiftlead` made a git work tree tracking `org.yml`, `profiles.yml`, `logins.yml` and `settings.yml`, when
     this host is the home and it is not one yet: its `.git`, or None."""
-    from sessionorc import defs, hosts, paths
+    from sessionorc import defs, hosts
 
     if hosts.home_name() != hosts.local_host().name:
         return None  # a node: its settings are the home's replica, and nothing of it is tracked

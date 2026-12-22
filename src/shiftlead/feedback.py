@@ -19,10 +19,10 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import witness
-from sessionorc.adapters import instant
 from sessionorc.agent_common import DIGEST_TIMEOUT
 from sessionorc.client import CALL_TIMEOUT, AgentError
 from sessionorc.digest import zone_of
+from sessionorc.instants import instant, must
 
 UPSTREAM = "ShiftLead/shiftlead"  # the public repo a feedback report is for (§4.7 *Reports from other installs*)
 PART_BYTES = 250_000  # a part's bound by default: about a fifth of an agent's context
@@ -65,10 +65,10 @@ def resolve_when(text: str, zone: tzinfo) -> datetime:
         except ValueError:
             raise ValueError(f"{text!r} is not a day") from None
         return day.replace(tzinfo=zone).astimezone(UTC)
-    got = instant(text)
+    got = instant(text, no_offset="unreadable")
     if got is None:
         raise ValueError(f"{text!r} is neither a local day (YYYY-MM-DD) nor an RFC 3339 instant with its offset")
-    return got.astimezone(UTC)
+    return got
 
 
 def utc(at: datetime) -> str:
@@ -342,7 +342,7 @@ def not_clear(since: datetime, until: datetime, root: Path | None = None) -> dic
         words = str(r.get("text") or "").split()
         if r.get("kind") != "press" or len(words) < 4 or words[0] != "not-clear":
             continue
-        at = datetime.fromisoformat(str(r["at"]).replace("Z", "+00:00")).astimezone(UTC)  # `records()` parsed it
+        at = must(r["at"])  # `records()` parsed it
         if not lo <= at < hi:
             continue
         y, w, _ = at.isocalendar()

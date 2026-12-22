@@ -1,7 +1,0 @@
-{
- "exit": 1,
- "out": {
-  "action": "renumber",
-  "refused": "⚠ TD-012: an open entry's Status is Open alone — this one is Designed (retired: Open, the stage in Kind) — v3.0 reads no other form: on an open entry write Open with set, on an archived one by hand, then ledger.py fmt TD-n"
- }
-}

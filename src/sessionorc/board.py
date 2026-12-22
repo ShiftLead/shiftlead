@@ -29,18 +29,19 @@ refuses a v2 board file, and that refusal is the press's, in its words.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import os
 import re
 import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import gitinfo, ledgerboard, paths, workorders
+from sessionorc import gitinfo, ledgerboard, paths, promote, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc.ledgerboard import board as lb_board
 from sessionorc.ledgerboard import ledger as lb_ledger
@@ -52,9 +53,24 @@ HEAD_MAX = 60
 ANSWER_MAX = 80  # an answer in a commit subject
 SUBJECT_MAX = 250  # a board commit's subject, which is its PR's title
 GIT_TIMEOUT = 20.0
-# One edit at a time on this host: each is a read, a write and a commit, and two interleaved would
-# leave a commit saying *done* over a file where the other's write undid it (review of PR #474).
-_EDIT = threading.Lock()
+# One edit at a time on a tree (§4.4 *One lock a tree*, TD-3194): each is a read, a write and a commit, and two
+# interleaved would leave a commit saying *done* over a file where the other's write undid it (review of PR #474).
+# A thread's lock, keyed by the tree's repo name (`tree_dir`'s `<repo>`), so one repo's write never waits on another's.
+_TREE_LOCKS: dict[str, threading.Lock] = {}
+_TREE_LOCKS_LOCK = threading.Lock()
+
+
+def tree_lock(root: Path | str) -> threading.Lock:
+    """The lock of the host agent's own tree for the repo at `root` (`tree_dir(root)`): every board, ledger and rank
+    write there takes it, and the home's sweep tries it without waiting (§4.4 *One lock a tree*, TD-3194)."""
+    return tree_lock_named(Path(root).name)
+
+
+def tree_lock_named(name: str) -> threading.Lock:
+    """`tree_lock` by the tree's repo name, `boards/<name>/tree`'s `<name>`, as the home's sweep knows it."""
+    with _TREE_LOCKS_LOCK:
+        return _TREE_LOCKS.setdefault(name, threading.Lock())
+
 
 # **Have a session do it** (TD-1543, built by TD-1624; §4.5 screen 12 *Three verbs: Have a session do it*, §4.4
 # *Decide*): the fixed answer an open `act` line's press writes, exactly as the page sends it, and the asker's mark
@@ -64,6 +80,9 @@ HAVE_A_SESSION = "have a session do it"
 # taken on a `decide` and an `act` line whatever answers it offers, written to the board alone — no gate lifted
 NOT_CLEAR = "Not clear: rewrite this line — the person could not follow it."
 NOT_CLEAR_KINDS = ("decide", "act")
+# a ledger entry's Not clear (`ledger_decide`'s fixed words, §4.10 rule 6 *a ledger entry*), whose decided line is a
+# board line too: both texts live here, read by one reader (`said_not_clear`, TD-3455)
+LEDGER_NOT_CLEAR = "Not clear: rewrite it — the person could not follow it."
 ONLY_YOU = "only you can do this"
 # where a line's own words end (§4.5 screen 12): ledgerboard's field names, `Doer:` (TD-1661's) and `Due:` in any case
 _MARK_END_RE = re.compile(r"\b(?:Context|Parts|Doer|Hide until|Answers|Lifts|Decided|Closed):|\b(?i:due):")
@@ -144,6 +163,41 @@ def not_clear(text: str | ledgerboard.BoardItem, answer: str) -> bool:
     return said == NOT_CLEAR and said not in own
 
 
+def said_not_clear(said: Any) -> bool:
+    """Whether a line's `Decided:` words are either of Not clear's fixed texts (`NOT_CLEAR`, `LEDGER_NOT_CLEAR`),
+    spaces collapsed: Not clear answers nothing (§4.4 *Decide*, §4.9c *The person may answer meanwhile*, TD-3455)."""
+    return " ".join(str(said or "").split()) in (NOT_CLEAR, LEDGER_NOT_CLEAR)
+
+
+def reanswers(kind: Any, said: Any, context: Any) -> bool:
+    """Whether a line still takes its answers after Not clear (§4.4 *Decide*, §4.5 screen 6, TD-3455): a `decide`
+    line whose `Decided:` words `said` are either of Not clear's fixed texts and whose `Context:` names one entry and
+    its `decision (<person>)` gate. The write's check (`reanswers_not_clear`) and the page's draw read it alike."""
+    if str(kind or "").lower() != "decide" or not said_not_clear(said):
+        return False
+    ref, gate = ledgerboard._context_gate(str(context or ""))
+    return ref is not None and gate is not None and gate.lower().startswith("decision (")
+
+
+def reanswers_not_clear(item: ledgerboard.BoardItem) -> bool:
+    """Whether `item` is an open item marked Not clear that still takes its answers (`reanswers`, TD-3455)."""
+    if item.closed is not None or item.decided is None:
+        return False
+    return reanswers(item.kind, item.decided[0], item.context)
+
+
+def _own_answer(item: ledgerboard.BoardItem, answer: str) -> bool:
+    """Whether `answer` is one of the item's own `Answers:` word for word, or a form among them filled."""
+    said = " ".join(str(answer or "").split())
+    own = list(item.answers)
+    if said in {" ".join(a.split()) for a in own}:
+        return True
+    try:
+        return bool(own and ledgerboard.fill_form(said, own))
+    except ledgerboard.Refused:
+        return False
+
+
 class Refused(Exception):
     """The edit was not made, and why, in words a person reads on the Inbox."""
 
@@ -180,13 +234,19 @@ def edit_item(
     today: str = "",
     answer: str = "",
     why: str = "",
+    holder: dict[str, Any] | None = None,
 ) -> str:
     """The item file of `item` with the item done (`Closed: <today>`, or `Closed: <today> — <why>` with `why`, a
     Done's alone), snoozed to `due` (`Hide until:`), its `Due:` moved (`due`), replied to (`reply`, by `by` on
     `today`, a Log line) or decided (`answer`, on `today`) — ledgerboard v3.0's `edit_item`, which re-reads every
     edit and refuses one the reader would not read back (TD-1881; v2's `edit_line` of one line). Refused, in front
     of the call, for an item that is closed (§4.4 *Board write-back*), a decide on an item already decided (§4.4
-    *Decide*), which ledgerboard would rewrite, and a decide its kind refuses (`_session_check`)."""
+    *Decide*), which ledgerboard would rewrite, and a decide its kind refuses (`_session_check`).
+
+    But one decided item takes a decide (TD-3455): an item marked Not clear (`reanswers_not_clear`) takes one of its
+    own answers, a form among them, which ledgerboard writes in the Not clear's place; a second Not clear on it is
+    refused as already decided, and any answer is refused in case (b)'s words while `holder`, the live session
+    holding the item's own `board:<key>` by an unexpired claim, is given (§4.4 *Decide*)."""
     if action not in ACTIONS:
         raise Refused(f"unknown board action {action!r}: {' or '.join(ACTIONS)}")
     if item.closed is not None:
@@ -200,8 +260,10 @@ def edit_item(
     if action == "decide":
         if not " ".join(str(answer or "").split()):
             raise Refused("a decide needs its answer: one of the item's Answers:")
-        if item.decided is not None:
+        if item.decided is not None and not (reanswers_not_clear(item) and _own_answer(item, answer)):
             raise Refused("this item is already decided: Reply says more to its session, Done closes it")
+        if item.decided is not None and holder is not None:
+            raise Refused(_held_words(item_ref(item), holder))
         _session_check(item, answer)
     to = None
     if action in ("snooze", "due"):
@@ -805,6 +867,7 @@ def write_back(
     key: str = "",
     why: str = "",
     on_decide: Callable[[str], None] | None = None,
+    held: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Make one Snooze, Done, Reply or Decide on the board on origin's head and land it there (§4.4):
     in the host agent's own tree for the repo of the checkout `root`, which is never written.
@@ -821,7 +884,9 @@ def write_back(
     A `reply` whose words fill a form on the found item (`reply_fills`, §4.4 *A Reply that fills a form decides*,
     TD-1698) is that form's decide, read here under the lock after the fetch: written and landed as a decide, by the
     person as its answerer, and answered with `decided`; `on_decide` is called with the filled answer when the
-    reading so turns it (idempotent: a second reading calls it again)."""
+    reading so turns it (idempotent: a second reading calls it again).
+    `held` maps each `board:<key>` a live session holds by an unexpired claim to its holder (`{id, name}`): a decide
+    over an item marked Not clear is refused in case (b)'s words while its own key is held (TD-3455)."""
     root = Path(root)
     if action not in ACTIONS:
         raise Refused(f"unknown board action {action!r}: {' or '.join(ACTIONS)}")
@@ -829,9 +894,9 @@ def write_back(
         raise Refused(WHY_ON_DONE)
     if action == "snooze" and not due:
         due = _day("").isoformat()
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
-        return _twice(lambda: _write_back(root, text, action, due, reply, answer, clock, key, why, on_decide))
+        return _twice(lambda: _write_back(root, text, action, due, reply, answer, clock, key, why, on_decide, held))
 
 
 def _write_back(
@@ -845,6 +910,7 @@ def _write_back(
     key: str = "",
     why: str = "",
     on_decide: Callable[[str], None] | None = None,
+    held: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if key and not workorders.is_work_order(key):
         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
@@ -877,7 +943,7 @@ def _write_back(
     by = author(root) if action == "reply" else ""
     reply = " ".join(str(reply or "").split())  # a reply typed over several lines is one Log line (§4.4, TD-142)
     # ShiftLead's own checks first (a closed item, a decide on a decided item, its kind), then ledgerboard's
-    edit_item(it, action, due, reply=reply, by=by, answer=answer, why=why)
+    edit_item(it, action, due, reply=reply, by=by, answer=answer, why=why, holder=(held or {}).get(item_ref(it)))
     lifts = None
     only = False
     if action == "decide":
@@ -1025,7 +1091,7 @@ def delegated_decide(root: str | Path, key: str, answer: str, delegate: str, *, 
     delegate = _norm(delegate)
     if not delegate:
         raise Refused("a delegated answer names its delegate (design §4.4 *A delegated answer*)")
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _delegated_decide(root, str(key), answer, delegate, today, clock))
 
@@ -1098,7 +1164,7 @@ def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     root = Path(root)
     if not workorders.is_work_order(str(key or "")):
         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         t, _ = _tree(root, clock)
         b = _board(t, workorders.board_rel(root))
@@ -1292,7 +1358,7 @@ def add_gate_decided(
     gate = f"decision ({person})"
     item = ledgerboard._sweep_item("uncovered", tid, tid, gate, ask=ask, title=title)
     lifts = [a for a in ledgerboard.SWEEP_DECISION_ANSWERS if not ledgerboard.waiting_only(a)]
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1335,7 +1401,7 @@ def _insert(root: Path, plan: Any, msg: Callable[[lb_board.Plan], str]) -> dict[
     """An add's press: `plan(stub)` — ledgerboard's `plan_add` on the board whose stub is `stub` in the host
     agent's own tree, reset to origin's head — written there, committed under `msg(plan)` (the subject carries
     the drawn id, TD-1881) and landed by its own PR as an edit is."""
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1445,7 +1511,7 @@ def lift_on_press(
     bids = [b for b in dict.fromkeys(bids) if b != tid]
     if shutil.which("gh") is None:
         raise unreachable("gh is not installed")
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _lift_on_press(root, tid, answer, dict(held or {}), entry_holder, clock, bids))
 
@@ -1531,7 +1597,9 @@ def _lift_on_press(
             if (h := held.get(item_ref(it))) is not None:
                 _reset(t, want)
                 raise Refused(_held_words(item_ref(it), h))
-        if entry_holder is not None:
+        # a claim on the entry is not counted where every such item's `Decided:` is Not clear's: it answers nothing,
+        # and the session rewriting a stage's question holds the entry alone (§4.9c, TD-3455)
+        if entry_holder is not None and not all(it.decided and said_not_clear(it.decided[0]) for it in closes):
             _reset(t, want)
             raise Refused(_held_words(item_ref(closes[0]), entry_holder))
 
@@ -1587,6 +1655,150 @@ ASK_BODY = (
 )
 
 
+ASKED_MARK = "asked by the stage record: "  # the Log note naming a question the home wrote (§4.9c)
+ASKED_RE = re.compile(r"asked by the stage record: (\S+)")
+DIGEST_RE = re.compile(r"[0-9a-f]{16}")
+STILL_OPEN = "Still open: "
+DEFAULT_MARK = " (default)"  # ledgerboard's mark on an answer's label (`split_answer`)
+IN_FULL = "**In full:** "
+FIRST_ASKED = "recommended when this was first asked"
+NONE_FIRST_ASKED = "None: none was recommended when this was first asked"
+
+
+def marked_answers(answers: Sequence[str], recommend: int | None) -> list[str]:
+    """The Answers as the entry holds them (§4.9c *What the item holds*): the recommended one, `recommend` its index or
+    None, marked ` (default)` after its label, as ledgerboard reads the mark."""
+    out = []
+    for k, a in enumerate(answers):
+        if k == recommend:
+            label, sep, cons = a.partition(ledgerboard.CONSEQUENCE_SEP)
+            a = f"{label.strip()}{DEFAULT_MARK}{sep}{cons}"
+        out.append(a)
+    return out
+
+
+def question_digest(ask: str, written: Sequence[str]) -> str:
+    """The digest a question's mark ends with (§4.9c *What the item holds*): over its Ask and its Answers as written on
+    the entry (`marked_answers`), each with its spaces collapsed, so an Ask only wrapped afresh is the same question."""
+    words = " ".join(ask.split()) + "\n" + " ".join(" | ".join(written).split())
+    return hashlib.sha256(words.encode("utf-8")).hexdigest()[:16]
+
+
+def mark_digest(nonce: str) -> str | None:
+    """The digest a question's mark ends with (`<id>-<digest>`), or None for a mark written before it had one."""
+    head, sep, tail = str(nonce).rpartition("-")
+    return tail if sep and head and DIGEST_RE.fullmatch(tail) else None
+
+
+def entry_digest(text: str) -> str | None:
+    """The digest of the Ask and Answers the entry `text` holds now, or None where it holds no Answers it can offer."""
+    try:
+        got = ledgerboard.entry_answers(text)
+    except ledgerboard.Refused:
+        return None
+    if not got:
+        return None
+    return question_digest(ledgerboard._entry_ask(text, ""), marked_answers(got["answers"], got["default"]))
+
+
+def reasked(text: str) -> tuple[int | None, str] | None:
+    """**The same question asked again** (§4.9c *What the item holds*): where the entry's Log's last
+    `asked by the stage record:` mark ends with the digest of the Ask and Answers the entry holds now, the decide item's
+    `default` and Recommended words, from the entry's marked answer (the writer opens the words with that label); None
+    for any other decision, and for a mark with no digest, which the gate sweep files as it files any."""
+    last = None
+    try:
+        for line in ledgerboard.log_lines(text):
+            if line.get("kind") == "note" and (m := ASKED_RE.fullmatch(str(line.get("text")))):
+                last = m.group(1)
+    except ledgerboard.Refused:
+        return None
+    digest = mark_digest(last) if last else None
+    if digest is None or entry_digest(text) != digest:
+        return None
+    default = (ledgerboard.entry_answers(text) or {}).get("default")
+    return (default, FIRST_ASKED) if default is not None else (None, NONE_FIRST_ASKED)
+
+
+_BULLET_RE = re.compile(r"[ \t]*- +(?=\S)")
+
+
+def asked_context(text: str) -> list[str] | None:
+    """The detail block's context of a question asked again (§4.9c *What the item holds*), `question_detail`'s entry
+    Context read back: its lead, then each bullet of its list as a nested one of its own, a wrapped line joined to the
+    one it continues. None where the entry `text` has no Context that reads."""
+    try:
+        sections = ledgerboard._entry_sections(ledgerboard._entry_parts(text)[2])
+    except ledgerboard.Refused:
+        return None
+    at = ledgerboard._keyed(sections, "context")
+    if not at:
+        return None
+    first, *rest = sections[at[0]][1].split("\n")
+    lead = ledgerboard.LEAD_RE.match(first)
+    parts = [first[lead.end() :].lstrip().removeprefix(":") if lead else first]
+    for line in rest:
+        if m := _BULLET_RE.match(line):
+            parts.append(line[m.end() :])
+        else:
+            parts[-1] += " " + line
+    return [said for p in parts if (said := " ".join(p.split()))] or None
+
+
+def question_detail(ask: str, parts: Mapping[str, Any]) -> tuple[dict[str, Any], str]:
+    """The decide item's detail block and the entry's Context from a question's `parts` (§4.9c *What the item holds*):
+    the context `about` with, nested, its rounds, *Still open*, the links and last **In full:**; the entry's Context the
+    same without the full text. Recommended is `because`, which the writer opens with the recommended answer's label,
+    or *None:* and `because` where none is recommended."""
+    one = [" ".join(str(x).split()) for x in (parts.get("rounds") or [])]
+    if parts.get("open"):
+        one.append(STILL_OPEN + " ".join(str(parts["open"]).split()))
+    if parts.get("links"):
+        one.append(" · ".join(str(x) for x in parts["links"]))
+    about = " ".join(str(parts["about"]).split())
+    full = " ".join(str(parts.get("full") or "").split())
+    because = " ".join(str(parts["because"]).split())
+    detail = {
+        "context": [about, *one, *([IN_FULL + full] if full else [])],
+        "question": ask,
+        "recommended": because if parts.get("recommend") is not None else f"None: {because}",
+    }
+    context = about + ("\n\n" + "\n".join(f"- {x}" for x in one) if one else "")
+    return detail, context
+
+
+def question_refused(ask: str, answers: Sequence[str], parts: Mapping[str, Any], recommend: int | None) -> str | None:
+    """Why the ledger's or the board's writer would refuse this question, tried on an entry and an item that exist
+    nowhere, or None: what a landing would meet once its session has gone (§4.9c *The stage's question*, *The check*).
+    Nothing is read or written. `answers` are unmarked, `recommend` the index of the recommended one."""
+    day = datetime.now(UTC).date().isoformat()
+    marked = marked_answers(answers, recommend)
+    labels = [a.split(ledgerboard.CONSEQUENCE_SEP, 1)[0].strip() for a in answers]
+    lifts = [x for x in labels if not ledgerboard.waiting_only(x)]
+    detail, context = question_detail(ask, {**parts, "recommend": recommend})
+    text = "## TD-1: A trial\n\n**Status:** Open\n**Blocked by:** decision (person)\n\n**Why:** a trial.\n"
+    sections = {"Ask": ask, "Context": context, "Lifts": " | ".join(lifts), "Answers": " | ".join(marked)}
+    try:
+        for name, words in sections.items():
+            text = ledgerboard.edit_entry(text, "edit", section=name, words=words, today=day)
+        ledgerboard.item_file(
+            ask,
+            day,
+            day,
+            None,
+            None,
+            "TD-1 decision (person)",
+            kind="decide",
+            answers=list(answers),
+            default=recommend,
+            detail=detail,
+            lifts=lifts,
+        )
+    except ledgerboard.Refused as e:
+        return str(e)
+    return None
+
+
 def ask_on_entry(
     root: str | Path,
     tid: str,
@@ -1598,6 +1810,7 @@ def ask_on_entry(
     *,
     nonce: str,
     today: str | None = None,
+    parts: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """**A move to the person** (design §4.9c, TD-2048): on origin's head, `decision (<person>)` added to `tid`'s
     Blocked by beside what it already names, its Ask, Context, Answers and Lifts written, and the covering decide
@@ -1607,13 +1820,22 @@ def ask_on_entry(
     where the entry's Log already holds this question's `nonce`, answered or not (a crash after the merge, so
     reconcile's second landing writes nothing); `{"gone": True}` for an entry archived or missing. Any other
     decision on the entry, a sweep that would file other than one item, and the writer refusing the text raise
-    `QuestionRefused`; every other refusal is a plain `Refused` (§4.9c *A refused landing is said once*)."""
+    `QuestionRefused`; every other refusal is a plain `Refused` (§4.9c *A refused landing is said once*).
+
+    `parts` (§4.9c *What the item holds*, TD-3412): `about`, `rounds`, `open`, `links`, `full`, `recommend` (an index
+    into `answers`, or None) and `because`. With them the entry's Context is `question_detail`'s, the recommended answer
+    carries the `(default)` mark on the entry and the item, and the item's detail is written over what `sweep` composes;
+    `context` is then not read."""
     root = Path(root)
-    with _EDIT:
+    if parts is not None:
+        answers = marked_answers(answers, parts.get("recommend"))
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
-        return _twice(lambda: _ask_on_entry(root, tid, person, ask, context, answers, lifts, nonce, today, clock))
+        return _twice(
+            lambda: _ask_on_entry(root, tid, person, ask, context, answers, lifts, nonce, today, clock, parts)
+        )
 
 
 def _ask_on_entry(
@@ -1627,10 +1849,11 @@ def _ask_on_entry(
     nonce: str,
     today: str | None,
     clock: _Clock,
+    parts: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     t, want = _tree(root, clock)
     try:
-        return _ask_in_tree(root, t, want, tid, person, ask, context, answers, lifts, nonce, today, clock)
+        return _ask_in_tree(root, t, want, tid, person, ask, context, answers, lifts, nonce, today, clock, parts)
     except (Refused, ledgerboard.Refused, OSError) as e:
         _reset(t, want)
         if isinstance(e, Refused):
@@ -1654,7 +1877,11 @@ def _ask_in_tree(
     nonce: str,
     today: str | None,
     clock: _Clock,
+    parts: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
+    detail = None
+    if parts is not None:
+        detail, context = question_detail(ask, parts)
     led = lb_ledger.Ledger.open(str(t / ledger_mod.ledger_path(t)))
     try:
         path, archived = led.entry_file(tid)
@@ -1671,7 +1898,7 @@ def _ask_in_tree(
     url = _git(root, "remote", "get-url", "origin").stdout.strip()
     repo = ledgerboard.origin_path(url) or root.name
     raw = ledgerboard.entries(text)[0]["blocked_raw"] or ""
-    mark = f"asked by the stage record: {nonce}"
+    mark = f"{ASKED_MARK}{nonce}"
     if mark in text:
         _reset(t, want)
         return {"already": True}
@@ -1709,6 +1936,8 @@ def _ask_in_tree(
             f"the gate sweep would file {len(items)} items for {tid}'s {gate}, not one: nothing was written"
         )
     it = items[0]
+    if detail is not None:  # the question's own words over the sweep's (§4.9c *What the item holds*)
+        it = {**it, "detail": detail, "default": parts.get("recommend") if parts else None}
     lb_ledger.write({path: out})  # the writer's own all-or-nothing write
     add = _plan(
         lb_board.plan_add,
@@ -1746,6 +1975,11 @@ ARCHIVE_BODY = (
     "shiftlead archives an entry no pull request will archive, through the ledger's writer (design §4.9c *Who archives "
     "the entry*)."
 )
+ARCHIVE_GATED_BODY = ARCHIVE_BODY + (
+    " {checks} waited on it: each now waits on its live gate, which lifts once this pull request is in the live copy "
+    "(design §4.9b *A live check waits on a gate for its build to be live*)."
+)
+LIVE_CHECK = "live-check"  # the `Kind:` word of an entry only the live copy can settle (§4.9b)
 
 
 def archive_subject(tid: str) -> str:
@@ -1755,14 +1989,66 @@ def archive_subject(tid: str) -> str:
 
 def archive_entry(root: str | Path, tid: str, why: str) -> dict[str, Any]:
     """**The home archives an entry** (design §4.9c *Who archives the entry*, TD-2051): on origin's head, `tid` archived
-    as it stands, landed as one pull request of the host agent's own. Returns the landing's `{commit, message, pr}`, or
+    as it stands, landed as one pull request of the host agent's own, which also puts a live gate on each open live
+    check that waited on it (§4.9b, TD-3420). Returns the landing's `{commit, message, pr}`, or
     `{"gone": True}` for an entry already archived or missing, so a second call after a crash writes nothing."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
         return _twice(lambda: _archive_entry(root, tid, why, clock))
+
+
+def _gate_live_checks(
+    root: Path, t: Path, led: lb_ledger.Ledger, tid: str, changes: dict[str, str | None]
+) -> tuple[dict[str, str | None], list[str]]:
+    """The open live checks `Blocked by:` the entry `tid`, which `changes` archives, each given its gate in place of
+    that id (design §4.9b *A live check waits on a gate for its build to be live*, TD-3420): the files to write beside
+    `changes`, and the checks' ids. None where the repo has no `promote:` block: it has no live ref to wait on."""
+    number = int(tid[3:])
+
+    def names(item: str) -> bool:
+        return bool(ledgerboard.ID_ITEM_RE.match(item)) and int(item[3:]) == number
+
+    found: list[tuple[str, str, str, dict[str, Any]]] = []
+    for path, was in led.files.items():
+        text = changes.get(path, was)
+        for e in ledgerboard.entries(text) if text else []:
+            waits = ledgerboard.parse_gates(e["blocked_raw"])
+            if not any(names(x) for x in waits["ids"]):
+                continue
+            if (
+                led.entry_file(e["id"]) == (path, False)
+                and ledgerboard.first_word(e["fields"].get("kind")) == LIVE_CHECK
+            ):
+                found.append((path, text, e["id"], waits))
+    if not found:
+        return {}, []
+    try:
+        if promote.block_at(t) is None:
+            return {}, []
+    except ValueError as e:
+        raise Refused(f"whether the repo has a live ref cannot be read: {e}") from None
+    day = datetime.now(UTC).date().isoformat()
+    declared = tuple(ledgerboard.declared(led.texts()[0])[0])
+    out: dict[str, str | None] = {}
+    for path, text, _, waits in found:
+        name, n = f"live-td{tid[3:]}", 2
+        while f"event ({name})" in text.lower():  # a gate's name is never reused: its old text would pass at once
+            name, n = f"live-{n}", n + 1
+        words = (
+            f"The build is live.\ncheck: file-contains {root.name}@{promote.LIVE_TAG.removeprefix('refs/tags/')} "
+            f'{os.path.relpath(path, t)} "**Event ({name}):**"'
+        )
+        text = ledgerboard.edit_entry(
+            text, "edit", section=f"Event ({name})", words=words, today=day, declared_fields=declared
+        )
+        blocked = [x for x in waits["ids"] if not names(x)] + ledgerboard.gate_items(waits)
+        blocked += [x["item"] for x in waits["retired"]] + waits["bad"] + [f"event ({name})"]
+        out[path] = ledgerboard.edit_entry(text, "set", fields={"Blocked by": ", ".join(blocked)}, today=day)
+    lb_ledger.gate(led, {**changes, **out}, today=day)
+    return out, [x for _, _, x, _ in found]
 
 
 def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, Any]:
@@ -1778,7 +2064,9 @@ def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, A
             _reset(t, want)
             return {"gone": True}
         plan = _plan(lb_ledger.plan_archive, led, tid, why, as_is=True)
-        lb_ledger.write(plan.changes)
+        gated, checks = _gate_live_checks(root, t, led, tid, plan.changes)
+        changes = {**plan.changes, **gated}
+        lb_ledger.write(changes)
         rel = os.path.relpath(path, t)
         return _land(
             root,
@@ -1787,8 +2075,8 @@ def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, A
             archive_subject(tid),
             clock,
             lambda: _git(t, "cat-file", "-e", f"origin/{want}:{rel}").returncode == 0,
-            body=ARCHIVE_BODY,
-            also=[os.path.relpath(p, t) for p in plan.changes],
+            body=ARCHIVE_GATED_BODY.format(checks=", ".join(checks)) if checks else ARCHIVE_BODY,
+            also=[os.path.relpath(p, t) for p in changes],
         )
     except (Refused, ledgerboard.Refused, OSError) as e:
         _reset(t, want)
@@ -1814,7 +2102,7 @@ def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str
     `closed`, or `{"nothing": True}` where there is nothing of that question to clear (already cleared, answered, or
     the entry gone)."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -1831,7 +2119,7 @@ def _clear_question(root: Path, tid: str, person: str, nonce: str, clock: _Clock
             archived, path = True, ""
         text = "" if archived else (led.read(path) or "")
         gate = ledgerboard._carried(text, f"decision ({person})") if text else None
-        if gate is None or f"asked by the stage record: {nonce}" not in text:
+        if gate is None or f"{ASKED_MARK}{nonce}" not in text:
             _reset(t, want)
             return {"nothing": True}
         rel = workorders.board_rel(root)
@@ -1882,7 +2170,7 @@ def note_unapplied(root: str | Path, tid: str, label: str, mark: str) -> dict[st
     landing's `{commit, message, pr}`, or `{"nothing": True}` where the Log already says so or the entry is archived
     or missing, so a second call after a crash writes nothing."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         if shutil.which("gh") is None:
             raise unreachable("gh is not installed")
@@ -2068,7 +2356,7 @@ def land_rank(root: str | Path, rel: str, lines: dict[str, str | None], msg: str
     the later is made once more on origin's new head. Returns `{commit, message, pr}`, or None when origin's
     file already says every line; raises `Refused` with nothing changed on origin."""
     root = Path(root)
-    with _EDIT:
+    with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _land_rank(root, rel, lines, msg, clock))
 

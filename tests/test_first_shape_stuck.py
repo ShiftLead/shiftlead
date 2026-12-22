@@ -394,3 +394,42 @@ async def test_a_repo_whose_pull_requests_cannot_be_read_is_still_read_for_rule_
     await agent._unteamed_waits(calls, {"teams": {}}, {}, ["/x/free"])
     assert calls.read == ["/x/free"]
     assert agent._board_waits == {"free": {SKEY.removeprefix("board:"): {"why": "no_team"}}}
+
+
+async def test_the_stage_pass_keeps_each_repos_pull_request_reading(agent):
+    from shiftlead.stage_pass import RepoPass
+
+    await _own_the_pass(agent)
+
+    class Calls:
+        def __init__(self, waits):
+            self.waits = waits
+
+        def call(self, **_kw):
+            return RepoPass(pr_waits=self.waits)
+
+    await agent._stage_repo(Calls({"5": {"why": "no_team"}}), "/x/r", {})
+    await agent._stage_repo(Calls(None), "/x/r", {})
+    assert agent._pr_waits == {"r": {"5": {"why": "no_team"}}}, "a pass that read none keeps the last"
+    await agent._stage_repo(Calls({}), "/x/r", {})
+    assert agent._pr_waits == {"r": {}}
+
+
+async def test_a_repo_no_team_names_has_its_pull_requests_read_and_stale_ones_drop(agent):
+    await _own_the_pass(agent)
+    _mark()
+    agent._read_cut_over()
+    calls = _Unteamed()
+    read = []
+
+    def unteamed_pr_waits(root, prs, orders, *, local):
+        read.append((root, [p["number"] for p in prs["open"]], [o["id"] for o in orders]))
+        return {"5": {"why": "no_team"}}
+
+    calls.unteamed_pr_waits = unteamed_pr_waits
+    good = {**_reading(), "prs": {"open": [{"number": 5}], "recent": []}, "pr_orders": {"orders": [{"id": "pr:5"}]}}
+    agent._repos = {"/x/free": good, "/x/unread": {**good, "prs": {"error": "gh failed"}}}
+    agent._pr_waits = {"gone": {"1": {}}, "unread": {"2": {}}}
+    await agent._unteamed_waits(calls, {"teams": {}}, {}, ["/x/free", "/x/unread"])
+    assert read == [("/x/free", [5], ["pr:5"])]
+    assert agent._pr_waits == {"free": {"5": {"why": "no_team"}}, "unread": {"2": {}}}

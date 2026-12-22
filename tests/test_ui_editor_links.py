@@ -29,10 +29,10 @@ FORMS = {
 }
 
 
-def _host(monkeypatch, tmp_path, local: bool, roots: list[str]) -> None:
+def _host(monkeypatch, tmp_path, local: bool, roots: list[str], name: str = "kmaster") -> None:
     reg = tmp_path / "repos.txt"
     reg.write_text("".join(f"{r}\n" for r in roots))
-    h = hosts.Host(name="kmaster", vscode_host="kmaster", local=local, repos_registry=reg, repos_import=None)
+    h = hosts.Host(name=name, vscode_host="kmaster", local=local, repos_registry=reg, repos_import=None)
     monkeypatch.setattr(hosts, "local_host", lambda: h)
 
 
@@ -56,10 +56,10 @@ def _attr(tag: str, name: str) -> str | None:
 @pytest.mark.unit
 def test_every_file_button_in_the_templates_is_drawn_by_file_link():
     """No template writes a file button's tag itself: every **Open file**, **Open ledger** and **Open
-    board**, the Focus header's `#ftranscript_editor` and the Transcript page's **VS Code** is a
-    `file_link` call; the Session card's folder button `#feditor` is not. A design's **synopsis** (§4.5 screen 6 *A
-    design links its synopsis*, TD-1536) is a `file_link` too; only its GitHub fallback, `a.synweb` (no file link on
-    this host), is written by hand, since it opens the forge, not the editor."""
+    board**, the Focus header's `#ftranscript_editor`, the Session card's `#frunlog` and the Transcript page's
+    **VS Code** is a `file_link` call; the Session card's folder button `#feditor` is not. A design's **synopsis**
+    (§4.5 screen 6 *A design links its synopsis*, TD-1536) is a `file_link` too; only its GitHub fallback,
+    `a.synweb` (no file link on this host), is written by hand, since it opens the forge, not the editor."""
     seen = {t: 0 for t in FILE_TEXTS}
     for f in sorted(TEMPLATES.glob("*.html")):
         src = f.read_text(encoding="utf-8")
@@ -68,12 +68,14 @@ def test_every_file_button_in_the_templates_is_drawn_by_file_link():
             web = m.group(1) == "a" and 'class="ref synweb"' in m.group(2)  # the forge's copy, no file link
             assert web or not any(inner.endswith(t) for t in FILE_TEXTS), f"{f.name}: {m.group(0)[:160]}"
             assert 'id="ftranscript_editor"' not in m.group(2), f"{f.name}: the transcript button is a file_link"
+            assert 'id="frunlog"' not in m.group(2), f"{f.name}: the run log's name is a file_link"
             if m.group(1) == "a" and 'id="feditor"' in m.group(2):
                 assert "data-file-link" not in m.group(2), f"{f.name}: #feditor is the folder button"
         for t in FILE_TEXTS:
             seen[t] += len(re.findall(rf"""file_link\([^)]*['"](‹› )?{t}['"]""", src))
     assert all(seen.values()), seen
     assert re.search(r"file_link\([^)]*\"ftranscript_editor\"", (TEMPLATES / "focus.html").read_text())
+    assert re.search(r"file_link\([^)]*\"frunlog\"", (TEMPLATES / "focus.html").read_text())
     assert re.search(r"file_link\(editor,", (TEMPLATES / "transcript.html").read_text())
     assert "data-file-link" in (TEMPLATES / "file_link.html").read_text()
 
@@ -196,3 +198,61 @@ def test_open_ledger_on_a_v2_directory_is_the_folder_form_titled_open_ledger_fol
     assert "data-file-link" in a and "data-folder" not in a
     assert _attr(a, "href") == f"vscode://vscode-remote/ssh-remote+kmaster{root}/docs/ledger?windowId=_blank"
     assert _attr(a, "title") == "open the ledger's folder in VS Code"
+
+
+@pytest.fixture
+def shell_record(settings_client, tmp_path):
+    """A plain shell's record, which has no transcript: its page's client, its id, its run log's path and its host."""
+    form = {"name": f"rl-{tmp_path.name}"[:40], "dir": str(tmp_path), "adapter": "shell"}
+    r = settings_client.post("/new", data=form, follow_redirects=False)
+    sid = r.headers["location"].rsplit("/", 1)[-1]
+    rec = next(x for x in settings_client.get("/api/sessions").json() if x["id"] == sid)
+    log = rec["run_log"]
+    assert log and pathlib.Path(log).is_file()
+    yield settings_client, sid, log, rec["host"]
+    settings_client.post(f"/api/sessions/{sid}/kill")
+
+
+def _run_log(page: str) -> tuple[str, str, str]:
+    """The run log's name on a session's page: its tag, its opening tag and its text."""
+    (m,) = re.finditer(r'<(a|span)\b[^>]*\bid="frunlog"[^>]*>([^<]*)</\1>', page)
+    assert "<dt>run log</dt>" in page
+    return m.group(1), m.group(0).split(">")[0], htmllib.unescape(m.group(2))
+
+
+@pytest.mark.parametrize("form", FORMS)
+def test_the_run_log_s_name_opens_the_file_in_one_launch(form, shell_record, tmp_path, monkeypatch):
+    """§4.5a *Focus side panel, Session card: run log* (TD-3185): a shell's record too; the file form with `:1`, no
+    folder first though the person's `folder_first` is on, since the file lies in no checkout."""
+    c, sid, log, here = shell_record
+    local, tpl = FORMS[form]
+    _host(monkeypatch, tmp_path, local, [str(tmp_path / "r")], here)
+    _form(monkeypatch, tpl)
+    tag, a, text = _run_log(c.get(f"/focus/{sid}").text)
+    pre, label = {
+        "local": ("vscode://file", "VS Code"),
+        "ssh-remote": ("vscode://vscode-remote/ssh-remote+kmaster", "VS Code"),
+        "template": ("zed://ssh/kmaster", "Zed"),
+    }[form]
+    assert tag == "a" and 'class="editor mono"' in a and "data-file-link" in a and "data-folder" not in a
+    assert _attr(a, "href") == f"{pre}{log}:1" and text == pathlib.Path(log).name
+    assert _attr(a, "title") == f"{log} — opens the pane's raw output in {label}, control codes and all"
+
+
+@pytest.mark.parametrize("case", ["other host", "gone", "other host and gone", "none", "none and gone"])
+def test_the_run_log_s_name_is_text_that_says_why(case, shell_record, tmp_path, monkeypatch):
+    """The reason on the hover, in the row's order: another host's record, a file no longer there, no editor."""
+    from shiftlead.ui import app, uiconf
+
+    c, sid, log, here = shell_record
+    _host(monkeypatch, tmp_path, True, [str(tmp_path / "r")], here)
+    if "other host" in case:
+        real = app.view
+        monkeypatch.setattr(app, "view", lambda *a, **k: {**real(*a, **k), "host": "node-1"})
+    if "gone" in case:
+        pathlib.Path(log).unlink()
+    if "none" in case:
+        monkeypatch.setattr(uiconf, "open_in", lambda: uiconf.OpenIn(kind="none"))
+    tag, span, text = _run_log(c.get(f"/focus/{sid}").text)
+    why = " — on node-1: read it there" if "other" in case else " — removed from disk" if "gone" in case else ""
+    assert tag == "span" and text == pathlib.Path(log).name and _attr(span, "title") == f"{log}{why}"

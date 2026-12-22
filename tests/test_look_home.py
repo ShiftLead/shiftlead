@@ -128,6 +128,50 @@ def test_v2_writes_the_fixture_ledger_as_a_directory_the_reader_reads(tmp_path):
     assert {e["id"] for e in got["entries"]} == {"TD-001", "TD-002", "TD-003", "TD-004"}
 
 
+def test_wide_spend_writes_thirty_days_of_figures_as_wide_as_the_live_ones(tmp_path):
+    """TD-3264: `--wide-spend` gives the Spend chart its 30 day bars, each day's figure as wide as the live copy's
+    (*≈$317 + 11.7M tok unweighed*), read through the seat ledger's own reader."""
+    import json
+
+    from sessionorc import seats
+    from shiftlead.ui.spend import figure
+
+    _load().write_wide_spend(tmp_path)
+    led = json.loads((tmp_path / "seat_spend.json").read_text())
+    assert len(led["days"]) == 31
+    got = seats.reading(led, "day", datetime.now().astimezone())
+    assert figure(got["whole"]) == "≈$317 + 11.7M tok unweighed"
+
+
+@pytest.mark.parametrize("v2", [False, True])
+def test_team_claims_give_a_card_rows_as_wide_as_the_live_ones(tmp_path, v2):
+    """TD-3265: `--team-claims`' ledger holds each claim's entry with its title, in either layout, and its kept PR
+    reading marks the claims' PRs merged, so the team's *TDs in motion* rows carry a `designer` chip, holders named
+    `build-td-NNNN` and `design-td-NNNN` and a PR with its state (*#6083 merged*), as the live card's did."""
+    import json
+
+    pinned_script("nudge_user_attention.py")
+    from sessionorc import ledger
+    from shiftlead.ui import app as ui
+
+    lh = _load()
+    repo = lh.write_fixtures(tmp_path, v2=v2, claims=True)
+    lh.write_claim_prs(tmp_path, repo)
+    got = ledger.reading(repo, datetime.now(UTC), with_history=False)
+    titles = {e["id"]: e["title"] for e in got["entries"]}
+    assert {ref: titles.get(ref) for _, _, ref, _, _ in lh.CLAIMS} == {ref: t for _, _, ref, t, _ in lh.CLAIMS}
+    r = {**json.loads((tmp_path / "repos.json").read_text())[str(repo)], "ledger": got}
+    members = [
+        {"id": f"ao-repo-{h}", "name": h, "role": role, "team": lh.CLAIM_TEAM, "repo": str(repo), "unattended": True,
+         "progress": [{"ref": ref, "status": "claimed", "pr": pr}]}
+        for h, role, ref, _, pr in lh.CLAIMS
+    ]  # fmt: skip
+    rows = {x["ref"]: x for x in ui.motion_rows(members, r, {str(repo): r})}
+    assert rows["TD-3253"]["stage"] == "designer" and rows["TD-3253"]["pr"] is None
+    assert (rows["TD-3230"]["pr"], rows["TD-3230"]["pr_state"]) == (6083, "merged")
+    assert [m["name"] for m in rows["TD-3171"]["members"]] == ["build-td-3171"]
+
+
 def test_a_repo_and_a_session_have_names_that_outgrow_a_narrow_window(tmp_path):
     """TD-3170: the pages have rows worth measuring (§4.5 *Widths*); the long repo is served as its twin is, with one
     entry and an empty board, and the last fixture session is started in it."""
@@ -182,3 +226,17 @@ def test_ending_a_private_server_ends_a_tool_that_ignores_the_hangup():
         assert not os.path.exists(f"/tmp/tmux-{os.getuid()}/{sock}")
     finally:
         kill_private_server(Tmux(socket_name=sock))
+
+
+def test_long_waiting_adds_entries_that_wait_on_an_event(tmp_path):
+    """TD-3330: `--long-waiting N` adds N open entries, `TD-500` on, each gated on the fixture's event, so the Queue's
+    Waiting runs past its first ten cards; `--long-queue`'s entries stay ungated."""
+    pinned_script("nudge_user_attention.py")
+    from sessionorc import ledger
+
+    lh = _load()
+    repo = lh.write_fixtures(tmp_path, long_queue=2, long_waiting=3)
+    got = {e["id"]: e for e in ledger.reading(repo, datetime.now(UTC), with_history=False)["entries"]}
+    assert {"TD-100", "TD-101", "TD-500", "TD-501", "TD-502"} <= set(got)
+    assert all(got[f"TD-{i}"].get("blocked_by") for i in (500, 501, 502))
+    assert not any(got[f"TD-{i}"].get("blocked_by") for i in (100, 101))

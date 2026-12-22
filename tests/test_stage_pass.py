@@ -3,17 +3,24 @@
 
 from __future__ import annotations
 
+import asyncio
+import gc
 import hashlib
+import logging
 import subprocess
+import threading
+import time
+import warnings
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from sessionorc.client import AgentError, AgentUnavailable
+from sessionorc import agent_stage
+from sessionorc.client import AgentError, AgentUnavailable, HomeStopping
 from sessionorc.models import ProgressEntry, Session
 from shiftlead import ending, stage_fetch, stage_pass, stage_size, stage_start
 from shiftlead.stage_acts import Act
@@ -260,6 +267,40 @@ def test_a_lost_holder_is_ended_and_its_offer_counted(store):
     assert (got.act.name, got.act.case) == ("offer-again", "lost") and got.made.made
     assert world.ended == ["s1"]
     assert (store.entry(TID)["holder"], store.entry(TID)["offers"]) == (None, 2)
+
+
+def _at_rest(idle: timedelta) -> Session:
+    at = (NOW - idle).isoformat()
+    s = Session(id="s1", name="s1", kind="agent", adapter="claude-code", dir="/r", state="idle", confidence="hook")
+    s.unattended, s.created, s.turn_at, s.since = True, at, at, at
+    return s
+
+
+def test_a_holder_at_rest_is_sent_its_line_and_its_record_is_unchanged(store):
+    """TD-3459, §4.9c act 4 *Nudged before it is replaced*."""
+    before, world, sent = put(store, holder="s1", offers=1), World(), []
+    reach = replace(world.reach, nudge=lambda *a: sent.append(a) or {"answer": "sent"})
+    got = step(store, before, facts(may_start=True, session=_at_rest(timedelta(minutes=20))), reach)
+    assert got.act.name == "nudge" and got.made.made and got.made.why == "sent"
+    assert store.entry(TID) == before and world.ended == []
+    assert sent == [("s1", NOW - timedelta(minutes=20), stage_start.nudge_line("stage", TID, 20, "build"))]
+
+
+def test_a_holder_no_line_reaches_is_replaced_at_two_hours_and_a_failed_nudge_is_its_own(store):
+    """TD-3459: a node at another build is learnt from the answer, and the silent act passes the write's own choice."""
+    record, world = put(store, holder="s1", offers=1), World()
+    reach = replace(world.reach, nudge=lambda *_a: {"answer": "left", "skipped": "build"})
+    assert step(store, record, facts(may_start=True, session=_at_rest(timedelta(hours=1))), reach).act is None
+    got = step(store, record, facts(may_start=True, session=_at_rest(timedelta(hours=2))), reach)
+    assert (got.act.name, got.act.case) == ("offer-again", "silent") and got.made.made and world.ended == ["s1"]
+
+    def down(*_a):
+        raise AgentUnavailable("no answer")
+
+    record = put(store, holder="s1", offers=1)
+    reach = replace(world.reach, nudge=down)
+    got = step(store, record, facts(may_start=True, session=_at_rest(timedelta(hours=1))), reach)
+    assert got.made.why == "left" and store.entry(TID) == record
 
 
 def test_a_record_that_moved_since_its_reading_ends_no_session(store):
@@ -1416,3 +1457,73 @@ def test_the_repo_pass_keeps_its_landing_memory_from_one_pass_to_the_next(store,
     assert len(tried) == 1, "a pass under the hour after a refused landing tries it again"
     assert refused == [] and len(loud(caplog)) == 1
     assert TID in state.tries
+
+
+class Home:
+    """The home's event loop, run in a thread of its own as the host agent's is, so the pass's thread calls it through
+    the real `_stage_call` (TD-3116)."""
+
+    def __init__(self) -> None:
+        self.served: list[str] = []
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+        self.thread.start()
+        while not self.loop.is_running():
+            time.sleep(0.01)
+        self.call = agent_stage.StageMixin._stage_call(SimpleNamespace(_dispatch_inner=self.dispatch), self.loop)
+
+    async def dispatch(self, req: dict[str, Any]) -> dict[str, Any]:
+        method = req["method"]
+        self.served.append(method)
+        got = {"verdict": "free"} if method == "name_check" else {"models": {}} if method == "seats" else {"id": "s9"}
+        return {"id": req["id"], "result": got}
+
+    def stop(self) -> None:
+        """The home stops: its loop ends and is closed, as the host agent's is at a restart."""
+        if self.loop.is_running():
+            self.loop.call_soon_threadsafe(self.loop.stop)
+        self.thread.join(5)
+        self.loop.close()
+
+
+def test_a_home_that_stops_partway_through_a_pass_ends_it_with_one_line_and_no_traceback(
+    store, read_as_given, monkeypatch, caplog
+):
+    """TD-3116: the home stops after the first entry's offer; the pass makes no call for the entries left and logs no
+    traceback for each of them, only the one line that it stopped."""
+    home = Home()
+
+    def call(method: str, **kw: Any) -> Any:
+        got = home.call(method, **kw)
+        if method == "progress":  # the first offer's claim is answered, then the home stops
+            home.stop()
+        return got
+
+    r = reach(monkeypatch, call)
+    repo = repo_facts(store, row("TD-1"), row("TD-2"), row("TD-3"))
+    module = SimpleNamespace(call=lambda **_: stage_pass.team_pass(store, repo, no_sessions(), r, local="home"))
+    caplog.set_level(logging.DEBUG)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # a coroutine scheduled on no loop would warn that it was never awaited
+        got = agent_stage._stage_thread(module, "/c/r", {})
+        gc.collect()
+    assert got is agent_stage.STOPPED
+    assert store.entry("TD-1")["holder"] == "s9"
+    assert store.entry("TD-2") is None and store.entry("TD-3") is None
+    assert home.served.count("host") == 1, "no call is made for the entries left once the home has stopped"
+    assert not [x for x in caplog.records if x.exc_info or x.levelno >= logging.WARNING]
+    said = [x.getMessage() for x in caplog.records if "stopped" in x.getMessage() or "stopping" in x.getMessage()]
+    assert said == ["the stage pass of /c/r stopped: the home is stopping: host was not asked"]
+
+
+def test_an_offer_made_after_the_home_has_stopped_leaves_its_record_unchanged(store, monkeypatch):
+    """TD-3116: the offer's first call on the home finds its loop closed and nothing is scheduled or written."""
+    home = Home()
+    home.stop()
+    before = put(store, holder=None, offers=1)
+    tip = store.tip()
+    with pytest.raises(HomeStopping):
+        step(store, before, offerable(TID), reach(monkeypatch, home.call))
+    assert store.entry(TID) == before
+    assert home.served == []
+    assert store.tip() == tip

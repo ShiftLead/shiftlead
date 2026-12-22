@@ -311,6 +311,5 @@ def test_every_swap_that_can_redraw_a_marked_control_marks_it_again():
     assert src.count("AO.remarkPresses(document);") == 3
     assert 'renderReports(reportsV); AO.remarkPresses($("#reportsmenu"));' in src
     assert "AO.remarkPresses(document.body);  // a press whose card went ends with it" in src
-    assert src.count("AO.restoreRowErrs(") == src.count("AO.remarkPresses(lists)") + src.count(
-        "AO.remarkPresses(el)"
-    ) + src.count("AO.remarkPresses(hz)") + src.count("AO.remarkPresses(lf)") + src.count("AO.remarkPresses(n)")
+    marked = sum(src.count(f"AO.remarkPresses({x})") for x in ("lists", "el", "hz", "lf", "n", "c"))
+    assert src.count("AO.restoreRowErrs(") == marked  # `c` a card's page's patched card (TD-3364)

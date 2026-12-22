@@ -1,0 +1,21 @@
+{# The words the server writes from its build's clock, each in an element of its own that names the instant it counts
+   from (design §4.5 *Responsiveness* rule 4, TD-3364): the page's one-second tick writes them again in the same words
+   (`fmtAge`, `fmtLeft`), and the compared form leaves them out (`CLOCKED` in `app.js`), so a minute turning is no
+   change. A fallback word (*just now*, *today*) is no clock word and stays the caller's; an age with no
+   instant to count from stays plain, since the tick would empty it. #}
+{% macro age_of(at, age) -%}{% if not at %}{{ age }}{% else %}<span class="age" data-since="{{ at or '' }}">{{ age }}</span>{% endif %}{%- endmacro %}
+{% macro ago(at, age) -%}{{ age_of(at, age) }} ago{%- endmacro %}
+{#- a time left after its `lead`, the whole phrase one element, empty once past -#}
+{% macro ends_in(until, lead, left) -%}<span class="endsin" data-deadline="{{ until or '' }}" data-lead="{{ lead }}">{% if left %}{{ lead }}{{ left }}{% endif %}</span>{%- endmacro %}
+{#- a row's one sentence from its `parts`: strings, instants (`common.aged`, `common.ends_in`), and a state row's
+    pull requests (`{text, url}`, TD-258), each `#n` a link -#}
+{% macro said(parts) -%}
+{%- for p in parts -%}
+{%- if p is string -%}{{ p }}
+{%- elif p.until is defined -%}{{ ends_in(p.until, p.lead, p.left) }}
+{%- elif p.since is defined -%}{{ age_of(p.since, p.age) }}
+{%- elif p.url -%}<a class="ref" href="{{ p.url }}" target="_blank" rel="noopener" title="the pull request, on its forge">{{ p.text }}</a>
+{%- else -%}{{ p.text }}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro %}

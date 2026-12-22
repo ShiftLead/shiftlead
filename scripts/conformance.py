@@ -60,6 +60,8 @@ sys.path.insert(0, str(SRC))
 
 import look_home  # noqa: E402 — the scratch home's helpers: the refusal of the live home, the agent child
 
+from sessionorc.models import is_ended  # noqa: E402
+
 WALK_NAME = "conformance-walk"
 FIRST_HOOK_WAIT = 120.0  # the tool's start, its first hook, the record `idle` by hook
 TURN_WAIT = 300.0  # one short turn
@@ -483,8 +485,8 @@ class Walk:
 
     def resume(self) -> str:
         self.call("kill", id=self.id)
-        rec = poll(self.get, lambda r: r.get("state") in ("exited", "closed"), 30)
-        if rec.get("state") not in ("exited", "closed"):
+        rec = poll(self.get, is_ended, 30)
+        if not is_ended(rec):
             raise StepFailed(f"the kill left it {describe(rec)}")
         # the killed process's own `SessionEnd` lands after the kill; the host agent drops it once a resume
         # has taken the id (TD-822), and the walk still waits for it, a while at most, as belt and braces

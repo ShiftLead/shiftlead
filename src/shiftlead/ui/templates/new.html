@@ -55,7 +55,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
       <div class="field" id="rolefield"><label>Role</label>
         <select class="input" name="role" id="role">{#- an unattended record with no role is a hand-briefed one: *plain · unattended* (review of #952) -#}
         {%- set picked = prefill.role or ("plain" if prefill.unattended else "") %}
-        <option value="" data-interactive="1"{% if not picked %} selected{% endif %}>Interactive</option>{% for r in roles %}<option value="{{ r.name }}"{% if r.name == picked %} selected{% endif %} data-prompts='{{ (r.prompts or []) | tojson }}' data-lane="{{ r.lane|join(', ') }}" data-controllers="{{ r.controllers|join(',') }}" data-grants="{{ r.grants|join(',') }}" title="{{ r.source }}{% if r.grants %} · grants {{ r.grants|join(', ') }}{% endif %}">{{ r.name }} · unattended</option>{% endfor %}</select>
+        <option value="" data-interactive="1"{% if not picked %} selected{% endif %}>Interactive</option>{% for r in roles %}<option value="{{ r.name }}"{% if r.name == picked %} selected{% endif %} data-lane="{{ r.lane|join(', ') }}" data-controllers="{{ r.controllers|join(',') }}" data-grants="{{ r.grants|join(',') }}" title="{{ r.source }}{% if r.grants %} · grants {{ r.grants|join(', ') }}{% endif %}">{{ r.name }} · unattended</option>{% endfor %}</select>
         <input type="hidden" name="unattended" value="{{ 'on' if prefill.unattended else '' }}" data-under="{{ '1' if prefill.role and not prefill.unattended else '' }}">
         <span class="note" id="rolemode"></span>
         {#- design §4.5a New session **member line** fill + **keep as a team member** (§4.9 *A member started
@@ -82,9 +82,11 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
           default stands. -#}
       {%- set login_opts = login_opts | default([]) %}
       <div class="field" id="loginfield"><label>Login</label>
-        <select class="input" name="login" id="login">{% for o in login_opts %}<option value="{{ o.key }}" data-host="{{ o.host }}" data-models="{{ o.models | join(',') }}"{% if o.host != login_host %} hidden disabled{% elif o.key == prefill.login and prefill.adapter != "shell" %} selected{% endif %}>{{ o.key }} · {{ o.account }}</option>{% endfor %}<option value="" data-typed="1"{% if login_here %} hidden{% endif %}{% if not login_here and prefill.adapter != "shell" %} selected{% endif %}>a login typed below</option><option value="{{ shell_pick }}" data-adapter="shell"{% if prefill.adapter == "shell" %} selected{% endif %}>shell (no agent)</option></select>
+        <select class="input" name="login" id="login"{% if login_kept | default(false) %} data-kept="1"{% endif %}{% if login_open | default("") %} data-open="{{ login_open }}"{% endif %}>{% for o in login_opts %}<option value="{{ o.key }}" data-host="{{ o.host }}" data-models="{{ o.models | join(',') }}"{% if o.own %} data-own="{{ o.own }}"{% endif %}{% if o.host != login_host %} hidden disabled{% elif o.key == prefill.login and prefill.adapter != "shell" %} selected{% endif %}>{{ o.key }} · {{ o.account }}</option>{% endfor %}<option value="" data-typed="1"{% if login_here %} hidden{% endif %}{% if not login_here and prefill.adapter != "shell" %} selected{% endif %}>a login typed below</option><option value="{{ shell_pick }}" data-adapter="shell"{% if prefill.adapter == "shell" %} selected{% endif %}>shell (no agent)</option></select>
         <div id="typedfield"{% if login_here %} hidden{% endif %}><input class="input mono" name="login_typed" id="logintyped" value="{{ prefill.login_typed }}" placeholder="<tool>:<name>, as that host's logins.yml names it"{% if login_here %} disabled{% endif %}></div>
-        <span class="note" id="loginnote">{% if logins_why | default("") %}⚠ {{ logins_why }}: type the login · {% endif %}the login the session runs on, the one last used first — {{ fromfile("logins.yml", files.logins) }}; the list ends with <i>shell (no agent)</i></span>
+        <span class="note" id="loginnote">{% if logins_why | default("") %}⚠ {{ logins_why }}: type the login · {% endif %}the login the session runs on: the picked team's first, else the one last used — {{ fromfile("logins.yml", files.logins) }}; the list ends with <i>shell (no agent)</i></span>
+        {#- a login whose folder is not its tool's default one says so (§4.9e, TD-3418): the picked option's `data-own` #}
+        <span class="note" id="loginown" hidden></span>
         <label>Model (optional)</label>
         <input class="input mono" name="model" id="model" list="loginmodels" placeholder="the login's pin, else the tool's default">
         <datalist id="loginmodels"></datalist>
@@ -102,7 +104,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
       <div class="field"><label>Team</label>
         <select class="input" name="team" id="team">
           <option value="">none</option>
-          {% for t in form_teams %}<option value="{{ t.name }}"{% if t.name == prefill.team %} selected{% endif %} data-dirs='{{ t.dirs | tojson }}' data-roles="{{ t.roles | join(',') }}" data-manager="{{ t.manager }}" data-host="{{ t.host }}" data-lines='{{ (t.lines or []) | tojson }}' data-notrunning="{{ t.not_running }}">{{ t.name }}{% if t.host != host %} · on {{ t.host }}{% endif %}</option>{% endfor %}
+          {% for t in form_teams %}<option value="{{ t.name }}"{% if t.name == prefill.team %} selected{% endif %} data-dirs='{{ t.dirs | tojson }}' data-roles="{{ t.roles | join(',') }}" data-manager="{{ t.manager }}" data-host="{{ t.host }}" data-lines='{{ (t.lines or []) | tojson }}' data-notrunning="{{ t.not_running }}" data-logins='{{ (t.logins or []) | tojson }}'>{{ t.name }}{% if t.host != host %} · on {{ t.host }}{% endif %}</option>{% endfor %}
         </select>
         <span class="note" id="teamnote">optional: its badge and group, its manager as a controller, the team's techlead for its held PRs</span>
       </div>
@@ -158,10 +160,13 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
         <span class="note">when an <b>unattended</b> session stops: at it the agent asks it to wrap up and stops it once it settles, ten minutes at the outside. Empty: nothing stops it.</span>
       </div>
     </div>
-    {#- design §4.5a *New session* **prompt chips** (§4.8, TD-161, built by TD-170): the picked role's
-        `prompts:`, rebuilt with the Role pick; a press fills the Opening prompt — nothing runs yet -#}
-    <div class="row gap wrap promptchips" id="newchips" role="group" aria-label="saved prompts of the picked role"></div>
-    <div class="field"><label>Opening prompt (optional)</label><textarea class="input tall" name="prompt" placeholder="Paste the brief, or leave empty to start at the prompt.">{{ prefill.prompt }}</textarea></div>
+    {#- design §4.5a *New session* **Saved ▾** (§4.5 *Saved prompts*, TD-3247, built by TD-3248): beside the Opening
+        prompt, the person's saved prompts, read at each opening; a pick puts one in at the caret, its first placeholder
+        selected — nothing runs yet. Drawn where the render's count is above none; not for *shell (no agent)* -#}
+    <div class="field"><div class="row gap labelrow"><label>Opening prompt (optional)</label>
+      {%- if saved_count %}
+      <details class="more" id="newsaved"><summary class="btn sm"{{ help_attr('saved-menu') }}>Saved ▾</summary><div class="menu" id="newsavedmenu" role="menu" aria-label="saved prompts"></div></details>
+      {%- endif %}</div><textarea class="input tall" name="prompt" placeholder="Paste the brief, or leave empty to start at the prompt.">{{ prefill.prompt }}</textarea></div>
     {# design §4.5a New session **Controllers** picker (§4.8, TD-036): which sessions may act on
        this one once it starts. The candidates are the sessions holding `control` — nothing
        else could act on it anyway — and none is selected by default: an empty list means nobody

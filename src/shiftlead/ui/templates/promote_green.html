@@ -1,0 +1,5 @@
+{# the newest green commit's press (§4.5a *Inbox row: promote*, *promote line*; TD-2406): the Inbox row's and the
+   Queue's promote line's, one control — the commit it shows is the commit it sends #}
+{% macro promote_green(repo, g) -%}
+<button class="btn sm" type="button" data-act="promote" data-id="person" data-repo="{{ repo }}" data-green="1" data-sha="{{ g.sha }}"{{ help_attr('promote-green') }}>Promote {{ g.sha7 }}</button>
+{%- endmacro %}

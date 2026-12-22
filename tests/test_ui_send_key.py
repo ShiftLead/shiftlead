@@ -235,13 +235,23 @@ PRESS_PROBE = (
     try { await press({ target: { closest: () => button } }); } catch (_) { /* the toast's DOM is not here */ }
   }
   out.wrapup = posts;
-  // a chip: its text and a key of its own, the chip held until the send answers
-  const sends = [], fails = [];
-  let shut = 0, done = 0;
+  const cap = {};
+  const doc = { addEventListener: (k, f, c) => { if (c) (cap[k] = cap[k] || new Set()).add(f); },
+    removeEventListener: (k, f, c) => { if (c && cap[k]) cap[k].delete(f); } };
+  const fire = (k, target, e = {}) => {  // capture on the document first, then the target unless stopped
+    let stopped = false;
+    const ev = Object.assign({ type: k, target, preventDefault: noop, stopPropagation: () => { stopped = true; } }, e);
+    for (const f of [...(cap[k] || [])]) f(ev);
+    if (!stopped && target && target.on[k]) return target.on[k](ev);
+  };
+  // a pinned prompt: its text and a key of its own, the chip held until the send answers
+  const sends = [], fails = [], inserted = [];
+  let shut = 0, done = 0, timer = null;
   const chip = stub({ dataset: { text: "run the suite" }, disabled: false });
   const compose = stub({ value: "", disabled: false });
   AO.wireChip(chip, { compose, post: (body) => new Promise((ok, no) => sends.push({ body, ok, no })),
-    sent: () => done++, closed: () => shut++, fail: (e) => fails.push(e.message) });
+    insert: (t) => inserted.push(t), later: (f) => { timer = f; return 1; }, cancel: () => { timer = null; },
+    sent: () => done++, closed: () => shut++, fail: (e) => fails.push(e.message), doc });
   chip.on.click({});
   out.held = chip.disabled;
   chip.on.click({});  // pressed again while the first is out: nothing goes
@@ -250,8 +260,52 @@ PRESS_PROBE = (
   out.released = chip.disabled;
   chip.on.click({}); sends[1].no(new Error("prompt-stuck")); await tick();
   out.chip = { bodies: sends.map((s) => s.body), done, fails, disabled: chip.disabled };
-  chip.on.click({ shiftKey: true }); out.shift = { value: compose.value, sends: sends.length };
-  compose.disabled = true; chip.on.click({}); out.closed = { shut, sends: sends.length };
+  chip.on.click({ shiftKey: true });
+  out.shift = { value: compose.value, inserted: inserted.slice(), sends: sends.length };
+  // a long press on a touch screen puts it in, and the click that ends it sends nothing
+  const touch = { pointerType: "touch", clientX: 5, clientY: 5 };
+  fire("pointerdown", chip, touch); timer(); fire("pointerup", chip); fire("click", chip);
+  out.long = { inserted: inserted.length, sends: sends.length };
+  // a finger that moves is no long press; a mouse press never starts one
+  chip.on.pointerdown(touch); chip.on.pointermove({ clientX: 40, clientY: 5 }); out.moved = timer === null;
+  chip.on.pointerdown({ pointerType: "mouse", clientX: 5, clientY: 5 }); out.mouse = timer === null;
+  // a disabled box: Shift+press and a long press do nothing, and the long press's click sends nothing either
+  compose.disabled = true;
+  chip.on.click({ shiftKey: true });
+  fire("pointerdown", chip, touch); timer(); fire("pointerup", chip); fire("click", chip);
+  out.off = { inserted: inserted.length, shut, sends: sends.length };
+  chip.on.click({}); out.closed = { shut, sends: sends.length };
+  // the long press opens the composer under the finger, so the click ending it lands on whatever is there now —
+  // another pinned prompt, or Send: the document swallows it in the capture phase, whatever its target
+  const run = async () => {
+    const posted = [], put = [];
+    let t = null;
+    const opts = { compose: stub({ value: "", disabled: false }), insert: (x) => put.push(x),
+      post: (body) => { posted.push(body.text); return Promise.resolve({ ok: true }); },
+      later: (f) => { t = f; return 1; }, cancel: () => { t = null; }, sent: noop, closed: noop, fail: noop, doc };
+    const a = stub({ dataset: { text: "first <what>" }, disabled: false });
+    const b = stub({ dataset: { text: "Close out" }, disabled: false });
+    const sendBtn = stub({ disabled: false });
+    let sendPresses = 0; sendBtn.on.click = () => { sendPresses++; };
+    AO.wireChip(a, opts); AO.wireChip(b, opts);
+    return { a, b, sendBtn, posted, put, presses: () => sendPresses, timer: () => t };
+  };
+  const r1 = await run();
+  fire("pointerdown", r1.a, touch); r1.timer()(); fire("pointerup", r1.a); fire("click", r1.b); await tick();
+  out.onto_chip = { put: r1.put.slice(), posted: r1.posted.slice() };
+  fire("pointerdown", r1.a, touch); r1.timer()(); fire("pointerup", r1.a); fire("click", r1.sendBtn); await tick();
+  out.onto_send = { put: r1.put.length, presses: r1.presses() };
+  // once swallowed, the next press is a press: nothing is left armed
+  fire("pointerdown", r1.b, { pointerType: "mouse" }); fire("pointerup", r1.b); fire("click", r1.b); await tick();
+  out.after = r1.posted.slice();
+  // a long press that ends with no click (the browser's own menu took it) disarms at the next press …
+  fire("pointerdown", r1.a, touch); r1.timer()();
+  fire("pointerdown", r1.b, { pointerType: "mouse" }); fire("click", r1.b); await tick();
+  out.no_click = r1.posted.slice();
+  // … or `RELEASE_MS` after the release
+  fire("pointerdown", r1.a, touch); r1.timer()(); fire("pointerup", r1.a); r1.timer()();
+  fire("click", r1.b); await tick();
+  out.timed_out = r1.posted.slice();
   console.log(JSON.stringify(out));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
@@ -273,14 +327,31 @@ def test_each_wrap_up_press_posts_a_key_of_its_own(pressed):
 
 @pytest.mark.unit
 def test_a_chip_press_sends_its_text_under_its_own_key_and_a_press_while_out_sends_nothing(pressed):
-    """§4.5a *Focus composer* **prompt chips** (TD-170, TD-841): the chip is held while its send is out."""
+    """§4.5a *Focus composer* **pinned prompts** (TD-3248, TD-841): the chip is held while its send is out;
+    Shift+press and a long press put it in the composer, and do nothing while the box is disabled."""
     assert pressed["held"] is True and pressed["while_out"] == 1 and pressed["released"] is False
     first, second = pressed["chip"]["bodies"]
     assert first["text"] == second["text"] == "run the suite"
     assert first["key"] and second["key"] and first["key"] != second["key"]
     assert pressed["chip"] == {**pressed["chip"], "done": 1, "fails": ["prompt-stuck"], "disabled": False}
-    assert pressed["shift"] == {"value": "run the suite", "sends": 2}  # Shift fills the box, sends nothing
+    # Shift+press puts it in through the one insert (TD-3248), never by replacing the box, and sends nothing
+    assert pressed["shift"] == {"value": "", "inserted": ["run the suite"], "sends": 2}
+    assert pressed["long"] == {"inserted": 2, "sends": 2}  # the click ending a long press sends nothing
+    assert pressed["moved"] is True and pressed["mouse"] is True
+    assert pressed["off"] == {"inserted": 2, "shut": 0, "sends": 2}  # a disabled box ignores both
     assert pressed["closed"] == {"shut": 1, "sends": 2}
+
+
+@pytest.mark.unit
+def test_the_click_ending_a_long_press_sends_nothing_wherever_it_lands(pressed):
+    """§4.5a *Focus composer* **pinned prompts** (TD-3248, review of #6097): a long press opens the composer while
+    the finger is down, so the click that ends it can land on another pinned prompt or on Send; it is swallowed on
+    the document whatever its target, and disarmed by the next press or a quiet `RELEASE_MS`."""
+    assert pressed["onto_chip"] == {"put": ["first <what>"], "posted": []}
+    assert pressed["onto_send"] == {"put": 2, "presses": 0}
+    assert pressed["after"] == ["Close out"]
+    assert pressed["no_click"] == ["Close out", "Close out"]
+    assert pressed["timed_out"] == ["Close out", "Close out", "Close out"]
 
 
 @pytest.mark.unit

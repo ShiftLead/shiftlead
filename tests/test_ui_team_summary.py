@@ -106,8 +106,8 @@ TD_FLOW = [
 
 
 def test_tds_in_motion_read_the_holders_stage_and_merge_a_shared_reference():
-    # TD-704 (§4.9c *A claim's chip is its stage*, rule 4): a claim is its holder's stage by its role — a PR alone
-    # (no reader has it) is still the holder's; a merged PR keeps the holder's stage, marked, until done
+    # TD-704 (§4.9c *A claim's chip is its stage*): a claim is its holder's stage by its role — a PR alone (no reader
+    # has it) is still the holder's; a merged PR keeps the holder's stage, marked, until done
     r = reading("/r/s")
     ms = [
         member("g1", role="grinder", progress=[claim("TD-301", 811)]),
@@ -121,11 +121,11 @@ def test_tds_in_motion_read_the_holders_stage_and_merge_a_shared_reference():
     assert (rows["TD-310"]["stage"], rows["TD-310"]["color"]) == ("design", "indigo")
     assert (rows["TD-290"]["stage"], rows["TD-290"]["color"]) == ("build", "blue")
     assert rows["TD-301"]["stage"] == "build" and rows["TD-301"]["pr_url"].endswith("/pull/811")
-    assert rows["TD-296"]["stage"] == "build" and rows["TD-296"]["pr_state"] == "merged"  # rule 1, until done
+    assert rows["TD-296"]["stage"] == "build" and rows["TD-296"]["pr_state"] == "merged"  # its stage, merged beside it
     assert [w["name"] for w in rows["TD-290"]["members"]] == ["g3", "me"] and rows["TD-290"]["members"][1]["mine"]
     assert [x["stage"] for x in ui.motion_rows(ms, r, stages=TD_FLOW)] == ["design", "build", "build", "build"]
     assert rows["TD-301"]["title"] == "recover stuck notices" and rows["TD-296"]["title"] == ""  # not in the ledger
-    # with no flow read, each reads its role in grey (rule 5); a record with no role, *session*
+    # with no flow read, each reads its role in grey; a record with no role, *session*
     rows = {x["ref"]: x for x in ui.motion_rows([*ms, member("x", progress=[claim("TD-7")])], r)}
     assert (rows["TD-310"]["stage"], rows["TD-310"]["color"]) == ("designer", "")
     assert (rows["TD-7"]["stage"], rows["TD-7"]["color"]) == ("session", "")
@@ -133,8 +133,8 @@ def test_tds_in_motion_read_the_holders_stage_and_merge_a_shared_reference():
 
 def test_tds_in_motion_find_a_claims_pr_by_its_branch_and_read_the_role_not_the_kind():
     # TD-197: a claim whose PR waits for its reader while the grinder has moved to another branch finds it by the
-    # PR's head branch; a merged slice's branch is no PR of the next slice. TD-704 rule 4: by the holder's role,
-    # never the entry's `Kind:` — a grinder holding a design-first entry is building it
+    # PR's head branch; a merged slice's branch is no PR of the next slice. TD-704: by the holder's role, never the
+    # entry's `Kind:` — a grinder holding a design-first entry is building it
     r = reading("/r/s")
     r["ledger"]["entries"] += [
         {"id": "TD-175", "title": "round log", "for_page": "pickable", "kind": "design-first", "priority": "medium"},

@@ -20,9 +20,8 @@ from sessionorc import settings as settings_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import FILL_CEILING, FILL_WINDOW, LEASE_TTL, SCALE_STEP, _parse, _recent, log, on_its_own
 from sessionorc.agent_tick import _orders
-from sessionorc.models import ProgressEntry, Session, now_iso, winding
-
-DEAD = work_mod.DEAD
+from sessionorc.gitinfo import clean_and_pushed
+from sessionorc.models import DEAD, ProgressEntry, Session, is_live, now_iso, winding
 
 
 def _scale_line(r: Session) -> str:
@@ -134,13 +133,7 @@ class ScaleMixin:
                 return None
             if seams_mod.unserved(facts):
                 continue  # an unserved repo's lane reads empty (§5 *The seams*)
-            held = {
-                p.ref
-                for r in graph
-                if r.repo == root and r.state not in DEAD and not r.superseded_by
-                for p in r.progress
-                if _lease(p, now)
-            }
+            held = {p.ref for r in graph if r.repo == root and is_live(r) for p in r.progress if _lease(p, now)}
             views = [
                 {"id": self._address(r), "name": r.name, "lane": list(r.lane), "team": r.team, "state": r.state}
                 for r in line
@@ -343,8 +336,7 @@ class ScaleMixin:
         elif _held_since(s):
             return True
         else:
-            git = s.git or {}
-            if not all(isinstance(git.get(k), int) and git[k] == 0 for k in ("dirty", "unpushed")):
+            if not clean_and_pushed(s.git):
                 return True  # exited with work left, or not known: kept as it stands, for a person
         at = now_iso()
         for e in s.progress:

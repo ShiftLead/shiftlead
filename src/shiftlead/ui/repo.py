@@ -15,10 +15,7 @@ from typing import Any
 
 from sessionorc import ledger, reports, teamstore
 from sessionorc import settle as settle_mod
-from sessionorc.models import (
-    has_control,
-    stop_note,
-)
+from sessionorc.models import has_control, is_ended, stop_note
 from shiftlead import doctor, repoconfig, review, teamrun, teams
 from shiftlead import org as orgmod
 
@@ -42,6 +39,7 @@ from .org import (
     _https,
     compact_line,
     completed_in,
+    doing_shown,
     drawn_facets,
     lane_count,
     repo_facet,
@@ -79,9 +77,9 @@ def entry_branch_exists(root: str, name: str) -> bool:
 
 def entry_role(org: orgmod.Org, team: str, type_: str, files: teams.Files | None = None) -> str:
     """The role **Open a session** starts for `type_`: the team's `entries:` word for it, else, for a
-    feature, its current flow's design stage (§4.9c item 4), else the techlead; `plain` where no team
-    services the repo (§4.9 *Where there is no seat*). `files` reads a machine node's checkout across
-    the link (`host_files`, TD-1064), so a feature there opens its flow's design role as here."""
+    feature, its current flow's design stage (the first shape's item 4, §4.9c *What this replaces*), else the techlead;
+    `plain` where no team services the repo (§4.9 *Where there is no seat*). `files` reads a machine node's checkout
+    across the link (`host_files`, TD-1064), so a feature there opens its flow's design role as here."""
     t = org.teams.get(team) if team else None
     if t is None:
         return "plain"
@@ -117,7 +115,7 @@ def entry_hand(servicing: list[dict[str, str]], records: Mapping[str, dict[str, 
         why = f"{lead}: the techlead seat has no checkout on its host" if lead else "this team has no techlead seat"
         return {"team": first["team"], "to": "", "name": "", "why": why, "line": ""}
     rec = records.get(first["seat"])
-    if not rec or rec.get("state") in ("exited", "closed"):
+    if not rec or is_ended(rec):
         line = "No techlead is running: one starts on the next tick and reads it first."
     else:
         rw = rec.get("read_when")
@@ -443,38 +441,22 @@ def ledger_lists(
     (§4.5a *Repo page: settles in 7m on an entry*, TD-710); one whose wait stands carries `wait`, *waits
     until 10-16* or *waits: <words>*, and `wait_line`, its gates with their Event lines
     whole (TD-716, TD-1395), and its `blocked_by` drops the gates the mark says; `held` is the
-    claim's, as ever."""
-    now = now or datetime.now(UTC)
-    # a reference whose holders read two chips is two rows (§4.9c *A claim's chip is its stage*): joined here
-    holders: dict[str, list[str]] = {}
-    prs_of: dict[str, dict[str, Any]] = {}
-    for x in motion:
-        got = holders.setdefault(x["ref"], [])
-        got += [w["name"] for w in x["members"] if w["name"] not in got]
-        if not (prs_of.get(x["ref"]) or {}).get("pr"):  # the first row naming a PR gives the reference's
-            prs_of[x["ref"]] = {"pr": x.get("pr"), "url": x.get("pr_url")}
-    held = {ref: ", ".join(names) for ref, names in holders.items()}
+    claim's, as ever.
+
+    It is the pass (`ledger_pass`) over the repo's kept part (`ledger_kept`): what the rows' build keeps per repo
+    (§4.4 *The rows a page draws*, TD-3244) and a request derives only where nothing is kept."""
+    return ledger_pass(ledger_kept(r, teamstore.first_shape_off()), motion, lanes, now, names)
+
+
+def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
+    """The part of `ledger_lists` that reads the repo reading alone (§4.4 *The rows a page draws*, TD-3244): each
+    list's rows in their order with what the reading says of them — the wait mark's words and line, the
+    `blocked_by` without its gates, a list's flag — the work orders, and the entries and archived ids the builds
+    line reads. `off` is whether the first shape is off (`teamstore.first_shape_off`): no *no lane* list then
+    (TD-2604). What the records move — who holds a row, which lanes take an order, the designer's name, the builds'
+    holders — and the settle clock's words, which the clock moves, are `ledger_pass`'s."""
     entries = [e for e in ((r.get("ledger") or {}).get("entries") or []) if isinstance(e, dict)]
-    builds, builds_of = design_builds(
-        entries,
-        (r.get("ledger") or {}).get("archived") or [],
-        held,
-        prs_of,
-    )
-    known = lanes is not None and teamrun.lane_entries(r) is not None
-    orders = [
-        {
-            **e,
-            "held": held.get(e["id"], ""),
-            "pickable_by": [t for t, got in (lanes or {}).items() if e["id"] in (got.get("pickable") or ())]
-            if known
-            else None,
-            **({"for_name": (names or {}).get(str(e["for"])) or str(e["for"])} if e.get("for") else {}),
-        }
-        for e in teamrun.work_orders(r)
-    ]
-    out = []
-    off = teamstore.first_shape_off()  # nothing is marked after the cut-over, and no *no lane* list is drawn (TD-2604)
+    lists = []
     for key, label in LEDGER_LISTS:
         if off and key == ledger.NO_LANE_KIND:
             continue
@@ -482,8 +464,6 @@ def ledger_lists(
             (
                 {
                     **e,
-                    "held": held.get(e["id"], ""),
-                    "settle": settle_mod.words(e, now),
                     # what it waits for (§4.5a *Repo page: waits mark*, TD-716): the line whole on hover
                     "wait": teamrun.wait_words(e, short=True),
                     "wait_line": teamrun.wait_line(e),
@@ -496,17 +476,88 @@ def ledger_lists(
                         if key == ledger.NO_LANE_KIND
                         else {}
                     ),
-                    "builds": builds.get(e["id"]),
-                    "builds_of": builds_of.get(e["id"], []),
                 }
                 for e in entries
                 if (ledger.NO_LANE_KIND if isinstance(e.get("no_lane"), dict) else e.get("for_page")) == key
             ),
             key=lambda e: (PRIORITY_RANK.get(e.get("priority") or "", 9), e["id"]),
         )
-        if key == "pickable":
+        lists.append({"key": key, "label": label, "rows": rows})
+    return {
+        "lists": lists,
+        "orders": teamrun.work_orders(r),
+        "entries": entries,
+        "archived": list((r.get("ledger") or {}).get("archived") or []),
+        "lanes_known": teamrun.lane_entries(r) is not None,
+    }
+
+
+def ledger_pass(
+    kept: Mapping[str, Any],
+    motion: Collection[dict[str, Any]],
+    lanes: Mapping[str, Mapping[str, Any]] | None = None,
+    now: datetime | None = None,
+    names: Mapping[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """`ledger_lists` from a repo's kept part (`ledger_kept`), after the read (§4.4 *The rows a page draws*,
+    TD-3244): the held-by names and the builds' holders from the servicing teams' motion, each order's
+    `pickable_by` from the lanes and `for_name` from `names`, and the settle clock's words at `now`."""
+    now = now or datetime.now(UTC)
+    # a reference whose holders read two chips is two rows (§4.9c *A claim's chip is its stage*): joined here
+    holders: dict[str, list[str]] = {}
+    prs_of: dict[str, dict[str, Any]] = {}
+    for x in motion:
+        got = holders.setdefault(x["ref"], [])
+        got += [w["name"] for w in x["members"] if w["name"] not in got]
+        if not (prs_of.get(x["ref"]) or {}).get("pr"):  # the first row naming a PR gives the reference's
+            prs_of[x["ref"]] = {"pr": x.get("pr"), "url": x.get("pr_url")}
+    held = {ref: ", ".join(names) for ref, names in holders.items()}
+    builds, builds_of = design_builds(kept["entries"], kept["archived"], held, prs_of)
+    known = lanes is not None and kept["lanes_known"]
+    orders = [
+        {
+            **e,
+            "held": held.get(e["id"], ""),
+            "pickable_by": [t for t, got in (lanes or {}).items() if e["id"] in (got.get("pickable") or ())]
+            if known
+            else None,
+            **({"for_name": (names or {}).get(str(e["for"])) or str(e["for"])} if e.get("for") else {}),
+        }
+        for e in kept["orders"]
+    ]
+    out = []
+    for lst in kept["lists"]:
+        rows = [
+            {
+                **e,
+                "held": held.get(e["id"], ""),
+                "settle": settle_mod.words(e, now),
+                "builds": builds.get(e["id"]),
+                "builds_of": builds_of.get(e["id"], []),
+            }
+            for e in lst["rows"]
+        ]
+        if lst["key"] == "pickable":
             rows = orders + rows  # the person has answered: nothing in a ledger outranks it
-        out.append({"key": key, "label": label, "rows": rows, "fold": max(0, len(rows) - LEDGER_FOLD)})
+        out.append({"key": lst["key"], "label": lst["label"], "rows": rows, "fold": max(0, len(rows) - LEDGER_FOLD)})
+    return out
+
+
+def lists_reading(repos: Mapping[str, Any] | None, kept: dict[str, Any], off: bool) -> dict[str, dict[str, Any]]:
+    """Every repo's kept part of its lists (`ledger_kept`), by root, for the rows' build (§4.4 *The rows a page
+    draws*, TD-3244): `kept` is the build's own, each root's part with the reading's `n` and `off` it was derived
+    from; a repo whose `n` and `off` hold is not derived again, a reading with no `n` always is, and every repo it no
+    longer reads is dropped from it."""
+    for root in [x for x in kept if x not in (repos or {})]:
+        kept.pop(root, None)
+    out: dict[str, dict[str, Any]] = {}
+    for root, r in sorted((repos or {}).items()):
+        if not isinstance(r, dict):
+            continue
+        sig = (r.get("n"), off)
+        if r.get("n") is None or (got := kept.get(root)) is None or got[0] != sig:
+            got = kept[root] = (sig, ledger_kept(r, off))
+        out[str(root)] = got[1]
     return out
 
 
@@ -637,6 +688,53 @@ def repo_items(layout: list[dict[str, Any]] | None, name: str) -> list[dict[str,
     ]
 
 
+def doing_sent(
+    rows: list[dict[str, Any]], chips: list[dict[str, Any]], opened: Collection[str], members: Collection[str] = ()
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """What the Repo page's **Doing** sends (§4.5 *Page loads*: *only what is shown*, TD-3197): what the team cards
+    send, each servicing team's rows cut on their own (`doing_shown`: a team's newest `DOING_SHOWN` rows and each of
+    the teams' `members`' newest five), in the merged list's order, and the chips of the doers among them, each count
+    whole, and how many rows are left for *+n more*; the section whole once `opened` names `doing`, which its
+    *+n more* and a doer or team pick ask for."""
+    if "doing" in opened:
+        sent = rows
+    else:
+        teams: dict[str, list[dict[str, Any]]] = {}
+        for d in rows:
+            teams.setdefault(str(d.get("team") or ""), []).append(d)
+        kept = {id(d) for team in teams.values() for d in doing_shown(team, members)}
+        sent = [d for d in rows if id(d) in kept]
+    if len(sent) == len(rows):
+        return rows, chips, 0
+    who = {str(d.get("name") or "") for d in sent}
+    return sent, [c for c in chips if "team" in c or not c.get("who") or c["who"] in who], len(rows) - len(sent)
+
+
+# Waiting on you's rows a load sends (§4.5 screen 11 *Waiting on you*, *Responsiveness*: *The Repo page's own time*
+# item 2, TD-3362): its first ten due and coming rows, and a panel of fifteen or fewer whole
+WAIT_ROWS_SHOWN, WAIT_ROWS_WHOLE_AT = 10, 15
+
+
+def waiting_sent(
+    due: list[dict[str, Any]], hz: Mapping[str, Any], opened: Collection[str]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """What the Repo page's **Waiting on you** sends (§4.5 screen 11 *Waiting on you*, TD-3362), once each line is
+    placed: its due rows (`due`, those under Waiting) and its rows coming up (`hz["ahead"]`) cut to the first
+    `WAIT_ROWS_SHOWN`, due first, where they are more than `WAIT_ROWS_WHOLE_AT`, and the *not shown* fold's rows not
+    sent at all; the horizon carries each count whole (`due_n`, `ahead_n`, `hidden_n`), the rows not sent (`more`,
+    for *+n more waiting on you*) and whether the fold's rows were left out (`unsent`). `opened` naming `waiting`
+    (the line's press, the fold's opening, **show** and a `#board:<key>` not sent) sends the panel whole."""
+    ahead, hidden = list(hz.get("ahead") or ()), list(hz.get("hidden") or ())
+    counts = {"due_n": len(due), "ahead_n": len(ahead), "hidden_n": len(hidden), "more": 0, "unsent": False}
+    if "waiting" in opened:
+        return due, {**hz, **counts}
+    more = 0
+    if len(due) + len(ahead) > WAIT_ROWS_WHOLE_AT:
+        more = len(due) + len(ahead) - WAIT_ROWS_SHOWN
+        due, ahead = due[:WAIT_ROWS_SHOWN], ahead[: max(0, WAIT_ROWS_SHOWN - len(due))]
+    return due, {**hz, **counts, "ahead": ahead, "hidden": [], "more": more, "unsent": bool(hidden)}
+
+
 def repo_doing(items: Collection[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
     """The Repo page's **Doing** (§4.5 screen 11 item 5): every servicing team's kept calls, each
     row carrying its `team`, newest first, and the doer column's width across them."""
@@ -690,7 +788,7 @@ def who_for_what(roles: Collection[Mapping[str, Any]], views: Collection[Mapping
             continue
         if len(names) == 1:
             v = by_name.get(names[0])
-            empty = bool(r.get("seat")) and (v is None or v.get("seat") or v.get("state") in ("exited", "closed"))
+            empty = bool(r.get("seat")) and (v is None or v.get("seat") or is_ended(v))
             out.append(f"{line} → {names[0]}{' (on call)' if empty else ''}")
         else:
             label = next(

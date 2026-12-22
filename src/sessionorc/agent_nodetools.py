@@ -332,4 +332,10 @@ def _clean(read: dict[str, Any]) -> dict[str, Any]:
             for c in rows(read.get(part), "adapter")
         ]
     out["switched"] = True
+    # what its logins are on (§4.2b *A read says what its logins are on*, TD-3214): a report from a host agent before
+    # it carries none, and the home reads it as unsaid
+    held = read.get("held")
+    out.pop("held", None)
+    if isinstance(held, dict):
+        out["held"] = {str(k): str(v) for k, v in held.items() if isinstance(k, str) and isinstance(v, str) and v}
     return out

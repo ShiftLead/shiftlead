@@ -179,7 +179,10 @@ def test_answer_sends_to_the_item_it_was_pressed_on_across_a_reread(tmp_path):
     assert [p["url"] for p in out["first"]] == ["/api/person/board"]
     # the whole body is the press-time copy's: the board file it is written to and the line it is matched against
     # too, though the button and its row now carry the ask's data (TD-1562)
-    assert out["first"][0]["body"] == {
+    body = dict(out["first"][0]["body"])
+    # sent as an operation (TD-3193): an id made at the press, the page's wait and the row's signature
+    assert body.pop("op") and body.pop("wait") == 0.15 and body.pop("was") == ""
+    assert body == {
         "action": "reply",
         "board": "docs/user_attention.md",
         "line": 17,

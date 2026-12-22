@@ -402,3 +402,31 @@ def test_the_warnings_draw_under_the_title_and_each_lack_in_place_of_technical_d
     html = client(monkeypatch, tmp_path, fake({root: r}, [])).get("/repo/samscrape").text
     seams = html[html.index('id="seams"') : html.index('id="groups"')]
     assert re.findall(r'class="seamline">([^<]*)<', seams) == ["ledgerboard v1.2 here, v1.3 in this build"]
+
+
+def test_the_repo_pages_for_you_row_carries_its_signature_and_a_failed_press_line(tmp_path, monkeypatch):
+    """The Repo page's For you rows are laid as the Inbox's are (§4.4 *A press is an operation*, TD-3193): each row
+    carries its `data-sig`, and a failed operation on its entry draws its line there, as on every other page."""
+    from sessionorc import queue as queue_mod
+
+    root = str(tmp_path / "samscrape")
+    op = {"id": "op-lift-1", "state": "failed", "root": root, "target": f"ledger:{queue_mod.qid('samscrape', 'TD-283')}",
+          "words": "lift", "error": "the ledger moved", "sent": True, "was": "", "actor": "person",
+          "ended": _iso(NOW)}  # fmt: skip
+    base = fake({root: reading(root)}, [])
+
+    class WithOps(base):
+        async def call(self, method, **kw):
+            if method == "ops":
+                return {"ops": [op]} if kw.get("failed") else {"ops": []}
+            return await super().call(method, **kw)
+
+    html = client(monkeypatch, tmp_path, WithOps).get("/repo/samscrape").text
+    foryou = html[html.index('id="col-foryou"') : html.index('id="col-design"')]
+    row = foryou[foryou.index('data-msg="') :]
+    assert 'data-sig="' in foryou, "the row's signature, which a press sends as `was`"
+    assert 'data-op="op-lift-1"' in foryou and "Hold not lifted: the ledger moved." in row
+    # with no failed operation the row carries its signature and no line
+    html = client(monkeypatch, tmp_path, base).get("/repo/samscrape").text
+    foryou = html[html.index('id="col-foryou"') : html.index('id="col-design"')]
+    assert 'data-sig="' in foryou and "data-op=" not in foryou

@@ -20,6 +20,7 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc import stuck as stuck_mod
+from sessionorc.instants import instant, must
 from sessionorc.models import MailEntry, Session, now_iso
 
 
@@ -338,11 +339,8 @@ class PersonArchive:
 
 
 def _archived(d: dict[str, Any]) -> datetime:
-    """An archive line's `archived_at`, aware; raises on a line with none, which the reads skip."""
-    at = datetime.fromisoformat(str(d["archived_at"]).replace("Z", "+00:00"))
-    if at.tzinfo is None:
-        raise ValueError("an archive line's time names no zone")
-    return at
+    """An archive line's `archived_at`, aware; raises on a line with no readable one, which the reads skip."""
+    return must(d["archived_at"])
 
 
 def _month_of(path: Path) -> tuple[int, int] | None:
@@ -443,16 +441,20 @@ class RepoStore:
 class HostStore:
     """The home's own `host` record (design §6 *Balance*, TD-239), `{teams: {<team>: {...}},
     last_tick?, first_shape_off?, ci_spells?, disk_low?, memory_low?, left_behind?, ended_runs?, seats_told?, stuck?,
-    stuck_open?, builtins?, room_waits?}` — `last_tick` the
+    stuck_open?, builtins?, room_waits?, install_told?, steps_told?}` — `last_tick` the
     agent's newest tick (§4.5 row 5 (b), TD-490), `first_shape_off` the last readable reading of the cut-over's
     marker (§4.9e, TD-2076), `ci_spells` the *CI not starting* rows' spells by owner (§4.4, TD-687), `disk_low`
     the *temporary space low* rows' spells by `<host>:<pool>` (§4.6, TD-2083), `memory_low` the *memory low* rows'
     by `<host>:<half>` (§4.6, TD-2136), `left_behind` the *processes left behind* rows' by host and `ended_runs`
     this host's unattended runs that ended, `{<id>: {"runs": [{"from", "to"}]}}` (§4.6, TD-2137), `seats_told` the
     seat budget's notes sent, by the seat's address (§4.6, TD-2133), `stuck` and `stuck_open` rule 13's stuck work
-    and its board lines' clocks (§6 *Stuck work*, TD-1496), `builtins` each built-in set's `node_cannot_run` by set
+    and its board lines' and pull requests' clocks (§6 *Stuck work*, TD-1496, TD-3152), `builtins` each built-in
+    set's `node_cannot_run` by set
     (§4.9d *Where a seat's session launches*, §5, TD-2276), `room_waits` what waits for room by host (§4.9
-    *What waits is said*, TD-2887, `sessionorc.roomwait`), each shape-checked — written whole each
+    *What waits is said*, TD-2887, `sessionorc.roomwait`), `install_told` the `{why, url}` the person was last told of
+    the live copy's install (§6 *The live copy is read as installed*, TD-3346), `steps_told` the tick's failing steps
+    the person was told of, `{<name>: {at}}` (§4.4 *One step's fault is not the tick's*, TD-3443), each
+    shape-checked — written whole each
     time it changes. A missing or unreadable file is an empty record, never a crash: the
     next tick writes what stands."""
 
@@ -489,14 +491,18 @@ class HostStore:
             "left_behind",
             "ended_runs",
             "seats_told",
+            "steps_told",
             "builtins",
             "room_waits",
         ):
             spells = raw.get(name) if isinstance(raw, dict) else None
             if isinstance(spells, dict) and (kept := {str(k): v for k, v in spells.items() if isinstance(v, dict)}):
                 rec[name] = kept
-        # rule 13's stuck work and its board lines' clocks (§6 *Stuck work*, TD-1496): an entry that fails its
-        # shape is dropped, never a crash
+        told = raw.get("install_told") if isinstance(raw, dict) else None
+        if isinstance(told, dict) and isinstance(told.get("why"), str):
+            rec["install_told"] = {"why": told["why"], "url": told.get("url")}
+        # rule 13's stuck work and its board lines' and pull requests' clocks (§6 *Stuck work*, TD-1496, TD-3152): an
+        # entry that fails its shape is dropped, never a crash
         for name, ok in (("stuck", stuck_mod.shape_ok), ("stuck_open", stuck_mod.open_shape_ok)):
             got = raw.get(name) if isinstance(raw, dict) else None
             if isinstance(got, dict) and (kept := {str(k): v for k, v in got.items() if ok(str(k), v)}):
@@ -508,15 +514,6 @@ class HostStore:
         _atomic_write(self.path, json.dumps(record, indent=1))
         if not quiet and self.on_save is not None:
             self.on_save()
-
-
-def _instant(at: Any) -> datetime | None:
-    """An entry's `at` as an aware instant, or None where it cannot be read as one."""
-    try:
-        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else None
 
 
 def kept(
@@ -532,7 +529,7 @@ def kept(
         by.setdefault(str(e.get("id") or ""), []).append(i)
     quiet = timedelta(days=quiet_days)
     for at in by.values():
-        newest = _instant(ring[at[-1]].get("at"))
+        newest = instant(ring[at[-1]].get("at"))
         if newest is not None and now - newest < quiet:
             keep_at.update(at[-per_doer:])
     return [ring[i] for i in sorted(keep_at)]

@@ -105,10 +105,11 @@ def test_every_refusal_is_stored_with_its_flag_and_drawn_by_the_one_drawer():
     # each writer stores the one shape, its `sent` flag false but where a hand-off may have gone
     for rhs in re.findall(r"AO\.pressErrs\[[^\]]+\] = ([^;]+);", JS):
         # …and the lift whose reply failed after it, which was written (TD-1843 step 5): sent
-        assert rhs in ("err", "AO.pressErr(words, AO.maySent(e), atSig)", "AO.pressErr(words, true, atSig)"), rhs
+        ok = ("err", "AO.pressErr(words, AO.maySent(e), atSig, e && e.op)", "AO.pressErr(words, true, atSig)")
+        assert rhs in ok, rhs
     assert "const err = AO.pressErr(words, !/^not handed: /.test(words), atSig);" in JS
-    assert "AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig);" in JS
-    assert "AO.pressErrs[msgOf] = AO.pressErr(words, AO.maySent(e), atSig);" in JS
+    assert "AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op);" in JS
+    assert "AO.pressErrs[msgOf] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op);" in JS
     # a refusal with a status wrote nothing; no answer at all, or a verdict unknown, may have
     assert "AO.maySent = (e) => !e || !e.status || e.status === 503;" in JS
     assert "if (row && row.dataset.msg && (left || writes)) AO.pressErrs[row.dataset.msg] = err;" in JS

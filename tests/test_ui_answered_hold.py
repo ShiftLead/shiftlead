@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, timedelta
 
+from conftest import plain_ages
 from markupsafe import Markup
 from test_queue import NOW
 
@@ -93,7 +94,7 @@ def test_a_done_outcome_draws_the_askers_line(tmp_path):
     done = {"state": "done", "text": "#2900 drops the hold", "at": (NOW - timedelta(minutes=5)).isoformat()}
     (row,) = _rows(_repos(tmp_path, "r"), [_ask(outcome=done)])
     assert row["answered"]["outcome"] == {"state": "done", "text": "#2900 drops the hold", "replied": False,
-                                          "replied_age": ""}  # fmt: skip
+                                          "replied_age": "", "replied_at": ""}  # fmt: skip
     html = _render(row)
     assert "designer: #2900 drops the hold" in html and "the hold goes when its PR merges" not in html
 
@@ -112,7 +113,7 @@ def test_the_inbox_and_repo_row_reads_answered_with_no_answers_and_lift_the_hold
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
     html = _render(row)
     assert '<span class="st qans">answered — waiting on designer</span>' in html
-    assert "you answered · in designer's ask, 30m ago — the hold goes when its PR merges" in html
+    assert "you answered · in designer's ask, 30m ago — the hold goes when its PR merges" in plain_ages(html)
     assert "its answers" not in html and 'data-index="0"' not in html, "no answers"
     assert ">Reply<" not in html and ">Go with it<" not in html and ">Start session<" not in html
     assert ">Done…<" not in html
@@ -186,7 +187,7 @@ def test_the_card_draws_the_item_grey_and_counts_it_only_where_it_draws_start_se
 def test_the_card_item_draws_no_answers_and_lift_the_hold_in_slot_one(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
     html = _render(row, mode="card", home="queue")
-    assert "You answered in designer's ask, 30m ago" in html and 'class="qpress qp-idle"' in html
+    assert "You answered in designer's ask, 30m ago" in plain_ages(html) and 'class="qpress qp-idle"' in html
     assert 'data-index="0"' not in html and 'class="st qneed"' not in html, "none of the question's answers"
     right = html.split('class="row gap qabarright"')[1]
     assert ">Open</a>" in right and "qdots" not in html, "no ⋯: Lift the hold is in slot 1"
@@ -367,7 +368,7 @@ def test_a_closed_carried_line_draws_the_row_answered_with_its_foot(tmp_path):
     assert a["kind"] == "board" and a["asker"] == "TD-061" and a["board"]["to"] == ["TD-61"] and a["age"] == "1d"
     html = _render(row)
     assert '<span class="st qans">answered — waiting on TD-061</span>' in html
-    assert "you answered “Go” on the board, 1d ago — carried to TD-61" in html
+    assert "you answered “Go” on the board, 1d ago — carried to TD-61" in plain_ages(html)
     assert "its answers" not in html and ">Start session<" not in html
     assert ">Lift the hold</button>" in html.split('class="more qdots"')[1]
     # on the card, the same item
@@ -384,7 +385,7 @@ def test_a_line_closed_in_other_words_names_its_holder_acting_on_it(tmp_path):
     repos = _board_repos(tmp_path, carried=[_carried("TD-60", why="done in #9", to=())])
     (row,) = _rows(repos, [], fleet)
     assert row["answered"]["name"] == "designer"
-    assert "you answered “Go” on the board, 1d ago — designer acts on it" in _render(row)
+    assert "you answered “Go” on the board, 1d ago — designer acts on it" in plain_ages(_render(row))
     # nobody holds it: the need again
     assert _rows(repos, [], [{**fleet[0], "progress": []}])[0]["answered"] is None
 
@@ -437,7 +438,9 @@ def test_a_kept_wait_keeps_its_age(tmp_path):
     (r,) = repos.values()
     r["ledger"]["entries"][0]["kept_waiting"] = {"decision (paul)": DECIDED}
     (row,) = _rows(repos, [])
-    assert row["answered"]["age"] == "1d" and f"on the board, 1d ago — it waits until {UNTIL}" in _render(row)
+    assert row["answered"]["age"] == "1d" and f"on the board, 1d ago — it waits until {UNTIL}" in plain_ages(
+        _render(row)
+    )
 
 
 def test_a_build_covered_only_by_its_designs_carried_line_offers_lift_the_hold(tmp_path):

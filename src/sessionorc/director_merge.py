@@ -16,12 +16,13 @@ import tempfile
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, held, paths, reports, sync, workorders
+from sessionorc import cadence, held, paths, reports, review_line, sync, workorders
 from sessionorc import ledgerboard as lb
+from sessionorc.instants import instant
+from sessionorc.models import is_live
 
 # what states or steers behaviour, taken out of a repo's docs globs under `merge_paths: docs` (§4.9b, §5): the design
 # and its index, the briefs and the decisions — the repo's `held:` globs beside them
@@ -30,7 +31,6 @@ NOT_DOCS = ("docs/design.md", "docs/design/**", "docs/briefs/**", "docs/decision
 MANY_FILES = 100
 DIFF_CUT = 200_000  # `ao pr show`'s diff is cut here, `truncated: true` (§4.7)
 PASSED = ("SHIP", "FIXED")  # the review evidence a ready PR carries (§4.9b *Acting by delegation*)
-REVIEW_HEAD = "cadence-review:"
 GH_TIMEOUT = 30.0
 _LEDGER_FILE = re.compile(r"(?:^|/)(?:archive/)?(TD-\d+)\.md$")
 
@@ -124,14 +124,13 @@ def bound(root: Path | str, setting: Any) -> Bound | str:
 
 
 def evidence(bodies: Iterable[str]) -> str | None:
-    """The verdict word of the newest comment whose first line starts `cadence-review:` (`bodies` oldest first, as gh
-    gives them), whatever head it was posted at — upper-cased, `SHIP`, `FIXED` or `BLOCK` — else None."""
+    """The verdict of the last `cadence-review:` line of the newest comment that has one (`bodies` oldest first, as gh
+    gives them), whatever head it was posted at — `SHIP`, `FIXED` or `BLOCK`, read as the gate reads it
+    (`review_line`, TD-3423) — else None."""
     word = None
     for body in bodies:
-        first = (str(body or "").lstrip().splitlines() or [""])[0].strip()
-        if first.startswith(REVIEW_HEAD):
-            rest = first[len(REVIEW_HEAD) :].strip()
-            word = (re.split(r"[\s·]+", rest, maxsplit=1)[0] or "").upper() or None
+        if hit := review_line.read(body):
+            word = hit[0]
     return word
 
 
@@ -177,16 +176,8 @@ def reader_pass(reads: Any, head_seen: Any) -> bool:
         return False
     if not head_seen:
         return True
-    a, b = _when(last.get("at")), _when(head_seen)
+    a, b = instant(last.get("at")), instant(head_seen)
     return a is not None and b is not None and a >= b
-
-
-def _when(stamp: Any) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 def slug(remote: str) -> str | None:
@@ -307,16 +298,23 @@ def authors(n: int, branch: str, records: Iterable[Any]) -> list[Any]:
     """The records that wrote PR `n`, its author first (§4.4 *The director's ready fields*): one whose branch or entry
     the PR is before one that names it only as a work order (`pr:<n>`, the PR another session wrote and it took), then
     one that took no such order before one that did, then the newest. `created` is in whole seconds, so it alone said
-    which of two records made together was the author by whether a second turned between them (TD-3132)."""
+    which of two records made together was the author by whether a second turned between them (TD-3132). A record
+    with no `repo` that wrote it by its branch alone comes after every record of the repo that wrote it: a session in
+    a main checkout carries whatever branch that checkout has out, so checking out a PR's branch there does not make
+    it the PR's (TD-3130)."""
     order = f"{workorders.PR_PREFIX}{n}"
+    wrote_it = [r for r in records if wrote(r, n, branch)]
+    of_repo = any(getattr(r, "repo", None) for r in wrote_it)
 
-    def key(r: Any) -> tuple[bool, bool, str]:
+    def key(r: Any) -> tuple[bool, bool, bool, str]:
         entries = getattr(r, "progress", None) or ()
+        named = any(e.ref == order or e.pr == n for e in entries)
         at_head = bool(branch) and (getattr(r, "git", None) or {}).get("branch") == branch
         own = at_head or any(e.pr == n and e.ref != order for e in entries)
-        return own, not any(e.ref == order for e in entries), str(getattr(r, "created", "") or "")
+        by_dir = of_repo and not getattr(r, "repo", None) and not named
+        return not by_dir, own, not any(e.ref == order for e in entries), str(getattr(r, "created", "") or "")
 
-    return sorted((r for r in records if wrote(r, n, branch)), key=key, reverse=True)
+    return sorted(wrote_it, key=key, reverse=True)
 
 
 def waits_merge(n: int, branch: str, records: Iterable[Any], pr_orders: Mapping[str, Any] | None) -> bool:
@@ -338,7 +336,7 @@ def holders(n: int, branch: str, files: Iterable[str], records: Iterable[Any], a
     for r in records:
         if r is author or (author is not None and getattr(author, "id", None) == getattr(r, "id", None)):
             continue
-        claims = held.live(r) and any(e.ref in ids and e.status == "claimed" for e in r.progress)
+        claims = is_live(r) and any(e.ref in ids and e.status == "claimed" for e in r.progress)
         if workorders.holds_pr(r, pr) or claims:
             out.append(str(r.name or r.id))
     return out

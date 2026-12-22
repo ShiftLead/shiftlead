@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sessionorc.models import is_ended
+
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 if str(SRC) not in sys.path:
@@ -253,7 +255,7 @@ def watch(
         got = reply_on(inbox(), ask_id)
         if got is not None:
             return Outcome(True, "reply", got.get("text") or "", reply=got, record=rec)
-        if rec.get("state") in ("exited", "closed"):
+        if is_ended(rec):
             return Outcome(False, "exited", f"the seat {rec.get('state')} before a reply landed", record=rec)
         if clock() >= end:
             return Outcome(

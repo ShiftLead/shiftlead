@@ -44,6 +44,11 @@ def git(root: Path, *args: str) -> str:
 
 @pytest.fixture
 def repo(tmp_path, forge) -> Path:
+    return make_repo(tmp_path, forge)
+
+
+def make_repo(tmp_path: Path, forge) -> Path:
+    """The `repo` fixture's checkout, for a test that holds a fixture of that name from elsewhere (the slow home's)."""
     root = tmp_path / "repo"
     (root / "docs" / "ledger").mkdir(parents=True)
     git(root, "init", "-q", "-b", "main")

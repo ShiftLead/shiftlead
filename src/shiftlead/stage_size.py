@@ -50,16 +50,21 @@ class Room:
     def total(self) -> int:
         return sum(self.held.values()) + self.audits
 
-    def _team_fits(self) -> bool:
-        return self.limits.most is None or self.total() < self.limits.most
+    def stage_full(self, key: str) -> bool:
+        """Whether stage `key` is at its number, whatever the team limit."""
+        return self.held[key] >= self.limits.at_once.get(key, 1)
+
+    def team_full(self) -> bool:
+        """Whether the team is at its `most`."""
+        return self.limits.most is not None and self.total() >= self.limits.most
 
     def stage_fits(self, key: str | None) -> bool:
         """Whether one more session of stage `key` fits its number and the team limit. No stage: none fits."""
-        return key is not None and self.held[key] < self.limits.at_once.get(key, 1) and self._team_fits()
+        return key is not None and not self.stage_full(key) and not self.team_full()
 
     def audit_fits(self) -> bool:
         """Whether one more audit session fits: only the team limit holds an audit back."""
-        return self._team_fits()
+        return not self.team_full()
 
     def take_stage(self, key: str) -> None:
         self.held[key] += 1

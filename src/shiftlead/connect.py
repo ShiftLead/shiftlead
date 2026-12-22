@@ -21,6 +21,7 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
+from sessionorc.instants import instant
 from shiftlead import doctor
 from shiftlead.service import DEFAULT_PORT, DEFAULT_ROUTE_PORT
 
@@ -336,12 +337,8 @@ def _refused(answer: dict[str, Any] | None) -> str:
 
 def _clock(iso: str) -> str:
     """The UI's start (`2026-10-14T09:12:00Z`) as local *09:12*; *the UI's start* unread."""
-    from datetime import datetime
-
-    try:
-        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone().strftime("%H:%M")
-    except ValueError:
-        return "the UI's start"
+    at = instant(iso)
+    return at.astimezone().strftime("%H:%M") if at else "the UI's start"
 
 
 def route_line(

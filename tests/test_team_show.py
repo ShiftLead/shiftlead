@@ -455,3 +455,11 @@ def test_a_node_teams_mark_goes_once_its_flow_asks_no_stage_or_audit_for_the_mod
     assert kept["cannot_run"] == "t cannot run build: no login in its list offers opus on node1"
     unread = team_show.view("t", _doc(host="node1"), {}, HEAD, "home", None, (), node_mark=mark)
     assert unread["cannot_run"] == "t cannot run build: no login in its list offers opus on node1"
+
+
+def test_a_down_nodes_report_whose_time_cannot_be_read_is_said_as_last_reported():
+    """TD-3228 (§4.9d *A team on a node*): a held report, its link down, with no time that parses says no age."""
+    for passed in (None, "", "yesterday"):
+        node = ts.HostLogins("laptop", {}, {"tools": []}, passed_at=passed, up=False)
+        assert team_show.node_note(node) == "as laptop last reported"
+    assert team_show.node_note(ts.HostLogins("laptop", {}, {"tools": []}, passed_at="yesterday")) is None, "link up"

@@ -15,6 +15,7 @@ from typing import Any
 import yaml
 
 from sessionorc import cadence, paths, yamltext
+from sessionorc.instants import instant
 
 # a `git status` the host agent polls skips git's optional index refresh, so it never takes `index.lock`
 # beside a session's own `git add` in the same checkout, as an editor's polling status does (TD-1181)
@@ -553,6 +554,28 @@ def work_left(git: Any) -> str | None:
     return None
 
 
+def clean_and_pushed(git: Any) -> bool:
+    """`work_left`'s yes-or-no form (TD-3431): True only for a reading whose two counts are known and both
+    nothing. A missing reading, a missing or empty count, or one that is not a number is work left, as there.
+    Every caller that asks *may this checkout go?* asks it here, so none can drift from the one test."""
+    return work_left(git) is None
+
+
+def known_count(git: Any, key: str) -> int | None:
+    """One of a reading's two counts (`dirty`, `unpushed`) when it is known — an int, never a bool — else None."""
+    v = git.get(key) if isinstance(git, dict) else None
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def known_work(git: Any) -> bool:
+    """Whether a reading *shows* work left (TD-3431): either count a known non-zero number, whatever the other is.
+    What a person reads — the Inbox's *unpushed* row, a card's *dirty* / *N unpushed* flag — draws on this and on
+    nothing looser, so an unknown count claims nothing and a known one is never hidden by an unknown beside it.
+    It is not `clean_and_pushed`'s negation: a reading with no known work may still be unknown, which every close
+    reads as work left."""
+    return any(known_count(git, k) for k in ("dirty", "unpushed"))
+
+
 def _git(directory: Path | str, *args: str, timeout: float, input: str | None = None) -> str | None:
     """One read-only git command, `input` on its stdin, or None when it could not be run or failed. The host agent
     never fetches for any of this: it reads the refs it has (design §4.2)."""
@@ -578,12 +601,9 @@ def pushed_since(directory: Path | str, since_iso: str, timeout: float = 5.0) ->
     date (a rebase re-stamps the committer's, never the author's) is at or after `since_iso`. None on a
     detached HEAD, no such ref, a failed or timed-out read, a directory not a worktree, or no such commit.
     Read-only, under `read_only_env`; the caller runs it off the event loop."""
-    try:
-        since = datetime.fromisoformat(str(since_iso).replace("Z", "+00:00"))
-    except ValueError:
+    since = instant(since_iso)
+    if since is None:
         return None
-    if since.tzinfo is None:
-        since = since.replace(tzinfo=UTC)
     branch = _git(directory, "symbolic-ref", "-q", "--short", "HEAD", timeout=timeout)
     branch = (branch or "").strip()
     if not branch:
@@ -597,11 +617,8 @@ def pushed_since(directory: Path | str, since_iso: str, timeout: float = 5.0) ->
     out = _git(directory, "log", ref, "--not", "origin/HEAD", "--no-merges", "--format=%H %aI", timeout=timeout)
     for line in (out or "").splitlines():
         sha, _, when = line.strip().partition(" ")
-        try:
-            at = datetime.fromisoformat(when.strip())
-        except ValueError:
-            continue
-        if sha and at >= since:
+        at = instant(when.strip())
+        if sha and at is not None and at >= since:
             return sha
     return None
 

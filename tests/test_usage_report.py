@@ -422,6 +422,9 @@ async def test_two_nodes_keying_one_profile_to_two_accounts_show_one_and_never_f
     # an exited record's report names no key, whatever it says
     await agent._take_usage_report("laptop", {"id": "ao-x-z", "account": "hookstub:carol", "windows": [w("5h", 9.0)]})
     assert ("laptop", "pn") in agent._usage_remote_keys and agent._usage_remote_keys[("laptop", "pn")] == "hookstub:bob"
+    # the use is kept for the run, beside the map a prune forgets (§6 *The readers*, TD-3214); an exited one's is not
+    assert {("laptop", "hookstub:bob"), ("desk", "hookstub:alice")} <= agent._usage_used
+    assert ("laptop", "hookstub:carol") not in agent._usage_used
     for _ in range(3):
         await agent._refresh_usage_inner()
         assert agent._usage["pn"]["account"] == "alice" and pcts(agent._usage["pn"]) == {"5h": 50.0}
@@ -430,6 +433,7 @@ async def test_two_nodes_keying_one_profile_to_two_accounts_show_one_and_never_f
     agent._take_records("desk", [node_record("ao-d-w", host="desk", state="exited")], whole=False)
     await agent._refresh_usage_inner()
     assert ("desk", "pn") not in agent._usage_remote_keys
+    assert ("desk", "hookstub:alice") in agent._usage_used  # its session ended; the use is kept (TD-3214)
     report = {"id": "ao-x-w", "account": "hookstub:bob", "windows": [w("5h", 21.0)], "fresh": True}
     await agent._take_usage_report("laptop", report)
     assert agent._usage["pn"]["account"] == "bob" and pcts(agent._usage["pn"]) == {"5h": 21.0}

@@ -57,7 +57,7 @@ def checkout(tmp_path, monkeypatch):
     first = _commit(root, "a")
     _git(root, "push", "-q", "origin", "main")
     live.write_text(first + "\n")
-    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("green", "", None, None))
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True, rule=False: ("green", "", None, None))
     return root
 
 
@@ -283,7 +283,7 @@ def test_by_hand_the_pass_reads_and_starts_nothing(checkout):
 def test_the_pass_keeps_the_checks_precheck_on_the_reading(checkout, monkeypatch, pre):
     """TD-1037, TD-1055: `read_checks`'s fourth value reaches the reading as `precheck`, which `ao pr wait`
     and the precheck on main read; nothing is started here, so main's own precheck is stubbed."""
-    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("green", "", None, pre))
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True, rule=False: ("green", "", None, pre))
     monkeypatch.setattr(promote, "precheck_on_main", lambda *a, **kw: None)
     readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {}, datetime.now(UTC))
     assert "precheck" in readings["repo"] and readings["repo"]["precheck"] == pre
@@ -519,7 +519,7 @@ async def test_the_persons_own_shell_presses_and_the_press_is_recorded_as_the_sh
     await park_ticks(agent)
     _register(checkout)
     main = _merge(checkout, "b")
-    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True, rule=False: ("pending", "", None, None))
     shell = Session(id="ao-repo-sh", name="sh", kind="interactive", adapter="shell", dir=str(checkout))
     agent.sessions[shell.id] = shell
     async with LocalClient(caller=shell.id) as sh:
@@ -544,7 +544,9 @@ async def test_the_press_refuses_on_one_and_three_and_goes_through_the_checks(ag
             f"promote:\n  run: sleep 1; git rev-parse HEAD > {live}\n  check: cat {live}\n"
         )
         main = _merge(checkout, "b")
-        monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
+        monkeypatch.setattr(
+            promote, "read_checks", lambda root, sha, keep=True, rule=False: ("pending", "", None, None)
+        )
         got = await person.call("promote", repo="repo")
         assert got["sha"] == main and got["checks"] == "pending" and got["log"].endswith(f"{main}.log")
         assert agent._promotes["repo"]["inflight"]["by"] == "person"
@@ -2325,7 +2327,9 @@ def test_survey_tells_a_standing_wait_and_a_start_clears_it(checkout, monkeypatc
     """`survey` under `auto` with the checks pending: the first pass writes `waiting`, one past the bound
     carries `stale`, its note and `stale_told`; a press's survey writes nothing; a run starting clears it."""
     checks = {"verdict": "pending"}
-    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: (checks["verdict"], "", None, None))
+    monkeypatch.setattr(
+        promote, "read_checks", lambda root, sha, keep=True, rule=False: (checks["verdict"], "", None, None)
+    )
     _merge(checkout, "b")
     f = promote.repo_dir("repo") / "stale.json"
     now = datetime.now(UTC)
@@ -2392,7 +2396,7 @@ async def test_a_refused_press_keeps_the_standing_wait(agent, checkout, monkeypa
         raise ValueError("the tree cannot be made")
 
     monkeypatch.setattr(promote, "start", refuse)
-    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True, rule=False: ("pending", "", None, None))
     f = promote.repo_dir("repo") / "stale.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     three = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
@@ -2413,7 +2417,7 @@ def _standing_wait(agent, checkout: Path, monkeypatch) -> tuple[Path, str]:
     monkeypatch.setattr(promote, "read_ahead_since", lambda *a, **k: five)
     _commit(checkout, "ahead")
     _git(checkout, "push", "-q", "origin", "main")
-    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True: ("pending", "", None, None))
+    monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True, rule=False: ("pending", "", None, None))
     f = promote.repo_dir("repo") / "stale.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     three = (datetime.now(UTC) - timedelta(hours=3)).isoformat()

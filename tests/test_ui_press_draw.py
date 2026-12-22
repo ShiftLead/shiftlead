@@ -59,15 +59,16 @@ class El {
   querySelectorAll(sel) { return this.descendants().filter((e) => e.matches(sel)); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
-// a selector: comma groups, each a descendant chain of compounds — tag, .class, [attr], [attr="v"], :not(compound)
+// a selector: comma groups, each a descendant chain of compounds — tag, #id, .class, [attr], [attr="v"], :not(compound)
 const groups = (sel) => sel.split(",").map((g) => g.trim().split(/\s+(?![^\[]*\])/).map(compound));
 function compound(s) {
   const c = { tag: null, cls: [], attrs: [], not: [] };
-  const re = /^([a-z]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:not\(([^)]*)\)/g;
+  const re = /^([a-z]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:not\(([^)]*)\)|#([\w-]+)/g;
   let m;
   while ((m = re.exec(s))) {
     if (m[1]) c.tag = m[1].toUpperCase(); else if (m[2]) c.cls.push(m[2]);
     else if (m[3]) c.attrs.push([m[3], m[4]]); else if (m[5]) c.not.push(compound(m[5]));
+    else if (m[6]) c.attrs.push(["id", m[6]]);
   }
   return c;
 }

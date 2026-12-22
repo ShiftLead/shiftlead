@@ -62,6 +62,12 @@ change in behaviour is a change to the design first, and the dated fact goes to 
 - If `pdm run test` dies with an ImportError inside `_pytest`, the venv is fine but pdm's
   symlink install cache (`~/.cache/pdm/packages`) lost files: `pdm sync -G ui -G dev --reinstall`
   (seen 2026-09-06).
+- A test run whose installed `shiftlead` declares other entry points than `pyproject.toml` (a virtualenv installed
+  before a group gained one) stops before any test, naming each group's missing names and the cure, the same
+  `pdm sync -G ui -G dev --reinstall` in the checkout whose virtualenv it is (`tests/_install_check.py`, TD-3206).
+- A new worktree has no virtualenv: run `pdm sync -G ui -G dev` in it once, before `pdm run test`. A test run that
+  would import `sessionorc` or `shiftlead` from anywhere but its own checkout's `src` (the live install's `pytest` on
+  `PATH`) stops before any test, naming that cure (TD-3377).
 
 ## Building against live sessions
 
@@ -110,7 +116,10 @@ $V/pip install --upgrade '/home/kmaster/shiftlead[ui]' && $V/ao service install
 `pip` rebuilds a local directory even at an unchanged version and picks up a new dependency; the
 pair replaces client and host agent together and restarts both units (sessions live in tmux and
 survive it), and writes the wheel of what it installed to `~/.shiftlead/wheels/`, which is what a
-container node is provisioned from (`ao host up`, design §4.4a). One thing
+container node is provisioned from (`ao host up`, design §4.4a). A session's `PATH` carries no live interpreter:
+`~/.shiftlead/bin` holds `ao`, `agent-cadence` and `shiftlead-hook` alone and `python3` is the machine's own, so
+`pdm use` names a Python by its own path, and the venv's tools (`pytest`, `ruff`, `pip`, …) are run through a repo's
+own environment or the person's `PATH`, never found by name in the venv (design §4.1, TD-3344). One thing
 is still read from a checkout: a role's file under `docs/briefs/` (`.shiftlead.yml`'s `roles:`), which a stage's, an
 audit's or a job's session gets from the team's checkout as it stands at the launch, and a seat's fill or a restart
 on the home gets as merged, at origin's default branch (design §4.9d *Where a switched team's repo rules are named*).
@@ -257,7 +266,10 @@ Fix them upstream in agent-cadence and bump the pin (`agent-cadence bump`, a rev
 | Whether gortex (a code-graph MCP server) makes shiftlead's sessions cheaper: a four-task trial, and why it is not taken | [docs/decisions/2026-11-28-gortex.md](docs/decisions/2026-11-28-gortex.md) |
 | Whether the tools, flows and slow-down work left the design needlessly complicated: what is kept, what goes with TD-2056, and the two runtime changes (for discussion) | [docs/decisions/2026-12-01-simplification-review.md](docs/decisions/2026-12-01-simplification-review.md) |
 | Whether T3 Code (one app over every coding agent, desktop to phone) and FirstMate (one agent that runs a crew) take shiftlead's ground, what is left that is only shiftlead's, and five lessons (for discussion) | [docs/decisions/2026-12-12-t3-code-firstmate.md](docs/decisions/2026-12-12-t3-code-firstmate.md) |
+| Whether AgentsInTheCloud (one person's sandboxed agent workspaces on their own server) takes shiftlead's ground, and what its sandbox teaches (for discussion) | [docs/decisions/2026-12-17-agents-in-the-cloud.md](docs/decisions/2026-12-17-agents-in-the-cloud.md) |
 | How every press and every page come to answer within a second: the live readings, the kept rows and the one record of a press under way, and what was not taken | [docs/decisions/2026-12-12-responsive-ui.md](docs/decisions/2026-12-12-responsive-ui.md) |
+| Whether BMAD and GSD (structured AI-development methods) compete with shiftlead or run inside its sessions, why neither is adopted, and the two ideas worth weighing | [docs/decisions/2026-12-17-bmad-gsd.md](docs/decisions/2026-12-17-bmad-gsd.md) |
+| Why the Queue's orange went quiet: how seven tool apps colour attention, the three palettes tried and the one Paul chose | [docs/decisions/2026-12-18-queue-card-colours.md](docs/decisions/2026-12-18-queue-card-colours.md) |
 | A design in plain words, for the person (one page per design, linked from its Queue card) | [docs/synopses/](docs/synopses/README.md), one `TD-<design>.md` per design |
 | Mockup sources and regeneration | [docs/mockups/README.md](docs/mockups/README.md) |
 | Working cadence (sessions, reviews, TD flow) | `cadence.md` in the pinned agent-cadence (`agent-cadence path cadence.md`; edit it in agent-cadence, never here) |

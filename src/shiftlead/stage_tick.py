@@ -250,6 +250,7 @@ def _reach(
             finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
             head=stage_merge.head_of(root),
             close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
+            nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
         )
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))
@@ -442,6 +443,7 @@ def run(
                 waits=waits,
                 ref=ref,
                 room_out=room_out,
+                protected=protected,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -474,7 +476,90 @@ def run(
     if jobs is not None:
         # records that were not read keep the home's last reading (None), never an empty one
         got = dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
-    return dataclasses.replace(got, **accounts(got, jobs, audits, visited))
+    got = dataclasses.replace(got, **accounts(got, jobs, audits, visited))
+    if pr_orders is None:
+        return got
+    started = [t for t in teams if served and stage_start.team_started(host_teams, t)]
+    waits_on = _pr_waits(
+        store, root, teams, flows, pr_orders, prs, entries, sessions, local, call, now, started=started, held=got.held
+    )
+    return dataclasses.replace(got, pr_waits=waits_on)
+
+
+def _pr_waits(
+    store: StageStore,
+    root: Path,
+    teams: Mapping[str, Mapping[str, Any]],
+    flows: Mapping[str, tuple[str | None, tuple[str, ...]]],
+    pr_orders: Collection[Mapping[str, Any]],
+    prs: Mapping[str, Any] | None,
+    entries: Collection[Mapping[str, Any]],
+    sessions: Any,
+    local: str,
+    call: Callable[..., Any],
+    now: datetime,
+    *,
+    started: Collection[str],
+    held: Collection[Mapping[str, Any]],
+) -> dict[str, dict[str, Any]] | None:
+    """What each open pull request's work waits on, for rule 13 (`stage_job_tick.pr_waits`, §6 rule 13 *An open pull
+    request, after the cut-over*, TD-3152): read once every sweep is done, over the records as they left them and the
+    starts the pass held for room. None where the records or the pull requests cannot be read: the home keeps its last
+    reading. A failure here is a log line and never the pass's."""
+    rows = rows_of(prs, (), lambda _n: None)
+    if rows is None:
+        return None
+    try:
+        records, jobs, audits = _records(store)
+        docs, _copies = _docs(store, flows)
+        seen = stage_pass.addressed(sessions, local)
+        repo = next((str(e["repo"]) for e in teams.values() if e.get("repo")), root.name)
+        first = min(started) if started else None
+        host = str((teams.get(first) or {}).get("host") or "") if first else ""
+        return stage_job_tick.pr_waits(
+            records,
+            jobs,
+            audits,
+            stage_job_pass.JobFacts(
+                now=now,
+                live=(),
+                rows=rows,
+                sessions=seen.sessions,
+                read_nodes=seen.read_nodes,
+                started=tuple(started),
+                docs=docs,
+            ),
+            entries=entries,
+            orders=pr_orders,
+            limits={t: stage_size.limits(e) for t, e in teams.items()},
+            held=held,
+            local=local,
+            cannot=lambda: seat_cannot_run(call, repo, stage_job_tick.PR_SEAT, host, local),
+            team_cannot=lambda team: team_cannot_run(call, team),
+        )
+    except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
+        log.exception("what the pull requests of %s wait on could not be read for rule 13", root)
+        return None
+
+
+def _records(store: StageStore) -> tuple[dict[str, Any], dict[str, Any], dict[Any, Any]]:
+    """The repo's stage, job and audit records, all of one tip."""
+    with store.reading():
+        read = (store.entries(), store.jobs(), store.audits())
+    records, jobs, audits = ({k: r for k, r in got.items() if isinstance(r, Mapping)} for got in read)
+    return records, jobs, audits
+
+
+def team_cannot_run(call: Callable[..., Any], team: str) -> str | None:
+    """The *cannot run* words the team page shows for `team` (§4.9d *A team that cannot run says why*), or None: it
+    can, or the reading failed (TD-3152)."""
+    try:
+        got = call("team_show", team=team, entries=False)
+    except Exception:  # noqa: BLE001 — a reading that fails names no reason, and the pull request reads on
+        log.exception("the team %s could not be read for rule 13", team)
+        return None
+    words = (got or {}).get("cannot_run")
+    return str(words) if words else None
 
 
 def _seat_records(
@@ -575,6 +660,7 @@ def _jobs(
     waits: list[dict[str, dict[str, Any]] | None] | None = None,
     ref: str = "",
     room_out: dict[str, dict[str, Any]] | None = None,
+    protected: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -626,6 +712,8 @@ def _jobs(
         waits=waits,
         cannot=lambda: board_cannot_run(call, repo, hosts.get(started[0], "") if started else "", local),
         reread=stage_merge.head_of(root),
+        root=root,
+        protected=protected,
     )
 
 
@@ -674,8 +762,38 @@ def unteamed_waits(
     return stage_job_tick.board_waits(records, orders, f, local=local, cannot=lambda: None)
 
 
+def unteamed_pr_waits(
+    root: str | Path,
+    prs: Mapping[str, Any] | None,
+    orders: Iterable[Mapping[str, Any]],
+    *,
+    local: str,
+    now: datetime | None = None,
+) -> dict[str, dict[str, Any]] | None:
+    """What each open pull request's work waits on in a repo no team of `settings.yml` names (§6 rule 13 *An open pull
+    request, after the cut-over*, TD-3152), as `unteamed_waits` reads its decided lines: its records read with no team
+    started. None where the records or the pull requests cannot be read: the home keeps its last reading."""
+    rows = rows_of(prs, (), lambda _n: None)
+    if rows is None:
+        return None
+    try:
+        records, jobs, audits = _records(StageStore(root))
+    except (StateError, ValueError):
+        log.exception("the stage records of %s could not be read for rule 13", root)
+        return None
+    f = stage_job_pass.JobFacts(now=now or datetime.now(UTC), live=(), rows=rows)
+    return stage_job_tick.pr_waits(
+        records, jobs, audits, f, orders=orders, local=local, cannot=lambda: None, team_cannot=lambda _team: None
+    )
+
+
 def board_cannot_run(call: Callable[..., Any], repo: str, host: str = "", local: str = "") -> str | None:
-    """The *cannot run board answers* words of the built-in set `repo` uses, as the Built-in seats page reads them
+    """`seat_cannot_run` of the board answers seat."""
+    return seat_cannot_run(call, repo, "board-answers", host, local)
+
+
+def seat_cannot_run(call: Callable[..., Any], repo: str, seat: str, host: str = "", local: str = "") -> str | None:
+    """The *cannot run* words of `seat` in the built-in set `repo` uses, as the Built-in seats page reads them
     (`builtins_show`) of the logins of the host its job launches on — `host`, the first started team's, a node's from
     its report or its mark (§4.9d *Where a seat's session launches*, TD-2769), else the home's — or None: it can, or
     the reading failed (TD-2539). An empty list runs nothing on any host and is the set's own reading, on no node's
@@ -687,7 +805,7 @@ def board_cannot_run(call: Callable[..., Any], repo: str, host: str = "", local:
         log.exception("the built-in set of %s could not be read for rule 13", repo)
         return None
     for row in (got or {}).get("seats") or ():
-        if isinstance(row, Mapping) and row.get("key") == "board-answers":
+        if isinstance(row, Mapping) and row.get("key") == seat:
             away = host and host != local and got.get("order")
             words = (row.get("node_cannot_run") or {}).get(host) if away else row.get("cannot_run")
             return str(words) if words else None
@@ -806,6 +924,7 @@ def _audits(
         measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
         other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
         close_fix=stage_audit_pass.close_fix(root),
+        nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(

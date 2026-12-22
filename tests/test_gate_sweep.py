@@ -521,6 +521,21 @@ def test_unmention_puts_each_at_name_in_a_code_span_and_leaves_the_rest():
         gatesweep.unmention("try `run @paul` then @bob, or ``a `@x` b``")
         == "try `run @paul` then `@bob`, or ``a `@x` b``"
     )
+    # a backtick with no closing partner is plain text, so the name after it is wrapped (TD-3078)
+    # and is escaped, so it cannot pair with the span put round a later name and leave that name bare
+    assert gatesweep.unmention("a `@c, no closing") == "a \\``@c`, no closing"
+    assert gatesweep.unmention("`x @d and ``@e y") == "\\`x `@d` and \\`\\``@e` y"
+    # a single backtick is closed by the next single one, past a longer run: that is one span, left whole
+    assert gatesweep.unmention("`x @d and ``@e` y") == "`x @d and ``@e` y"
+    # a backtick escaped already is plain text too, and a run closed only by one of another length stays open
+    assert gatesweep.unmention("\\`@f ``g` @h") == "\\``@f` \\`\\`g\\` `@h`"
+    # an escaped backslash does not escape the backtick after it, which opens a span kept whole (review of #6177)
+    assert gatesweep.unmention("run it on \\\\`host as @octocat` here") == "run it on \\\\`host as @octocat` here"
+    assert gatesweep.unmention("\\\\\\`@i") == "\\\\\\``@i`"
+    # a wrap straight after a span's closer, or before its opener, is kept apart from it, so the two runs cannot
+    # merge and leave the wrap's last backtick to pair with a later span and unmask @b (review of #6177)
+    assert gatesweep.unmention("see ``x``@a then `y` and @b") == "see ``x``<!-- -->`@a` then `y` and `@b`"
+    assert gatesweep.unmention("see @a``x`` then `y` and @b") == "see `@a`<!-- -->``x`` then `y` and `@b`"
 
 
 def test_a_board_more_visible_than_this_repo_is_not_written(other):
@@ -969,3 +984,126 @@ def test_a_local_branch_of_the_sweeps_name_is_refused_and_kept_with_its_commit(t
     with gatesweep.Tree(root, "main", "sweep/2026-11-05") as made:  # one it made is gone after it
         assert made.is_dir()
     assert _git("-C", str(root), "branch", "--list", "sweep/2026-11-05") == ""
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("git_colour")
+def test_a_refused_push_of_the_sweeps_branch_is_raised_in_gits_own_words(tmp_path):
+    """TD-3023 (TD-2788): a person's `color.push = always` makes git's refusal of the sweep's push nothing but a
+    terminal escape, so the sweep's error says why only while the push runs with colour off."""
+    root = tmp_path / "r"
+    root.mkdir()
+    _git("-C", str(root), "init", "-q", "-b", "main")
+    _git("-C", str(root), "config", "user.name", "t")
+    _git("-C", str(root), "config", "user.email", "t@example.invalid")
+    (root / "a").write_text("a")
+    _git("-C", str(root), "add", "-A")
+    _git("-C", str(root), "commit", "-q", "-m", "a")
+    hook = with_origin(root) / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'protected ref' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    (root / "b").write_text("b")
+    with pytest.raises(gatesweep.SweepError) as got:
+        gatesweep._ship(root, root, "sweep/x", "main", "s", "b")
+    assert "\x1b" not in str(got.value) and "failed to push some refs" in str(got.value), str(got.value)
+
+
+REASKED = """## TD-9: Waits on the person, asked by the home
+
+**Priority:** Low
+**Added:** 2026-11-01
+**Status:** Open
+**Blocked by:** decision (paul)
+
+**Why:** w.
+
+**Ask:** {ask}
+
+{context}**Answers:** {answers}
+
+**Lifts:** Try again | Back to design
+
+**Log:**
+- 2026-11-01: asked by the stage record: 0123456789ab-{digest}
+- 2026-11-02: kept waiting: decision (paul) — by paul; answer "Not yet"
+"""
+
+
+@pytest.mark.parametrize("recommend", [1, None])
+def test_the_plan_asks_the_homes_question_again_with_one_label_or_none(repo, recommend):
+    """Design §4.9c *What the item holds* (TD-3412): `plan` itself hands the sweep's items for this repo's own board to
+    the same-question pass, so the item filed again after *Not yet* names the marked answer or none, never the list of
+    the answers that lift."""
+    from sessionorc import board
+
+    root, _ = repo
+    ask = "Build ended as not needed, what next?"
+    written = board.marked_answers(
+        ["Try again — a session builds it again", "Back to design — a session designs it again"], recommend
+    )
+    digest = board.question_digest(ask, written)
+    text = REASKED.format(ask=ask, context="", answers=" | ".join(written), digest=digest)
+    (root / "docs" / "ledger" / "TD-9.md").write_text(text)
+    _commit_push(root, "TD-9")
+    later = date(2026, 12, 12)  # the Not yet's wait is over
+    p = gatesweep.plan(root, [], today_utc=later, today_local=later)
+    (item,) = [i for i in _filed(p, "TD-9") if i["kind"] == "decide"]
+    assert item["default"] == recommend and "lift the gate" not in item["detail"]["recommended"]
+    want = board.FIRST_ASKED if recommend is not None else board.NONE_FIRST_ASKED
+    assert want in item["detail"]["recommended"]
+
+
+def test_the_plan_asks_the_homes_question_again_with_its_context_nested_as_at_first(repo):
+    """Design §4.9c *What the item holds* (TD-3484): asked again after *Not yet*, the item nests the rounds, *Still
+    open* and the links under its context as the first asking did, all but **In full:**, which the entry never held."""
+    from sessionorc import board
+
+    root, _ = repo
+    ask = "Build ended as not needed, what next?"
+    parts = {
+        "about": "This stops a session - any session - damaging the running copy.",
+        "rounds": ["Review, 16 December", "Merge, 17 December"],
+        "open": "Only the last is open.",
+        "links": ["[Pull request #12](https://github.com/o/r/pull/12)", "[Synopsis](https://github.com/o/r/s.md)"],
+        "full": "The whole reason.",
+        "recommend": None,
+        "because": "no session has weighed the answers.",
+    }
+    first, context = board.question_detail(ask, parts)
+    written = ["Try again — a session builds it again", "Back to design — a session designs it again"]
+    digest = board.question_digest(ask, written)
+    text = REASKED.format(ask=ask, context=f"**Context:** {context}\n\n", answers=" | ".join(written), digest=digest)
+    (root / "docs" / "ledger" / "TD-9.md").write_text(text)
+    _commit_push(root, "TD-9")
+    later = date(2026, 12, 12)
+    p = gatesweep.plan(root, [], today_utc=later, today_local=later)
+    (item,) = [i for i in _filed(p, "TD-9") if i["kind"] == "decide"]
+    assert item["detail"]["context"] == first["context"][:-1] and first["context"][-1].startswith(board.IN_FULL)
+    path = root / "docs" / "user_attention.md"
+    gatesweep._write_board(str(path), [item], [], later, "kmaster", "x", name="repo")
+    (filed,) = [i for i in board.lb_board.load_v3(str(path)).items if "TD-9 decision" in (i.context or "")]
+    assert filed.detail[:5] == [
+        f"- **Context:** {parts['about']}",
+        "  - Review, 16 December",
+        "  - Merge, 17 December",
+        "  - Still open: Only the last is open.",
+        "  - " + " · ".join(parts["links"]),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("section", "want"),
+    [
+        ("", None),
+        (
+            "**Context:** About it,\nwrapped.\n\n- One\n  wrapped.\n- Two.\n\n",
+            ["About it, wrapped.", "One wrapped.", "Two."],
+        ),
+        ("**Context**: About it.\n\n", ["About it."]),
+        ("**Context:**\n\n- One.\n- Two.\n\n", ["One.", "Two."]),
+    ],
+)
+def test_the_entrys_context_is_read_back_as_its_lead_and_its_bullets(section, want):
+    from sessionorc import board
+
+    assert board.asked_context(REASKED.format(ask="Go?", context=section, answers="Go", digest="0" * 16)) == want

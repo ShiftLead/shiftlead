@@ -15,8 +15,10 @@ adapter's, never named here."""
 from __future__ import annotations
 
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
+
+from sessionorc.instants import instant
 
 HISTORY_STEP = timedelta(minutes=10)
 HISTORY_SPAN = timedelta(hours=3)
@@ -26,16 +28,6 @@ RESET_SLACK = timedelta(minutes=5)
 # The most history points a window can hold (one per step over the span, and the newest): what a
 # reading from the home is cut to.
 HISTORY_POINTS = int(HISTORY_SPAN / HISTORY_STEP) + 2
-
-
-def _instant(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 PCT_MAX = 1000  # a percentage past this is no reading: `_cap`'s `int()` of an `inf` would stop every pass
@@ -63,7 +55,7 @@ def clean_windows(raw: Any) -> list[dict[str, Any]]:
         n = {
             "label": label,
             "pct": w["pct"] if isinstance(w["pct"], int) else round(pct, 1),  # an endpoint's whole number stays one
-            "resets": str(resets) if _instant(resets) is not None else None,
+            "resets": str(resets) if instant(resets) is not None else None,
         }
         if label in out and out[label]["pct"] >= n["pct"]:
             continue  # a label twice in one report: the higher stands
@@ -75,15 +67,15 @@ def _history(held: list[Any], at: str, pct: float) -> list[dict[str, Any]]:
     """`held` with (`at`, `pct`) added: the newest point always, one per `HISTORY_STEP` before it
     (a newest point less than a step after the one before it is replaced, not added to), and
     nothing older than `HISTORY_SPAN` behind the newest."""
-    when = _instant(at)
-    hist = [h for h in held if isinstance(h, dict) and _instant(h.get("at")) is not None]
+    when = instant(at)
+    hist = [h for h in held if isinstance(h, dict) and instant(h.get("at")) is not None]
     if when is None:
         return hist
-    hist = [h for h in hist if _instant(h["at"]) < when]  # type: ignore[operator]
-    if len(hist) >= 2 and _instant(hist[-1]["at"]) - _instant(hist[-2]["at"]) < HISTORY_STEP:  # type: ignore[operator]
+    hist = [h for h in hist if instant(h["at"]) < when]  # type: ignore[operator]
+    if len(hist) >= 2 and instant(hist[-1]["at"]) - instant(hist[-2]["at"]) < HISTORY_STEP:  # type: ignore[operator]
         hist.pop()  # the last was only ever the newest point: this one supersedes it
     hist.append({"at": at, "pct": pct})
-    return [h for h in hist if when - _instant(h["at"]) <= HISTORY_SPAN]  # type: ignore[operator]
+    return [h for h in hist if when - instant(h["at"]) <= HISTORY_SPAN]  # type: ignore[operator]
 
 
 def _since_drop(held: list[Any], pct: float) -> list[Any]:
@@ -94,14 +86,14 @@ def _since_drop(held: list[Any], pct: float) -> list[Any]:
 
 def _older(a: Any, b: Any) -> bool:
     """Whether instant `a` is before instant `b`, both known."""
-    ta, tb = _instant(a), _instant(b)
+    ta, tb = instant(a), instant(b)
     return ta is not None and tb is not None and ta < tb
 
 
 def _later(a: Any, b: Any) -> bool:
     """Whether reset `a` is later than reset `b` by more than `RESET_SLACK` — a known reset is
     later than an unknown one."""
-    ta, tb = _instant(a), _instant(b)
+    ta, tb = instant(a), instant(b)
     if ta is None:
         return False
     return tb is None or ta - tb > RESET_SLACK
@@ -183,24 +175,24 @@ def adopt(held: dict[str, Any] | None, theirs: Any) -> dict[str, Any]:
         o = old.get(label)
         # a roll is read only between two known resets: a window whose reset one side does not know
         # is the same window, and its newer confirmation stands (the review of this send)
-        known = o is not None and _instant(o.get("resets")) is not None and _instant(clean[0]["resets"]) is not None
+        known = o is not None and instant(o.get("resets")) is not None and instant(clean[0]["resets"]) is not None
         if o is not None and not (known and _later(clean[0]["resets"], o.get("resets"))):
             if known and _later(o.get("resets"), clean[0]["resets"]):
                 continue  # the home's is the window before its reset: the node has seen it roll
-            if not (_older(o.get("at"), w.get("at")) or (o.get("at") is None and _instant(w.get("at")))):
+            if not (_older(o.get("at"), w.get("at")) or (o.get("at") is None and instant(w.get("at")))):
                 continue  # one window, and the node confirmed it no earlier than the home
-        n: dict[str, Any] = {**clean[0], "at": w.get("at") if _instant(w.get("at")) else None}
+        n: dict[str, Any] = {**clean[0], "at": w.get("at") if instant(w.get("at")) else None}
         n["source"] = w.get("source") if w.get("source") in ("reported", "asked") else "reported"
         points = [
             {"at": str(h["at"]), "pct": p}
             for h in (w.get("history") if isinstance(w.get("history"), list) else ())
-            if isinstance(h, dict) and _instant(h.get("at")) is not None and (p := _pct(h.get("pct"))) is not None
+            if isinstance(h, dict) and instant(h.get("at")) is not None and (p := _pct(h.get("pct"))) is not None
         ]
-        n["history"] = sorted(points, key=lambda h: _instant(h["at"]))[-HISTORY_POINTS:]  # type: ignore[arg-type, return-value]
+        n["history"] = sorted(points, key=lambda h: instant(h["at"]))[-HISTORY_POINTS:]  # type: ignore[arg-type, return-value]
         out[label] = n
     reading: dict[str, Any] = {**held, "windows": list(out.values())}
-    if _instant(theirs.get("fetched")) is not None and (
-        _instant(held.get("fetched")) is None or _older(held.get("fetched"), theirs.get("fetched"))
+    if instant(theirs.get("fetched")) is not None and (
+        instant(held.get("fetched")) is None or _older(held.get("fetched"), theirs.get("fetched"))
     ):
         reading["fetched"] = str(theirs["fetched"])
         reading["source"] = theirs.get("source") if theirs.get("source") in ("reported", "asked") else "reported"
@@ -225,7 +217,7 @@ def asked_only_due(reading: dict[str, Any] | None, now: datetime, every: float, 
         pct = _pct(w.get("pct")) or 0.0
         if str(w.get("label")) not in watched and pct < 90:
             continue
-        when = _instant(w.get("at"))
+        when = instant(w.get("at"))
         if when is None or (now - when).total_seconds() >= every:
             return True
     return False
@@ -243,7 +235,7 @@ def rate(window: dict[str, Any]) -> float | None:
     kept points inside `RATE_SPAN` span less than `RATE_MIN`."""
     points = []
     for h in window.get("history") or ():
-        if isinstance(h, dict) and (t := _instant(h.get("at"))) is not None and (p := _pct(h.get("pct"))) is not None:
+        if isinstance(h, dict) and (t := instant(h.get("at"))) is not None and (p := _pct(h.get("pct"))) is not None:
             points.append((t, p))
     if not points:
         return None
@@ -270,8 +262,8 @@ def project(
         return windows
     out = []
     for w in windows:
-        at = _instant(w.get("at")) or _instant(fetched)
-        resets = _instant(w.get("resets"))
+        at = instant(w.get("at")) or instant(fetched)
+        resets = instant(w.get("resets"))
         held = _pct(w.get("pct"))
         if at is None or held is None or (resets is not None and resets <= now):
             out.append(w)
@@ -319,7 +311,7 @@ def gauges(
     entry = entry or {}
     bill = str(entry.get("billing") or billing or "subscription")
     reading = reading or {}
-    fetched = _instant(reading.get("fetched"))
+    fetched = instant(reading.get("fetched"))
     out: dict[str, Any] = {
         "billing": bill,
         "read_at": fetched.isoformat().replace("+00:00", "Z") if fetched else None,
@@ -336,7 +328,7 @@ def gauges(
         used = _pct(pct)
         used = None if used is None else min(100.0, used)
         keep = None if bill == "metered" else _bay(reserve)
-        resets = _instant(w.get("resets"))
+        resets = instant(w.get("resets"))
         return {
             "label": label,
             "pct": used,

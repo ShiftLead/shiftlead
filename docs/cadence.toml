@@ -65,6 +65,11 @@ precheck = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -
 # docs/reviews/ and docs/history/ are in: no test reads a review record (TD-1513), and test-docs holds the history's
 # shape. docs/synopses/ is in (TD-2667): a design PR writes its synopsis, and test-docs holds test_synopses.py. A glob over a file a test outside test-docs reads would let a PR that breaks that test merge on this
 # check; main's own precheck (design §6 *The precheck on main*) still runs the whole suite before a promote.
+# That command runs tests (test-docs), so it takes a suite slot as `precheck` does (agent-cadence TD-328, design §6
+# *Suites at once*, TD-3477): unset, a [precheck-paths] command takes none. A top-level key: every key in the table is
+# a glob list.
+precheck-paths-suite = "on"
+
 [precheck-paths]
 "docs/ledger/* docs/user_attention.md docs/user_attention/* docs/design/* docs/design.md docs/design-history.md docs/history/* docs/reviews/* docs/briefs/* docs/claude-memory/* docs/decisions/* docs/glossary.md docs/mockups/* docs/synopses/*" = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -mmin +1440 -exec chmod -R u+rwx {} + -exec rm -rf {} + 2>/dev/null; T=$(mktemp -d /var/tmp/pc.XXXXXX) && trap 'rm -rf \"$T\"' EXIT && pdm use \"$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)\" && TMPDIR=\"$T\" pdm sync -G ui -G dev && pdm run python src/sessionorc/agent_cadence.py -C . run hostlog.py validate --repo-config docs/ledger/log-sources.toml --ledger docs/ledger && pdm run python src/sessionorc/agent_cadence.py -C . run ledger.py --check && pdm run lint && TMPDIR=$T TERM=xterm-256color pdm run test-docs --basetemp=$T/p"
 
@@ -87,4 +92,4 @@ precheck = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -
 # full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `sync.sh --pin`.
 [agent-cadence]
 source = "https://github.com/ShiftLead/agent-cadence"
-ref = "1732b7960e313df962297930052eb7d7dcb510fe"
+ref = "57a661a0f86db7d6c41caa11d0f0d418f14b2813"

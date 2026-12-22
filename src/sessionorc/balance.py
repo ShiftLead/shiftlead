@@ -15,17 +15,11 @@ import re
 from datetime import datetime, timedelta
 from typing import Any
 
+from sessionorc.instants import instant
+
 REVIEW_BOUND = timedelta(hours=2)  # §6 *Balance*: the queue's bound where no live member carries one
 FLAP = timedelta(minutes=10)  # §6 *Balance*: a mark that comes and goes inside this tells once
 CLEAR = "the line is clear again: pick as your lane says (design §6 *Balance*)"  # the ring of a refused member
-
-
-def _when(text: Any) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        return None
-    return t if t.tzinfo is not None else None
 
 
 def span(text: Any) -> timedelta | None:
@@ -68,13 +62,13 @@ def crossed(
         if "prs" in balance and n > balance["prs"]:
             mine.append({"line": "prs", "value": n, "limit": balance["prs"]})
         if oldest_limit is not None:
-            born = [t for p in prs["open"] if isinstance(p, dict) and (t := _when(p.get("created")))]
+            born = [t for p in prs["open"] if isinstance(p, dict) and (t := instant(p.get("created")))]
             if born and (age := now - min(born)) > oldest_limit:
                 limit = int(oldest_limit.total_seconds())
                 mine.append({"line": "oldest", "value": int(age.total_seconds()), "limit": limit})
         if mine and not out:
             out, where = mine, root
-    if balance.get("review") and (since := _when(oldest_waiting)) and (waited := now - since) > bound:
+    if balance.get("review") and (since := instant(oldest_waiting)) and (waited := now - since) > bound:
         out.append({"line": "review", "value": int(waited.total_seconds()), "limit": int(bound.total_seconds())})
     if not out and unknown:
         return None
@@ -111,7 +105,7 @@ def _line_words(c: dict[str, Any]) -> str:
 
 def _since(mark: dict[str, Any]) -> str:
     """The mark's `since` in the home's clock, the weekday before it when it is not today."""
-    if (at := _when(mark.get("since"))) is None:
+    if (at := instant(mark.get("since"))) is None:
         return ""
     at = at.astimezone()
     day = "" if at.date() == datetime.now().astimezone().date() else at.strftime("%a ")

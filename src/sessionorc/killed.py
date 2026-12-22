@@ -22,6 +22,8 @@ from typing import Any
 
 from sessionorc import naming, paths
 from sessionorc.agent_common import OOM_MATCH, OOM_READ_S
+from sessionorc.instants import instant
+from sessionorc.models import is_ended
 
 log = logging.getLogger(__name__)
 
@@ -102,16 +104,6 @@ def path() -> Path:
 
 def empty() -> dict[str, Any]:
     return {"since": None, "incidents": []}
-
-
-def _instant(stamp: Any) -> datetime | None:
-    if not isinstance(stamp, str) or not stamp:
-        return None
-    try:
-        got = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return got if got.tzinfo is not None else got.replace(tzinfo=UTC)
 
 
 def stamp(at: datetime) -> str:
@@ -213,12 +205,12 @@ def holds_of(rec: Any, opened: Any = None) -> dict[str, Any]:
 def takeable(addr: str, rec: Any, since: datetime | None) -> bool:
     """A record the pass takes (§4.2 *The pass*): `exited` or `closed`, its ending the machine's (`machine_ended`),
     `ended.at` after `since`; never a tools shell."""
-    if naming.is_tools(addr.split("@", 1)[0]) or getattr(rec, "state", None) not in ("exited", "closed"):
+    if naming.is_tools(addr.split("@", 1)[0]) or not is_ended(rec):
         return False
     ended = getattr(rec, "ended", None)
     if not machine_ended(ended):
         return False
-    at = _instant(ended.get("at"))
+    at = instant(ended.get("at"))
     return at is not None and (since is None or at > since)
 
 
@@ -245,7 +237,7 @@ def take(
     if book.get("since") is None:
         book["since"] = stamp(now)
         changed = True
-    since = _instant(book["since"])
+    since = instant(book["since"])
     held = _held(book)
     found = []
     for addr, rec in graph.items():
@@ -254,7 +246,7 @@ def take(
         at = str(rec.ended.get("at"))
         if (addr, at) in held:
             continue
-        found.append((_instant(at), addr, rec))
+        found.append((instant(at), addr, rec))
     for at_, addr, rec in sorted(found, key=lambda t: (t[0], t[1])):
         at = str(rec.ended.get("at"))
         host = str(getattr(rec, "host", "") or home)
@@ -270,9 +262,9 @@ def take(
                 "sessions": [],
             }
             book["incidents"].append(inc)
-        if at_ < (_instant(inc["from"]) or at_):
+        if at_ < (instant(inc["from"]) or at_):
             inc["from"] = at
-        if at_ > (_instant(inc["to"]) or at_):
+        if at_ > (instant(inc["to"]) or at_):
             inc["to"] = at
         inc["sessions"].append(
             {
@@ -293,7 +285,7 @@ def take(
 def ready(inc: Mapping[str, Any], now: datetime) -> bool:
     """An incident is ready once no session has joined it for `KILLED_QUIET` (its newest `seen`), or `KILLED_GAP` has
     passed since its first `seen`, whichever comes first."""
-    seen = [s for ln in inc.get("sessions") or () if (s := _instant(ln.get("seen"))) is not None]
+    seen = [s for ln in inc.get("sessions") or () if (s := instant(ln.get("seen"))) is not None]
     if not seen:
         return False
     return now - max(seen) >= KILLED_QUIET or now - min(seen) >= KILLED_GAP
@@ -321,12 +313,12 @@ def settled_word(line: Mapping[str, Any], graph: Mapping[str, Any]) -> str | Non
     rec = graph.get(line["id"])
     if rec is None:
         return "forgotten"
-    at = _instant(line["ended"].get("at"))
+    at = instant(line["ended"].get("at"))
     sup = getattr(rec, "superseded_by", None)
     if sup:
         nxt = _successor(graph, line["id"], str(sup))
         return "restarted" if getattr(nxt, "unattended", False) else "resumed"
-    created = _instant(getattr(rec, "created", None))
+    created = instant(getattr(rec, "created", None))
     ended = getattr(rec, "ended", None)
     still = isinstance(ended, Mapping) and str(ended.get("at") or "") == str(line["ended"].get("at") or "")
     if (created is not None and at is not None and created > at) or not still:
@@ -354,13 +346,13 @@ def shown(inc: Mapping[str, Any], now: datetime) -> bool:
     `to`, whichever comes first."""
     if inc.get("dismissed"):
         return False
-    to = _instant(inc.get("to"))
+    to = instant(inc.get("to"))
     if to is not None and now - to >= KILLED_SHOWN_TO:
         return False
     lines = inc.get("sessions") or []
     marks = [ln.get("settled") for ln in lines]
     if lines and all(isinstance(m, Mapping) for m in marks):
-        last = max((t for m in marks if (t := _instant(m.get("at"))) is not None), default=None)
+        last = max((t for m in marks if (t := instant(m.get("at"))) is not None), default=None)
         if last is not None and now - last >= KILLED_SHOWN_SETTLED:
             return False
     return True

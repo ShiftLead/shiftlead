@@ -138,7 +138,8 @@ async def test_a_claim_is_drawn_at_the_next_tick_and_a_state_waits(home):
 
 async def test_the_queue_event_carries_no_reading(home):
     await home._queue_pass(NOW)
-    assert home.sent == [{"event": "queue"}]
+    assert [{k: v for k, v in e.items() if k != "counts"} for e in home.sent] == [{"event": "queue"}]
+    assert all(isinstance(e.get("counts"), dict) for e in home.sent)  # the counts it was derived from (TD-3217)
     assert [c["id"] for c in (await home.rpc_queue())["cards"]] == ["r#TD-002", "r#TD-001"]
 
 

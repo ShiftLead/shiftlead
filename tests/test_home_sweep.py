@@ -262,9 +262,18 @@ def test_a_home_with_no_registered_repo_removes_no_board_tree(tmp_path):
 @pytest.mark.unit
 def test_a_board_tree_mid_press_is_kept_busy(tmp_path):
     home, _repo, tree = board_tree(tmp_path)
-    with board_mod._EDIT:
+    with board_mod.tree_lock_named(tree.parent.name):
         t = boards(home, ["other"])
     assert tree.exists() and (str(tree), homesweep.BUSY) in t.kept
+
+
+@pytest.mark.unit
+def test_a_press_on_another_repo_s_tree_keeps_no_board_tree_busy(tmp_path):
+    """§4.4 *One lock a tree* (TD-3194): the sweep skips only the tree whose lock is held."""
+    home, _repo, tree = board_tree(tmp_path)
+    with board_mod.tree_lock_named("other"):
+        t = boards(home, ["other"])
+    assert not tree.exists() and str(tree) in t.gone_paths
 
 
 @pytest.mark.unit
@@ -326,7 +335,7 @@ def test_a_young_board_tree_stays_and_keeps_no_reason(tmp_path):
 @pytest.mark.unit
 def test_a_dry_run_counts_a_board_tree_and_removes_nothing_even_mid_press(tmp_path):
     home, _repo, tree = board_tree(tmp_path)
-    with board_mod._EDIT:
+    with board_mod.tree_lock_named(tree.parent.name):
         t = boards(home, ["other"], dry=True)
     assert tree.exists() and str(tree) in t.gone_paths
 
@@ -404,7 +413,7 @@ async def test_the_host_agent_keeps_board_trees_while_an_adapter_cannot_name_its
 
     await park_ticks(agent)
     home, _repo, tree = board_tree(tmp_path)
-    assert home == paths.home()
+    assert home.resolve() == paths.home().resolve()  # the agent fixture's home is a link (TD-3066)
     f = put(home, "statusline/nobody.json")
     monkeypatch.setattr(agent, "_repos", {"/r/other": {"root": "/r/other"}})
     if blind:

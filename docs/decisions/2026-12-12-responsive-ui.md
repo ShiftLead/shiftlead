@@ -1,7 +1,7 @@
 # Making every press and every page answer within a second
 
 **Date:** 2026-12-12 · **Status:** decided, designed as TD-3190 (design §4.5 *Responsiveness*, §4.4 *The rows a page
-draws*, *A press is an operation*); not built · **Asked by:** Paul — *the shiftlead ui is still not as responsive as it
+draws*, *A press is an operation*); built in part, what is left is filed under TD-3190 · **Asked by:** Paul — *the shiftlead ui is still not as responsive as it
 should be … we want it to be immediately responsive (a second or less) on any press … this may mean decoupling the UI
 from the backend and using a queue of some sort for backend items.*
 
