@@ -1,19 +1,14 @@
 {
- "base": "7593d4458a72af13ad67b9e15b1e5ec9c34c8be3",
- "ended": {
-  "at": "2026-12-18T18:24:49Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "nothing-found",
-  "reason": "Read the 42 first-parent PRs in 35a3aeea..7593d445 (src and docs/design): design/glossary/history diffs against code for TD-3415, 3421, 3185, 3247, 3381, 3368, 3346, 3443, 3423, 3428, 3431; every Resolved line of the archived entries (paths and named tests/functions exist); every src/scripts/tests/docs path and backticked name added to design or glossary; 'designed, not built' marks (none left for a built entry); refactor PRs (3425, 3426) leave no stale names. No drift found. The doc-bound test run did not report a result in its time limit."
- },
+ "base": "91928a710ea29b14eaaacacf93720b7c67e1ccff",
+ "ended": null,
  "handed": [
   {
    "pr": 5909,
    "read_from": "4cbf26f0f5e48d773cfa59d0e22073aea03292f1"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "7593d4458a72af13ad67b9e15b1e5ec9c34c8be3",
- "started_at": "2026-12-18T18:07:23Z"
+ "started_at": "2026-12-22T22:00:58Z"
 }
