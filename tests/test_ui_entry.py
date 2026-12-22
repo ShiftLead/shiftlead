@@ -649,7 +649,7 @@ def test_the_form_draws_the_name_box_beside_open_a_session_and_sends_what_it_hol
     js = (root / "static" / "app.js").read_text()
     assert 'const typed = () => (named && nameBox.value.trim() ? nameBox.value : "");' in js
     assert "if (!named) nameBox.value = v.default" in js and 'nameBox.placeholder = v.default || "";' in js
-    assert re.search(r"/api/entry/plan\?repo=.*\$\{q\}", js) and "name: typed() })" in js
+    assert re.search(r"/api/entry/plan\?repo=.*\$\{q\}", js) and "name: typed(), op, wait: AO.OP_WAIT })" in js
     assert '$("#entrygo").disabled = !!v.name_why;' in js
 
 

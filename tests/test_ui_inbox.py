@@ -2331,7 +2331,7 @@ def test_the_unpushed_row_can_be_answered_from_the_row():
     assert "data-confirm=" in html and "under its own name" in html
     assert "Details" in html  # what was there stays
     js = (UI / "static" / "app.js").read_text()
-    assert 'act(id, "resume", { push: action === "reopen-push" })' in js
+    assert 'act(id, "resume", { push: action === "reopen-push" }, opPress)' in js
     assert 'data-act="resume-form"' in js  # the Focus banner's second control
     assert "Resume this conversation" not in js  # the link that carried no name is gone
 

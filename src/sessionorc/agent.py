@@ -2345,6 +2345,9 @@ class HostAgent(
         reading, bound, extra = _review(review), _context_bound(context_bound), _scale(scale)
         scale = extra  # the launch record keeps the mark as the record does (`launch_params(locals())`)
         starts = _start_time(start_at, unattended, run_until)
+        # a page's start is an operation from here (§4.4, TD-3195), on the record its name is taken for: the
+        # worktree, the room test, the name's holder and the pane all run behind it. Refusals above are at once
+        self._op_start("create", f"session:{naming.base_id(directory, repo, name) if name.strip() else 'new'}")
         if held and (not ((seat or extra) and unattended) or starts or resume):
             raise RpcError(
                 "held writes a seat's or an extra's record alone, closed, for rule 3 or 14 to fill: it takes a seat "
@@ -3796,6 +3799,9 @@ class HostAgent(
             raise RpcError("a close's reap why is the home's word: a session closes with reap true or false")
         if if_ended and not mail.is_person(caller):
             raise RpcError("a close's if_ended is the home's word: a session closes without it")
+        self._get(id)  # an unknown id is refused at once: no operation
+        # a page's **Close** is an operation from here (§4.4, TD-3195): the reap after the `closed` save may run long
+        self._op_start("close", f"session:{id}")
         return await self._close(id, caller, closer, reap, restart, if_ended=if_ended)
 
     def _unread_refused(self, s: Session, by: Mapping[str, Any] | None) -> None:

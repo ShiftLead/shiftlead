@@ -161,6 +161,26 @@ async function run() {
   const other = row("m7", { op: "op-elsewhere", words: "not done: no", sent: "1", actor: "person" });
   AO.restoreRowErrs(root([other]), {});
   out.other = other.er.textContent;
+  // a session's Close is an operation too, its end the call's answer (TD-3195); any other session press is not
+  opsAnswer = { started: "S1", ops: [] };
+  answer = { state: "running", started: "S1" };
+  const c1 = settle(AO.act("ao-r-w", "close", {}, { was: "", msg: "" }));
+  await tick(); await tick();
+  const closing = posted[posted.length - 1];
+  AO.opHeard({ id: closing.body.op, state: "done", result: { id: "ao-r-w", state: "closed" } });
+  out.close = { path: closing.path, wait: closing.body.wait, got: await c1 };
+  answer = { ok: true };
+  await AO.act("ao-r-w", "kill", {}, { was: "", msg: "" });
+  out.kill_body = posted[posted.length - 1].body;
+  // a start answered *running*: its operation's result names the session, and a failure lands on the form
+  const run = { ok: true, op: "op-s", state: "running", started: "S1", name: "td-9", form_on_fail: "/new?name=td-9" };
+  const s1 = AO.startedOr(run, { msg: "" });
+  AO.opHeard({ id: "op-s", state: "done", result: { id: "ao-r-td-9", name: "td-9" } });
+  out.started = await s1;
+  const s2 = AO.startedOr({ ...run, op: "op-t" }, { msg: "" });
+  AO.opHeard({ id: "op-t", state: "failed", error: "no room & more", sent: false });
+  out.unstarted = await s2;
+  out.at_once = await AO.startedOr({ ok: false, form: "/new", why: "taken" }, {});
   console.log(JSON.stringify(out));
 }
 run().catch((e) => { console.error(e); process.exit(1); });
@@ -219,3 +239,14 @@ def test_the_page_waits_on_its_operation_and_draws_the_homes_line(tmp_path):
     again = "It now reads as above; press again to answer it."
     assert got["match"]["drawn"] == f"Not decided: fresh. Nothing was sent. {again}"
     assert got["other"] == "Not done: no. Pressed by you, on another page."
+
+
+def test_a_sessions_close_and_start_wait_on_their_operation(tmp_path):
+    got = _run(tmp_path)
+    assert got["close"]["path"] == "/api/sessions/ao-r-w/close" and got["close"]["wait"] == 0.15
+    assert got["close"]["got"] == {"ok": True, "v": {"id": "ao-r-w", "state": "closed"}}
+    assert got["kill_body"] == {}, "a control the home does not run as an operation is sent as before"
+    assert got["started"]["id"] == "ao-r-td-9" and got["started"]["name"] == "td-9"
+    assert got["unstarted"] == {"ok": False, "form": "/new?name=td-9&why=no%20room%20%26%20more",
+                                "why": "no room & more"}  # fmt: skip
+    assert got["at_once"] == {"ok": False, "form": "/new", "why": "taken"}
