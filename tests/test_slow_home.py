@@ -22,8 +22,7 @@ from test_ask_lift import _worker
 from test_ledger_lift_reply import _stopped
 
 from sessionorc import agent_ops, board
-from sessionorc.agent_common import RpcError
-from sessionorc.client import LocalClient
+from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import ARG_LIMIT
 
 pytestmark = pytest.mark.integration
@@ -201,7 +200,7 @@ async def test_a_session_press_that_names_no_wait_keeps_no_operation(agent, tmp_
 async def test_a_start_its_arguments_refuse_is_no_operation(agent, tmp_path, bad):
     """A refusal from the call's own arguments is answered at once and leaves no failed line behind (§4.4)."""
     async with LocalClient() as me:
-        with pytest.raises(RpcError):
+        with pytest.raises(AgentError):
             await me.call("create", **{**_shell(tmp_path, "w"), **bad}, op="op-refused", wait=0.15)
         assert (await me.call("ops", ids=["op-refused"]))["ops"] == []
 
