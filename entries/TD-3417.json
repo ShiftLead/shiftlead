@@ -2,18 +2,19 @@
  "id": "TD-3417",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3417",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3417",
  "pr": 6437,
- "entered_at": "2026-12-22T14:59:16Z",
+ "entered_at": "2026-12-22T15:03:03Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 1,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "65471bf5953fd27090af72e438ec9aac7a2e32ee",
+   "head": "f1253a54720d1a854bfe83b96413a24d502a446b",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "65471bf5953fd27090af72e438ec9aac7a2e32ee",
@@ -210,6 +211,70 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T14:59:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6437 at f1253a547. Precheck green. The 17 December agent-cadence figures (0 pickable, 1 design, 7 for you, 2 blocked) reproduce from that ledger at d260018. 1 (blocking). The counts still include work the launcher will not offer. classify reads only the entry's header and marks, so an entry with an open stage record (e.g. a design PR waiting on a Go, with no session) or an open PR that \u00a74.9c Ways in refuses (draft, held, outside the org) still counts pickable or design. stage_pass.new_targets skips an entry with an open record. Yet \u00a74.4 says the three kinds count 'what a session can take now and nothing else', the synopsis says 'When a team has none, the bar shows none', and the entry's Fix 2 says pickable is only what the launcher would offer. So an idle team can still read '1 design'. Either count such entries apart (classify takes that fact) or say in \u00a74.4 and the synopsis that they stay counted, and why, and narrow the claim and TD-3487's Done when. 2 (blocking). \u00a74.5a row 'card: compact' was not updated. It still says the member's count is what its lane takes by lane_matches and nobody holds. The new \u00a74.4 'A member's own count' says it is only what a session can take (no entry the person owns, though a free-pick lane matches it; no entry needing a team), and TD-3487 builds that. Update the row, with the TD-3487 designed mark. 3 (minor). \u00a74.4 says 'An entry the person owns that is also blocked or waiting counts blocked', and the synopsis repeats it. The table's first row contradicts it: decision (paul) wins over an open id or a wait, so it counts for you. Since every Owner: paul entry that waits on a decision carries that gate (TD-1374), say the rule holds only for an owned entry with no decision (paul), in both places.",
+   "by": "ao-shiftlead-first-read-td-3417",
+   "to": "design",
+   "head": "f1253a54720d1a854bfe83b96413a24d502a446b",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3417",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T14:59:46Z",
+    "ended": "2026-12-22T15:03:03Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 2439018,
+      "cache_write": 177460,
+      "input": 36,
+      "output": 19238,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1462
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 4378,
+      "cache_read": 626768,
+      "cache_write": 71210,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.454
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T15:03:03Z"
   }
  ],
  "intent": null,
