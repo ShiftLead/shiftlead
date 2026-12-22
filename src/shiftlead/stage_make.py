@@ -31,7 +31,7 @@ from typing import Any
 from sessionorc import board
 from shiftlead import flow3
 from shiftlead.stage_acts import Act, Reading, choose, closed_expired
-from shiftlead.stage_end import ARCHIVE, _apply, _stage_or_none, destination
+from shiftlead.stage_end import ARCHIVE, ForgeFacts, Refused, _apply, _stage_or_none, destination
 from shiftlead.stage_start import NoRoom, NotStarted, Work
 from shiftlead.stagerecord import (
     ANY,
@@ -41,11 +41,13 @@ from shiftlead.stagerecord import (
     StateMoved,
     _now,
     answer_move,
+    answer_words,
     asked_from,
     bare,
     new_record,
     question_parts,
     run_of,
+    with_closing,
 )
 
 log = logging.getLogger(__name__)
@@ -314,7 +316,7 @@ def _ask(
             person,
             ask,
             context,
-            answers,
+            with_closing(answers, record.get("pr"), s.pr_state),
             blocked=record.get("blocked"),
             base=record,
             after_merge=s.pr_state == "merged",
@@ -439,8 +441,9 @@ def _unapplied(store: StageStore, record: dict[str, Any], label: str) -> Made:
 
 
 def _answer(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, Any], person: str, run: Run) -> Made:
-    """The person's lifted label, mapped to a move by the record's answer map (act 2). An answer at a limit or the cap
-    takes the stopped move, in the person's own words too, and only it starts that move's count and the cap's again.
+    """The person's lifted label, mapped to a move by the record's answer map (act 2), the words kept its label with
+    what it leads to. An answer in the person's own words at a limit or the cap takes the stopped move, and any answer
+    there that moves the entry, one naming a stage included, starts that move's count and the cap's again.
     The move is not counted. `run` is the holder's that `_mark_waiting` kept, None where the question cleared it: an
     answer that moves the stage, or asks again, is the write that ends it and its row carries it (§4.9c)."""
     label = str(s.lifted)
@@ -449,7 +452,7 @@ def _answer(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str
     if s.pr_state == "merged" and not _knew_merge(record):
         return _unapplied(store, record, label)
     move, words = answer_move(record.get("answers") or {}, label)
-    return _move(store, record, s, doc, person, run, label, move, words)
+    return _move(store, record, s, doc, person, run, label, move, answer_words(record, words))
 
 
 def _adopted_answer(
@@ -479,6 +482,18 @@ def _adopted_answer(
     return _move(store, record, s, doc, person, run, label, None, label)
 
 
+def _close_pr(store: StageStore, record: dict[str, Any], words: str) -> str | None:
+    """Close the record's open pull request before its entry is archived, with a comment naming the entry and the
+    answer, its branch deleted on the forge (§4.9c *An answer that archives closes the entry's open pull request
+    first*): None, or why it could not be."""
+    said = f"{record['id']} is archived by the person's answer, so this pull request is closed unmerged: {words}"
+    try:
+        ForgeFacts(store.root).close_pull_request(int(record["pr"]), said, str(record.get("branch") or ""))
+    except Refused as e:
+        return str(e)
+    return None
+
+
 def _move(
     store: StageStore,
     record: dict[str, Any],
@@ -499,6 +514,8 @@ def _move(
     if move is None and stopped:
         move = {"blocked": True}
     if isinstance(move, dict) and move.get("archive"):
+        if s.pr_state == "open" and record.get("pr") and (why := _close_pr(store, record, words)):
+            return Made(False, f"its open pull request could not be closed, so nothing was archived: {why}")
         try:
             store.archive(str(record["id"]), f"the person's answer: {words}")
         except board.Refused as e:  # the record still waits, so the next pass tries again
@@ -516,7 +533,7 @@ def _move(
         ask = "The stage that answer names has left the flow, which stage next?"
         context = f"The answer {label} goes to {to}."
         return _ask(store, record, s, person, ask, context, _to_stages(doc), "answer-stage-gone", run)
-    if isinstance(move, dict):
+    if stopped:  # a question at a limit or the cap: any answer that moves the entry restarts its counts (*Limits*)
         record.setdefault("counts", {}).pop(blocked.get("count"), None)
         record["moves"] = 0
     row = {"from": record["stage"], "outcome": "answer", "reason": words, "by": person, "to": to, "head": None}

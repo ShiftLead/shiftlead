@@ -1742,6 +1742,38 @@ def question_detail(ask: str, parts: Mapping[str, Any]) -> tuple[dict[str, Any],
     return detail, context
 
 
+def question_refused(ask: str, answers: Sequence[str], parts: Mapping[str, Any], recommend: int | None) -> str | None:
+    """Why the ledger's or the board's writer would refuse this question, tried on an entry and an item that exist
+    nowhere, or None: what a landing would meet once its session has gone (§4.9c *The stage's question*, *The check*).
+    Nothing is read or written. `answers` are unmarked, `recommend` the index of the recommended one."""
+    day = datetime.now(UTC).date().isoformat()
+    marked = marked_answers(answers, recommend)
+    labels = [a.split(ledgerboard.CONSEQUENCE_SEP, 1)[0].strip() for a in answers]
+    lifts = [x for x in labels if not ledgerboard.waiting_only(x)]
+    detail, context = question_detail(ask, {**parts, "recommend": recommend})
+    text = "## TD-1: A trial\n\n**Status:** Open\n**Blocked by:** decision (person)\n\n**Why:** a trial.\n"
+    sections = {"Ask": ask, "Context": context, "Lifts": " | ".join(lifts), "Answers": " | ".join(marked)}
+    try:
+        for name, words in sections.items():
+            text = ledgerboard.edit_entry(text, "edit", section=name, words=words, today=day)
+        ledgerboard.item_file(
+            ask,
+            day,
+            day,
+            None,
+            None,
+            "TD-1 decision (person)",
+            kind="decide",
+            answers=list(answers),
+            default=recommend,
+            detail=detail,
+            lifts=lifts,
+        )
+    except ledgerboard.Refused as e:
+        return str(e)
+    return None
+
+
 def ask_on_entry(
     root: str | Path,
     tid: str,

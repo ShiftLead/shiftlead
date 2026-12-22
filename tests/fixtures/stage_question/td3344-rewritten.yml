@@ -1,0 +1,22 @@
+ask: Should the design drop the plain Python it adds to every session, or keep it and fix how it behaves in a container?
+answers:
+  - label: Drop the added Python
+    leads: a session takes it out, each session keeps the Python it had, and the design is read again
+    move: carry-on
+  - label: Keep it and fix containers
+    leads: a session adds it on this machine only, never in a container, and the design is read again
+    move: carry-on
+  - label: Not yet
+    leads: nobody works on it, and you are asked again in 30 days
+    move: not-yet
+recommend: 1
+because: Each read found one more place where the added commands misbehave, and nothing needs the added Python.
+context:
+  about: This design stops a session from damaging the running copy of shiftlead by accident. It does so by giving
+    each session a small folder of commands of its own.
+  rounds:
+    - The check for a damaged copy missed the worst case, a restart after the damage.
+    - A developer's trial run could have redirected the commands of every live session.
+    - A first install with no service set up would have left sessions without the commands.
+    - In a container, the added Python would hide the project's own.
+  open: Only the last is open. A smaller point, the commands going missing after a rollback, is fixed with either answer.
