@@ -259,12 +259,16 @@
   // a Start session or a Resume whose create failed after its press was answered *running* lands on the form, as a
   // refusal answered at once does: the route's own URL with the home's words on it
   AO.formWith = (url, why) => `${url}${url.includes("?") ? "&" : "?"}why=${encodeURIComponent(why)}`;
-  // a session's start, its press sent as an operation: `{id}` once it has started, or `{form, why}`
+  // a start whose operation the home no longer keeps (done ten minutes ago) has no session to name: no Focus page
+  AO.START_LOST = "started — the page lost its answer: it is on Sessions";
+  // a session's start, its press sent as an operation: `{id}` once it has started, `{form, why}` where it failed, or
+  // `{lost, why}` where it ended and the page lost its answer
   AO.startedOr = async (res, press) => {
     if (!res.form_on_fail) return res;
     try {
       const made = await AO.opAnswer(res, press);
-      return { ...res, id: (made || {}).id, name: (made || {}).name || res.name };
+      if (!made || !made.id) return { ok: false, lost: true, why: AO.START_LOST };
+      return { ...res, id: made.id, name: made.name || res.name };
     } catch (e) { return { ok: false, form: AO.formWith(res.form_on_fail, e.message), why: e.message }; }
   };
   // §4.5 *A press asks a build; only its own page's re-read waits* (TD-3262): the last press serial this tab was
@@ -2943,6 +2947,7 @@
         if (!got.ok) { let t = got.statusText; try { t = (await got.json()).detail || t; } catch (e) {} throw new Error(t); }
         const r = await AO.startedOr(await got.json(), opPress);
         if (r.form) { say(`start session needs the form: ${r.why}`, true); moving = true; location.href = r.form; return; }
+        if (r.lost) { say(r.why, true); if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage(); return; }
         const to = `/focus/${r.focus || r.id}${AO.poppedId ? "?window=1" : ""}`;
         // an item's **Open session** puts its id on the clipboard for the person to paste, typing nothing into the
         // session (§4.5 screen 12 *Started from an item*); refused (plain http off localhost), the toast shows it
@@ -2994,6 +2999,7 @@
         pressed();
         const r = await AO.startedOr(await act(id, "resume", { push: action === "reopen-push" }, opPress), opPress);
         if (r.form) { say(`resume needs the form: ${r.why}`, true); moving = true; location.href = r.form; return; }
+        if (r.lost) { say(r.why, true); if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage(); return; }
         say("resumed — same name, same record, its mail came with it", true);
         moving = true;
         location.href = `/focus/${r.id}${AO.poppedId ? "?window=1" : ""}`;
@@ -6259,7 +6265,7 @@
         say("starting…");
         try { got = { ...got, id: ((await AO.opAnswer(got, { clock })) || {}).id }; }
         catch (e) { $("#entrygo").disabled = false; return say(e.message); }
-        if (!got.id) { $("#entrygo").disabled = false; return say("started — the page lost its answer: it is on Sessions"); }
+        if (!got.id) { $("#entrygo").disabled = false; return say(AO.START_LOST); }
       }
       try { localStorage.setItem(AO.draftKey(got.id), got.text); } catch (_) { /* no storage: Focus opens with an empty composer */ }
       // …and Focus opens it, filled and focused, once: a draft the person folded stays on the bar (TD-500)

@@ -2345,9 +2345,6 @@ class HostAgent(
         reading, bound, extra = _review(review), _context_bound(context_bound), _scale(scale)
         scale = extra  # the launch record keeps the mark as the record does (`launch_params(locals())`)
         starts = _start_time(start_at, unattended, run_until)
-        # a page's start is an operation from here (§4.4, TD-3195), on the record its name is taken for: the
-        # worktree, the room test, the name's holder and the pane all run behind it. Refusals above are at once
-        self._op_start("create", f"session:{naming.base_id(directory, repo, name) if name.strip() else 'new'}")
         if held and (not ((seat or extra) and unattended) or starts or resume):
             raise RpcError(
                 "held writes a seat's or an extra's record alone, closed, for rule 3 or 14 to fill: it takes a seat "
@@ -2419,6 +2416,9 @@ class HostAgent(
                     f"({ARG_LIMIT:,}): put text that long in a file and tell the session to read it "
                     "(design §4.3, TD-068)"
                 )
+        # a page's start is an operation from here (§4.4, TD-3195), on the record its name is taken for: the
+        # worktree, the room test, the name's holder and the pane run behind it. Argument refusals are above
+        self._op_start("create", f"session:{naming.base_id(directory, repo, name) if name.strip() else 'new'}")
         if not (starts or held) and (why := await asyncio.to_thread(self._server_refusal)):
             # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
             # `_start` asks it again (design §4.1, TD-2514)

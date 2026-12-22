@@ -499,7 +499,7 @@ const press = new Function("b", "row", "fetch", "navigator", "location", "AO", "
   const out = {}, posted = {};
   for (const [name, focus, item, refuse, card = "s#TD-20"] of [
     ["copied", "ao-p", "m-41", false], ["refused", "ao-p", "m-41", true], ["started", "", "m-41", false],
-    ["entry", "ao-p", "", false], ["bare", "ao-p", "", false, ""],
+    ["entry", "ao-p", "", false], ["bare", "ao-p", "", false, ""], ["lost", "", "", false],
   ]) {
     const seen = [], loc = { href: "/queue" };
     const clip = { writeText: async (t) => {
@@ -507,7 +507,8 @@ const press = new Function("b", "row", "fetch", "navigator", "location", "AO", "
       if (refuse) throw new Error("no");
     } };
     // the press is sent as an operation (TD-3195); answered at once here, so `startedOr` hands the answer back
-    const ao = { poppedId: "", OP_WAIT: 0.15, mintKey: () => "op-1", opMineAdd: () => {}, startedOr: async (r) => r,
+    const ao = { poppedId: "", OP_WAIT: 0.15, mintKey: () => "op-1", opMineAdd: () => {},
+      startedOr: async (r) => (name === "lost" ? { ok: false, lost: true, why: "the page lost its answer" } : r),
       unPend: () => seen.push("unpend"),
       toast: (t, bad, to) => seen.push(`toast ${t} → ${to}`) };
     const got = { ok: true, json: async () => (focus ? { ok: true, focus } : { ok: true, id: "ao-n", name: "td-9" }) };
@@ -548,6 +549,7 @@ def test_an_items_open_session_copies_its_id_and_the_toast_shows_it_where_refuse
         "started": ["say started td-9 on m-41", "href /focus/ao-n"],
         "entry": ["href /focus/ao-p"],
         "bare": ["href /focus/ao-p"],
+        "lost": ["say the page lost its answer", "href /queue"],
     }
     # the item's press names its item and card, so the prompt names the item and the road checks the card's start
     op = {"op": "op-1", "wait": 0.15}

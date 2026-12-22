@@ -181,6 +181,21 @@ async function run() {
   AO.opHeard({ id: "op-t", state: "failed", error: "no room & more", sent: false });
   out.unstarted = await s2;
   out.at_once = await AO.startedOr({ ok: false, form: "/new", why: "taken" }, {});
+  // the operation no longer kept and the home not restarted: no session to name, so no Focus page to go to
+  const s3 = AO.startedOr({ ...run, op: "op-old" }, { msg: "" });
+  opsAnswer = { started: "S1", ops: [] };
+  while (timers.length) { await timers.shift()(); await tick(); }
+  out.lost = await s3;
+  // …and **Resume**, run as itself, says so and stays
+  const js = fs.readFileSync(process.argv[2], "utf8");
+  const block = js.slice(js.indexOf('if (action === "resume" || action === "reopen-push") {'),
+    js.indexOf("// §4.5a **Have a session do it** on a line naming"));
+  const press = new Function("action", "act", "id", "AO", "pressed", "say", "opPress", "location",
+    "return (async () => { let moving = false; " + block + " })();");
+  const said = [], loc = { href: "/" };
+  const lost = { startedOr: async () => out.lost };
+  await press("resume", async () => ({}), "ao-r-w", lost, noop, (t) => said.push(t), {}, loc);
+  out.lost_resume = [...said, loc.href];
   console.log(JSON.stringify(out));
 }
 run().catch((e) => { console.error(e); process.exit(1); });
@@ -250,3 +265,6 @@ def test_a_sessions_close_and_start_wait_on_their_operation(tmp_path):
     assert got["unstarted"] == {"ok": False, "form": "/new?name=td-9&why=no%20room%20%26%20more",
                                 "why": "no room & more"}  # fmt: skip
     assert got["at_once"] == {"ok": False, "form": "/new", "why": "taken"}
+    words = "started — the page lost its answer: it is on Sessions"
+    assert got["lost"] == {"ok": False, "lost": True, "why": words}
+    assert got["lost_resume"] == [words, "/"]
