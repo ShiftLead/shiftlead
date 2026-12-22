@@ -557,6 +557,18 @@ def _pass(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, 
     return Made(True)
 
 
+def open_pr(record: Mapping[str, Any], state: str | None) -> int | None:
+    """The record's pull request, where it holds one not read as merged or closed (§4.9c *A second loss names the pull
+    request*, TD-3459): `state` is its state as the pass read it."""
+    pr = record.get("pr")
+    return pr if isinstance(pr, int) and not isinstance(pr, bool) and state not in ("merged", "closed") else None
+
+
+def pr_open(pr: int) -> str:
+    """The sentence a second loss's question says of an open pull request, so the person sees the work is not lost."""
+    return f"Its pull request #{pr} is open."
+
+
 def _offer_again(
     store: StageStore,
     record: dict[str, Any],
@@ -575,6 +587,8 @@ def _offer_again(
     if act.case == "to-person":
         ask = "Two sessions in a row were lost on this entry, what next?"
         context = f"The sessions holding it in the stage {record['stage']} ended or went silent twice."
+        if pr := open_pr(record, s.pr_state):  # the work is not lost (§4.9c *A second loss names the pull request*)
+            context += f" {pr_open(pr)}"
         return _ask(store, record, s, person, ask, context, _back(record, doc), "to-person", None)
     record["holder"] = None
     if act.counted:

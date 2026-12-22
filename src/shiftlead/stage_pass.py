@@ -22,7 +22,7 @@ from typing import Any
 from sessionorc import ledgerboard, naming
 from shiftlead import flow3, stage_make, stage_merge, stage_size, stage_start
 from shiftlead import org as orgmod
-from shiftlead.stage_acts import Act, Reading, choose
+from shiftlead.stage_acts import NUDGE, Act, Reading, cannot_nudge, choose
 from shiftlead.stage_fetch import (
     TD_ID,
     LedgerRead,
@@ -64,6 +64,8 @@ class Reach:
     head: stage_merge.Head | None = None  # a merge's pull request read again by its number (TD-2772); None reads none
     # closes an ended session no open record names, with its why (§4.9c act 5, TD-2679); None: closes none
     close_ended: Callable[[str, str], Any] | None = None
+    # types the line to a holder at rest, through its host (§4.9c act 4, TD-3459): `stage_start.nudge`; None: none
+    nudge: stage_start.Nudge | None = None
 
 
 def reach_for(
@@ -96,6 +98,7 @@ def reach_for(
         end=lambda holder: stage_start.end(call, holder),
         finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
         close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
+        nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
         spent=lambda sid: call("seats", record=sid)["models"],
         briefs=lambda flow: stage_start.briefs(org, team, flow, **where),
     )
@@ -208,6 +211,15 @@ def step(
     if rests := _rests(record, f.tid, f.now, tries):
         s = replace(s, landing_rests=True)
     act = choose(record, s)
+    if act == NUDGE and record is not None and s.holder is not None:
+        h = s.holder
+        got = stage_start.nudge_holder(
+            reach.nudge, str(record["holder"]), h.rest, h.idle_for, "stage", f.tid, str(record.get("stage") or "")
+        )
+        if got.get("skipped") != "build":  # writes nothing on the record, spends nothing (§4.9c act 4, TD-3459)
+            return Step(f.tid, act=act, made=Made(True, str(got.get("answer") or "left")))
+        s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at the two hours, as the act's write reads
+        act = choose(record, s)
     if act is None:
         return Step(f.tid, resting=rests)
     if act == stage_merge.MERGING and not f.gates:  # an unserved repo's gate is not run: it stays `merging` (TD-2936)

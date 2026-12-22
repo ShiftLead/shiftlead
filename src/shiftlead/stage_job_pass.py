@@ -14,13 +14,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
 from sessionorc import workorders
 from sessionorc.models import Session, is_ended
-from shiftlead import flow3, stage_job, stage_job_make
+from shiftlead import flow3, stage_job, stage_job_make, stage_start
+from shiftlead.stage_acts import cannot_nudge
 from shiftlead.stage_job import SEATS, JobAct, JobReading
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_start import job_stage, lane_of
@@ -180,6 +181,13 @@ def step(
     if s is None:
         return JobStep(key, read=False)
     act = stage_job.choose(record, s)
+    if act is not None and act.name == "nudge" and record is not None and s.holder is not None:
+        h = s.holder
+        got = stage_start.nudge_holder(reach.nudge, str(record["holder"]), h.rest, h.idle_for, "job", key)
+        if got.get("skipped") != "build":  # writes nothing on the record, spends nothing (§4.9c act 4, TD-3459)
+            return JobStep(key, act=act, made=Made(True, str(got.get("answer") or "left")))
+        s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at two hours, as the act's write reads
+        act = stage_job.choose(record, s)
     if act is None:
         return JobStep(key)
     team = str(record["team"]) if record is not None and not record.get("closed_at") else f.first_started
