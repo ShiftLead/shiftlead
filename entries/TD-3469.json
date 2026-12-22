@@ -2,17 +2,18 @@
  "id": "TD-3469",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3469",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
- "entered_at": "2026-12-22T15:49:50Z",
+ "entered_at": "2026-12-22T15:52:18Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 5
+  "first-read:ship": 5,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -25,9 +26,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "39af955810bdbc8d24475db4ba031b56d2b08df7",
+   "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -739,6 +740,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T15:49:50Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6417 at 95affb5f3 against TD-3469's Done-when, \u00a74.5 Responsiveness rule 4 and app.js at that head. The fourth pass's two findings are answered: a fold, a pick, a find or a window recounts the bar from the held reading (toggleGroup and apply() are the only roads that change the folds or the picks, drawWhole calls apply() before drawBar(null), and the count is qDiff and qPromoteDiff over offIn(reading), as the Fix names), and the press window also runs from an operation's end, a time apart from the press serial. Main merges clean. Two minor, not blocking, both for TD-3482's builder and both as the first read found them, checked here: (1) the design opens the window after any operation of the tab's own ends, but the Fix writes the time in AO.opEnded and AO.opsResume, and opPollSoon ends an operation the home no longer knows, or one a restart lost, by calling its waiter directly without opEnded, so that end opens no window; (2) the design spaces an unasked read 5 s from the end of the last read of any kind, but the Fix keeps that time in AO.readGate, and readRest (Up next's rest, the restore read) fetches outside the gate, so a move just after a rest read is not spaced from it; the one-in-ten-seconds bound after a load still holds. Checked and found right: the 20 s tick and the 30 s poll go through AO.refreshInboxPage and reread, asked today and unasked under the Fix; no control changes, so \u00a74.5a is untouched; the dated facts are in docs/history/TD-3469.md under \u00a74.5 and none in the design; the synopsis has its four sections in 36 lines, no code, and says nothing the design does not.",
+   "by": "ao-shiftlead-second-read-td-3469",
+   "to": "fact-check",
+   "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T15:50:16Z",
+    "ended": "2026-12-22T15:52:18Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 733680,
+      "cache_write": 99717,
+      "input": 18,
+      "output": 6697,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0102
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 206,
+      "output": 124415,
+      "cache_read": 13667078,
+      "cache_write": 653500,
+      "turns": 103,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 22.7096
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T15:52:18Z"
   }
  ],
  "intent": null,
