@@ -5,19 +5,26 @@
  "object": "6423",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6423",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3343-note",
  "pr": 6423,
- "entered_at": "2026-12-22T16:01:35Z",
+ "entered_at": "2026-12-22T16:03:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
    "at": "2026-12-22T16:01:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 54d193fda. The diff is one Log line on TD-3343. Checked against agent-cadence's history: a2fb5340 is TD-261's gate item (#336); 5245226a was appended by the Queue three minutes later under the entry's own title, Decided Go by Paul (#338), with a2fb5340 still open in that tree; its close came later, in #340. That the two were drawn as two cards rests on the author's sighting. No behaviour, design or control changes.",
+   "by": "ao-shiftlead-review-job-pr-6423",
+   "to": "protected-read",
+   "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
+   "at": "2026-12-22T16:03:05Z"
   }
  ],
  "closed_at": null
