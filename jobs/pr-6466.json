@@ -5,19 +5,26 @@
  "object": "6466",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6466",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "record/2026-12-21",
  "pr": 6466,
- "entered_at": "2026-12-22T20:58:30Z",
+ "entered_at": "2026-12-22T20:59:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b326407855f6828bf95d2938b25b221d8be43953",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "b326407855f6828bf95d2938b25b221d8be43953",
    "at": "2026-12-22T20:58:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b32640785. The diff changes only Go by: (paul) and Decided: (2026-12-21) in docs/reviews/TD-2608.md; both match the body's - record: line and TD-2608's newest decision gate line on origin/main (2026-12-21, by paul; answer \"Go\", #6465), as design 4.4 'The same pass records a design's Go' asks. Main has not written the record and the entry has not been gated again. Precheck green at this head.",
+   "by": "ao-shiftlead-review-job-pr-6466",
+   "to": "protected-read",
+   "head": "b326407855f6828bf95d2938b25b221d8be43953",
+   "at": "2026-12-22T20:59:23Z"
   }
  ],
  "closed_at": null
