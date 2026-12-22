@@ -443,6 +443,7 @@ def run(
                 waits=waits,
                 ref=ref,
                 room_out=room_out,
+                protected=protected,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -659,6 +660,7 @@ def _jobs(
     waits: list[dict[str, dict[str, Any]] | None] | None = None,
     ref: str = "",
     room_out: dict[str, dict[str, Any]] | None = None,
+    protected: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -710,6 +712,8 @@ def _jobs(
         waits=waits,
         cannot=lambda: board_cannot_run(call, repo, hosts.get(started[0], "") if started else "", local),
         reread=stage_merge.head_of(root),
+        root=root,
+        protected=protected,
     )
 
 

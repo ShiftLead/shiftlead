@@ -16,17 +16,19 @@ import logging
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from sessionorc import workorders
 from sessionorc.models import Session, is_ended
 from shiftlead import flow3, stage_job, stage_job_make, stage_start
 from shiftlead.stage_acts import cannot_nudge
+from shiftlead.stage_fetch import judged_files
 from shiftlead.stage_job import SEATS, JobAct, JobReading
 from shiftlead.stage_job_make import JobReach
 from shiftlead.stage_job_start import job_stage, lane_of
 from shiftlead.stage_make import Made
-from shiftlead.stage_read import holder_on
+from shiftlead.stage_read import holder_on, nothing_to_read_on
 from shiftlead.stagerecord import StageStore, StateError, StateMoved
 
 log = logging.getLogger(__name__)
@@ -41,7 +43,9 @@ class JobFacts:
     must hold each open board answer's own (`stage_fetch.rows_of`, its `wanted`), else that job has no reading.
     `lines_open` the ids of the board's open items, for the home's line a job waits on (None: not read). `sessions` the
     sessions by address, of the nodes in `read_nodes`, and `open_asks` those with an open ask of their own. `started`
-    the repo's started teams and `docs` each one's flow; `may_start` whether the first of them may start a session."""
+    the repo's started teams and `docs` each one's flow; `may_start` whether the first of them may start a session.
+    `root` is the repo, whose pull request files an `only-when` review stage is judged on, and `protected` its
+    protected files (`stage_fetch.protected_at`; None: not read, so every such stage keeps its review)."""
 
     now: datetime
     live: Collection[str]
@@ -53,6 +57,8 @@ class JobFacts:
     started: Collection[str] = ()
     docs: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     may_start: bool = False
+    root: Path | str | None = None
+    protected: Collection[str] | None = None
 
     @property
     def first_started(self) -> str | None:
@@ -136,7 +142,13 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
         if not read:
             return None
         holder = holder_on(s, lane_of(record), f.now, open_ask=h in f.open_asks)
+    head, nothing = None, False
+    if doc is not None and f.root is not None and not record.get("holder") and not record.get("waits"):
+        head, files = judged_files(f.root, record, doc, f.rows, f.protected)
+        nothing = nothing_to_read_on(record, doc, head, head, files, f.protected)
     return JobReading(
+        nothing_to_read=nothing,
+        head=head,
         own_pr=own_pr,
         person_line=person_line,
         team_started=team in f.started,
@@ -196,7 +208,7 @@ def step(
     try:
         pr = asked_at if isinstance(asked_at, stage_job.PrObject) else None
         made = stage_job_make.make(
-            store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team,
+            store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team, doc=f.docs.get(team),
             opened_at=stage_job.since_of(asked_at), kind=pr.kind if pr else "", reason=pr.reason if pr else "",
         )  # fmt: skip
     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
