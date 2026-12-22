@@ -1019,7 +1019,7 @@ REASKED = """## TD-9: Waits on the person, asked by the home
 
 **Ask:** {ask}
 
-**Answers:** {answers}
+{context}**Answers:** {answers}
 
 **Lifts:** Try again | Back to design
 
@@ -1041,7 +1041,8 @@ def test_the_plan_asks_the_homes_question_again_with_one_label_or_none(repo, rec
     written = board.marked_answers(
         ["Try again — a session builds it again", "Back to design — a session designs it again"], recommend
     )
-    text = REASKED.format(ask=ask, answers=" | ".join(written), digest=board.question_digest(ask, written))
+    digest = board.question_digest(ask, written)
+    text = REASKED.format(ask=ask, context="", answers=" | ".join(written), digest=digest)
     (root / "docs" / "ledger" / "TD-9.md").write_text(text)
     _commit_push(root, "TD-9")
     later = date(2026, 12, 12)  # the Not yet's wait is over
@@ -1050,3 +1051,59 @@ def test_the_plan_asks_the_homes_question_again_with_one_label_or_none(repo, rec
     assert item["default"] == recommend and "lift the gate" not in item["detail"]["recommended"]
     want = board.FIRST_ASKED if recommend is not None else board.NONE_FIRST_ASKED
     assert want in item["detail"]["recommended"]
+
+
+def test_the_plan_asks_the_homes_question_again_with_its_context_nested_as_at_first(repo):
+    """Design §4.9c *What the item holds* (TD-3484): asked again after *Not yet*, the item nests the rounds, *Still
+    open* and the links under its context as the first asking did, all but **In full:**, which the entry never held."""
+    from sessionorc import board
+
+    root, _ = repo
+    ask = "Build ended as not needed, what next?"
+    parts = {
+        "about": "This stops a session - any session - damaging the running copy.",
+        "rounds": ["Review, 16 December", "Merge, 17 December"],
+        "open": "Only the last is open.",
+        "links": ["[Pull request #12](https://github.com/o/r/pull/12)", "[Synopsis](https://github.com/o/r/s.md)"],
+        "full": "The whole reason.",
+        "recommend": None,
+        "because": "no session has weighed the answers.",
+    }
+    first, context = board.question_detail(ask, parts)
+    written = ["Try again — a session builds it again", "Back to design — a session designs it again"]
+    digest = board.question_digest(ask, written)
+    text = REASKED.format(ask=ask, context=f"**Context:** {context}\n\n", answers=" | ".join(written), digest=digest)
+    (root / "docs" / "ledger" / "TD-9.md").write_text(text)
+    _commit_push(root, "TD-9")
+    later = date(2026, 12, 12)
+    p = gatesweep.plan(root, [], today_utc=later, today_local=later)
+    (item,) = [i for i in _filed(p, "TD-9") if i["kind"] == "decide"]
+    assert item["detail"]["context"] == first["context"][:-1] and first["context"][-1].startswith(board.IN_FULL)
+    path = root / "docs" / "user_attention.md"
+    gatesweep._write_board(str(path), [item], [], later, "kmaster", "x", name="repo")
+    (filed,) = [i for i in board.lb_board.load_v3(str(path)).items if "TD-9 decision" in (i.context or "")]
+    assert filed.detail[:5] == [
+        f"- **Context:** {parts['about']}",
+        "  - Review, 16 December",
+        "  - Merge, 17 December",
+        "  - Still open: Only the last is open.",
+        "  - " + " · ".join(parts["links"]),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("section", "want"),
+    [
+        ("", None),
+        (
+            "**Context:** About it,\nwrapped.\n\n- One\n  wrapped.\n- Two.\n\n",
+            ["About it, wrapped.", "One wrapped.", "Two."],
+        ),
+        ("**Context**: About it.\n\n", ["About it."]),
+        ("**Context:**\n\n- One.\n- Two.\n\n", ["One.", "Two."]),
+    ],
+)
+def test_the_entrys_context_is_read_back_as_its_lead_and_its_bullets(section, want):
+    from sessionorc import board
+
+    assert board.asked_context(REASKED.format(ask="Go?", context=section, answers="Go", digest="0" * 16)) == want
