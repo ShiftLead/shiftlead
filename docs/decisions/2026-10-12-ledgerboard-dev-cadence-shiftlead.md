@@ -1,6 +1,6 @@
 # ADR 2026-10-12: three repos — ledgerboard holds the ledger and board formats once, dev-cadence is how a repo works, ShiftLead is how sessions are run
 
-**Status:** decided 2026-10-12 by Paul ("ADR is approved", session `ao-dc-decouple`), after four Fable rounds and four Sonnet rounds reached READY. The name `ledgerboard` is Paul's (drafted as `records`). Superseded in part by [ADR 2026-10-25](2026-10-25-shiftlead-requires-dev-cadence.md) (ShiftLead requires dev-cadence); the layer table's ledgerboard row, the API's first line, *How ledgerboard is consumed*'s one-file bullet and the no-second-parser rule's writing half superseded by [ADR 2026-11-03](2026-11-03-ledgerboard-writers.md) (ledgerboard ships the writers); the rest stands.
+**Status:** decided 2026-10-12 by Paul ("ADR is approved", session `ao-dc-decouple`), after four Fable rounds and four Sonnet rounds reached READY. The name `ledgerboard` is Paul's (drafted as `records`). Superseded in part by [ADR 2026-10-25](2026-10-25-shiftlead-requires-dev-cadence.md) (ShiftLead requires dev-cadence); the layer table's ledgerboard row, the API's first line, *How ledgerboard is consumed*'s one-file bullet and the no-second-parser rule's writing half superseded by [ADR 2026-11-03](2026-11-03-ledgerboard-writers.md) (ledgerboard ships the writers); *The fixtures travel the same way* amended 2026-12-22 (TD-3512: ShiftLead no longer copies them); the rest stands.
 **Date:** 2026-10-12
 **Supersedes:** the placement of the ledger and board formats in [ADR 2026-10-08](2026-10-08-agentorc-dev-cadence-split.md);
 the rest of that ADR stands. Its Status line gains "superseded in part by ADR 2026-10-12 (the formats'
@@ -125,6 +125,11 @@ Pure functions over text; anything outside the text is passed in.
   SYNC: a consumer repo never receives them. Each repo's CI runs them against its copy
   (`tests/test_ledgerboard_fixtures.sh`, `tests/test_ledgerboard_fixtures.py`) and checks the module's header
   hash. No CI checks out another repo.
+  **Amended 2026-12-22 (TD-3512):** ShiftLead no longer copies or runs the fixtures; the sentences above hold for
+  dev-cadence's copy alone, which is dev-cadence's to decide. `vendor_ledgerboard.sh` copies the package only. A
+  wrong **release** is ledgerboard's checks to catch, which run the fixtures before it releases; a wrong **copy** is
+  ShiftLead's `tests/test_ledgerboard_vendored.py`: each package file byte-equal to the pinned tree's, its release
+  header's hash and tag intact, and as `tests/ledgerboard.vendored` lists it.
 - **A new release reaches ShiftLead in one PR: the sync PR.** The sync brings the new
   `scripts/ledgerboard.py`; the same PR runs `vendor_ledgerboard.sh <tag>` (the tag read from the synced
   header), which replaces the wheel copy and the fixtures, so the byte-equality test never merges a

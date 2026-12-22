@@ -7,7 +7,3 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
-
-# The ledgerboard fixtures' bytes are what their tests check, CRLF and mixed endings included:
-# git never converts them (TD-1913; agent-cadence's own seed uses the same rule).
-tests/ledgerboard/** -text

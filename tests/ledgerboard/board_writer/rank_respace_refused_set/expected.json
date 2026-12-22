@@ -1,7 +1,0 @@
-{
- "exit": 1,
- "out": {
-  "action": "rank",
-  "refused": "a respace sets and drops no lines: it rewrites the keys itself"
- }
-}

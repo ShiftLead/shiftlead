@@ -1,3 +1,0 @@
-# Board
-
-Ledgerboard: 3
