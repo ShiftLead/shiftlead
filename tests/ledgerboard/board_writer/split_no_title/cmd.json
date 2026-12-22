@@ -1,8 +1,0 @@
-{
- "argv": [
-  "split",
-  "--board",
-  "notes.md",
-  "--json"
- ]
-}
