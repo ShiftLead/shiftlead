@@ -468,12 +468,16 @@ def build_base(n: ContainerNode, r: Runner, *, rebuild: bool = False) -> str:
 
 
 def up(n: ContainerNode, r: Runner, *, rebuild: bool = False) -> dict[str, Any]:
-    """The base built, then `devcontainer up` on the node's definition under our id label —
-    idempotent: the CLI finds the container it made before. `rebuild` removes it and builds both
-    without cache."""
+    """A container that exists is started as it is, and nothing is built: `devcontainer up` never puts a
+    new image under a container it finds, so a build for one is wasted, and its context is the whole
+    checkout (TD-3539). With none, the base is built, then `devcontainer up` makes the container from the
+    node's definition under our id label. `rebuild` removes the one there is and builds both without
+    cache."""
     cli = r.devcontainer()
-    image_user = build_base(n, r, rebuild=rebuild)
-    write_node(n, image_user)
+    # The definition is read by `up` for its user and lifecycle commands, so a node without one is built.
+    existing = not rebuild and n.config.is_file() and container_id(r, n.name) is not None
+    if not existing:
+        write_node(n, build_base(n, r, rebuild=rebuild))
     n.link_dir.mkdir(parents=True, exist_ok=True)
     (n.node_dir / "home").mkdir(parents=True, exist_ok=True)
     cmd = [
@@ -489,7 +493,10 @@ def up(n: ContainerNode, r: Runner, *, rebuild: bool = False) -> dict[str, Any]:
     if rebuild:
         cmd += ["--remove-existing-container", "--build-no-cache"]
         (n.node_dir / "home" / "agent.pid").unlink(missing_ok=True)  # the old container's, not the new one's
-    r.log(f"devcontainer up ({'rebuild' if rebuild else 'idempotent'}) for {n.name} …")
+    if existing:
+        cmd.append("--expect-existing-container")  # gone since it was asked: an error, never an unbuilt base
+    how = "rebuild" if rebuild else "the container it has, no build" if existing else "a new container"
+    r.log(f"devcontainer up ({how}) for {n.name} …")
     cp = r.run(cmd, check=False, stream=True)
     result = _last_json(cp.stdout or "")
     if cp.returncode != 0 or result.get("outcome") != "success":
@@ -1160,9 +1167,10 @@ def write_wheel(
 #
 # There is no systemd inside. The home's tick, for each container node whose link is down, asks
 # three questions in order and acts on the first that is wrong: is the container running (gone or
-# stopped: the same idempotent `up`); is the agent inside (no live pid behind the pidfile: start
-# it); did the link refuse it for protocol (the wheel is older than the home: re-provision and
-# restart it). With backoff, and the answer on the card's overlay.
+# stopped: the same idempotent `up`, which builds only for one that is gone); is the agent inside
+# (no live pid behind the pidfile: start it); did the link refuse it for protocol (the wheel is
+# older than the home: re-provision and restart it). With backoff, and the answer on the card's
+# overlay.
 
 SUPERVISE_FIRST = 5.0  # seconds before the first retry after an action
 SUPERVISE_MAX = 300.0  # a build that keeps failing is tried every five minutes, not every tick
