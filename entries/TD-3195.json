@@ -2,22 +2,29 @@
  "id": "TD-3195",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3195",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3195",
  "pr": 6476,
- "entered_at": "2026-12-22T16:35:13Z",
+ "entered_at": "2026-12-22T16:38:27Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9d91712696fec240b013bcdf65b7076495d3ea79",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -124,6 +131,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T16:35:13Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Review of #6476 at 9d9171269. Four findings, two blocking. 1. [blocking] A Start session or Resume whose operation the home no longer knows sends the page to /focus/undefined. When the poll finds an operation unknown and the home's start time unchanged, opPollSoon ends it as done with an empty result (src/shiftlead/ui/static/app.js, `else w({ ok: true, value: {} })`). AO.startedOr then returns `{...res, id: undefined}` with no `form`, and both callers (the `ledger_start` and `resume`/`reopen-push` branches) go to `/focus/${r.id}`; Resume also says \"resumed\". A done operation is kept ten minutes (DONE_KEPT), so a phone or laptop that sleeps through the end of a start and wakes later meets it. Reproduced under node with this head's app.js and the probe of tests/test_press_ops_js.py: startedOr on an operation missing from /api/ops, same `started`, gives id undefined, form null, href /focus/undefined. Add entry's Open a session handles exactly this case (\"started \u2014 the page lost its answer: it is on Sessions\"); the other two do not. What must change: handle a missing id once, in startedOr or its two callers, without moving to a Focus page that does not exist, and add the case to tests/test_press_ops_js.py. 2. [blocking] The design contradicts itself on what this PR builds. docs/design/4.4-host-agent.md, in the same section as the new paragraph, still says: \"Not yet: a press under no PRESS_RPCS (a send, a start: TD-3195)\" (line 3180); \"A send and a session's start become operations when the press timings say they run over a second (TD-3195): a send's operation is its `sends` entry ...\" (lines 3187-3189); and *What is built* lists PRESS_RPCS without `close` and `create`, and what the page sends `op` and `wait` with leaves out Close, Resume, Start session and Open a session (from line 3159). What must change: bring those sentences to what is built, in the present tense. 3. [not blocking] The design and the comment in rpc_create say a start's operation opens \"after the argument checks\", with \"refusals above at once\". Several argument checks run after _op_start (src/sessionorc/agent.py:2350): held, start_of, the seat's shape, the draft, an unknown adapter, a prompt or a start context past ARG_LIMIT, an adapter that carries no start context. Each opens an operation and leaves a failed one in the home's memory for a day, where \u00a74.4 *What a running answer promises* says a press refused from memory is no operation. Move the call below those checks, just before _server_refusal, or correct the words. 4. [not blocking] Done when asks for every session control under a second at its median, or an operation. The New session form's Start, Restart and Switch profile are neither: each still waits on its whole create. The history says the form and Restart have no figure, says nothing of Switch profile, and TD-3524's live check reads only the four controls changed here, so nothing will come back to them. Add the three to what TD-3524 reads. Checked and sound: a call that names no wait, and one for another host's record, open no operation; a second Start session press waits on the first's operation; a failure after *running* lands on the form with the home's words; the slow-home cases hold both new kinds; both screenshots match their lines and the page_widths line is there; cadence/precheck is green on this head. I ran no suite myself.",
+   "by": "ao-shiftlead-review-td-3195",
+   "to": "build",
+   "head": "9d91712696fec240b013bcdf65b7076495d3ea79",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3195",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T16:36:11Z",
+    "ended": "2026-12-22T16:38:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 755533,
+      "cache_write": 151364,
+      "input": 16,
+      "output": 9220,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5465
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T16:38:27Z"
   }
  ],
  "intent": null,
