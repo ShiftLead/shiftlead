@@ -25,10 +25,12 @@
   "reason": "TD-3552, TD-3553, TD-3554, TD-3555, TD-3556, TD-3557, TD-3558, TD-3559, TD-3560, TD-3561, TD-3562, TD-3563, TD-3564, TD-3565"
  },
  "filing": 6519,
- "filing_head": "6040becb6f910ed8d82561ad255dafad16db6360",
- "filing_merge": {
-  "since": "2026-12-22T22:03:10Z"
+ "filing_gate": {
+  "at": "2026-12-22T23:03:13Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "6040becb6f910ed8d82561ad255dafad16db6360",
  "handed": [
   {
    "pr": 5780,
