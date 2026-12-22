@@ -71,3 +71,4 @@
 - [Release a review copy when its review ends](remove-a-review-copy-when-its-review-ends.md) — clones hold ~100k files and filled /tmp's inodes (2026-11-26); once its review is posted, release each by `mv` to `copies/.gone-<name>`, never `rm -rf`
 - [Gate the commit on ruff](gate-the-commit-on-ruff.md) — `ruff check … && git commit`, never `;`: lint errors reached several PRs in one session (2026-12-01)
 - [Cross-repo blocks merge in order](cross-repo-blocks-merge-in-order.md) — an entry blocked by another repo's new entry: open that repo's PR first, merge and fetch it, then precheck the PR here
+- [When a new Claude model ships](when-a-new-claude-model-ships.md) — the flows follow by alias; check `seats.WEIGHTS` (never a row for the current model) and `CONTEXT_WINDOWS` by hand

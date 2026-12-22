@@ -41,8 +41,8 @@ from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NamedTuple
 
-from sessionorc import board, gatesweep, held, ledger, ledgerboard, work, workorders
-from sessionorc.agent_common import OPEN_TOOL_CEILING, shells_live, subagents_live
+from sessionorc import adapters, board, gatesweep, held, ledger, ledgerboard, work, workorders
+from sessionorc.agent_common import OPEN_TOOL_CEILING, STAGE_NUDGES, shells_live, stage_rest, subagents_live
 from sessionorc.instants import instant
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
@@ -356,11 +356,43 @@ def _lapsed(s: Session, tid: str, now: datetime) -> bool:
 
 def _idle_for(s: Session, tid: str, now: datetime) -> timedelta:
     """How long since the session last took a turn or did work, or its own question about `tid` closed (design §4.9c
-    *Lost*: the close counts as a turn for silent, TD-2898); never negative, since a node's clock may run ahead."""
+    *Lost*: the close counts as a turn for silent, TD-2898); never negative, since a node's clock may run ahead. The
+    clock of Silent for a holder not reading `idle`, live or ended: its state's start moves at every flip between
+    `working` and `stalled?`, and at an exit, so it is no instant of this one (§4.9c act 4, TD-3459)."""
     seen = [at for v in (s.work_at, s.turn_at, s.created) if (at := instant(v)) is not None]
     if (closed := _own_question(s, tid)[1]) is not None:
         seen.append(closed)
     return max(now - max(seen), timedelta(0)) if seen else timedelta(0)
+
+
+def _composer_read(adapter: str) -> bool:
+    """Whether a line could go into a record of `adapter`'s composer (§4.9c act 4, TD-3459): it runs an agent and its
+    adapter reads a composer. An adapter this host does not know, a node's alone, is left to that node to answer."""
+    if not adapters.has_agent(adapter):
+        return False
+    found = adapters.find(adapter)
+    return found is None or getattr(found, "composer", None) is not None
+
+
+def _nudge_on(s: Session, tid: str, now: datetime) -> dict[str, Any]:
+    """`Holder`'s nudge fields for the live session `s` holding `tid` (§4.9c act 4 *Nudged before it is replaced*,
+    TD-3459): for one reading `idle`, its rest, read as `agent_common.stage_rest` reads it with the close of its own
+    question about `tid`, and `idle_for` from it; what its record's `stage_nudge` says of this rest; and whether a line
+    can go in."""
+    mark = s.stage_nudge if isinstance(s.stage_nudge, dict) else {}
+    can = s.told and _composer_read(s.adapter) and int(mark.get("sent") or 0) < STAGE_NUDGES
+    if s.state != "idle" or (rest := stage_rest(s, _own_question(s, tid)[1])) is None:
+        return {"told": s.told, "nudgeable": can}
+    this = instant(mark.get("rest")) == rest
+    tried = instant(mark.get("tried_at")) if this else None
+    return {
+        "told": s.told,
+        "nudgeable": can,
+        "rest": rest,
+        "idle_for": max(now - rest, timedelta(0)),
+        "tried_for": max(now - tried, timedelta(0)) if tried is not None else None,
+        "nudged": this and bool(mark.get("sent_at")),
+    }
 
 
 def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = False) -> Holder:
@@ -375,19 +407,21 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
     tool_at = instant(s.tool_open_at)  # a lost tool-end must not hold it from silent for good, as the tick reads it
     stopped = ended and work._how_stopped(s) is not None
     busy = (tool_at is not None and now - tool_at <= OPEN_TOOL_CEILING) or subagents_live(s, now) or shells_live(s, now)
+    nudge = {} if ended else _nudge_on(s, tid, now)  # the rest, for one reading `idle` (§4.9c act 4, TD-3459)
     return Holder(
         ended=ended,
         lease_lapsed=_lapsed(s, tid, now),
         held=bool(s.suspended or s.moving) or (not ended and live_hold),  # a move's mark: neither lost nor silent
         stopped=stopped,
         person=not ended and not s.unattended,
-        idle_for=_idle_for(s, tid, now),
+        idle_for=nudge.pop("idle_for") if "idle_for" in nudge else _idle_for(s, tid, now),
         waiting=open_ask or busy or any(p.kind != "permission" for p in open_prompts),
         permission=permission,
         never_took=_never_took(s),
         at_composer=s.state == "idle",
         age=max(now - created, timedelta(0)) if (created := instant(s.created)) is not None else timedelta(0),
         killed=ended and not stopped and machine_ended(s.ended),  # §4.9c act 4 *A kill counts no offer* (TD-2819)
+        **nudge,
     )
 
 

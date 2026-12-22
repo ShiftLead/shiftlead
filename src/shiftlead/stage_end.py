@@ -27,7 +27,17 @@ import yaml
 from sessionorc import board, ledger, ledgerboard, reports, workorders
 from shiftlead import flow3, repoconfig, stage_work
 from shiftlead.stage_start import CHECK_WAITS
-from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, _now, ask_words, run_of, where_now
+from shiftlead.stagerecord import (
+    HOME,
+    StageStore,
+    StateError,
+    StateMoved,
+    _now,
+    ask_words,
+    run_of,
+    stage_words,
+    where_now,
+)
 
 GIT_TIMEOUT = 30.0
 GH_TIMEOUT = 30.0
@@ -482,12 +492,16 @@ def _to_person(
     where: dict[str, Any],
     person: str,
     blocked: dict[str, Any] | None,
+    head: str | None = None,
 ) -> None:
-    ask, context = ask_words(key, outcome, reason)
+    ask = ask_words(key, outcome)
     if blocked is not None:
         where = {"to": "person"}
     answers = _answers(stage, key, outcome, where, blocked is not None)
-    store.record_intent(record["id"], person, ask, context, answers, blocked=blocked, base=record)
+    said = " ".join(reason.split())
+    facts = f"The session in {stage_words(key)} ended it as {outcome.replace('-', ' ')}."
+    parts = store.fallback(record, facts, said or facts, head=head)
+    store.record_intent(record["id"], person, ask, said or facts, answers, blocked=blocked, base=record, parts=parts)
 
 
 def _apply(
@@ -504,9 +518,11 @@ def _apply(
     by: str,
     run: dict[str, Any] | None = None,
     findings: tuple[int, int] | None = None,
+    pushed: str | None = None,
 ) -> str:
     """Write the move: returns where the entry went. `run` is what the row keeps of the holder's run, `findings` a
-    review's counts (§4.9c)."""
+    review's counts (§4.9c). A question to the person links what the read `head` holds, else what `pushed` (the
+    branch's head as last fetched) holds (§4.9c *What the item holds*)."""
     to, count = where["to"], f"{key}:{outcome}"
     record["holder"] = None
     record["answer"] = None
@@ -539,7 +555,7 @@ def _apply(
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
         store.put_entry(record, f"{outcome}: merging")
     elif went == "person":
-        _to_person(store, record, stage, key, outcome, reason, where, person, blocked)
+        _to_person(store, record, stage, key, outcome, reason, where, person, blocked, head or pushed)
     else:
         store.put_entry(record, f"{outcome}: to {went}")
     return went
@@ -612,7 +628,8 @@ def end(
         # over*): kept through a refused merge and a wait on the person, cleared by any other outcome taken
         record["check_waits"] = record["pr"] if outcome == CHECK_WAITS else None
         run = run_of(record, caller, session, _reading(spent, tid))
-        went = _apply(store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found)
+        pushed = facts.fetched_head(str(record["branch"])) if head is None and record.get("branch") else None
+        went = _apply(store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found, pushed)
     return {"entry": tid, "outcome": outcome, "went": went, "repeat": False}
 
 

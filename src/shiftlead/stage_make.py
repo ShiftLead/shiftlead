@@ -44,6 +44,7 @@ from shiftlead.stagerecord import (
     asked_from,
     bare,
     new_record,
+    question_parts,
     run_of,
 )
 
@@ -296,7 +297,8 @@ def _ask(
     """A move to the person, as its intent, with its `ask` row (reason `case`, the cleared holder's `run` where there
     is one) in the intent's commit. An entry already carrying the gate is not asked a second time: it writes no `ask`
     row, only an `ended` row for a holder it clears (§4.9c *A question the home asks is a row*). A second loss passes
-    no `run`, its `lost` row carrying it; a merge gate's question none, a `merging` record holding no holder."""
+    no `run`, its `lost` row carrying it; a merge gate's question none, a `merging` record holding no holder. The home
+    wrote it: its parts are the fallback's, `context` the case's own facts (§4.9c *The fallback*)."""
     if s.gate:
         _ended(record, case, run)
     else:
@@ -316,6 +318,7 @@ def _ask(
             blocked=record.get("blocked"),
             base=record,
             after_merge=s.pr_state == "merged",
+            parts=store.fallback(record, context, head=s.head),
         )
     return Made(True)
 
@@ -362,7 +365,8 @@ def _gate_again(
 ) -> Made:
     """The gate and its item are gone with no answer: the same question again, under a new mark. Its question already
     has its `ask` row, so it writes none (§4.9c). One set again in place of a decision the record adopted is `kept`,
-    put knowing its pull request merged where it has, so its wait stays the gate's (TD-3029)."""
+    put knowing its pull request merged where it has, so its wait stays the gate's (TD-3029). Its parts are put back
+    unchanged; a question asked before they were kept has the fallback's (TD-3412)."""
     asked = record.get("asked") or {}
     kept = bool(asked.get("adopted") or asked.get("kept"))
     ask = asked.get("ask") or "This entry was waiting on you and its question is gone, what next?"
@@ -379,6 +383,7 @@ def _gate_again(
         # the same question: a merge since it was asked still moved it on, but for an adopted wait, which is the gate's
         after_merge=(kept and s.pr_state == "merged") or _knew_merge(record),
         kept=kept,
+        parts=question_parts(asked, record) if asked else None,
     )
     return Made(True)
 
@@ -552,6 +557,18 @@ def _pass(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[str, 
     return Made(True)
 
 
+def open_pr(record: Mapping[str, Any], state: str | None) -> int | None:
+    """The record's pull request, where it holds one not read as merged or closed (§4.9c *A second loss names the pull
+    request*, TD-3459): `state` is its state as the pass read it."""
+    pr = record.get("pr")
+    return pr if isinstance(pr, int) and not isinstance(pr, bool) and state not in ("merged", "closed") else None
+
+
+def pr_open(pr: int) -> str:
+    """The sentence a second loss's question says of an open pull request, so the person sees the work is not lost."""
+    return f"Its pull request #{pr} is open."
+
+
 def _offer_again(
     store: StageStore,
     record: dict[str, Any],
@@ -570,6 +587,8 @@ def _offer_again(
     if act.case == "to-person":
         ask = "Two sessions in a row were lost on this entry, what next?"
         context = f"The sessions holding it in the stage {record['stage']} ended or went silent twice."
+        if pr := open_pr(record, s.pr_state):  # the work is not lost (§4.9c *A second loss names the pull request*)
+            context += f" {pr_open(pr)}"
         return _ask(store, record, s, person, ask, context, _back(record, doc), "to-person", None)
     record["holder"] = None
     if act.counted:

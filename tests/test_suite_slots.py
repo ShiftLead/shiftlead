@@ -304,6 +304,7 @@ def slot_tree(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
     monkeypatch.setenv("CADENCE_SUITE_DIR", str(d))
     monkeypatch.delenv("CADENCE_SUITE_SLOT", raising=False)
+    monkeypatch.delenv("CADENCE_SUITE_UNATTENDED", raising=False)  # a run by hand, as a person's own shell has it
     (d).mkdir()
     (d / "limit").write_text("2")
     return {"dir": d, "cache": cache, "mod": _suite_slot_module()}
@@ -341,6 +342,55 @@ def test_a_run_by_hand_of_four_workers_takes_a_slot_where_a_precheck_would(slot_
         assert [h["pid"] for h in slot_tree["mod"].holders(slot_tree["dir"])] == [os.getpid()]
     finally:
         cfg._suite_slot.release()
+
+
+def test_a_run_by_hand_is_a_persons_and_one_in_an_unattended_session_is_marked(slot_tree, monkeypatch):
+    """TD-3477 (§6 *Suites at once*): the controller's take is marked by the environment it inherits — unmarked in a
+    person's shell, `unattended` under an unattended session's `CADENCE_SUITE_UNATTENDED=1`, so it waits behind a
+    person's run for a slot."""
+    for value, want in ((None, False), ("0", False), ("1", True)):
+        if value is None:
+            monkeypatch.delenv("CADENCE_SUITE_UNATTENDED", raising=False)
+        else:
+            monkeypatch.setenv("CADENCE_SUITE_UNATTENDED", value)
+        cfg = _config(4)
+        _take_suite_slot(cfg)
+        try:
+            rec = json.loads((slot_tree["dir"] / "slot-0").read_text())
+            assert rec["unattended"] is want, value
+        finally:
+            cfg._suite_slot.release()
+
+
+def test_the_homes_precheck_runs_marked_unattended_under_its_own_sid(tmp_path, monkeypatch):
+    """TD-3477 (§6 *Suites at once*): nobody waits on the home's precheck (on main, or a sync PR's), so it starts with
+    `CADENCE_SUITE_UNATTENDED=1` beside its `CADENCE_SUITE_SID`, whatever the host agent's own environment holds."""
+    from sessionorc import cadence
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CADENCE_SUITE_UNATTENDED", "0")
+    for start, args, base in (
+        (promote.start_precheck, ("a" * 40,), {}),
+        (promote.start_precheck_pr, (7, "b" * 40), {"KEPT": "yes"}),
+    ):
+        out = tmp_path / f"{start.__name__}.txt"
+        argv = ["bash", "-c", f'echo "$CADENCE_SUITE_UNATTENDED $CADENCE_SUITE_SID ${{KEPT:-}}" > {out}']
+        monkeypatch.setattr(cadence, "precheck_script", lambda root, a=argv, e=base: ((a, e or None), None))
+        f, why = start(tmp_path, "repo", *args)
+        assert why is None
+        promote._procs.pop(f["pid"]).wait(timeout=10)
+        unattended, sid, *kept = out.read_text().split()
+        assert (unattended, sid) == ("1", f["sid"]) and kept == (["yes"] if base else [])
+
+
+def test_the_docs_only_precheck_takes_a_slot_as_the_whole_one_does():
+    """TD-3477 (§6 *Suites at once*): this repo's `[precheck-paths]` command runs `pdm run test-docs`, so the repo sets
+    agent-cadence's `precheck-paths-suite` on (TD-328), a top-level key: unset, that command would take no slot."""
+    import tomllib
+
+    cfg = tomllib.loads((REPO / "docs" / "cadence.toml").read_text())
+    assert cfg["precheck-paths-suite"] == "on"
+    assert all("pdm run test-docs" in cmd for cmd in cfg["precheck-paths"].values())
 
 
 def test_a_run_of_three_workers_takes_no_slot(slot_tree):

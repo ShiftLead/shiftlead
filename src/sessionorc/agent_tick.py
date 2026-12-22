@@ -103,6 +103,7 @@ from sessionorc.agent_common import (
     SEAT_IDLE_GRACE,
     SEAT_PR_WAIT,
     SETTLED,
+    STAGE_NUDGE_EVERY,
     STALL_AFTER,
     SWEEP_DRY_S,
     TAIL_LINES,
@@ -2509,6 +2510,62 @@ class TickMixin:
             log.info("%s: idle %s with work open — nudged", s.id, IDLE_NUDGE)
             self._save(s)
             await self._push_changes()
+
+    async def rpc_stage_nudge(self, id: str, rest: str, line: str, caller: Any = None) -> dict[str, Any]:
+        """The stage pass's one line to a holder at rest (design §4.9c act 4 *Nudged before it is replaced*, TD-3459):
+        taken only from a call with no session caller, as `close`'s `if_ended` is, and run on the record's own host, a
+        node's over the link at the home's build alone. `rest` is the rest the home read, which is never worked out
+        again here: the close of the session's question about its work is the home's mail, which a node does not hold.
+
+        Answers `left`, changing nothing, where the record no longer reads `idle` by the tool's own word, where one of
+        the instants this host holds (a turn, work, its state's start, a subagent event, a background shell seen live)
+        is later than `rest`, or where what rule 4 tests before it types reaches it (`_stage_nudge_held`); `later`
+        where this host typed another such line under `STAGE_NUDGE_EVERY` ago, which is no try; `tried` where the line
+        could not go in (`_policy_send`: a composer holding somebody's words, a dialog, another typist); else `sent`.
+        A try and a line are written on the record's `stage_nudge`, the node's field."""
+        if not mail.is_person(caller):
+            raise RpcError("a stage_nudge is the home's own pass's: a session sends none")
+        s = self._get(id)
+        at = instant(rest)
+        if at is None:
+            raise RpcError(f"a stage_nudge's rest is an instant, not {rest!r}")
+        now = datetime.now(UTC)
+        if s.host != self.host or self._stage_nudge_held(s, now) or agent_common.rest_moved(s, at):
+            return {"id": s.id, "answer": "left"}
+        last = self._stage_nudged_at
+        if last is not None and now - last < STAGE_NUDGE_EVERY:
+            return {"id": s.id, "answer": "later"}  # one a minute a host: those stopped together start one by one
+        was = s.stage_nudge if isinstance(s.stage_nudge, dict) else {}
+        sent = int(was.get("sent") or 0)
+        mark = dict(was) if instant(was.get("rest")) == at else {"rest": rest, "tried_at": None, "sent_at": None}
+        mark["sent"] = sent
+        mark["tried_at"] = mark.get("tried_at") or now_iso()
+        self._stage_nudged_at = now  # taken before the send, so two repos' passes asking at once type one line
+        typed = await self._policy_send(s, line)
+        if not typed:
+            self._stage_nudged_at = last  # nothing went in: the minute is not spent
+        else:
+            mark["sent_at"], mark["sent"] = now_iso(), sent + 1
+            log.info("%s: at rest since %s with its stage not ended — nudged", s.id, rest)
+        s.stage_nudge = mark
+        self._save(s)
+        await self._push_changes()
+        return {"id": s.id, "answer": "sent" if typed else "tried"}
+
+    def _stage_nudge_held(self, s: Session, now: datetime) -> bool:
+        """What keeps a `stage_nudge` from typing (§4.9c act 4, TD-3459), rule 4's tests and the stage pass's at
+        rest: the record no longer reads `idle` by the tool's own word, a prompt is pending, it was taken over, it is
+        suspended, superseded, being moved to another login, winding down or past its `run_until`, the usage gate
+        holds it or its profile, or it works on its own (a live subagent or background shell)."""
+        if s.state != "idle" or not s.told or s.pending or s.pendings or not s.unattended:
+            return True
+        if s.suspended or s.superseded_by or s.moving or s.stop_held:
+            return True
+        if winding(s) or (s.run_until and now >= _parse(s.run_until)):
+            return True
+        if s.gated or self._profile_gated(s.profile, now, s.team):
+            return True
+        return agent_common.on_its_own(s, now)
 
     @staticmethod
     def _open_ref(s: Session, skip: Collection[str] = ()) -> str | None:
@@ -6535,9 +6592,9 @@ class TickMixin:
 
     async def _queue_pass(self, now: datetime) -> None:
         """The Queue's reading (§4.4 *The Queue*, TD-769), at the home when the tick finds it due (`_queue_due`) and
-        in a press's own call: derived from the repo readings, the live graph's claims, who waits on a question (the
-        person's, or a reader holding a PR's ask) and the doing log, and told by a `queue` event that carries no
-        reading when it changed — its `at` aside; each page asks for its own (§4.4 *One owner*, TD-2589). A surprise
+        in a press's own call: derived from the repo readings, the live graph's claims and their holders' own
+        questions, the person inbox and the doing log, and told by a `queue` event that carries no reading when it
+        changed — its `at` aside; each page asks for its own (§4.4 *One owner*, TD-2589). A surprise
         is a log line, and the last reading stands."""
         # what this reading is derived from, taken before it is read: a change that lands while it is read is
         # still a change at the next tick
@@ -6547,13 +6604,9 @@ class TickMixin:
         held = False
         try:
             claims = queue_mod.claims_key(self._graph().values())
+            # each holder's own questions are read by the reading itself, from its `outbox` and the person inbox by
+            # its address (§4.4 *When a holder is stuck*, TD-3421)
             graph = list(self._graph().values())
-            # by record id: an inbox names a node's sender `id@host`, as the readers' asks do
-            waiting = {naming.split_address(k)[0] for k in work_mod.waiting_of(self.person_inbox)}
-            for r in graph:
-                for a in (r.prs_waiting(home=self.host) or {}).get("asks") or ():
-                    if isinstance(a, dict) and a.get("from"):
-                        waiting.add(naming.split_address(str(a["from"]))[0])
             doing = {t: list(r) for t, r in self.doing_log.rings.items()}
             applied = {r: self._applied(r, v) for r, v in self._repos.items()}
             # a repo with no archive yet (after a restart, before its first ledger read) keeps the last cards
@@ -6570,7 +6623,7 @@ class TickMixin:
                 held = True
             else:
                 got = queue_mod.reading(
-                    applied, graph, now, waiting=waiting, doing=doing, questions=list(self.person_inbox),
+                    applied, graph, now, doing=doing, questions=list(self.person_inbox),
                     archived=self._archived, host=self.host,
                     # the person's handed asks, the Inbox's own list: the handed cover (TD-1660)
                     handed=handed_list(self._graph()),

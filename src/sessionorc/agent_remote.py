@@ -689,6 +689,14 @@ class RemoteMixin:
             ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
             if not ours or theirs != ours:
                 return {"id": params.get("id"), "left": True, "skipped": "build"}
+        if method == "stage_nudge":
+            # the stage pass's nudge (§4.9c act 4, TD-3459): the home's word alone, sent only to a node at this home's
+            # build — an older node knows no such call, and its record could not carry the try
+            if not mail.is_person(caller):
+                raise RpcError("a stage_nudge is the home's own pass's: a session sends none")
+            ours, theirs = containers.home_build(), str((self.links.get(host) or {}).get("build") or "")
+            if not ours or theirs != ours:
+                return {"id": params.get("id"), "answer": "left", "skipped": "build"}
         if method == "remove" and params.get("if_end") is not None:
             # the forget pass's remove (§4.4 *How it goes*, TD-3025): the home's word alone, sent only to a node at this
             # home's build — an older node would drop `if_end` unread and forget whatever it holds
