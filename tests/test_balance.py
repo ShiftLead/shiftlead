@@ -130,9 +130,12 @@ async def test_the_home_marks_a_team_over_its_line_and_clears_it(agent, tmp_path
         sid = await _member(person, tmp_path, "g1")
         agent.sessions[sid].repo = root
         agent._repos[root] = {"name": "repo", **_prs(9)}
+        was = agent._repos.n[root]
 
         await agent._balance_marks(datetime.now(UTC))
         mark = agent._host_rec["teams"]["grind"]["balance"]
+        # the mark is laid over the view: the repo's count moves with it (TD-3217, TD-3355)
+        assert agent._repos.n[root] > was
         assert mark["repo"] == root and mark["crossed"] == [{"line": "prs", "value": 9, "limit": 8}]
         since = mark["since"]
         assert json.loads(paths.host_file().read_text())["teams"]["grind"]["balance"] == mark
@@ -147,12 +150,16 @@ async def test_the_home_marks_a_team_over_its_line_and_clears_it(agent, tmp_path
 
         # the reading failed: the mark stands as it was, and is not cleared
         agent._repos[root] = {"name": "repo", **_prs(2, error="gh: offline")}
+        was = agent._repos.n[root]
         await agent._balance_marks(datetime.now(UTC))
         assert agent._host_rec["teams"]["grind"]["balance"] == mark
+        assert agent._repos.n[root] == was  # nothing laid over the view moved: neither does its count
 
         # under the line: the mark goes, from the record, the file and the reading served
         agent._repos[root] = {"name": "repo", **_prs(8)}
+        was = agent._repos.n[root]
         await agent._balance_marks(datetime.now(UTC))
+        assert agent._repos.n[root] > was  # the mark gone from the view: its count moves
         assert "balance" not in agent._host_rec["teams"]["grind"]  # what was told is kept for the flap window
         assert "balance" not in json.loads(paths.host_file().read_text())["teams"]["grind"]
         assert "balance" not in (await person.call("repos"))[root]

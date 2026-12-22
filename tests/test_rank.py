@@ -410,7 +410,11 @@ async def test_a_move_tells_the_page_and_a_move_where_it_is_does_not(agent, tmp_
         told.append(ev)
 
     monkeypatch.setattr(agent, "_broadcast", broadcast)
+    serial = agent._rank_serial
     await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")
+    # a move kept steps the rank's serial, and the page is told the serial it is at (TD-3217, TD-3355)
+    assert agent._rank_serial == serial + 1
+    assert told[0]["counts"]["rank"] == serial + 1
     # no reading (TD-2589): the page asks, and is served the move laid over
     assert [{k: v for k, v in e.items() if k != "counts"} for e in told] == [{"event": "queue"}]
     assert all(isinstance(e.get("counts"), dict) for e in told)  # the counts it was derived from (TD-3217)
@@ -418,6 +422,7 @@ async def test_a_move_tells_the_page_and_a_move_where_it_is_does_not(agent, tmp_
     told.clear()
     await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")  # where it is now
     assert told == []
+    assert agent._rank_serial == serial + 1  # nothing kept: the serial stays
 
 
 # -- ao rank --------------------------------------------------------------------------------------------------
@@ -465,8 +470,10 @@ async def test_a_flush_rereads_each_repo_it_landed_in_at_once(agent, monkeypatch
 
     monkeypatch.setattr(agent, "_reread_board", spy)
     monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos: {"/r/b", "/r/a"})
+    serial = agent._rank_serial
     await agent._rank_run([], {})
     assert reread == ["/r/a", "/r/b"]
+    assert agent._rank_serial == serial + 1  # a flush steps the rank's serial (TD-3217, TD-3355)
     reread.clear()
 
     def boom(cards, repos):
