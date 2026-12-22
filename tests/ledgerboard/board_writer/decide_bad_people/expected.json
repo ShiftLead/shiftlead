@@ -1,7 +1,0 @@
-{
- "exit": 1,
- "out": {
-  "action": "decide",
-  "refused": "the board's People: line is not one the writers read: people: not a person's name: 'pat smith'"
- }
-}

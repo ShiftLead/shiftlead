@@ -188,6 +188,12 @@ SHELL_WAIT = timedelta(hours=2)
 # §6 rules 2 and 4 (TD-103 slice 4): how long a member sits hook-confirmed idle with open work before
 # the one nudge, and how long a wanted restart held by work left waits before it is the Inbox's.
 IDLE_NUDGE = timedelta(minutes=20)
+# §4.9c act 4 *Nudged before it is replaced* (TD-3459): how long a stage's, a job's or an audit's holder is at rest
+# before its one line, how far apart one host types two such lines (one at a time, so sessions stopped together start
+# one by one), and how many lines one run is sent
+STAGE_NUDGE_AFTER = IDLE_NUDGE
+STAGE_NUDGE_EVERY = timedelta(minutes=1)
+STAGE_NUDGES = 3
 # §4.5 *A taken-over member* (TD-1440): how long a held member's unrung mail waits, counted from the take-over
 # at the earliest, before the Inbox's *held · mail waiting* row is drawn
 HELD_MAIL = timedelta(minutes=30)
@@ -261,6 +267,8 @@ NODE_ACTS = frozenset(
         "disk_dry_run",
         "identity_ack",
         "mark_wind_down",
+        # the stage pass's nudge of a holder at rest (§4.9c act 4, TD-3459), typed on the record's own host
+        "stage_nudge",
         # the Tools page's acts on a node's logins (§4.2b *A node's logins*, TD-2768), addressed by `host`
         "tools_check",
         "login_label",
@@ -1530,6 +1538,32 @@ def idle_from(s: Session) -> datetime | None:
             if iso:
                 times.append(_parse(iso))
     return max(times) if times else None
+
+
+def _own_instants(s: Session) -> list[datetime]:
+    """The instants of a holder's rest its own host holds (§4.9c act 4 *Nudged before it is replaced*, TD-3459): its
+    last turn (`turn_at`), its last work (`work_at`), its start (`created`), its state's start (`since`), its last
+    subagent event (`subagent_at`) and the last tick that saw a background shell of its own live (`shells_at`)."""
+    vals = (s.turn_at, s.work_at, s.created, s.since, s.subagent_at, s.shells_at)
+    return [at for v in vals if (at := instant(v)) is not None]
+
+
+def stage_rest(s: Session, closed: datetime | None = None) -> datetime | None:
+    """When a stage's, a job's or an audit's holder's **rest** counts from (design §4.9c act 4 *Nudged before it is
+    replaced*, TD-3459): the latest of Silent's instants — its last turn, its last work, its start and `closed`, the
+    close of its own question about its work, which only the home's mail holds — its state's start, its last subagent
+    event and the last tick that saw a background shell of its own live. The one reader of it: the stage pass's
+    nudge and its Silent for a holder reading `idle` read it. None where no instant is readable."""
+    times = _own_instants(s) + ([closed] if closed is not None else [])
+    return max(times) if times else None
+
+
+def rest_moved(s: Session, rest: datetime) -> bool:
+    """Whether one of the instants the record's host holds itself is later than `rest`, the rest the home sent with a
+    `stage_nudge` (§4.9c act 4 *How it is sent*, TD-3459): the session has taken a turn, worked, changed state, run a
+    subagent or a background shell since. The rest is never worked out again here, since its question's close is the
+    home's mail, which a node does not hold."""
+    return any(at > rest for at in _own_instants(s))
 
 
 def rest_from(s: Session, questions: Iterable[Any] = ()) -> datetime | None:

@@ -1,7 +1,0 @@
-{
- "exit": 1,
- "out": {
-  "action": "rank",
-  "refused": "not a key: '|bad'"
- }
-}

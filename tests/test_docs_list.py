@@ -10,7 +10,7 @@ the checkout's docs, or that has a way to the checkout (`_ROOTED` says which) an
 its reason. It reads text, so it errs towards flagging: a file whose `__file__` reaches only src/
 and whose docs paths are a scratch repo's is flagged and excused. What it cannot see is a test that reaches docs/
 through code under src/ alone, or through a path it builds with no docs literal: the audit is how such a test is found,
-and it joins the list by hand (`test_ledger_layout.py`, `test_ledgerboard_fixtures.py`, `test_repo_adopt.py` and
+and it joins the list by hand (`test_ledger_layout.py`, `test_ledgerboard_vendored.py`, `test_repo_adopt.py` and
 `test_worktree_reap.py` are listed that way)."""
 
 from __future__ import annotations

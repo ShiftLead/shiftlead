@@ -4,13 +4,13 @@
 #
 # Copies, from ShiftLead/ledgerboard at <tag> (v2.3 or later: the package):
 #   ledgerboard/*.py -> src/sessionorc/ledgerboard/   (the wheel's copy: container nodes have no scripts/)
-#   fixtures/        -> tests/ledgerboard/            (tooling: never synced)
-# and writes tests/ledgerboard.vendored (the tag, its commit, a sha256 per file), beside the fixtures and not
-# in them: from v2.5 the release's own fixtures/MANIFEST is checked by its run.py, so it stays as shipped (TD-1415). The package also
+# and writes tests/ledgerboard.vendored (the tag, its commit, a sha256 per file). The release's fixtures are
+# not copied (TD-3512): ledgerboard runs them before it releases; the release's own run.py checks the headers
+# here from the fetched tag. The package also
 # ships in agent-cadence, and this repo runs the pinned tree's (`docs/cadence.toml`'s [agent-cadence],
 # TD-129; `agent-cadence path scripts/ledgerboard/__init__.py`) — run this in the agent-cadence bump PR
 # that brings a new release, with the tag the pinned copy's header names, so
-# tests/test_ledgerboard_fixtures.py (the two copies byte-equal) never merges half a release.
+# tests/test_ledgerboard_vendored.py (the two copies byte-equal) never merges half a release.
 # Refuses a package file whose release header is not <tag>'s or not intact.
 #
 # LEDGERBOARD_SRC=<path to a ledgerboard clone> reads the tag from that clone instead of a
@@ -40,14 +40,11 @@ python3 "$TMP/fixtures/run.py" --check-header --module "$TMP/ledgerboard"
 rm -rf "$ROOT/src/sessionorc/ledgerboard" "$ROOT/src/sessionorc/ledgerboard.py"
 mkdir -p "$ROOT/src/sessionorc/ledgerboard"
 install -m 644 "$TMP"/ledgerboard/*.py "$ROOT/src/sessionorc/ledgerboard/"
-rm -rf "$ROOT/tests/ledgerboard"
-cp -R "$TMP/fixtures" "$ROOT/tests/ledgerboard"
 {
     echo "# Written by scripts/vendor_ledgerboard.sh — do not edit by hand."
     echo "tag: $tag"
     echo "commit: $commit"
-    (cd "$ROOT" && find src/sessionorc/ledgerboard tests/ledgerboard -type f ! -path '*/__pycache__/*' | LC_ALL=C sort \
+    (cd "$ROOT" && find src/sessionorc/ledgerboard -type f ! -path '*/__pycache__/*' | LC_ALL=C sort \
         | while read -r f; do echo "file: $f $(sha256sum "$f" | cut -d' ' -f1)"; done)
 } > "$ROOT/tests/ledgerboard.vendored"
-python3 "$ROOT/tests/ledgerboard/run.py" --module "$ROOT/src/sessionorc/ledgerboard"
 echo "vendored ledgerboard $tag ($commit) into the wheel — commit it with the agent-cadence bump PR that brought it"

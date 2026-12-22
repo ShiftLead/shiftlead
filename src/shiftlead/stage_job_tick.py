@@ -139,6 +139,7 @@ def reach_for(
         close_line=close_line,
         end=lambda holder: stage_start.end(call, holder, "its job record no longer names it", ask=True),
         look=_look_of(looks) if looks is not None else None,
+        nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
 
 
@@ -476,6 +477,8 @@ def run(
     waits: list[dict[str, dict[str, Any]] | None] | None = None,
     cannot: Callable[[], str | None] = lambda: None,
     reread: Head | None = None,
+    root: Path | str | None = None,
+    protected: Collection[str] | None = None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
@@ -518,6 +521,8 @@ def run(
         started=tuple(started),
         docs=docs,
         may_start=may_start,
+        root=root,
+        protected=protected,
     )
     out: dict[str, tuple[JobStep, ...] | None] = {}
     for seat in stage_job.SEATS:

@@ -1720,6 +1720,31 @@ def reasked(text: str) -> tuple[int | None, str] | None:
     return (default, FIRST_ASKED) if default is not None else (None, NONE_FIRST_ASKED)
 
 
+_BULLET_RE = re.compile(r"[ \t]*- +(?=\S)")
+
+
+def asked_context(text: str) -> list[str] | None:
+    """The detail block's context of a question asked again (§4.9c *What the item holds*), `question_detail`'s entry
+    Context read back: its lead, then each bullet of its list as a nested one of its own, a wrapped line joined to the
+    one it continues. None where the entry `text` has no Context that reads."""
+    try:
+        sections = ledgerboard._entry_sections(ledgerboard._entry_parts(text)[2])
+    except ledgerboard.Refused:
+        return None
+    at = ledgerboard._keyed(sections, "context")
+    if not at:
+        return None
+    first, *rest = sections[at[0]][1].split("\n")
+    lead = ledgerboard.LEAD_RE.match(first)
+    parts = [first[lead.end() :].lstrip().removeprefix(":") if lead else first]
+    for line in rest:
+        if m := _BULLET_RE.match(line):
+            parts.append(line[m.end() :])
+        else:
+            parts[-1] += " " + line
+    return [said for p in parts if (said := " ".join(p.split()))] or None
+
+
 def question_detail(ask: str, parts: Mapping[str, Any]) -> tuple[dict[str, Any], str]:
     """The decide item's detail block and the entry's Context from a question's `parts` (§4.9c *What the item holds*):
     the context `about` with, nested, its rounds, *Still open*, the links and last **In full:**; the entry's Context the
@@ -1740,6 +1765,38 @@ def question_detail(ask: str, parts: Mapping[str, Any]) -> tuple[dict[str, Any],
     }
     context = about + ("\n\n" + "\n".join(f"- {x}" for x in one) if one else "")
     return detail, context
+
+
+def question_refused(ask: str, answers: Sequence[str], parts: Mapping[str, Any], recommend: int | None) -> str | None:
+    """Why the ledger's or the board's writer would refuse this question, tried on an entry and an item that exist
+    nowhere, or None: what a landing would meet once its session has gone (§4.9c *The stage's question*, *The check*).
+    Nothing is read or written. `answers` are unmarked, `recommend` the index of the recommended one."""
+    day = datetime.now(UTC).date().isoformat()
+    marked = marked_answers(answers, recommend)
+    labels = [a.split(ledgerboard.CONSEQUENCE_SEP, 1)[0].strip() for a in answers]
+    lifts = [x for x in labels if not ledgerboard.waiting_only(x)]
+    detail, context = question_detail(ask, {**parts, "recommend": recommend})
+    text = "## TD-1: A trial\n\n**Status:** Open\n**Blocked by:** decision (person)\n\n**Why:** a trial.\n"
+    sections = {"Ask": ask, "Context": context, "Lifts": " | ".join(lifts), "Answers": " | ".join(marked)}
+    try:
+        for name, words in sections.items():
+            text = ledgerboard.edit_entry(text, "edit", section=name, words=words, today=day)
+        ledgerboard.item_file(
+            ask,
+            day,
+            day,
+            None,
+            None,
+            "TD-1 decision (person)",
+            kind="decide",
+            answers=list(answers),
+            default=recommend,
+            detail=detail,
+            lifts=lifts,
+        )
+    except ledgerboard.Refused as e:
+        return str(e)
+    return None
 
 
 def ask_on_entry(

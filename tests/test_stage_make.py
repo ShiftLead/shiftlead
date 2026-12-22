@@ -961,6 +961,15 @@ def test_each_loss_writes_a_lost_row_carrying_the_holders_run(store, holder, off
         assert len(record["history"]) == 1
 
 
+@pytest.mark.parametrize(("pr", "state", "named"), [(6291, "open", True), (6291, None, True), (None, None, False)])
+def test_a_second_loss_names_the_open_pull_request_in_its_question(store, pr, state, named):
+    """TD-3459, §4.9c *A second loss names the pull request*."""
+    record = put(store, holder="s1", offers=2, pr=pr)
+    reading = Reading(holder=Holder(ended=True), may_start=True, pr_state=state)
+    assert _offer_again(store, record, Act("offer-again", "to-person"), reading, FLOW, "paul", None).made
+    assert ("Its pull request #6291 is open." in store.entry(TID)["intent"]["context"]) is named
+
+
 def test_a_lost_row_of_a_forgotten_session_record_keeps_what_the_home_holds(store):
     put(store, holder="s1", offers=1, team="t", flow="build-review", flow_hash="h" * 64, spent_before={"s1": SUMS})
     _, got = _lose(store, Holder(ended=True), session=None, spent=lambda _sid: NOW_SUMS)
@@ -1440,7 +1449,8 @@ def test_a_lift_with_no_label_on_an_adopted_record_sets_its_question_again_kept(
     lifted = replace(gone, lifted="Back to build", lifted_for=got["asked"]["nonce"], lifts=3)
     assert act_on(store, lifted).made
     after = store.entry(TID)
-    assert (after["stage"], after["waits"], after["answer"]) == ("build", None, "Back to build")
+    assert (after["stage"], after["waits"]) == ("build", None)
+    assert after["answer"] == next(a for a in got["asked"]["answers"] if a.startswith("Back to build — "))  # whole
 
 
 def test_a_question_refused_is_written_on_the_intent_once_and_warned_once(store, monkeypatch, caplog):

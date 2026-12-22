@@ -27,6 +27,8 @@
    that wants the *person* writes to the org's person inbox instead. Mail to an interactive
    target **lands and never wakes**, whatever wake budget the general rule would allow: the
    mediator there is a person, and nothing starts a turn in their session but them.
+   A line of context on a prompt the person sends (the topic reminder, §4.8, TD-3526, *designed, not built*) starts no
+   turn and is no send.
 6. The core never types a menu choice into a pane; permissions are answered through the hook
    where the tool has one (§4.3 `permission_channel`), everything else in the terminal.
 7. The host agent's edits to a repo's board file are always committed, never left in the tree.

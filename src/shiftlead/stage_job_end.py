@@ -215,6 +215,88 @@ def _counted(record: dict[str, Any], doc: Mapping[str, Any], at: str, outcome: s
     return ""
 
 
+def _route(
+    record: dict[str, Any],
+    doc: Mapping[str, Any],
+    stage: Mapping[str, Any],
+    here: str,
+    at: str,
+    outcome: str,
+    said: str,
+) -> tuple[str, str]:
+    """Where `outcome` at stage `at` takes the job, its move counted, and why, for the home's line when it is the
+    person's."""
+    where = destination(stage, outcome)
+    target = fix_target(record, doc, here, at, outcome) or str(where["to"])  # a fix job's two moves (TD-3039)
+    went, why = _where(doc, here, target), said
+    if went == "person" and target != "person":
+        why = f"the flow sends {outcome} from {at} to {target}, a stage a job never goes to"
+    elif went == "person":
+        why = f"the flow sends {outcome} from {at} to the person"
+    elif went != "merge":  # a move to merge is no stage's, so never counted, as an entry's is not
+        why = _counted(record, doc, at, outcome, where)
+        went = "person" if why else went
+    return went, why
+
+
+def _write_move(
+    store: StageStore,
+    record: dict[str, Any],
+    at: str,
+    outcome: str,
+    said: str,
+    by: str,
+    head: str | None,
+    went: str,
+    why: str,
+    line: Callable[[Mapping[str, Any], str], str | None],
+) -> None:
+    """Write the move from `at` on the record: its history row, no holder, and `merging`, the person or the stage. The
+    home's line for the person is written first, so a record that then fails to be written leaves a line the retry
+    writes again. `Refused` where the line could not be written, with nothing else written."""
+    step = {"from": at, "outcome": outcome, "reason": said, "by": by, "to": went, "head": head, "at": _now()}
+    record["history"] = [*(record.get("history") or []), step]
+    record["holder"] = None
+    record["stage"] = at if went in ("person", "merge") else went
+    record["entered_at"] = _now()
+    record["offers"] = 0
+    if went == "merge":
+        record["waits"] = "merging"
+        record["merging"] = {"head": head, "stage": at, "outcome": outcome}
+        store.put_job(record, f"{outcome}: merging")
+    elif went == "person":
+        try:
+            got = line(record, why)
+        except Exception as e:  # noqa: BLE001 — nothing is written, and the session tries again
+            raise Refused(f"the home's board line could not be written ({e}): try again") from None
+        if not got:
+            raise Refused("the home's board line could not be written: try again")
+        store.put_job(stage_job.to_person(record, got), f"{outcome}: to the person")
+    else:
+        store.put_job(record, f"{outcome}: to {went}")
+
+
+def pass_review(
+    store: StageStore,
+    record: dict[str, Any],
+    doc: Mapping[str, Any],
+    head: str | None,
+    line: Callable[[Mapping[str, Any], str], str | None],
+) -> None:
+    """Pass the `only-when` review stage the job stands at, with no session (§4.9c *A review that runs only
+    sometimes*): `{head, passed}` written and the stage's `ship` move taken, no review posted. `Refused` with nothing
+    written where the stage is not one, or `head` was not read."""
+    here, at = job_stage(doc), str(record.get("stage"))
+    stage = _stage(doc, at)
+    if here is None or stage is None or not stage.get("only-when"):
+        raise Refused(f"{at} is not an only-when stage of the flow")
+    if not head:
+        raise Refused("the pull request's head was not read")
+    record.setdefault("verdicts", {})[at] = {"head": head, "passed": True}
+    went, why = _route(record, doc, stage, here, at, "ship", "passed: nothing for this stage to read")
+    _write_move(store, record, at, "ship", "passed: nothing for this stage to read", "home", head, went, why, line)
+
+
 def _close_unmerged(
     store: StageStore, record: dict[str, Any], ref: str, caller: str, at: str, said: str, facts: Any
 ) -> dict[str, Any]:
@@ -307,36 +389,6 @@ def end_job(
             facts.post_review(pr.number, _review_body(stage, caller, verdict, head, pr.files, said, n))
             record.setdefault("verdicts", {})[at] = {"head": head, "stage": at, "outcome": outcome}
         if outcome != flow3.OTHER:
-            where = destination(stage, outcome)
-            target = fix_target(record, doc, here, at, outcome) or str(where["to"])  # a fix job's two moves (TD-3039)
-            went = _where(doc, here, target)
-            if went == "person" and target != "person":
-                why = f"the flow sends {outcome} from {at} to {target}, a stage a job never goes to"
-            elif went == "person":
-                why = f"the flow sends {outcome} from {at} to the person"
-            elif went != "merge":  # a move to merge is no stage's, so never counted, as an entry's is not
-                why = _counted(record, doc, at, outcome, where)
-                went = "person" if why else went
-        record["history"] = [
-            *(record.get("history") or []),
-            {"from": at, "outcome": outcome, "reason": said, "by": caller, "to": went, "head": head, "at": _now()},
-        ]
-        record["holder"] = None
-        record["stage"] = at if went in ("person", "merge") else went
-        record["entered_at"] = _now()
-        record["offers"] = 0
-        if went == "merge":
-            record["waits"] = "merging"
-            record["merging"] = {"head": head, "stage": at, "outcome": outcome}
-            store.put_job(record, f"{outcome}: merging")
-        elif went == "person":
-            try:
-                got = line(record, why)
-            except Exception as e:  # noqa: BLE001 — nothing is written, and the session tries again
-                raise Refused(f"the home's board line could not be written ({e}): try again") from None
-            if not got:
-                raise Refused("the home's board line could not be written: try again")
-            store.put_job(stage_job.to_person(record, got), f"{outcome}: to the person")
-        else:
-            store.put_job(record, f"{outcome}: to {went}")
+            went, why = _route(record, doc, stage, here, at, outcome, said)
+        _write_move(store, record, at, outcome, said, caller, head, went, why, line)
     return {"entry": lane_of(record), "outcome": outcome, "went": went, "repeat": False}

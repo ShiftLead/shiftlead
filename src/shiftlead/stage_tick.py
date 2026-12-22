@@ -250,6 +250,7 @@ def _reach(
             finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
             head=stage_merge.head_of(root),
             close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
+            nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
         )
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))
@@ -442,6 +443,7 @@ def run(
                 waits=waits,
                 ref=ref,
                 room_out=room_out,
+                protected=protected,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -658,6 +660,7 @@ def _jobs(
     waits: list[dict[str, dict[str, Any]] | None] | None = None,
     ref: str = "",
     room_out: dict[str, dict[str, Any]] | None = None,
+    protected: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -709,6 +712,8 @@ def _jobs(
         waits=waits,
         cannot=lambda: board_cannot_run(call, repo, hosts.get(started[0], "") if started else "", local),
         reread=stage_merge.head_of(root),
+        root=root,
+        protected=protected,
     )
 
 
@@ -919,6 +924,7 @@ def _audits(
         measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
         other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
         close_fix=stage_audit_pass.close_fix(root),
+        nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(
