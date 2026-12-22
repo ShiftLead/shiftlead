@@ -4,19 +4,26 @@
  "object": "7bd0d698",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-board-7bd0d698",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "job-board-7bd0d698",
  "pr": 6518,
- "entered_at": "2026-12-22T22:15:37Z",
+ "entered_at": "2026-12-22T22:17:34Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6d92465bb5008269413d8a30ade6616c43691b9b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "6d92465bb5008269413d8a30ade6616c43691b9b",
    "at": "2026-12-22T22:15:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6518 at 6d92465bb. It does what the board decision asks: TD-2182 and TD-2197 are archived as Dropped, the board item is closed, and the ADR and history carry the withdrawal. No Held/Live or '\u25cf connected' clause is left in docs/design, src or tests, no open entry is blocked by either id, and the restored bar words (\u25cf live, not live \u2014 last read <age>, the bar itself role=status with Refresh inside) match app.js and queue.html. It merges cleanly with main and cadence/precheck is green. One minor finding, not blocking: docs/synopses/TD-2182.md still describes the switch in the present tense with no line saying it was withdrawn on 2026-12-22, so a person who opens it could take it for a feature that is coming (docs/synopses/TD-2655.md likewise says 'When TD-2197 is built').",
+   "by": "ao-shiftlead-review-job-board-7bd0d698",
+   "to": "protected-read",
+   "head": "6d92465bb5008269413d8a30ade6616c43691b9b",
+   "at": "2026-12-22T22:17:34Z"
   }
  ],
  "closed_at": null
