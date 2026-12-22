@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from shiftlead import stage_job, stage_job_make, stage_job_tick
+from shiftlead import stage_fetch, stage_job, stage_job_make, stage_job_tick
 from shiftlead.stage_fetch import SessionsRead
 from shiftlead.stagerecord import StageStore
 
@@ -646,3 +646,30 @@ def test_a_pickable_entrys_pull_request_waits_at_its_way_in_stage_and_for_a_star
     assert pr_waits(f=facts(started=(), rows=(row,)), entries=entries) == {}, "with no team started it is nobody's"
     got = pr_waits(f=facts(started=(), rows=(row,)), entries=entries, orders=[red_order()])
     assert got == {"5": {"why": "no_team"}}, "and a red one the seat has an order for is the seat's"
+
+
+def test_the_run_passes_an_only_when_stage_and_merges_the_job_the_same_tick(store, monkeypatch):
+    """TD-3508: the tick hands the jobs' pass the repo and its protected files."""
+    flow = {
+        "stages": [
+            {"name": "build", "does": "build", "takes": "other", "work-pushed": "protected read"},
+            {"name": "protected read", "does": "review", "only-when": "protected-files", "ship": "merge"},
+        ]
+    }
+    monkeypatch.setattr(stage_fetch, "files_at", lambda *_: ["docs/a.md"])
+    record = stage_job.new_job("unheld-pull-requests", 4, "t", "2026-11-20")
+    store.put_job({**record, "stage": "protected-read", "pr": 4}, "test")
+    gated: list[tuple[int, str]] = []
+    landed: list[tuple[int, str]] = []
+    started: list[str] = []
+    a_run(
+        store,
+        started,
+        orders=[],
+        docs={"t": flow},
+        rows=[{"number": 4, "state": "open", "head": "abc"}],
+        root=store.root,
+        protected=["src/**"],
+        gate_land=a_gate_land(gated, landed),
+    )
+    assert started == [] and gated == [(4, "abc")] and landed == [(4, "abc")]

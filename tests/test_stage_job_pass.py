@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from sessionorc.models import ProgressEntry, Session
-from shiftlead import stage_job, stage_job_make, stage_job_pass
+from shiftlead import stage_fetch, stage_job, stage_job_make, stage_job_pass
 from shiftlead.stage_job_pass import JobFacts
 from shiftlead.stagerecord import StageStore
 
@@ -382,3 +382,79 @@ def test_a_failed_act_is_that_jobs_and_the_pass_goes_on(store, monkeypatch):
 def test_an_unknown_seat_is_refused(store):
     with pytest.raises(ValueError):
         stage_job_pass.seat_pass(store, "sweeper", {}, facts(), World().reach())
+
+
+# -- an `only-when` review stage with nothing to read is passed with no session (§4.9c, TD-3508) ----------------------
+
+GUARDED = {
+    "stages": [
+        {"name": "build", "does": "build", "takes": "other", "work-pushed": "protected read"},
+        {
+            "name": "protected read",
+            "does": "review",
+            "takes": "none",
+            "only-when": "protected-files",
+            "ship": "merge",
+            "changes-wanted": "build",
+        },
+    ]
+}
+
+
+def a_pr_job(store, monkeypatch, files, *, protected=("src/**",), flow=GUARDED):
+    """A pull request's job standing at `protected read`, its pull request #4's files read as `files`, one pass."""
+    asked: list[tuple[int, str]] = []
+    monkeypatch.setattr(stage_fetch, "files_at", lambda _r, pr, head: asked.append((pr, head)) or files)
+    put(store, "pr-4", "unheld-pull-requests", stage="protected-read", pr=4)
+    f = facts(
+        live={"pr-4"},
+        rows=({"number": 4, "state": "open", "head": "abc"},),
+        docs={"t": flow},
+        root="/r",
+        protected=None if protected is None else list(protected),
+    )
+    w = World()
+    stage_job_pass.seat_pass(store, "unheld-pull-requests", {"pr-4": "2026-11-20"}, f, w.reach())
+    return store.job("pr-4"), w, asked
+
+
+def test_a_jobs_pull_request_touching_no_protected_file_passes_with_no_session_and_waits_on_the_merge(
+    store, monkeypatch
+):
+    record, w, asked = a_pr_job(store, monkeypatch, ["docs/a.md"])
+    assert w.started == [] and w.claims == [] and asked == [(4, "abc")]
+    assert record["verdicts"]["protected-read"] == {"head": "abc", "passed": True}
+    assert record["waits"] == "merging" and record["holder"] is None
+    assert record["merging"] == {"head": "abc", "stage": "protected-read", "outcome": "ship"}
+    last = record["history"][-1]
+    assert (last["outcome"], last["by"], last["to"], last["head"]) == ("ship", "home", "merge", "abc")
+
+
+@pytest.mark.parametrize(
+    ("files", "protected"),
+    [
+        (["docs/a.md", "src/x.py"], ("src/**",)),  # touches a protected file
+        (None, ("src/**",)),  # the files were not read
+        ([], ("src/**",)),
+        (["docs/a.md"], None),  # `held:` was not read
+    ],
+)
+def test_a_jobs_protected_read_is_kept_where_it_has_something_to_read_or_could_not_be_read(
+    store, monkeypatch, files, protected
+):
+    record, w, _ = a_pr_job(store, monkeypatch, files, protected=protected)
+    assert w.started == ["pr-4"] and record["holder"] == "s-1" and not record.get("waits")
+    assert record["verdicts"] == {}
+
+
+def test_a_passed_jobs_move_to_a_further_review_stage_is_counted(store, monkeypatch):
+    further = {
+        "stages": [
+            GUARDED["stages"][0],
+            {**GUARDED["stages"][1], "ship": "second look"},
+            {"name": "second look", "does": "review", "takes": "none", "ship": "merge"},
+        ]
+    }
+    record, w, _ = a_pr_job(store, monkeypatch, ["docs/a.md"], flow=further)
+    assert w.started == [] and record["stage"] == "second-look" and not record.get("waits")
+    assert record["moves"] == 1 and record["counts"] == {"protected-read:ship": 1} and record["offers"] == 0

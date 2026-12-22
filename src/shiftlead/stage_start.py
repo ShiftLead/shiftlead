@@ -605,8 +605,9 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
 
     With `ask` (a job's and an audit's reach), whether the holder was live before the close — its record read first,
     neither `exited` nor `closed`, the host count's own rule — so an offer again knows its end freed a place
-    (`start`'s `freed`, §4.9 *Room on a host*, TD-2512); a holder already gone (`no session`) frees nothing. Without
-    it, whether a close was made."""
+    (`start`'s `freed`, §4.9 *Room on a host*, TD-2512); a holder already gone (`no session`) frees nothing. A
+    holder that already reads `closed` is sent no close: a job's record names it until a start is taken (TD-3546).
+    Without `ask`, whether a close was made."""
     live = True
     if ask:
         try:
@@ -615,6 +616,8 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
             raise
         except AgentError:
             was = None  # no record: the close below says whether that is a failure
+        if isinstance(was, dict) and was.get("state") == "closed":
+            return False
         live = isinstance(was, dict) and not is_ended(was)
     try:
         call("close", id=holder, closer={"by": "tick", "why": why})

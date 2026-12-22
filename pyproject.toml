@@ -113,7 +113,7 @@ test-docs = { cmd = ["pytest", "-q", "-n", "8",
     "tests/test_ledger_derived.py",
     "tests/test_ledger_layout.py",
     "tests/test_ledger_writes.py",
-    "tests/test_ledgerboard_fixtures.py",
+    "tests/test_ledgerboard_vendored.py",
     "tests/test_left_behind.py",
     "tests/test_look_home.py",
     "tests/test_modes.py",
@@ -203,11 +203,11 @@ filterwarnings = [
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-# the vendored ledgerboard and its fixtures are read, never formatted: its release header hashes its
+# the vendored ledgerboard is read, never formatted: its release header hashes its
 # body and a test holds it byte-equal to the pinned agent-cadence tree's scripts/ledgerboard/ (ADR
 # 2026-10-12, TD-585); agent-cadence's launcher is vendored frozen, its hash held by a test (§5 *How the
 # readers find agent-cadence*, TD-1014)
-extend-exclude = ["scripts", "docs", "src/sessionorc/ledgerboard", "src/sessionorc/agent_cadence.py", "tests/ledgerboard"]
+extend-exclude = ["scripts", "docs", "src/sessionorc/ledgerboard", "src/sessionorc/agent_cadence.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

@@ -120,6 +120,7 @@ def test_end_says_whether_its_holder_was_live(started):
         call, seen = call_for(state)
         assert stage_start.end(call, "s-9", ask=True) is live, state
         assert seen[0] == "get"
+        assert ("close" in seen) is (state != "closed"), state  # a closed holder is sent none (TD-3546)
     call, seen = call_for("working")
     stage_start.end(call, "s-9")
     assert seen == ["close"]  # without `ask`, no read before the close
