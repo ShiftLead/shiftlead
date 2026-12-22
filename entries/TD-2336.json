@@ -2,22 +2,29 @@
  "id": "TD-2336",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2336",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2336",
  "pr": 6515,
- "entered_at": "2026-12-22T21:56:27Z",
+ "entered_at": "2026-12-22T21:58:58Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e7412fa9985aad7b6fc4493acd0643c953eb81e7",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T21:56:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read e7412fa99. Changes wanted: 1 blocking, 2 not. 1 (blocking). The audit sample would say the opposite of what a fixing audit is told. 4.9c *What stands in for the entry* and TD-3549 step 2 write the audit's run with no base, range or measure, and give no fix branch. stage_audit_start.launch makes `branch` from `started_at` (none in a sample: fix_branch returns None), and told() sets `fixes = fixes_of(audit) if branch else None`. So an audit with `fixes:` is shown \"fix nothing\", with no `--fix-pr` outcome and no word on its fix branch. This repo's Docs audit under design-wise is one (.shiftlead.yml `fixes:`), and the design says a built-in's audit is read as the team's repo sets it. That breaks \"the pages draw the very text a session would get\". Fix: have the design (and TD-3549, with a test) give the sample a placeholder fix branch where the audit has `fixes:`, and say so in the part's head. While there: with `coverage:` and no figures, _coverage() writes \"its figures were not given\", which reads as a failed measure; and with no team, told() still needs a team name, which the design does not give. 2. A member line's `brief:` in org.yml replaces the repo's `roles.<role>.brief` in that place until the removal build (4.9d *Where a switched team's repo rules are named*; `supplement=line.brief` in both launch functions). The new part table and its empty words know only the repo's file: the head would read \"changed by a pull request to <repo>\" for a file org.yml names, and \"none: <repo> names no roles.designer.brief\" is not the whole test. Say what the source reads in that case. (I saw no such line in this home's org.yml.) 3. TD-3549 step 1 splits the template at {flow}, {person}, {repo} and {stage}, but {stage}'s fill is brief_for()'s brief and `also:` joined. The design lists Brief and Also as two parts, and TD-3550 takes a flow-own brief's text from the answer while drawing Also itself, so a joined piece shows Also twice. The build entry should say the read answers them apart. Checked and fine: the table's order matches stage.md, audit.md and reviewer.md; the which-wins sentence matches the templates'; \u00a74.5a has both new rows and the old row agrees; the four mockups match their claims; the synopsis keeps its shape.",
+   "by": "ao-shiftlead-first-read-td-2336",
+   "to": "design",
+   "head": "e7412fa9985aad7b6fc4493acd0643c953eb81e7",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2336",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T21:57:05Z",
+    "ended": "2026-12-22T21:58:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 434712,
+      "cache_write": 106759,
+      "input": 12,
+      "output": 4960,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5201
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T21:58:58Z"
   }
  ],
  "intent": null,
