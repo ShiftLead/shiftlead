@@ -2,17 +2,17 @@
  "id": "TD-3469",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3469",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3469",
  "pr": 6417,
- "entered_at": "2026-12-22T15:46:53Z",
+ "entered_at": "2026-12-22T15:49:50Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 4
+  "first-read:ship": 5
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "39af955810bdbc8d24475db4ba031b56d2b08df7",
+   "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -675,6 +675,70 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T15:46:53Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6417 at 95affb5f3. Both earlier findings are answered; main merges clean. Two minor, not blocking, both for the builder of TD-3482: (1) the design opens the press window after any operation of the tab's own ends, but the Fix writes it from AO.opEnded, which the 5 s poll bypasses for an operation the home no longer knows (app.js opPollSoon calls w() directly; AO.opsResume counts that case), so that result's move is spaced; (2) the design spaces unasked reads 5 s after the end of the last read of any kind, but the Fix puts it in AO.readGate, which does not see Up next's rest or the restore read, fetched outside it (the one-read-in-ten-seconds bound still holds).",
+   "by": "ao-shiftlead-first-read-td-3469",
+   "to": "second-read",
+   "head": "95affb5f3f08cafea373b43b3c84ed68571e1de8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3469",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T15:47:07Z",
+    "ended": "2026-12-22T15:49:50Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 582968,
+      "cache_write": 116336,
+      "input": 14,
+      "output": 7687,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6005
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 58,
+      "output": 12841,
+      "cache_read": 1826998,
+      "cache_write": 244798,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4731
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T15:49:50Z"
   }
  ],
  "intent": null,
