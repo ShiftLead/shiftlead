@@ -6,22 +6,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-pr-6423",
+ "holder": null,
  "branch": "td-3343-note",
  "pr": 6423,
- "entered_at": "2026-12-22T16:03:05Z",
+ "entered_at": "2026-12-22T16:04:10Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -43,7 +48,21 @@
    "to": "protected-read",
    "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
    "at": "2026-12-22T16:03:05Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 54d193fda. The diff is one Log line on TD-3343, and it merges cleanly with main as fetched. Checked against agent-cadence at 57a661a (#338): the entry's own Ask and gate item a2fb5340 both stand open there and ask the same thing; 5245226a is a separate decide item carrying the entry's title, Decided Go by Paul. #340's commit message also says the Queue drew the one question as two cards. No behaviour, design, control or UI change.",
+   "by": "ao-shiftlead-protected-read-job-pr-6423",
+   "to": "merge",
+   "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
+   "at": "2026-12-22T16:04:10Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "54d193fda9b8176ff59e5ff30748ee23fb98ec9b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
