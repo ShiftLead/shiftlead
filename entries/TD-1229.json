@@ -13,10 +13,39 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Archive the entry": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "452511fa1d2d-23bddcaf7d9d0b12",
+  "ask": "Its pull request merged but the entry is still open, what next?",
+  "context": "Pull request 5548 merged and did not archive this entry.",
+  "answers": {
+   "Archive the entry \u2014 the home archives it": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "No session wrote this question: the home did, from its own record. Pull request 5548 merged and did not archive this entry.",
+   "rounds": [],
+   "open": null,
+   "links": [
+    "[Pull request #5548](https://github.com/ShiftLead/shiftlead/pull/5548)"
+   ],
+   "full": "Pull request 5548 merged and did not archive this entry.",
+   "recommend": null,
+   "because": "no session has weighed the answers.",
+   "by": null
+  },
+  "at": "2026-12-22T18:11:13Z",
+  "after_merge": true
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -220,32 +249,7 @@
    "at": "2026-12-22T18:11:13Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Its pull request merged but the entry is still open, what next?",
-  "context": "Pull request 5548 merged and did not archive this entry.",
-  "answers": {
-   "Archive the entry \u2014 the home archives it": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "No session wrote this question: the home did, from its own record. Pull request 5548 merged and did not archive this entry.",
-   "rounds": [],
-   "open": null,
-   "links": [
-    "[Pull request #5548](https://github.com/ShiftLead/shiftlead/pull/5548)"
-   ],
-   "full": "Pull request 5548 merged and did not archive this entry.",
-   "recommend": null,
-   "because": "no session has weighed the answers.",
-   "by": null
-  },
-  "at": "2026-12-22T18:11:13Z",
-  "nonce": "452511fa1d2d-23bddcaf7d9d0b12",
-  "after_merge": true
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-1229": {
