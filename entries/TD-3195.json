@@ -2,19 +2,21 @@
  "id": "TD-3195",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3195",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3195",
  "pr": 6476,
- "entered_at": "2026-12-14T23:17:28Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-22T16:35:13Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: wait until 2026-12-22 \u2014 TD-3193 went live 2026-12-14 at 2994e1b, so a week of press timings is kept by then",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -62,6 +64,66 @@
    "to": "build",
    "head": null,
    "at": "2026-12-14T23:17:28Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3195",
+   "to": "review",
+   "head": "9d91712696fec240b013bcdf65b7076495d3ea79",
+   "run": {
+    "session": "ao-shiftlead-build-td-3195",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.355 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T14:05:36Z",
+    "ended": "2026-12-22T16:35:13Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 12490173,
+      "cache_write": 269752,
+      "input": 122,
+      "output": 48491,
+      "turns": 57,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8132
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 18,
+      "output": 3371,
+      "cache_read": 525679,
+      "cache_write": 47697,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5542
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T16:35:13Z"
   }
  ],
  "intent": null,
