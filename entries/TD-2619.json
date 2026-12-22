@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2619",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-22T17:32:47Z",
@@ -18,7 +18,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Go",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "0bba26b469eca63ae54a6e55cc0a95e3c75fa4d4",
@@ -227,9 +227,95 @@
    "to": "fact-check",
    "head": null,
    "at": "2026-12-22T17:32:47Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "other",
+   "reason": "Fact-check: the work is ready. #5197 was merged on 2026-12-04, so there is no open pull request to ship; main's \u00a77 is unchanged from it and Done when is met. 1 minor, not blocking: the entry's Log says '1 then 0' build-changing findings per round, and the review record gives 4 then 0.",
+   "by": "ao-shiftlead-fact-check-td-2619",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2619",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T20:57:47Z",
+    "ended": "2026-12-22T20:59:07Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 455772,
+      "cache_write": 68622,
+      "input": 14,
+      "output": 3094,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.351
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 26,
+      "output": 11735,
+      "cache_read": 1239572,
+      "cache_write": 110613,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8078
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-22T20:59:07Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "The phase-plan change you approved is already merged, so should this entry now be closed?",
+  "context": "Fact-check: the work is ready. #5197 was merged on 2026-12-04, so there is no open pull request to ship; main's \u00a77 is unchanged from it and Done when is met. 1 minor, not blocking: the entry's Log says '1 then 0' build-changing findings per round, and the review record gives 4 then 0.",
+  "answers": {
+   "Close it as done \u2014 The home archives the entry; the merged change stays, and nothing more is built or reviewed.": {
+    "archive": true
+   },
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The phase plan listed unbuilt work under closed entries, so readers thought it was tracked. It now says each such item is untracked, or dropped.",
+   "rounds": [],
+   "open": "Only the closing. One log line on the entry miscounts the first review round's serious findings (it says 1; the review record says 4). Nothing depends on it.",
+   "links": [],
+   "full": "Fact-check: the work is ready. #5197 was merged on 2026-12-04, so there is no open pull request to ship; main's \u00a77 is unchanged from it and Done when is met. 1 minor, not blocking: the entry's Log says '1 then 0' build-changing findings per round, and the review record gives 4 then 0.",
+   "recommend": "Close it as done",
+   "because": "The entry's one condition is met on the main branch, and the design filed nothing to build.",
+   "by": "ao-shiftlead-fact-check-td-2619"
+  },
+  "at": "2026-12-22T20:59:07Z",
+  "nonce": "15a7db641780-c387963e3789098d",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2619": {},
