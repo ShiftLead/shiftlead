@@ -211,7 +211,10 @@ def test_the_designer_brief_states_the_synopsis_shape_and_rule_itself():
     designer = resources.files("shiftlead").joinpath("briefs", "designer.md").read_text(encoding="utf-8")
     for words in (
         "a `# TD-<design>: <the entry's title>` heading, the title with its backticks dropped",
-        "*What it does*, *The key choices, and why*, *What it rules out* and *What you will see*",
+        "*What it does*, *The key choices, and why*, *What it rules out*, *What it assumes* and *What you will see*",
+        "took as true without being told it or able to check it",
+        "would change the design if it were wrong",
+        "with none, one line saying so",
         "at most 40 non-blank lines wrapped at 120 columns",
         "no finding id, function, file, path, line reference or backtick",
         "a ledger id only where it names other work the person knows by it",

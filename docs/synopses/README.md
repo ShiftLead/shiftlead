@@ -14,13 +14,24 @@ person would weigh.
 ## The shape
 
 - A heading `# TD-<n>: <the entry's title>`, the title with its backticks dropped.
-- Then four sections, in this order, each a few sentences or short bullets:
+- Then five sections, in this order, each a few sentences or short bullets:
   - `## What it does`
   - `## The key choices, and why`
   - `## What it rules out`
+  - `## What it assumes`
   - `## What you will see`
 - At most 40 non-blank lines as committed, headings counted, each line wrapped at 120 columns, so it reads on one
   screen.
+
+## What it assumes
+
+Only what the designer took as true without being told it or able to check it, and that would change the design if
+it were wrong. One bullet each: the assumption, and what changes if it is wrong. About five at most, inside the
+40 lines. With none, the section says so in one line.
+
+It does not hold what the designer could have looked up, nor a choice already under *The key choices, and why*.
+Every design writes it, not only one that asks for the person's approval. A review of the design pull request names
+an assumption the design makes and the section leaves out, and a bullet that is filler.
 
 ## The writing rule
 
@@ -35,6 +46,10 @@ members show on the team as seats; later members carry a backup indicator; pools
 techlead's is a later design.*
 
 `tests/test_synopses.py` holds every synopsis here to the shape and to the rule's checkable part: the heading's
-`# TD-<n>: ` prefix (the title after it is not compared, so a retitled entry never turns it red), the four
-sections in order, the length and width, and no `F<n>`, backtick, `.py`, or `:<digits>` after a word holding a
+`# TD-<n>: ` prefix (the title after it is not compared, so a retitled entry never turns it red), the five
+sections in order, something written under *What it assumes*, the length and width, and no `F<n>`, backtick, `.py`, or `:<digits>` after a word holding a
 `/` or ending in a file extension. A file named for an id the ledger does not hold, open or archived, fails.
+
+A synopsis written before *What it assumes* was added may leave it out: the files named in
+`tests/synopses_without_assumptions.txt`, those merged or in an open design pull request on 2026-12-22. A new
+synopsis is never added to that list.
