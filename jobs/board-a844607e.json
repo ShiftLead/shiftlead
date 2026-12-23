@@ -4,17 +4,17 @@
  "object": "a844607e",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-board-a844607e",
+ "stage": "review",
+ "holder": null,
  "branch": "job-board-a844607e",
  "pr": 6529,
- "entered_at": "2026-12-23T00:42:16Z",
+ "entered_at": "2026-12-23T01:19:19Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -42,6 +42,15 @@
    "to": "build",
    "head": "ef4e178ab11d26af38bddfa18bab0443a52dbd75",
    "at": "2026-12-23T00:42:16Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-board-a844607e",
+   "to": "review",
+   "head": "08753a371a525d773fa15b719fb53d6fa9ba4440",
+   "at": "2026-12-23T01:19:19Z"
   }
  ],
  "closed_at": null
