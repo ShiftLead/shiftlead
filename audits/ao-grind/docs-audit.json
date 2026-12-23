@@ -1,14 +1,33 @@
 {
  "base": "abd9b90eab6e1ab59159e7dd6f39db643652e539",
- "ended": null,
+ "ended": {
+  "at": "2026-12-23T22:14:19Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-3774 (ao rank help describes the old order), TD-3775 (job briefs and appended mechanics contradict on reviewing); wording fixes in #6692"
+ },
+ "filing": 6695,
+ "filing_head": "396c9420a1e7a1467e127710f20b62c7b240b62e",
+ "filing_merge": {
+  "since": "2026-12-23T22:14:19Z"
+ },
+ "fix_pr": 6692,
  "handed": [
   {
    "pr": 5909,
    "read_from": "4cbf26f0f5e48d773cfa59d0e22073aea03292f1"
+  },
+  {
+   "pr": 6695,
+   "read_from": "726c1b530385bc9f04fda644efd1b9ff88f3582f"
+  },
+  {
+   "pr": 6692,
+   "read_from": "726c1b530385bc9f04fda644efd1b9ff88f3582f"
   }
  ],
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "holder": null,
  "offers": 1,
- "read_from": "726c1b530385bc9f04fda644efd1b9ff88f3582f",
+ "read_from": "abd9b90eab6e1ab59159e7dd6f39db643652e539",
  "started_at": "2026-12-23T21:41:48Z"
 }
