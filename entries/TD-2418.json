@@ -2,22 +2,29 @@
  "id": "TD-2418",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2418",
+ "stage": "design",
+ "holder": null,
  "branch": "td-2418-builds",
  "pr": 6716,
- "entered_at": "2026-12-23T23:55:28Z",
+ "entered_at": "2026-12-23T23:58:17Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "1a509f850c2ab312655e20dc4f5ab7bb5749ae21",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -289,6 +296,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T23:55:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1a509f850. One change needed before merge; two minor. 1. build-changing: the design now says two opposite things about an archived entry. The PR adds the archive read to \u00a74.5 screen 6 *The message page*, \u00a74.5a *Inbox message page* and TD-2430. docs/design/4.10-messages.md:2820-2822 (*The person inbox sheds its own*, which this PR does not touch) still says \"A link to an archived entry \u2014 its message page, a board line's `Context:` naming it, a fold's older id \u2014 finds nothing, as one to a dismissed entry does; `ao inbox --old` reads it\", and *Where it is still read* lists `ao inbox --old` and the FYI count line. A builder of TD-2430, or a reviewer of that build, has both. Fix: rewrite those sentences in the present tense (what the page does today, what TD-2430 makes it do, marked *designed, not built*), name the message page and `ao inbox --thread` under *Where it is still read*, and add the \u00a74.10 line to docs/history/TD-2418.md. 2. minor: the message page reads the archive over PERSON_ARCHIVE_DAYS (90) by `archived_at` (`PersonArchive.read` filters each line), while files are kept to 90 days past their month's end (\u00a74.10, `prune`). An entry 91 to about 120 days old is still held, and `ao inbox --old --days 120` shows it, yet the page would say \"nothing holds m-\u2026: it was dismissed or pruned\". Either read every file still held, or word the line so it stays true. 3. minor: docs/ledger/TD-2418.md's new Log line says \"TD-3506's prefixes are in the text already, built by TD-3605\". TD-3605 is Open and blocked by TD-3604; \u00a74.10 itself marks that passage *designed, not built*. Say the design text covers the prefixes and TD-3605 is to build them.",
+   "by": "ao-shiftlead-first-read-td-2418",
+   "to": "design",
+   "head": "1a509f850c2ab312655e20dc4f5ab7bb5749ae21",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:56:20Z",
+    "ended": "2026-12-23T23:58:17Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1360860,
+      "cache_write": 139160,
+      "input": 26,
+      "output": 11778,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8106
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T23:58:17Z"
   }
  ],
  "intent": null,
