@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2515",
+ "holder": null,
  "branch": "design-td-2515",
  "pr": 6614,
  "entered_at": "2026-12-23T11:39:40Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "e89f90d6807ac5469df024137a97c6ee57fb4022",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e89f90d6807ac5469df024137a97c6ee57fb4022",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -286,6 +291,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:39:40Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of e89f90d68: ready, nothing blocks. The design's claims about the code hold where checked (the unit texts, the room test, the memory reading and its swap half, suites at once, install --system, the doctor's cures), TD-3666's Done when covers the rules the design adds, and the branch merges cleanly with main. Four minor findings, the earlier reads' four, each re-checked and still open at this head. (1) The synopsis says nothing of open-file limits, half of what the entry asks: none is written for the sessions, and the agent's is already built. (2) Synopsis, 'What you will see': the sessions' warning does not last 'until you run the root command and install again'; by 4.1 and 4.7 it ends at the root command, and the second install clears the host agent's warning. (3) Synopsis, 'What it assumes', leaves out that shares read off a 42 GB machine suit a smaller one for the sessions too: the limits reserve nothing, so on 16 GB the 65%, the 20% and one 6 GB check scope add to more than the machine. (4) 4.1 'A share, never a figure' carries a dated past-tense fact ('had come to on 2026-12-23') that belongs in docs/history/TD-2515.md, which already holds it.",
+   "by": "ao-shiftlead-fact-check-td-2515",
+   "to": "merge",
+   "head": "e89f90d6807ac5469df024137a97c6ee57fb4022",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2515",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:40:07Z",
+    "ended": "2026-12-23T11:41:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 627877,
+      "cache_write": 101123,
+      "input": 18,
+      "output": 2233,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4896
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:41:50Z"
   }
  ],
  "intent": null,
@@ -332,5 +378,10 @@
   "ao-shiftlead-fact-check-td-2515": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e89f90d6807ac5469df024137a97c6ee57fb4022",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
