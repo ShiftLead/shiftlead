@@ -133,6 +133,18 @@ def test_the_board_rows_are_the_host_agents_reading_and_what_it_could_not_read_i
 
 
 @pytest.mark.unit
+def test_a_board_reading_with_no_count_is_derived_again_never_answered_from_the_kept_rows(tmp_path):
+    """§4.4 *The rows a page draws* (TD-3217): a reading with no `n` (an older home) may have moved."""
+    from shiftlead.ui.app import board_reading
+
+    a = repo(tmp_path, "a", "- [ ] 2026-09-01 — x\n")
+    kept: dict = {}
+    for text in ("before.", "after."):
+        rows, _ = board_reading(reading(report(a, item(3, text, "2026-09-20", "2d overdue"))), kept=kept)
+        assert [r["text"] for r in rows] == [text]
+
+
+@pytest.mark.unit
 def test_a_board_row_carries_its_repo_due_words_text_and_the_board_at_its_line(tmp_path, monkeypatch):
     """§4.5 screen 6 (TD-722, built by TD-741): the board is the repo's, so a row carries its repo and
     no team — the repo's teams ride along for the rail, never as a badge."""

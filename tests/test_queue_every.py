@@ -149,3 +149,29 @@ async def test_a_reading_held_for_its_archive_is_read_again_at_the_next_tick(hom
     await home._queue_pass(NOW + timedelta(seconds=1))
     assert len(home.read) == 1 and home._queue is not None  # held, not derived
     assert home._queue_due(NOW + timedelta(seconds=2))  # not counted a success: the archive is drawn when it lands
+
+
+async def test_a_reading_held_back_names_no_counts(home):
+    """§4.4 *It is never behind a press* (TD-3217): a reading held back for an unread archive derived nothing from
+    the readings, so it names none, and its event says so."""
+    await home._queue_pass(NOW)
+    assert home._queue_said() is not None
+    home._archived = {}
+    home.sent.clear()
+    await home._queue_pass(NOW + QUEUE_EVERY)
+    assert home._queue_said() is None
+    assert home.sent == [{"event": "queue", "counts": None}]
+
+
+async def test_counts_that_moved_under_the_same_cards_are_told(home):
+    """§4.4 *It is never behind a press* (TD-3217): a build that waits on the counts hears of them though no card
+    changed; a pass that moved neither tells nothing."""
+    await home._queue_pass(NOW)
+    q = home._queue_q
+    home.sent.clear()
+    await home._queue_pass(NOW + QUEUE_EVERY)
+    assert home.sent == []
+    n = home._repos.bump(home.root)
+    await home._queue_pass(NOW + 2 * QUEUE_EVERY)
+    assert home._queue_q == q  # the cards are the same
+    assert [(e["event"], e["counts"]["n"]) for e in home.sent] == [("queue", {home.root: n})]
