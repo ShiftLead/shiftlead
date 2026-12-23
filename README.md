@@ -10,7 +10,7 @@ The distribution, the product package, the state directory, the units and the co
 Was `sessionherd` for the first day of design, and `agentorc` from 2026-09-04 to 2026-10-10, to sit beside [cmdorc](https://github.com/eyecantell/textual-cmdorc).*
 
 A self-hosted web dashboard that orchestrates interactive AI coding-agent sessions (Claude Code first;
-Gemini CLI and Grok Build through adapters of their own) — and plain shells — running in tmux across one or more
+Gemini CLI and Grok Build through adapters of their own; Codex coming soon) — and plain shells — running in tmux across one or more
 hosts. One view of every session and whether it is **working**, **needs you**, **idle**, or
 **exited**; read and drive any of them in an embedded terminal; start, resume, and close them;
 see git status per checkout; jump to VS Code; and supervise unattended workers with usage caps.
@@ -279,6 +279,30 @@ node for a team that runs on one. It needs no host
 agent and no checkout of this repo, so it works inside a container node too. That is the source;
 this section is the pointer (TD-067). `ao --skill` is the other document and answers the other
 question: how to behave *inside* a session, once one is running.
+
+## Which designs wait for you
+
+**By default, none.** A team's design merges once its flow's reviews pass, and its builds can start straight away. You
+choose what waits, in any of three ways:
+
+| To hold | Do this | What waits |
+|---|---|---|
+| Every design | On the Flows page, press **Copy** on a built-in flow that has a design stage, and on its last design review set **Next** for *ship* to *you*. Then have the team use your copy | The design, before it merges |
+| One piece of work | Mark its ledger entry as waiting for your decision (`Blocked by: decision (<you>)`), or ask a session to | The entry: no team takes it until you answer |
+| Any design that touches certain files | List them in `docs/cadence.toml`, below | Each build that changes a listed file, before it merges |
+
+```toml
+[far-reaching]
+paths = ["docs/briefs/**", "docs/glossary.md"]
+```
+
+**With no `[far-reaching]` table, that step is skipped.** A designer still marks each design *routine* or *far-reaching*
+in its review record, but the mark is information and stops nothing. With the table, the design still merges on its
+reviews; a build from it that changes a listed file comes to you to read and merge, unless the record already names you
+on its `Go by:` line.
+
+**You can give a Go on the card or in a session.** The button records it for you. When you say "go" to a session
+instead, it counts once that session writes it down, so ask it to record your Go.
 
 ## Review seats' transcripts for friction
 

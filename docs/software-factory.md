@@ -43,7 +43,7 @@ design and does not define it: where the two differ, [the design](design.md) is 
   that hits its limit. Routine work can merge without you, once its reviews and the gate pass.
 - **Agents add to the work list too.** An audit or a session files the problems it finds as entries, and a team may take
   one without asking you. An entry you want kept back has to be marked as waiting for your decision.
-- **It runs the agents; it is not one.** Claude Code, Gemini CLI and Grok Build do the work, under your own logins and in
+- **It runs the agents; it is not one.** Claude Code, Gemini CLI and Grok Build do the work (Codex is coming soon), under your own logins and in
   terminals you can open. ShiftLead supplies the organisation around them: who may act on whom, what is reviewed, when
   work pauses, and that nothing is stranded ([§4.5c](design/4.5c-product-direction.md)).
 - **It relies on review where a dark factory relies on scenarios.** StrongDM keeps end-to-end scenarios, often outside
@@ -56,9 +56,9 @@ design and does not define it: where the two differ, [the design](design.md) is 
 
 You can hand over more in steps. The first is how the built-in flows work; you turn the others on.
 
-1. **The built-in flows.** Work, designs included, can go from entry to merge on reviews by other agents. Where
-   an entry or your repo's rules hold a design for you, nothing is built from it until you answer, though its text may
-   already have merged. A flow can also send a design to you before it merges ([§4.9c](design/4.9c-flows.md)).
+1. **The built-in flows.** Work, designs included, can go from entry to merge on reviews by other agents. No design
+   waits for you unless you ask for that, for every design, for one piece of work, or for chosen files
+   ([Which designs wait for you](../README.md#which-designs-wait-for-you)).
 2. **The director seat, answering for you.** One agent session for the whole organisation answers permission prompts,
    and questions a team could not settle, from preferences you have written. You set how far it may stretch them:
    *conservative*, *extrapolate* or *liberal*. It tells you what it answered, and some prompts it can never approve.
@@ -70,17 +70,15 @@ You can hand over more in steps. The first is how the built-in flows work; you t
 questions of direction, work that hits its limit, and some permission prompts still stop and wait for you.
 
 **Even then, we recommend you review the designs.** A design is short, comes before the cost of building, and is where a
-wrong premise is cheapest to fix. Each one has a one-page summary in plain words ([synopses](synopses/README.md)). To
-make every design wait for you, use a flow of your own whose last design review sends it to you instead of to merge.
+wrong premise is cheapest to fix. Each one has a one-page summary in plain words ([synopses](synopses/README.md)).
+[How to make designs wait for you](../README.md#which-designs-wait-for-you).
 
-## Where a person still makes the difference
+## Sometimes a simple question changes the direction
 
-ShiftLead is built with ShiftLead, and leading models write its designs. These are cases from November and December
-2026 where a question from the person running it changed a design or the plan to build it. Claude Fable 5.2 or Claude
-Opus 5.5 wrote each design; those models and Claude Sonnet reviewed them. The questions in bold are paraphrased, and
-the cases draw on past sessions as well as the linked records.
+Leading models write good designs, and other models review them. A short question from someone who runs the thing can
+still turn one around. These five are from November and December 2026, while designing ShiftLead itself.
 
-| The person asked | What the models had | What changed |
+| The question | Where the design stood | What it changed |
 |---|---|---|
 | **Is it really ready?** | After six review rounds, a design was offered for merge, with a note that its last fixes and build plan were unreviewed | "If that's true lets run another review round." It found five serious problems in the build plan, including work items that waited on each other; the design itself held ([record](claude-memory/review-what-is-written-after-the-last-round.md)) |
 | **Can someone else use this?** | A format for writing flows, about to be written up and reviewed | Smaller models were asked to write flows from the description alone. The first trial exposed gaps; by the third, all six attempts worked ([record](history/TD-1954.md)) |
@@ -88,15 +86,15 @@ the cases draw on past sessions as well as the linked records.
 | **Can I still see the rest?** | A new card layout, through many mock-ups with the person and four review rounds | On 8 of 10 cards in progress that day, it would have hidden the work still under way. An *Under way* line was added ([record](history/TD-3492.md)) |
 | **Does every team set this?** | A fix to a team setting, through four review rounds, with a recommendation to approve | None did. The plan is now to remove the setting; that is decided, not built ([record](ledger/TD-2544.md)) |
 
-**The pattern:** the models were good at making a design consistent and complete. The person asked whether it was
-needed, what using it would be like, and whether "ready" meant ready. Once asked, the models usually worked out the
-answer themselves. That takes experience of running the thing more than it takes reading code.
+**None of these needed the person to read code or know the answer.** They asked whether something was needed, what
+using it would be like, and whether "ready" meant ready. Once asked, the models usually worked out the rest.
 
-**What this does not show.** It is one person on one project, picked from their messages for cases that helped, so it is
-no measure of how often a person helps. A second agent tried to refute each case, and about half of the first list
-proved overstated and was corrected or dropped. The person was also wrong at times: they asked for a pull request for
-every step of work, then dropped the idea the same day. And the card layout's reviews found many defects the person had
-not. Both were needed.
+**How far to trust this.** These are chosen examples, not a measure of how often a question helps. They come from one
+person's sessions on ShiftLead, one of several projects they run with it. The questions in bold are paraphrased, and
+the cases draw on those sessions as well as the linked records. Claude Fable 5.2 or Claude Opus 5.5 wrote each design;
+those models and Claude Sonnet reviewed them. Not every idea from the person was a good one: they asked for a pull
+request for every step of work, then dropped it the same day. And the reviews of the card layout found many defects the
+person had not. Both were needed.
 
 ## Is it what you want?
 
