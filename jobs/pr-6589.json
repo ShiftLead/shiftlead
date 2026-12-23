@@ -5,18 +5,36 @@
  "object": "6589",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6589",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T062830Z",
  "pr": 6589,
- "entered_at": "2026-12-23T07:19:28Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-23T07:21:55Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "c4d02f02ff968dcf13d103947886174e4f008a4b",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at c4d02f02. 2 findings, 1 blocking; neither asks for a code change. 1 (blocking) docs/design/4.5-ui.md, screen 1, Technical debt (n open), the new clause \"designed, not built, TD-3487: until then one that settles or waits is in no segment and a work order adds one to pickable\". Only a PICKABLE-kind entry that settles or waits is left out. teamrun.lane_kinds (teamrun.py:1830-1839) subtracts only entries with for_page == \"pickable\" and settling or waiting; a settling or waiting design, live check or for-you entry stays in its segment. It also contradicts the \u00a74.4 sentences this PR adds (\"it keeps its page kind, and is only left out of pickable\"). Say: until then a pickable entry that settles or waits is in no segment. The work-order half is right. 2 (not blocking) docs/design/4.2-state-feed.md, Limited by your line: \"Until TD-3207s builds ... a compact card, which draws no slot, shows nothing of the pause.\" The card draws no slot, but its one line carries the slot as its hover (card.html: title=\"{{ s.slot.full or s.slot.text }}\"), and card_slot puts the gated words (paused \u00b7 usage \u2026) there. A seat, or a member out of work or wanting a restart, can also get the slot text as the line itself (org.compact_line). Say that the card shows the pause in no visible mark of its own, only in its line hover. The other changed sentences I checked match the code.",
+   "by": "ao-shiftlead-fact-check-job-pr-6589",
+   "to": "build",
+   "head": "c4d02f02ff968dcf13d103947886174e4f008a4b",
+   "at": "2026-12-23T07:21:55Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
