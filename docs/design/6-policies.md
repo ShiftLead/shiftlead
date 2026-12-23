@@ -2753,7 +2753,7 @@ is agent code and needs no grant; a session doing the same work does.
   - **Which commit.** The home fetches, then resolves the commit in the checkout. It is refused when
     it is not hex (a branch, a tag or `HEAD` would be read in the person's checkout, not on main),
     when it names no commit or more than one, when it is **not an ancestor of `origin/main`** (a
-    branch is never promoted, CLAUDE.md; a hotfix is a merge and then a press), and when it is live
+    branch is never promoted, `docs/promote.md`; a hotfix is a merge and then a press), and when it is live
     already and a run finished at it (`last.json` names it with `done`; a copy installed by hand there is
     taken, *A copy installed by hand*). Main's head is the plain press, by the path above. `--back` is `from` in
     `~/.shiftlead/promotes/<repo>/last.json` — `{sha, from, at, by, kind, done}`, `done` set by the conclusion alone (*The live ref*), the rest written on the first pass whose

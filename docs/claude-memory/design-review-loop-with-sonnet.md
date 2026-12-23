@@ -24,3 +24,6 @@ the review converged in two more rounds.
 **How to apply:** after two rounds of findings in one part's lifecycle, list that part's jobs and their
 other takers before patching again, and offer removal as the recommendation if every job has one.
 See [[shiftlead-td-grind-mechanics]].
+
+**A reviewer can detach your HEAD** (#3793, 2026-11-13): tell it never to checkout in your worktree, and after a push
+compare HEAD with origin's branch.

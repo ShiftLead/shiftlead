@@ -68,6 +68,8 @@ change in behaviour is a change to the design first, and the dated fact goes to 
 - A new worktree has no virtualenv: run `pdm sync -G ui -G dev` in it once, before `pdm run test`. A test run that
   would import `sessionorc` or `shiftlead` from anywhere but its own checkout's `src` (the live install's `pytest` on
   `PATH`) stops before any test, naming that cure (TD-3377).
+- A session's `PATH` carries no live interpreter (design §4.1, TD-3344): the live venv's tools are never found by
+  name, and `pdm use` names a Python by its own path.
 
 ## Building against live sessions
 
@@ -105,6 +107,9 @@ What a build, review, audit or design session is told as *This repo's rules* is 
   file of `docs/design/` (`grep -rn` the directory for a phrase, and read a long section as a range). The same goes
   for the design's history: `scripts/history.py <section> --grep <id>`, or grep `docs/history/` and the frozen
   `docs/design-history.md` for the id.
+- **A role's brief is read from the team's checkout as it stands at the launch** for a stage's, an audit's or a job's
+  session; a seat's fill or a restart on the home reads it at origin's default branch (design §4.9d *Where a switched
+  team's repo rules are named*).
 - **`gh pr edit` fails in this repo** (projectCards): `gh api -X PATCH repos/ShiftLead/shiftlead/pulls/N --input -`.
 - **A conflict in a ledger entry** resolves by taking main's copy and running the helper's command again on it; one
   **on the board** as *Session Hygiene* below says (design §4.4 *Two PRs' records merge in either order*).

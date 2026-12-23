@@ -5,7 +5,7 @@
 - [TD-grind mechanics in ShiftLead](shiftlead-td-grind-mechanics.md) — precheck not CI; a review comment after the merge never counts
 - [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsent prompt
 - [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions'
-- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — a mechanism that keeps failing rounds: ask if it is needed
+- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — a mechanism that keeps failing rounds: ask if it is needed; after a push compare HEAD with origin
 - [Alternate review rounds](alternate-review-rounds.md) — outside a flow: Sonnet, fix, Fable, fix
 - [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home`; nothing in ~/.cache or /var/tmp
 - [How a design round runs from a cloud session](cloud-design-round.md) — board park first, one branch, the reader files builds
@@ -43,6 +43,6 @@
 - [Review rounds count once the design holds](review-rounds-count-once-the-design-holds.md) — not while Paul still reshapes it
 - [Review what is written after the last round](review-what-is-written-after-the-last-round.md) — it gets a round of its own
 - [Release a review copy when its review ends](remove-a-review-copy-when-its-review-ends.md) — `mv` to `copies/.gone-<name>`, never `rm -rf`
-- [Gate the commit on ruff](gate-the-commit-on-ruff.md) — `&&`, never `;`
+- [Gate the commit on ruff](gate-the-commit-on-ruff.md) — `&&`, never `;` or `| head`
 - [Cross-repo blocks merge in order](cross-repo-blocks-merge-in-order.md) — the other repo's PR merges first
 - [When a new Claude model ships](when-a-new-claude-model-ships.md) — check `seats.WEIGHTS` and `CONTEXT_WINDOWS`
