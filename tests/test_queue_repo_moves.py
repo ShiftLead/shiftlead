@@ -174,7 +174,7 @@ TOUCH = (
     for width in (400, 1000):
         ctx, pg, sent = open_queue(b, viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
         card = CARD("b#TD-15")
-        boxes = pg.evaluate("(s) => [...document.querySelectorAll(s + ' > .qblock > .qstep')]"
+        boxes = pg.evaluate("(s) => [...document.querySelectorAll(s + ' > .qblock > .qarrow')]"
                             ".map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height, r.left, r.top])",
                             card)
         out[f"arrows{width}"] = boxes
@@ -185,7 +185,7 @@ TOUCH = (
         out[f"grip{width}"] = pg.evaluate("(s) => getComputedStyle(document.querySelector(s + ' .qgrip')).display",
                                           card)
         # three taps on one spot
-        up = pg.locator(card + " > .qblock > .qstepup")
+        up = pg.locator(card + " > .qblock > .qarrowup")
         up.evaluate("(e) => e.scrollIntoView({block: 'center'})")
         at = up.bounding_box()
         x, y = at["x"] + at["width"] / 2, at["y"] + at["height"] / 2
@@ -215,7 +215,7 @@ INSIDE = (
     for width in (400, 1000):
         ctx, pg, sent = open_queue(b, viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
         pg.evaluate(HOLD)
-        up = pg.locator(CARD("d#TD-21") + " > .qblock > .qstepup")
+        up = pg.locator(CARD("d#TD-21") + " > .qblock > .qarrowup")
         up.evaluate("(e) => e.scrollIntoView({block: 'center'})")
         at = up.bounding_box()
         x, y = at["x"] + at["width"] / 2, at["y"] + at["height"] / 2
@@ -245,7 +245,7 @@ MOUSE = (
     HEAD
     + r"""
     ctx, pg, sent = open_queue(b, viewport={"width": 1200, "height": 900})
-    out["step_shown"] = pg.locator(CARD("a#TD-0") + " .qstep").first.is_visible()
+    out["step_shown"] = pg.locator(CARD("a#TD-0") + " .qarrow").first.is_visible()
     off = "(s) => [...document.querySelectorAll(s + ' .qdots .qmove')].map((e) => e.disabled)"
     out["first"] = pg.evaluate(off, CARD("a#TD-0"))
     out["alone"] = [pg.evaluate(off, CARD("c#TD-99")),
