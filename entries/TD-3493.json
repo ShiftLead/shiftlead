@@ -2,22 +2,29 @@
  "id": "TD-3493",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3493",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3493",
  "pr": 6483,
- "entered_at": "2026-12-23T00:40:04Z",
+ "entered_at": "2026-12-23T00:42:44Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7f4ece4629934205a3a38625a495a2d9b4c4d09e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -103,6 +110,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T00:40:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7f4ece462. The table's pairs, `--needs-word`, `--primary-hover`, `--bar`, the list of allowed solid fills and the four screenshots all hold; the rollup's ringed number, which the UI check could not show, reads well in both themes when I rendered it. tests/test_css.py passes, and cadence/precheck is green on this head. 1. Blocking: the design sentence this PR writes about the other filled button is not true. docs/design/4.5-ui.md:1634 and the *a control's look* row (4.5a-controls.md:16) now say \"any other filled one a shade darker\". The only other filled `.btn` is Hand back (`.btn.tko`, app.css:557). It takes the default `--btn-wash: var(--hover)`, an opaque layer over its orange, and `--btn-shade: brightness(1)`. This PR also removed the one `brightness(.9)`, so no rule darkens any button on hover now. Computed on hover: dark theme, words #3a2410 on #232a33, so \"Hand back\" disappears under the pointer; light theme, the orange turns to grey #eef0f3. The hover bug itself is on main already, but the PR restates the rule for exactly this button and the code does not do it. Fix: give `.btn.tko` its own wash, e.g. `.btn.tko { --btn-wash: transparent; --btn-shade: brightness(.9); }`, and hold it in test_the_filled_button_darkens_by_its_own_colour. Its colours at rest can stay as they are. 2. Not blocking: docs/design/4.5-ui.md:6050 says the state-own tab icon's fill is \"`#dcfce7`, the light theme's `--working-bg`\". This PR makes `--working-bg` #d9f2e2, so that is no longer so. Either drop the words \"the light theme's `--working-bg`\" (the icon's colours are fixed in its file), or move both state-own SVGs and tests/test_ui_tab_icons.py:121 to the new value.",
+   "by": "ao-shiftlead-review-td-3493",
+   "to": "build",
+   "head": "7f4ece4629934205a3a38625a495a2d9b4c4d09e",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3493",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T00:40:41Z",
+    "ended": "2026-12-23T00:42:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 505588,
+      "cache_write": 107151,
+      "input": 14,
+      "output": 7593,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1102
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:42:44Z"
   }
  ],
  "intent": null,
