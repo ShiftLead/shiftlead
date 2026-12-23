@@ -2,22 +2,29 @@
  "id": "TD-3588",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3588",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3588",
  "pr": 6667,
- "entered_at": "2026-12-23T18:31:18Z",
+ "entered_at": "2026-12-23T18:35:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "db7639abea6159bdd336a618ddf0e416c9065f52",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:31:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at db7639abea6. The four rows of design \u00a75, the guide: key and its layering, the ten templates, the replay and the \u00a74.9c sentences match the design and the Done when; 329 tests of the touched areas pass, the five real guides render cleanly, and the precheck is green at the head. Two findings, neither blocking. (1) stage_job_start.told now tells every job a review stage always reads 'run none of your own', as the design words it, but the job briefs lift.md, record.md, sweep.md and filing.md still say to run the cadence's fact-check with its evidence posted, and sync.md to post a cadence-review: comment for a pin bump held on no review of the compare (design \u00a74.9c asks for that one even where a review stage reads). The two instructions contradict in one prompt; the job sentence or those briefs want an exception, best as a follow-up entry. (2) No test asserts that a job which a review stage always reads is told READ_BY_REVIEW: tests/test_stage_job_start.py:107 only checks the other sentence is absent, so dropping the new line for jobs would pass.",
+   "by": "ao-shiftlead-review-td-3588",
+   "to": "protected-read",
+   "head": "db7639abea6159bdd336a618ddf0e416c9065f52",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3588",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:32:26Z",
+    "ended": "2026-12-23T18:35:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 786068,
+      "cache_write": 158915,
+      "input": 16,
+      "output": 9055,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6097
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:35:23Z"
   }
  ],
  "intent": null,
