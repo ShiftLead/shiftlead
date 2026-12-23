@@ -2,16 +2,17 @@
  "id": "TD-3207",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3207",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
- "entered_at": "2026-12-22T22:35:22Z",
+ "entered_at": "2026-12-23T00:00:40Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d9bde1dcb7256fd09ce79e2e6dab64ebc824a275",
+   "head": "bd48be02af815c1e62a4951a47155573f21149ba",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -481,6 +482,70 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-22T22:35:22Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6043 at bd48be02a (docs only; read by refs against the code, no tests run). The five earlier findings are answered. Two new ones. 1 (blocking). Rule 13 still marks a card whose holder the gate paused. \u00a74.4 'A holder a limit holds is not stalled' says the row gives its card neither stalled nor needs you, that such a card 'is never counted stuck, on the Queue, in ao rank --list or in ao card', and that 'the gate's pause draws no row, since it needs nobody'. The entry's Fix 3 and the synopsis say the same. \u00a76 rule 13 (Stuck work, unchanged, built) says otherwise: unanswered.read gives a gate-held holder 'gated' (unanswered.py, gate from _profile_over), stuck.judge reads it not acting, and its open PR (agent_tick._stuck_pr), ask or decided line reads stuck after 60 min (a day for a PR no record carries). It is drawn at waiting only when gate.resets is within that wait; a week window days off makes a Do item 'stuck ...: <name>'s profile is paused by the usage gate until ...', and the card reads needs you. That is the 2026-12-13 night again for any held row with a PR. 'gated' also ignores the holder's own live shell or subagent (judge's else branch), against \u00a74.2's 'a gated session whose own work runs is held to no reader'. Fix: say in \u00a74.4 and \u00a76 rule 13 what a limit-held actor gives (for example drawn at waiting, uncounted, since the pause lifts by itself; a gated actor with own live work is acting) and put it in TD-3209 with a test; or keep the alarm and correct the claims in \u00a74.4, the synopsis and TD-3209. 2 (not blocking). The design adds surfaces for team reserve priority (\u00a74.5a team card: limited mark, the hover's '+10' and its second link to Team page's Reserve priority; the pill hover's team part; TD-3209 step 2, TD-3211 steps 2-3). Paul decided on 2026-12-22, on TD-2544, to remove team reserves (teams.<team>.reserve, its Settings control, ao team reserve). TD-3211 would build a link to a control being retired: drop it, or mark it as going with that rework.",
+   "by": "ao-shiftlead-first-read-td-3207",
+   "to": "design",
+   "head": "bd48be02af815c1e62a4951a47155573f21149ba",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-22T22:35:57Z",
+    "ended": "2026-12-23T00:00:40Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1463231,
+      "cache_write": 291885,
+      "input": 28,
+      "output": 14080,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4547
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 148,
+      "output": 81402,
+      "cache_read": 10612337,
+      "cache_write": 701822,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7441
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:00:40Z"
   }
  ],
  "intent": null,
