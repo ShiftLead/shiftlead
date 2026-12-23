@@ -2,18 +2,19 @@
  "id": "TD-3441",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3441",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3441",
  "pr": 6623,
- "entered_at": "2026-12-23T13:36:32Z",
+ "entered_at": "2026-12-23T13:39:48Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "8548aa66e165797452beb51ec27900e3462b6d31",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "8548aa66e165797452beb51ec27900e3462b6d31",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:36:32Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 8548aa66e165797452beb51ec27900e3462b6d31. Ready: the design says what is measured and when, what the auditor may file, what the person sees and where the rules of thumb are written, and each of the four builds names TD-3441 in Part of. Three minors, none blocking; the first two are the first read's, which still stand at this head. 1. \u00a74.9c 'At most two entries a run': the count's command greps docs/ledger/*.md, which matches nothing in a repo with a one-file ledger or a ledger: path of its own (\u00a74.4 'Either layout'), so the cap of two open would read as none there. TD-3675's build should have the run's part name the repo's own ledger and archive. 2. \u00a74.5a 'Flows page: Audits' adds 'measures size' (TD-3675) to an audit's read-only line, which src/shiftlead/ui/static/flows.js draws; TD-3675's Location does not name that file and its Done when asks for no test or UI check of it. 3. The synopsis's 'What it assumes' leaves out that the 9% reading share assumes four characters to a token, which the decision record says may make the shares low by a fifth; the synopsis gives 9% and 3% with no such word, and 'tokens come second' rests on them. Checked: recounted at ac0125518 by git, the source (133,777 to 189,155; 61,968 added, 6,590 removed), the tests (180,205 to 282,346) and the five largest files' lines all match the decision record, the design and the Repo page's example line; the glob syntax, read_from, the node rule, the lock rule and the fact-check of a filing pull request are as the design cites them; a repo's audit pass runs in a thread of its own, so the 60 s bound holds no tick. Not run: the test suite, reading_share.py (it reads this machine's transcripts), and the ruff and vulture timings.",
+   "by": "ao-shiftlead-second-read-td-3441",
+   "to": "fact-check",
+   "head": "8548aa66e165797452beb51ec27900e3462b6d31",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3441",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:37:36Z",
+    "ended": "2026-12-23T13:39:48Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 896920,
+      "cache_write": 93412,
+      "input": 22,
+      "output": 7585,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9776
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:39:48Z"
   }
  ],
  "intent": null,
