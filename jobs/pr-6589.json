@@ -5,22 +5,22 @@
  "object": "6589",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6589",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T062830Z",
  "pr": 6589,
- "entered_at": "2026-12-23T08:21:38Z",
+ "entered_at": "2026-12-23T08:24:36Z",
  "counts": {
-  "fact-check:changes-wanted": 2,
+  "fact-check:changes-wanted": 3,
   "build:work-pushed": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "bc646beabd9da80c8328b43181e219be525d2fe5",
+   "head": "dde0eb0743d8201505d8ffdaa6d7dc00d6bf4716",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -61,6 +61,15 @@
    "to": "fact-check",
    "head": "dde0eb0743d8201505d8ffdaa6d7dc00d6bf4716",
    "at": "2026-12-23T08:21:38Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at dde0eb07. 1 (blocking): docs/design/4.4-host-agent.md, An entry names its team, 'it is counted blocked (...; designed, not built, TD-3487: until then it is counted by its page kind)'. That is true of the kind bar only (teamrun.lane_kinds subtracts just settling and waiting). ao repo also leaves a needs-team entry out of pickable (cli.py, the 'withheld' sum: _settle_mark or wait_words or needs_team). Say for this entry what the code does: it keeps its page kind, and ao repo alone leaves it out of pickable; the bar counts it. 2 (minor): docs/design/4.5-ui.md, the Technical debt (n open) paragraph this PR edits, still lists 'under way (TD-3530)' among the bar's kinds as current. It is not built (TD-3530 open; ledger.KINDS and the bar have no such kind). Mark it designed, not built, as 4.5a does. Neither asks for a code change. The other changed sentences match the code.",
+   "by": "ao-shiftlead-fact-check-job-pr-6589",
+   "to": "build",
+   "head": "dde0eb0743d8201505d8ffdaa6d7dc00d6bf4716",
+   "at": "2026-12-23T08:24:36Z"
   }
  ],
  "closed_at": null,
