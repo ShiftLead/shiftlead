@@ -5,19 +5,26 @@
  "object": "6526",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6526",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "record/2026-12-22",
  "pr": 6526,
- "entered_at": "2026-12-23T00:05:41Z",
+ "entered_at": "2026-12-23T00:07:28Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6673257381df2a8df4c1cdef398d9c5c91323ab1",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "6673257381df2a8df4c1cdef398d9c5c91323ab1",
    "at": "2026-12-23T00:05:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-job-pr-6526",
+   "to": "protected-read",
+   "head": "6673257381df2a8df4c1cdef398d9c5c91323ab1",
+   "at": "2026-12-23T00:07:28Z"
   }
  ],
  "closed_at": null
