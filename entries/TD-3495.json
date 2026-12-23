@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-td-3495",
  "branch": "build-td-3495",
  "pr": 6633,
  "entered_at": "2026-12-23T17:28:58Z",
@@ -14,7 +14,7 @@
   "protected-read:changes-wanted": 2
  },
  "moves": 10,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -543,14 +543,14 @@
   },
   "ao-shiftlead-protected-read-td-3495": {
    "claude-opus-5-6": {
-    "input": 28,
-    "output": 15994,
-    "cache_read": 1990866,
-    "cache_write": 180688,
-    "turns": 14,
+    "input": 46,
+    "output": 26653,
+    "cache_read": 2880570,
+    "cache_write": 319656,
+    "turns": 23,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 2.1637
+     "\u2248$": 3.6666
     }
    }
   }
