@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3442",
+ "holder": null,
  "branch": "design-td-3442",
  "pr": 6632,
  "entered_at": "2026-12-23T14:38:46Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:38:46Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 550d47a7a: ready. Checked against the code at that head and confirmed: the 454 re-exports, 28 mixins, the eight route functions and their sizes, every route having a home, about 220 test files naming the app, the five modules that say they are re-exported, the other callers TD-3691 and TD-3692 list, and the figures in the two decision records (re-run of the script agrees, within its moving window). Three small new findings, none blocking. (1) TD-3690's Why says the sweep has '20 pieces of state nothing else reads', but agent.py (line 2071) and agent_stage.py (659) read _full_spells, as the same entry's Location and Fix say: say 'state that little else reads'. (2) TD-3694 lists the tick's own readers that stay and must use the book's methods as _gate_reading, _usage_name and _mark_team_start, and omits _finished_more, which reads _usage at agent_tick.py:4668; its Done when still catches it. (3) The decision record 2026-12-23-where-the-two-largest-files-change.md names no commit, and its script counts '30 days ago' from the moment it runs against origin/main, so TD-3698 cannot reproduce the before figures (the same day gives 111 to 119 merges of ui/app.py by the hour); name the commit and the start date. Also from the second read, I re-checked (3): TD-3683's 740 and 730 lines are whole-part totals and cannot both lie in the 1,241-line function.",
+   "by": "ao-shiftlead-fact-check-td-3442",
+   "to": "merge",
+   "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3442",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:38:56Z",
+    "ended": "2026-12-23T14:43:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1767421,
+      "cache_write": 132138,
+      "input": 32,
+      "output": 20973,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9151
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:43:10Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3442": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
