@@ -56,9 +56,9 @@ design and does not define it: where the two differ, [the design](design.md) is 
 
 You can hand over more in steps. The first is how the built-in flows work; you turn the others on.
 
-1. **The built-in flows.** Work, designs included, can go from entry to merge on reviews by other agents. A design
-   waits for you where its entry or your repo's rules hold it, or where your flow sends it to you
-   ([§4.9c](design/4.9c-flows.md)).
+1. **The built-in flows.** Work, designs included, can go from entry to merge on reviews by other agents. Where
+   an entry or your repo's rules hold a design for you, nothing is built from it until you answer, though its text may
+   already have merged. A flow can also send a design to you before it merges ([§4.9c](design/4.9c-flows.md)).
 2. **The director seat, answering for you.** One agent session for the whole organisation answers permission prompts,
    and questions a team could not settle, from preferences you have written. You set how far it may stretch them:
    *conservative*, *extrapolate* or *liberal*. It tells you what it answered, and some prompts it can never approve.
@@ -75,10 +75,10 @@ make every design wait for you, use a flow of your own whose last design review 
 
 ## Where a person still makes the difference
 
-ShiftLead is built with ShiftLead, and leading models write its designs. These are cases from November and December 2026
-where a question from the person running it changed a design or the plan to build it. Claude Fable 5.2 or Claude Opus 5.5
-wrote each design; those models and Claude Sonnet reviewed them. The questions in bold are paraphrased, and the cases
-draw on past sessions as well as the linked records.
+ShiftLead is built with ShiftLead, and leading models write its designs. These are cases from November and December
+2026 where a question from the person running it changed a design or the plan to build it. Claude Fable 5.2 or Claude
+Opus 5.5 wrote each design; those models and Claude Sonnet reviewed them. The questions in bold are paraphrased, and
+the cases draw on past sessions as well as the linked records.
 
 | The person asked | What the models had | What changed |
 |---|---|---|
