@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
  "entered_at": "2026-12-23T18:20:38Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d5a9a0e125456832c83587444c4144357105060c",
+   "head": "b0813bedd35065270994ae70066fae4dd7c38a01",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -777,9 +780,100 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:20:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6570 at b0813bedd. Changes wanted: 2 findings, 1 blocking. The head's precheck is green, the merge with main is clean, no code is changed, and the earlier reads' points are answered in the text. 1 (blocking). \u00a74.4b How a repo moves, take-board's table: the row 'A decided item that names an entry and no gate, the entry carrying a decision of that person's' writes the item's decision as answered on that gate, whatever the item's kind and whatever it asked. It is read before the step rows and the own-entry rows, and lacks the 'listed where the words differ, or another item has already gone onto that gate' row that follows it. So a decided act line, or a decide line about something else, that names an entry which also asks a question becomes the person's answer to that question. The answers seat then acts on it and applied can take the gate off, letting work go that they never answered. It contradicts 'An entry of its own' just below, which sends a have-a-session-do-it decision to an entry that holds nothing. This board holds that shape now: the open act line on TD-2240 (file an entry in agent-cadence) names an entry whose question is whether the grinders should build a change. Fix: the row takes only a decide item whose Answers are the entry's (else it is listed, or filed as its own entry), and a decided act or step line goes by the step rows. Give TD-3594 a fixture for it. 2 (minor). Host refusal text still sends a session to a road a moved repo refuses. \u00a74.10 says a refusal for a full person inbox names the board and a Due: date, and agent_mail.py tells the sender to write the line on user_attention.md with a Due: date; \u00a74.4b has add refuse any such item. \u00a74.4b What a session is told and TD-3623 cover packaged briefs, mechanics and ao --skill, not the host agent's refusals, and no other build owns it. \u00a74.10 has no pointer either. Name the moved repo's road (an entry with a step or a question) and give it to a build.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "person",
+   "head": "b0813bedd35065270994ae70066fae4dd7c38a01",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:21:12Z",
+    "ended": "2026-12-23T18:23:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1224553,
+      "cache_write": 151045,
+      "input": 22,
+      "output": 11501,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8416
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 206,
+      "output": 107429,
+      "cache_read": 11730706,
+      "cache_write": 978322,
+      "turns": 102,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1611
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:23:54Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should a session fix the two remaining points in the design that moves your questions and steps onto ledger entries?",
+  "context": "First read of #6570 at b0813bedd. Changes wanted: 2 findings, 1 blocking. The head's precheck is green, the merge with main is clean, no code is changed, and the earlier reads' points are answered in the text. 1 (blocking). \u00a74.4b How a repo moves, take-board's table: the row 'A decided item that names an entry and no gate, the entry carrying a decision of that person's' writes the item's decision as answered on that gate, whatever the item's kind and whatever it asked. It is read before the step rows and the own-entry rows, and lacks the 'listed where the words differ, or another item has already gone onto that gate' row that follows it. So a decided act line, or a decide line about something else, that names an entry which also asks a question becomes the person's answer to that question. The answers seat then acts on it and applied can take the gate off, letting work go that they never answered. It contradicts 'An entry of its own' just below, which sends a have-a-session-do-it decision to an entry that holds nothing. This board holds that shape now: the open act line on TD-2240 (file an entry in agent-cadence) names an entry whose question is whether the grinders should build a change. Fix: the row takes only a decide item whose Answers are the entry's (else it is listed, or filed as its own entry), and a decided act or step line goes by the step rows. Give TD-3594 a fixture for it. 2 (minor). Host refusal text still sends a session to a road a moved repo refuses. \u00a74.10 says a refusal for a full person inbox names the board and a Due: date, and agent_mail.py tells the sender to write the line on user_attention.md with a Due: date; \u00a74.4b has add refuse any such item. \u00a74.4b What a session is told and TD-3623 cover packaged briefs, mechanics and ao --skill, not the host agent's refusals, and no other build owns it. \u00a74.10 has no pointer either. Name the moved repo's road (an entry with a step or a question) and give it to a build.",
+  "answers": {
+   "Fix both and re-read \u2014 A session makes both fixes in the design, and it is read again before anything is built.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on the design, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Everything you must do or decide would be kept on one ledger entry, the board would keep only notes, and each project's open items would be moved over once.",
+   "rounds": [
+    "First read, 23 December: An answer not Not-yet could be moved as one, or a covered build's hold could never be taken off. Both answered.",
+    "First read, 23 December: An answer you gave before the move could be read as a Not yet. Answered.",
+    "First read, 23 December: Nothing could close a step already done without your press. Answered, with three smaller points.",
+    "First read, 23 December: The move can record your decision on one board item as your answer to a different question on the same entry."
+   ],
+   "open": "When old items are moved, a decision on one item can count as your answer to another question, letting work start you never approved. Also a full-inbox refusal still sends sessions to the board.",
+   "links": [
+    "[Pull request #6570](https://github.com/ShiftLead/shiftlead/pull/6570)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/b0813bedd35065270994ae70066fae4dd7c38a01/docs/synopses/TD-3507.md)"
+   ],
+   "full": "First read of #6570 at b0813bedd. Changes wanted: 2 findings, 1 blocking. The head's precheck is green, the merge with main is clean, no code is changed, and the earlier reads' points are answered in the text. 1 (blocking). \u00a74.4b How a repo moves, take-board's table: the row 'A decided item that names an entry and no gate, the entry carrying a decision of that person's' writes the item's decision as answered on that gate, whatever the item's kind and whatever it asked. It is read before the step rows and the own-entry rows, and lacks the 'listed where the words differ, or another item has already gone onto that gate' row that follows it. So a decided act line, or a decide line about something else, that names an entry which also asks a question becomes the person's answer to that question. The answers seat then acts on it and applied can take the gate off, letting work go that they never answered. It contradicts 'An entry of its own' just below, which sends a have-a-session-do-it decision to an entry that holds nothing. This board holds that shape now: the open act line on TD-2240 (file an entry in agent-cadence) names an entry whose question is whether the grinders should build a change. Fix: the row takes only a decide item whose Answers are the entry's (else it is listed, or filed as its own entry), and a decided act or step line goes by the step rows. Give TD-3594 a fixture for it. 2 (minor). Host refusal text still sends a session to a road a moved repo refuses. \u00a74.10 says a refusal for a full person inbox names the board and a Due: date, and agent_mail.py tells the sender to write the line on user_attention.md with a Due: date; \u00a74.4b has add refuse any such item. \u00a74.4b What a session is told and TD-3623 cover packaged briefs, mechanics and ao --skill, not the host agent's refusals, and no other build owns it. \u00a74.10 has no pointer either. Name the moved repo's road (an entry with a step or a question) and give it to a build.",
+   "recommend": "Fix both and re-read",
+   "because": "The one serious point is a small, clear fix, and it is far cheaper to make before the format is handed to other projects.",
+   "by": "ao-shiftlead-first-read-td-3507"
+  },
+  "at": "2026-12-23T18:23:54Z",
+  "nonce": "d15ce089e309-e7b0572e5dcb760b",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3507": {
