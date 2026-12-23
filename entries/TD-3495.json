@@ -2,22 +2,29 @@
  "id": "TD-3495",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3495",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3495",
  "pr": 6633,
- "entered_at": "2026-12-23T13:37:56Z",
+ "entered_at": "2026-12-23T13:44:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8e622edd3fa9c08bcfd1abfdbbc43861014f16c1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:37:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8e622edd3. The page is mostly right: the synopsis is read at the head and escaped, the button sentences match the design, and test_card_page_ticket, test_design_synopsis_link, test_ui_card_page and test_help_tip_browser pass. Four things must change, and one more is worth fixing. BLOCKING 1. A build's question loses its own context to its parent design's synopsis. `design_link` (ui/queue.py) falls back one hop to the `Part of:` parent, and sets `synopsis_src` from that. `about()` (queue_ticket.html) then draws the synopsis INSTEAD of `ti.context`, which `_take_context` has already lifted out of the row. So a question about any build under a design that has a synopsis (TD-3495 itself, under TD-3492) shows the parent's synopsis and drops why it asks. Reproduced: an ask about s#TD-21 whose third paragraph holds a marker word. With the parent's synopsis the word is left only in a button's data-quote; without a synopsis it is drawn. The design says the synopsis is \"for a design\" and the context is \"for any other\". Use the synopsis only where the link is the entry's own (`design_prs` carries `own`; `card_index` drops it), and test a build's question. A design's own question drops its context the same way (reproduced with TD-20), while \"A question\" in the same passage says an item's context is on the card's page: draw it with the synopsis, or make the design say it is left out. 2. The page moves under the reader when a question is answered elsewhere. In `AO.cardPage`'s `patch()` (app.js), `if (!b) a.remove()` takes the About panel out on an unasked re-read. Reproduced in Chromium with two questions, one dropped from the reading and the pointer on a panel: panels 2 -> 1, and the section below rose 65 px (838 -> 773), while its item correctly stayed as \"gone\". Design, The card's page: an item the reading no longer holds keeps its place; the page itself says \"nothing here moves\". Keep the panel until Refresh. Also, the hold the comment there claims (\"one the pointer is on is left as it is\") never works: `pointerOn` is only ever a `.mailrow`, `.qrow` or `.qhead`, none of which is in a panel, so `a.contains(pointerOn)` is always false. Test both. 3. A \"Something else...\" box over a card that has left the Queue can still be sent. `boxOpen()` now counts `.qsay`, but `boxLeft()` still handles `dialog` alone. Reproduced: box open with words typed, card gone from the reading, page re-read: Send stays enabled and \"the card has left the Queue\" is not shown. Design, The card's page: such a box keeps its words, its send disabled, with that line. The old page's dialog did this, so it is a regression. Handle `.qsay` and test it. 4. A width finding of this change is left unfixed. `page_widths.py` on /card/repo#TD-001 and /card/repo#TD-004 reports \"small press area ... mailrow: 33 px high at 390x844\" on each. I reproduced both; TD-004's page on origin/main finds nothing, so it is new here. The body explains it as the probe landing on the row's own buttons, which is plausible, but this repo's rule is that a finding in the change left unfixed is changes wanted. Fix the page, or the script's probe if that is what is wrong, so the run is clean. NOT BLOCKING 5. With several questions on one entry, every panel has the same heading. On the scratch home's TD-001 card six panels in a row read \"About the question / repo#TD-001, A fixture entry\", so nothing says which question each is about. Name the question's sentence there when two share an entry.",
+   "by": "ao-shiftlead-review-td-3495",
+   "to": "build",
+   "head": "8e622edd3fa9c08bcfd1abfdbbc43861014f16c1",
+   "findings": {
+    "all": 5,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3495",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:38:41Z",
+    "ended": "2026-12-23T13:44:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1150773,
+      "cache_write": 170118,
+      "input": 20,
+      "output": 12464,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8405
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:44:21Z"
   }
  ],
  "intent": null,
