@@ -40,6 +40,7 @@ NOT_TYPED = ("<session_context>", "<hook_context>", SNAPSHOT, "[Background comma
 STEERED = re.compile(r"\AUser steering update:\n<user_input>\n(.*?)\n?</user_input>", re.S)
 # a `!` shell-mode line is written as a report of what it ran
 SHELL_RAN = re.compile(r"\AI ran the following shell command:\n```sh\n(.*?)\n```\n\nThis produced the following", re.S)
+SHELL_ESCAPED = re.compile(r"\\([\\`])")  # the tool writes the command with `\\` and `` ` `` backslash-escaped
 # the glyph the pane draws before a line typed: the composer's prompt, a steered message's, a shell command's
 PROMPT_GLYPH, STEERED_GLYPH, SHELL_GLYPH = ">", "\U0001f4a1 Steering Hint:", "$"
 HEAD = 64 * 1024  # bytes read from a file's start for its first record
@@ -219,8 +220,34 @@ def typed(rec: dict) -> tuple[str, str] | None:
         line = steered.group(1)
         return None if not line.strip() or line.startswith(NOT_TYPED) else (line.strip("\n"), STEERED_GLYPH)
     if ran := SHELL_RAN.match(text):
-        return "!" + ran.group(1), SHELL_GLYPH
+        return "!" + SHELL_ESCAPED.sub(r"\1", ran.group(1)), SHELL_GLYPH
     return text.strip("\n"), PROMPT_GLYPH
+
+
+def _type_kept(data: bytes, messages: dict[str, tuple[int, dict]]) -> None:
+    """Give each user message of a `/compress`'s kept history, a copy stamped with the summary's time and written
+    without `displayContent`, the one of the record it copies, so it reads as what was typed; a copy of no record
+    in the file holds no line typed (design §4.3 *Reads*)."""
+    compacted: set[str] = set()  # the times of the `/compress` summaries
+    shown: dict[str, Any] = {}  # a written record's content to its `displayContent`
+    for line in data.splitlines():
+        if b'"user"' not in line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("type") != "user":
+            continue
+        if _text(d.get("content")).startswith(SNAPSHOT):
+            compacted.add(str(d.get("timestamp")))
+        if str(d.get("timestamp")) not in compacted:
+            shown[json.dumps(d.get("content"), sort_keys=True)] = d.get("displayContent")
+    for _off, rec in messages.values():
+        if rec.get("type") != "user" or str(rec.get("timestamp")) not in compacted:
+            continue
+        key = json.dumps(rec.get("content"), sort_keys=True)
+        rec["displayContent"] = shown.get(key, [])
 
 
 def _is_prompt(rec: dict) -> bool:
@@ -294,6 +321,7 @@ def read(path: Path, *, before: int | None = None, turns: int = 20, raw: bool = 
             raw="\n".join(b.decode("utf-8", "replace").rstrip("\n") for _o, b in lines),
         )
     messages, meta = replay(data)
+    _type_kept(data, messages)
     # each message's offset made non-decreasing in the replayed order, so the messages before an offset are
     # a prefix: a reorder or a `$set` of every message gives an earlier offset to a later message
     ordered, floor = [], 0

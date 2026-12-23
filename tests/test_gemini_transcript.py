@@ -384,6 +384,41 @@ def test_the_tools_own_texts_are_no_prompt(tmp_path):
     assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == ["typed"]
 
 
+def test_a_shell_line_is_read_without_the_tools_escapes(tmp_path):
+    command = r"grep 'a\.b' x; echo `date`"
+    escaped = command.replace("\\", "\\\\").replace("`", "\\`")  # as 0.66.0 writes it into the record
+    ran = f"I ran the following shell command:\n```sh\n{escaped}\n```\n\nThis produced the following result:\n```\n```"
+    p = tmp_path / "chat.jsonl"
+    p.write_text(json.dumps({"id": "a", "type": "user", "content": [{"text": ran}]}) + "\n")
+    [found] = t.prompts(p)[0]
+    assert (found.text, found.drawn) == (f"!{command}", f"$ {command}")
+    assert [e.text for e in t.read(p).entries] == [f"!{command}"]
+
+
+def test_read_after_a_compress_draws_the_kept_turns_as_typed():
+    assert [e.text for e in t.read(FIXTURE).entries if e.kind == "prompt"] == [
+        "Then reply with the single word: steered",
+        "Reply with the single word: compressed",
+    ]
+
+
+def test_a_kept_copy_is_drawn_as_the_line_its_record_held(tmp_path):
+    def user(rid, at, content, **more):
+        return {"id": rid, "timestamp": at, "type": "user", "content": [{"text": x} for x in content], **more}
+
+    sent = ["Summarise @notes.txt", "\n--- Content from referenced files ---", "alpha file"]
+    p = tmp_path / "chat.jsonl"
+    records = [
+        user("a", "1", sent, displayContent=[{"text": "Summarise @notes.txt"}]),
+        user("s", "2", ["<state_snapshot>\nthe summary\n</state_snapshot>"]),
+        user("copy", "2", sent),
+        user("other", "2", ["a copy of no record", "alpha file"]),
+        {"$patch": {"removeIds": ["a"]}},
+    ]
+    p.write_text("".join(json.dumps(r) + "\n" for r in records))
+    assert [e.text for e in t.read(p).entries] == ["Summarise @notes.txt"]
+
+
 # -- weights (TD-3616) ----------------------------------------------------------------------------------
 
 # the model ids each of the adapter's families stands for: those Gemini CLI 0.66.0 names and Google still serves
