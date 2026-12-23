@@ -191,6 +191,9 @@ class Adapter(Protocol):
     #                                                      masked from the liveness clock's screen (design §4.3
     #                                                      *An adapter names its volatile rows*, TD-1475);
     #                                                      none named: nothing masked
+    #   limit_dialog(tail_raw: list[str]) -> str | None  the tmux key that closes the tool's usage-limit dialog with
+    #                                                     nothing chosen, where that dialog is on screen, else None
+    #                                                     (design §4.3 *The limit's dialog*, TD-3626)
     #   title(pane_title: str) -> str | None              the session's name as the tool holds it, read from
     #                                                      the terminal title the tool set (tmux `#{pane_title}`,
     #                                                      carried on `PaneInfo.title`) with the tool's own
@@ -370,6 +373,7 @@ OPTIONAL_METHODS = (
     "install_command",
     "identity",
     "is_home",
+    "limit_dialog",
     "links",
     "mail",
     "make_home",

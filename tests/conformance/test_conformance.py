@@ -162,6 +162,17 @@ def test_the_composer_reads_what_was_painted(name):
 
 
 @pytest.mark.parametrize("name", AGENTS)
+def test_the_limit_dialog_is_read_off_its_own_panes_alone(name):
+    """`limit_dialog` gives the closing key on the panes that name one and None on every other (design §4.3)."""
+    ad = adapters.get(name)
+    panes = _need(name, "limit_dialog", "panes")
+    assert any(p.get("limit_dialog") for p in panes), f"{name} ships no pane of its usage-limit dialog"
+    for p in panes:
+        tail = fixture(name, p["file"]).read_text(encoding="utf-8").splitlines()
+        assert ad.limit_dialog(tail) == p.get("limit_dialog"), p["file"]
+
+
+@pytest.mark.parametrize("name", AGENTS)
 def test_the_title_is_a_name_or_nothing(name):
     ad = adapters.get(name)
     for t in _need(name, "title", "titles"):
