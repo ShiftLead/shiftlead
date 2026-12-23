@@ -3176,12 +3176,15 @@ def create_app() -> FastAPI:
         return {"kept": True}
 
     @app.get("/api/ops")
-    async def ops_read(ids: str = "") -> dict[str, Any]:
+    async def ops_read(ids: str = "", running: bool = False) -> dict[str, Any]:
         """The operations a page waits on, by the `id`s it made (§4.4 *A press is an operation*, TD-3193), and the
         home's start time: a page asks on a load and with each poll where it has no stream. One the home no longer
-        knows is absent from `ops`."""
+        knows is absent from `ops`. `running=1` asks instead for every operation now running, by which a page draws the
+        starts under way (TD-3523). A start's carries `starting` either way (`ops.told`)."""
         want = [i for i in (x.strip() for x in ids.split(",")) if i][:50]
-        return await call("ops", ids=want)
+        got = await (call("ops") if running else call("ops", ids=want))
+        ops = [opsmod.told(o) for o in got["ops"] if not running or o.get("state") == "running"]
+        return {**got, "ops": ops}
 
     @app.get("/api/timing")
     async def timing_read() -> dict[str, Any]:
@@ -8928,7 +8931,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
         elif ev.get("event") == "op":
             # a press's operation moved (§4.4 *A press is an operation*, TD-3193): passed to every page as it comes,
             # the page that waits on it ending its press by it, and the rows build reading a failed one
-            run.to_all(run.live, ev)
+            run.to_all(run.live, {**ev, "op": opsmod.told(ev.get("op") or {})})
         elif ev.get("event") == "queue":
             # the Queue's reading moved (§4.4 *Each reading has one owner*, TD-769): a page drawing cards
             # re-reads them (the Repo page, TD-770); the reading itself stays at the home, a page asks

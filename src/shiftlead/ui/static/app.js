@@ -386,10 +386,76 @@
     });
   };
   AO.opHeard = function (op) {
+    AO.startHeard(op);
     if (op && op.id && op.state === "running") AO.opEndsLines(op);
     if (!op || !op.id || op.state === "running") return;
     const w = opWaiters[op.id];
     if (w) w(opEnded(op));
+  };
+  // §4.4 *A start under way is drawn on every page* (TD-3523): the running starts by operation id, each `{name, team,
+  // repo, entry}` as the server tells it, drawn as one line in the team's group and on the entry's Queue cards. Told
+  // by the stream's `op` events, asked when it comes up, and asked again while a line stands, so one the stream
+  // dropped, or a restart of the home, leaves none behind
+  const starts = AO.starts = {};
+  const startsOver = new Set();  // ended: an ask answered before the end must not draw it again
+  let startsTimer = null;
+  const startsPoll = () => {
+    if (startsTimer || !Object.keys(starts).length) return;
+    startsTimer = setTimeout(() => { startsTimer = null; AO.startsAsk(); }, 5000);
+  };
+  AO.startHeard = function (op) {
+    if (!op || !op.id) return;
+    if (op.state !== "running") {
+      startsOver.add(op.id);
+      if (!starts[op.id]) return;
+      delete starts[op.id];
+    } else {
+      if (!op.starting || startsOver.has(op.id)) return;
+      starts[op.id] = op.starting;
+    }
+    AO.drawStarts();
+    startsPoll();
+  };
+  AO.startsAsk = async function () {
+    const before = Object.keys(starts);
+    try {
+      const r = await fetch("/api/ops?running=1");
+      if (r.ok) {
+        const got = await r.json(), now = {};
+        (got.ops || []).forEach((o) => { if (o.starting && !startsOver.has(o.id)) now[o.id] = o.starting; });
+        before.forEach((id) => { if (!now[id]) delete starts[id]; });
+        Object.assign(starts, now);
+        AO.drawStarts();
+      }
+    } catch (e) { /* asked again below */ }
+    startsPoll();
+  };
+  AO.drawStarts = function () {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    document.querySelectorAll(".startline").forEach((el) => el.remove());
+    const box = document.querySelector("#groups"), page = document.querySelector("#repopage");
+    Object.values(starts).forEach((s) => {
+      const line = () => {
+        const el = document.createElement("div");
+        el.className = "startline note";  // no live role: it is drawn again at each delta and re-read
+        el.textContent = `starting ${s.name}…`;
+        return el;
+      };
+      if (box) {
+        const sec = [...box.querySelectorAll(".tgroup")].find((x) => (s.team ? x.dataset.team === s.team
+          : !x.dataset.team && x.dataset.key !== "director" && x.dataset.repo === s.repo));
+        if (sec) sec.insertBefore(line(), sec.querySelector(".grid"));
+        else if (!page || page.dataset.repo === s.repo) box.prepend(line());
+      }
+      if (!s.entry) return;
+      document.querySelectorAll(".qcard[data-ids]").forEach((c) => {
+        // under the title's line, above the questions the header draws, so a long card shows it at its top
+        if (!c.dataset.ids.split(" ").includes(s.entry)) return;
+        const title = c.querySelector(".qhead .qright"), rows = !title && c.querySelector(".brows");
+        if (title) title.after(line());
+        else if (rows) rows.prepend(line());  // a Repo page board's card has no header: above its rows
+      });
+    });
   };
   // an operation's failed line ends at its target's next operation, as the home ends it (§4.4, TD-3199): on every
   // page, a row the reading no longer holds among them, whose node is kept as drawn; this tab's own failed operation's
@@ -2002,6 +2068,7 @@
   // effect. A held container taken off the page ends its press.
   AO.remarkPresses = (root) => {
     if (!root) return;
+    if (Object.keys(AO.starts).length) AO.drawStarts();  // a redrawn card or list takes its start's line again
     const sel = root === document ? "focus" : root.id ? `#${root.id}` : "";  // a root of no id only re-marks
     Object.entries(AO.inflight).forEach(([mk, f]) => {
       if (!f || f.kind !== "press") return;
@@ -3736,6 +3803,7 @@
           if (reloadOnReturn()) return;
           reconnected = false;  // held back: this stream is the page's own from here on
         }
+        if (!up) AO.startsAsk();  // the starts already under way, which no `op` event here told (TD-3523)
         if (!up) { up = true; streamsUp++; }
         if (ev.event === "op") { AO.opHeard(ev.op); return; }  // a press's operation moved (TD-3193)
         if (ev.event === "usage") onUsage(ev); else if (ev.event === "counts") AO.drawCounts(ev); else onEvent(ev);
@@ -4203,6 +4271,7 @@
   // `groups` null means the flat grid: one unnamed section, no header anywhere.
   function syncGroups(gs, drop = false) {
     const box = $("#groups"); if (!box) return;
+    $$(".startline", box).forEach((el) => el.remove());  // out of the way of the placing below; drawn again after
     box.classList.toggle("flat", !gs);
     const wanted = gs || [{ team: "", key: "", manager: "", ids: $$("#groups .sc:not(.plus)").map((c) => c.dataset.id), html: "" }];
     // a scrolled list keeps where the person left it (TD-205): every summary's boxes are read here,
@@ -4212,7 +4281,7 @@
     // What the last swap kept and no summary took back (a team whose summary went) is dropped first.
     Object.keys(scrollKept).forEach((k) => delete scrollKept[k]);
     $$(".tsum", box).forEach((sum) => (scrollKept[sum.dataset.team] = AO.scrolls(sum)));
-    const keep = [];
+    const keep = [], redrawn = [];
     let at = 0;  // where the next element goes among `#groups`' children: headings and lines count too
     const lines = $$("#groups .phead, #groups .rline"), kept = [];
     wanted.forEach((g) => {
@@ -4253,7 +4322,7 @@
         if (sum) {
           const kept = AO.denyWhys(sum);
           sum.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);
-          AO.remarkPresses(fresh);  // a press out on it marked again, ended where it draws the effect (TD-1997)
+          redrawn.push(fresh);
         }
         else { const h = $(".ghead", sec); if (h) h.after(fresh); else sec.prepend(fresh); }
       } else if (sum) sum.remove();
@@ -4291,6 +4360,9 @@
       const ids = new Set(wanted.flatMap((g) => g.ids || []));
       $$("#groups .sc:not(.plus)").forEach((c) => { if (!ids.has(c.dataset.id)) { AO.handRing(c); c.remove(); } });
     }
+    // a press out on a redrawn summary marked again, ended where it draws the effect (TD-1997). After the placing: the
+    // re-mark draws the start lines again, and a line put among `#groups`' children would shift every later place
+    redrawn.forEach((sum) => AO.remarkPresses(sum));
   }
   // The Repo page's items among a delta's groups (§4.5 screen 11, TD-740): the repo's line, its teams'
   // cards and its no-team strip — `repo_items`' test, on what the stream sends. `undefined` for the
@@ -4343,6 +4415,7 @@
       if (ev.rollup !== undefined) AO.swapRollup(ev.rollup);
       layout();
     }
+    if (Object.keys(AO.starts).length) AO.drawStarts();
   }
   // The presses on a team's card — Start, Wind down, Stop now, Forget all, Apply, the fold, a facet's
   // selector — the same on the Org and on the Repo page (TD-740), which draws the cards by the same partials

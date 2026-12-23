@@ -2441,7 +2441,11 @@ class HostAgent(
                 )
         # a page's start is an operation from here (§4.4, TD-3195), on the record its name is taken for: the
         # worktree, the room test, the name's holder and the pane run behind it. Argument refusals are above
-        self._op_start("create", f"session:{naming.base_id(directory, repo, name) if name.strip() else 'new'}")
+        self._op_start(
+            "create",
+            f"session:{naming.base_id(directory, repo, name) if name.strip() else 'new'}",
+            {"name": name.strip(), "team": team, "repo": str(repo or directory), "lane": list(lane or [])},
+        )
         if not (starts or held) and (why := await asyncio.to_thread(self._server_refusal)):
             # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
             # `_start` asks it again (design §4.1, TD-2514)
