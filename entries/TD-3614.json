@@ -16,7 +16,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -653,7 +653,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-23T13:45:42Z",
  "spent_before": {
   "ao-shiftlead-build-td-3614": {
    "claude-haiku-5-5": {
