@@ -78,7 +78,7 @@ def test_a_stuck_handed_entry_moves_its_own_row_to_the_do_group_counted_never_a_
 @pytest.mark.unit
 def test_a_stuck_handed_entry_at_waiting_stays_under_waiting_on_them_uncounted():
     until = (NOW + timedelta(minutes=20)).isoformat()
-    _, secs = sections(reading(about="TD-21", waiting_until=until))
+    _, secs = sections(reading(about="TD-21", waiting=True, waiting_until=until))
     assert not secs["needs"] and secs["count"] == 0
     (r,) = secs["waiting"]
     assert r["id"] == "m-9" and r["stuck"]["waiting_until"] == until
@@ -161,7 +161,7 @@ def test_a_blocked_handed_entry_at_waiting_still_says_it_is_blocked(tmp_path, mo
 
     until = (NOW + timedelta(minutes=20)).isoformat()
     blocked = handed(outcome={"state": "blocked", "text": "needs a key", "at": "2026-10-20T11:00:00Z"})
-    _, secs = sections(reading(about="TD-21", waiting_until=until), entries=[blocked])
+    _, secs = sections(reading(about="TD-21", waiting=True, waiting_until=until), entries=[blocked])
     (r,) = secs["needs"]
     assert r["stuck"]["waiting_until"] == until
     html = ui.templates.get_template("queue_mail.html").render(e={**r, "want": "do"}, section="needs", origin="")
@@ -204,3 +204,20 @@ def test_a_stuck_row_counts_under_session_states_on_the_rail_server_and_script_a
     assert out.returncode == 0, out.stderr
     js = json.loads(out.stdout)["counts"]
     assert js == [rail_counts(rows, rail_picks({"kind": "states"})), rail_counts(rows, rail_picks({}))]
+
+
+@pytest.mark.unit
+def test_a_stuck_handed_entry_at_waiting_with_no_instant_is_uncounted_and_says_waiting_alone(tmp_path, monkeypatch):
+    """§6 rule 13 (TD-3209): as with an instant, the row stays under *Waiting on them*."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    from shiftlead.ui import app as ui
+
+    q, secs = sections(reading(about="TD-21", waiting=True))
+    assert not secs["needs"] and secs["count"] == 0 and secs["queue_n"] == 0
+    (r,) = secs["waiting"]
+    assert r["id"] == "m-9" and r["stuck"]["waiting"]
+    v = queue_view(q, NOW, attach(secs, drawn, start=lambda c, i, r="": {"item": i} if i else {}))
+    c = card(v, "s#TD-20")
+    assert c["status"] != "needs you" and not c["wants"]["do"]
+    html = ui.templates.get_template("queue_mail.html").render(e=r, section="waiting", origin="")
+    assert ">· waiting<" in html and "its reason ends in" not in html

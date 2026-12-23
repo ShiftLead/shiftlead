@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from sessionorc import ledger, teamstore, work, workorders
 from sessionorc.instants import instant
-from sessionorc.models import open_prompts, pr_marks, stop_note
+from sessionorc.models import entry_open, open_prompts, pr_marks, stop_note
 from sessionorc.reports import branch_ref
 from shiftlead import flowdefs, teamrun
 
@@ -32,7 +32,7 @@ from .cards import (
     terminal_only,
 )
 from .common import _age, _short_age, templates
-from .inbox import NEEDS_YOU_ROWS, PERSON_ASK_KINDS, _entry_open, state_kind
+from .inbox import NEEDS_YOU_ROWS, PERSON_ASK_KINDS, state_kind
 
 # -- the team-first Org (design §4.5 screen 1 *The Sessions page, team-first*, TD-176 slice 3) ---------------
 
@@ -635,7 +635,7 @@ def ask_blocks(
     names = {str(m["id"]): str(m.get("name") or m["id"]) for m in members}
     out = []
     for e in needs or ():
-        if not isinstance(e, Mapping) or e.get("row") or e.get("kind") not in PERSON_ASK_KINDS or not _entry_open(e):
+        if not isinstance(e, Mapping) or e.get("row") or e.get("kind") not in PERSON_ASK_KINDS or not entry_open(e):
             continue
         sid = str(e.get("from") or "")
         if sid not in names:

@@ -32,7 +32,7 @@
 6. The core never types a menu choice into a pane; permissions are answered through the hook
    where the tool has one (§4.3 `permission_channel`), everything else in the terminal. The one key it presses on
    a dialog chooses nothing: on an unattended session, the key that closes the tool's own usage-limit dialog, read on
-   the screen just before (§4.3 *No `limited` yet*, `limit_dialog`; TD-3520, *designed, not built*, TD-3626).
+   the screen just before (§4.3 *The limit's dialog*, `limit_dialog`; TD-3520, TD-3626).
 7. The host agent's edits to a repo's board file are always committed, never left in the tree.
 8. A session's process is launched as the adapter's argv, never through the person's
    interactive shell (§4.1); tmux, not the host agent, holds the process, and on the installed home

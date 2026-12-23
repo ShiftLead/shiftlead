@@ -44,7 +44,7 @@ def record(exc: BaseException) -> None:
 def append(event: str, body: str) -> None:
     """Append one entry, its head line `<stamp> session=<id> event=<event>` and then `body`, to the log, then cut
     it to its last `LOG_LIMIT` bytes. Never fails the hook. A Grok `StopFailure`'s fields come here outside a
-    capture run (design §4.3 *No `limited` yet*, TD-2965)."""
+    capture run (design §4.3 *The plan's limit*, TD-2965)."""
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     session = os.environ.get("SHIFTLEAD_SESSION") or "-"
     path = log_path()

@@ -436,11 +436,12 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .inboxpage .mailrow .body.quoted { padding-left: 10px; border-left: 2px solid var(--line); color: var(--strong); }
 .inboxpage .sugg { row-gap: 4px; padding: 4px 0 2px 10px; border-left: 2px solid var(--line); }
 .inboxpage .sugg .sugglabel { font-style: italic; }
-/* §4.5a **Inbox row: a look** (TD-292): the screenshots under the text, a press opens one in a tab */
-.inboxpage .shots { padding: 4px 0 2px; align-items: flex-start; }
-.inboxpage .shot { display: inline-flex; flex-direction: column; gap: 2px; max-width: 180px; text-decoration: none; }
-.inboxpage .shot img { max-width: 180px; max-height: 120px; object-fit: contain; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
-.inboxpage .shot .st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* §4.5a **Inbox row: a look** (TD-292): the screenshots under the text, a press opens one in a tab. Unscoped: the
+   same row is drawn on the Queue's cards and a card's page (TD-3699) */
+.shots { padding: 4px 0 2px; align-items: flex-start; }
+.shot { display: inline-flex; flex-direction: column; gap: 2px; max-width: 180px; text-decoration: none; }
+.shot img { max-width: 180px; max-height: 120px; object-fit: contain; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.shot .st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inboxpage .btn.answer { max-width: 30ch; }
 .inboxpage .btn.answer .alabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inboxpage .btn.answer .adflt { text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -1512,6 +1513,9 @@ mark.findmark { background: var(--alarm-bg); color: inherit; border-radius: 2px;
 .qmove:hover, .qmove:focus-visible { background: var(--hover); color: var(--fg); }
 .qpill { white-space: nowrap; color: var(--working-fg); }
 .qpill::before { content: "● "; color: var(--working); }
+/* a holder a limit holds (§4.5a *Queue card: holder's word*): the word plain, the pill's dot violet */
+.qpill.s-limited { background: none; } .qpill.s-limited::before { color: var(--limited); }
+.qstate.s-limited { background: none; color: var(--muted); }
 .qstate { white-space: nowrap; color: var(--muted); }
 .qstate.needs { color: var(--needs-word); font-weight: 600; }
 .qstate.s-stalled { border-bottom: 1px dashed var(--ended); }
@@ -2489,6 +2493,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt.b-with { --tk: var(--idle-bg); --tkbg: var(--idle-bg); --tkfg: var(--idle-fg); }
 .tkt.b-answered, .tkt.b-waiting { --tk: var(--ended-bg); --tkbg: var(--ended-bg); --tkfg: var(--ended-fg); }
 .tkt.b-working, .tkt.b-review { --tk: var(--working-bg); --tkbg: var(--working-bg); --tkfg: var(--working-fg); }
+.tkt.b-limited { --tk: var(--limited); --tkbg: var(--limited-bg); --tkfg: var(--limited-fg); }
+/* *Limited · 80%* on one line of the 140px block */
+.tkt.b-limited .qbword { font-size: var(--t-body); white-space: nowrap; }
 .qpromote.tkt { --tk: var(--done-bg); --tkbg: var(--done-bg); --tkfg: var(--done-fg); }
 .tkt > .qblock { grid-column: 1; grid-row: 1 / -1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 12px 8px; border-radius: 11px 0 0 11px; background: var(--tkbg); color: var(--tkfg); text-align: center; overflow-wrap: anywhere; }
 .tkt .qbword { font-size: var(--t-head); font-weight: 600; line-height: 1.2; }
@@ -2511,6 +2518,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qid, .tkt .qpword, .tkt .qcount, .tkt .qnotesn, .tkt .qmain .meta { font-size: var(--t-small); color: var(--muted); }
 .tkt .qpword.p-high { color: var(--strong); font-weight: 600; }
 .tkt .qsaid, .tkt .qtally { display: contents; }
+/* why a card waits may be a long event's whole text: it wraps inside the card (TD-3699) */
+.tkt .qwhy1 { min-width: 0; overflow-wrap: anywhere; }
 .tkt .qpart:empty { display: none; }
 .tkt .qheldw { display: none; }
 .tkt.held .qheldw { display: inline; font-size: var(--t-small); color: var(--muted); }
@@ -2535,7 +2544,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qask.boxed { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-content: start; }
 .tkt .qask.boxed > * { grid-column: 1; min-width: 0; }
 .tkt .qask.boxed > details.qdots { grid-column: 2; grid-row: 1; align-self: start; }
-@media (pointer: coarse) { .tkt .qtitle a, .tkt .qcount, .tkt .qnotesn, .tkt .qunder a, .tkt .qabout a, .tkt .qpart a { display: inline-block; min-height: 40px; } }
+@media (pointer: coarse) { .tkt .qtitle a, .tkt .qcount, .tkt .qnotesn, .tkt .qunder a, .tkt .qabout a, .tkt .qpart a, .tkt > .qblock small a { display: inline-block; min-height: 40px; } }
 .tkt .qabout { font-size: var(--t-small); color: var(--muted); }
 .tkt .qabout a { color: inherit; }
 .tkt .qlead { margin: 4px 0; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
@@ -2550,15 +2559,113 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qsay { display: grid; gap: 6px; margin-top: 4px; }
 .qsay label { font-size: var(--t-small); font-weight: 600; }
 .qsay textarea { width: 100%; min-height: 4.5em; font: inherit; }
+/* The card's own page (§4.5 screen 12 *The ticket card's page*, TD-3495): the same card first, its box drawn by
+   `::before` behind the block, the heading, the questions and the bar, then the panels and the list under it, all in
+   the one `.qcard`. */
+.qcards:not(.bcards) > .qcard.tkt.tktpage { border: 0; background: none; }
+.qcard.tkt.tktpage { grid-template-rows: auto auto auto; column-gap: 0; }
+.tktpage::before { content: ""; grid-column: 1 / -1; grid-row: 1 / 4; border: 1px solid var(--tk); border-radius: 12px; background: var(--card); pointer-events: none; }
+.tktpage > .qblock { grid-row: 1 / 4; z-index: 1; }
+.tktpage > .qhead { grid-row: 1; z-index: 1; }
+.tktpage > .qbody { grid-row: 2; z-index: 1; }
+.tktpage > .qtrack { grid-row: 3; z-index: 1; }
+.tktpage .qsaid > .qwhy1 { font-size: var(--t-small); }
+.tktpage .qpsec { grid-column: 1 / -1; min-width: 0; margin-top: 18px; }
+.tktpage .qpsec + .qpsec { margin-top: 12px; }
+.tktpage .qph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.tktpage .qph h3 { margin: 0; font-size: var(--t-head); }
+.tktpage .qph .meta { font-size: var(--t-small); color: var(--muted); }
+.tktpage .qpbox { padding: 10px 14px; border-radius: 12px; background: var(--card); overflow-wrap: anywhere; }
+.tktpage .qpbox > :first-child { margin-top: 0; }
+.tktpage .qsyn { columns: 2; column-gap: 40px; }
+.tktpage .qsyn h4 { margin: 0 0 4px; break-after: avoid; }
+.tktpage .qsynsec { margin-bottom: 14px; }
+.tktpage .qsynmore { display: none; }
+.tktpage .qsynpr { display: inline-block; margin-top: 4px; }
+/* the buttons as a list, one a line, each with what it does at its right */
+.tktpage .qask .qabar, .tktpage .qask .qanswers { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px 16px; }
+.tktpage .qabar[hidden] { display: none; }
+.tktpage .qask .qabar > *, .tktpage .qask .qanswers > * { grid-column: 1; }
+.tktpage .qask .qabar > .qanswers { grid-column: 1 / -1; }
+.tktpage .qabar .qabarright, .tktpage .qanswers .qans, .tktpage .qask .qabar .qctl { display: contents; }
+.tktpage .qanswers > .sugglabel, .tktpage .qabar > .qrule { display: none; }
+/* *gone* lies where the first button was, taking no row of the list, so a gone item keeps its height */
+.tktpage .qask .sugg { position: relative; }
+.tktpage .qask .sugg > .qgonew { position: absolute; left: 0; top: 6px; white-space: nowrap; }
+.tktpage .qask .qabar > .btn, .tktpage .qask .qanswers .btn, .tktpage .qabar .qabarright > .btn { grid-column: 1; justify-self: stretch; }
+.tktpage .qanswers .alead { display: block; }
+.tktpage .qask .qanswers .alead, .tktpage .qask .qabar .qbwhat { grid-column: 2; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+.tktpage .qmail .mailrow .mhead { display: flex; }
+.tktpage .qmail details.fold { display: block; }
+.tktpage .qread .qsech { display: flex; }
+.tktpage .qread > summary.qsech { display: list-item; padding-left: 0; font-size: var(--t-body); }
+.tktpage .qread .qsec .qsech, .tktpage .qread .qsec .qmail { padding-left: 0; }
+.tktpage .qread .qmail .mailrow { padding: 6px 0; }
+.tktpage .qrows { display: block; padding: 4px 14px; }
+.tktpage .qrows .qrow, .tktpage .qfold .qrow { padding-left: calc((var(--qd, 1) - 1) * 20px); padding-right: 0; }
+.tktpage .qrows .qrow, .tktpage .qfold .qrow { border-top: 1px solid var(--line2); padding-top: 6px; padding-bottom: 6px; }
+.tktpage .qrows > .qrow:first-child { border-top: 0; }
+.tktpage .qrow .qrail, .tktpage .qrow .qpill { display: none; }
+.tktpage .qrow .qpword { font-size: var(--t-small); color: var(--muted); }
+.tktpage .qrow .qpword.p-high { color: var(--strong); font-weight: 600; }
+.tktpage .qrow .qstate.needs { color: var(--needs-word); font-weight: 600; }
+.tktpage .qfold > summary { cursor: pointer; }
+@media (max-width: 720px) {
+  .qcard.tkt.tktpage { grid-template-rows: none; }
+  .tktpage::before { grid-row: 1 / 5; }
+  .qcard.tktpage > .qblock { grid-row: 1; }
+  .qcard.tktpage > .qhead { grid-row: 2; }
+  .qcard.tktpage > .qbody { grid-row: 3; }
+  .qcard.tktpage > .qtrack { grid-row: 4; }
+  .tktpage .qask.boxed > details.qdots { grid-column: 2; grid-row: 1; justify-self: end; }
+  .tktpage .qask.boxed > .qmail { grid-column: 1 / -1; }
+  .tktpage .qmail .mailrow { min-height: 44px; }
+  .tktpage .qask .qabar, .tktpage .qask .qanswers { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .tktpage .qask .qabar .btn { justify-content: center; }
+  .tktpage .qask .qabar > *, .tktpage .qask .qanswers .alead, .tktpage .qask .qabar .qbwhat, .tktpage .qask .qabar .btn { grid-column: 1; }
+  .tktpage .qask .qanswers .alead, .tktpage .qask .qabar .qbwhat { margin-bottom: 8px; }
+  .tktpage .qsyn { columns: 1; }
+  .tktpage .qaboutp:not(.open) .qsynrest { display: none; }
+  .tktpage .qsynmore { display: inline-block; min-height: 44px; }
+}
 .qpromote.tkt { display: grid; align-items: center; padding: 0; }
 .qpromote.tkt .qptext { grid-column: 2; padding: 8px 14px 0; }
 .qpromote.tkt .grow { display: none; }
 .qpromote.tkt .qpact { grid-column: 2; padding: 6px 14px 10px; }
 .qpromotes:has(> .qpromote.tkt) { border: 0; background: none; display: flex; flex-direction: column; gap: 8px; }
+/* A move stays among its repo's cards (§4.5 screen 12; TD-3504). From a drag's start the card's mates stay and all else in
+   the lists fades where it stands; the one line says where it would land */
+@media (prefers-reduced-motion: no-preference) { #queuelists .qcard, #queuelists .qcards > *, #queuelists .qgroup > * { transition: opacity .16s; } }
+#queuelists.qdg > :not(.qmate):not(:has(.qmate)), #queuelists.qdg :has(.qmate) > :not(.qmate):not(:has(.qmate)) { opacity: .25; }
+.qcards > .qcard.tkt.dropbefore { box-shadow: 0 -4px 0 var(--link); }
+.qcards > .qcard.tkt.dropafter { box-shadow: 0 4px 0 var(--link); }
+/* the line's number, the place the dragged card would take (§4.5 screen 12 *A move stays among its repo's cards*) */
+.qcards > .qcard[data-dropn] { position: relative; }
+.qcards > .qcard[data-dropn]::after { content: attr(data-dropn); position: absolute; right: 8px; z-index: 2; padding: 0 6px; border-radius: 4px; background: var(--link); color: var(--bg); font-size: var(--t-small); line-height: 1.5; pointer-events: none; }
+.qcards > .qcard.dropbefore[data-dropn]::after { top: -12px; }
+.qcards > .qcard.dropafter[data-dropn]::after { bottom: -12px; }
+.tkt.qnomate > .qblock .qgrip { display: none; }
+#queuelists .qcard.tkt.dragging { opacity: 1; outline: 2px dashed var(--muted); outline-offset: -2px; }  /* the card being dragged */
+/* the two arrows on the card, on a touch screen only: side by side at the block's foot, in the phone's strip at its ends */
+.tkt > .qblock > .qarrow { display: none; }
+@media (hover: none) {
+  .tkt > .qblock > .qarrow { display: inline-flex; align-items: center; justify-content: center; position: absolute; bottom: 6px; width: 44px; height: 44px; padding: 0; color: inherit; opacity: .75; }
+  .tkt > .qblock > .qarrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tkt > .qblock > .qarrow:disabled { opacity: .25; cursor: default; }
+  .tkt > .qblock > .qarrow:disabled:hover { background: transparent; }
+  .tkt > .qblock > .qarrowup { left: calc(50% - 46px); }
+  .tkt > .qblock > .qarrowdown { left: calc(50% + 2px); }
+  .tkt > .qblock:has(> .qarrow) { padding-bottom: 56px; }
+  .tkt .qdots .menu .qmove:not([data-move="top"]) { display: none; }
+}
 @media (max-width: 720px) {
   .qcard.tkt, .qpromote.tkt { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .tkt > .qblock { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 6px 12px; border-radius: 11px 11px 0 0; }
   .tkt .qbword, .tkt > .qblock .qbword.qplace { font-size: var(--t-body); }
+  .tkt > .qblock:has(> .qarrow) > .qarrow { top: 50%; bottom: auto; transform: translateY(-50%); }
+  .tkt > .qblock:has(> .qarrow) > .qarrowup { left: 2px; }
+  .tkt > .qblock:has(> .qarrow) > .qarrowdown { left: auto; right: 2px; }
+  @media (hover: none) { .tkt > .qblock:has(> .qarrow) { min-height: 48px; padding: 6px 52px; } }
   .qcard.tkt > .qhead, .qcard.tkt.wants > .qhead, .qcard.tkt > .qbody, .tkt > .qtrack, .qpromote.tkt .qptext, .qpromote.tkt .qpact { grid-column: 1; }
   .tkt > .qtrack { border-radius: 0 0 11px 11px; }
   .qcard.tkt .qmain { display: flex; flex-wrap: wrap; }
@@ -2568,7 +2675,52 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .qcard.tkt .qmain > .qright > details.qdots { order: 2; }
   .qcard.tkt .qmain > .qbreak { order: 3; display: block; flex: 1 0 100%; }
   .qcard.tkt .qmain > .qid { order: 4; flex: 0 1 auto; padding-right: 0; }
+  .qcard.tkt .qsaid > .qwhy1 { flex: 0 1 auto; }
   .qcard.tkt .qmain::after { content: ""; order: 5; flex: 1 0 100%; }
   .qcard.tkt .qmain > .qright > .btn { order: 6; }
   .tkt .btn, .tkt .qdotsbtn { min-height: 44px; }
+}
+
+/* the grouped steps (design §4.5 screen 12 *The grouped steps*, TD-3497): one box for a repo's finished entries each
+   waiting for one step, its lines each a card of their own; a line leaves with its row, the box with its last line */
+.qcards > .qsteps { border: 1px solid var(--needs-bg); border-radius: 12px; background: var(--card); overflow: hidden; }
+.qsteps:not(:has(.mailrow)):has(> .qsteps-said[hidden]), .qsteps:not(:has(.qstep:not(.qoff))) { display: none; }
+.qsteps-head { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 14px; padding-right: 14px; }
+.qsteps-head > .qblock { display: flex; align-items: center; justify-content: center; width: 140px; min-height: 56px; background: var(--needs-bg); color: var(--needs-fg); }
+.qsteps-head .qbword { font-size: var(--t-head); font-weight: 600; }
+.qsteps-words { flex: 1 1 16em; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 8px 0; overflow-wrap: anywhere; }
+.qsteps-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; }
+.qsteps-said { padding: 4px 14px; color: var(--stalled-fg); font-size: var(--t-small); }
+.qsteps-lines { border-top: 1px solid var(--line2); }
+.qstep { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 10px; padding: 6px 14px; border-top: 1px solid var(--line2); }
+.qstep:first-child { border-top: 0; }
+.qstep:not(:has(.mailrow)) { display: none; }
+.qcard.qstep, .qcard.qstep.wants > .qhead { border-left: 0; }
+.qcard.qstep > .qhead, .qcard.qstep.wants > .qhead { background: none; box-shadow: none; }
+.qstep > .qhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 0; background: none; min-width: 0; font-size: var(--t-small); }
+.qstep .qpword { color: var(--muted); }
+.qstep .qpword.p-high { color: var(--strong); font-weight: 600; }
+.qstep > .qhead:target { background: var(--alarm-bg); }
+.qstep .qsec { min-width: 0; }
+/* the item's sentence alone: the rest of its words are on its entry's page */
+.qstep .qsech, .qstep .qmail .mailrow .mhead, .qstep .qmail details.fold, .qstep .qmail .mfoot, .qstep .qmail .qon, .qstep .qlead, .qstep .qmail .leads { display: none; }
+.qstep .qmail { padding: 0; }
+.qstep { align-items: center; }
+/* the sentence, then **Done** at its right; a press's error line under both */
+.qstep .qmail .mailrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 0; border: 0; background: none; }
+.qstep .qmail .mailrow > .sentence { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
+.qstep .qmail .mailrow > .sentence p { margin: 0; }
+.qstep .qmail .mailrow > .qabar { margin: 0 0 0 auto; }
+.qstep .qmail .mailrow > .rowerr, .qstep .qmail .mailrow > .qpress { flex: 1 0 100%; }
+/* a line's one button is its own **Done** */
+.qstep .qabar > :not(.qanswers), .qstep .qanswers > :not([data-board-act="done"]) { display: none; }
+.qsteps-rest:not(:has(.mailrow)) { display: none; }
+.qsteps-rest > summary { padding: 8px 14px; cursor: pointer; border-top: 1px solid var(--line2); }
+@media (max-width: 720px) {
+  .qsteps-head { padding: 0 14px 0 0; }
+  .qsteps-head > .qblock { width: 100%; min-height: 36px; margin-right: -14px; flex: 0 0 calc(100% + 14px); }
+  .qsteps-words, .qsteps-acts { padding-left: 14px; }
+  .qstep { grid-template-columns: minmax(0, 1fr); }
+  .qstep .qabar .btn, .qsteps-acts .btn, .qsteps-rest > summary { min-height: 44px; }
+  .qsteps-rest > summary { padding-block: 0; line-height: 44px; }
 }

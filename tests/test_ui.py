@@ -1432,7 +1432,7 @@ def test_the_person_inbox_feed_carries_a_steer_and_its_delete_declines(client, t
 
     js = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
     assert 'e.kind === "steer"' in js and "e.default" in js  # the default and the lapse line
-    assert 'e.closed_reason === "lapsed"' in js and 'e.from === "system"' in js  # no Reply on a system note
+    assert "e.closed_words" in js and 'e.from === "system"' in js  # no Reply on a system note
 
     # Delete on an open ask declines it: the entry stays, closed, and the sender is told
     assert client.post("/api/person/unmail", json={"msg": ask}).json()["declined"] is True

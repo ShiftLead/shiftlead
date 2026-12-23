@@ -1437,7 +1437,8 @@
   // an element's markup as the page drew it (§4.5 *Page loads*: *What the browser adds is not a change*): its HTML
   // with what the browser added left out — a filled menu's items, the fill's record and the place it was put at —
   // so a card's page that compares a re-read with what is drawn never reads a menu opened and closed as a change
-  AO.asDrawn = function (el) {
+  AO.asDrawn = (el) => formOf(drawnClone(el));
+  function drawnClone(el) {
     const c = el.cloneNode(true);
     // the `title` that `helps.js`' listener set on a control carrying `data-tip` (TD-3298): a control hovered once is
     // not taken for a changed one
@@ -1458,8 +1459,8 @@
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
       if (m) { [...m.children].filter((x) => x.hasAttribute("data-lazyitem")).forEach((x) => x.remove()); m.removeAttribute("style"); }
     });
-    return formOf(c);
-  };
+    return c;
+  }
   // the words the page's clock writes (the one-second tick, `showLocalTimes`) are emptied: they move while a reading
   // stands still. The instant each is written from (`data-since`, `data-deadline`, `data-at`) stays (TD-3398)
   const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .endsin[data-deadline], .localtime[data-at]";
@@ -1482,14 +1483,26 @@
   }
   // a reading's copy of an element, in its compared form: what the Queue's patch records and compares
   AO.compared = (el) => formOf(el.cloneNode(true));
-  // whether a reading's copy of an element is the one drawn, what the browser added and its clock wrote left out
-  AO.sameDrawn = (el, from) => AO.compared(from) === AO.asDrawn(el);
+  // what the person pressed on an element, taken off a clone of the drawn one and of the reading's alike: the `open`
+  // of a fold they pressed (`AO.pressedFold`) and a synopsis's **Show the rest**, neither of them a change
+  function unpressed(c) {
+    [c, ...c.querySelectorAll("details[data-fold]")].filter((d) => d.matches("details[data-fold]") && AO.pressedFold && AO.pressedFold(d.dataset.fold))
+      .forEach((d) => d.removeAttribute("open"));
+    c.querySelectorAll(".qsynmore").forEach((b) => { b.setAttribute("aria-expanded", "false"); b.textContent = "Show the rest"; });
+    return c;
+  }
+  // whether a reading's copy of an element is the one drawn, what the browser added, its clock wrote and the person
+  // pressed left out
+  AO.sameDrawn = (el, from) => formOf(unpressed(from.cloneNode(true))) === formOf(unpressed(drawnClone(el)));
   document.addEventListener("focusin", fillAt, true);
+  // a menu item the arrow keys can stand on: not disabled, and not a move a touch screen draws on the card instead
+  AO.qTakesFocus = (x) => !x.disabled && !(x.matches && x.matches('.qmove:not([data-move="top"])')
+    && typeof matchMedia === "function" && matchMedia("(hover: none)").matches);
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
     if (!d || $("summary", d).getAttribute("aria-disabled") === "true") return false;  // a ⋯ turned off while its press is out (TD-1321)
     AO.fillMenu(d);  // its items read below: an unfilled mark would have none, and the arrows would not open it
-    const mark = $("summary", d), items = $$('.menu [role="menuitem"]', d), at = items.indexOf(document.activeElement);
+    const mark = $("summary", d), items = $$('.menu [role="menuitem"]', d).filter(AO.qTakesFocus), at = items.indexOf(document.activeElement);
     if (ev.key === "Escape" && d.open) { d.open = false; mark.focus(); return true; }
     if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && items.length) {
       if (!d.open) d.open = true;
@@ -1505,7 +1518,7 @@
     // Enter and Space toggle a `<summary>` natively: a ⋯ turned off while its press is out closes again (TD-1321)
     if (d.matches && d.matches("details.qdots[open]") && $("summary", d).getAttribute("aria-disabled") === "true") { d.open = false; return; }
     if (!d.matches || !d.matches("details.qdots[open]") || document.activeElement !== $("summary", d)) return;
-    const first = $('.menu [role="menuitem"]', d); if (first) first.focus();
+    const first = $$('.menu [role="menuitem"]', d).find(AO.qTakesFocus); if (first) first.focus();
   }, true);
   document.addEventListener("scroll", placeOpen, true);
 
@@ -1812,6 +1825,7 @@
       });
       box.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (send.disabled) return;  // the card has left the Queue: Ctrl+Enter sends no more than the button does
         if (text.value.trim() || o.empty) close({ text: text.value, kind: "ask", about: "" });
         else text.focus();
       });
@@ -2442,6 +2456,11 @@
   };
   // the card drawn from its record less the keys the keep holds
   AO.qcardDraw = function (card, rec) {
+    if (card.classList.contains("qstep")) {  // a grouped steps' line: it has no head to redraw; its need goes (TD-3497)
+      AO.qPressDrawn(card);
+      card.dataset.status = Q_BLOCKS.some((b) => rec.keys[b].length) ? "" : rec.was.status;
+      return;
+    }
     if (rec.was.tkt) return qTktDraw(card, rec);
     const off = (b) => (rec.keys[b] || []).length, was = rec.was;
     const d = Math.max(0, was.decide - off("decide")), n = Math.max(0, was.do - off("do"));
@@ -3184,6 +3203,8 @@
           body: JSON.stringify({
             repo: b.dataset.repo, id: b.dataset.ref, op, wait: AO.OP_WAIT,
             ...(b.dataset.card ? { card: b.dataset.card } : {}), ...(b.dataset.item ? { item: b.dataset.item } : {}),
+            // the grouped steps' press (TD-3497): a card and an item for each line the box showed
+            ...(b.dataset.steps ? { items: AO.qStepsItems(b) } : {}),
           }),
         });
         if (!got.ok) { let t = got.statusText; try { t = (await got.json()).detail || t; } catch (e) {} throw new Error(t); }
@@ -3462,6 +3483,123 @@
     }
   });
 
+  // **All done** on the grouped steps (§4.5a *Queue page, Recently completed*, §4.5 screen 12 *The grouped steps*,
+  // TD-3497): asks once, then closes every line the box lists, the folded ones too, none the picks hide and none that
+  // came after, one at a time by each line's own **Done** road (`/api/person/board`), going on past a refusal. A line
+  // closed meanwhile counts as closed; the rest stay under *n of m not closed: <why>* with **Try again**. By repo: a
+  // whole draw replaces the box.
+  AO.qSteps = {};  // repo → {running, done, run, total, left: [line], why}
+  // the lines the box lists now: the rows drawn that the picks pass and that are not *gone*
+  const qStepRows = (box) => $$(".qstep:not(.qoff) .mailrow[data-msg]", box).filter((r) => !r.closest(".qgone"));
+  // **Start session**'s cards and items: those of the lines listed at the press
+  AO.qStepsItems = function (b) {
+    const listed = new Set(qStepRows(b.closest(".qsteps")).map((r) => r.closest(".qstep").dataset.item));
+    return JSON.parse(b.dataset.steps).filter((x) => listed.has(x.item));
+  };
+  // a box's words are read off its rows, so a line that leaves by any road (its own **Done** among them) leaves the
+  // heading's count and *not closed* with it
+  const qStepsWatched = new WeakSet();
+  const qText = (el, words) => { if (el && el.textContent !== words) el.textContent = words; };
+  function qStepsBox(box) {
+    const st = AO.qSteps[box.dataset.steps], said = $("[data-steps-said]", box), all = $("[data-steps-all]", box);
+    const n = qStepRows(box).length, noun = $("[data-steps-noun]", box), rest = $(".qsteps-rest", box);
+    qText($("[data-steps-n]", box), String(n));
+    if (noun) qText(noun, n === 1 ? noun.dataset.one : noun.dataset.many);
+    if (rest) qText($("summary", rest), `${qStepRows(rest).length} more`);
+    if (all) all.disabled = !!(st && st.running);
+    if (!said) return;
+    // a refused line still on the page, hidden by the picks or not
+    const left = st ? st.left.filter((ln) => $(`.qstep .mailrow[data-msg="${CSS.escape(ln.msg)}"]`, box)).length : 0;
+    const words = !st ? "" : st.running ? `closing ${Math.min(st.done + 1, st.run)} of ${st.run}…`
+      : left ? `${left} of ${st.total} not closed: ${st.why}` : "";
+    const drawn = `${st && st.running ? 1 : 0} ${words}`;
+    if (said.dataset.drawn === drawn) return;  // **Try again** keeps the focus it holds
+    said.dataset.drawn = drawn; said.hidden = !words; said.textContent = words;
+    if (words && !st.running) {
+      const again = document.createElement("button");
+      again.type = "button"; again.className = "btn sm ghost"; again.dataset.stepsRetry = ""; again.textContent = "Try again";
+      said.append(" ", again);
+    }
+  }
+  AO.qStepsDraw = function (root) {
+    $$(".qsteps[data-steps]", root || document).forEach((box) => {
+      const lines = $(".qsteps-lines", box);
+      if (lines && !qStepsWatched.has(box)) {
+        qStepsWatched.add(box);
+        new MutationObserver(() => qStepsBox(box)).observe(lines, { childList: true, subtree: true, attributeFilter: ["class"] });
+      }
+      qStepsBox(box);
+    });
+  };
+  // a line as the press reads it off its row: what its own **Done** would send, and its signature
+  const qStepLine = (row) => {
+    const d = row.querySelector('[data-board-act="done"]');
+    return d && { msg: row.dataset.msg, was: row.dataset.sig || "",
+      body: { action: "done", board: d.dataset.board, line: Number(d.dataset.line), text: lineText(d), key: d.dataset.key || "" } };
+  };
+  const qStepRow = (msg) => document.querySelector(`.qstep .mailrow[data-msg="${CSS.escape(msg)}"]`);
+  // `held`: refused lines the picks hide from a **Try again**, which stay refused; `why` is theirs
+  AO.qStepsRun = async function (repo, lines, closedLine, held = [], why = "") {
+    const st = AO.qSteps[repo] = { running: true, done: 0, run: lines.length, total: lines.length + held.length,
+      left: [...held], why };
+    const guard = (ev) => { ev.preventDefault(); ev.returnValue = ""; };
+    window.addEventListener("beforeunload", guard);
+    AO.qStepsDraw();
+    for (const ln of lines) {
+      // the row stays, marked, while its line is being closed: it leaves as the line closes, and stays where it will not
+      const row = qStepRow(ln.msg);
+      if (row) AO.markPending(row, AO.pressVerb("board_done"));
+      AO.inflight[ln.msg] = { leaves: false, verb: AO.pressVerb("board_done") };
+      let closed = true;
+      try {
+        await AO.timePress("board_done", async (clock) => {
+          AO.pressSent(clock, "board_done");
+          await act("person", "board", ln.body, { was: ln.was, msg: ln.msg, clock });
+        });
+      } catch (e) {
+        closed = closedLine.test(e.message);
+        if (!closed) { st.left.push(ln); st.why = e.message; }
+      }
+      const now = qStepRow(ln.msg);
+      if (closed) {
+        AO.inflight[ln.msg] = { leaves: true, verb: AO.pressVerb("board_done"), kind: "left", until: Date.now() + 60000 };
+        if (now) { AO.qcardOff(now, ln.msg); now.remove(); }
+      } else {
+        delete AO.inflight[ln.msg];
+        if (now) AO.unPend(now);
+      }
+      st.done++;
+      AO.qStepsDraw();
+    }
+    st.running = false;
+    window.removeEventListener("beforeunload", guard);
+    AO.qStepsDraw();
+    AO.toast(st.left.length ? `${st.left.length} of ${st.total} not closed: ${st.why}` : `checked off ${st.run}`, !st.left.length);
+  };
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-steps-all], [data-steps-retry]");
+    if (!b) return;
+    const box = b.closest(".qsteps[data-steps]");
+    if (!box) return;
+    const repo = box.dataset.steps, was = AO.qSteps[repo];
+    if (was && was.running) return;
+    const closedLine = new RegExp(box.dataset.closed), rows = qStepRows(box);
+    if (b.hasAttribute("data-steps-retry")) {
+      if (!was) return;
+      const listed = new Set(rows.map((r) => r.dataset.msg));
+      const again = was.left.filter((ln) => listed.has(ln.msg));
+      // a refused line that has since left the page is no longer refused; one the picks hide stays so
+      const held = was.left.filter((ln) => !listed.has(ln.msg)
+        && $(`.qstep .mailrow[data-msg="${CSS.escape(ln.msg)}"]`, box));
+      if (again.length) AO.qStepsRun(repo, again, closedLine, held, was.why);
+      return;
+    }
+    // the lines the box lists at the press: a row already pressed or gone is no line of it
+    const lines = rows.filter((r) => !r.classList.contains("pending")).map(qStepLine).filter(Boolean);
+    if (!lines.length || !confirm(`Check off all ${lines.length} of these? Each lands on origin by shiftlead's own pull request.`)) return;
+    AO.qStepsRun(repo, lines, closedLine);
+  });
+
   // design §4.5a **Inbox row: details** (§4.10 *How a message to a person is written*; TD-138):
   // which rows' *details* the person has opened, by entry id. The poll replaces rows, so the set is
   // put back after each swap (`reopenFolds`); it lives as long as the page and is never stored —
@@ -3470,6 +3608,8 @@
   // from the person's press on the summary, never from `toggle`, which a fold drawn open fires too;
   // the capture runs before the summary's own toggling, so `d.open` is the state being left.
   const foldsOpen = new Set(), foldsShut = new Set();
+  AO.pressedFold = (id) => foldsOpen.has(id) || foldsShut.has(id);
+  AO.shutFold = (id) => foldsShut.has(id);
   document.addEventListener?.("click", (ev) => {
     const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary");
     const d = s && s.parentElement;
@@ -3499,7 +3639,7 @@
       else if (foldsOpen.has(d.dataset.fold)) { d.open = true; AO.fillFold(d); }
     });
     // a row a poll redrew keeps its links, from what its context knows, asking nothing (§4.6, TD-1108)
-    (root ? $$(".mailrow[data-paths-ctx]", root) : []).forEach((row) => AO.linkItem(row, row, true));
+    (root ? $$(AO.PATH_ROWS, root) : []).forEach((row) => AO.linkItem(row, row, true));
   };
   // a menu (`details.more`: a Queue card's ⋯, a row's Snooze) the person has open when a re-read swaps the HTML
   // under it is opened again on the fresh copy (TD-1315), as a session card's delta keeps its menu (TD-121): keyed by
@@ -3544,7 +3684,7 @@
       (d.querySelectorAll ? $$("details.fold[data-fold]", d) : []).forEach((x) => {
         if (foldsShut.has(x.dataset.fold)) x.open = false; else if (foldsOpen.has(x.dataset.fold)) x.open = true;
       });
-      const row = d.closest && d.closest(".mailrow[data-paths-ctx]");  // its paths, linked (§4.6, TD-1108)
+      const row = d.closest && d.closest(AO.PATH_ROWS);  // its paths, linked (§4.6, TD-1108)
       if (row && AO.linkItem) AO.linkItem(row, d, false);
     };
     d.dataset.filled = "1";
@@ -3587,17 +3727,7 @@
     const ask = e.kind === "ask" || e.kind === "steer";
     let st = "";
     if (ask) {
-      st = e.closed_reason === "lapsed" ? "lapsed · the sender went with its default"
-        : e.closed_reason === "go_with_it" ? "closed · go with it"
-        : e.closed_reason === "declined" ? "declined"
-        : e.closed_reason === "asker_gone" ? "closed · the asker is gone"
-        : e.closed_reason === "asked_person" ? "closed · the asker took it to the person"
-        : e.closed_reason === "rerouted" ? "closed · routed around a seat that could not answer"
-        : e.closed_reason === "not_clear" ? `marked Not clear — back to ${esc(e.from_name || e.from)}`
-        : e.closed_reason === "withdrawn" ? "withdrawn"
-        : e.closed_reason === "merged" || e.closed_reason === "settled" ? esc(AO.settledWords(e))
-        : e.closed_by ? `answered by ${esc(e.closed_by)}`
-        : e.expired_at ? "expired"
+      st = e.closed_words ? esc(e.closed_words)
         : e.paused_at ? "paused · the clock is stopped"
         : (e.pending || []).length ? "addressee exited · pending"
         : e.bound ? `${e.kind === "steer" ? "lapses" : "open · bound"} ${esc(new Date(e.bound).toLocaleString())}`
@@ -6641,27 +6771,7 @@
     try { return decodeURIComponent(String(hash || "").replace(/^#/, "")); } catch (e) { return ""; }
   };
 
-  // A card's move in the whole Up next order (design §4.4 *A move lands*, §4.5a *Queue page, Up next*,
-  // TD-770): `order` the Up next cards' ids, `id` the moved one, `how` "top", "up", "down", or
-  // {before: id} / {after: id} for a drop beside a card. The neighbours are the adjacent cards in the
-  // whole order, whatever the page hides: `{prev, next, order}` (none: null), or null for a move that
-  // leaves the card where it is. Pure, for a test.
-  AO.rankMove = function (order, id, how) {
-    const i = order.indexOf(id); if (i < 0) return null;
-    const rest = order.filter((x) => x !== id);
-    let at;  // where the card lands among the others
-    if (how === "top") at = 0;
-    else if (how === "up") at = i - 1;
-    else if (how === "down") at = i + 1;
-    else {
-      const j = rest.indexOf(how && (how.before || how.after)); if (j < 0) return null;
-      at = how.before ? j : j + 1;
-    }
-    if (at < 0 || at > rest.length || at === i) return null;
-    return { prev: at > 0 ? rest[at - 1] : null, next: at < rest.length ? rest[at] : null, order: [...rest.slice(0, at), id, ...rest.slice(at)] };
-  };
-
-  // The same move on a Repo page (design §4.4 *A move lands*, TD-901): `own` the repo's own Up next cards,
+  // A card's move on a Repo page (design §4.4 *A move lands*, TD-901): `own` the repo's own Up next cards,
   // in the whole order `order`. The neighbours are adjacent among `own`, but ⤒ names as `prev` the
   // whole-order card just before the repo's first and a move past the repo's last names as `next` the
   // whole-order card just after it, so a press never leaves the span between the repo's own cards. The
@@ -6683,6 +6793,112 @@
     const next = at < rest.length ? rest[at] : (whole[whole.indexOf(rest[rest.length - 1]) + 1] ?? null);
     const k = prev !== null ? whole.indexOf(prev) + 1 : next !== null ? whole.indexOf(next) : 0;
     return { prev, next, order: [...whole.slice(0, k), id, ...whole.slice(k)] };
+  };
+
+  // ---- The repos take turns (design §4.5 screen 12 *The repos take turns*; TD-3419, built by TD-3669) ----
+  // `rank` is Up next's cards in **key order** (`data-uprank`), `cards` a Map of id → `{repos, shown, el}` (a drawn card,
+  // or a stub with no `el`). A card's numbers are counted from that order by the repos it carries, never from the
+  // order down the page: id → `[[repo, n]]`, in the card's repos' order, as the server's `places`. Pure, for a test.
+  AO.qNumbers = function (rank, cards) {
+    const per = new Map(), out = new Map();
+    rank.forEach((id) => out.set(id, ((cards.get(id) || {}).repos || []).map((r) => {
+      per.set(r, (per.get(r) || 0) + 1);
+      return [r, per.get(r)];
+    })));
+    return out;
+  };
+  // Up next as drawn: every repo's 1, then every repo's 2, a card at its smallest number, the cards of one number in
+  // key order. `cards` in key order, `{id, repos}` each; `rank.turns` in `sessionorc` reads the same table of cases
+  AO.qTurns = function (cards) {
+    const smallest = (places) => (places && places.length ? Math.min(...places.map((p) => p[1])) : 0);
+    const map = new Map(cards.map((c) => [c.id, c])), rank = cards.map((c) => c.id), nums = AO.qNumbers(rank, map);
+    return [...rank].sort((a, b) => smallest(nums.get(a)) - smallest(nums.get(b)));  // a stable sort
+  };
+  // ---- A move stays among its repo's cards (§4.5 screen 12 *A move stays among its repo's cards*) ----
+  // the cards sharing a repo with `id`, itself among them, in key order; with `repo`, that repo's cards
+  AO.qMates = function (rank, cards, id, repo) {
+    const mine = new Set(repo ? [repo] : (cards.get(id) || {}).repos || []);
+    return rank.filter((x) => x === id || ((cards.get(x) || {}).repos || []).some((r) => mine.has(r)));
+  };
+  // the repo a card moves in: of its repos in which the picks show another Up next card, the one where its number is
+  // smallest, the first by name where two are equal; null where there is none
+  AO.qMovingRepo = function (rank, cards, id, nums) {
+    const shown = (r) => AO.qMates(rank, cards, id, r).some((x) => x !== id && (cards.get(x) || {}).shown);
+    const got = ((nums || AO.qNumbers(rank, cards)).get(id) || []).filter(([r]) => shown(r));
+    got.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    return got.length ? got[0][0] : null;
+  };
+  // `how` "up" or "down" names the nearest mate of the moving repo with a smaller or a larger number that the picks
+  // show, "top" the first of all the cards sharing any repo, shown or not: `{before: id}` / `{after: id}`, or null
+  // where the arrow has no such mate (drawn disabled). Pure, for a test.
+  AO.qArrow = function (rank, cards, id, how) {
+    if (how === "top") {
+      const all = AO.qMates(rank, cards, id);
+      return all.indexOf(id) > 0 ? { before: all[0] } : null;
+    }
+    const repo = AO.qMovingRepo(rank, cards, id);
+    if (repo === null) return null;
+    const mates = AO.qMates(rank, cards, id, repo), i = mates.indexOf(id), shown = (x) => (cards.get(x) || {}).shown;
+    if (i < 0) return null;
+    if (how === "up") { const m = mates.slice(0, i).reverse().find(shown); return m ? { before: m } : null; }
+    const m = mates.slice(i + 1).find(shown);
+    return m ? { after: m } : null;
+  };
+  // A drag's place: `others` the moving repo's mates drawn in turn, down the page, the dragged card left out; `mids`
+  // each one's middle height, `ns` each one's number in the repo; `k` the dragged card's own number there; `at` how
+  // many of them are drawn above the dragged card. The card goes between the two the pointer at `y` is between: just
+  // after the upper one where its number is smaller than that one's, just before the lower one where it is larger.
+  // `{way, n}`, `n` the number it would take, or null: where it was picked up, and where its number is already between
+  // theirs. Pure.
+  AO.qSpot = function (others, mids, ns, k, at, y) {
+    const i = mids.filter((m) => m < y).length;
+    if (i === at) return null;
+    if (i > 0 && k < ns[i - 1]) return { way: { after: others[i - 1] }, n: ns[i - 1] };
+    if (i < others.length && k > ns[i]) return { way: { before: others[i] }, n: ns[i] };
+    return null;
+  };
+  // `list` with `id` just before or after the card `way` names; `list` as it is where that card is not on it
+  AO.qPlaced = function (list, id, way) {
+    const anchor = way.before || way.after, rest = list.filter((x) => x !== id), j = rest.indexOf(anchor);
+    if (j < 0) return list;
+    rest.splice(way.before ? j : j + 1, 0, id);
+    return rest;
+  };
+  // What a Queue move sends (§4.4 *A move names one card and a repo*): the one card passed, `prev` or `next`, and
+  // `scope`, a repo the two share — the card's moving repo `repo` where it is one of them, else the first by name.
+  // `latest` is the latest reading's key order (null: none read): where the passed card has left it, the nearest of
+  // the scope's drawn cards still there stands for it, the one above it for a `prev` and below it for a `next`; with
+  // none, `refused`. `{prev | next, scope, order, latest}`, `order` the drawn copy's key order with the card moved.
+  AO.qMove = function (rank, latest, cards, id, way, repo) {
+    let anchor = way.before || way.after;
+    const mine = (cards.get(id) || {}).repos || [];
+    const shared = ((cards.get(anchor) || {}).repos || []).filter((r) => mine.includes(r)).sort();
+    if (!shared.length) return null;
+    const scope = shared.includes(repo) ? repo : shared[0];
+    if (latest && !latest.includes(anchor)) {
+      const mates = AO.qMates(rank, cards, anchor, scope), at = mates.indexOf(anchor);
+      const near = way.before ? mates.slice(at + 1) : mates.slice(0, at).reverse();
+      anchor = near.find((x) => x !== id && (cards.get(x) || {}).el && latest.includes(x));
+      if (anchor === undefined) return { order: rank, refused: "the order changed — Refresh first" };
+    }
+    const sent = way.before ? { before: anchor } : { after: anchor };
+    return {
+      ...(way.before ? { next: anchor } : { prev: anchor }), scope,
+      order: AO.qPlaced(rank, id, sent), latest: latest ? AO.qPlaced(latest, id, sent) : null,
+    };
+  };
+  // the number, or numbers, a drawn ticket card's block says (`ui/ticket.py`'s words), written from `places`
+  AO.qRenumber = function (card, places) {
+    const block = card.querySelector(":scope > .qblock");
+    if (!block || !places.length) return;
+    const lines = [...block.querySelectorAll("small")], nums = [...new Set(places.map(([, n]) => String(n)))];
+    const say = (el, text) => { if (el && el.textContent !== text) el.textContent = text; };
+    if (block.classList.contains("b-next")) {
+      say(block.querySelector(".qbword"), nums.join(" · "));
+      places.forEach(([r, n], i) => say(lines[i], nums.length === 1 ? `next in ${r}` : `${n} in ${r}`));
+    } else if (block.classList.contains("b-you")) {
+      places.forEach(([r, n], i) => say(lines[i], `No. ${n} in ${r}`));
+    }
   };
 
   // ---- The page holds still (design §4.5 screen 12 *The page holds still*; TD-1558, built by TD-1761) ----
@@ -6743,6 +6959,10 @@
     const q = sel && root && root.querySelector(sel);
     try { return JSON.parse((q && q.dataset[attr]) || "[]"); } catch (e) { return []; }
   };
+  AO.qRankOf = (root) => {
+    const q = root && root.querySelector("#qcards");
+    try { return JSON.parse((q && q.dataset.uprank) || "[]"); } catch (e) { return []; }
+  };
   // Recently completed's line stubs on a copy (§4.5 screen 12 *Recently completed*, TD-3331): `.qdone`'s `data-dpast`,
   // one per line of the window past its newest thirty — `{key, ids, n, repos, w}`, newest first — or null where the
   // copy draws the window whole. A line stub is no card: no model, comparison or order holds it
@@ -6784,7 +7004,9 @@
         newTop: c.dataset.newtop || "", lead: c.dataset.lead || "" });
       order.push(id);
     });
-    const upnext = AO.qOrderOf(root, "up_next"), waiting = AO.qOrderOf(root, "waiting");
+    // Up next's two orders: the drawn one (`data-upnext`) and the key order (`data-uprank`), which a card's place in
+    // Up next is read in, so a claim moving later cards a turn earlier is no news (§4.5 *The bar compares key orders*)
+    const upnext = AO.qOrderOf(root, "up_next"), waiting = AO.qOrderOf(root, "waiting"), uprank = AO.qRankOf(root);
     // a stub is an undrawn card of its copy, in its group at its place in that group's order (`data-upnext`,
     // `data-waiting`; TD-3246, TD-3330): its values its status and director flag, its archived rows its `done`, its
     // open members and those rows what a re-top matches by
@@ -6804,7 +7026,14 @@
       };
       order = [...order.filter((id) => !late(id)), ...seg("waiting", waiting), ...seg("up_next", upnext)];
     }
-    return { cards, order, upnext, waiting };
+    if (uprank.length) {  // Up next's cards of `order`, in their key order, in the places Up next holds there
+      const up = (id) => cards.get(id).group === "up_next", at = new Map(uprank.map((id, i) => [id, i]));
+      const pos = (id) => (at.has(id) ? at.get(id) : uprank.length);
+      const keyed = order.filter(up).sort((a, b) => pos(a) - pos(b));
+      let i = 0;
+      order = order.map((id) => (up(id) ? keyed[i++] : id));
+    }
+    return { cards, order, upnext, uprank, waiting };
   };
   // A card is the same card across the copies by its id, or by **a re-top** (§4.5 screen 12 *The page holds still*):
   // a drawn card whose id is no card's in the reading is the reading's card holding any of its open members as its
@@ -6963,28 +7192,6 @@
     if (d.moved) parts.push(`${d.moved} card${s(d.moved)} moved`);
     if (d.new) parts.push(`${d.new} new`);
     return parts;
-  };
-  // A rank move's neighbours, named from the latest reading (§4.5 screen 12 *A rank move does not*): the drawn
-  // order places the card, and the drop's anchor is kept — *after A* sends A and A's successor in the reading's Up
-  // next, *before B* B's predecessor and B; ↑ ↓ are after the card that will precede it (before the first at the
-  // top), ⤒ before the first. Where the anchor left the reading the other drawn neighbour anchors; where neither is
-  // there, nothing is sent (`refused`). Null where the move leaves the card where it is.
-  AO.qRankFrom = function (drawn, latest, id, how) {
-    const m = AO.rankMove(drawn, id, how);
-    if (!m) return null;
-    const k = m.order.indexOf(id), pa = k > 0 ? m.order[k - 1] : null, nb = k + 1 < m.order.length ? m.order[k + 1] : null;
-    let anchor;
-    if (how && how.before) anchor = { before: how.before };
-    else if (how && how.after) anchor = { after: how.after };
-    else if (how === "top" || pa === null) anchor = { before: nb };
-    else anchor = { after: pa };
-    const rest = latest.filter((x) => x !== id);
-    const after = (a) => { const i = a === null ? -1 : rest.indexOf(a); return i < 0 ? null : { prev: a, next: rest[i + 1] ?? null, at: i + 1 }; };
-    const before = (b) => { const i = b === null ? -1 : rest.indexOf(b); return i < 0 ? null : { prev: rest[i - 1] ?? null, next: b, at: i }; };
-    let got = "after" in anchor ? after(anchor.after) : before(anchor.before);
-    if (!got) got = "after" in anchor ? before(nb) : after(pa);
-    if (!got) return { order: m.order, refused: "the order changed — Refresh first" };
-    return { prev: got.prev, next: got.next, order: m.order, latest: [...rest.slice(0, got.at), id, ...rest.slice(got.at)] };
   };
   // *gone — refresh* on a unit the reading no longer holds where it is drawn, or taken off again (§4.5a *Queue card:
   // gone — refresh*): its controls hidden in their place, its links kept, its height kept
@@ -7147,7 +7354,12 @@
     const folded = store.get("qfold", []);
     if (folded.includes(from)) store.set("qfold", [...new Set(folded.map((x) => (x === from ? to : x)))]);
     // its place in its group's whole order, Up next's or Waiting's (TD-3330)
-    [["#qcards", "upnext"], ["#qwaiting", "waiting"]].forEach(([sel, attr]) => {
+    AO.qRename(root, from, to);
+  };
+  // an id changed in one of a copy's orders is changed in the others, in its place in each: Up next's drawn and key
+  // orders, and Waiting's (§4.5 screen 12 *The page holds both orders*)
+  AO.qRename = function (root, from, to) {
+    [["#qcards", "upnext"], ["#qcards", "uprank"], ["#qwaiting", "waiting"]].forEach(([sel, attr]) => {
       const q = root && root.querySelector(sel);
       if (!q || q.dataset[attr] === undefined) return;
       let up = [];
@@ -7197,10 +7409,12 @@
   // The Queue's cards wherever they are drawn (design §4.5a *Queue page: card*, *Queue page, Up next:
   // grip / ⤒ ↑ ↓*; the Queue page, TD-771, and the Repo page's Technical debt, TD-770): a press on a
   // card's header folds or opens it, which this browser remembers; an Up next card moves by its grip or
-  // ⤒ ↑ ↓, at once on the page, and back with the home's reason in `#qwhy` when it refuses. The Up next
-  // order is `#qcards`' `data-upnext`, the whole order whatever the page hides.
-  // `still`, on the Queue page (TD-1761): `latest()` the latest reading's Up next order, `moved(latest)` told of a move
-  // sent and the reading's order with it, `refused()` of a refusal — the Repo page's board passes none
+  // ⤒ ↑ ↓, at once on the page, and back with the home's reason in `#qwhy` when it refuses. Up next's key order is
+  // the box's `data-uprank`, the whole order whatever the page hides; on the Queue its drawn order, the repos taking
+  // turns, is `data-upnext`.
+  // `still`, on the Queue page (TD-1761): `latest()` the latest reading's key order, `moved(latest)` told of a move
+  // sent and the reading's order with it, `refused()` of a refusal — the Repo page's board passes none; `mates()`
+  // the Up next cards and stubs as `AO.qArrow` reads them, whose moves then stay among their repo's cards (TD-3504)
   AO.qcards = function (box, still) {
     const foldKey = "qfold";
     function applyFolds() {
@@ -7217,32 +7431,97 @@
     }
     // the cards' box: the Queue's one `#qcards`, or on the Repo page's board the column the card is in (TD-903)
     const boxOf = (card) => (card && card.closest(".qcards")) || $("#qcards", box);
-    function upnext(q) { try { return JSON.parse((q && q.dataset.upnext) || "[]"); } catch (e) { return []; } }
-    function placeCards(order) {  // each box's Up next cards in `order`, after its In progress ones: every
-      // column of the board, so a card drawn in two columns moves in both (TD-903)
+    const list = (q, attr) => { try { return JSON.parse((q && q.dataset[attr]) || "[]"); } catch (e) { return []; } };
+    const upnext = (q) => list(q, "upnext"), uprank = (q) => list(q, "uprank");
+    // each box's Up next cards, after its In progress ones, in the order drawn: every column of the board, so a card
+    // drawn in two columns moves in both (TD-903). `rank` is the key order; on the Queue the drawn order is its turns,
+    // and the drawn cards' numbers are counted again from it (`drawn` given: a refusal's put-back)
+    function placeCards(rank, drawn) {
       $$(".qcards", box).forEach((q) => {
+        const cards = still && still.mates ? still.mates() : null;
+        const order = drawn || (cards ? AO.qTurns(rank.map((id) => ({ id, repos: (cards.get(id) || {}).repos || [] }))) : rank);
         const ups = $$(".qcard[data-up]", q), at = (c) => order.indexOf(c.dataset.card);
         let after = ups.length ? ups[0].previousElementSibling : null;
         ups.sort((a, b) => at(a) - at(b)).forEach((c) => { if (after) after.after(c); else q.prepend(c); after = c; });
+        q.dataset.uprank = JSON.stringify(rank);
+        if (!cards) return;
         q.dataset.upnext = JSON.stringify(order);
+        const nums = AO.qNumbers(rank, cards);
+        ups.forEach((c) => AO.qRenumber(c, nums.get(c.dataset.card) || []));
       });
     }
-    async function moveCard(card, how) {
+    const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mates = !!(still && still.mates);
+    const touch = () => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
+    const upCards = () => $$("#qcards > .qcard[data-up]", box);
+    // each arrow disabled where no mate lies its way, and a card with no mate the picks show draws no grip
+    function mark() {
+      if (!mates) return;
+      const order = uprank($("#qcards", box)), cards = still.mates();
+      upCards().forEach((c) => {
+        const id = c.dataset.card, can = {};
+        ["top", "up", "down"].forEach((how) => {
+          can[how] = !!AO.qArrow(order, cards, id, how);
+          $$(`.qmove[data-move="${how}"]`, c).forEach((b) => { if (b.disabled === can[how]) b.disabled = !can[how]; });
+        });
+        c.classList.toggle("qnomate", !can.up && !can.down);
+        // a touch screen's ⋯ draws no ↑ and ↓, so its mark names none
+        const more = touch() && $(".qhead .qright > details.qdots > summary", c);
+        if (more) ["title", "aria-label"].forEach((a) => more.setAttribute(a, (more.getAttribute(a) || "").replace(/(, | · )Move (up|down)/g, "")));
+      });
+    }
+    // the cards slide from where they stood (`was`: id → top) to where they are. A sliding card takes no press: it
+    // is painted over the `pressed` one on its way past, where a quick second tap would move it instead
+    function slide(was, pressed) {
+      if (reduced()) return;
+      upCards().forEach((c) => {
+        const d = was.has(c.dataset.card) ? was.get(c.dataset.card) - c.getBoundingClientRect().top : 0;
+        if (Math.abs(d) <= 1 || !c.animate) return;
+        const a = c.qslide = c.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 200, easing: "ease" });
+        if (c === pressed) return;
+        c.style.pointerEvents = "none";
+        a.onfinish = a.oncancel = () => { if (c.qslide === a) c.style.pointerEvents = ""; };
+      });
+    }
+    // a slide still running ends before the cards are moved again, so their places are read where the page lays them
+    const settle = () => upCards().forEach((c) => {
+      if (c.qslide) { c.qslide.cancel(); c.qslide = null; c.style.pointerEvents = ""; }
+    });
+    // after a press the focus stays on the control pressed; disabled now, the other arrow beside it, and the ⋯ where
+    // that is disabled too or the press was ⤒ (§4.5 *A second press is on the same card*)
+    function refocus(card, pressed) {
+      if (!pressed) return;
+      const how = pressed.dataset.move, other = how === "up" ? "down" : "up";
+      const beside = how === "top" ? null : $(`.qmove[data-move="${other}"]`, pressed.parentElement);
+      const to = !pressed.disabled ? pressed : beside && !beside.disabled ? beside : $(".qhead .qdots > summary", card);
+      if (to) to.focus({ preventScroll: true });
+    }
+    // `how` "top" / "up" / "down" (an arrow, `pressed` its button) or `{before}` / `{after}` (a drop)
+    async function moveCard(card, how, pressed) {
       // on a Repo page the neighbours are the repo's own (`data-scope`, TD-901) in the card's column (TD-903):
       // the Up next cards that column draws
-      const q = boxOf(card), scope = (q && q.dataset.scope) || "", before = upnext(q);
+      const q = boxOf(card), scope = (q && q.dataset.scope) || "", before = uprank(q), drawnBefore = upnext(q);
       const drawn = new Set($$(".qcard[data-up]", q).map((c) => c.dataset.card));
       const own = scope ? before.filter((x) => drawn.has(x)) : null;
       const latest = !scope && still && still.latest();
-      // a move whose place is past the last drawn card of a stubbed Up next reads the rest first (TD-3246), then moves
-      if (!scope && still && still.beyond && still.beyond(before, card.dataset.card, how)) {
-        const id = card.dataset.card;
-        if (!(await still.rest())) return;  // the read failed: the move is dropped, the line says why
-        const again = $(`.qcard[data-up][data-card="${CSS.escape(id)}"]`, box);
-        return again ? moveCard(again, how) : undefined;
+      let way = how, m = null;
+      if (mates) {
+        const cards = still.mates();
+        if (typeof how === "string") way = AO.qArrow(before, cards, card.dataset.card, how);
+        if (!way) return;
+        // the mate passed is still a stub: the rest is read first (TD-3246), then the press moves
+        if (!(cards.get(way.before || way.after) || {}).el) {
+          const id = card.dataset.card, sel = pressed && `.qmove[data-move="${how}"]`, inMenu = !!(pressed && pressed.closest(".menu"));
+          if (!(await still.rest())) return;  // the read failed: the move is dropped, the line says why
+          const again = $(`.qcard[data-up][data-card="${CSS.escape(id)}"]`, box);
+          return again ? moveCard(again, how, sel && $$(sel, again).find((b) => !!b.closest(".menu") === inMenu)) : undefined;
+        }
       }
-      const m = scope ? AO.rankMoveScoped(before, own, card.dataset.card, how)
-        : latest ? AO.qRankFrom(before, latest, card.dataset.card, how) : AO.rankMove(before, card.dataset.card, how);
+      if (scope) m = AO.rankMoveScoped(before, own, card.dataset.card, how);
+      else if (mates) {
+        const cards = still.mates(), id = card.dataset.card;
+        m = AO.qMove(before, latest, cards, id, way, AO.qMovingRepo(before, cards, id));
+      }
       if (!m) return;
       const why = $("#qwhy", box); if (why) why.hidden = true;
       // neither drawn neighbour is in the latest reading's Up next: nothing is sent, the card stays (TD-1761)
@@ -7253,48 +7532,107 @@
       // the move is drawn in the press's frame and its answer is the refusal's put-back, or none: timed to the frame
       // after the answer either way (§4.5 *Responsiveness*, TD-3191)
       await AO.timePress("rank_move", async (clock) => {
+      const was = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
+      settle();
       placeCards(m.order);
+      mark();
+      if (mates) {
+        // the pressed card keeps its place on the screen and the others pass it; a drop does not scroll
+        if (pressed) window.scrollBy(0, card.getBoundingClientRect().top - was.get(card.dataset.card));
+        refocus(card, pressed);
+        slide(was, pressed && card);
+      }
       if (latest) still.moved(m.latest);
       try {
         const r = await clock.fetch("/api/rank/move", {
           method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ids: card.dataset.ids.split(" "), prev: m.prev, next: m.next, ...(scope ? { scope } : {}) }),
+          body: JSON.stringify({ ids: card.dataset.ids.split(" "), prev: m.prev, next: m.next, scope: scope || m.scope }),
         });
         if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (err) {} throw new Error(t); }
         if (latest && still.landed) still.landed();
       } catch (err) {
-        placeCards(before);
+        const at = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
+        settle();
+        placeCards(before, scope ? undefined : drawnBefore);
+        mark();
+        if (mates) slide(at);  // the card goes back, the page stays where it is
         if (latest) still.refused(latest);  // that one card back, in both copies
         if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${err.message}`; why.hidden = false; }
       }
       });
     }
     let dragged = null;
+    // the lists a Queue card is dragged over: the whole of them, a faded card included
+    const lists = () => $("#queuelists", box) || box;
+    const endFade = () => {
+      lists().classList.remove("qdg");
+      $$(".qcard.qmate", box).forEach((c) => c.classList.remove("qmate"));
+    };
+    // what a drag of `dragged` reads: its moving repo, its number there, and `others`, that repo's mates drawn in turn
+    // and shown, down the page — a mate drawn at another repo's smaller number is no place to drop beside — with `at`,
+    // how many of them are drawn above it
+    function drag() {
+      const cards = still.mates(), id = dragged.dataset.card, q = $("#qcards", box), rank = uprank(q), down = upnext(q);
+      const nums = AO.qNumbers(rank, cards), repo = AO.qMovingRepo(rank, cards, id, nums);
+      const n = (x) => ((nums.get(x) || []).find(([r]) => r === repo) || [])[1];
+      const inTurn = (x) => Math.min(...(nums.get(x) || []).map(([, v]) => v)) === n(x);
+      const mates = new Set(repo === null ? [] : AO.qMates(rank, cards, id, repo));
+      const others = down.filter((x) => x !== id && mates.has(x) && (cards.get(x) || {}).el && cards.get(x).shown && inTurn(x));
+      const mine = down.indexOf(id), at = others.filter((x) => down.indexOf(x) < mine).length;
+      return { cards, id, repo, others, at, k: repo === null ? 0 : n(id), ns: others.map(n) };
+    }
+    // from the drag's start its mates stay as they are and everything else fades where it stands
+    function fade(card) {
+      const mine = new Set([card.dataset.card, ...drag().others]);
+      upCards().forEach((c) => c.classList.toggle("qmate", mine.has(c.dataset.card)));
+      lists().classList.add("qdg");
+    }
     box.addEventListener("dragstart", (e) => {
       const g = e.target.closest && e.target.closest(".qgrip[draggable]"); if (!g) return;
       dragged = g.closest(".qcard"); dragged.classList.add("dragging");
       try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragged.dataset.card); e.dataTransfer.setDragImage(dragged, 12, 12); } catch (err) {}
+      // after the drag image is taken
+      if (mates && dragged.dataset.up !== undefined) { const d = dragged; setTimeout(() => { if (dragged === d) fade(d); }, 0); }
     });
     const dropOf = (e) => {
-      const c = dragged && e.target.closest && e.target.closest(".qcard[data-up]");
+      if (!dragged || !e.target.closest) return null;
+      if (mates) {  // between the two mates drawn in turn nearest the pointer, wherever in the lists it is
+        if (!lists().contains(e.target)) return null;
+        const d = drag();
+        const mids = d.others.map((x) => { const r = d.cards.get(x).el.getBoundingClientRect(); return r.top + r.height / 2; });
+        const spot = d.repo === null ? null : AO.qSpot(d.others, mids, d.ns, d.k, d.at, e.clientY);
+        // anywhere in the lists takes the drop, so letting go where nothing changes is no refused drag
+        if (!spot) return { way: null };
+        const multi = $("#qcards", box).classList.contains("multi");
+        return { way: spot.way, card: d.cards.get(spot.way.before || spot.way.after).el, before: !!spot.way.before,
+          line: multi ? `${spot.n} in ${d.repo}` : String(spot.n) };
+      }
+      const c = e.target.closest(".qcard[data-up]");
       if (!c || c === dragged || c.closest(".qcards") !== dragged.closest(".qcards")) return null;  // its own column
-      const box2 = c.getBoundingClientRect();
-      return { card: c, before: e.clientY < box2.top + box2.height / 2 };
+      const box2 = c.getBoundingClientRect(), before = e.clientY < box2.top + box2.height / 2;
+      return { card: c, before, way: before ? { before: c.dataset.card } : { after: c.dataset.card } };
     };
-    const clearDrop = () => $$(".qcard.dropbefore, .qcard.dropafter", box).forEach((c) => c.classList.remove("dropbefore", "dropafter"));
+    const clearDrop = () => $$(".qcard.dropbefore, .qcard.dropafter", box).forEach((c) => {
+      c.classList.remove("dropbefore", "dropafter");
+      delete c.dataset.dropn;
+    });
     box.addEventListener("dragover", (e) => {
       const d = dropOf(e); clearDrop(); if (!d) return;
-      e.preventDefault(); d.card.classList.add(d.before ? "dropbefore" : "dropafter");
+      e.preventDefault();
+      if (!d.way) return;
+      d.card.classList.add(d.before ? "dropbefore" : "dropafter");
+      if (d.line) d.card.dataset.dropn = d.line;  // the number the card would take, on the line
     });
     box.addEventListener("drop", (e) => {
       const d = dropOf(e); clearDrop(); if (!d) return;
-      e.preventDefault();
-      moveCard(dragged, d.before ? { before: d.card.dataset.card } : { after: d.card.dataset.card });
+      e.preventDefault(); endFade();
+      if (d.way) moveCard(dragged, d.way);
     });
-    box.addEventListener("dragend", () => { clearDrop(); if (dragged) dragged.classList.remove("dragging"); dragged = null; });
+    // the fade ends with the drag, however it ends: a drop, Escape, or let go outside
+    box.addEventListener("dragend", () => { clearDrop(); endFade(); if (dragged) dragged.classList.remove("dragging"); dragged = null; });
     box.addEventListener("click", (e) => {
       const mv = e.target.closest(".qmove[data-move]");
-      if (mv) return moveCard(mv.closest(".qcard"), mv.dataset.move);
+      if (mv) return moveCard(mv.closest(".qcard"), mv.dataset.move, mv);
       // a card's header folds it; a link, a button, the grip or an Inbox item in it keeps its own press
       const head = e.target.closest(".qcard.hasrows > .qhead");
       if (head && !e.target.closest("a, button, .qgrip, .qmail, .qsec, details.qdots")) toggleFold(head.closest(".qcard"));
@@ -7304,6 +7642,18 @@
       if (head) { e.preventDefault(); toggleFold(e.target.closest(".qcard")); }
     });
     applyFolds();
+    // a draw, a patch, a pick or a move changes which arrows have a mate: elements arriving and leaving, the picks'
+    // `qoff` and the stubs, never a clock's words, nor the classes a drag puts on and takes off as the pointer moves
+    if (mates && typeof MutationObserver === "function") {
+      const DRAG = ["dragging", "dropbefore", "dropafter", "qmate", "qdg"];
+      const rest = (names) => (names || "").split(/\s+/).filter((n) => n && !DRAG.includes(n)).join(" ");
+      const changes = (m) => m.type !== "attributes"
+        ? [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1)
+        : m.attributeName !== "class" || rest(m.oldValue) !== rest(m.target.getAttribute("class"));
+      new MutationObserver((ms) => { if (ms.some(changes)) mark(); })
+        .observe(lists(), { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "data-upnext", "data-uprank", "data-past"] });
+      queueMicrotask(mark);  // once the page's own setup is done: `mates()` reads what it declares after this
+    }
     return { applyFolds, toggleFold };
   };
 
@@ -7376,6 +7726,9 @@
   // one the person's own press answered, and the bar reads *done* or *no longer on the Queue* alone.
   const CARD_FROM = "qcardfrom";  // the tab's entry the Queue writes before it opens a card's page (TD-1763)
   const CARD_OPEN_GROUPS = { in_progress: "In progress", waiting: "Waiting", up_next: "Up next" };
+  // the parts of the card a patch draws again where they differ (its items and rows are patched unit by unit)
+  const CARD_PARTS = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qpword", ".qhead .qsaid", ".qhead .qtally",
+    ".qhead .qright", ".qcard > .qblock", ".qbody > .qunder", ".qbody > .qnotices", ".qcard > .qtrack", ".qleftn"];
   // the bar's words for a card's page, in the design's order; `d` from `AO.cardDiff`
   AO.cardBarParts = (d) => {
     const s = (n) => (n === 1 ? "" : "s"), parts = [];
@@ -7398,6 +7751,10 @@
   // patch or a whole draw replaces the node the ring was on (TD-1791)
   AO.ringAddress = function (page, lists, search, byId) {
     const a = AO.cardAddress(lists, search, byId), el = a.it || a.at;
+    // a row in a closed fold is opened to (the page's *n done*, TD-3495), but a fold the person shut stays shut
+    for (let d = el && el.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) {
+      if (!(AO.shutFold && d.dataset && AO.shutFold(d.dataset.fold))) d.open = true;
+    }
     if (el && !el.classList.contains("qring")) {
       $$(".qring", page).forEach((x) => x.classList.remove("qring"));
       el.classList.add("qring");
@@ -7454,12 +7811,28 @@
     // the reading's validator (§4.5 *Responsiveness* rule 4, TD-3481): set where `reading` is set and nowhere else;
     // `owes` while a press's keep has been live at a send and no body to a read sent with none live is taken yet
     let tag = "", owes = false;
-    // the Read and ✓ n done folds open, the card never folded (§4.5a *Card page*); the Queue's move controls are its own
-    function openFolds(root) {
-      $$("details.qread, details.qfold", root).forEach((d) => { d.open = true; });
-      $$(".qcard", root).forEach((c) => c.classList.remove("folded"));
-      $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
+    // the notes open, the *n done* fold as the person left it (§4.5 screen 12 *The ticket card's page*); a completed
+    // line's body open; a synopsis the person opened past its first section stays open through a redraw
+    const synOpen = new Set();
+    function synShow(panel, on) {
+      panel.classList.toggle("open", on);
+      const b = $(".qsynmore", panel);
+      if (b) { b.setAttribute("aria-expanded", String(on)); b.textContent = on ? "Show less" : "Show the rest"; }
     }
+    function openFolds(root) {
+      // a fold the person shut stays shut: its own toggle is a re-read's cue, which would open it again (TD-3495)
+      $$("details.qread", root).forEach((d) => { if (!AO.shutFold(d.dataset.fold)) d.open = true; });
+      $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
+      $$(".qaboutp", root).forEach((p) => { if (synOpen.has(p.dataset.about)) synShow(p, true); });
+    }
+    lists.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest(".qsynmore") : null;
+      const panel = b && b.closest(".qaboutp");
+      if (!panel) return;
+      const on = !panel.classList.contains("open");
+      if (on) synOpen.add(panel.dataset.about); else synOpen.delete(panel.dataset.about);
+      synShow(panel, on);
+    });
     // ‹ Queue: back in history when the Queue opened this page, else the Queue's find for the card
     const back = $("#cardback", page);
     if (back) back.addEventListener("click", (e) => {
@@ -7469,9 +7842,10 @@
       if (from && from.card === id && ref === "/queue" && history.length > 1) { e.preventDefault(); history.back(); }
     });
     // an item's or a row's hold: the pointer over it, keyboard focus in it, its menu open; an open box holds the page
-    const unitOf = (t) => (t && t.closest ? t.closest(Q_UNITS + ", .qhead[data-qid]") : null);
+    const unitOf = (t) => (t && t.closest ? t.closest(Q_UNITS + ", .qhead[data-qid], .qaboutp") : null);
     let pointerOn = null;
-    const boxOpen = () => !!document.querySelector("dialog[open]");
+    // a dialog, or a card's own words box (*Something else…*): the page holds while either is open
+    const boxOpen = () => !!document.querySelector("dialog[open], #cardlists .qsay");
     function held(u) {
       if (u.querySelector("details.more[open], details.qdots[open]")) return true;
       if (document.hidden) return false;
@@ -7525,13 +7899,21 @@
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
           if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && !AO.sameDrawn(u, ru)) { swap(u, ru); swapped = true; }
         });
-        [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
-          const a = $(sel, c), b = $(sel, rc);
-          if (a && b && !(held(a.closest(".qhead")) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
+        CARD_PARTS.forEach((sel) => {
+          const a = $(sel, c), b = $(sel, rc), head = a && a.closest(".qhead");
+          if (a && b && !(head && held(head) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
+        });
+        // the panels *About the question*, each by its item, held as a row is. One whose item the reading no longer
+        // holds stays where it is until **Refresh**, as the item does: nothing here moves. Its words are a value; its
+        // heading is chosen when the card is drawn whole
+        $$(".qaboutp", c).forEach((p) => {
+          const a = $(".qpbox", p), b = $(`.qaboutp[data-about="${CSS.escape(p.dataset.about)}"] .qpbox`, rc);
+          if (a && b && !(held(p) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
         });
         // the card element itself is not swapped: its look, and over what was, the presses still kept (TD-3364)
         if (groupOf(c) === groupOf(rc)) AO.qLook(c, rc);
-        if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); }
+        if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); AO.reopenFolds(c); }
+        AO.qTktMenus(c);
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);
           if (gone.has(k) && !done.has(k)) goneOn(u, k, ""); else AO.qGone(u, done.has(k), done.has(k) ? "done" : "");
@@ -7557,8 +7939,9 @@
     // a box still open over a card that has left the Queue: its words kept, its send disabled, *the card has left
     // the Queue*; withdrawn when a reading holds the card again or the box closes
     function boxLeft(on) {
-      $$("dialog", document).forEach((dlg) => {
-        const here = on && dlg.open;
+      // a dialog, or a card's own words box (*Something else…*), which is open while it is drawn
+      $$("dialog, #cardlists .qsay", document).forEach((dlg) => {
+        const here = on && (dlg.open || dlg.classList.contains("qsay"));
         $$("button.primary", dlg).forEach((b) => {
           if (here && !b.disabled) { b.disabled = true; b.dataset.cardleft = "1"; }
           if (!here && b.dataset.cardleft) { b.disabled = false; delete b.dataset.cardleft; }
@@ -8364,17 +8747,17 @@
     const servedHtml = lists.innerHTML;  // before this browser's stored folds are written on it: the first reading's
     // the latest reading's Up next, which a rank move names its neighbours from and moves too (TD-1761)
     const qc = AO.qcards(box, {
-      latest: () => (reading ? AO.qModel(reading).upnext : null),
+      latest: () => (reading ? AO.qModel(reading).uprank : null),
       moved: (order) => { lastMove = Date.now(); setUpnext(order); },
       landed: () => { lastMove = Date.now(); },  // a read that left before the home took the move holds the old order
       refused: (order) => setUpnext(order),
-      // a stubbed Up next (TD-3246): a move past the last drawn card reads the rest first
-      beyond: (order, id, how) => {
-        if (!stubbed()) return false;
-        const m = AO.rankMove(order, id, how); if (!m) return false;
-        const drawn = new Set($$("#qcards > .qcard[data-card]", lists).map((c) => c.dataset.card));
-        const last = Math.max(-1, ...m.order.map((x, i) => (x !== id && drawn.has(x) ? i : -1)));
-        return m.order.indexOf(id) > last;
+      // the drawn copy's Up next cards, and its stubs, a stubbed Up next (TD-3246) naming its repos (TD-3504)
+      mates: () => {
+        const got = new Map();
+        $$("#qcards > .qcard[data-card]", lists).forEach((c) => got.set(c.dataset.card,
+          { repos: (c.dataset.repos || "").split(" ").filter(Boolean), shown: !c.classList.contains("qoff"), el: c }));
+        pastOf().forEach((st) => { if (st.group === "up_next" && !got.has(st.id)) got.set(st.id, { repos: st.repos || [], shown: !stubOff(st), el: null }); });
+        return got;
       },
       rest: () => readRest(),
     });
@@ -8492,6 +8875,9 @@
       const filtered = AO.qFiltered(picks);
       $$(".qgroup .qcard", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass(card(el), picks, teams)));
       drawMatches();
+      AO.qStepsDraw(lists);  // the grouped steps count the lines the picks leave (TD-3497)
+      // a find that passes a line under the grouped steps' *n more* opens it, to show what it found (TD-3497)
+      if (picks.find) $$("details.qsteps-rest", lists).forEach((d) => { if (d.querySelector(".qstep:not(.qoff)")) d.open = true; });
       $$(".qdline", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "line", repos: [el.dataset.repo || ""], find: el.dataset.find || "" }, picks, teams)));
       $$(".qother", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "other" }, picks, teams)));
       // each group's share, *(n of m)* while anything is picked (§4.5 screen 12 *Groups*)
@@ -8584,11 +8970,11 @@
       // may be another card's
       const own = $(`.qcard.g-kept[data-card="${CSS.escape(id)}"], .qcard.g-loose[data-card="${CSS.escape(id)}"]`, box);
       if (own) return own;
-      // then the ticket card holding the entry, which draws no row for it (TD-3494)
+      // then the ticket card (or a grouped steps' line) holding the entry, which draws no row for it (TD-3494)
       const el = document.getElementById(id) || document.getElementById(id.replace(/^.*#/, ""))
         || $(`.mailrow[data-msg="${CSS.escape(id)}"]`, box) || $(`[data-card="${CSS.escape(id)}"]`, box)
         || $$(".qcard.tkt", box).find((c) => String(c.dataset.notes || "").split(" ").includes(id))
-        || $$(".qcard.tkt", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
+        || $$(".qcard.tkt, .qcard.qstep", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
       return el && box.contains(el) ? el : null;
     }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
@@ -8609,6 +8995,7 @@
     function reveal(el, ring) {
       const g = el.closest(".qgroup"); if (g && g.classList.contains("qgfolded")) toggleGroup(g, true);
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
+      const more = el.closest("details.qsteps-rest"); if (more && !more.open) more.open = true;  // a line under *n more*
       const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
       const card = el.closest(".qcard");
       if (card && card.classList.contains("folded")) qc.toggleFold(card);
@@ -8777,15 +9164,17 @@
     let countedWith = null, drawing = false;
     const bar = $("#qbar", box), barWords = bar && $(".qbarw", bar), refreshBtn = bar && $("#qrefresh", bar);
     const parse = (html) => { const t = document.createElement("template"); t.innerHTML = html; const d = document.createElement("div"); d.appendChild(t.content); return d; };
-    function setUpnext(order) {
+    function setUpnext(rank) {  // the reading's key order, moved: its turns and numbers are counted again
       tag = "";  // reordered in place, it is no longer the copy the server digested
-      const q = reading && $("#qcards", reading); if (q) q.dataset.upnext = JSON.stringify(order);
-      if (reading) placeIn(reading, order);
-    }
-    function placeIn(root, order) {  // a moved card's node in the reading too, so its order is the one the bar reads
-      const q = $("#qcards", root); if (!q) return;
-      const ups = $$(".qcard[data-up]", q), at = (c) => order.indexOf(c.dataset.card);
-      ups.sort((a, b) => at(a) - at(b)).forEach((c) => q.appendChild(c));
+      const q = reading && $("#qcards", reading); if (!q) return;
+      const cards = new Map();
+      $$(".qcard[data-card]", q).forEach((c) => cards.set(c.dataset.card, { repos: (c.dataset.repos || "").split(" ").filter(Boolean) }));
+      (AO.qPast(reading) || []).forEach((st) => { if (st.group === "up_next" && !cards.has(st.id)) cards.set(st.id, { repos: st.repos || [] }); });
+      const order = AO.qTurns(rank.map((id) => ({ id, repos: (cards.get(id) || {}).repos || [] })));
+      q.dataset.uprank = JSON.stringify(rank); q.dataset.upnext = JSON.stringify(order);
+      // a moved card's node in the reading too, so its order is the one the bar reads
+      const nums = AO.qNumbers(rank, cards), at = (c) => order.indexOf(c.dataset.card);
+      $$(".qcard[data-up]", q).sort((a, b) => at(a) - at(b)).forEach((c) => { q.appendChild(c); AO.qRenumber(c, nums.get(c.dataset.card) || []); });
     }
     // the card the person is on holds (§4.5 screen 12 *The card the person is on holds*): a mouse pointer over it,
     // a touch from `pointerdown` to the press's end, keyboard focus in it, or a menu or a box open on it
@@ -8995,7 +9384,7 @@
         const st = !el && past && past.find((x) => x.id === from), r = rm.cards.get(to);
         if (st && r) {
           st.id = to; st.ids = r.stub ? [...(r.stub.ids || [])] : [...r.ids];
-          setOrder(st.group, AO.qOrderOf(lists, st.group).map((x) => (x === from ? to : x)));
+          AO.qRename(lists, from, to);
           return;
         }
         if (!el || !byId.has(to)) return;
@@ -9031,6 +9420,8 @@
           return;
         }
         if (!r || (r.closest(".qgroup") || { dataset: {} }).dataset.group !== (el.closest(".qgroup") || { dataset: {} }).dataset.group) return;
+        // a card gone into or out of the grouped steps is another shape: it moves at Refresh (TD-3497)
+        if (el.classList.contains("qstep") !== r.classList.contains("qstep")) { passed = true; return; }
         // a held card's words and numbers wait (its *gone* does not), with its mark drawn while they do
         if (holds(el)) { if (changed(el, r)) { el.dataset.waits = "1"; passed = true; } return; }
         delete el.dataset.waits;
@@ -9411,7 +9802,7 @@
             if (drawn.has(id)) { prev = drawn.get(id); return; }
             const st = byStub.get(id); if (!st) return;
             const rid = m.retop.get(id) || id, r = rm.cards.get(rid), src = r && r.group !== "completed" ? nodes.get(rid) : null;
-            if (src && rid !== id) order[i] = rid;  // under the reading's id, at its place
+            if (src && rid !== id) { order[i] = rid; AO.qRename(lists, id, rid); }  // under the reading's id, at its place
             const n = src ? src.cloneNode(true) : standIn(st);
             dropCard(id); if (src) applied.set("card:" + rid, AO.compared(src));
             if (prev) prev.after(n); else q.prepend(n);
@@ -10313,35 +10704,11 @@
     if (!sent) return "";
     return waiting ? `${sent} sent<span class="waiting">, ${waiting} waiting</span>` : `${sent} sent`;
   };
-  // a question the work settled (§4.10 *A question the work settled closes itself*, TD-1469), in
-  // `sessionorc.mail.settled_words`'s words: *settled — #164 merged*, *settled — TD-221 archived (#164)*
-  AO.settledWords = function (e) {
-    const about = String(e.about || "").trim();
-    if (e.closed_reason === "merged") {
-      const m = /^#(\d{1,6})$/.exec(about);
-      const pr = e.kind === "ask" && Number.isInteger(e.pr) ? e.pr : m ? Number(m[1]) : null;
-      return pr !== null ? `settled — #${pr} merged` : "settled — merged";
-    }
-    return `settled — ${about || "its entry"} archived (${e.settled_by ? `#${e.settled_by}` : "no PR"})`;
-  };
-  // what became of a sent question, in the words the Inbox page's FYI section gives each close path
-  // (§4.5 screen 6): *waiting* while it is open, *answered by <name>* once a reply closed it
+  // what became of a sent question, in the home's words (§4.10 *One place decides open, and one gives a closed
+  // question's words*, TD-3436): *waiting* while nothing has closed it
   AO.sentState = function (e) {
     if (e.kind !== "ask" && e.kind !== "steer") return "";
-    const r = e.closed_reason;
-    return r === "replied" || (!r && e.closed_by) ? (e.answered_by ? `answered by ${e.answered_by}` : "answered")
-      : r === "expired" || (!r && e.expired_at) ? "expired"
-      : r === "lapsed" ? "lapsed · the sender went with its default"
-      : r === "go_with_it" ? "closed · go with it"
-      : r === "declined" ? "declined · the sender was told"
-      : r === "asker_gone" ? "closed · the asker is gone"
-      : r === "withdrawn" ? "withdrawn"
-      : r === "asked_person" ? "passed to the person"
-      : r === "rerouted" ? "routed around"
-      : r === "not_clear" ? "marked Not clear — back to be rewritten"
-      : r === "merged" || r === "settled" ? AO.settledWords(e)
-      : r ? r
-      : "waiting";
+    return e.closed_words || "waiting";
   };
   // One entry of the Sent card: its recipients (ids on hover), kind, subject, `about` and age, the
   // body folded as an Inbox entry's is, and a question's state. Display only: no Reply, no Delete.
@@ -10643,6 +11010,8 @@
   // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and it keys the asker, its `meta` with it,
   // so a session that moved has each run asked again; the `ctx` sent is unchanged.
   AO.ITEM_TEXT = ".body, .boardreply";
+  // a row, and a card page panel its context is moved to (*About the question*, TD-3495)
+  AO.PATH_ROWS = ".mailrow[data-paths-ctx], .qpctx[data-paths-ctx]";
   const itemAskers = new Map();
   const itemKey = (ctx, cwd) => `${ctx}\n${cwd || ""}`;
   AO.itemAsker = function (ctx, cwd) {
@@ -10725,7 +11094,7 @@
     return AO.linkItem(row, row, false);
   };
   document.addEventListener?.("mouseover", (ev) => {
-    const row = ev.target && ev.target.closest && ev.target.closest(".mailrow[data-paths-ctx]");
+    const row = ev.target && ev.target.closest && ev.target.closest(AO.PATH_ROWS);
     if (row) AO.askItem(row);
   });
   // The Session card's **recent files** (§4.5 item 4, §4.5a, TD-525): the record's `files`, newest
@@ -12763,9 +13132,9 @@
               + `<button class="btn sm" data-act="resume-form" data-id="${id}">Resume with changes…</button> `
             : "")
           + `<a class="btn sm" href="/new?${q}" data-help-key="new-here">New session here</a> <button class="btn sm ghost" data-act="remove" data-verb="forgetting…" data-id="${id}">Forget</button>`
-          // **Restart** where the card draws it (its `restartable`), confirming as the card's does (§4.5a *card: more ▾*)
+          // **Restart** where the card draws it (its `restartable`); the record has ended, so it asks nothing (TD-3440)
           + (v.restartable
-            ? ` <button class="btn sm" data-act="restart" data-id="${id}"${v.restart_marked ? "" : ` data-confirm="Restart ${esc(v.name || id)}? It is closed if still there and started again from its launch record, in its team."`}>Restart</button>`
+            ? ` <button class="btn sm" data-act="restart" data-id="${id}">Restart</button>`
             : "");
         // §4.5a *The help text* (TD-167): each button's title its help sentence, by key from `helps.js` (§4.5 *Page
         // loads*: *Each fixed text once a page*, TD-3298), never composed here — Forget's with *forgotten by itself …*
@@ -12870,7 +13239,8 @@
       const cm = $("#fclosemenu");
       if (cm) {
         cm.disabled = !(ready || v.shell_close);
-        cm.dataset.confirm = v.shell_close || v.close_confirm || cm.dataset.confirm;
+        const ask = v.shell_close || v.close_confirm;  // cleared when empty: an agent's close asks nothing (TD-3440)
+        if (ask) cm.dataset.confirm = ask; else delete cm.dataset.confirm;
       }
       // …and the next act only on the person's own session (`own`): a team member runs itself
       $("#fready").classList.toggle("hidden", !(ready && v.own));
@@ -13061,7 +13431,7 @@
         const on = held.includes(g);
         const title = on ? `revoke ${g} — it lets this session act on other sessions` : `grant ${g}: this session could send to, kill and close other sessions`;
         return `<button class="badge${on ? "" : " off"}" data-act="grants" data-id="${id}" data-grant="${esc(g)}" title="${esc(title)}"`
-          + `${on ? ` data-confirm="Revoke ${esc(g)} from this session?"` : ` data-confirm="Grant ${esc(g)}? It lets this session send to, kill and close other sessions."`}>${esc(g)}</button>`;
+          + `${on ? "" : ` data-confirm="Grant ${esc(g)}? It lets this session send to, kill and close other sessions."`}>${esc(g)}</button>`;
       }).join("");
     }
     // The side panel's folds (design §4.5 *The Focus screen's anatomy*, TD-156): every card a

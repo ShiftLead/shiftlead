@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import stat
 import sys
 import urllib.request
@@ -176,7 +177,9 @@ def pane_row(row: str) -> str:
 def check_spend(got: object, tool_fields: frozenset[str]) -> None:
     assert isinstance(got, dict) and {"turns", "cursors", "reason"} <= set(got), f"spend returned {got!r}"
     for turn in got["turns"]:
-        assert set(turn) == TURN_FIELDS, f"a turn's fields are {sorted(turn)}, not the neutral ones"
+        assert set(turn) - {"context"} == TURN_FIELDS, f"a turn's fields are {sorted(turn)}, not the neutral ones"
+        context = turn.get("context", 0)  # only a turn that sums several calls says its own (§4.3 *Spend per turn*)
+        assert isinstance(context, int) and context >= 0, f"context is {context!r}"
         for kind in TOKEN_KINDS:
             n = turn[kind]
             assert isinstance(n, int) and not isinstance(n, bool) and n >= 0, f"{kind} is {n!r}"
@@ -197,7 +200,10 @@ def hook_reading(params: dict[str, Any] | None) -> dict[str, Any]:
 
 def check_hook_reading(got: dict[str, Any]) -> None:
     check_state(got["state"])
-    assert got.get("pending") in (None, "permission", "question"), f"pending kind {got.get('pending')!r}"
+    if got["state"] == "limited":
+        assert got.get("pending") == "limit", f"a limited reading's pending kind {got.get('pending')!r}"
+    else:
+        assert got.get("pending") in (None, "permission", "question"), f"pending kind {got.get('pending')!r}"
 
 
 def check_background(got: object) -> None:
@@ -724,6 +730,31 @@ class GrokHarness:
         summary = src.with_name(src.name.removesuffix(".jsonl") + ".summary.json")
         if summary.is_file():
             (out / "summary.json").write_bytes(summary.read_bytes().replace(captured, session_id.encode()))
+        shutil.copy(fixture("grok", "captured/models_cache.json"), tmp_path / "gk" / "models_cache.json")
+        return cwd
+
+    def place_conversations(self, tmp_path: Path, entry: dict, name: str) -> Path:
+        """Put the manifest's logs, unchanged, each in its session's directory with a `summary.json` naming the cwd
+        — one of another directory and one of a subagent beside each, which the read leaves out; the cwd."""
+        cwd = tmp_path / "convs"
+        root = tmp_path / "gk" / "sessions"
+        for i, rel in enumerate(entry["files"]):
+            src = fixture(name, rel)
+            data = src.read_bytes()
+            sid = json.loads(data.split(b"\n", 1)[0])["params"]["sessionId"]
+            doc = json.loads(src.with_name(src.name.removesuffix(".jsonl") + ".summary.json").read_bytes())
+            for where, new, kind in (
+                (cwd, sid, None),
+                (tmp_path / "elsewhere", f"other-{i}", None),
+                (cwd, f"child-{i}", "subagent"),
+            ):
+                out = root / f"slug-{where.name}" / new
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "updates.jsonl").write_bytes(data)
+                mine = {**doc, "info": {**doc["info"], "id": new, "cwd": str(where)}}
+                if kind:
+                    mine["session_kind"] = kind
+                (out / "summary.json").write_text(json.dumps(mine), encoding="utf-8")
         return cwd
 
 

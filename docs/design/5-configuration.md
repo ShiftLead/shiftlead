@@ -258,7 +258,7 @@ unattended:                           # read by nothing yet (below)
   # no usage gate here: its reserves are the person's, per account, in settings.yml (TD-100, TD-1581)
   wrapup_minutes: 15
   creds_min_hours: 0.25
-roles:                                # §4.8 presets; every key optional, built-ins apply otherwise; `guide:` (§4.8 *A brief carries its role's guide*, designed: TD-3588) is builder, reviewer, designer, auditor or session
+roles:                                # §4.8 presets; every key optional, built-ins apply otherwise; `guide:` (§4.8 *A brief carries its role's guide*, TD-3588) is builder, reviewer, designer, auditor or session
   grinder: {brief: docs/briefs/grinder.md, lane: free-pick, profile: grind,   # profile: §4.9
             review: {reader: techlead}}   # §4.9b *The reader*: its PRs wait for the techlead; `held:` defaults to every PR
   hunter: {brief: docs/briefs/hunter.md, icon: search}   # icon: §4.8, one name from the fixed set
@@ -279,7 +279,7 @@ settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over s
                                       # this repo's own flows and roles are directories in .shiftlead/, not keys (§4.9c)
 flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (TD-3160):
   design-wise:                        # a built-in flow; a team running it runs it with these, read at origin's default branch
-    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `touching:`, `fixes:` and `coverage:`, each replacing the flow's whole
+    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `touching:`, `fixes:` and `coverage:` (and `size:`, designed, TD-3675), each replacing the flow's whole
 teams:                                # §4.9: the repo's own teams, aggregated into the org; org.yml wins a name
   grind: {flows: [build], manager: {role: manager, name: manager}, members: [{role: grinder, count: 2, name: grinder}]}
 ready_when: [tree_clean, branch_pushed, pr_merged, no_subagents, ledger_touched]   # read by nothing yet
@@ -463,7 +463,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
   and the board's own reader says the Inbox is then the channel), `{ledger}` (the resolved ledger, a file or a
-  v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (a phrase: *read docs/cadence.md §1–§4*), `{cadence_guide}` (a block: *What the cadence's guide slot holds*, below; designed: TD-3588) —
+  v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (a phrase: *read docs/cadence.md §1–§4*), `{cadence_guide}` (a block: *What the cadence's guide slot holds*, below) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —
   and the repo's own, each with its sentence: `{test}` (*no test command: run what the repo's README
   says*), `{lint}` (*no lint command: keep to the style of the code around the change*) and
@@ -479,8 +479,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   past the cap is refused by name and is there, and any other failure stops the start rather than tell
   the brief a seam is absent — after every other slot, and fill a supplement's text as they fill the
   template's. `commands:` is also read in its older list form, `[{name, run}]`.
-  **What the cadence's guide slot holds** (TD-3452; *designed, not built*: TD-3588. Until then the ten templates carry
-  `{cadence_rules}` in their first sentence). `{cadence_guide}` is a block with a section of its own, **The cadence's
+  **What the cadence's guide slot holds** (TD-3452, built by TD-3588). `{cadence_guide}` is a block with a section of its own, **The cadence's
   rules**, in each of those ten: in the stage, audit, job and reviewer templates just before how the work ends, in the
   others just before *Your own rules*. Their first sentence no longer names the rules, and no built-in template carries
   `{cadence_rules}`. `<launcher>` below is the resolver as the session types it, a container node's own

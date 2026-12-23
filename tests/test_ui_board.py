@@ -1177,7 +1177,7 @@ def test_a_board_items_answers_are_buttons_in_the_order_written_and_go_with_it_i
     assert foot.index(">Reply<") < foot.index(">Go with it<") < foot.index(">Snooze<") < foot.index(">Done<")
     gwi = foot[: foot.index(">Go with it<")].rsplit("<button", 1)[1]
     assert 'data-board-act="decide"' in gwi and 'data-answer="hold"' in gwi
-    assert "Go with it? &ldquo;hold&rdquo; is written on samscrape" in gwi
+    assert "data-confirm" not in gwi and 'data-tip="board-go-with-it"' in gwi  # TD-3440: one press, its help title
     assert html.count('data-board-act="decide"') == 5  # with Not clear (TD-1853)
 
 

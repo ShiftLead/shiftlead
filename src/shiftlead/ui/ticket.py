@@ -1,8 +1,9 @@
-"""The Queue's ticket card (design §4.5 screen 12 *The ticket card*, §4.5a *Queue card, the ticket*; TD-3492,
-built by TD-3494): what the block at a card's left says, which entry heads the card, what sessions are doing on the
-rest of it, and each item's bar tidied into *answers, Something else…, Start session, Details* with everything else
-in a ⋯. Pure, read from the card `ui.queue.queue_view` shaped; the card's own page keeps today's card until
-TD-3495."""
+"""The ticket card, on the Queue and on its own page (design §4.5 screen 12 *The ticket card*, *The ticket card's
+page*, §4.5a *Queue card, the ticket*; TD-3492, built by TD-3494, the page by TD-3495): what the block at a card's
+left says, which entry heads the card, what sessions are doing on the rest of it, and each item's bar tidied into
+*answers, Something else…, Start session, Details* with everything else in a ⋯. On the page each button has its
+sentence, each question's *context* moves to *About the question*, and the entries follow as one list. Pure, read from
+the card `ui.queue.queue_view` shaped."""
 
 from __future__ import annotations
 
@@ -13,8 +14,14 @@ from typing import Any
 
 from markupsafe import Markup
 
-from shiftlead.ui.common import _clock, templates
+from sessionorc.queue import DISK_WORD
+from shiftlead.ui.common import _clock, disk_title, templates
+from shiftlead.ui.help import BUTTON_SENTENCES
 from shiftlead.ui.queue import ANSWERED_CASES, acted_on, note_ids
+
+# the fewest of one repo's cards that are drawn as one, and how many of its lines are drawn before the fold
+STEPS_AT, STEPS_SHOWN = 3, 3
+_RANK = {"high": 0, "medium": 1, "low": 2}
 
 PRIORITIES = {"high": "High", "medium": "Medium", "low": "Low"}
 
@@ -35,14 +42,28 @@ def _asks(c: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def _words(r: Mapping[str, Any]) -> str:
     """The state word a row draws, "" where it says none the card reads (*with you in*, *held by*, *in review*, a red
-    PR's words, *stalled*)."""
+    PR's words, *stalled*, *limited*, *waiting for disk space*)."""
     s = str(r.get("state") or "")
-    return s if s.startswith(("with you in", "held by", "in review", "red PR")) or s == "stalled" else ""
+    own_words = ("stalled", "limited", DISK_WORD)
+    return s if s.startswith(("with you in", "held by", "in review", "red PR")) or s in own_words else ""
+
+
+def _limit(r: Mapping[str, Any]) -> Mapping[str, str]:
+    """A *limited* row's drawn word and hover (§4.4 *A holder a limit holds is not stalled*): the holder's `limit`,
+    `limit_words`' own, and the bare word where the row carries none."""
+    h = r.get("holder")
+    got = h.get("limit") if isinstance(h, Mapping) else None
+    return got if isinstance(got, Mapping) else {"word": "limited", "title": "limited"}
+
+
+def _limit_title(r: Mapping[str, Any]) -> str:
+    """The hover of a link to a limited holder, as the header card's word has it (§4.5a *Queue card: holder's word*)."""
+    return f"{_limit(r)['title']} · open {_name(r)}"
 
 
 def _holder_row(c: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """The entry whose word the header draws: the top entry's first (§4.5 screen 12 *The block*)."""
-    return next((r for r in _open(c) if _words(r) and _words(r) != "stalled"), None)
+    return next((r for r in _open(c) if _words(r) and _words(r) not in ("stalled", DISK_WORD)), None)
 
 
 def _with(r: Mapping[str, Any]) -> bool:
@@ -110,12 +131,22 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:
             word = "no output" if h.get("state") == "stalled?" else "idle"
             lines = [_line(f"{word} since {at}", f"/focus/{h.get('id')}", f"open {h.get('name') or h.get('id')}")]
         return {**out, "css": "stalled", "word": "Stalled", "lines": lines, "read": str((row or {}).get("qid") or "")}
+    if disk := next((r for r in _open(c) if _words(r) == DISK_WORD), None):  # in *stalled*'s place, grey (TD-3462)
+        lines = [_line(_name(disk), _focus(disk), disk_title(disk.get("holder")))]
+        word = DISK_WORD.capitalize()
+        return {**out, "css": "waiting", "word": word, "lines": lines, "read": str(disk.get("qid") or "")}
     held = _holder_row(c)
     if held is not None and _with(held):
         lines = [_line(f"in {_name(held)}", _focus(held))]
         return {**out, "css": "with", "word": "With you", "lines": lines, "read": str(held.get("qid") or "")}
     if _answered(c):
         return {**out, "css": "answered", "word": "Answered"}
+    if held is not None and _words(held) == "limited":
+        lim = _limit(held)
+        lines = [_line(_name(held), _focus(held), _limit_title(held))]
+        word = lim["word"][:1].upper() + lim["word"][1:]
+        read = str(held.get("qid") or "")
+        return {**out, "css": "limited", "word": word, "lines": lines, "title": lim["title"], "read": read}
     if held is not None and _words(held).startswith("held by"):
         lines = [_line(_name(held), _focus(held))]
         return {**out, "css": "working", "word": "Working", "lines": lines, "read": str(held.get("qid") or "")}
@@ -165,31 +196,36 @@ def head_entry(c: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def under_way(c: Mapping[str, Any], read: str = "") -> dict[str, Any] | None:
     """The quiet line *Under way* (§4.5 screen 12): the card's open entries by the state word each has, less the one
-    the block reads its words from (`read`). `{parts, one}`: `parts` `[(text, stalled)]`; `one` the single entry
-    where the line counts one. None with nothing counted."""
+    the block reads its words from (`read`). `{parts, one}`: `parts` `[(text, stalled)]`, with
+    `titles` the hover of a part that has one, by its text; `one` the single entry
+    where the line counts one, a *limited* one with its holder's Focus (`href`) and hover (`title`). None with nothing
+    counted."""
     counted: list[tuple[str, Mapping[str, Any]]] = []
     for r in _open(c):
         w = _words(r)
         if not w or str(r.get("qid") or "") == read:
             continue
-        kind = (
-            "stalled" if w == "stalled" else "in review" if w.startswith(("in review", "red PR")) else "being worked on"
-        )
+        if w in ("stalled", "limited", DISK_WORD):
+            kind = w
+        else:
+            kind = "in review" if w.startswith(("in review", "red PR")) else "being worked on"
         counted.append((kind, r))
     if not counted:
         return None
     if len(counted) == 1:
         kind, r = counted[0]
-        return {
-            "parts": [],
-            "one": {"show": str(r.get("show") or r.get("qid") or ""), "word": _words(r)},
-            "stalled": kind == "stalled",
-        }
-    parts = []
-    for kind in ("being worked on", "in review", "stalled"):
-        if k := sum(1 for x, _ in counted if x == kind):
-            parts.append((f"{k} {kind}", kind == "stalled"))
-    return {"parts": parts, "one": None, "stalled": False}
+        one = {"show": str(r.get("show") or r.get("qid") or ""), "word": _words(r)}
+        if kind == "limited":
+            one.update(word=_limit(r)["word"], href=_focus(r), title=_limit_title(r))
+        return {"parts": [], "one": one, "stalled": kind == "stalled"}
+    parts, titles = [], {}
+    for kind in ("being worked on", "in review", "limited", "stalled", DISK_WORD):
+        if rs := [r for x, r in counted if x == kind]:
+            text = f"{len(rs)} {kind}"
+            parts.append((text, kind == "stalled"))
+            if kind == "limited":
+                titles[text] = "; ".join(f"{r.get('show') or r.get('qid')}: {_limit(r)['title']}" for r in rs)
+    return {"parts": parts, "titles": titles, "one": None, "stalled": False}
 
 
 def rest_waits(c: Mapping[str, Any]) -> str:
@@ -237,11 +273,49 @@ def entry_data(c: Mapping[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def view(c: Mapping[str, Any]) -> dict[str, Any]:
-    """Everything the ticket template reads beside the card itself."""
+def _count(n: int, word: str) -> str:
+    return f"one {word}" if n == 1 else f"{n} {word}s"
+
+
+def held_up(c: Mapping[str, Any]) -> str:
+    """*Held up by your answer, one review and a date, Dec 22* on a card's page (§4.5 screen 12 *The ticket card's
+    page*): why the card waits, said where a question of the person's stands beside other waits; "" otherwise."""
+    if not _asks(c):
+        return ""
+    words = [_words(r) for r in _open(c)]
+    others = []
+    if k := sum(1 for w in words if w.startswith(("in review", "red PR"))):
+        others.append(_count(k, "review"))
+    if k := sum(1 for w in words if w == "stalled"):
+        others.append("one stalled entry" if k == 1 else f"{k} stalled entries")
+    wait = c.get("wait") if c.get("group") == "waiting" else None
+    if wait:
+        column, phrase = str(wait.get("column") or ""), str(wait.get("phrase") or "")
+        if phrase.startswith("waits until "):
+            others.append(f"a date, {column}")
+        else:
+            others.append({"event": "an event", "settling": "a settling time"}.get(column.lower(), "a blocked entry"))
+    if not others:
+        return ""
+    parts = ["your answer", *others]
+    return f"Held up by {', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def page_rows(c: Mapping[str, Any]) -> dict[str, list[Mapping[str, Any]]]:
+    """A card's page's entries under the card, `{open, done}`: every row the card holds but its top, in the tree's
+    order (`lines`, which carries each row's `depth`), the finished ones apart for the *n done* fold."""
+    flat: list[Mapping[str, Any]] = []
+    for ln in c.get("lines") or [{"row": r} for r in c.get("rows") or ()]:
+        flat.extend(ln["fold"] if "fold" in ln else [ln["row"]])
+    return {"open": [r for r in flat if not r.get("archived")], "done": [r for r in flat if r.get("archived")]}
+
+
+def view(c: Mapping[str, Any], page: bool = False) -> dict[str, Any]:
+    """Everything the ticket template reads beside the card itself; `page` the card's own page, whose card the top
+    entry always heads and which says why it is held up in the place of the Queue's *why*."""
     b = block(c)
-    lead = head_entry(c)
     top = c.get("top") or {}
+    lead = top if page else head_entry(c)
     priority = str(lead.get("priority") or "")
     return {
         "block": b,
@@ -251,7 +325,8 @@ def view(c: Mapping[str, Any]) -> dict[str, Any]:
         "priority": PRIORITIES.get(priority, "No priority"),
         "pcls": priority or "none",
         "under": under_way(c, b["read"]),
-        "why": rest_waits(c),
+        "why": (held_up(c) or rest_waits(c)) if page else rest_waits(c),
+        "rows": page_rows(c) if page else {"open": [], "done": []},
         "notices": notices(c),
         "entries": entry_data(c),
         "of": int(c.get("of") or 0),
@@ -304,7 +379,56 @@ def _add_class(tag: str, cls: str) -> str:
     )
 
 
-def item(markup: str, want: str = "decide", href: str = "") -> dict[str, Any]:
+_CONTEXT = '<details class="fold" data-fold="'
+_DETAILS = re.compile(r"<(/?)details\b[^>]*>")
+
+
+def _details_end(s: str, start: int) -> int | None:
+    """The end of the `<details>` that opens at `start`, its nested folds counted; None with none."""
+    depth = 0
+    for m in _DETAILS.finditer(s, start):
+        depth += -1 if m.group(1) else 1
+        if not depth:
+            return m.end()
+    return None
+
+
+_PATHS = re.compile(r'data-paths-(?:ctx|cwd)="[^"]*"')
+_SENTENCE = re.compile(r'<div class="(?:body(?: md)?|subj) sentence">(.*?)</div>', re.S)
+
+
+def _take_context(markup: str) -> tuple[str, str, str]:
+    """An item's *context* fold lifted out of its row, for its *About the question* panel (§4.5 screen 12 *The ticket
+    card's page*): `(row without it, the context's body, the in-full fold)`, the last two "" with none. The fold
+    a board block's **In full:** is drawn in reads *The reviewer's full notes* (a stage's question writes it)."""
+    at = 0
+    while (start := markup.find(_CONTEXT, at)) >= 0:
+        at = start + 1
+        end = _details_end(markup, start)
+        head = re.compile(r"<details[^>]*><summary>context</summary>").match(markup, start)
+        if end is None or head is None:
+            continue
+        body = markup[head.end() : end - len("</details>")]
+        full = ""
+        if (i := body.find('<details class="fold infull"')) >= 0 and (j := _details_end(body, i)) is not None:
+            full = body[i:j].replace("<summary>in full</summary>", "<summary>The reviewer’s full notes</summary>")
+            body = body[:i] + body[j:]
+        return markup[:start] + markup[end:], body.strip(), full
+    return markup, "", ""
+
+
+def _sentence(label: str, attrs: Mapping[str, str]) -> str:
+    """The fixed sentence beside a button on a card's page, "" where it is none of the fixed ones: **Go** and **Not
+    yet** only where the press is the gate's own (§4.5 screen 6 *The ledger's entries that wait on you*)."""
+    title = html.unescape(attrs.get("title", ""))
+    if label == "Go" and not ("data-lift" in attrs or title.startswith("lifts the hold")):
+        return ""
+    if label == "Not yet" and not title.startswith("the hold stays"):
+        return ""
+    return BUTTON_SENTENCES.get(label, "")
+
+
+def item(markup: str, want: str = "decide", href: str = "", page: bool = False) -> dict[str, Any]:
     """One drawn item (`inbox_row.html` in card mode) as the ticket card draws it: `html` with its bar in the
     design's order — the item's answers, **Something else…**, **Start session**, **Details** — and every other
     control hidden in place (it keeps its row, its data and its road), and `more`, `{n, msg, label, title}` for each,
@@ -313,10 +437,25 @@ def item(markup: str, want: str = "decide", href: str = "") -> dict[str, Any]:
     line of what an answer leads to is drawn above the bar."""
     markup = str(markup)  # a Markup would escape every plain string joined to it
     msg = m.group(1) if (m := _MSG.search(markup)) else ""
+    context = full = paths = sentence = ""
+    if page:
+        # the question's own sentence names its panel where two are about one entry
+        sentence = _text(s.group(1)) if (s := _SENTENCE.search(markup)) else ""
+        # the context keeps its row's path links where it is moved to (§4.6, TD-1108)
+        paths = " ".join(m.group(0) for m in _PATHS.finditer(markup))
+        markup, context, full = _take_context(markup)
     span = _bar_span(markup)
     more: list[dict[str, str]] = []
+    out = {
+        "more": more,
+        "msg": msg,
+        "context": Markup(context),
+        "full": Markup(full),
+        "paths": Markup(paths),
+        "sentence": sentence,
+    }
     if span is None:
-        return {"html": Markup(markup), "more": more, "msg": msg}
+        return {"html": Markup(markup), **out}
     a, b = span
     bar = markup[a:b]
     question = 'class="row gap wrap sugg qanswers"' in bar
@@ -368,7 +507,23 @@ def item(markup: str, want: str = "decide", href: str = "") -> dict[str, Any]:
             return f"<{tag}{_add_class(raw, 'qhid')}>{body}</{tag}>"
         return proxy(f"{tag}{_add_class(raw, 'qhid')}", attrs, body)
 
+    def said(mm: re.Match[str]) -> str:
+        """The sentence after a drawn control: none on a hidden one, a ⋯, or an answer with its own consequence."""
+        if mm.group(1) is None:
+            return mm.group(0)
+        attrs = _attrs(mm.group(2))
+        if "qhid" in attrs.get("class", "").split():
+            return mm.group(0)
+        if mm.string[mm.end() :].lstrip().startswith('<span class="st alead">'):
+            return mm.group(0)
+        body = mm.group(3)
+        al = re.search(r'<span class="alabel">(.*?)</span>', body, re.S)
+        line = _sentence(_text(al.group(1) if al else body), attrs)
+        return mm.group(0) + (f'<span class="qbwhat">{html.escape(line)}</span>' if line else "")
+
     new = _CONTROL.sub(control, bar)
+    if page:
+        new = _CONTROL.sub(said, new)
     if href:
         link = f'<a class="btn sm ghost qdetails" href="{html.escape(href)}" data-cardhref>Details</a>'
         at = new.find('<span class="row gap qabarright">')
@@ -376,10 +531,62 @@ def item(markup: str, want: str = "decide", href: str = "") -> dict[str, Any]:
     lines = "".join(
         f'<p class="qlead">{html.escape(label.strip(chr(8220) + chr(8221)))}: {html.escape(c.rstrip("."))}.</p>'
         for label, c in leads
-        if c
+        if c and not page  # the page says each consequence beside its button
     )
-    return {"html": Markup(markup[:a] + lines + new + markup[b:]), "more": more, "msg": msg}
+    return {"html": Markup(markup[:a] + lines + new + markup[b:]), **out}
 
 
+def step_of(c: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """A kept card's one step (§4.5 screen 12 *The grouped steps*, TD-3497): its only item for the person, where that is
+    one board line of kind `act`; else None. A note that asks nothing (*Read*) is no item for the person; an item *with
+    you* or answered, which the card draws, is one."""
+    w = c.get("wants") or {}
+    items = [*(w.get("decide") or ()), *(w.get("do") or ())]
+    if c.get("group") != "kept" or len(items) != 1 or w.get("with_you") or w.get("answered"):
+        return None
+    m = items[0]
+    ok = str(m.get("item") or "").startswith("board:") and str(m.get("board_kind") or "").lower() == "act"
+    return m if ok else None
+
+
+def kept_drawn(cards: Any) -> list[dict[str, Any]]:
+    """The kept cards as *Recently completed* draws them: a `{steps}` for each repo with `STEPS_AT` or more cards
+    `step_of` takes, drawn first, then every other card as `{card}`, in the order given. `steps` is `{repo, n, lines,
+    items, ref, href}` — `lines` the cards, each with its step (`m`), highest priority first, then oldest by its entry's
+    close; `items` the `{card, item}` the **Start session** sends, one for each line, the folded among them; `ref` the
+    first line's entry, which it starts on. Every card stays one card to the counts, the picks and the find."""
+    cards = list(cards or ())
+    by: dict[str, list[dict[str, Any]]] = {}
+    for c in cards:
+        if (m := step_of(c)) is not None:
+            by.setdefault(str((c.get("top") or {}).get("repo") or ""), []).append({"c": c, "m": m})
+
+    def order(x: dict[str, Any]) -> tuple[int, str, str]:
+        top = x["c"].get("top") or {}
+        return (_RANK.get(str(top.get("priority") or "").lower(), 3), str(x["c"].get("closed") or ""), x["c"]["id"])
+
+    out: list[dict[str, Any]] = []
+    grouped: set[str] = set()
+    for repo, got in by.items():
+        if not repo or len(got) < STEPS_AT:
+            continue
+        lines = sorted(got, key=order)
+        grouped |= {str(x["c"]["id"]) for x in lines}
+        first = lines[0]["c"]
+        out.append(
+            {
+                "steps": {
+                    "repo": repo,
+                    "n": len(lines),
+                    "lines": lines,
+                    "items": [{"card": x["c"]["id"], "item": x["m"]["item"]} for x in lines],
+                    "ref": str((first.get("top") or {}).get("id") or ""),
+                }
+            }
+        )
+    return [*out, *({"card": c} for c in cards if str(c["id"]) not in grouped)]
+
+
+templates.env.globals["kept_drawn"] = kept_drawn
 templates.env.globals["ticket_view"] = view
 templates.env.globals["ticket_item"] = item

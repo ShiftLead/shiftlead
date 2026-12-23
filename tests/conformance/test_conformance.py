@@ -34,6 +34,7 @@ from _harness import (
 )
 
 from sessionorc import adapters
+from sessionorc.screen import painted_text
 
 pytestmark = pytest.mark.unit
 
@@ -161,6 +162,17 @@ def test_the_composer_reads_what_was_painted(name):
 
 
 @pytest.mark.parametrize("name", AGENTS)
+def test_the_limit_dialog_is_read_off_its_own_panes_alone(name):
+    """`limit_dialog` gives the closing key on the panes that name one and None on every other (design §4.3)."""
+    ad = adapters.get(name)
+    panes = _need(name, "limit_dialog", "panes")
+    assert any(p.get("limit_dialog") for p in panes), f"{name} ships no pane of its usage-limit dialog"
+    for p in panes:
+        tail = fixture(name, p["file"]).read_text(encoding="utf-8").splitlines()
+        assert ad.limit_dialog(tail) == p.get("limit_dialog"), p["file"]
+
+
+@pytest.mark.parametrize("name", AGENTS)
 def test_the_title_is_a_name_or_nothing(name):
     ad = adapters.get(name)
     for t in _need(name, "title", "titles"):
@@ -282,7 +294,7 @@ def test_prompts_are_what_was_typed_each_opening_a_row_of_the_pane(name, tmp_pat
         found, leading, cursor = got
         assert [{"text": p.text, "reply": p.reply} for p in found] == t["prompts"]
         assert leading is None
-        rows = [pane_row(r) for r in fixture(name, t["pane"]).read_text(encoding="utf-8").splitlines()]
+        rows = [pane_row(painted_text(r)) for r in fixture(name, t["pane"]).read_text(encoding="utf-8").splitlines()]
         for p in found:
             if p.drawn is None:
                 continue

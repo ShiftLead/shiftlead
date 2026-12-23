@@ -558,7 +558,11 @@ repo's layout: where a brief needs one it holds a slot — `{gate}`, `{merge}`, 
 (`{gate}`, `{merge}` (cadence step 5's line), `{board}`, `{ledger}`, `{ledger_check}`, `{cadence_rules}`) with agent-cadence's paths and the
 repo's `.shiftlead.yml` `board` and `ledger`, the repo's own (`{test}`, `{lint}`, `{design_dir}`) from its
 `commands` or its checkout, else the seam's own sentence (*no test command: run what the repo's README
-says*), never empty (design §5 *The seams*). **A repo whose standing rules, scratch tools or reviewers differ says so in its own
+says*), never empty (design §5 *The seams*). The cadence's rules have two slots: `{cadence_rules}` is a phrase that
+fits inside a sentence (where to read the rulebook's §1–§4), and `{cadence_guide}` a block holding agent-cadence's one-page
+guide for the role's `guide:` (`builder`, `reviewer`, `designer`, `auditor` or `session`), or the words that say where
+to read it. A supplement needs neither, since the template around it holds the block already; a role directory's template
+that wants the guide puts `{cadence_guide}` on a line of its own under a heading of its own. **A repo whose standing rules, scratch tools or reviewers differ says so in its own
 brief**, and only that. Wherever it is given — a member's or manager's
 `brief:` in the team definition (which takes the slot in place of the role's), a repo's
 `roles.<name>.brief`, or `ao new --role <r> --brief <path>` — it is filled under *This repo's

@@ -28,7 +28,7 @@ from sessionorc import workorders
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_job import FIX, PR_KINDS, SEATS, key_of
-from shiftlead.stage_start import ROLE_OF, StageLaunch, Work
+from shiftlead.stage_start import READ_BY_REVIEW, ROLE_OF, RUN_THE_REVIEW, StageLaunch, Work
 from shiftlead.stage_start import launch as stage_launch
 
 JOB_TEMPLATE = Path(__file__).resolve().parent / "briefs" / "job.md"
@@ -129,12 +129,7 @@ def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str |
             "it on), close it with a comment saying why, then end so; the job closes."
         )
     lines.append("- `other`: a reason is given, and the job goes to the person with it; the last choice.")
-    if adds_review:
-        lines.append(
-            "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
-            "cadence's review model), fix what it finds, and post its `cadence-review:` comment on the pull request: "
-            "no review stage reads this work on every route to merge."
-        )
+    lines.append(RUN_THE_REVIEW if adds_review else READ_BY_REVIEW.format(but=""))
     return "\n".join(lines)
 
 

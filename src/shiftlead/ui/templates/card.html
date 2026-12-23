@@ -172,19 +172,19 @@
         {%- if nopane %}
         {#- §4.5 row 6 *The menu draws what applies to the state* (TD-266): the process or the pane is
             gone, so Message…, Restart where restartable, and Forget — the rest are left out, not dimmed -#}
-        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %}{{ help_attr('restart') }}>Restart</button>{% endif %}
+        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if s.state == 'idle' and not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %}{{ help_attr('restart') }}>Restart</button>{% endif %}
         {#- never Forget on a seat while the definition names it (§4.5 *A seat*, TD-097) -#}
         {% if not s.seat %}<button data-act="remove" data-verb="forgetting…" data-id="{{ s.id }}"{{ help_attr('forget') }}>Forget</button>{% endif %}
         {%- else %}
         {# design §4.5a **more ▾** (TD-095): the mode's toggle, moved here from the card's badge #}
         {% if s.agent and not s.taken_over %}<button data-act="mode" data-via="card" data-id="{{ s.id }}"{% if s.unattended %} class="on"{% endif %}{% if s.mode_confirm %} data-confirm="{{ s.mode_confirm }}"{% endif %}>Switch to {{ 'interactive' if s.unattended else 'unattended' }}</button>{% endif %}
-        {#- design §4.5a **more ▾** → **Restart** (§6 rule 2, TD-250): the Inbox row's RPC; confirms with no restart mark -#}
-        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %}{{ help_attr('restart') }}>Restart</button>{% endif %}
+        {#- design §4.5a **more ▾** → **Restart** (§6 rule 2, TD-250): the Inbox row's RPC; confirms on an idle one with no restart mark -#}
+        {% if s.restartable %}<button data-act="restart" data-id="{{ s.id }}"{% if s.state == 'idle' and not s.restart_marked %} data-confirm="Restart {{ s.name }}? It is closed if still there and started again from its launch record, in its team."{% endif %}{{ help_attr('restart') }}>Restart</button>{% endif %}
         {% if s.agent %}<button data-act="wrapup" data-id="{{ s.id }}"{{ help_attr('wrap-up') }}>Wrap up</button>{% endif %}
         <button data-act="kill" data-id="{{ s.id }}" data-confirm="Kill {{ s.name }}? The worktree is kept."{{ help_attr('kill') }}>Kill</button>
         {# enabled only when Ready to close passes (§4.5): dimmed here means disabled, and says why — or, on
            the person's own session, when its only failing row is a shell past SHELL_WAIT, confirming it (TD-761) #}
-        <button data-act="close" data-id="{{ s.id }}" data-confirm="{{ s.shell_close if s.shell_close else 'Close ' ~ s.name ~ '?' if s.agent else s.close_confirm }}"{% if not (s.ready_ok or s.shell_close) %} disabled title="not ready to close — {{ s.not_ready | join(', ') }}: Focus has the checklist; Kill keeps the worktree"{% else %}{{ help_attr('close') }}{% endif %}>Close</button>
+        <button data-act="close" data-id="{{ s.id }}"{% if s.shell_close or s.close_confirm %} data-confirm="{{ s.shell_close or s.close_confirm }}"{% endif %}{% if not (s.ready_ok or s.shell_close) %} disabled title="not ready to close — {{ s.not_ready | join(', ') }}: Focus has the checklist; Kill keeps the worktree"{% else %}{{ help_attr('close') }}{% endif %}>Close</button>
         {% if not (s.ready_ok or s.shell_close) %}<span class="offwhy">not ready to close — {{ s.not_ready | join(', ') }}</span>{% endif %}
         <button data-act="shell-here" data-id="{{ s.id }}" data-dir="{{ s.dir }}" title="a shell session in this session's directory, in a new tab (Shift: a window)">Open shell here</button>
         {# design §4.5a **Pop out** (TD-046): client-side, nothing is written to the record #}

@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from sessionorc.agent_common import gate_holds
 from sessionorc.instants import instant
 from sessionorc.models import tokens_short, turn_stamp
 
@@ -174,6 +175,71 @@ def clock(iso: Any, now: datetime | None = None) -> str:
         at = at.astimezone()
     today = (now or datetime.now(UTC)).astimezone().date()
     return ("" if at.date() == today else at.strftime("%a ")) + f"{at:%H:%M}"
+
+
+def gate_number(mark: Mapping[str, Any], now: datetime | None = None) -> str:
+    """The gate's number as every text writes it (§4.2 *Limited by your line*, TD-3209): *<account> <label> n% ≥
+    line%* — the mark's `account`, or its `profile` where it has none — and for a mark carrying `projected`,
+    *<account> <label> projected n% ≥ line%, last read <age> ago*, the age counted now from `read_at` and left out
+    without it. "" where the mark's numbers cannot be read."""
+    pct, line = mark.get("pct"), mark.get("line")
+    if any(isinstance(n, bool) or not isinstance(n, int | float) for n in (pct, line)):
+        return ""
+    who = str(mark.get("account") or mark.get("profile") or "default")
+    what = f"{who} {mark.get('label') or '?'}"
+    if not mark.get("projected"):
+        return f"{what} {pct:g}% ≥ {line:g}%"
+    text = f"{what} projected {pct:g}% ≥ {line:g}%"
+    if (at := instant(mark.get("read_at"))) is not None:
+        secs = max(0.0, ((now or datetime.now(UTC)) - at).total_seconds())
+        m = int(secs // 60)
+        age = f"{m}m" if m < 120 else f"{m // 60}h" if m < 48 * 60 else f"{m // 1440}d"
+        text += f", last read {age} ago"
+    return text
+
+
+def gate_move(mark: Mapping[str, Any], now: datetime | None = None) -> str:
+    """*line moves <when>*, or *resets <when>* where the line's next move is the window's reset; "" with none."""
+    nxt = clock(mark.get("next"), now)
+    if not nxt:
+        return ""
+    at = instant(mark.get("next"))
+    same = at is not None and at == instant(mark.get("resets"))
+    return f"{'resets' if same else 'line moves'} {nxt}"
+
+
+def limit_words(view: Mapping[str, Any], now: datetime | None = None) -> dict[str, str] | None:
+    """**The one composer** of a limit's word and hover (design §4.2 *Limited by your line*, §4.5a *state pill
+    hover*; TD-3209): `{word, title}` for a `limited` view (the tool's own) or one `agent_common.gate_holds` reads
+    (the line the person's reserve makes), else None. It never names a team's reserve priority."""
+    if view.get("state") == "limited":
+        when = clock(view.get("limited_reset"), now)
+        return {
+            "word": "limited",
+            "title": f"limited by the tool's own limit, {f'resets {when}' if when else 'no reset known'}",
+        }
+    if not gate_holds(view, now or datetime.now(UTC)):
+        return None
+    mark = view["gated"]
+    line = mark.get("line")
+    word = "limited"
+    if isinstance(line, int | float) and not isinstance(line, bool):
+        word = f"limited · {round(line)}%"
+    said = ", ".join(x for x in (gate_number(mark, now), gate_move(mark, now)) if x)
+    switched = mark.get("switched")
+    keep = (
+        "`ao gate`, or the Tools page's keep back"
+        if switched is True
+        else "`ao gate`, or the Settings page's Usage card"
+        if switched is False
+        else "`ao gate`"
+    )
+    title = (
+        f"limited by your line{f': {said}' if said else ''} — idle in every payload; it resumes by itself once every "
+        f"window is under its line; to go on now, raise the line by keeping back less ({keep}) or Take over; the line "
+        "holds while the reading, or past trust a reading for its projection, is at or over it"
+    )
+    return {"word": word, "title": title}
 
 
 def adapter_missing_words(s: Mapping[str, Any]) -> str:

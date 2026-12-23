@@ -137,6 +137,8 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     LANE_NEWS_NAMED,  # noqa: F401
     LAUNCH_KEYS,  # noqa: F401
     LEASE_TTL,  # noqa: F401
+    LIMIT_DIALOG_LINES,  # noqa: F401
+    LIMIT_DIALOG_TRIES,  # noqa: F401
     LINKS_EVERY,  # noqa: F401
     LOG_RETRY,  # noqa: F401
     LOG_STAMP_LEAD,  # noqa: F401
@@ -247,6 +249,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _reported,  # noqa: F401
     _restart_reading,  # noqa: F401
     _review,  # noqa: F401
+    _same_ref,  # noqa: F401
     _scale,  # noqa: F401
     _slices,  # noqa: F401
     _source,  # noqa: F401
@@ -268,12 +271,14 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     ended_unheld,
     fill_ceiling,  # noqa: F401
     fill_lapses,  # noqa: F401
+    gate_holds,  # noqa: F401
     idle_from,  # noqa: F401
     launch_params,  # noqa: F401
     limit_is_modal,  # noqa: F401
     log,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
+    own_question,  # noqa: F401
     permission_word,
     person_only,  # noqa: F401
     pushed_ceiling_words,  # noqa: F401
@@ -860,9 +865,9 @@ class HostAgent(
         # routed around*, TD-1443): `{record_id: why}`, written each tick by `_seat_pass` and `_fill`, read by
         # `seat_able`. In memory only; empty before the first tick, which reads as fillable.
         self.unfillable: dict[str, str] = {}
-        # Rule 13's `waiting_until` for each stuck work whose every not-acting actor names when its reason ends
-        # (§6 *A reason that names its own end waits*): `{key: instant}`, written each tick by `_stuck_pass`,
-        # served beside `stuck`. In memory only, never stored.
+        # Rule 13's *waiting* reading (§6 *A reason that names its own end waits*, *The usage gate's pause is never a
+        # need*): `{key: instant}`, the instant `""` where none is known, written each tick by `_stuck_pass`, served
+        # beside `stuck` as `waiting` and `waiting_until`. In memory only, never stored.
         self._stuck_until: dict[str, str] = {}
         # what each open decided line's job waits on, by repo name then line (the stage pass's `board_waits`), for rule
         # 13 after the cut-over (§4.9e *Rule 13*, TD-2539): in memory, each pass's reading whole
@@ -998,6 +1003,9 @@ class HostAgent(
         # the raw composer rows the tick read this pass for a tick-set `working` or `stalled?`, which `_stall_check`
         # reads for the way back to `idle` (§4.2 *A tick's `working` at a waiting composer*, TD-1807)
         self._composer_tails: dict[str, list[str]] = {}
+        # a usage-limit dialog the tick is closing (§4.3 *The limit's dialog*, TD-3626): `{tries, text}`, `text` the
+        # pending's words from before it was left to the person. In memory only: a restart tries three more times
+        self._limit_dialogs: dict[str, dict[str, Any]] = {}
         self._git_checked: dict[str, datetime] = {}
         self._cwd_raw: dict[str, str] = {}  # the last raw hook `cwd` per record (§4.2 *The record's `cwd`*, TD-1988)
         self._cwd_asking: dict[str, str] = {}  # the newest raw `cwd` whose resolve is under way (TD-1988)
@@ -1266,6 +1274,7 @@ class HostAgent(
         self._queue_from: dict[str, Any] = {}
         self._queue_rev: int | None = None
         self._queue_claims: frozenset[Any] = frozenset()
+        self._queue_spells: frozenset[Any] = frozenset()  # the full disk spells it was derived from (TD-3462)
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None
@@ -1895,7 +1904,8 @@ class HostAgent(
         over the person inbox, §4.9a *Waiting is read, never declared*, TD-274) — references and
         bounds, never the questions' text — which a session's `ao team status` cannot read for
         itself, since nobody reads the person inbox but a person; and rule 13's stuck work (`stuck`, §6 *Stuck
-        work*, TD-1496) with its `waiting_until` where this tick read one, each `ask:<id>` entry with its `work`
+        work*, TD-1496), an entry at *waiting* carrying `waiting: true` and, only where an instant is known,
+        `waiting_until`, each `ask:<id>` entry with its `work`
         and each `pr:` one the name its repo's reading carries (TD-3152)
         (`stuck.ask_works`, TD-1497: its sender's id and name, its addressees' names, its `about`, the refs its
         subject and text name and its envelope's `repo` — computed here, never stored, and never the text)."""
@@ -1924,9 +1934,13 @@ class HostAgent(
             # the *sessions killed* rows' incidents whose row stands (§4.2 *What the clients read*, TD-2820)
             out["killed"] = killed_mod.standing(self._killed, datetime.now(UTC))
             # rule 13's stuck work, for the Queue's and the Inbox's readers (§6 *Stuck work*, TD-1496)
-            # with its `waiting_until` where this tick read one (never stored)
+            # with `waiting`, and `waiting_until` where an instant is known, as this tick read them (never stored)
             out["stuck"] = {
-                k: {**v, **({"waiting_until": w} if (w := self._stuck_until.get(k)) else {})}
+                k: {
+                    **v,
+                    **({"waiting": True} if k in self._stuck_until else {}),
+                    **({"waiting_until": w} if (w := self._stuck_until.get(k)) else {}),
+                }
                 for k, v in sorted((self._host_rec.get("stuck") or {}).items())
             }
             # …and an `ask:` entry's work, read off the open asks at serve time (the UI reads no session's mailbox):
@@ -4879,6 +4893,10 @@ class HostAgent(
         reader = getattr(adapter, "composer", None)
         # A pane scrolled back is in copy mode, where the Enter would be the mode's (§4.3, TD-667).
         await asyncio.to_thread(self.tmux.leave_copy_mode, sid)
+        # Nothing is typed into the tool's usage-limit dialog: an Enter there takes its first choice (§4.3 *The
+        # limit's dialog*, TD-3626). Every typed road comes here, so it is refused here, before anything is typed.
+        if await self._limit_dialog_key(sid, adapter):
+            raise RpcError(f"{sid}: its usage-limit dialog is up")
         if lead:
             # a moved brief's line with nothing after it is the whole prompt: no space, no paste (TD-1669)
             await asyncio.to_thread(self.tmux.send_literal, sid, lead + " " if text else lead)
@@ -4910,6 +4928,15 @@ class HostAgent(
                 "send %s: the composer still shows the prompt %gs after %s", sid, agent_common.SUBMIT_SECONDS, key
             )
         raise RpcError(f"prompt-stuck: {sid} still shows the prompt in its composer after Enter and C-m")
+
+    async def _limit_dialog_key(self, sid: str, adapter: Any) -> str | None:
+        """The adapter's `limit_dialog` of a fresh reading of the pane: None where the tool has none, the dialog is
+        not up, or the pane cannot be read."""
+        ask = getattr(adapter, "limit_dialog", None)
+        if ask is None:
+            return None
+        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
+        return ask(tail) if tail else None
 
     async def _poll(self, pred: Any, timeout: float) -> bool:
         """Until `await pred()` is truthy; False on timeout."""

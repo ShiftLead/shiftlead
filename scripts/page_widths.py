@@ -250,8 +250,12 @@ PRESSES = (
     p.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     const r = [...p.getClientRects()].sort((a, b) => b.width - a.width)[0];
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
-    const mine = (dy) => owner(document.elementFromPoint(x, y + dy)) === e;
-    if (!mine(0)) return;
+    const at = (dy) => document.elementFromPoint(x, y + dy);
+    if (owner(at(0)) !== e) return;
+    // one that holds controls of its own (a row that is a tab stop, with its buttons) is read with them: its press
+    // area is its box, not the gap the probe happens to find between two of its buttons
+    const holds = out.some((o) => o.inside === i);
+    const mine = (dy) => owner(at(dy)) === e || (holds && e.contains(at(dy)));
     let up = 0, down = 0;
     while (up + down + 1 < PRESS && mine(-(up + 1))) up++;
     while (up + down + 1 < PRESS && mine(down + 1)) down++;

@@ -33,7 +33,7 @@ def test_the_page_draws_one_card_with_its_controls_under_its_line_and_bar(tmp_pa
     assert "● live — values update in place; nothing here moves" in html
     assert 'id="boardadd"' in html  # Put on the board's dialog, a box the page holds for
     assert 'data-tip="card-bar"' in html  # the bar's own help entry, by key (TD-3298)
-    assert 'class="qmoves"' in html  # drawn by the Queue's renderer; the page's stylesheet hides the moves
+    assert 'class="qcard tkt tktpage ' in html and 'data-move="' not in html  # the ticket card, no moves (TD-3495)
 
 
 def test_the_part_is_the_card_alone_and_names_its_group(tmp_path, monkeypatch):

@@ -17,7 +17,7 @@ import mimetypes
 import os
 import re
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,6 +49,7 @@ from sessionorc.models import (
     PERSON,
     clean_shots_at,
     clean_shots_ref,
+    entry_open,
     has_control,
     is_ended,
     permission_entry,
@@ -65,11 +66,11 @@ from shiftlead import profiles as profiles_mod
 from shiftlead import review as reviewmod
 from shiftlead.cli import stop_time as clistop
 
+from . import cardpage, phone, repo_board, timing, uiconf
 from . import cards as cards_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
 from . import ops as opsmod
-from . import phone, repo_board, timing, uiconf
 from . import rows as rows_mod
 from . import settings_page as setmod
 from . import ticket as _ticket  # noqa: F401 — registers the ticket card's template globals
@@ -217,6 +218,8 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     checkout_of,  # noqa: F401
     clauses,  # noqa: F401
     close_state,  # noqa: F401
+    closed_words,  # noqa: F401
+    disk_title,  # noqa: F401
     editor_file,  # noqa: F401
     editor_file_link,  # noqa: F401
     editor_link,  # noqa: F401
@@ -253,7 +256,6 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     rpc,  # noqa: F401
     run_log_name,
     said_text,  # noqa: F401
-    settled_by_work,  # noqa: F401
     shaped,  # noqa: F401
     short_date,  # noqa: F401
     stalled_title,  # noqa: F401
@@ -333,7 +335,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _board_split,  # noqa: F401
     _civil,  # noqa: F401
     _decided,  # noqa: F401
-    _entry_open,  # noqa: F401
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
     _gh_user_type_read,  # noqa: F401
@@ -1546,13 +1547,17 @@ HAND_OLDER = "the host agent is older than this page (it does not know find_only
 HAND_UNCHECKED = "could not check whether this was handed: {words}"
 
 
+# a refusal that says the line is closed already: `workorders.NO_LINE`'s, or a closed item's (a v3 board reads the
+# archive first: *<ref> was closed <date>: …*, ledgerboard v3.0, TD-1881). One pattern, read here by `_no_line` and by
+# the page's **All done** (`data-closed`, TD-3497), so it is written in what both regex dialects read
+_NO_LINE_HEAD, _, _NO_LINE_TAIL = workorders.NO_LINE.partition("{ref}")
+CLOSED_LINE = f"^{re.escape(_NO_LINE_HEAD)}.*{re.escape(_NO_LINE_TAIL)}| was closed .*{re.escape(board_mod.MOVED)}"
+templates.env.globals["closed_line"] = CLOSED_LINE
+
+
 def _no_line(words: str) -> bool:
-    """Whether a refusal is `workorders.NO_LINE`'s, or a closed item's (ledgerboard v3.0, TD-1881): the line closed
-    or reworded since it was read."""
-    head, _, tail = workorders.NO_LINE.partition("{ref}")
-    words = str(words)
-    # a v3 board reads the archive first: an item a first press closed is refused *<ref> was closed <date>: …*
-    return (words.startswith(head) and tail in words) or (" was closed " in words and board_mod.MOVED in words)
+    """Whether a refusal says the line closed or was reworded since it was read (`CLOSED_LINE`)."""
+    return re.search(CLOSED_LINE, str(words)) is not None
 
 
 def _still_running(got: Any) -> dict[str, Any] | None:
@@ -2017,7 +2022,7 @@ def _reply(_p: Mapping[str, Any], b: Mapping[str, Any], kept: Any) -> list[tuple
         e = next((x for x in sections.get(sec) or () if not x.get("row") and str(x.get("id") or "") == ref), None)
         if e is None:
             continue
-        if e.get("kind") in (*PERSON_ASK_KINDS, "steer") and _entry_open(e):
+        if e.get("kind") in (*PERSON_ASK_KINDS, "steer") and entry_open(e):
             return [("id", ref)]
         if sec == "needs" and blocked_unreplied(e):
             return [("id", ref)]
@@ -4803,12 +4808,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # *A listing that fails*, TD-1995)
                     if not prompt.strip():
                         person = await asyncio.to_thread(form_person, preset, None if away else str(cfg.root))
-                        if away:
-                            brief, made_from = await asyncio.to_thread(
-                                preset.compose, refs or None, read=read, person=person, **ids
-                            )
-                        else:
-                            brief, made_from = preset.compose(refs or None, person=person, **ids)
+                        # off the loop: a brief's guide asks for the repo's pinned tree (§5, TD-3588)
+                        brief, made_from = await asyncio.to_thread(
+                            preset.compose, refs or None, read=read, person=person, **ids
+                        )
             except (KeyError, ValueError) as e:
                 raise HTTPException(400, str(e).strip('"')) from None
         # design §4.5a New session **Team** picker (§4.9 *A person in the team*, TD-173): a role's own
@@ -5368,11 +5371,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
     @app.post("/api/rank/move")
     async def api_rank_move(request: Request):
         """§4.5a *Queue page, Up next: grip / ⤒ ↑ ↓* and *Repo page: Technical debt cards* (TD-770):
-        `{ids, prev, next}` — the moved card's open members and the Up next cards now just before and
-        just after it in the whole order, each a member's `<repo>#TD-n` (none: the top, the end) — to the
-        home's `rank_move`, the person's (§4.4 *A move lands*). From a Repo page, `scope` too, the repo: the
-        neighbours are then adjacent among its own Up next cards (TD-901); a move without it is asked as
-        before, and a home older than the page refuses a scoped one until the pair is promoted together. A
+        `{ids, prev, next, scope}` — the moved card's open members, the card it is placed beside, each a member's
+        `<repo>#TD-n` (none: that side is not named), and the repo it moves in — to the home's `rank_move`, the
+        person's (§4.4 *A move lands*, *A move names one card and a repo*). The Queue names the one card passed; a
+        Repo page the neighbours among its own Up next cards (TD-901). The home refuses a move with no `scope`, and
+        a home older than the page refuses a scoped one until the pair is promoted together. A
         refusal is a 400 in the home's words, which the page draws under the heading as it puts the card back."""
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
         ids = [str(i) for i in (body.get("ids") or []) if i] if isinstance(body, dict) else []
@@ -5418,6 +5421,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         beside it, as the header's does, never answering with its Focus. The prompt's first sentence names the item
         (`WORK_ITEM`).
 
+        **The grouped steps** (TD-3497, §4.5 screen 12): `items`, `[{card, item}]`, one per line the box showed, in
+        place of `card` and `item` — the road of one kept card's item on the first surviving line's archived entry
+        (`steps_start`), the prompt naming the lines in order (`repoconfig.WORK_STEPS`).
+
         **One press per entry at a time** (TD-1984): once `ref` is settled the road holds `_START_LOCKS[qid(repo,
         ref)]` through the `create`, re-reading the records and meeting them again under it, so of two racing
         presses the second answers `{focus}` to the first's session."""
@@ -5427,6 +5434,14 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         repo, ref = str(body.get("repo") or ""), str(body.get("id") or "")
         card_id = str(body.get("card") or "")
         item = str(body.get("item") or "") if card_id else ""
+        # the grouped steps' press (§4.5 screen 12 *The grouped steps*, TD-3497): `items`, a card and an item a line
+        pairs = [
+            (str(x.get("card") or ""), str(x.get("item") or ""))
+            for x in (body.get("items") if isinstance(body.get("items"), list) else ())
+            if isinstance(x, dict)
+        ]
+        if "items" in body:
+            card_id = item = ""
         root = next((p for p in hosts.local_host().repos() if Path(p).expanduser().name == repo), None)
         if root is None:
             raise HTTPException(404, f"no registered repo is named {repo!r} — ao repo --all lists them")
@@ -5464,12 +5479,20 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         records = await call("list")
         reading = {"cards": cards, "completed": completed, "origins": origins, "pr_refs": pr_refs, "holds": holds}
         kept = None  # a kept card's press (§4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618)
-        if card_id:
+        steps: list[str] = []  # the grouped steps' surviving lines, in order (TD-3497)
+        if "items" in body:
+            ref, type_, steps, ids = await steps_start(h, records, reading, pairs, repo)
+            # one card of every listed entry, so the person's own session on any of them is opened, never a second
+            kept = card = {"id": ids[0], "ids": ids}
+            card_id, entry = ids[0], {"id": ref, "type": type_}
+        elif card_id:
             card = next((c for c in cards if c.get("id") == card_id), None)
             kept = next((c for c in completed if c.get("id") == card_id), None) if card is None else None
             if kept is None and card is None and entry is None:
                 kept = {}  # found nowhere while `id` is no open entry: the kept path, and its refusal
-        if kept is not None:
+        if steps:
+            pass
+        elif kept is not None:
             ref, type_, waits = await kept_start(h, records, reading, kept, card_id, item, repo, ref)
             card, entry = kept, {"id": ref, "type": type_}
         elif card_id:  # a Queue card: the entry is the card's `start` now, not *for you*
@@ -5506,7 +5529,9 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 held_by = dict(met["other"])
             mine, rest = card_entries(card) if card is not None and kept is None else ([qid(repo, ref)], [])
             walk = False  # the header's press on a card where two or more items count (TD-1340)
-            if kept is not None:  # every Decide and Do item of the kept card by its id; the rest none (TD-1618)
+            if steps:  # the lines, in their order (TD-3497)
+                mine, rest = steps, []
+            elif kept is not None:  # every Decide and Do item of the kept card by its id; the rest none (TD-1618)
                 mine, rest = waits, []
             elif card is not None:  # every Decide and Do item, by its id (§4.5 screen 12 *Started from an item*)
                 with contextlib.suppress(Exception):  # unread, *waits on me* is the card's ledger entries
@@ -5595,6 +5620,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "item": item,
                 "walk": walk,
                 "kept": kept is not None,
+                "steps": steps,
                 "held": held_by,  # the holder sentence, on the form road's prompt too (TD-1984)
             }
             # card-less: every `form()` below keeps it, since the form road's prompt travels in a URL (TD-1903)
@@ -6036,6 +6062,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         origin = page_origin(request)
         for e in got["entries"]:
             e["from_name"] = "person" if e["from"] == "person" else names.get(e["from"], e["from"])
+            e["closed_words"] = mail.closed_words(e, sender=e["from_name"])  # the pages draw what they are sent
             # the Reply dialog's line (§4.10 *When it is read*, TD-168): a reply reads as a note does
             e["reply_when"] = str(((records.get(e["from"]) or {}).get("read_when") or {}).get("note") or "")
             s = shaped(e.get("text"), origin)
@@ -6052,6 +6079,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             e["to_names"] = [name(x) for x in e.get("to") or ()]
             by = repliers.get(e.get("closed_by") or "")
             e["answered_by"] = name(by) if by else None
+            e["closed_words"] = mail.closed_words(e, sent=True, replier=e["answered_by"] or "")
             s = shaped(e.get("text"), origin)
             e["lead_html"], e["rest_html"] = str(s["lead"]), str(s["rest"])
         return got
@@ -6538,6 +6566,48 @@ async def kept_start(
     return here.partition("#")[2], type_, waits_on_me([], wants)
 
 
+async def steps_start(
+    h: Any,
+    records: list[dict[str, Any]],
+    reading: Mapping[str, Any],
+    pairs: Sequence[tuple[str, str]],
+    repo: str,
+) -> tuple[str, str, list[str], list[str]]:
+    """The grouped steps' checks on `/api/ledger/start` (§4.5 screen 12 *The grouped steps*, TD-3497): each `(card,
+    item)` checked as a kept card's item is — the card kept, the item one of its Decide or Do items and its `on_row` an
+    entry of that card in `repo` — each on its own, one that fails dropped, and a press left with none refused. Answers
+    the first survivor's `TD-NNN` and type, the surviving items in the order given, and the listed entries' `qid`s,
+    the first survivor's first."""
+    nope = HTTPException(409, "none of the listed steps is still open — nothing was started")
+    try:
+        got = (await card_mail(h, records, card_index(reading)))[1]
+    except Exception as e:  # never started unchecked
+        raise nope from e
+    completed = {str(c.get("id")): c for c in reading.get("completed") or [] if isinstance(c, dict)}
+
+    def norm(q: Any) -> str:
+        name, _, tid = str(q or "").partition("#")
+        return qid(name, tid) if TD_REF.fullmatch(tid) else str(q or "")
+
+    found: list[tuple[str, str, str]] = []  # (qid, type, item)
+    for card_id, item in pairs:
+        card = completed.get(card_id)
+        if not card or not item or any(f[2] == item for f in found):
+            continue
+        wants = card_wants((got.get("cards") or {}).get(card_id), "", False)
+        m = next((m for w in WANTS for m in wants.get(w) or () if str(m.get("item") or "") == item), None)
+        here = norm((m or {}).get("on_row"))
+        if m is None or here.partition("#")[0] != repo or here not in map(norm, card.get("ids") or ()):
+            continue
+        types = {norm(k): v for k, v in (card.get("types") or {}).items()}
+        type_ = str(types.get(here) or "")
+        found.append((here, type_ if type_ in orgmod.ENTRY_TYPES else orgmod.ENTRY_TYPES[0], item))
+    if not found:
+        raise nope
+    first, type_, _ = found[0]
+    return first.partition("#")[2], type_, [f[2] for f in found], list(dict.fromkeys(f[0] for f in found))
+
+
 def _with_you(card: Any, item: str) -> str | None:
     """The person's own session holding a card's entry `item` (`<repo>#TD-n`), by name, where the card's reading
     says one does (its row's `with_you`, §4.4 *A row's state*, TD-1281); else None."""
@@ -6599,6 +6669,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 fleet = await call("list")
                 one = templates.get_template("queue_mail.html")
                 origin = page_origin(request)
+                whole = request.url.path.startswith("/card/")  # a card's own page reads each *context* whole
                 sections, mail = await card_mail(
                     h,
                     fleet,
@@ -6606,7 +6677,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # the card's own repo, which *The Queue's words* bare ids by (§4.5 screen 12, TD-1809)
                     lambda e, sec, choices: Markup(
                         one.render(
-                            e=e, section=sec, origin=origin, board_choices=choices, own=own_repo(e.get("on_card"))
+                            e=e,
+                            section=sec,
+                            origin=origin,
+                            board_choices=choices,
+                            own=own_repo(e.get("on_card")),
+                            whole_folds=whole,
                         )
                     ),
                     # a kept card's items start sessions too (TD-1618): its id must be in `by_id`
@@ -6767,6 +6843,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "cid": cid,
             "found": found,
             "c": c,
+            "synopses": await asyncio.to_thread(cardpage.synopses, c),
             "line": (found or {}).get("line"),
             "group": (found or {}).get("group") or "",
             "group_word": GROUP_WORD.get((found or {}).get("group") or "", ""),

@@ -195,7 +195,7 @@ def test_ao_inbox_and_sent_print_a_waits_line_only_while_it_is_open(monkeypatch,
         assert cli.main(argv) == 0
         out = capsys.readouterr().out
         assert out.count(line) == 1 and out.index("text m-1") < out.index(line) < out.index("text m-2")
-        assert "rerouted" in out
+        assert "routed around" in out  # the close's words, the reader's (TD-3436)
 
 
 @pytest.mark.unit

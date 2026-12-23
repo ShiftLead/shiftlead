@@ -13,8 +13,8 @@ Two commands, standard library only:
 - `show FILE…`: each request's layout — the tool count, each system and message block with its length and cache
   marker — and the first request's cache figures from its response (the `NNNN-response.txt` beside it). It reads
   the shape from a small provider table (`--provider`: Anthropic's Messages the first row, OpenAI's Responses,
-  which Grok sends, the second); for a provider with no row it prints the top-level block sizes and the raw `usage`
-  alone.
+  which Grok sends, the second, the Gemini API's `generateContent` the third); for a provider with no row it prints
+  the top-level block sizes and the raw `usage` alone.
 """
 
 from __future__ import annotations
@@ -54,7 +54,9 @@ HOP = {
 # Where each provider keeps what `show` reads. A row: the request's tool list, its system text, its messages, a
 # block's cache marker, and the usage's input, cache-read and cache-write fields (a dotted path reads a nested one).
 # A row with a `system_role` keeps its system text among its messages, as the items of that role; an empty value
-# is a field the provider does not have; `key` is a top-level request field `show` prints as it is.
+# is a field the provider does not have; `key` is a top-level request field `show` prints as it is; `content` is the
+# key a message keeps its blocks under (`content` where unset), which the system text too is under where it is an
+# object; `tools_in` is the key of each tool entry's own list, where the entries are groups.
 PROVIDERS: dict[str, dict[str, str]] = {
     "anthropic": {
         "tools": "tools",
@@ -77,6 +79,18 @@ PROVIDERS: dict[str, dict[str, str]] = {
         "read": "input_tokens_details.cached_tokens",
         "write": "",
         "key": "prompt_cache_key",
+    },
+    "gemini": {
+        "tools": "tools",
+        "tools_in": "functionDeclarations",
+        "system": "systemInstruction",
+        "messages": "contents",
+        "content": "parts",
+        "marker": "",
+        "input": "promptTokenCount",
+        "input_label": "input (the read included)",
+        "read": "cachedContentTokenCount",  # absent where nothing was read
+        "write": "",
     },
 }
 
@@ -201,14 +215,14 @@ def serve(port: int, out: Path, upstream: str = UPSTREAM, host: str = "127.0.0.1
 
 def usage_of(text: str) -> dict[str, Any] | None:
     """The response's `usage`: a JSON body's own, or a streamed one's `message_start` usage updated by each
-    `message_delta`'s (the last figures win) — a Responses stream's in its `response.*` events' `response`. None
-    where neither is found."""
+    `message_delta`'s (the last figures win) — a Responses stream's in its `response.*` events' `response`, the
+    Gemini API's `usageMetadata` in a body or in each event. None where none is found."""
     try:
         doc = json.loads(text)
     except ValueError:
         doc = None
     if isinstance(doc, dict):
-        u = doc.get("usage")
+        u = doc.get("usage", doc.get("usageMetadata"))
         return u if isinstance(u, dict) else None
     usage: dict[str, Any] | None = None
     for line in text.splitlines():
@@ -226,7 +240,7 @@ def usage_of(text: str) -> dict[str, Any] | None:
         elif isinstance(ev.get("response"), dict):  # Responses: response.created … response.completed
             u = ev["response"].get("usage")
         else:
-            u = ev.get("usage")
+            u = ev.get("usage", ev.get("usageMetadata"))
         if isinstance(u, dict):
             usage = {**(usage or {}), **{k: v for k, v in u.items() if v is not None}}
     return usage
@@ -266,7 +280,11 @@ def layout(req: dict[str, Any], row: dict[str, str] | None) -> list[str]:
     if row is None:
         return [f"  {k}: {len(json.dumps(v, ensure_ascii=False))} chars" for k, v in req.items()]
     mark = row["marker"]
-    lines = [f"  tools: {len(req.get(row['tools']) or [])}"]
+    under = row.get("content", "content")
+    tools = req.get(row["tools"]) or []
+    if group := row.get("tools_in"):
+        tools = [t for g in tools if isinstance(g, dict) for t in g.get(group) or []]
+    lines = [f"  tools: {len(tools)}"]
     if row.get("key"):
         lines.append(f"  {row['key']}: {req.get(row['key'])}")
     role_of = row.get("system_role")
@@ -279,17 +297,20 @@ def layout(req: dict[str, Any], row: dict[str, str] | None) -> list[str]:
         ]
         items = [m for m in items if not (isinstance(m, dict) and m.get("role") == role_of)]
     else:
-        system = _blocks(req.get(row["system"]))
+        told = req.get(row["system"])
+        system = _blocks(told.get(under) if isinstance(told, dict) else told)
     for i, b in enumerate(system):
         cut = " [cache]" if mark and isinstance(b, dict) and b.get(mark) else ""
         lines.append(f"  system[{i}]: {_size(b)} chars{cut}")
     for i, msg in enumerate(items):
         role = msg.get("role", "?") if isinstance(msg, dict) else "?"
-        content = msg.get("content") if isinstance(msg, dict) else msg
+        content = msg.get(under) if isinstance(msg, dict) else msg
         if role_of and isinstance(msg, dict) and content is None:
             content = [msg]  # a Responses item with no content (a function call, its output) is one block itself
         for j, b in enumerate(_blocks(content)):
-            kind = b.get("type", "block") if isinstance(b, dict) else "text"
+            kind = "text" if not isinstance(b, dict) else b.get("type", "block")
+            if isinstance(b, dict) and under == "parts":  # a Gemini part has no type: its field names it
+                kind = next(iter(b), "block")
             cut = " [cache]" if mark and isinstance(b, dict) and b.get(mark) else ""
             lines.append(f"  messages[{i}] {role} [{j}] {kind}: {_size(b)} chars{cut}")
     return lines

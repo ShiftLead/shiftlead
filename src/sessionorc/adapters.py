@@ -18,6 +18,8 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from sessionorc import identity
+from sessionorc.identity import ProcReader
 from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.tmux import PaneInfo
@@ -25,6 +27,41 @@ from sessionorc.tmux import PaneInfo
 log = logging.getLogger("shiftlead.adapters")
 
 SHELLS = {"bash", "zsh", "sh", "fish", "dash", "ksh"}
+
+# the walk every `background` reads by (design §4.3 `background`): how many processes it passes looking for the tool,
+# and how much of a task's command line it keeps
+SHELL_WALK_NODES = 256
+SHELL_CMD_LEN = 120
+
+
+def tool_below(pid: int, proc: ProcReader, comm: str) -> int | None:
+    """The first process from the pane's `pid`, its own included, whose `comm` is `comm` — the pane's own for an ao
+    launch, a descendant under a hand-started shell — breadth first, bounded by `identity.WALK_LIMIT` levels and
+    `SHELL_WALK_NODES` processes. None where there is none."""
+    level, seen = [int(pid)], 0
+    for _ in range(identity.WALK_LIMIT):
+        found = next((p for p in level if proc.comm(p) == comm), None)
+        if found is not None or not level or seen > SHELL_WALK_NODES:
+            return found
+        seen += len(level)
+        level = [c for p in level for c in proc.children(p) or ()]
+    return None
+
+
+def shell_tasks(parents: list[int], proc: ProcReader, is_wrapper: Callable[[list[str]], bool]) -> list[dict]:
+    """The direct children of `parents` that are a tool's command wrapper — `is_wrapper` given the child's argv — as
+    `[{pid, start, cmd}]`, `cmd` the argv of the wrapper's first child, joined and cut to `SHELL_CMD_LEN`."""
+    out = []
+    for child in (c for p in parents for c in proc.children(p) or ()):
+        argv = proc.cmdline(child) or []
+        st = proc.stat(child)
+        if st is None or not is_wrapper(argv):
+            continue
+        kids = [(k.start, k.pid) for c in proc.children(child) or () if (k := proc.stat(c)) is not None]
+        first = proc.cmdline(min(kids)[1]) if kids else None
+        out.append({"pid": child, "start": st.start, "cmd": " ".join(first or [])[:SHELL_CMD_LEN]})
+    return out
+
 
 # how long a tool's `--version` may take (design §4.3 *An upgraded seat tool asks for the smoke*, TD-1650): one bound
 # for every adapter's `tool_version` and the seat smoke's read
@@ -157,6 +194,9 @@ class Adapter(Protocol):
     #                                                      masked from the liveness clock's screen (design §4.3
     #                                                      *An adapter names its volatile rows*, TD-1475);
     #                                                      none named: nothing masked
+    #   limit_dialog(tail_raw: list[str]) -> str | None  the tmux key that closes the tool's usage-limit dialog with
+    #                                                     nothing chosen, where that dialog is on screen, else None
+    #                                                     (design §4.3 *The limit's dialog*, TD-3626)
     #   title(pane_title: str) -> str | None              the session's name as the tool holds it, read from
     #                                                      the terminal title the tool set (tmux `#{pane_title}`,
     #                                                      carried on `PaneInfo.title`) with the tool's own
@@ -226,12 +266,16 @@ class Adapter(Protocol):
     #                                                      *name* because this package cannot build a Profile)
     #                                                      {"reason": "metered"}: the profile is billed by spend,
     #                                                      and its quota is never polled (§4.2a, TD-151)
+    #   metered_spend: bool                               False where `spend` reads subscription turns only, so a
+    #                                                      metered profile is refused at load (§4.3); True unset
     #   spend(profile: str, cursors: dict[str, int]) -> dict
     #                                                      a metered profile's turns since `cursors` (§4.3 *Spend
     #                                                      per turn*, TD-151): {"turns": [Turn], "cursors":
     #                                                      {transcript: byte offset}, "reason": "ok" | why};
     #                                                      a Turn is {at, id, source, offset, response, model,
-    #                                                      input, output, cache_read, cache_write, cost} —
+    #                                                      input, output, cache_read, cache_write, cost} and,
+    #                                                      where a turn sums several calls, `context`, its
+    #                                                      largest one call's size (0 unknown) —
     #                                                      `response` the API response's id, so the home
     #                                                      counts a response once across reads; four token
     #                                                      kinds, never folded; `cost` None where the tool does
@@ -332,6 +376,7 @@ OPTIONAL_METHODS = (
     "install_command",
     "identity",
     "is_home",
+    "limit_dialog",
     "links",
     "mail",
     "make_home",
@@ -361,8 +406,10 @@ FACT_MEMBERS = (
     "env_signin",
     "gaps",
     "implements",
+    "limit_dialog",
     "machine_layers",
     "make_home",
+    "metered_spend",
     "model_arg",
     "own_home",
     "prompt_strings",
@@ -511,6 +558,13 @@ def implements(adapter: object) -> frozenset[str]:
     """The optional methods `adapter` declares (design §4.3 *The conformance suite*): its `implements`,
     each one of `OPTIONAL_METHODS`; none where unset."""
     return frozenset(getattr(adapter, "implements", None) or ())
+
+
+def meters_spend(adapter: object) -> bool:
+    """Whether an amount would bind anything on this adapter, so a metered profile or login of it is taken (design
+    §4.3 *Sign-in, and the subscription*): it has a `spend`, and does not say `metered_spend = False`. The load of
+    `profiles.yml` and the login writer both ask here."""
+    return callable(getattr(adapter, "spend", None)) and bool(getattr(adapter, "metered_spend", True))
 
 
 def marks_errors(adapter: object) -> bool:
