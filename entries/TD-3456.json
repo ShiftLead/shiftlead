@@ -2,22 +2,29 @@
  "id": "TD-3456",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3456",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3456",
  "pr": 6665,
- "entered_at": "2026-12-23T18:06:02Z",
+ "entered_at": "2026-12-23T18:08:49Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "82fe340491a8e1cb535a1687576f35ad0fe21e27",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:06:02Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of 82fe340491a8e1cb535a1687576f35ad0fe21e27. 1 blocking, 2 minor. 1 (blocking) \u00a74.9c 'Which questions hold a holder' defines 'about its work' two ways. The prose reads a pull request number as stuck.about_pr does (#n, n, pr:<n>). The bullet under the table says the last column (nudge, Silent, stuck) is queue.holds_row's answer. holds_row reads only '#n' or the pr field: run at this head with row.prs={6665}, a question to the person with about 'pr:6665' or '6665' gives holds_row False, about_pr True. Table row 4 would then hold the lease but not Silent, against its own 'held, held'. holds_row also matches only TD refs through qid, so it cannot do the 'matched whole' for a job's pr:<n>/board:<id> or an audit's reference. A job's plain ao msg person takes its claim 'pr:<n>' as about, so a builder following TD-3755's 'Holder.waiting comes from holds_row' nudges and replaces a job waiting on the person, and 'never a second copy of the test' leaves them no road. Fix: say which test reads these forms and whether holds_row (and so the Queue's word) is extended to them; make TD-3755's Fix agree, and give it a Done-when case for about 'pr:<n>', not only '#<n>'. 2 (minor) docs/design/4.10-messages.md: the added clause 'a fresh session of the stage that adopts it is held the same way' is in the present tense with no 'designed, not built, TD-3755' mark. It is not true of the code today: own_question reads the outbox alone. 3 (minor) \u00a74.9c act 5 (and TD-3756) say the seat's reply lands in the closed record's mailbox while kept, and closes with nobody told after. The stated reason to close is that a build coming back needs the name. Once it has taken the name, the create supersedes the record in place, so the reply goes to the new run, which never sent the request. Say so, or say that it is accepted.",
+   "by": "ao-shiftlead-first-read-td-3456",
+   "to": "design",
+   "head": "82fe340491a8e1cb535a1687576f35ad0fe21e27",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3456",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:06:50Z",
+    "ended": "2026-12-23T18:08:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 853246,
+      "cache_write": 126753,
+      "input": 20,
+      "output": 12107,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7134
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:08:49Z"
   }
  ],
  "intent": null,
