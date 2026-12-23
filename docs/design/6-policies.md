@@ -1738,6 +1738,9 @@ is agent code and needs no grant; a session doing the same work does.
              pull request merged (§4.9c *A decision already standing is adopted*): no stage and no seat takes
              the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
              (`parts`);
+           - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
+             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763): not
+             read, whether its team is started or not, since nothing is to act until the gate lifts;
            - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
              (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
              (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
@@ -1799,12 +1802,14 @@ is agent code and needs no grant; a session doing the same work does.
            entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
            the last, which is as true of it.
 
-         **One whose entry waits is not read** (*designed, not built*, TD-3762). A pull request no record carries that
+         **One whose entry waits is not read** (*designed, not built*, TD-3762; one a stage record carries, TD-3763). A pull request no record carries that
          the reading's `pr_orders.entry_waits` names (§4.4 *A pull request whose entry waits is no work order*), held by
          a session or not, whatever its checks, is parked until its entry's gate lifts. It would otherwise read
          *no session holds it and no flow carries it* and make the card *needs you* over a date the person set. Its
          `stuck_open` entry is kept with `asked` set, as while it is left to the person (below), so the lift gives it a
-         whole wait. One a record carries is read by its record, as above.
+         whole wait. One a stage record carries with no holder is left the same way, by its record's `gate` above, its
+         `asked` set too. Any other a record carries is read as above: a session at work on it, a merge and a job are
+         each still to act, gate or none.
 
          **Its clock.** Its open time is the latest of:
          - the pull request's **`updated`**: the forge's own, which a push, a comment and a review move —
