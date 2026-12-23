@@ -442,8 +442,14 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
         markup, context, full = _take_context(markup)
     span = _bar_span(markup)
     more: list[dict[str, str]] = []
-    out = {"more": more, "msg": msg, "context": Markup(context), "full": Markup(full), "paths": Markup(paths),
-           "sentence": sentence}
+    out = {
+        "more": more,
+        "msg": msg,
+        "context": Markup(context),
+        "full": Markup(full),
+        "paths": Markup(paths),
+        "sentence": sentence,
+    }
     if span is None:
         return {"html": Markup(markup), **out}
     a, b = span
