@@ -5,19 +5,26 @@
  "object": "6519",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6519",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td3552-tests-audit",
  "pr": 6519,
- "entered_at": "2026-12-23T22:40:03Z",
+ "entered_at": "2026-12-23T23:51:38Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "aa1f8bb2283b2b423332956eb6fdb9e033dec035",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "aa1f8bb2283b2b423332956eb6fdb9e033dec035",
    "at": "2026-12-23T22:40:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at aa1f8bb22. A full-suite coverage run at that head: every line cited as run by no test has no hits, bar one below. The six mutations behind the held-by-no-test findings (guard skipped, minute not given back, first try overwritten, _composer_read True, reanswers kind check, paused_at check), all applied in one full run, are caught by no test: its one failure, test_ui_reread_browser unchanged, passed 3 of 3 alone with the mutations on. The coverage run's 9 failures and 3 errors were not looked into. minor: TD-3560 cites board.py:1697-1700 as run by no test, but line 1699 (if not got) is run; the unrun lines are 1697-1698 and 1700. minor: TD-3557's finding on agent_tick.py:2542 does not say a test already asserts this: test_stage_nudge.py:269 checks tried_at == first, but passes with the mutation because now_iso has whole-second resolution and both tries fall in one second. The fix is to move the clock between the tries in that test, not to add another.",
+   "by": "ao-shiftlead-review-job-pr-6519",
+   "to": "protected-read",
+   "head": "aa1f8bb2283b2b423332956eb6fdb9e033dec035",
+   "at": "2026-12-23T23:51:38Z"
   }
  ],
  "closed_at": null
