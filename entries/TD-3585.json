@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": null,
- "branch": "build-td-3585",
- "pr": 6628,
- "entered_at": "2026-12-23T12:48:03Z",
+ "holder": "ao-shiftlead-build-td-3585",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-23T15:48:01Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,53 +16,23 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "Live read on ac01255: cards, blocks, menu and answer box hold, but the live Queue scrolls sideways on a phone (1419 px at 390). Filed as TD-3699 in PR #6628; the check is Blocked by it.",
-   "by": "ao-shiftlead-build-td-3585",
-   "to": "merge",
-   "head": "a53ff01520361a31e006840828ae09c730087f5f",
-   "run": {
-    "session": "ao-shiftlead-build-td-3585",
-    "team": "ao-grind",
-    "flow": "design-wise-shiftlead",
-    "model": "claude-sonnet-5-6",
-    "tool": "claude-code",
-    "tool_version": "2.1.357 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-23T12:48:02Z",
-    "ended": "2026-12-23T13:02:40Z",
-    "models": {
-     "claude-sonnet-5-6": {
-      "cache_read": 3485267,
-      "cache_write": 204487,
-      "input": 76,
-      "output": 19611,
-      "turns": 36,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.3627
-      }
-     }
-    },
-    "spent_before": {},
-    "asks": 0,
-    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
-   },
-   "at": "2026-12-23T13:02:40Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-23T13:04:54Z",
+ "closed_at": null,
  "spent_before": {
-  "ao-shiftlead-build-td-3585": {}
+  "ao-shiftlead-build-td-3585": {
+   "claude-sonnet-5-6": {
+    "input": 80,
+    "output": 20149,
+    "cache_read": 3766633,
+    "cache_write": 205741,
+    "turns": 38,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.4013
+    }
+   }
+  }
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": 6628,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
 }
