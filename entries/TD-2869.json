@@ -2,22 +2,29 @@
  "id": "TD-2869",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2869",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2869",
  "pr": 6597,
- "entered_at": "2026-12-23T08:03:39Z",
+ "entered_at": "2026-12-23T08:05:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5fcfe9ace82cf33cc69f61b17058fb0efa520e7e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:03:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5fcfe9ace. The rule matches Paul's answer (\"Wait for me\"). AGENTS.md, the memory note and its index line, design \u00a74.9c, the history file and the archived entry all agree, and the Done when holds. One thing blocks. 1. BLOCKING: the primer is left behind. docs/briefs/techlead-context.md \u00a76 (lines 177-182) says which PRs are read before they merge is the flow's to say, that in a flow with no review stage the builder's own review is the only read, and that `held:` \"by itself makes no PR wait\". Its \u00a77 table (line 210) answers \"who reads a PR before it merges\" with \"\u00a74.9c (the team's flow)\" alone. This PR makes it a standing rule that a session holding no stage does wait on a `held:` path, until the person has read the change or said Go. A seat answering from the primer would tell such a session the opposite. This repo's rule is that a change to a standing decision or the merge rules updates the primer in the same PR. Fix: qualify the `held:` sentence, e.g. \"which by itself makes no PR of a flow wait; a session that holds no stage merges a change to one only once the person has read it or said Go (\u00a74.9c *The merge gate under a flow*)\", and widen the \u00a77 row to match. docs/briefs/** is itself a protected path, so the PR will then go through Protected read. 2. Minor: the memory note dates Paul's answer 2026-12-23. The board item (docs/user_attention/archive/2026-12/2026-12-04-29067924.md) records \"Decided: 2026-12-22 by paul\"; the 23rd is the ledger's date for the gate lifting. 3. Minor: AGENTS.md line 169 is 146 characters in a paragraph wrapped at about 120. Re-wrap it.",
+   "by": "ao-shiftlead-review-td-2869",
+   "to": "build",
+   "head": "5fcfe9ace82cf33cc69f61b17058fb0efa520e7e",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2869",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:04:32Z",
+    "ended": "2026-12-23T08:05:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 395874,
+      "cache_write": 80877,
+      "input": 12,
+      "output": 4444,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8151
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:05:30Z"
   }
  ],
  "intent": null,
