@@ -52,7 +52,7 @@ from sessionorc.agent_common import (
 )
 from sessionorc.client import call_sync
 from sessionorc.instants import instant
-from sessionorc.models import DEAD, PERSON, is_ended, is_live, normalize_ref, open_prompts
+from sessionorc.models import DEAD, PERSON, entry_open, is_ended, is_live, normalize_ref, open_prompts
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
@@ -100,17 +100,6 @@ PERSON_ASK_KINDS = ("ask",)  # what reads as a question to the person; `steer` h
 # §4.9b (TD-075 step 2): **Answered for you** follows it, uncounted too — what a teammate answered
 # for the person from the record, each with **Overrule**.
 INBOX_SECTIONS = ("needs", "steering", "waiting", "answered", "later", "fyi", "snoozed")
-
-
-def _entry_open(e: dict[str, Any]) -> bool:
-    """Design §4.10 *One way of being closed*, mirrored for the dicts the RPC hands the page: an
-    entry is open exactly when it is an `ask` or a `steer` with no `closed_reason` —
-    and, for entries written before 2026-09-19, one with no `closed_by` and no `expired_at`."""
-    if e.get("kind") not in (*PERSON_ASK_KINDS, "steer"):
-        return False
-    if e.get("closed_reason"):
-        return False
-    return not (e.get("closed_by") or e.get("expired_at"))
 
 
 def _find_text(*parts: Any) -> str:
@@ -2584,7 +2573,7 @@ def look_review(e: dict[str, Any], seat: str, seat_name: str, handed: Mapping[st
     otherwise the button is drawn when the sender's team has a techlead seat, `seat` being the id it
     takes as the page reads it from `org.yml` (the RPC, `sessionorc`'s own code, reads none) and `seat_name` its name.
     Any other entry is left as it is."""
-    if not e.get("shots") or e.get("kind") != "ask" or not _entry_open(e):
+    if not e.get("shots") or e.get("kind") != "ask" or not entry_open(e):
         return
     hid = str(e.get("snoozed_for") or "")
     if hid:
@@ -3229,7 +3218,7 @@ def needs_person(e: Mapping[str, Any], section: str) -> bool:
     row = e.get("row")
     if row == "board":
         return not e.get("answered") and str(e.get("kind") or "").lower() not in ("watch", "fyi")
-    return not row and _entry_open(dict(e))
+    return not row and entry_open(dict(e))
 
 
 def board_waits(r: Mapping[str, Any]) -> bool:
@@ -3613,18 +3602,18 @@ def inbox_sections(
         snoozed = instant(e.get("snoozed_until"))
         outcome = _outcome_of(e)
         question = e.get("kind") in (*PERSON_ASK_KINDS, "steer")
-        if (snoozed and snoozed > at and (_entry_open(e) or not question)) or (e.get("snoozed_for") and _entry_open(e)):
+        if (snoozed and snoozed > at and (entry_open(e) or not question)) or (e.get("snoozed_for") and entry_open(e)):
             # a look with a reviewer (`snoozed_for`, §4.5a **Send to reviewer**) is set aside until
             # that debt closes, which clears the field: listed with the snoozed, in no count. A
             # question closed while snoozed is not: a press that answers or closes it ends the
             # snooze with it, and it is listed by its close (§4.10 *Snooze*, TD-373)
             out["snoozed"].append(e)
-        elif _entry_open(e) and (e.get("kind") in PERSON_ASK_KINDS or e.get("paused_at") or _orphan_held(e)):
+        elif entry_open(e) and (e.get("kind") in PERSON_ASK_KINDS or e.get("paused_at") or _orphan_held(e)):
             out["needs"].append(e)
         elif director_needs(e) and not e.get("closed_reason"):
             # the director's digest, and an act record under `review: each`: *Needs you*, counted (§4.9b, TD-1936)
             out["needs"].append(e)
-        elif _entry_open(e) and e.get("kind") == "steer":
+        elif entry_open(e) and e.get("kind") == "steer":
             out["steering"].append(e)
         elif outcome and outcome.get("state") == "blocked":
             # counted: work stopped on something only a person can move — until the person replies on it, when it is

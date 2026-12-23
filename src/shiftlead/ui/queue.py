@@ -25,7 +25,7 @@ from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant
-from sessionorc.models import is_ended
+from sessionorc.models import entry_closed, is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
@@ -500,7 +500,7 @@ def director_senders(fleet: Iterable[Mapping[str, Any]] | None) -> set[str]:
 def _mail_open(e: Mapping[str, Any]) -> bool:
     """A mail row that stands open (§4.10 *One way of being closed*): no `closed_reason`, `closed_by` or
     `expired_at`; a note stands open until it leaves the Inbox."""
-    return not (e.get("closed_reason") or e.get("closed_by") or e.get("expired_at"))
+    return not entry_closed(e)
 
 
 def mark_director(sections: Mapping[str, list[dict[str, Any]]], senders: Collection[str]) -> bool:

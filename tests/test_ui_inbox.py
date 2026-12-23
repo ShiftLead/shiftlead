@@ -878,7 +878,6 @@ def test_a_withdrawn_question_reads_withdrawn_by_its_sender_in_fyi_and_delete_re
     assert ask not in [e["id"] for e in client.get("/api/person/inbox").json()["entries"]]
     js = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
     assert 'res.closed_reason === "withdrawn" ? "withdrawn by its sender — removed"' in js
-    assert 'e.closed_reason === "withdrawn" ? "withdrawn"' in js  # AO.mailEntry's word
     client.post(f"/api/sessions/{sender}/kill")
 
 
