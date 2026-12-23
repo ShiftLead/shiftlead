@@ -69,7 +69,8 @@ def test_a_repo_page_move_names_the_repos_own_neighbours_and_lands_past_the_othe
     with pytest.raises(rank.Refused, match="not adjacent"):
         rank.intent(cards, ["a#TD-005"], "a#TD-001", "a#TD-003", "person", at)
     it = rank.intent(cards, ["a#TD-005"], "a#TD-001", "a#TD-003", "person", at, scope="a")
-    assert it["scope"] == "a" and it["prevs"] == [] and it["nexts"] == ["b#TD-006"]  # the cards remembered: a's
+    # the cards remembered: a's, beyond the named ones
+    assert it["scope"] == "a" and it["prevs"] == [] and it["nexts"] == ["b#TD-006"]
     rank.derive(it, cards, keys := {})
     assert _ups(cards, keys) == ["a#TD-001", "a#TD-005", "b#TD-002", "a#TD-003", "b#TD-004", "b#TD-006"]
     # ⤒ on repo b's page: prev the whole-order card just before b's first, so it lands directly above b#TD-002
