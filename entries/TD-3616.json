@@ -2,25 +2,77 @@
  "id": "TD-3616",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3616",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3616",
  "pr": 6644,
- "entered_at": "2026-12-23T14:49:37Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-23T16:01:16Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3616",
+   "to": "review",
+   "head": "5b2b7292c5f3fb0dd1877519a4ccfaa84536f63b",
+   "run": {
+    "session": "ao-shiftlead-build-td-3616",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:49:36Z",
+    "ended": "2026-12-23T16:01:16Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 11013,
+      "cache_write": 27084,
+      "input": 6,
+      "output": 4479,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0078
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 9676102,
+      "cache_write": 187463,
+      "input": 140,
+      "output": 41922,
+      "turns": 65,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.137
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:01:16Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3616": {}
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "check_waits": null
 }
