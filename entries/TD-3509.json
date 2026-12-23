@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3509",
+ "holder": null,
  "branch": "design-td-3509",
  "pr": 6598,
  "entered_at": "2026-12-23T17:30:01Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T17:30:01Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6598 at 0505f19a: ready. 6 minor findings, none blocking; 1-5 are the second read's, each re-checked and confirmed, 6 is new. (1) 6-policies rule 13 keeps a lifts pull request's stuck row from the Inbox only 'while it holds an entry up', against 4.4, 4.5 and 4.5a (no item, no row, never the Inbox); TD-3632 has it right. (2) 4.4's event-runner paragraph ('each lift its own PR', 'opens those PRs and merges none', closed lift never reopened) has no TD-3509 mark. (3) 4.9c 'Pull requests nobody holds' names kind lifts in its trigger but not in the list of job kinds or the brief-by-kind words. (4) history TD-3509's 4.7 line says ao repo's count of lift orders ends with TD-3633; 4.7 and TD-3633 keep the count for lifts/ heads. (5) the synopsis leaves out that a stuck lifts pull request holding up no carded entry, in a repo with no team, shows only in the Repo page's Review list. (6) history TD-3509 says '140 merged lifts on 39 days' from 2026-10-26 to 2026-12-21: the forge gives 140 merged, on 29 distinct UTC days (30-31 in US zones); 39 is the count of days any lift PR was opened through 2026-12-23.",
+   "by": "ao-shiftlead-fact-check-td-3509",
+   "to": "merge",
+   "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3509",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T17:31:02Z",
+    "ended": "2026-12-23T17:32:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 487383,
+      "cache_write": 83224,
+      "input": 14,
+      "output": 4017,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4218
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T17:32:44Z"
   }
  ],
  "intent": null,
@@ -607,6 +653,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
