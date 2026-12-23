@@ -10,6 +10,8 @@ import pytest
 from test_queue import TODAY
 from test_ui_inbox_ledger import MANAGER, _start_world
 
+from sessionorc import board, workorders
+from shiftlead.ui.app import _no_line
 from shiftlead.ui.ticket import kept_drawn, step_of
 
 pytestmark = pytest.mark.unit
@@ -58,6 +60,13 @@ def test_another_repos_cards_are_counted_apart():
     cards = [_card(1), _card(2), _card(3), other]
     got = kept_drawn(cards)
     assert got[0]["steps"]["n"] == 3 and got[1] == {"card": other}
+
+
+def test_the_refusals_that_say_a_line_is_closed_are_the_homes_own_words():
+    """`_no_line`'s pattern, which the page's **All done** reads too (`data-closed`)."""
+    assert _no_line(workorders.NO_LINE.format(ref="board:0000000a"))
+    assert _no_line(f"board:0000000a was closed 2026-12-23: {board.MOVED}")
+    assert not _no_line(board.MOVED) and not _no_line("the tree is locked")
 
 
 # -- the page ------------------------------------------------------------------------------------------------------

@@ -1547,13 +1547,17 @@ HAND_OLDER = "the host agent is older than this page (it does not know find_only
 HAND_UNCHECKED = "could not check whether this was handed: {words}"
 
 
+# a refusal that says the line is closed already: `workorders.NO_LINE`'s, or a closed item's (a v3 board reads the
+# archive first: *<ref> was closed <date>: …*, ledgerboard v3.0, TD-1881). One pattern, read here by `_no_line` and by
+# the page's **All done** (`data-closed`, TD-3497), so it is written in what both regex dialects read
+_NO_LINE_HEAD, _, _NO_LINE_TAIL = workorders.NO_LINE.partition("{ref}")
+CLOSED_LINE = f"^{re.escape(_NO_LINE_HEAD)}.*{re.escape(_NO_LINE_TAIL)}| was closed .*{re.escape(board_mod.MOVED)}"
+templates.env.globals["closed_line"] = CLOSED_LINE
+
+
 def _no_line(words: str) -> bool:
-    """Whether a refusal is `workorders.NO_LINE`'s, or a closed item's (ledgerboard v3.0, TD-1881): the line closed
-    or reworded since it was read."""
-    head, _, tail = workorders.NO_LINE.partition("{ref}")
-    words = str(words)
-    # a v3 board reads the archive first: an item a first press closed is refused *<ref> was closed <date>: …*
-    return (words.startswith(head) and tail in words) or (" was closed " in words and board_mod.MOVED in words)
+    """Whether a refusal says the line closed or was reworded since it was read (`CLOSED_LINE`)."""
+    return re.search(CLOSED_LINE, str(words)) is not None
 
 
 def _still_running(got: Any) -> dict[str, Any] | None:
