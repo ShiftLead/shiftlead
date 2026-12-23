@@ -17,7 +17,7 @@ import mimetypes
 import os
 import re
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -5419,6 +5419,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         beside it, as the header's does, never answering with its Focus. The prompt's first sentence names the item
         (`WORK_ITEM`).
 
+        **The grouped steps** (TD-3497, §4.5 screen 12): `items`, `[{card, item}]`, one per line the box showed, in
+        place of `card` and `item` — the road of one kept card's item on the first surviving line's archived entry
+        (`steps_start`), the prompt naming the lines in order (`repoconfig.WORK_STEPS`).
+
         **One press per entry at a time** (TD-1984): once `ref` is settled the road holds `_START_LOCKS[qid(repo,
         ref)]` through the `create`, re-reading the records and meeting them again under it, so of two racing
         presses the second answers `{focus}` to the first's session."""
@@ -5428,6 +5432,14 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         repo, ref = str(body.get("repo") or ""), str(body.get("id") or "")
         card_id = str(body.get("card") or "")
         item = str(body.get("item") or "") if card_id else ""
+        # the grouped steps' press (§4.5 screen 12 *The grouped steps*, TD-3497): `items`, a card and an item a line
+        pairs = [
+            (str(x.get("card") or ""), str(x.get("item") or ""))
+            for x in (body.get("items") if isinstance(body.get("items"), list) else ())
+            if isinstance(x, dict)
+        ]
+        if "items" in body:
+            card_id = item = ""
         root = next((p for p in hosts.local_host().repos() if Path(p).expanduser().name == repo), None)
         if root is None:
             raise HTTPException(404, f"no registered repo is named {repo!r} — ao repo --all lists them")
@@ -5465,12 +5477,20 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         records = await call("list")
         reading = {"cards": cards, "completed": completed, "origins": origins, "pr_refs": pr_refs, "holds": holds}
         kept = None  # a kept card's press (§4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618)
-        if card_id:
+        steps: list[str] = []  # the grouped steps' surviving lines, in order (TD-3497)
+        if "items" in body:
+            ref, type_, steps, ids = await steps_start(h, records, reading, pairs, repo)
+            # one card of every listed entry, so the person's own session on any of them is opened, never a second
+            kept = card = {"id": ids[0], "ids": ids}
+            card_id, entry = ids[0], {"id": ref, "type": type_}
+        elif card_id:
             card = next((c for c in cards if c.get("id") == card_id), None)
             kept = next((c for c in completed if c.get("id") == card_id), None) if card is None else None
             if kept is None and card is None and entry is None:
                 kept = {}  # found nowhere while `id` is no open entry: the kept path, and its refusal
-        if kept is not None:
+        if steps:
+            pass
+        elif kept is not None:
             ref, type_, waits = await kept_start(h, records, reading, kept, card_id, item, repo, ref)
             card, entry = kept, {"id": ref, "type": type_}
         elif card_id:  # a Queue card: the entry is the card's `start` now, not *for you*
@@ -5507,7 +5527,9 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 held_by = dict(met["other"])
             mine, rest = card_entries(card) if card is not None and kept is None else ([qid(repo, ref)], [])
             walk = False  # the header's press on a card where two or more items count (TD-1340)
-            if kept is not None:  # every Decide and Do item of the kept card by its id; the rest none (TD-1618)
+            if steps:  # the lines, in their order (TD-3497)
+                mine, rest = steps, []
+            elif kept is not None:  # every Decide and Do item of the kept card by its id; the rest none (TD-1618)
                 mine, rest = waits, []
             elif card is not None:  # every Decide and Do item, by its id (§4.5 screen 12 *Started from an item*)
                 with contextlib.suppress(Exception):  # unread, *waits on me* is the card's ledger entries
@@ -5596,6 +5618,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "item": item,
                 "walk": walk,
                 "kept": kept is not None,
+                "steps": steps,
                 "held": held_by,  # the holder sentence, on the form road's prompt too (TD-1984)
             }
             # card-less: every `form()` below keeps it, since the form road's prompt travels in a URL (TD-1903)
@@ -6539,6 +6562,48 @@ async def kept_start(
     type_ = str(types.get(here) or "")
     type_ = type_ if type_ in orgmod.ENTRY_TYPES else orgmod.ENTRY_TYPES[0]
     return here.partition("#")[2], type_, waits_on_me([], wants)
+
+
+async def steps_start(
+    h: Any,
+    records: list[dict[str, Any]],
+    reading: Mapping[str, Any],
+    pairs: Sequence[tuple[str, str]],
+    repo: str,
+) -> tuple[str, str, list[str], list[str]]:
+    """The grouped steps' checks on `/api/ledger/start` (§4.5 screen 12 *The grouped steps*, TD-3497): each `(card,
+    item)` checked as a kept card's item is — the card kept, the item one of its Decide or Do items and its `on_row` an
+    entry of that card in `repo` — each on its own, one that fails dropped, and a press left with none refused. Answers
+    the first survivor's `TD-NNN` and type, the surviving items in the order given, and the listed entries' `qid`s,
+    the first survivor's first."""
+    nope = HTTPException(409, "none of the listed steps is still open — nothing was started")
+    try:
+        got = (await card_mail(h, records, card_index(reading)))[1]
+    except Exception as e:  # never started unchecked
+        raise nope from e
+    completed = {str(c.get("id")): c for c in reading.get("completed") or [] if isinstance(c, dict)}
+
+    def norm(q: Any) -> str:
+        name, _, tid = str(q or "").partition("#")
+        return qid(name, tid) if TD_REF.fullmatch(tid) else str(q or "")
+
+    found: list[tuple[str, str, str]] = []  # (qid, type, item)
+    for card_id, item in pairs:
+        card = completed.get(card_id)
+        if not card or not item or any(f[2] == item for f in found):
+            continue
+        wants = card_wants((got.get("cards") or {}).get(card_id), "", False)
+        m = next((m for w in WANTS for m in wants.get(w) or () if str(m.get("item") or "") == item), None)
+        here = norm((m or {}).get("on_row"))
+        if m is None or here.partition("#")[0] != repo or here not in map(norm, card.get("ids") or ()):
+            continue
+        types = {norm(k): v for k, v in (card.get("types") or {}).items()}
+        type_ = str(types.get(here) or "")
+        found.append((here, type_ if type_ in orgmod.ENTRY_TYPES else orgmod.ENTRY_TYPES[0], item))
+    if not found:
+        raise nope
+    first, type_, _ = found[0]
+    return first.partition("#")[2], type_, [f[2] for f in found], list(dict.fromkeys(f[0] for f in found))
 
 
 def _with_you(card: Any, item: str) -> str | None:

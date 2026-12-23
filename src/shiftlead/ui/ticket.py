@@ -17,6 +17,10 @@ from sessionorc.queue import DISK_WORD
 from shiftlead.ui.common import _clock, disk_title, templates
 from shiftlead.ui.queue import ANSWERED_CASES, acted_on, note_ids
 
+# the fewest of one repo's cards that are drawn as one, and how many of its lines are drawn before the fold
+STEPS_AT, STEPS_SHOWN = 3, 3
+_RANK = {"high": 0, "medium": 1, "low": 2}
+
 PRIORITIES = {"high": "High", "medium": "Medium", "low": "Low"}
 
 
@@ -411,5 +415,57 @@ def item(markup: str, want: str = "decide", href: str = "") -> dict[str, Any]:
     return {"html": Markup(markup[:a] + lines + new + markup[b:]), "more": more, "msg": msg}
 
 
+def step_of(c: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """A kept card's one step (§4.5 screen 12 *The grouped steps*, TD-3497): its only item for the person, where that is
+    one board line of kind `act`; else None. A note that asks nothing (*Read*) is no item for the person; an item *with
+    you* or answered, which the card draws, is one."""
+    w = c.get("wants") or {}
+    items = [*(w.get("decide") or ()), *(w.get("do") or ())]
+    if c.get("group") != "kept" or len(items) != 1 or w.get("with_you") or w.get("answered"):
+        return None
+    m = items[0]
+    ok = str(m.get("item") or "").startswith("board:") and str(m.get("board_kind") or "").lower() == "act"
+    return m if ok else None
+
+
+def kept_drawn(cards: Any) -> list[dict[str, Any]]:
+    """The kept cards as *Recently completed* draws them: a `{steps}` for each repo with `STEPS_AT` or more cards
+    `step_of` takes, drawn first, then every other card as `{card}`, in the order given. `steps` is `{repo, n, lines,
+    items, ref, href}` — `lines` the cards, each with its step (`m`), highest priority first, then oldest by its entry's
+    close; `items` the `{card, item}` the **Start session** sends, one for each line, the folded among them; `ref` the
+    first line's entry, which it starts on. Every card stays one card to the counts, the picks and the find."""
+    cards = list(cards or ())
+    by: dict[str, list[dict[str, Any]]] = {}
+    for c in cards:
+        if (m := step_of(c)) is not None:
+            by.setdefault(str((c.get("top") or {}).get("repo") or ""), []).append({"c": c, "m": m})
+
+    def order(x: dict[str, Any]) -> tuple[int, str, str]:
+        top = x["c"].get("top") or {}
+        return (_RANK.get(str(top.get("priority") or "").lower(), 3), str(x["c"].get("closed") or ""), x["c"]["id"])
+
+    out: list[dict[str, Any]] = []
+    grouped: set[str] = set()
+    for repo, got in by.items():
+        if not repo or len(got) < STEPS_AT:
+            continue
+        lines = sorted(got, key=order)
+        grouped |= {str(x["c"]["id"]) for x in lines}
+        first = lines[0]["c"]
+        out.append(
+            {
+                "steps": {
+                    "repo": repo,
+                    "n": len(lines),
+                    "lines": lines,
+                    "items": [{"card": x["c"]["id"], "item": x["m"]["item"]} for x in lines],
+                    "ref": str((first.get("top") or {}).get("id") or ""),
+                }
+            }
+        )
+    return [*out, *({"card": c} for c in cards if str(c["id"]) not in grouped)]
+
+
+templates.env.globals["kept_drawn"] = kept_drawn
 templates.env.globals["ticket_view"] = view
 templates.env.globals["ticket_item"] = item
