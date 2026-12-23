@@ -6,21 +6,21 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6589",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T062830Z",
  "pr": 6589,
- "entered_at": "2026-12-23T09:06:58Z",
+ "entered_at": "2026-12-23T09:09:31Z",
  "counts": {
   "fact-check:changes-wanted": 3,
   "build:work-pushed": 3
  },
  "moves": 6,
- "offers": 1,
- "waits": null,
- "person_line": null,
+ "offers": 0,
+ "waits": "person",
+ "person_line": "8a241cdf",
  "verdicts": {
   "fact-check": {
-   "head": "dde0eb0743d8201505d8ffdaa6d7dc00d6bf4716",
+   "head": "8add3e4fb3184d8ef3a8c481aec7a5c13c6da6fd",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -79,6 +79,15 @@
    "to": "fact-check",
    "head": "8add3e4fb3184d8ef3a8c481aec7a5c13c6da6fd",
    "at": "2026-12-23T09:06:58Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8add3e4fb. Every other changed sentence checked matches the code. Neither finding asks the code to change. 1 (blocking) docs/design/4.7-cli.md, ao disk: 'or, where the host's temporary disk is full, room: 28 of 30 live, disk full, 3% free'. The code prints this only when the count and the memory both have room: _room_reading (src/sessionorc/agent.py ~2056-2063) sets why=disk only when why is still None, and roomwait.room_line prints 'disk full' only for why=disk. A full-disk host that is also at its cap or short of memory prints the '<n>% memory free' line. Say it is printed where the full disk is why the host has no room (count and memory having room). 2 (not blocking; older text in a row this PR edits) docs/design/4.5a-controls.md, team card: Repo facet: 'until then ... one that settles or waits is in no segment'. Only a pickable entry that settles or waits is left out (teamrun.lane_kinds subtracts for_page == pickable alone); a design or live-check one stays in its segment. 4.5-ui.md (a pickable entry that settles or waits) and 4.4 (keeps its page kind) in this PR say it correctly.",
+   "by": "ao-shiftlead-fact-check-job-pr-6589",
+   "to": "person",
+   "head": "8add3e4fb3184d8ef3a8c481aec7a5c13c6da6fd",
+   "at": "2026-12-23T09:09:31Z"
   }
  ],
  "closed_at": null,
