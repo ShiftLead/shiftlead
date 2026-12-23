@@ -13,13 +13,53 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix it, read again": {
+   "blocked": true
+  },
+  "Go on, fix later": "second-read",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "0d55467b8d6a-b4f4fc91dadd6cc4",
+  "ask": "Should this design go back once more to stop a Personal entry being filed twice, or move on as it is?",
+  "context": "First read of PR #6601 at 496b492c0. One thing to fix before it ships; four small ones. 1. build-changing. \u00a74.9f \"The home files the entry itself\": filing a Personal entry can file it twice. The number is taken by the push, and a failed part is tried again, planned \"with a new number where the old one is taken\". Nothing says how a retry knows its own earlier push landed: a push accepted by origin whose reply was lost, or a home stopped after the push and before the part is written `filed`, is planned again, finds its own number taken and commits a second entry. The text covers a stop between the push and the file's claim, not this. TD-3640's Done when asks for \"once\" and tests only a refused push and a dead network. Say how the writer finds its own commit at origin's head before it plans (for example an `Id take` or a line naming the part id, which plan_new can write), and add the two cases to Done when. 2. minor. \u00a76 \"Pull: the main checkout follows origin\" fast-forwards every checkout in the home's registry. \u00a74.9f has the home put Personal's checkout there, lists what does not apply to it (seams, teams, lanes) and not the pull. TD-3640's Done when says \"the person's checkout, clean or dirty, is never written\". Say whether Personal is pulled (and narrow that test to the writer) or is exempt. 3. minor. The sorter's prompt and transcript hold every note and every project's open titles, and any session may read them with `ao transcript sorter` or `ao tail` (rpc_transcript has no gate; only tools shells are refused). The intake calls are refused to sessions and a techlead is handed \"nothing of the rest\". Either refuse those reads of the sorter record to a session or say it can be read, in \u00a74.9f and the synopsis. 4. minor. With no Personal repo set, \u00a74.9f does not say how the home tells a part that is no repo's (\"No project fits this\", made Ready to send once a repo is set) from one the sorter merely could not place. \"What the home checks\" allows a place of Personal without \"where one is set\", and the sorter is given an account \"for Personal\". Say what place such a part is stored with. 5. minor. `about:` is a new key of a repo's .shiftlead.yml, and \u00a75's per-repo block of that file does not list it; it is named only in the comment on settings.yml's `repos:` line.",
+  "answers": {
+   "Fix it, read again \u2014 A designer session says how a retry finds its earlier push, answers the four small points, and it is read once more.": {
+    "blocked": true
+   },
+   "Go on, fix later \u2014 A session takes it to the second read as written; the double filing and small points stay open for that read or the builders.": "second-read",
+   "Not yet \u2014 Nobody works on it and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Adding entries from any page in your own words: an agent sorts them, you approve each one, and private items go to a Personal repo. This is the design, with no code.",
+   "rounds": [
+    "First read, 23 December: Seven things needed fixing: left-over words, possible repeats, places with no techlead, large files and hand-off details.",
+    "First read, 23 December: Seven more: files leaking between parts, unsorted notes, a sorter that stops, and bad answers.",
+    "First read, 23 December: One that mattered: a login's own settings could give the sorter tools back. Five small ones.",
+    "First read, 23 December: One that matters: a retried save to Personal can file the same entry twice. Four small ones."
+   ],
+   "open": "A retry cannot tell its own earlier save landed. Small points: checkout updates, who can read the sorter's conversation, unfitting items before Personal exists, and one undocumented setting.",
+   "links": [
+    "[Pull request #6601](https://github.com/ShiftLead/shiftlead/pull/6601)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/496b492c0b4c9a25bbf62ae502ecd16c97f58770/docs/synopses/TD-3500.md)"
+   ],
+   "full": "First read of PR #6601 at 496b492c0. One thing to fix before it ships; four small ones. 1. build-changing. \u00a74.9f \"The home files the entry itself\": filing a Personal entry can file it twice. The number is taken by the push, and a failed part is tried again, planned \"with a new number where the old one is taken\". Nothing says how a retry knows its own earlier push landed: a push accepted by origin whose reply was lost, or a home stopped after the push and before the part is written `filed`, is planned again, finds its own number taken and commits a second entry. The text covers a stop between the push and the file's claim, not this. TD-3640's Done when asks for \"once\" and tests only a refused push and a dead network. Say how the writer finds its own commit at origin's head before it plans (for example an `Id take` or a line naming the part id, which plan_new can write), and add the two cases to Done when. 2. minor. \u00a76 \"Pull: the main checkout follows origin\" fast-forwards every checkout in the home's registry. \u00a74.9f has the home put Personal's checkout there, lists what does not apply to it (seams, teams, lanes) and not the pull. TD-3640's Done when says \"the person's checkout, clean or dirty, is never written\". Say whether Personal is pulled (and narrow that test to the writer) or is exempt. 3. minor. The sorter's prompt and transcript hold every note and every project's open titles, and any session may read them with `ao transcript sorter` or `ao tail` (rpc_transcript has no gate; only tools shells are refused). The intake calls are refused to sessions and a techlead is handed \"nothing of the rest\". Either refuse those reads of the sorter record to a session or say it can be read, in \u00a74.9f and the synopsis. 4. minor. With no Personal repo set, \u00a74.9f does not say how the home tells a part that is no repo's (\"No project fits this\", made Ready to send once a repo is set) from one the sorter merely could not place. \"What the home checks\" allows a place of Personal without \"where one is set\", and the sorter is given an account \"for Personal\". Say what place such a part is stored with. 5. minor. `about:` is a new key of a repo's .shiftlead.yml, and \u00a75's per-repo block of that file does not list it; it is named only in the comment on settings.yml's `repos:` line.",
+   "recommend": "Fix it, read again",
+   "because": "The fix is about one sentence and two test cases, and a builder following the text as written could file your entry twice.",
+   "by": "ao-shiftlead-first-read-td-3500"
+  },
+  "at": "2026-12-23T22:35:58Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,42 +458,7 @@
    "at": "2026-12-23T22:35:58Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should this design go back once more to stop a Personal entry being filed twice, or move on as it is?",
-  "context": "First read of PR #6601 at 496b492c0. One thing to fix before it ships; four small ones. 1. build-changing. \u00a74.9f \"The home files the entry itself\": filing a Personal entry can file it twice. The number is taken by the push, and a failed part is tried again, planned \"with a new number where the old one is taken\". Nothing says how a retry knows its own earlier push landed: a push accepted by origin whose reply was lost, or a home stopped after the push and before the part is written `filed`, is planned again, finds its own number taken and commits a second entry. The text covers a stop between the push and the file's claim, not this. TD-3640's Done when asks for \"once\" and tests only a refused push and a dead network. Say how the writer finds its own commit at origin's head before it plans (for example an `Id take` or a line naming the part id, which plan_new can write), and add the two cases to Done when. 2. minor. \u00a76 \"Pull: the main checkout follows origin\" fast-forwards every checkout in the home's registry. \u00a74.9f has the home put Personal's checkout there, lists what does not apply to it (seams, teams, lanes) and not the pull. TD-3640's Done when says \"the person's checkout, clean or dirty, is never written\". Say whether Personal is pulled (and narrow that test to the writer) or is exempt. 3. minor. The sorter's prompt and transcript hold every note and every project's open titles, and any session may read them with `ao transcript sorter` or `ao tail` (rpc_transcript has no gate; only tools shells are refused). The intake calls are refused to sessions and a techlead is handed \"nothing of the rest\". Either refuse those reads of the sorter record to a session or say it can be read, in \u00a74.9f and the synopsis. 4. minor. With no Personal repo set, \u00a74.9f does not say how the home tells a part that is no repo's (\"No project fits this\", made Ready to send once a repo is set) from one the sorter merely could not place. \"What the home checks\" allows a place of Personal without \"where one is set\", and the sorter is given an account \"for Personal\". Say what place such a part is stored with. 5. minor. `about:` is a new key of a repo's .shiftlead.yml, and \u00a75's per-repo block of that file does not list it; it is named only in the comment on settings.yml's `repos:` line.",
-  "answers": {
-   "Fix it, read again \u2014 A designer session says how a retry finds its earlier push, answers the four small points, and it is read once more.": {
-    "blocked": true
-   },
-   "Go on, fix later \u2014 A session takes it to the second read as written; the double filing and small points stay open for that read or the builders.": "second-read",
-   "Not yet \u2014 Nobody works on it and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Adding entries from any page in your own words: an agent sorts them, you approve each one, and private items go to a Personal repo. This is the design, with no code.",
-   "rounds": [
-    "First read, 23 December: Seven things needed fixing: left-over words, possible repeats, places with no techlead, large files and hand-off details.",
-    "First read, 23 December: Seven more: files leaking between parts, unsorted notes, a sorter that stops, and bad answers.",
-    "First read, 23 December: One that mattered: a login's own settings could give the sorter tools back. Five small ones.",
-    "First read, 23 December: One that matters: a retried save to Personal can file the same entry twice. Four small ones."
-   ],
-   "open": "A retry cannot tell its own earlier save landed. Small points: checkout updates, who can read the sorter's conversation, unfitting items before Personal exists, and one undocumented setting.",
-   "links": [
-    "[Pull request #6601](https://github.com/ShiftLead/shiftlead/pull/6601)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/496b492c0b4c9a25bbf62ae502ecd16c97f58770/docs/synopses/TD-3500.md)"
-   ],
-   "full": "First read of PR #6601 at 496b492c0. One thing to fix before it ships; four small ones. 1. build-changing. \u00a74.9f \"The home files the entry itself\": filing a Personal entry can file it twice. The number is taken by the push, and a failed part is tried again, planned \"with a new number where the old one is taken\". Nothing says how a retry knows its own earlier push landed: a push accepted by origin whose reply was lost, or a home stopped after the push and before the part is written `filed`, is planned again, finds its own number taken and commits a second entry. The text covers a stop between the push and the file's claim, not this. TD-3640's Done when asks for \"once\" and tests only a refused push and a dead network. Say how the writer finds its own commit at origin's head before it plans (for example an `Id take` or a line naming the part id, which plan_new can write), and add the two cases to Done when. 2. minor. \u00a76 \"Pull: the main checkout follows origin\" fast-forwards every checkout in the home's registry. \u00a74.9f has the home put Personal's checkout there, lists what does not apply to it (seams, teams, lanes) and not the pull. TD-3640's Done when says \"the person's checkout, clean or dirty, is never written\". Say whether Personal is pulled (and narrow that test to the writer) or is exempt. 3. minor. The sorter's prompt and transcript hold every note and every project's open titles, and any session may read them with `ao transcript sorter` or `ao tail` (rpc_transcript has no gate; only tools shells are refused). The intake calls are refused to sessions and a techlead is handed \"nothing of the rest\". Either refuse those reads of the sorter record to a session or say it can be read, in \u00a74.9f and the synopsis. 4. minor. With no Personal repo set, \u00a74.9f does not say how the home tells a part that is no repo's (\"No project fits this\", made Ready to send once a repo is set) from one the sorter merely could not place. \"What the home checks\" allows a place of Personal without \"where one is set\", and the sorter is given an account \"for Personal\". Say what place such a part is stored with. 5. minor. `about:` is a new key of a repo's .shiftlead.yml, and \u00a75's per-repo block of that file does not list it; it is named only in the comment on settings.yml's `repos:` line.",
-   "recommend": "Fix it, read again",
-   "because": "The fix is about one sentence and two test cases, and a builder following the text as written could file your entry twice.",
-   "by": "ao-shiftlead-first-read-td-3500"
-  },
-  "at": "2026-12-23T22:35:58Z",
-  "nonce": "0d55467b8d6a-b4f4fc91dadd6cc4",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3500": {
