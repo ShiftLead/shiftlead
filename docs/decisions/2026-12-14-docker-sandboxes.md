@@ -324,7 +324,18 @@ private scratch repo all worked. A root search of the sandbox's files and proces
 The balanced policy refuses Grok's hosts (`*.x.ai`, `*.grok.com`) and `accounts.google.com`; each was allowed for the one
 sandbox that needs it.
 
-Not tried yet: a real login and its refresh on each CLI, `ao`, a container node's image as the template.
+**Real logins** (Paul signed in; a refresh was forced by back-dating the stored expiry; no token was printed):
+
+| CLI | Answers a prompt | Where the credential is | After a forced refresh |
+|---|---|---|---|
+| Claude Code, subscription | Yes | On the host. The sandbox's `.credentials.json` holds placeholders, and a root search for a real token found none | Answers; new expiry, the same placeholders |
+| Grok Build, subscription | Yes | **Inside the sandbox**: the real access and refresh tokens, in `~/.grok/auth.json` | Answers; both tokens changed, inside |
+| Gemini CLI | Yes, on `gemini-3.5-flash-lite`; `gemini-3.8-flash` got Google's 503 *high demand* | It ended on an **API key**, not the Google login, kept in a file **inside the sandbox**. `sbx`'s `google` secret is made for an API key and would keep it out; not tried | An API key has none |
+| Codex, subscription | Not signed in yet | The sign-in runs on the host and answers on `localhost:1455`, which a browser on another machine cannot reach | |
+
+So the guard covers Claude's subscription, GitHub, and any API key sent in a header; a Grok subscription login is not covered.
+
+Not tried yet: Codex's login, two logins of one service side by side, `ao`, a container node's image as the template.
 
 ## Questions for Paul
 
