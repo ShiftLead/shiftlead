@@ -21,7 +21,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, hosts, ledgerboard, mail, paths
+from sessionorc import cadence, entryid, hosts, ledgerboard, mail, paths
 from sessionorc import ledger as ledger_mod
 from sessionorc import seams as seams_mod
 from sessionorc.agent_common import RpcError, log
@@ -40,7 +40,7 @@ SCRIPTS = ("scripts/ledger_next_id.py", "files/scripts/ledger_next_id.py")  # a 
 IDS_SCRIPT = "ledger_next_id.py"  # as a pinned tree's `files/scripts/` holds it
 SYNCED = "232f2ad"  # the agent-cadence release that ships the id script (TD-970); a checkout before it is refused
 SCRIPT_SLACK = 5.0  # the script's race ends this far before the call's deadline
-TID = re.compile(r"TD-\d+")
+TID = re.compile(entryid.ID)
 GITHUB = re.compile(
     r"^(?:https?://(?:[^@/]+@)?|ssh://(?:[^@/]+@)?|[^@/]+@)github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$"
 )
@@ -443,7 +443,7 @@ def _record_given(key: str, ids: list[str], by: str, take: str | None = None) ->
         given = [g for g in rec.get("given") or [] if isinstance(g, dict)]
         call = uuid.uuid4().hex[:12]
         given += [{"id": i, "by": by, "at": at, "call": call} | ({"take": take} if take else {}) for i in ids]
-        store[key] = {"last": max([last, *(int(i[3:]) for i in ids)]), "given": given[-GIVEN_KEEP:]}
+        store[key] = {"last": max([last, *(entryid.number(i) for i in ids)]), "given": given[-GIVEN_KEEP:]}
         _save(store)
 
 

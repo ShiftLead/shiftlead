@@ -45,6 +45,7 @@ from sessionorc import (
     director_work,
     diskbook,
     endedbook,
+    entryid,
     gil,
     heap,
     hosts,
@@ -6007,7 +6008,7 @@ class HostAgent(
     def _ledger_entry(self, s: Session, ref: str) -> dict[str, Any] | None:
         """Entry `ref` of the home's reading of the record's repo, marks and all; None for a reference
         that is no ledger id, or a repo not read."""
-        if not ref.startswith("TD-"):
+        if not entryid.has_prefix(ref):
             return None
         entries = ((self._repos.get(s.repo or "") or {}).get("ledger") or {}).get("entries") or []
         return next((e for e in entries if isinstance(e, dict) and e.get("id") == ref), None)

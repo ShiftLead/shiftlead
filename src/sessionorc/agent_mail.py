@@ -23,6 +23,7 @@ from sessionorc import (
     adapters,
     agent_common,
     director_work,
+    entryid,
     hosts,
     ledgerboard,
     mail,
@@ -272,7 +273,7 @@ FORM_NO_DEFAULT = "a form is filled, never pressed: it is no default — mark a 
 # §4.10 *An `ask` that lifts the person's gate* (TD-1829, built by TD-1833): the send's refusals, in its words
 LIFT_SECTION = "(design §4.10 *An `ask` that lifts the person's gate*)"
 LIFT_TO_PERSON = f"a lifting ask is put to the person directly — ao msg person --kind ask --lift … {LIFT_SECTION}"
-_LIFT_ABOUT_RE = re.compile(r"(?:(?P<repo>[^#\s]+)#)?(?P<id>TD-\d+)", re.IGNORECASE)
+_LIFT_ABOUT_RE = entryid.REF_RE
 
 
 def lift_lines(lift: Any) -> list[str]:
