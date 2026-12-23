@@ -37,10 +37,10 @@
    "read_from": "0af3fcf1862398868ffcd1bf645613397561c78b"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
  "measure": "done",
  "measure_by": "2026-12-23T21:23:16Z",
- "offers": 0,
+ "offers": 1,
  "person_line": "7dcf20fe",
  "person_reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)",
  "read_from": "53c55281b6220329782f2fd25e97f650bc498186",
