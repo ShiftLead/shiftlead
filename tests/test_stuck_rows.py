@@ -271,3 +271,20 @@ def test_a_stuck_pull_request_naming_no_entry_is_an_inbox_needs_you_row():
     _q, secs, _v = sections(_pr_stuck())
     (r,) = [x for x in secs["needs"] if x.get("id") == "pr:s#5"]
     assert r["text"] == "stuck 1d: s's PR #5 — no session holds it and no flow carries it"
+
+
+@pytest.mark.unit
+def test_a_stuck_ask_at_waiting_with_no_instant_is_under_waiting_on_them_and_says_waiting_alone(tmp_path, monkeypatch):
+    """§6 rule 13 *The usage gate's pause is never a need* (TD-3209): `waiting` is the key, `waiting_until` only the
+    words."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    from shiftlead.ui import app as ui
+
+    _, secs, v = sections(reading(waiting=True))
+    assert not secs["needs"] and secs["count"] == 0 and secs["queue_n"] == 0
+    (r,) = secs["waiting"]
+    assert r["home"] == "queue" and r["on_card"] == "s#TD-20"
+    c = card(v, "s#TD-20")
+    assert c["status"] != "needs you" and not c["wants"]["do"]
+    html = ui.templates.get_template("queue_mail.html").render(e=r, section="waiting", origin="", board_choices={})
+    assert ">waiting<" in html and "its reason ends in" not in html

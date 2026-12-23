@@ -17,6 +17,7 @@ from test_stuck import (  # noqa: F401 — `home` is a fixture
     OWAIT,
     PR_WAIT,
     _z,
+    ahead,
     claimed,
     home,
     judge,
@@ -31,10 +32,12 @@ from test_stuck import NOW as SNOW
 
 from sessionorc import agent_common, stuck
 from sessionorc.client import LocalClient
-from shiftlead import ending
+from sessionorc.queue import card_index
+from shiftlead import cli, ending
 from shiftlead.cardtext import card_text
 from shiftlead.ui.cards import gated_view
-from shiftlead.ui.queue import queue_view
+from shiftlead.ui.inbox import inbox_sections, stuck_rows
+from shiftlead.ui.queue import attach, card_view, queue_view
 
 MARK = {
     "profile": "paul",
@@ -220,8 +223,9 @@ def test_a_paused_actor_waits_and_a_limited_needs_you_or_stalled_one_is_read_by_
     assert stuck.waiting_until([a, far], SNOW, OWAIT) == (True, reset)
     restart = rec(gated={"profile": "p"}, restart_wanted={"reason": "early", "early": True}, supervised=True)
     mark = agent_common.restart_waits_of(restart)
-    if mark is not None:
-        assert judge(restart, {"state": "idle"}).reason["state"] == "restart"
+    assert mark is not None and not mark.get("lapses")
+    got = judge(restart, {"state": "idle"})
+    assert got.reason["state"] == "restart" and not got.paused
     interactive = rec(gated={"profile": "p"}, unattended=False, supervised=False)
     assert not judge(interactive, {"state": "idle"}).paused
     ended = rec(state="exited", seat={"trigger": "asks"}, gated={"profile": "p"})
@@ -282,8 +286,12 @@ async def test_a_paused_holders_pull_request_waits_however_far_off_the_reset(hom
 async def test_a_limited_or_needs_you_holder_over_its_line_is_read_by_its_own_state(home, monkeypatch):  # noqa: F811
     over = {"resets": _z(SNOW + timedelta(days=4))}
     monkeypatch.setattr(home, "_profile_over", lambda *a, **k: over)
-    for state, want in (("limited", "limited"), ("needs-you", "needs_you")):
-        w = member("w", state=state, gated={"profile": ""})
+    for state, want, kw in (
+        ("limited", "limited", {}),
+        ("needs-you", "needs_you", {}),
+        ("stalled?", "stalled", {"stalled_ticks": 2}),
+    ):
+        w = member("w", state=state, gated={"profile": ""}, **kw)
         w.progress = [claimed(KEY, SNOW - timedelta(hours=3))]
         put(home, w)
         home._host_rec["stuck_open"] = {KEY: {"at": _z(SNOW - timedelta(hours=3)), "repo": "fx"}}
@@ -316,3 +324,144 @@ async def test_a_projected_mark_is_rewritten_when_the_account_changes(agent, tmp
         assert agent.sessions[sid].gated["account"] == "claude-code:b"
         await person.call("kill", id=sid)
         await person.call("remove", id=sid)
+
+
+@pytest.mark.integration
+async def test_a_stalled_holder_over_its_line_is_acting_for_one_tick_and_a_near_reset_waits(home, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(home, "_profile_over", lambda *a, **k: {"resets": _z(SNOW + timedelta(days=4))})
+
+    async def served(w):
+        put(home, w)
+        w.progress = [claimed(KEY, SNOW - timedelta(hours=3))]
+        home._host_rec.pop("stuck", None)
+        home._host_rec["stuck_open"] = {KEY: {"at": _z(SNOW - timedelta(hours=3)), "repo": "fx"}}
+        await home._stuck_pass(SNOW)
+        return (await home.rpc_host())["stuck"].get(KEY)
+
+    assert await served(member("w", state="stalled?", stalled_ticks=1, gated={"profile": ""})) is None, "acting"
+    reset = _z(SNOW + timedelta(minutes=20))
+    for mark in ({"profile": ""}, None):
+        got = await served(member("w", state="limited", limited_reset=reset, gated=mark))
+        assert got["reason"]["state"] == "limited", mark
+        assert got["waiting"] is True and got["waiting_until"] == reset, mark
+
+
+@pytest.mark.integration
+async def test_an_ask_to_a_paused_session_is_served_at_waiting(agent, tmp_path, monkeypatch):
+    from test_stuck import WAIT, _seat_and_worker
+
+    await park_ticks(agent)
+    reset = _z(datetime.now(UTC).replace(microsecond=0) + timedelta(days=4))
+    monkeypatch.setattr(agent, "_profile_over", lambda *a, **k: {"resets": reset})
+    async with LocalClient() as person:
+        rv, w = await _seat_and_worker(person, tmp_path)
+        async with LocalClient(caller=w) as c:
+            got = await c.call("msg", to=rv, text="which test?", kind="ask", about="TD-9")
+        key = f"ask:{got['entry']['id']}"
+        seat = agent.sessions[rv]
+        seat.state, seat.gated = "idle", {"profile": "", "resets": reset}
+        await agent._stuck_pass(datetime.now(UTC) + WAIT + timedelta(minutes=1))
+        served = (await agent.rpc_host())["stuck"][key]
+        assert served["reason"]["state"] == "gated"
+        assert served["waiting"] is True and served["waiting_until"] == reset
+
+
+@pytest.mark.integration
+async def test_a_pull_request_queued_behind_paused_sessions_is_served_at_waiting(home):  # noqa: F811
+    reset = _z(SNOW + timedelta(days=4))
+    idle = _z(SNOW - PR_WAIT - HOUR)
+    put(home, *(member(n, since=idle, gated={"profile": "", "resets": reset}) for n in ("a", "b")))
+    prs(home, pr(5), waits={5: on("queued", holders=ahead("a", "b"))})
+    await home._stuck_pass(SNOW - timedelta(days=2))
+    await home._stuck_pass(SNOW)
+    served = (await home.rpc_host())["stuck"]["pr:fx#5"]
+    assert served["queued"] is True and served["reason"]["state"] == "gated"
+    assert served["waiting"] is True and served["waiting_until"] == reset
+
+
+@pytest.mark.integration
+async def test_a_question_taken_up_from_a_limited_session_over_its_line_is_still_stamped_gated(
+    agent, tmp_path, monkeypatch
+):
+    from test_unanswered import _mk
+
+    await park_ticks(agent)
+    monkeypatch.setattr(agent, "_profile_over", lambda *a, **k: {"resets": "2026-11-05T15:00:00Z"})
+    async with LocalClient() as person:
+        mk = _mk(person, tmp_path)
+        w, tl = [await mk(n, team="ao-grind", unattended=True) for n in ("w", "tl")]
+        async with LocalClient(caller=w) as wc:
+            q = (await wc.call("msg", to=tl, text="rebase or merge?", kind="ask"))["entry"]
+            agent.sessions[tl].state = "limited"
+            up = await wc.call("msg", to="person", text="tl did not answer", kind="ask", thread=q["id"])
+        assert up["entry"]["unanswered"]["state"] == "gated"
+
+
+@pytest.mark.integration
+async def test_the_gates_mark_says_switched_on_a_switched_host(agent, tmp_path, monkeypatch):
+    from test_usage_gate import _worker
+
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        sid = await _worker(person, tmp_path, name="m")
+        row = {"label": "5h", "pct": 80, "line": 70, "next": None, "resets": None}
+        monkeypatch.setattr(agent, "_gate_windows", lambda *a, **k: [])
+        monkeypatch.setattr("sessionorc.settings.crossed", lambda rows: dict(row))
+        monkeypatch.setattr("sessionorc.logins.switched", lambda: True)
+        await agent._enforce_usage_gate(datetime.now(UTC))
+        assert agent.sessions[sid].gated["switched"] is True
+        await person.call("kill", id=sid)
+        await person.call("remove", id=sid)
+
+
+def _paused_pr_stuck(waiting: bool) -> dict:
+    """A `pr:` stuck entry of TD-001 in repo `r` as `rpc_host` serves it, its holder paused."""
+    since = (NOW - timedelta(days=1)).isoformat()
+    base = {"since": since, "reason": {"state": "gated", "gate": {"profile": "paul"}}, "repo": "r", "pr": 7}
+    base |= {"entry": "TD-1", "stage": "build", "work": {"repo": "r"}}
+    base |= {"actor": {"id": "b", "host": "h", "name": "b", "more": 0}}
+    return {"pr:r#7": {**base, **({"waiting": True} if waiting else {})}}
+
+
+def _on_the_page(q, **kw):
+    secs = inbox_sections([], now=NOW, cards=card_index(q), **kw)
+    mail = attach(secs, lambda e, sec: "", raw=True)
+    (c,) = [c for g in ("in_progress", "up_next", "waiting") for c in queue_view(q, NOW, mail)[g]]
+    return secs, c, "\n".join(cli._card_text(card_view(q, mail, "r#TD-001", NOW, [], words=False)))
+
+
+@pytest.mark.unit
+def test_a_paused_holders_card_is_in_no_count_and_neither_needs_you_nor_stalled(tmp_path, monkeypatch, capsys):
+    root, r = _one(tmp_path)
+    q = _cards({root: r}, [_gated("b", root, "TD-001")])
+    # the reading without `waiting` is homed on this card and counted: the assertions below read the right row
+    secs, c, _ = _on_the_page(q, states=stuck_rows(_paused_pr_stuck(False), now=NOW))
+    assert secs["count"] == 1 and c["status"] == "needs you"
+    secs, c, text = _on_the_page(q, states=stuck_rows(_paused_pr_stuck(True), now=NOW))
+    assert secs["count"] == 0 and secs["queue_n"] == 0 and [x["id"] for x in secs["waiting"]] == ["pr:r#7"]
+    assert c["status"] not in ("needs you", "stalled") and c["wants"]["n"]["do"] == 0
+    assert "needs you" not in text and "stalled" not in text and "limited · 80%" in text
+    monkeypatch.setattr(cli, "call_sync", lambda rpc, **kw: {"cards": q["cards"]})
+    assert cli.main(["rank", "--list"]) == 0
+    out = capsys.readouterr().out
+    assert "r#TD-001" in out and "needs you" not in out and "stalled" not in out
+
+
+@pytest.mark.unit
+def test_a_tool_limited_holders_card_still_needs_you_from_its_state_row(tmp_path):
+    root, r = _one(tmp_path)
+    q = _cards({root: r}, [_limited("b", root, "TD-001")])
+    row = {"row": "limited", "id": "b:limited", "sid": "b", "name": "b", "subject": "limited · b",
+           "text": "the profile is at its cap", "team": "", "at": "", "age": ""}  # fmt: skip
+    secs, c, text = _on_the_page(q, states=[row])
+    assert secs["count"] == 1 and c["status"] == "needs you" and c["top"]["state"] == "limited"
+    assert "needs you" in text
+
+
+@pytest.mark.unit
+def test_an_idle_paused_actor_is_clocked_the_same_under_the_reading_and_under_the_mark():
+    """§6 rule 13: its clock is what it would be with no pause, so it does not jump when the reading drops."""
+    r = rec(gated={"profile": "p"}, since=_z(SNOW - timedelta(minutes=5)))
+    read_at = SNOW - timedelta(minutes=90)
+    over, under = (judge(r, {"state": s}, clock=read_at) for s in ("gated", "idle"))
+    assert over.since == under.since == read_at

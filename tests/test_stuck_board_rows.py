@@ -218,3 +218,24 @@ def test_a_link_hold_names_every_down_host_or_its_one_host():
         reason = {"state": "team", "team": "t", "held": held}
         (r,) = stuck_rows(stuck(reason=reason, actor=False), now=NOW)
         assert r["text"].endswith(f"— t waits for {hosts} to answer")
+
+
+@pytest.mark.unit
+def test_a_stuck_decided_line_at_waiting_with_no_instant_is_uncounted_and_says_waiting_alone(tmp_path, monkeypatch):
+    """§6 rule 13 (TD-3209): a paused holder with no reset known is still at *waiting*."""
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    from shiftlead.ui import app as ui
+
+    _, secs, v = sections(stuck(waiting=True))
+    assert not secs["needs"] and secs["count"] == 0 and secs["queue_n"] == 0
+    (r,) = secs["waiting"]
+    assert r["key"] == "board:k1" and r["stuck"]["waiting"]
+    c = card(v, "s#TD-20")
+    assert c["status"] != "needs you" and not c["wants"]["do"]
+    one = ui.templates.get_template("queue_mail.html")
+    html = one.render(e=r, section="waiting", origin="", board_choices={})
+    assert ">· waiting<" in html and "its reason ends in" not in html
+    got = attach(secs, drawn, raw=True)
+    q = queue()
+    text = "\n".join(cli._card_text(card_view(q, got, "TD-21", NOW, [], words=False)))
+    assert "needs you" not in text and "board:k1 · stuck" not in text

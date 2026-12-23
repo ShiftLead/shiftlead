@@ -218,9 +218,7 @@ def judge(
             if mark.get("resets"):
                 gate["resets"] = mark["resets"]
         a.reason, a.paused = {"state": "gated", "gate": dict(gate)}, True
-        figure = agent_common.idle_from(r)  # the clock it has with no pause
-        if stamp.get("state") == "idle":
-            figure = _latest(idle_clock, r.subagent_at, r.shells_at)
+        figure = _latest(idle_clock, r.subagent_at, r.shells_at)  # an idle actor's: the clock it has with no pause
     elif stamp.get("state") == "idle":
         if agent_common.on_its_own(r, now):
             a.acting = True  # a live subagent or background shell is working (§4.2 *Working on its own*)
