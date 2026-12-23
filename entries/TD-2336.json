@@ -2,17 +2,18 @@
  "id": "TD-2336",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2336",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2336",
  "pr": 6515,
- "entered_at": "2026-12-23T00:37:11Z",
+ "entered_at": "2026-12-23T00:39:43Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e7412fa9985aad7b6fc4493acd0643c953eb81e7",
+   "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T00:37:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read 16c537bb. Ship: the earlier read's three findings are answered and the entry's Done when is met. 3 findings, none blocking. (1) 4.9c \"What stands in for the entry\"/\"When it is asked\" and TD-3550 step 1: the page draws the brief and Also from the text it holds, unfilled, while the session gets slot words in them filled (compose fills {lane}, {test}, {gate} and the rest over the brief's place), so an own brief or Also box naming one reads differently on the page than in the prompt, against \"the pages draw the same pieces\". The standard briefs name none. Cure in TD-3550: draw the answer's filled text for a brief or Also that names a slot. (2) Both mockups that TD-3550 points at end the repo part's head with \"changed by a pull request to contractmatch\"; neither 4.9c's source column nor 4.5 screen 16 has those words, and they would be wrong where org.yml named the file. (3) Synopsis: \"A part with nothing in it still has a line ... and names the file that would fill it\" is more than 4.9c says (the repo part's line names no file, nor does Also's \"none\"), and \"A brief on the Briefs page shows the same\" is not so: there the stage part is one line and there is no Also.",
+   "by": "ao-shiftlead-first-read-td-2336",
+   "to": "second-read",
+   "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2336",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T00:37:30Z",
+    "ended": "2026-12-23T00:39:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1506838,
+      "cache_write": 140978,
+      "input": 28,
+      "output": 13559,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8502
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 13548,
+      "cache_read": 1264442,
+      "cache_write": 130879,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7855
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:39:43Z"
   }
  ],
  "intent": null,
