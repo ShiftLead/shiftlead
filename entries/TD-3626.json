@@ -2,22 +2,29 @@
  "id": "TD-3626",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3626",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3626",
  "pr": 6680,
- "entered_at": "2026-12-23T19:36:36Z",
+ "entered_at": "2026-12-23T19:40:26Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5cbf85083395ada9856d355536ecdbdff73ed33b",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T19:36:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5cbf85083. Ready; two findings, neither blocking. What was checked: every Done-when line holds, against the code and the captured panes. The new tests, the Grok and limit conformance cases, the contract-doc test and ruff pass. Two mutations fail the tests as they should: with the dialog check in `_type` removed, the send and brief/wrap-up tests fail; with the second reading removed, its test fails. The precheck is green on this head. The press on the installed tool by hand is the pull request's own word; it was not repeated here. 1. (minor, behaviour) src/sessionorc/agent_tick.py `_close_limit_dialogs` / `_limit_dialog_gone`: the reading that the dialog is gone is made only on a record the tick may press, so nothing resets for a person's session. Run here: three tries spent, the pending reads \"Grok Build's usage-limit dialog is up: answer it in the terminal\", the person takes the session over (`set_mode` unattended=false) and closes the dialog. The record goes on saying the dialog is up for as long as it stays `limited`, and the spent count stays too: handed back with a new dialog up before a tick has read it closed, it gets no key at all. The design line this pull request adds says the count starts again and the tool's own words come back once the dialog is gone. Cure: drop the held entry and restore the words when the record leaves the tick's reach by mode, or read (never press) held records whatever their mode. Restoring only where the pending still holds the \"answer it\" words would also keep an old text from overwriting a newer one. 2. (minor, design) docs/design/4.3-adapter-contract.md, *The conformance suite*: its list of `OPTIONAL_METHODS` names every member but the new `limit_dialog`, which src/sessionorc/adapters.py now has. The next bullet's list of what panes are read for (`classify`, `composer`, `title`) misses it too, though a conformance case now reads it there.",
+   "by": "ao-shiftlead-review-td-3626",
+   "to": "protected-read",
+   "head": "5cbf85083395ada9856d355536ecdbdff73ed33b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3626",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T19:37:01Z",
+    "ended": "2026-12-23T19:40:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 610406,
+      "cache_write": 123303,
+      "input": 14,
+      "output": 7285,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2543
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:40:26Z"
   }
  ],
  "intent": null,
