@@ -7,15 +7,18 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import stat
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_gemini_adapter import home  # noqa: F401 — the fixture: a scratch home, the layer installed
 
 from sessionorc import adapters, mail
+from sessionorc.agent import HostAgent
 from sessionorc.client import LocalClient
 from shiftlead.adapters import gemini
 from shiftlead.adapters.gemini import GeminiAdapter, hook
@@ -43,6 +46,7 @@ def test_the_start_hook_outlasts_the_runner_and_the_rest_stay_short():
 def test_a_launch_names_its_start_context_file_never_the_text(home):  # noqa: F811
     ad = GeminiAdapter(binary="/opt/gemini")
     assert ad.start_context is True
+    _older_layer()  # the hook's road: under a layer that takes no brief
     spec = ad.launch(
         profile="", resume=None, prompt=None, unattended=True, cwd=home, start_context="PREFACE\n\nbe brief"
     )
@@ -176,3 +180,92 @@ async def test_the_hook_rpc_counts_unread_mail_only_when_asked(agent, composerst
             assert await agent.rpc_hook(sid, state="working", prompt=True, mail=True) == {"unread": 2}
         finally:
             agent.mode = "home"
+
+
+def _older_layer() -> None:
+    """The fixture's installed layer as a build before TD-3752 wrote it: no context file names."""
+    doc = json.loads(gemini.MACHINE_LAYER.read_text())
+    del doc["context"]
+    gemini.MACHINE_LAYER.write_text(json.dumps(doc))
+
+
+def test_the_layer_lists_the_brief_after_the_names_a_repo_has():
+    """§4.3 *A Gemini brief goes in the system prompt* (TD-3752): `GEMINI.md` first, where memory writes go,
+    and an unset variable reading as it."""
+    names = gemini.layer_settings("/v/bin/shiftlead-hook")["context"]["fileName"]
+    assert names == ["GEMINI.md", "AGENTS.md", "${SHIFTLEAD_GEMINI_BRIEF:-GEMINI.md}"]
+
+
+def test_a_layer_that_takes_a_brief_puts_the_start_context_in_the_system_prompt(home):  # noqa: F811
+    ad = GeminiAdapter(binary="/opt/gemini")
+    gem = home / "g"
+    (home / "home" / "profiles.yml").write_text(f"profiles:\n  gem: {{adapter: gemini, config_dir: {gem}}}\n")
+    assert ad.start_context_system is True
+
+    def launch(text: str | None, **kw):
+        return ad.launch(profile="gem", prompt=None, unattended=True, cwd=home, start_context=text, **kw)
+
+    spec = launch("PREFACE\n\nbe brief", resume=None)
+    name = spec.env[gemini.BRIEF_ENV]
+    assert hook.START_CONTEXT_ENV not in spec.env  # or the hook would send it a second time
+    # under the login's `.gemini/`, which the tool reads the name from, and no `..` for its upward search
+    assert name.startswith("shiftlead/") and ".." not in name
+    f = gem / ".gemini" / name
+    assert f.read_text() == "PREFACE\n\nbe brief" and stat.S_IMODE(f.stat().st_mode) == 0o600
+    assert not any("be brief" in a for a in spec.argv)
+    # one brief, one name, so two starts write the same words into the tool's prompt; another brief, another
+    assert launch("PREFACE\n\nbe brief", resume=None).env[gemini.BRIEF_ENV] == name
+    assert launch("PREFACE\n\nbe long", resume=None).env[gemini.BRIEF_ENV] != name
+    # a resume that gives none keeps the conversation's file, its brief with it
+    f.unlink()
+    again = launch(None, resume=spec.adapter_id, keep_context=True)
+    assert again.env[gemini.BRIEF_ENV] == name and f.read_text() == "PREFACE\n\nbe brief"
+    bare = launch(None, resume=None)
+    assert gemini.BRIEF_ENV not in bare.env and hook.START_CONTEXT_ENV not in bare.env
+
+
+def test_an_old_brief_file_is_removed_at_a_later_launch(tmp_path):
+    old = tmp_path / ".gemini" / gemini.write_brief(tmp_path, "one")
+    fresh = tmp_path / ".gemini" / gemini.write_brief(tmp_path, "two")
+    past = old.stat().st_mtime - gemini.BRIEF_KEEP_S - 60
+    os.utime(old, (past, past))
+    os.utime(fresh, (past + 120, past + 120))
+    third = tmp_path / ".gemini" / gemini.write_brief(tmp_path, "three")
+    assert not old.exists() and fresh.exists() and third.exists()
+
+
+@pytest.mark.parametrize("installed", ["none", "older"])
+def test_an_older_layer_leaves_the_brief_typed_and_the_context_the_hooks(home, installed):  # noqa: F811
+    """Until the person installs the layer that lists the name, the home moves no brief (`start_context_system`
+    False) and a resume of a kept file still hands it through the hook."""
+    ad = GeminiAdapter(binary="/opt/gemini")
+    if installed == "older":
+        _older_layer()
+        assert ad.start_context_system is False
+        spec = ad.launch(profile="gem", resume=None, prompt=None, unattended=True, cwd=home, start_context="X")
+        assert gemini.BRIEF_ENV not in spec.env
+        kept = ad.launch(
+            profile="gem", resume=spec.adapter_id, prompt=None, unattended=True, cwd=home, keep_context=True
+        )
+        assert kept.env[hook.START_CONTEXT_ENV] == spec.env[hook.START_CONTEXT_ENV]
+    else:
+        gemini.MACHINE_LAYER.unlink()
+        assert ad.start_context_system is False
+
+
+@pytest.mark.parametrize("layer", ["takes-brief", "older"])
+async def test_a_members_brief_moves_for_gemini_only_under_a_layer_that_takes_it(home, layer):  # noqa: F811
+    """What the home hands this adapter's `launch` (§4.3 *The shared text goes in the system prompt*, TD-1669,
+    TD-3752): the brief after the preface and the moved line typed, or the brief typed as it was."""
+    if layer == "older":
+        _older_layer()
+    brief = "You are a grinder."
+    ad = GeminiAdapter(binary="/opt/gemini")
+    at_home = SimpleNamespace(mode="home")  # all a fresh create's choice reads of the host agent
+    made = {"template": "grinder.md"}  # a role's brief: what `prompt_from` says it was made from
+    prompt, context = await HostAgent._launch_texts(at_home, ad, None, brief, made, None, None, None)
+    if layer == "takes-brief":
+        assert prompt == mail.BRIEF_MOVED_LINE
+        assert context == {"start_context": mail.start_context_file_text(brief)}
+    else:
+        assert prompt == brief and context == {"start_context": mail.BRIEF_PREFACE}
