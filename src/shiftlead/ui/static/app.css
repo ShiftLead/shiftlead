@@ -2561,10 +2561,34 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qpromote.tkt .grow { display: none; }
 .qpromote.tkt .qpact { grid-column: 2; padding: 6px 14px 10px; }
 .qpromotes:has(> .qpromote.tkt) { border: 0; background: none; display: flex; flex-direction: column; gap: 8px; }
+/* A move stays among its repo's cards (§4.5 screen 12; TD-3504). From a drag's start the card's mates stay and all else in
+   the lists fades where it stands; the one line says where it would land */
+@media (prefers-reduced-motion: no-preference) { #queuelists .qcard, #queuelists .qcards > *, #queuelists .qgroup > * { transition: opacity .16s; } }
+#queuelists.qdg > :not(.qmate):not(:has(.qmate)), #queuelists.qdg :has(.qmate) > :not(.qmate):not(:has(.qmate)) { opacity: .25; }
+.qcards > .qcard.tkt.dropbefore { box-shadow: 0 -4px 0 var(--link); }
+.qcards > .qcard.tkt.dropafter { box-shadow: 0 4px 0 var(--link); }
+.tkt.qnomate > .qblock .qgrip { display: none; }
+#queuelists .qcard.tkt.dragging { opacity: 1; outline: 2px dashed var(--muted); outline-offset: -2px; }  /* the card being dragged */
+/* the two arrows on the card, on a touch screen only: side by side at the block's foot, in the phone's strip at its ends */
+.tkt > .qblock > .qstep { display: none; }
+@media (hover: none) {
+  .tkt > .qblock > .qstep { display: inline-flex; align-items: center; justify-content: center; position: absolute; bottom: 6px; width: 44px; height: 44px; padding: 0; color: inherit; opacity: .75; }
+  .tkt > .qblock > .qstep svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tkt > .qblock > .qstep:disabled { opacity: .25; cursor: default; }
+  .tkt > .qblock > .qstep:disabled:hover { background: transparent; }
+  .tkt > .qblock > .qstepup { left: calc(50% - 46px); }
+  .tkt > .qblock > .qstepdown { left: calc(50% + 2px); }
+  .tkt > .qblock:has(> .qstep) { padding-bottom: 56px; }
+  .tkt .qdots .menu .qmove:not([data-move="top"]) { display: none; }
+}
 @media (max-width: 720px) {
   .qcard.tkt, .qpromote.tkt { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .tkt > .qblock { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 6px 12px; border-radius: 11px 11px 0 0; }
   .tkt .qbword, .tkt > .qblock .qbword.qplace { font-size: var(--t-body); }
+  .tkt > .qblock:has(> .qstep) > .qstep { top: 50%; bottom: auto; transform: translateY(-50%); }
+  .tkt > .qblock:has(> .qstep) > .qstepup { left: 2px; }
+  .tkt > .qblock:has(> .qstep) > .qstepdown { left: auto; right: 2px; }
+  @media (hover: none) { .tkt > .qblock:has(> .qstep) { min-height: 48px; padding: 6px 52px; } }
   .qcard.tkt > .qhead, .qcard.tkt.wants > .qhead, .qcard.tkt > .qbody, .tkt > .qtrack, .qpromote.tkt .qptext, .qpromote.tkt .qpact { grid-column: 1; }
   .tkt > .qtrack { border-radius: 0 0 11px 11px; }
   .qcard.tkt .qmain { display: flex; flex-wrap: wrap; }
