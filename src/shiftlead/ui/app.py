@@ -5371,11 +5371,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
     @app.post("/api/rank/move")
     async def api_rank_move(request: Request):
         """§4.5a *Queue page, Up next: grip / ⤒ ↑ ↓* and *Repo page: Technical debt cards* (TD-770):
-        `{ids, prev, next}` — the moved card's open members and the Up next cards now just before and
-        just after it in the whole order, each a member's `<repo>#TD-n` (none: the top, the end) — to the
-        home's `rank_move`, the person's (§4.4 *A move lands*). From a Repo page, `scope` too, the repo: the
-        neighbours are then adjacent among its own Up next cards (TD-901); a move without it is asked as
-        before, and a home older than the page refuses a scoped one until the pair is promoted together. A
+        `{ids, prev, next, scope}` — the moved card's open members, the card it is placed beside, each a member's
+        `<repo>#TD-n` (none: that side is not named), and the repo it moves in — to the home's `rank_move`, the
+        person's (§4.4 *A move lands*, *A move names one card and a repo*). The Queue names the one card passed; a
+        Repo page the neighbours among its own Up next cards (TD-901). The home refuses a move with no `scope`, and
+        a home older than the page refuses a scoped one until the pair is promoted together. A
         refusal is a 400 in the home's words, which the page draws under the heading as it puts the card back."""
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
         ids = [str(i) for i in (body.get("ids") or []) if i] if isinstance(body, dict) else []
