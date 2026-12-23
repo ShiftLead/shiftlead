@@ -46,6 +46,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
 from sessionorc import queue as queue_mod
+from sessionorc import rank as rank_mod
 from sessionorc import scratch as scratch_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
@@ -5281,17 +5282,13 @@ def _repo_place(card: Mapping[str, Any], repo: str) -> dict[str, Any] | None:
     return {"n": n, "differs": not card.get("lined") and len(card.get("repos") or ()) > 1}
 
 
-def _ordinal(n: int) -> str:
-    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
-
-
 def cmd_rank(args: argparse.Namespace) -> int:
     """`ao rank <TD-n> (--above <TD-m> | --below <TD-m> | --top) [--repo <name>]` and `ao rank --list [--repo
-    <name>]` (design §4.7, §4.4 *A move lands*; TD-769): move the card holding `TD-n` just above or below the
-    card holding `TD-m`, or to the top of Up next — the home's `rank_move {ids, prev, next}`, landed by its
-    next flush — or print the cards in rank order. An id takes `<repo>#TD-n` for another repo's entry; the
-    repo defaults as `ao td add`'s does. The person's and an interactive session's: the home refuses an
-    unattended one."""
+    name>]` (design §4.7, §4.4 *A move names one card and a repo*): move the card holding `TD-n` just above
+    or below the card holding `TD-m`, or to the top, among one repo's cards — the home's `rank_move {ids,
+    prev | next, scope}`, landed by its next flush — or print the cards, Up next in turns, or in one repo's
+    order with `--repo`. An id takes `<repo>#TD-n` for another repo's entry; the repo defaults as `ao td
+    add`'s does. The person's and an interactive session's: the home refuses an unattended one."""
     cards: list[dict[str, Any]] = (call_sync("queue", omit=["completed", "other_work"]) or {}).get("cards") or []
     if args.list:
         want = pathlib.Path(_td_repo(args.repo)[0]).expanduser().name if args.repo else None
@@ -5299,6 +5296,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
         # In progress first, then Waiting, then Up next, each in the home's order (design §4.7, TD-918)
         groups = ("in_progress", "waiting", "up_next")
         shown.sort(key=lambda c: groups.index(c["group"]) if c.get("group") in groups else len(groups))
+        if not want:  # Up next in turns, as the Queue draws it (§4.5 screen 12 *The repos take turns*)
+            shown = [c for c in shown if c.get("group") != "up_next"] + rank_mod.turns(shown)
 
         def prose() -> None:
             for c in shown:
@@ -5308,6 +5307,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
                 mine = _repo_place(c, want) if want else None
                 # an older home serves no `places`: the whole order's place
                 at = mine["n"] if mine else None if want and "places" in c else c.get("place")
+                if not want and c.get("places"):  # its number in its repo, one per repo on a card spanning them
+                    at = _numbers(c["places"]) if len(c["places"]) > 1 else c["places"][0]["n"]
                 num = f"{at:>3}" if at else "  ·"
                 pr = f"{top.get('priority') or '-':<6}"
                 status = (c.get("wait") or {}).get("phrase") or c.get("status") or ""  # a Waiting card's phrase
@@ -5339,10 +5340,13 @@ def cmd_rank(args: argparse.Namespace) -> int:
     if card.get("group") != "up_next":
         grp = "Waiting" if card.get("group") == "waiting" else "In progress"
         raise AgentError(f"{args.entry}'s card is {grp}, which does not move (design §4.4 *A move lands*)")
-    rest = [c for c in cards if c.get("group") == "up_next" and c is not card]
+    ups = [c for c in cards if c.get("group") == "up_next"]
     prev = nxt = None
+    scope = None
     if args.top:
-        nxt = rest[0]["id"] if rest else None
+        # before the first card sharing a repo with it: it is then the 1 of each of its repos
+        mc = next((c for c in ups if c is not card and set(c.get("repos") or ()) & set(card.get("repos") or ())), None)
+        nxt = mc["id"] if mc else None
     else:
         m = _qid(args.above or args.below, home)
         mc = next((c for c in cards if m in (c.get("order") or ())), None)
@@ -5351,12 +5355,22 @@ def cmd_rank(args: argparse.Namespace) -> int:
         if mc is None or mc.get("group") != "up_next":
             grp = {"waiting": "Waiting, ", "in_progress": "In progress, "}.get((mc or {}).get("group"), "")
             raise AgentError(f"{args.above or args.below}'s card is {grp}not in Up next: a card moves only among them")
-        i = rest.index(mc)
         if args.above:
-            prev, nxt = (rest[i - 1]["id"] if i > 0 else None), mc["id"]
+            nxt = mc["id"]
         else:
-            prev, nxt = mc["id"], (rest[i + 1]["id"] if i + 1 < len(rest) else None)
-    got = call_sync("rank_move", ids=[q], prev=prev, next=nxt)
+            prev = mc["id"]
+    shared = sorted(set(card.get("repos") or ()) & set((mc or card).get("repos") or ()))
+    if not shared:
+        raise AgentError(
+            f"{_short(q, home)} and {_short(m, home)} share no repo: a card moves among its own repo's cards"
+        )
+    for repo in shared:  # the first by name whose order the move changes; with none, the home says already there
+        mine = [c for c in ups if repo in (c.get("repos") or ())]
+        if mc is not None and mine.index(card) != mine.index(mc) + (-1 if nxt else 1):
+            scope = repo
+            break
+    scope = scope or shared[0]
+    got = call_sync("rank_move", ids=[q], prev=prev, next=nxt, scope=scope)
 
     def said() -> None:
         n = got.get("entries") or 1
@@ -5364,14 +5378,16 @@ def cmd_rank(args: argparse.Namespace) -> int:
         if not got.get("moved"):
             print(f"{who} is already there: nothing lands")
             return
-        where = (
-            f"between {_short(prev, home)} and {_short(nxt, home)}" if prev and nxt
-            else f"above {_short(nxt, home)}" if nxt else f"below {_short(prev, home)}" if prev else "alone"
-        )  # fmt: skip
-        place = f"now {_ordinal(got['place'])}, " if got.get("place") else ""
-        print(f"{who} {place}{where} — lands within a minute")
+        where = f"just above {_short(nxt, home)}" if nxt else f"just below {_short(prev, home)}"
+        now = f"is now {_numbers(got['places'])}, " if got.get("places") else "moves "
+        print(f"{who} {now}{where} — lands within a minute")
 
     return emit(args, got, said)
+
+
+def _numbers(places: list[dict[str, Any]]) -> str:
+    """A card's number in each of its repos, as `ao rank` prints it: *4 in shiftlead*."""
+    return ", ".join(f"{p['n']} in {p['repo']}" for p in places)
 
 
 def _qid(item: str, repo: str) -> str:
