@@ -3423,7 +3423,8 @@ is agent code and needs no grant; a session doing the same work does.
     count: its load is one suite at a time per repo.
   **No function in this repo's code is over a complexity of ten, but one marked with why** (*designed, not built*, TD-3449: the
   limit TD-3710, the pages' JavaScript TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
-  precheck runs. Complexity is ruff's `C901`: one, and one more for each branch, loop, handler and comprehension.
+  precheck runs. Complexity is ruff's `C901`: one, and one more for each `if` and `elif`, loop, `except`, a `try`'s `else`,
+  `case` (not a last `case _`) and nested function, with all that one holds. It does not count a comprehension or the ifs in it, a ternary, or an `and` or `or`.
   - **The limit is ten from the day it is turned on**, for `src` and `tests`, with no file left out but the vendored ones. It
     does not come down in steps: 124 functions of `src` passed ten in the 30 days to 2026-12-23 and 10 left, so a limit still at 40 would let
     in more than the work takes out ([the figures](../decisions/2026-12-23-how-complex-the-functions-are.md)).
@@ -3434,8 +3435,8 @@ is agent code and needs no grant; a session doing the same work does.
     - `# noqa: C901 — whole: <reason>`: it stays, for the reason given.
   - **What holds it.** `tests/test_complexity.py` fails on a mark of any other shape, on a `whole:` with no reason, and on a mark that names
     an entry which is not open. So an entry cannot be archived while a function still waits for it. `RUF100` (TD-3447) fails on
-    a mark whose function has come down to ten, so what is done stays done. A reviewer reads each new `whole:` as part of the change, and asks
-    about a new `TD-<n>`.
+    a mark whose function has come down to ten, so what is done stays done. A reviewer reads each new `whole:` as part of the change, asks
+    about a new `TD-<n>`, and looks for the moves under *What is no cure*, which no test sees.
   - **What a good cut is.** The part has a name that says what it answers or does, is handed what it reads, and can be understood without the
     function it left:
     - *one item of a loop*: `_heal_carries` in `agent.py` walks every record's old records and, five levels in, mends one. The
@@ -3445,7 +3446,9 @@ is agent code and needs no grant; a session doing the same work does.
     - *a job after another*: `measured` in `coverage.py` counts lines, sums them, then compares them with the goals.
     - *a table in place of a chain on one word*: `words` in `unanswered.py` has a branch for each state.
   - **What is no cure**: a part named for its place (*the second half*); one that needs most of the function's own names handed to it, or hands
-    several back to be joined; a flag that picks which half runs; a condition packed into one line to hide a branch.
+    several back to be joined; a flag that picks which half runs; a branch moved to where `C901` does not count it, the function no simpler: a loop and its ifs
+    turned into a comprehension, an `if` into a ternary or an `and`/`or`. A comprehension that reads plainer than its loop is welcome, but where the function comes to
+    ten only by such moves it is not done: it is cut, or marked `whole:`.
   - **What may stay whole**: a list of refusals or cases, each a line or two that ends the function (`Gate.judge` in `ui/listener.py`); steps
     whose order is the rule (`link_copies` in `scratch.py`); a parser's walk; a function that only holds others, as the one that registers a
     page's routes, since each route in it is counted by itself too. Over 25, only the last kind may, or one whose reason says which cut was tried and
@@ -3457,9 +3460,12 @@ is agent code and needs no grant; a session doing the same work does.
     request says how many were cut, how many stay whole and what was found.
   - **The order.** What is both complex and often changed comes first: mail, the Queue, the host agent's calls, the command line and the settings
     (TD-3711 to TD-3719). TD-3720 then looks at what they cost and gave. It asks the person whether the limit should be 15 only
-    where two in three of the functions between 11 and 15 stayed whole; else the rest follow (TD-3721 to TD-3730). Slices of different files
+    where two in three of the functions between 11 and 15 stayed whole; else the rest follow (TD-3721 to TD-3730). No other slice that holds a function
+    between 11 and 15 starts before TD-3720 is done, the divided files' (TD-3732, TD-3734) and the JavaScript's among them. If the person says 15, TD-3720 files the
+    build that sets it, and an entry left with no function over 15 is dropped. Slices of different files
     may be open at once; those of one file follow each other.
-  - **`ui/app.py` and `agent_tick.py` are marked with the rest and cut after they are divided** (TD-3731 to TD-3734, after TD-3688 and TD-3697). A mark is on
+  - **`ui/app.py` and `agent_tick.py` are marked with the rest and cut after they are divided** (TD-3731 to TD-3734, after TD-3688 and TD-3697). TD-3731 and TD-3733
+    hold only functions over 15, so they do not wait for TD-3720. A mark is on
     the `def` line, so it moves with its function (§4.4 *How a slice lands*).
   - **The pages' JavaScript the same way**, once it has a linter (TD-3448): ten from the first day, the same two forms in that linter's own comment, read by the
     same test (TD-3735), then its slices (TD-3736 to TD-3741). Its linter counts a nested function only by itself, so the figures of the two are not compared.

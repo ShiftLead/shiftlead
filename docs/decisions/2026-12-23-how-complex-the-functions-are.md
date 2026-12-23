@@ -7,7 +7,9 @@ came down in steps from 40 would reach 10 with more functions over it than there
 
 **How it was counted.** `complexity.py`, beside this file, runs ruff's `C901` over two exported trees: main at
 71897fa1f (2026-11-23) and at 726c1b530 (2026-12-23), vendored code left out. Ruff counts a nested function into the one
-that holds it, and also by itself.
+that holds it, and also by itself. It counts each `if`, `elif`, loop, `except`,
+a `try`'s `else` and `case` (not a last `case _`), but no comprehension, ternary, `and` or `or` (tried on ruff 0.16.6),
+so a function that leans on those is harder to follow than its figure says.
 
 | over | `src`, 23 Nov | `src`, 23 Dec | new functions | grown past it | gone or lowered | `tests`, 23 Dec |
 |---|---|---|---|---|---|---|
