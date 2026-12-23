@@ -3265,6 +3265,11 @@ is agent code and needs no grant; a session doing the same work does.
     - **An audit's measure.** `stage_audit_measure.slot_taker` takes its slot with `unattended=True`, where the pinned
       tree's `take()` has that argument (a pin older than TD-328 takes it unmarked, as before).
     A run by hand in the person's own shell sets nothing and is a person's.
+  - **How a run ended** (TD-3589, agent-cadence's TD-360). A suite that takes its slot itself says how it ended once
+    its workers have, so the line `suite_slot.py usage` keeps has an outcome: this repo's pytest controller at
+    `pytest_unconfigure` (exit 0 *passed*, 2, an interrupt, *stopped*, any other *failed*), and an audit's measure
+    before it frees the slot (*passed* where it has its figures, else *failed*). The slot stays held until the run's
+    end as before, and a pin whose slot has no `ended()` records none.
   - **The home's runs.** `PRECHECK_BOUND` on a main precheck and a sync precheck (`promote.precheck_on_main` and
     `promote.precheck_pr_bound`) counts from the `since` of the slot whose pid or session id is the one in the run's
     file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo

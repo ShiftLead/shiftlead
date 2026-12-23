@@ -589,6 +589,16 @@ def _take_suite_slot(config: pytest.Config) -> None:
                 say(f"suite slot: took slot {slot.n} after waiting {slot.waited:.0f}s")
 
 
+def _end_suite_slot(config: pytest.Config) -> None:
+    """Tell the run's suite slot, where it took one, how the run ended, so its usage line says so (agent-cadence
+    §4.12.4): pytest's exit 0 passed, 2 (interrupted) stopped, any other failed. The slot stays held."""
+    slot = getattr(config, "_suite_slot", None)
+    if slot is None or not hasattr(slot, "ended"):  # an older pin's slot has none
+        return
+    code = getattr(config, "_suite_exit", None)
+    slot.ended({0: "passed", 2: "stopped", None: "stopped"}.get(code, "failed"))
+
+
 RUN_LOCK = ".test-run.lock"  # in the session's scratch (design §6 *A session runs one test run at a time*, TD-2871)
 RUN_LOCK_POLL = 5.0  # seconds between looks while another run of the session holds it
 RUN_LOCK_SAY_EVERY = 60.0  # a waiting line each minute
@@ -724,6 +734,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Note a run that passed, for `pytest_unconfigure` to release (TD-2098)."""
     session.config._release_base_temp = exitstatus == 0
+    session.config._suite_exit = int(exitstatus)
 
 
 NEAR_FUTURE_S = 366 * 86_400  # the suite's deliberate far dates (2033, 2065) lie past it, and count as no write
@@ -764,6 +775,7 @@ def pytest_unconfigure(config: pytest.Config) -> None:
     (`redate_near_future`)."""
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
+    _end_suite_slot(config)  # first: the workers have ended, and the tree's removal below is no part of the run
     factory = getattr(config, "_tmp_path_factory", None)
     base = getattr(factory, "_basetemp", None)
     if base is None:

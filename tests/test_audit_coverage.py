@@ -4,6 +4,7 @@ its `other`s, the figures from Cobertura and LCOV, and the end's check of uncove
 from __future__ import annotations
 
 import copy
+import dataclasses
 import json
 import threading
 from datetime import UTC, datetime, timedelta
@@ -215,6 +216,26 @@ class Slot:
 
     def release(self):
         Slot.released += 1
+
+
+def test_a_measure_tells_its_slot_how_its_tools_ended(tmp_path):
+    """TD-3589 (design §6 *Suites at once*, *How a run ended*): *passed* with figures, *failed* without, told before
+    the slot is freed."""
+    for how, over in (("passed", {"report": COBERTURA}), ("failed", {"fails": "pytest's command failed"})):
+        said: list[str] = []
+
+        class Told(Slot):
+            def ended(self, how, said=said):
+                said.append(how)
+
+            def release(self, said=said):
+                said.append("released")
+
+        store = Store(_queued())
+        at = tmp_path / how
+        reach = dataclasses.replace(_reach(at, **over), take_slot=lambda what, cls=Told: cls())
+        stage_audit_measure.measure(store, "core", "tests", _cfg(), store.record, reach, home=at, now=lambda: NOW)
+        assert said == [how, "released"]
 
 
 def _queued(**over) -> dict:

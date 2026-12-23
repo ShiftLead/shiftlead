@@ -95,6 +95,7 @@ def measure(
         return None
     slot = r.take_slot(f"audit {team}/{key}")
     slot_env: dict[str, str] = dict(slot.env()) if slot is not None and hasattr(slot, "env") else {}
+    ended = None  # how the tools' run ended, for the slot's usage line; None where none ran
     try:
         with store.locked():
             cur = store.audit(team, key)
@@ -103,7 +104,9 @@ def measure(
             running = stage_audit.measure_running(cur or {}, now())
             store.put_audit(team, key, running)
         try:
+            ended = "failed"
             got = _measure(cfg, running, place(team, key, home), r, slot_env)
+            ended = "passed"
         except cov.Unanswered as e:
             r.other(running, str(e))
             return None
@@ -113,6 +116,8 @@ def measure(
             return None
     finally:
         if slot is not None:
+            if ended and hasattr(slot, "ended"):  # an older pin's slot has none
+                slot.ended(ended)
             slot.release()
     with store.locked():
         cur = store.audit(team, key)

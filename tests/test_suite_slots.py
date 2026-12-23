@@ -18,6 +18,7 @@ import pytest
 from conftest import (
     _REAL_CACHE,
     SUITE_WORKERS,
+    _end_suite_slot,
     _suite_slot_module,
     _take_suite_slot,
     _workers,
@@ -342,6 +343,26 @@ def test_a_run_by_hand_of_four_workers_takes_a_slot_where_a_precheck_would(slot_
         assert [h["pid"] for h in slot_tree["mod"].holders(slot_tree["dir"])] == [os.getpid()]
     finally:
         cfg._suite_slot.release()
+
+
+@pytest.mark.parametrize("code, how", [(0, "passed"), (1, "failed"), (2, "stopped"), (None, "stopped")])
+def test_the_runs_slot_is_told_how_the_run_ended(code, how):
+    """TD-3589 (design §6 *Suites at once*, *How a run ended*): agent-cadence's §4.12.4 asks a suite that takes its
+    own slot to say its outcome."""
+    said = []
+    cfg = _config(4)
+    cfg._suite_slot = type("Slot", (), {"ended": lambda self, how: said.append(how)})()
+    if code is not None:
+        cfg._suite_exit = code
+    _end_suite_slot(cfg)
+    assert said == [how]
+
+
+def test_a_slot_of_an_older_pin_and_a_run_with_none_are_left_alone():
+    cfg = _config(4)
+    _end_suite_slot(cfg)
+    cfg._suite_slot = object()
+    _end_suite_slot(cfg)
 
 
 def test_a_run_by_hand_is_a_persons_and_one_in_an_unattended_session_is_marked(slot_tree, monkeypatch):
