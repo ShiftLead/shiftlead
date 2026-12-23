@@ -2,17 +2,18 @@
  "id": "TD-3589",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3589",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3589",
  "pr": 6672,
- "entered_at": "2026-12-23T20:01:01Z",
+ "entered_at": "2026-12-23T20:02:20Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c6b8a356be4987fc4e7b36b985c3d8f0f48e0372",
+   "head": "3135b724e36d69617da22cb9d41ced5ebfd50407",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T20:01:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3135b724e. Both earlier findings are fixed: design \u00a74.4's two passages match what the pinned gate_sweep.py (unrecorded_gos, _record_go), reports.sweep_of and gatesweep.record_pass do, with the history line and TD-3759 for the behaviour; AGENTS.md says what an unattended session's start line gives, as cadence \u00a73.9.3 has it. The three earlier commits are unchanged, and only that fix commit and a merge of main are new. cadence/precheck is green on this head. The gatesweep.py docstring that still says a by-hand sweep and the home never write twice is named in TD-3759, so it is not counted.",
+   "by": "ao-shiftlead-review-td-3589",
+   "to": "protected-read",
+   "head": "3135b724e36d69617da22cb9d41ced5ebfd50407",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3589",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T20:01:31Z",
+    "ended": "2026-12-23T20:02:20Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 311793,
+      "cache_write": 73516,
+      "input": 10,
+      "output": 3236,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7153
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 9682,
+      "cache_read": 977197,
+      "cache_write": 146698,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5627
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T20:02:20Z"
   }
  ],
  "intent": null,
