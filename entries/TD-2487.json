@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2487",
+ "holder": null,
  "branch": "build-td-2487",
  "pr": 6580,
  "entered_at": "2026-12-23T05:45:26Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "beb61a089a60b491f2f730b7e4f7ca007c2a68e4",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "beb61a089a60b491f2f730b7e4f7ca007c2a68e4",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,35 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T05:45:26Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at beb61a089. builder.md, designer-ao-1.md and both places in techlead-context.md now say no agent promotes, a session or the anchor included, and that it is the person's press or the home's policy; each matches design \u00a76 Promote and Who runs the pair by hand, and AGENTS.md, the glossary and docs/promote.md. No live brief still gives the anchor the promote (only the archived grinder brief does). TD-2435's two parts are both archived, so archiving it here is right; no link to either moved ledger file is left broken, and the branch merges cleanly with main. No new finding: the one remaining contrary line, docs/design/6-policies.md:2792, predates this pull request and is already filed as TD-3572.",
+   "by": "ao-shiftlead-protected-read-td-2487",
+   "to": "merge",
+   "head": "beb61a089a60b491f2f730b7e4f7ca007c2a68e4",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2487",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T05:45:37Z",
+    "ended": "2026-12-23T05:46:15Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T05:46:15Z"
   }
  ],
  "intent": null,
@@ -113,5 +147,10 @@
   "ao-shiftlead-protected-read-td-2487": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "beb61a089a60b491f2f730b7e4f7ca007c2a68e4",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
