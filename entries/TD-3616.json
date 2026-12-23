@@ -2,17 +2,17 @@
  "id": "TD-3616",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3616",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3616",
  "pr": 6644,
- "entered_at": "2026-12-23T16:47:18Z",
+ "entered_at": "2026-12-23T16:52:47Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5b2b7292c5f3fb0dd1877519a4ccfaa84536f63b",
+   "head": "27a1c5cd4329d628e801b795d1931c2ba4647105",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -196,6 +196,81 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:47:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 27a1c5cd4329d628e801b795d1931c2ba4647105. Both findings of the first review are fixed and tested (the `!` escapes undone; the kept copies drawn from the record they copy), the Gemini transcript, conformance and spend-page tests pass here, precheck is green, and the prices I read on Google's page today (3.8, 3.6 and 3.1 Pro, 3.5 and 3.1 Flash-Lite) match. Two findings, both in src/shiftlead/adapters/gemini/transcript.py. 1. (blocking) A /compress summary is recognised only when its text STARTS with `<state_snapshot>`, and the tool does not promise that. The record is the model's raw answer (0.66.0 bundle, chunk-HJ5KJXNZ.js: `finalSummary = getResponseText(verificationResponse)?.trim() || summary`), and the compression system prompt tells the model \"First, you will think through the entire history in a private <scratchpad>\", then the snapshot. Nothing strips a scratchpad, a code fence or a lead-in line. Reproduced by putting `<scratchpad>...</scratchpad>`, a ```xml fence, or \"Here is the snapshot:\" before the snapshot in the PR's own prompts.jsonl: `prompts()` gives 11 rows, not 9: the model's summary as a line the person typed, and the kept turn \"Then reply with the single word: steered\" a second time. `read()` draws the summary as a prompt too, and `_type_kept` no longer finds the summary's time, so a kept `@file` turn would again draw the file's content as typed (the first review's finding 2). Design \u00a74.3 says the snapshot and the kept history are left out. The one captured summary happens to open with the tag, so no test shows it. Recognise the summary by something that holds whatever precedes the tag, in `typed`, `_type_kept` and `prompts` alike: for example a user record with no `displayContent` whose text contains `<state_snapshot>`, or the tool's fixed next record of the same timestamp, \"Got it. Thanks for the additional context!\". Do not drop a person's own prompt that merely mentions the tag. Add a test with a scratchpad before the snapshot, for both `prompts` and `read`. 2. (minor, not blocking) `prompts()` keeps the summary's time only within one call. The tool appends the summary, its answer and the kept turns as separate writes, so a read whose cursor lands between them lists the kept turn again (reproduced with the cursor right after the summary, and after its answer: 10 rows, not 9). The window is very short. Either leave the cursor before a summary whose kept history may still be being written, or look back for the summary's time; or say in the docstring that it is accepted.",
+   "by": "ao-shiftlead-review-td-3616",
+   "to": "build",
+   "head": "27a1c5cd4329d628e801b795d1931c2ba4647105",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3616",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:48:24Z",
+    "ended": "2026-12-23T16:52:47Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 318834,
+      "cache_write": 91577,
+      "input": 10,
+      "output": 4745,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8913
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 6,
+      "output": 5568,
+      "cache_read": 11433,
+      "cache_write": 42945,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0115
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 10709,
+      "cache_read": 939157,
+      "cache_write": 136426,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4935
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:52:47Z"
   }
  ],
  "intent": null,
