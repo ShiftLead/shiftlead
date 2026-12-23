@@ -2,17 +2,17 @@
  "id": "TD-3752",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3752",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3752",
  "pr": 6679,
- "entered_at": "2026-12-23T21:49:56Z",
+ "entered_at": "2026-12-23T23:30:38Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ee86a47d0061f75a168fe9281a4a8e614545294c",
+   "head": "ec68c281a525d593ab30991c4d3a99af64c17df3",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T21:49:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ec68c281a. The last round's three findings are fixed and this head's precheck is green, but TD-3611 (#6690) has since merged to main, and merging this branch with it breaks main's suite. 1 finding, 1 blocking. 1. BLOCKING. origin/main's src/shiftlead/adapters/gemini/__init__.py:297 holds \"start_context_system\": Gap(entry=\"TD-3752\"), and this PR archives TD-3752 without removing that line; git merges the file with no conflict, so nothing shows it. On the merged tree (origin/main at review time with ec68c281a) tests/conformance/test_gaps.py::test_every_offer_works_or_says_why_not[gemini] fails: \"the gap for start_context_system entry names TD-3752, which is archived\". It is also this entry's second Done-when line (the adapter's gaps no longer names this entry). Fix, in this PR now that TD-3611 is merged: merge main, delete that gap line, and have the test read the offer under the harness's scratch layer (HARNESSES[name].stub_setup(tmp_path, monkeypatch) before gap_problems). Both parts are needed: with only the line deleted it still fails on this machine, whose installed layer is the older one (\"neither works nor is in gaps\"); with both, all 33 tests of test_gaps.py pass. The same merge conflicts in docs/ledger/archive/TD-3611.md (both sides added Log lines): take main's copy; this PR's note there tells a branch that has already merged what to do, so it can be dropped, and the PR body's last section with it. Run on the merged tree: test_gaps.py, test_conformance.py, test_gemini_start.py and test_gemini_setup.py, with that one failure only. Not run: the rest of the suite on the merged tree, and the cache captures, whose figures I did not re-measure.",
+   "by": "ao-shiftlead-review-td-3752",
+   "to": "build",
+   "head": "ec68c281a525d593ab30991c4d3a99af64c17df3",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3752",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:28:38Z",
+    "ended": "2026-12-23T23:30:38Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 513695,
+      "cache_write": 87036,
+      "input": 14,
+      "output": 4016,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8794
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 42,
+      "output": 20914,
+      "cache_read": 1944687,
+      "cache_write": 232301,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6658
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T23:30:38Z"
   }
  ],
  "intent": null,
