@@ -691,7 +691,7 @@ def test_a_board_line_not_yet_due_is_under_its_cards_needs_you_and_leaves_later(
     got = attach({}, lambda e, sec: f"<{e['id']}:{sec}>", moved)
     assert got["cards"]["s#TD-20"] == {
         "needs": [{"section": "needs", "id": "b1", "item": "", "html": "<b1:coming>", "kind": "decide", "want": "decide",
-                   "red": False, "fork": False, "running": False, "on_row": "s#TD-21"}]
+                   "red": False, "board_kind": "", "fork": False, "running": False, "on_row": "s#TD-21"}]
     }  # fmt: skip
     v = queue_view(queue(), NOW, got)
     c20 = next(c for c in v["up_next"] if c["id"] == "s#TD-20")
