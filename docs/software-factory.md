@@ -1,9 +1,9 @@
 # Is ShiftLead a software factory?
 
 **Mostly yes: it is the control system for a software factory that you still run.** Work goes in as written entries,
-passes through build and review by AI agent sessions, with a design step first where it needs one, and comes out
-merged. You set the direction, answer what the agents cannot, and can take over any session. ShiftLead is not a "dark factory", where nobody
-reads the code and nobody is needed.
+passes through build and review by AI agent sessions, with a design step first where the team's flow has one and the
+entry calls for it, and comes out merged. You set the direction, answer what the agents cannot, and can take over any
+session. ShiftLead is not a "dark factory", where nobody reads the code and nobody is needed.
 
 This page is for a person deciding whether ShiftLead fits, and for an AI asked the same question. It explains the
 design and does not define it: where the two differ, [the design](design.md) is right. ShiftLead is
@@ -33,7 +33,7 @@ design and does not define it: where the two differ, [the design](design.md) is 
 | Rework limit | A limit on how often work may be sent back before it comes to you | [§4.9c](design/4.9c-flows.md) |
 | Process audit | On the fullest built-in flow, docs and tests audits that start after a number of merges | [§4.9c](design/4.9c-flows.md) |
 | Capacity | Start and stop times, and a usage reserve that pauses unattended work before an account's limit (Claude Code only so far: ShiftLead cannot yet read Gemini CLI's or Grok Build's usage) | [§6](design/6-policies.md) |
-| Shipping | ShiftLead merges. Where a repo says how to deploy, you press **Promote** or turn on automatic promotion; where it also names a smoke test, a failure puts the old copy back | [§6](design/6-policies.md) |
+| Shipping | ShiftLead merges a flow's work. Where a repo says how to deploy, you press **Promote** or turn on automatic promotion; where it also names a smoke test, a failure puts the old copy back | [§6](design/6-policies.md) |
 | Calling the supervisor | `needs-you`, the Inbox and the Queue | [§4.5](design/4.5-ui.md) |
 
 ## Where it differs, on purpose
