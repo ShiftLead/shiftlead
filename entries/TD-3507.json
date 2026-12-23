@@ -2,17 +2,17 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-23T06:14:18Z",
+ "entered_at": "2026-12-23T06:16:54Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f5d0436e63c0db565b043813ca651d2bfe21fdc4",
+   "head": "86f2a5d40176c456a8833f019913a7c0803a3590",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:14:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6570 at 86f2a5d40. Changes wanted: 5 findings, 2 blocking. The precheck is green and no code is changed. The earlier read's five are answered in \u00a74.4b. Both blocking ones are roads that need a board question, which a moved repo cannot have. 1 (blocking). A live check that is the person's to judge cannot end. \u00a74.4b says it \"stays the decision it is today (\u00a74.9c A live check under a flow)\". Today that needs an open `decide` item on the board: \u00a74.9c's `check-waits` row and table, \u00a74.9b \"It is the person's to judge\", `_check_waits`/`_holding`/`_decide_open` in stage_end.py, and the LIVE_CHECK mechanics in stage_start.py (\"the board's `decide` item is `board_edit.py add`\"). In a moved repo `add` refuses anything but `fyi`, so no such item can exist and `check-waits` is refused. None of those passages is changed and no build (TD-3594 to TD-3602) covers it. Say that in a moved repo the decision gate with its Ask is the whole blocker, and give that to a build. 2 (blocking). The director's delegated `decide` stops working, and no text says so. \u00a74.9b: it answers only by `ao board decide <repo> board:<key>`, only an open `decide` item, and only within a grant that covers the item's `Scope:`. A moved repo has no such item. \u00a74.4b moves `Delegates:` to the ledger and keeps the delegate's form of `<who>`, but gives an entry no `Scope:` field (so `take-board` drops it) and names no command for a delegate: `ledger.py answer` is refused to any session but the person's own. TD-3596 asks a test of \"a delegate's answer\" with no road designed, and TD-3594 hands ledgerboard no `Scope`. This is a format question, so settle it before TD-3594: add the field and the delegate's road, or say the delegation ends for a moved repo. 3. The packaged briefs and mechanics still send sessions to the board: src/shiftlead/briefs/manager.md writes a stuck member as a `board_edit.py add` line with `Due:`, and the LIVE_CHECK text is above. TD-3601 changes only this repo's docs/briefs/, and these are served to every repo, moved or not. No build owns making them read which kind of repo they are in. 4. No writer makes a look. \u00a74.4b: a look is a step with `Answers: Works | Not right: <what>` and `Lifts: Works`. `ledger.py ask` writes a `decision`, and `ledger.py step` is given only `--step`/`--last-step` and `Doer:`, with no answers. TD-3594 hands ledgerboard the same, so a build that must leave a look as its Last step has no command for it, and `person_pr_verdict` has nothing to re-make. 5. A Last step holds what depends on the entry, and neither the design nor the synopsis says so. Today such a build archives at merge and every `Blocked by: TD-x` on it is released. Under \u00a74.4b the entry stays open until the person presses Done, so dependent builds (a build chain with a look in it) wait on the person. \u00a74.4b mentions only that a part stays open. This is a choice the person would weigh: state it in \u00a74.4b and the synopsis, or make a look a separate entry that blocks nothing.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "design",
+   "head": "86f2a5d40176c456a8833f019913a7c0803a3590",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:14:33Z",
+    "ended": "2026-12-23T06:16:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1202945,
+      "cache_write": 142996,
+      "input": 22,
+      "output": 11737,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8097
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 17022,
+      "cache_read": 1125380,
+      "cache_write": 126209,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7876
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:16:54Z"
   }
  ],
  "intent": null,
