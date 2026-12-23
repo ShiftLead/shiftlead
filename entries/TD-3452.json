@@ -2,22 +2,29 @@
  "id": "TD-3452",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3452",
+ "stage": "design",
+ "holder": null,
  "branch": "td3452-design-role-guides",
  "pr": 6564,
- "entered_at": "2026-12-23T04:06:26Z",
+ "entered_at": "2026-12-23T04:09:41Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f8c6cb0db6905d8c585940f9bf6713430ec434f5",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T04:06:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #6564 at f8c6cb0db: changes wanted. 5 findings, the first 3 blocking. 1. BLOCKING: nothing holds this design or its builds for Paul's Go, though the PR body, docs/history/TD-3452.md, the entry's Log and the synopsis (\"Nothing is built until you say Go\") all say something does. Under design-wise the design route is First read, Second read, Fact-check, merge, with no person step (4.9c \"They end when the last review ships and the design merges\"). The gate's reach row judges only builds (an entry Part of a design) that change a file a [far-reaching] glob matches, and docs/cadence.toml has no such table, so it reads \"na\" for this PR and for the builds. TD-3588 and TD-3589 carry no Blocked by, so a grinder may take them as soon as this merges. TD-3452 says the builds are filed blocked on Paul's decision, and its Done when needs his Go; Paul's layer (2.4 add) says the same. Fix: gate the builds with decision (paul), with an Ask and a board decide item, and correct the four claims. 2. BLOCKING: TD-3588 step 5 and 4.8 \"No rule twice\" drop build.md's \"File anything else you meet as an entry of its own rather than fixing it here\" on the claim that the builder's guide says it. It does not. The guide's 2.1 line (agent-cadence main, guides/builder.md) is \"File a ledger entry ... for every problem you find and do not fix here\": it says to file what you leave, not to leave it. Removing the sentence removes the scope limit from a build stage. Keep the sentence, or keep its \"rather than fixing it here\" half. 3. BLOCKING: 5's table contradicts itself for a repo with synced copies. Row 2 lists \"a repo that keeps synced copies\" under \"the tree is read here\". But \"the tree\" is what the pin resolves to (cadence.tree), and an unpinned repo has none: the launcher exits 2, \"has no [agent-cadence] pin\" (run to confirm), and TD-3588 step 2 defines \"read here\" the same way. So one builder gives it row 3, which tells the session to run \"<launcher> path guides/...\", with a fallback \"<launcher> path cadence.md\", and neither works there; another gives it row 2, where \"<launcher> path cadence.md\" does not work either (only the trailing note names docs/cadence.md). Give synced copies their own row naming docs/cadence.md with no launcher, including when the checkout is read across the link. 4. Minor: TD-3588 step 5 reads only the standard and job briefs and the stage, audit, job and reviewer templates. It skips the six member and seat templates that also carry the slot. briefs/grinder.md says \"verify the current code state first (entries lag reality, grep before building)\", which the builder guide's 2.9 line says, so \"No rule twice\" is unmet there and \"the design's reading found nothing else\" does not hold. 5. Minor: the synopsis says more than half of 695 build sessions never opened the rulebook \"and most of the rest saw a scrap of it\". By the history's figures, 513 saw under 500 characters and 404 ran no command naming the file, so about 109 of the other 291 saw a scrap. \"Only part of it\" would be true. Checked and found right: ten templates carry the slot; the preset-to-role mapping; the stage, audit and job roles; both guides exist at agent-cadence main and are absent at the pin.",
+   "by": "ao-shiftlead-first-read-td-3452",
+   "to": "design",
+   "head": "f8c6cb0db6905d8c585940f9bf6713430ec434f5",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3452",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T04:07:07Z",
+    "ended": "2026-12-23T04:09:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1400539,
+      "cache_write": 184424,
+      "input": 22,
+      "output": 12794,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0057
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T04:09:41Z"
   }
  ],
  "intent": null,
