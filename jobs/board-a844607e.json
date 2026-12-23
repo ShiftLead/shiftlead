@@ -4,19 +4,26 @@
  "object": "a844607e",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-board-a844607e",
+ "stage": "build",
+ "holder": null,
  "branch": "job-board-a844607e",
  "pr": 6529,
- "entered_at": "2026-12-23T00:39:52Z",
+ "entered_at": "2026-12-23T00:42:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ef4e178ab11d26af38bddfa18bab0443a52dbd75",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "ef4e178ab11d26af38bddfa18bab0443a52dbd75",
    "at": "2026-12-23T00:39:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ef4e178ab. Archiving TD-2347 and dropping TD-2348 is sound: flow sessions are not given the two package briefs, and a design that goes through the review stages raises no end-of-rounds item. But the text that replaces the marks is not true as written. 1 (blocking) docs/design/4.9c-flows.md, the new sentence \"under a flow no session files such an entry (above)\". \"Such an entry\" is a bought round's or a Hold revision's, and one was filed under the flow on 2026-12-22: TD-3569, design-first, Part of TD-2544, filed by the board-answers job for board 82dff756 (#6525, which is on main) and citing this very passage as its rule. More can follow: five open board items still offer \"One more round\" and \"Hold: <note>\" (2026-11-25-25b2fc2d, 2026-11-25-266ba8dc, 2026-11-25-435c71e3, 2026-11-29-2d37758e, 2026-12-03-12b60f59). The same section (*An answer that does not lift*) has the board-answers job carry out those answers under a flow, and briefs/job/board-answers.md tells it to file an entry where the answer is a design's. \"Above\" supports only that no end-of-rounds item is raised now. Fix: say that a design whose rounds are its flow's review stages raises no such item, so files no such entry; that an end-of-rounds item already on the board, answered One more round or Hold, still gets its entry by this passage, from the board-answers job; and that no brief marks the departure. Bring this PR's history line, the archive why lines and the PR body's \"no extra-round entry is filed\" into line where they say the same. 2 (blocking) docs/synopses/TD-2347.md is left saying \"One build marks the departure in the designer and grinder briefs, a mark of its own after each place that files such an entry\". This PR drops that build and takes the marks out of the design, so the page the person reads promises something that will not happen. docs/synopses/README.md: the synopsis says what the design says at the PR's head. Rewrite it, with the \"What it assumes\" section the README now asks for. 3 (minor) The design now says the package briefs' filing sentences stay \"until TD-2056 takes them out\", but TD-2056's Fix and Log name neither those sentences nor the two briefs' bought-round text; only the now archived TD-2348 linked them. Add a ledger.py note to TD-2056 naming src/shiftlead/briefs/designer.md and grinder.md. 4 (minor) docs/reviews/TD-2347.md still reads \"Decided: pending\", \"Holds: none\" and \"Builds: TD-2348\", with no word that Paul answered Hold after round 3 and that the build was dropped. #6525 recorded its Hold the same day in the same place (Holds: 4). Record it.",
+   "by": "ao-shiftlead-review-job-board-a844607e",
+   "to": "build",
+   "head": "ef4e178ab11d26af38bddfa18bab0443a52dbd75",
+   "at": "2026-12-23T00:42:16Z"
   }
  ],
  "closed_at": null
