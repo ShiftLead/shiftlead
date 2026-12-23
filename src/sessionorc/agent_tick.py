@@ -9691,6 +9691,11 @@ class TickMixin:
             return
         at = event.get("at") if queued else None  # a queue written before the stamp is applied as it was
         stale = isinstance(at, int | float) and at < self._live_hook_at.get(sid, 0.0)
+        if event.get("backstop") and "limited" in (s.state, (s.kept or {}).get("state")):
+            # a tool's idle backstop says nothing about its limit, so its state is skipped as a stale report's is:
+            # no `idle`, no mark cleared, no prompt ended (§4.3 *The plan's limit*, TD-3625); here, not in the
+            # `hook` RPC, since a queued event comes this way alone
+            stale = True
         aid = event.get("adapter_id")
         if aid and s.adapter_id and aid != s.adapter_id and is_ended(event):
             # The end of a run this record no longer holds (TD-186): a restart closed the old run and
