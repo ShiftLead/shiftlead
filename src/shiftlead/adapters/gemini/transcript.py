@@ -35,8 +35,12 @@ from shiftlead.adapters.claude_code.transcript import DRAWN_CAP, PROMPT_CAP, REP
 # what the tool itself writes as a `user` text, which no person typed: its first record (the workspace it set up),
 # a hook's `additionalContext` (the start context, the mail) and a background command's end
 NOT_TYPED = ("<session_context>", "<hook_context>", "[Background command ")
+# what the tool sends of its own mid-turn, as a new `user` record whose `displayContent` is the line last typed:
+# its loop recovery's feedback, and the next-speaker check's nudge
+LOOP_FEEDBACK = "System: Potential loop detected. Details: "
+CONTINUE = "Please continue."
 # a `/compress`'s summary is the model's raw answer, so anything may come before its tag (a scratchpad, a code
-# fence, a lead-in line): it is known by the tag and by the tool's own answer to it, written with its time
+# fence, a lead-in line): it is known by the tag and by the tool's own answer to it on the next line
 SNAPSHOT = "<state_snapshot>"
 SNAPSHOT_ANSWER = "Got it. Thanks for the additional context!"
 # a message typed mid-turn is written inside the tool's steering wrapper (`experimental.modelSteering`)
@@ -214,8 +218,12 @@ def typed(rec: dict) -> tuple[str, str] | None:
     if rec.get("type") != "user":
         return None
     shown = rec.get("displayContent")
+    parts = _parts(rec.get("content"))
+    sent = str(parts[0].get("text") or "") if parts else ""
+    if sent.startswith(LOOP_FEEDBACK) or (sent == CONTINUE and shown is not None and _text(shown) != CONTINUE):
+        return None  # the tool's own message: its `displayContent` repeats a line already listed
     if shown is None:  # no hook ran: every part but the tool's own is what was typed
-        shown = [p for p in _parts(rec.get("content")) if not str(p.get("text") or "").startswith("<hook_context>")]
+        shown = [p for p in parts if not str(p.get("text") or "").startswith("<hook_context>")]
     text = _text(shown)
     if not text.strip() or text.lstrip().startswith(NOT_TYPED):
         return None
@@ -227,39 +235,58 @@ def typed(rec: dict) -> tuple[str, str] | None:
     return text.strip("\n"), PROMPT_GLYPH
 
 
-def _compactions(data: bytes) -> tuple[set[str], int | None]:
-    """The times of the file's `/compress` summaries, and the offset of a last message that may be one, its
-    answer not yet written (None when there is none). A summary is a `user` record without `displayContent` that
-    holds the tag and whose next message is the tool's own answer of the same time: a person's line that only
-    mentions the tag is answered by the model, at another time."""
-    times: set[str] = set()
-    unanswered: tuple[int, str] | None = None  # a candidate's offset and time
+def _compactions(data: bytes) -> tuple[set[str], set[str], int | None]:
+    """The ids of the records each `/compress` of the file wrote — its summary, the answer and the kept history —
+    those of one not yet closed, and the offset that one starts at (None when none is open). The tool appends them
+    back to back and then the `$patch` that removes what they replace, each record with its own time, so the block
+    is known by its place. It opens at a `user` record without `displayContent` that holds the tag and whose next
+    line is the tool's own answer (a typed line that only mentions the tag is followed by a `$set`), and ends at
+    the first line that is no such record: the `$patch`, or, where the tool died before writing it, whatever it
+    wrote next. A last line that may yet be a summary is open too."""
+    closed: set[str] = set()
+    candidate: tuple[int, str] | None = None  # a summary's offset and id, its answer not read yet
+    block: tuple[int, set[str]] | None = None
     pos = 0
     for line in data.splitlines(keepends=True):
         offset, pos = pos, pos + len(line)
-        if unanswered is None and SNAPSHOT.encode() not in line:
+        if candidate is None and block is None and SNAPSHOT.encode() not in line:
             continue
         try:
             d = json.loads(line)
         except ValueError:
-            continue
-        if not isinstance(d, dict) or d.get("type") not in ("user", "gemini"):
-            continue
-        at, text = str(d.get("timestamp")), _text(d.get("content"))
-        if unanswered is not None:
-            if d["type"] == "gemini" and at == unanswered[1] and text.strip() == SNAPSHOT_ANSWER:
-                times.add(at)
-            unanswered = None
-        if d["type"] == "user" and "displayContent" not in d and SNAPSHOT in text:
-            unanswered = (offset, at)
-    return times, None if unanswered is None else unanswered[0]
+            d = None
+        message = isinstance(d, dict) and _is_message(d) and d.get("type") in ("user", "gemini")
+        bare = message and "displayContent" not in d
+        if block is not None:
+            if bare:
+                block[1].add(d["id"])
+                continue
+            closed |= block[1]
+            block = None
+        if candidate is not None:
+            answered = bare and d["type"] == "gemini" and _text(d.get("content")).strip() == SNAPSHOT_ANSWER
+            if answered:
+                block = (candidate[0], {candidate[1], d["id"]})
+            candidate = None
+            if answered:
+                continue
+        if bare and d["type"] == "user" and SNAPSHOT in _text(d.get("content")):
+            candidate = (offset, d["id"])
+    if block is not None:
+        return closed, block[1], block[0]
+    if candidate is not None:
+        return closed, {candidate[1]}, candidate[0]
+    return closed, set(), None
 
 
 def _type_kept(data: bytes, messages: dict[str, tuple[int, dict]]) -> None:
-    """Give each user message of a `/compress`'s kept history, a copy stamped with the summary's time and written
-    without `displayContent`, the one of the record it copies, so it reads as what was typed; a copy of no record
-    in the file, the summary among them, holds no line typed (design §4.3 *Reads*)."""
-    compacted, _unanswered = _compactions(data)
+    """Give each user message of a `/compress`'s kept history, a copy written without `displayContent`, the one of
+    the record it copies, so it reads as what was typed; a copy of no record in the file, the summary among them,
+    holds no line typed (design §4.3 *Reads*). Of a block not yet closed nothing is drawn: what it copies is still
+    there."""
+    closed, unclosed, _at = _compactions(data)
+    for mid in unclosed:
+        messages.pop(mid, None)
     shown: dict[str, Any] = {}  # a written record's content to its `displayContent`
     for line in data.splitlines():
         if b'"user"' not in line:
@@ -270,13 +297,11 @@ def _type_kept(data: bytes, messages: dict[str, tuple[int, dict]]) -> None:
             continue
         if not isinstance(d, dict) or d.get("type") != "user":
             continue
-        if str(d.get("timestamp")) not in compacted:
+        if d.get("id") not in closed and d.get("id") not in unclosed:
             shown[json.dumps(d.get("content"), sort_keys=True)] = d.get("displayContent")
-    for _off, rec in messages.values():
-        if rec.get("type") != "user" or str(rec.get("timestamp")) not in compacted:
-            continue
-        key = json.dumps(rec.get("content"), sort_keys=True)
-        rec["displayContent"] = shown.get(key, [])
+    for mid, (_off, rec) in messages.items():
+        if rec.get("type") == "user" and mid in closed:
+            rec["displayContent"] = shown.get(json.dumps(rec.get("content"), sort_keys=True), [])
 
 
 def _is_prompt(rec: dict) -> bool:
@@ -567,15 +592,14 @@ def _prompt(at: str | None, line: str, glyph: str) -> Prompt:
 def prompts(path: Path, cursor: int = 0) -> tuple[list[Prompt], str | None, int]:
     """The prompts past byte `cursor`, each with its reply where one is written; the first text line past the
     cursor before any prompt; and the cursor after the last whole line (design §4.3 `prompts`, TD-3616). A
-    message written again is read once. A `/compress` appends its summary and the history it keeps as new records
-    stamped with one time: those are no new prompt and no reply. The tool writes them one by one, so the summaries
-    are looked for in the whole file, not only past the cursor, and the cursor is left before a last message that
-    may be a summary still unanswered. Raises OSError."""
+    message written again is read once. A `/compress` appends its summary and the history it keeps as new records:
+    those are no new prompt and no reply. The tool writes them one by one, so the blocks are looked for in the
+    whole file, not only past the cursor, and the cursor is left before one not yet closed. Raises OSError."""
     data, _start, after = _whole(path, 0)
     start = cursor if 0 <= cursor <= after else 0
-    compacted, unanswered = _compactions(data)
-    if unanswered is not None and unanswered >= start:
-        after = unanswered
+    compacted, _unclosed, open_at = _compactions(data)
+    if open_at is not None and open_at >= start:
+        after = open_at
     out: list[Prompt] = []
     leading: str | None = None
     seen: set[str] = set()
@@ -589,9 +613,9 @@ def prompts(path: Path, cursor: int = 0) -> tuple[list[Prompt], str | None, int]
         if not isinstance(d, dict) or d.get("type") not in ("user", "gemini"):
             continue
         at = str(d["timestamp"]) if d.get("timestamp") else None
-        if str(at) in compacted:
-            continue
         rid = str(d.get("id") or "")
+        if rid in compacted:
+            continue
         if d["type"] == "user":
             if (line_typed := typed(d)) is not None and rid not in seen:
                 seen.add(rid)

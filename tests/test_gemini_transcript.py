@@ -461,6 +461,76 @@ def test_a_typed_line_that_mentions_the_snapshot_tag_is_listed(tmp_path):
     assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == [line]
 
 
+def _later(lines: list[bytes], which: list[int]) -> bytes:
+    """The capture with these lines' records stamped 1 ms on: each record takes its own time."""
+    out = list(lines)
+    for i in which:
+        rec = json.loads(out[i])
+        assert rec["timestamp"].endswith(".492Z")
+        rec["timestamp"] = rec["timestamp"].replace(".492Z", ".493Z")
+        out[i] = (json.dumps(rec, separators=(",", ":"), ensure_ascii=False) + "\n").encode()
+    return b"".join(out)
+
+
+@pytest.mark.parametrize("which", [(1, 2, 3), (2, 3), (3,), (2,)], ids=["answer-on", "copies", "one-copy", "one"])
+def test_a_compress_is_known_by_its_place_whatever_its_records_times(tmp_path, which):
+    """From the summary: 1 its answer, 2 and 3 the kept turns."""
+    lines = FIXTURE.read_bytes().splitlines(keepends=True)
+    summary = next(i for i, b in enumerate(lines) if b"<state_snapshot>" in b)
+    p = tmp_path / "chat.jsonl"
+    p.write_bytes(_later(lines, [summary + n for n in which]))
+    assert t.prompts(p)[0] == t.prompts(FIXTURE)[0]
+    assert [(e.kind, e.text) for e in t.read(p).entries] == [(e.kind, e.text) for e in t.read(FIXTURE).entries]
+
+
+def test_a_kept_file_turn_stamped_later_is_drawn_as_typed_and_an_unended_block_is_not(tmp_path):
+    def user(rid, at, content, **more):
+        return {"id": rid, "timestamp": at, "type": "user", "content": [{"text": x} for x in content], **more}
+
+    sent = ["Summarise @notes.txt", "\n--- Content from referenced files ---", "alpha file"]
+    records = [
+        user("a", "1", sent, displayContent=[{"text": "Summarise @notes.txt"}]),
+        {"$set": {"lastUpdated": "1"}},
+        user("s", "2", ["<state_snapshot>\nthe summary\n</state_snapshot>"]),
+        {"id": "ack", "timestamp": "3", "type": "gemini", "content": "Got it. Thanks for the additional context!"},
+        user("copy", "4", sent),
+    ]
+    p = _write(tmp_path / "c.jsonl", records)
+    found, _leading, cursor = t.prompts(p)
+    assert [x.text for x in found] == ["Summarise @notes.txt"]
+    assert cursor == p.read_bytes().index(b'{"id": "s"')
+    assert [e.text for e in t.read(p).entries] == ["Summarise @notes.txt"]
+    _write(p, [*records, {"$patch": {"removeIds": ["a"]}}])
+    assert t.prompts(p, cursor)[0] == []
+    assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == ["Summarise @notes.txt"]
+    # the tool died before the `$patch`: the next record it writes is no part of the block
+    _write(p, [*records, user("n", "5", ["next", "<hook_context>x"], displayContent=[{"text": "next"}])])
+    assert [x.text for x in t.prompts(p)[0]] == ["Summarise @notes.txt", "next"]
+
+
+@pytest.mark.parametrize(
+    "sent", ["System: Potential loop detected. Details: Repetitive patterns. Please take", "Please continue."]
+)
+def test_what_the_tool_sends_of_its_own_is_no_prompt(tmp_path, sent):
+    """It is a new record carrying the line last typed as its `displayContent`."""
+
+    def user(rid, content):
+        parts = [{"text": content}, {"text": "<hook_context>x</hook_context>"}]
+        return {"id": rid, "timestamp": rid, "type": "user", "content": parts, "displayContent": [{"text": "do it"}]}
+
+    p = _write(tmp_path / "c.jsonl", [_meta(), user("1", "do it"), _gemini("g1", "ok"), user("2", sent)])
+    assert [x.text for x in t.prompts(p)[0]] == ["do it"]
+    assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == ["do it"]
+
+
+def test_a_typed_please_continue_is_listed(tmp_path):
+    rec = _user("u1", "Please continue.")
+    rec["content"].append({"text": "<hook_context>x</hook_context>"})
+    rec["displayContent"] = [{"text": "Please continue."}]
+    p = _write(tmp_path / "c.jsonl", [_meta(), rec])
+    assert [x.text for x in t.prompts(p)[0]] == ["Please continue."]
+
+
 # -- weights (TD-3616) ----------------------------------------------------------------------------------
 
 # the model ids each of the adapter's families stands for: those Gemini CLI 0.66.0 names and Google still serves
