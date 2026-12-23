@@ -2,22 +2,29 @@
  "id": "TD-3520",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3520",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3520",
  "pr": 6593,
- "entered_at": "2026-12-23T07:36:15Z",
+ "entered_at": "2026-12-23T07:39:25Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T07:36:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "SHIP at 71cff0714. The design meets the Done when, and the lift rule and the queued-event path were checked against the code. Four findings, none blocking. 1. docs/ledger/TD-3625.md, Fix: it says rpc_hook drops the backstop idle on a limited record. Events queued while the host agent is down never pass through rpc_hook; _reconcile drains them into _apply_event (agent_tick.py, queued=True). Built as written, a queued idle_prompt would turn a limited record idle. The design says \"the core\", so the drop belongs in _apply_event, with a queued-path test. 2. docs/synopses/TD-3520.md, What it assumes: it leaves out the assumption the whole limit reading rests on, that a 402 StopFailure's errorDetails starts \"API error (status 402\". No such hook payload is captured (the PR body and the decision doc both say so). If it differs, a used-up plan still reads idle. 3. Design 4.3, Bought credits: \"at 100 with prepaidBalance not zero or onDemandUsed under onDemandCap the tool goes on working\" has no evidence in the decision doc, whose one reply shows prepaidBalance 0, and TD-3627 has no capture of it. Say where it was read, or list it as an assumption in the synopsis. If it is wrong, a used-up account reads 99 and is not marked limited by the reading. 4. Design 4.3: limit_dialog is described in the Grok section but is not in the adapter contract block, where the optional reads such as composer are listed. TD-3626 leaves that design line to the build.",
+   "by": "ao-shiftlead-first-read-td-3520",
+   "to": "second-read",
+   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3520",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T07:37:28Z",
+    "ended": "2026-12-23T07:39:25Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 659336,
+      "cache_write": 113020,
+      "input": 16,
+      "output": 7383,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5919
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T07:39:25Z"
   }
  ],
  "intent": null,
