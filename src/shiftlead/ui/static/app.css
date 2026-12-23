@@ -436,11 +436,12 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .inboxpage .mailrow .body.quoted { padding-left: 10px; border-left: 2px solid var(--line); color: var(--strong); }
 .inboxpage .sugg { row-gap: 4px; padding: 4px 0 2px 10px; border-left: 2px solid var(--line); }
 .inboxpage .sugg .sugglabel { font-style: italic; }
-/* §4.5a **Inbox row: a look** (TD-292): the screenshots under the text, a press opens one in a tab */
-.inboxpage .shots { padding: 4px 0 2px; align-items: flex-start; }
-.inboxpage .shot { display: inline-flex; flex-direction: column; gap: 2px; max-width: 180px; text-decoration: none; }
-.inboxpage .shot img { max-width: 180px; max-height: 120px; object-fit: contain; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
-.inboxpage .shot .st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* §4.5a **Inbox row: a look** (TD-292): the screenshots under the text, a press opens one in a tab. Unscoped: the
+   same row is drawn on the Queue's cards and a card's page (TD-3699) */
+.shots { padding: 4px 0 2px; align-items: flex-start; }
+.shot { display: inline-flex; flex-direction: column; gap: 2px; max-width: 180px; text-decoration: none; }
+.shot img { max-width: 180px; max-height: 120px; object-fit: contain; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.shot .st { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inboxpage .btn.answer { max-width: 30ch; }
 .inboxpage .btn.answer .alabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inboxpage .btn.answer .adflt { text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -2517,6 +2518,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qid, .tkt .qpword, .tkt .qcount, .tkt .qnotesn, .tkt .qmain .meta { font-size: var(--t-small); color: var(--muted); }
 .tkt .qpword.p-high { color: var(--strong); font-weight: 600; }
 .tkt .qsaid, .tkt .qtally { display: contents; }
+/* why a card waits may be a long event's whole text: it wraps inside the card (TD-3699) */
+.tkt .qwhy1 { min-width: 0; overflow-wrap: anywhere; }
 .tkt .qpart:empty { display: none; }
 .tkt .qheldw { display: none; }
 .tkt.held .qheldw { display: inline; font-size: var(--t-small); color: var(--muted); }
@@ -2598,6 +2601,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .qcard.tkt .qmain > .qright > details.qdots { order: 2; }
   .qcard.tkt .qmain > .qbreak { order: 3; display: block; flex: 1 0 100%; }
   .qcard.tkt .qmain > .qid { order: 4; flex: 0 1 auto; padding-right: 0; }
+  .qcard.tkt .qsaid > .qwhy1 { flex: 0 1 auto; }
   .qcard.tkt .qmain::after { content: ""; order: 5; flex: 1 0 100%; }
   .qcard.tkt .qmain > .qright > .btn { order: 6; }
   .tkt .btn, .tkt .qdotsbtn { min-height: 44px; }
