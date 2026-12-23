@@ -48,12 +48,14 @@
   {
    "file": "captured/panes/limit-dialog-tall.txt",
    "state": null,
-   "composer": null
+   "composer": null,
+   "limit_dialog": "X"
   },
   {
    "file": "captured/panes/limit-dialog-short.txt",
    "state": null,
-   "composer": null
+   "composer": null,
+   "limit_dialog": "X"
   }
  ],
  "titles": [

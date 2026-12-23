@@ -1724,7 +1724,11 @@ is agent code and needs no grant; a session doing the same work does.
              holder has an open `ask` or `steer` of its own (in its `outbox`) about the record's entry or the
              pull request, by the same match as a question to the person (*Left to the person*, below), the pull
              request is not read: the question is the work, an `ask` read as one above and a `steer` lapsing to
-             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522);
+             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry in
+             another repo is not such a question, here or for a session ahead (*It waits for a place*, below): it
+             holds nothing of its sender's (§4.9c *Which questions hold a holder*; TD-3456, *designed, not built*,
+             TD-3755). One the holder adopted (§4.10) is in the person inbox, so the pull request is left to the
+             person already;
            - **the person's own live session holds it** (`persons_own`, by the holder test below): not read,
              since the person is already there. Any other session that test finds is no actor here: a record with
              no holder is read by its own reason below, which an idle session's old claim never replaces;
@@ -1734,6 +1738,9 @@ is agent code and needs no grant; a session doing the same work does.
              pull request merged (§4.9c *A decision already standing is adopted*): no stage and no seat takes
              the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
              (`parts`);
+           - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
+             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763): not
+             read, whether its team is started or not, since nothing is to act until the gate lifts;
            - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
              (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
              (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
@@ -1794,6 +1801,15 @@ is agent code and needs no grant; a session doing the same work does.
            pickable is asked for a started team (`pickable_on`), so with none started no pull request is an
            entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
            the last, which is as true of it.
+
+         **One whose entry waits is not read** (*designed, not built*, TD-3762; one a stage record carries, TD-3763). A pull request no record carries that
+         the reading's `pr_orders.entry_waits` names (§4.4 *A pull request whose entry waits is no work order*), held by
+         a session or not, whatever its checks, is parked until its entry's gate lifts. It would otherwise read
+         *no session holds it and no flow carries it* and make the card *needs you* over a date the person set. Its
+         `stuck_open` entry is kept with `asked` set, as while it is left to the person (below), so the lift gives it a
+         whole wait. One a stage record carries with no holder is left the same way, by its record's `gate` above, its
+         `asked` set too. Any other a record carries is read as above: a session at work on it, a merge and a job are
+         each still to act, gate or none.
 
          **Its clock.** Its open time is the latest of:
          - the pull request's **`updated`**: the forge's own, which a push, a comment and a review move —
@@ -3216,7 +3232,12 @@ is agent code and needs no grant; a session doing the same work does.
     `CADENCE_SUITE_SLOT=<n>:<pid>:<start>`, and a run that finds it takes no slot while that slot's file still names
     that live process, and its own otherwise, so a shell, a tmux server or a session that outlives the holder is
     counted. A `precheck.py` killed with `SIGKILL` leaves what it ran going and its slot free: one suite more than N
-    for that while, kept rather than a lock a dead parent could hold for good.
+    for that while, kept rather than a lock a dead parent could hold for good. Each slot's run leaves a line of its
+    wait and what it used (agent-cadence's TD-360, `suite_slot.py usage`). A run by hand says how it ended in that
+    line once its workers have, at `pytest_unconfigure`: *passed* for exit 0, *stopped* for a keyboard interrupt, and
+    *failed* for anything else, a `-x` run's interrupted exit included (TD-3751). An audit's measure, a third holder,
+    takes its slot inside the host agent, which is not the suite, so it passes a line of its own that it never begins
+    and leaves none.
   - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
     smaller of *half the memory limit over 3 GB* (`SUITE_GB`) and *the cores over 4*, rounded down, never below one.
     The limits are the sessions' unit's (`/sys/fs/cgroup/system.slice/shiftlead-tmux.service/`: `memory.max`, and

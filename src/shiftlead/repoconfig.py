@@ -61,8 +61,12 @@ DEFAULT_LEDGER = ledger_mod.DEFAULT  # unset, `load` resolves it by the default 
 DEFAULT_READY_WHEN = ("tree_clean", "branch_pushed", "no_subagents")
 ROLE_KEYS = (
     "brief", "lane", "grants", "profile", "controllers", "icon", "label", "review", "context", "message", "prompts",
-    "kind", "primer",
+    "kind", "primer", "guide",
 )  # fmt: skip
+# A role's **guide** (design §4.8 *A brief carries its role's guide to the cadence*, TD-3452, built by TD-3588): which
+# of agent-cadence's one-page guides its brief holds. A role that names none reads `DEFAULT_GUIDE`.
+GUIDES = ("builder", "reviewer", "designer", "auditor", "session")
+DEFAULT_GUIDE = "session"
 # A role's **kind** (design §4.9c *What this replaces*, the first shape's "Roles and flows are orthogonal", TD-309): all
 # a flow's stage, and a
 # team's slot, asks of a role. A definition's key — a preset's — and refused in an overlay
@@ -247,7 +251,9 @@ LAYOUT_SLOTS = (
     "{lint}",
     "{design_dir}",
     "{cadence_rules}",
+    "{cadence_guide}",
 )
+GUIDE_SLOT = "{cadence_guide}"
 PR_PLACEHOLDER = "{pr}"
 PR_IN_BRIEF = "<n>"
 DESIGN_DIR = "docs/design/"
@@ -270,7 +276,68 @@ NO_DESIGN_DIR = "no design directory: the README and the code say what is true"
 THERE_REFUSALS = (": not a regular file", " bytes, which is not a repo config or a brief")
 
 
-def layout(cfg: RepoConfig) -> dict[str, str]:
+# The block `{cadence_guide}` holds (design §5 *What the cadence's guide slot holds*, TD-3588): the first row that
+# applies. `copies_words` is the *synced copies* row, `guide_words` the *guide* row's opening, `no_guide_words` the
+# *no guide* row and `unread_words` the *not read here* row.
+_FOLLOW = "Where this brief says otherwise, follow the brief."
+_IN_PARTS = f"Read them in parts: they are longer than one command shows. {_FOLLOW}"
+_RULE = "4.8.2"  # the rule a block shows how to read
+
+
+def guide_text(text: str) -> str:
+    """A guide's file as a brief holds it (§5): without its opening comment, its headings two levels down, so none
+    of them stands level with a section of the brief. Nothing else of it is changed."""
+    out, fenced = [], False
+    for line in re.sub(r"\A\s*<!--.*?-->", "", text, count=1, flags=re.S).strip().split("\n"):
+        if _FENCE_LINE.match(line):
+            fenced = not fenced
+        elif not fenced and _HEADING.match(line):
+            line = "##" + line
+        out.append(line)
+    return "\n".join(out)
+
+
+def cadence_guide(name: str, *, copies: bool, source: bool, cfg: RepoConfig) -> str:
+    """The `{cadence_guide}` block for the guide `name` in `cfg`'s repo (design §5 *What the cadence's guide slot
+    holds*, TD-3588). `copies`: the repo keeps synced copies (neither pinned nor agent-cadence's source), which have
+    no tree and no launcher. The tree is read here only where `cfg.read` is None; a guide that cannot be read gives
+    the *not read here* row, so it never fails a start."""
+    if copies:
+        return f"The rules work here goes by are §1–§4 of `{cadence.COPY_RULES}`. {_IN_PARTS}"
+    venv = cfg.venv
+    if source:
+        rule = f"python3 {SOURCE_PREFIX}scripts/cadence_rule.py {_RULE}"
+        procedure = f"under `{SOURCE_PREFIX}docs/`"
+        rulebook = f"`{SOURCE_PREFIX}{cadence.COPY_RULES}`"
+        print_guide = f"cat {SOURCE_PREFIX}docs/guides/{name}.md"
+    else:
+        rule = cadence.typed("rule", _RULE, venv=venv)
+        procedure = f"with `{cadence.typed('path', 'procedures/cadence.md', venv=venv)}`"
+        rulebook = f"the file `{cadence.typed('path', Path(cadence.COPY_RULES).name, venv=venv)}` prints"
+        print_guide = f'cat "$({cadence.typed("path", f"guides/{name}.md", venv=venv)})"'
+    no_guide = f"The rules work here goes by are §1–§4 of {rulebook}. {_IN_PARTS}"
+    unread = (
+        f"Run `{print_guide}` and work by the guide it prints. {_FOLLOW} Read a rule's page with `{rule}`. If the "
+        f"first command is refused, this repo's agent-cadence has no such guide: {no_guide}"
+    )
+    if cfg.read is not None or cfg.root is None:
+        return unread
+    payload = cfg.root / SOURCE_PREFIX if source else cadence.tree(cfg.root)[0]
+    if payload is None:
+        return unread
+    try:
+        text = (payload / "docs" / "guides" / f"{name}.md").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return no_guide
+    except (OSError, UnicodeDecodeError):
+        return unread
+    return (
+        f"These are the rules work here goes by: agent-cadence's one-page guide for your role. {_FOLLOW} Read a "
+        f"rule's page with `{rule}`, and find a procedure {procedure}.\n\n{guide_text(text)}"
+    )
+
+
+def layout(cfg: RepoConfig, guide: str | None = None) -> dict[str, str]:
     """Each of `LAYOUT_SLOTS` for `cfg`'s repo (design §5 *The seams*, TD-1011): the cadence's slots
     agent-cadence's paths — under `files/` in agent-cadence's own source (`cadence.is_source`'s test, read with
     `there`),
@@ -280,7 +347,8 @@ def layout(cfg: RepoConfig) -> dict[str, str]:
     holds one, else the v2 file, TD-1881); `{test}` and `{lint}` `commands:`'s, `{design_dir}`
     the directory where the checkout holds it, each else its seam's sentence. `{merge}` is cadence step 5's
     line over the same two scripts, read from no file (`merge_line`). `{gate}` and `{merge}` still hold `{pr}`:
-    the brief's text fills it last."""
+    the brief's text fills it last. `{cadence_guide}` is given only for a `guide` name, since it asks for the pinned
+    tree (`cadence_guide`)."""
 
     def there(rel: str) -> bool:
         if cfg.root is None:
@@ -323,7 +391,8 @@ def layout(cfg: RepoConfig) -> dict[str, str]:
 
     source = any(there(mark) for mark in cadence.SOURCE_MARKS) and there(SOURCE_PREFIX.rstrip("/"))
     pre = SOURCE_PREFIX if source else ""
-    if not pre and pinned():  # the resolver's command, as the session types it (TD-1014)
+    by_pin = not pre and pinned()
+    if by_pin:  # the resolver's command, as the session types it (TD-1014)
         venv = cfg.venv  # a container node's own, where the session types it (TD-1014)
         check = cadence.typed("run", cadence.GATE_SCRIPT, venv=venv)
         gate = f"{check} --pr {PR_PLACEHOLDER}"
@@ -335,7 +404,11 @@ def layout(cfg: RepoConfig) -> dict[str, str]:
         merge = merge_line(f"python3 {pre}{cadence.COPY_GATE}", f"python3 {pre}scripts/{FORGE_SCRIPT} squash-message")
         ledger_check = f"python3 {pre}{cadence.COPY_LEDGER} --check"
         rules = f"read {pre}{cadence.COPY_RULES} §1–§4"
+    block = {}
+    if guide is not None:
+        block[GUIDE_SLOT] = cadence_guide(guide, copies=not (source or by_pin), source=source, cfg=cfg)
     return {
+        **block,
         "{gate}": gate,
         "{merge}": merge,
         # unset: the v3 board's directory where the checkout holds one, else the v2 file (ledgerboard v3.0, TD-1881)
@@ -456,6 +529,7 @@ def entry_text(repo: str, type_: str, priority: str, ledger: str, added: str = "
 PRESETS: dict[str, dict[str, Any]] = {
     "grinder": {
         "kind": "worker",
+        "guide": "builder",
         "brief": "grinder.md",
         "lane": ["free-pick"],
         "grants": [],
@@ -466,6 +540,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
     "hunter": {
         "kind": "worker",
+        "guide": "auditor",
         "brief": "hunter.md",
         "lane": ["free"],
         "grants": [],
@@ -476,6 +551,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
     "manager": {
         "kind": "manager",
+        "guide": "session",
         "brief": "manager.md",
         "lane": [],
         "grants": ["control"],
@@ -499,6 +575,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     # PRs or every so often, files what it finds, and ends. The area is its brief's, never a lane.
     "auditor": {
         "kind": "seat",
+        "guide": "auditor",
         "brief": "auditor.md",
         "lane": [],
         "grants": [],
@@ -511,6 +588,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     # once the board's `Swept:` stamp is older than its `swept:` trigger, stamps it, and ends.
     "sweeper": {
         "kind": "seat",
+        "guide": "session",
         "brief": "sweeper.md",
         "lane": [],
         "grants": [],
@@ -535,6 +613,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     # label, so no designer card's badge changes at the build.
     "designer": {
         "kind": "worker",
+        "guide": "designer",
         "brief": "designer.md",
         "lane": ["design-first", "owner:designer"],
         "grants": [],
@@ -544,6 +623,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     # reading a pull request and recording a verdict; what to look for is the stage's brief.
     "reviewer": {
         "kind": "worker",
+        "guide": "reviewer",
         "brief": "reviewer.md",
         "lane": [],
         "grants": [],
@@ -635,6 +715,7 @@ class Role:
     grants: list[str] = field(default_factory=list)
     profile: str | None = None
     icon: str | None = None  # one name from `ICONS` (§4.8), or None: the badge draws no picture
+    guide: str = DEFAULT_GUIDE  # which of agent-cadence's guides its brief holds (§4.8, TD-3588), from `GUIDES`
     label: str | None = None  # the display label (§4.8 *The names*); None is the default, `display`
     message: str | None = None  # when to message it (§4.8, TD-171): one sentence, or None for none
     controllers: list[str] = field(default_factory=list)
@@ -809,9 +890,16 @@ class Role:
         # after every other slot, so a layout word in any text that arrived is filled and recorded
         named = [slot for slot in LAYOUT_SLOTS if slot in text]
         if named:  # read only when a brief names one: a node's files are asked across the link
-            given = layout(self.config if self.config is not None else RepoConfig(root=self.root))
-            # `{pr}` last, so the `{pr}` a `{gate}` or `{merge}` carries is filled too
-            for slot, value in (*((slot, given[slot]) for slot in named), (PR_PLACEHOLDER, PR_IN_BRIEF)):
+            given = layout(
+                self.config if self.config is not None else RepoConfig(root=self.root),
+                guide=self.guide if GUIDE_SLOT in named else None,
+            )
+            # `{pr}` after the commands, so the `{pr}` a `{gate}` or `{merge}` carries is filled too; the guide's text
+            # after it, since nothing of it is changed
+            filled = [(slot, given[slot]) for slot in named if slot != GUIDE_SLOT]
+            filled.append((PR_PLACEHOLDER, PR_IN_BRIEF))
+            filled += [(slot, given[slot]) for slot in named if slot == GUIDE_SLOT]
+            for slot, value in filled:
                 text = text.replace(slot, value)
                 slots[slot] = {"text": value}
         return text, {"base": base, "slots": slots}
@@ -870,6 +958,7 @@ class Role:
             "grants": list(self.grants),
             "profile": self.profile,
             "icon": self.icon,
+            "guide": self.guide,
             "label": self.display,
             "message": self.message,
             "context_bound": self.context_bound,
@@ -1181,6 +1270,11 @@ def _role_block(name: str, raw: Any, where: str) -> dict[str, Any]:
             if name is not None and name not in ICONS:
                 raise ValueError(f"{here}.icon: unknown icon {name!r} (known: {', '.join(ICONS)})")
             out[k] = name
+        elif k == "guide":
+            # §4.8 *A brief carries its role's guide to the cadence*: one of the five; `null` is the default's
+            if v is not None and v not in GUIDES:
+                raise ValueError(f"{here}.guide: unknown guide {v!r} (known: {', '.join(GUIDES)})")
+            out[k] = v
         elif k == "label":
             # a person's own words for the badge (§4.8 *The names*): one line of text, bounded so a
             # badge stays a badge; drawn escaped, and nothing keys on it (§9 invariant 9)
@@ -1410,6 +1504,8 @@ def resolve_role(cfg: RepoConfig, name: str, roles_overlay: dict[str, dict[str, 
             role.icon = block["icon"]
         if "label" in block:
             role.label = block["label"]
+        if "guide" in block:
+            role.guide = block["guide"] or DEFAULT_GUIDE
         if "message" in block:
             role.message = block["message"]
         if "review" in block:

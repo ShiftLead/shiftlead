@@ -5,6 +5,7 @@ the listing, the reads (one's own from its working tree, a followed layer at its
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -169,6 +170,8 @@ def test_an_edit_to_ones_own_layer_marks_the_brief_changed(two_layers, tmp_path)
     _text, prompt_from = repoconfig.resolve_role(cfg, "grinder").compose(
         ["TD-001"], person=layers.brief_parts("grinder", two_layers)
     )
+    # the package's template from disk: inside this checkout it would be read as origin has it, not as composed
+    prompt_from["base"] = str(shutil.copy(prompt_from["base"], tmp_path / "template.md"))
     rec = brief_mod.record(prompt_from)
     assert brief_mod.changed(rec)[0] == []
     # the followed layer's working tree moved before the start: read at its pin, so no change

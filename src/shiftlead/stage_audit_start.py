@@ -81,7 +81,9 @@ def told(
             f"does, fix its wording there, in one pull request from that branch, changing only files these globs "
             f"take: {paths}. A finding where the code is wrong is never in that pull request: file it as an entry. "
             "A pull request already open from the branch is this run's, from a session before you: carry it on. "
-            f"Once you end the run naming it, the stage {fixes['to']} reads it and the home merges it."
+            f"Once you end the run naming it, the stage {fixes['to']} reads it and the home merges it. Of that fix "
+            "pull request: the review stage's read is the independent review the cadence asks for: run none of your "
+            "own."
         )
     if base:
         lines.append(f"The run counts from `{base[:12]}`, the default branch's head when it started.")

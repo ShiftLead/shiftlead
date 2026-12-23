@@ -2639,6 +2639,11 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 #queuelists.qdg > :not(.qmate):not(:has(.qmate)), #queuelists.qdg :has(.qmate) > :not(.qmate):not(:has(.qmate)) { opacity: .25; }
 .qcards > .qcard.tkt.dropbefore { box-shadow: 0 -4px 0 var(--link); }
 .qcards > .qcard.tkt.dropafter { box-shadow: 0 4px 0 var(--link); }
+/* the line's number, the place the dragged card would take (§4.5 screen 12 *A move stays among its repo's cards*) */
+.qcards > .qcard[data-dropn] { position: relative; }
+.qcards > .qcard[data-dropn]::after { content: attr(data-dropn); position: absolute; right: 8px; z-index: 2; padding: 0 6px; border-radius: 4px; background: var(--link); color: var(--bg); font-size: var(--t-small); line-height: 1.5; pointer-events: none; }
+.qcards > .qcard.dropbefore[data-dropn]::after { top: -12px; }
+.qcards > .qcard.dropafter[data-dropn]::after { bottom: -12px; }
 .tkt.qnomate > .qblock .qgrip { display: none; }
 #queuelists .qcard.tkt.dragging { opacity: 1; outline: 2px dashed var(--muted); outline-offset: -2px; }  /* the card being dragged */
 /* the two arrows on the card, on a touch screen only: side by side at the block's foot, in the phone's strip at its ends */

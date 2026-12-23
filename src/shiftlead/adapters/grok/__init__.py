@@ -165,6 +165,16 @@ ENV_KEYS = ("HOME", "GROK_", "XAI_")
 # history above with the same `❯` and no box, and a permission or question dialog takes the box's place (`┃` rows).
 COMPOSER_TOP, COMPOSER_BOTTOM = "╭", "╰"
 COMPOSER_ROW = re.compile(r"^\s*│\s*❯ ?")
+# The usage-limit dialog (design §4.3 *The limit's dialog*, TD-3626; captured on 1.0.116): a `┃` row that is one of its
+# four headings and, below it, the foot naming Shift+x, both in the last `LIMIT_DIALOG_ROWS` rows. `X` closes it with
+# nothing chosen; an Enter would take *Upgrade tier*
+LIMIT_DIALOG_ROWS = 20
+LIMIT_HEADING = re.compile(
+    r"┃\s*(?:You hit your weekly limit\.|You['’]ve hit your spending cap\."
+    r"|You['’]ve hit the credit limit for your plan\.|You hit your free usage limit\.)"
+)
+LIMIT_FOOT = re.compile(r"Shift\+x\s*:\s*dismiss")
+LIMIT_DISMISS_KEY = "X"
 # The terminal title (read 2026-11-14 on 1.0.77): `<name> - grok` at rest, `grok` before the tool names the session,
 # `<spinner> - <activity> - <name> - grok` in a turn (a braille spinner glyph) and `⚠  Action Required - <spinner> -
 # <activity> - <name> - grok` while a permission waits. A question tool's wait shows the spinner, so the title is
@@ -231,7 +241,7 @@ class GrokAdapter:
         {
             *("composer", "title", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
             *("models", "model_family", "model_arg", "new_home", "make_home", "handoff", "credentials_ok"),
-            *("background", "context", "conversations", "links", "prompts", "spend"),
+            *("background", "context", "conversations", "links", "prompts", "spend", "limit_dialog"),
         }
     )
     # its title does not tell a question tool's wait from a turn's spinner (§4.3 *The title as the check*)
@@ -335,6 +345,19 @@ class GrokAdapter:
             if m := COMPOSER_ROW.match(row):
                 return row[m.end() :].rstrip().removesuffix("│").strip("\xa0 ")
         return None
+
+    def limit_dialog(self, tail_raw: list[str]) -> str | None:
+        """The key that closes the usage-limit dialog with nothing chosen (design §4.3 `limit_dialog`), where the
+        dialog is on screen: a `┃` row that is one of its headings and, below it, its foot's *Shift+x:dismiss*. None
+        otherwise, so prose that quotes it in the transcript, which carries neither on such a row, matches nothing."""
+        rows = [painted_text(r).strip() for r in tail_raw]
+        while rows and not rows[-1]:
+            rows.pop()
+        rows = rows[-LIMIT_DIALOG_ROWS:]
+        head = next((i for i in reversed(range(len(rows))) if LIMIT_HEADING.fullmatch(rows[i])), None)
+        if head is None or not any(LIMIT_FOOT.search(r) for r in rows[head + 1 :]):
+            return None
+        return LIMIT_DISMISS_KEY
 
     def title(self, pane_title: str) -> str | None:
         """The session's name as the tool holds it (design §4.3 `title`): the title less its ` - grok` suffix and
