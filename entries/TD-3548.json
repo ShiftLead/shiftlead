@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3548",
+ "holder": null,
  "branch": "design-td-3548",
  "pr": 6713,
  "entered_at": "2026-12-23T23:49:02Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "620829bc7b237405451e963c7152b46a635eb38c",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "620829bc7b237405451e963c7152b46a635eb38c",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T23:49:02Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 620829bc against gitinfo.py, worktreesweep.py, agent_tick.py, repoconfig.py's key list, a git probe and contractmatch's worktrees. The claims the build rests on hold: the close and the sweep share worktree_holds, git status -uall lists a nested clone or worktree under an ignored folder as its own entry, the four paths are ignored there, 5,816 files and 332 MB as stated. Two new minor findings. (1) minor: docs/history/TD-3548.md says two of contractmatch's seven worktrees hold workers-api/.wrangler; three do (build-td-192, build-td-223, build-td-269, all made before 2026-12-09). Two is true only of those that also hold node_modules. (2) minor: docs/design/4.1 says the list is asked last, of a path nothing above has passed or refused; in ignored_blockers a nested worktree the hydrate script does not judge (under node_modules, or too deep) is not refused earlier, it only falls through to out.append, so a list asked just there would excuse it. The text beside it and TD-3783's test say it keeps the worktree, so the builder must test for the .git file before asking the list. The earlier reads' four minor findings still stand at this head.",
+   "by": "ao-shiftlead-fact-check-td-3548",
+   "to": "merge",
+   "head": "620829bc7b237405451e963c7152b46a635eb38c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3548",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:49:11Z",
+    "ended": "2026-12-23T23:50:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 280276,
+      "cache_write": 70844,
+      "input": 10,
+      "output": 4894,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3604
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T23:50:46Z"
   }
  ],
  "intent": null,
@@ -161,5 +207,10 @@
   "ao-shiftlead-fact-check-td-3548": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "620829bc7b237405451e963c7152b46a635eb38c",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
