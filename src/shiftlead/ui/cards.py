@@ -811,11 +811,9 @@ def view(
     # a record with no agent is closed without the checks (§4.5a *A record with no agent*): Close is
     # offered wherever it is drawn, and closing it kills the shell and reaps nothing
     d["ready_ok"] = (bool(d["ready"]) and all(ok for _, ok in d["ready"])) or not d["agent"]
-    d["close_confirm"] = (
-        f"Close {s.get('name')}? It is killed and its worktree reaped unless that would lose something."
-        if d["agent"]
-        else f"Close {s.get('name')}? The shell is killed; the directory is left as it is."
-    )
+    # §4.5 *What asks first* (TD-3440): an agent's close asks nothing; a shell's has no conversation to resume
+    shell_ask = f"Close {s.get('name')}? The shell is killed; the directory is left as it is."
+    d["close_confirm"] = "" if d["agent"] else shell_ask
     d["not_ready"] = [name for name, ok in d["ready"] if not ok]  # what *more ▾ → Close* says it waits on
     # §4.2 *A shell that never ends*, §4.5a *Close session* (TD-761): on the person's own session, a
     # checklist whose only failing row is a shell past `SHELL_WAIT` offers *more ▾ → Close*, its confirm
