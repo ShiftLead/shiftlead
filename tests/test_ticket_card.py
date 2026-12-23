@@ -156,6 +156,20 @@ def test_every_control_of_an_item_is_on_the_card_or_in_a_menu(tmp_path, monkeypa
     assert ">Answer in your own words…</button>" in card20 and 'data-act="answer"' in bar
 
 
+@pytest.mark.parametrize("word", ["blocked", "waiting"])
+def test_an_up_next_card_says_blocked_or_waiting_quietly_under_its_title(tmp_path, monkeypatch, word):
+    """§4.5 screen 12 *The block*: the block keeps its number, and the ledger's word stands on the line under the
+    title; *ready* is drawn nowhere."""
+    q = queue()
+    html = client(monkeypatch, tmp_path, fake(q, [])).get("/queue").text
+    assert 'class="qsword' not in html
+    for c in q["cards"]:
+        if c["group"] == "up_next":
+            c["status"] = word
+    html = client(monkeypatch, tmp_path, fake(q, [])).get("/queue").text
+    assert f'<span class="qsword meta">{word}</span>' in html
+
+
 def test_one_button_is_filled():
     bar = (
         '<div class="mailrow" data-msg="m1"><div class="row gap wrap qabar">'

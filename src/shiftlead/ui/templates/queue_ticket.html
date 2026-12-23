@@ -62,9 +62,11 @@
       </span>
       <span class="qbreak"></span>
       {% set rp, hash, tid = (lead.show or '').rpartition('#') %}<span class="qid mono">{{ rp }}{% if hash %}<wbr><span class="qtid">#{{ tid }}</span>{% else %}{{ tid }}{% endif %}</span><span class="qheldw" aria-hidden="true"{{ help_attr('card-held') }}>held</span><span class="qpword p-{{ v.pcls }}">{{ v.priority }}</span>
-      {%- if v.why %}<b class="qwhy1">{{ v.why }}</b>{% endif %}
-      {%- if not v.leads %}{% if v.of > 1 %}<a class="qcount" href="{{ href }}" data-cardhref>{{ v.done }} of {{ v.of }} done</a>{% endif %}
-      {%- if v.notes %}<a class="qnotesn" href="{{ href }}" data-cardhref>{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</a>{% endif %}{% endif %}
+      {#- each wrapper is always there, empty or not, so a patch has its place for what it says (app.js `HEAD_PARTS`) #}
+      <span class="qsaid">{% if v.why %}<b class="qwhy1">{{ v.why }}</b>{% endif %}
+      {%- if up and c.status in ('blocked', 'waiting') %}<span class="qsword meta">{{ c.status }}</span>{% endif %}</span>
+      <span class="qtally">{% if not v.leads %}{% if v.of > 1 %}<a class="qcount" href="{{ href }}" data-cardhref>{{ v.done }} of {{ v.of }} done</a>{% endif %}
+      {%- if v.notes %}<a class="qnotesn" href="{{ href }}" data-cardhref>{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</a>{% endif %}{% endif %}</span>
       {%- if c.new %}<span class="meta">not on the Queue yet</span>{% endif %}
     </div>
   </div>
@@ -82,11 +84,11 @@
       {%- endfor %}
     </div>
     {%- endif %}{% endfor %}
-    {%- if v.leads %}<div class="qpart"><span>Part of <a href="{{ href }}" data-cardhref>{{ md(t.title, inline=True) }}</a></span>
+    <div class="qpart">{% if v.leads %}<span>Part of <a href="{{ href }}" data-cardhref>{{ md(t.title, inline=True) }}</a></span>
       {%- if v.of > 1 %}<i class="qmini"><u style="width: {{ (v.done * 100 / v.of) | round | int }}%"></u></i><a class="qcount" href="{{ href }}" data-cardhref>{{ v.done }} of {{ v.of }} done</a>{% endif %}
-      {%- if v.notes %}<a class="qnotesn" href="{{ href }}" data-cardhref>{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</a>{% endif %}</div>{% endif %}
+      {%- if v.notes %}<a class="qnotesn" href="{{ href }}" data-cardhref>{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</a>{% endif %}{% endif %}</div>
     <div class="qmatch" hidden></div>
   </div>
-  {%- if not v.leads and v.of > 1 %}<i class="qtrack"><u style="width: {{ (v.done * 100 / v.of) | round | int }}%"></u></i>{% endif %}
+  <i class="qtrack"{% if v.leads or v.of <= 1 %} hidden{% endif %}><u style="width: {{ (v.done * 100 / v.of) | round | int if v.of else 0 }}%"></u></i>
 </div>
 {% endmacro %}

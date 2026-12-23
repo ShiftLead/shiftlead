@@ -367,6 +367,30 @@ def say_refresh(pg):
     pg.click(".qsay button.ghost")
     return {**held, "words": words, "after": pg.evaluate("!document.querySelector('#qrefresh').disabled")}
 
+# a press on another question refused while the words box is open (§4.5 *The buttons*): the box and its words stay, and
+# the values that waited are drawn round it, the counts, the bar and the reason among them
+@case
+def say_refused(pg):
+    load(pg)
+    pg.evaluate("(id) => T.card(id).querySelector('.mailrow [data-act$=reply]').click()", TWO)
+    pg.wait_for_selector(".qsay")
+    pg.fill(".qsay textarea", "keep these words")
+    got = pg.evaluate('''async (id) => { const other = T.card(id).querySelectorAll(".mailrow")[1].dataset.msg;
+      T.put((d) => { const c = T.card(id, d); c.querySelector(".qtitle").textContent = "moved on";
+        T.row(c, other).append("refused here");
+        c.querySelector(".qsaid").innerHTML = '<b class="qwhy1">It waits until Dec 19</b>';
+        c.querySelector(".qtally").innerHTML = '<a class="qcount">3 of 4 done</a><a class="qnotesn">4 notes</a>';
+        const bar = c.querySelector(":scope > .qtrack"); bar.hidden = false; bar.innerHTML = '<u style="width: 75%"></u>'; });
+      const btn = T.row(T.card(id), other).querySelector("button:not([hidden])"); btn.focus();
+      await T.read(); const held = T.card(id).querySelector(".qtitle").textContent !== "moved on";
+      btn.focus(); document.dispatchEvent(new CustomEvent("ao:refused", { detail: { card: id } })); await T.settle();
+      const c = T.card(id), bar = c.querySelector(":scope > .qtrack");
+      return { held, title: c.querySelector(".qtitle").textContent, other: T.row(c, other).textContent.includes("refused here"),
+        said: c.querySelector(".qsaid").textContent, tally: c.querySelector(".qtally").textContent,
+        bar: !bar.hidden && bar.firstElementChild.style.width, box: !!c.querySelector(".qsay") }; }''', TWO)
+    got["words"] = pg.input_value(".qsay textarea") if got["box"] else ""
+    return got
+
 # every proxy of a card's ⋯ menus beside the control it presses
 PROXIES = '''(id) => [...T.card(id).querySelectorAll(".qproxy")].map((p) => {
   const x = T.row(T.card(id), p.dataset.pxMsg).querySelector(`[data-px="${p.dataset.px}"]:not(.qproxy)`);
@@ -438,6 +462,16 @@ EXPECTED = {
     },
     "held": {"waits": "1", "drawn": False, "after": "held words"},
     "say_refresh": {"off": True, "box": True, "words": "keep these words", "after": True},
+    "say_refused": {
+        "held": True,
+        "title": "moved on",
+        "other": True,
+        "said": "It waits until Dec 19",
+        "tally": "3 of 4 done4 notes",
+        "bar": "75%",
+        "box": True,
+        "words": "keep these words",
+    },
     "second_question": {"some": True, "kept": True, "asks": 1},
     "renumbered": {"named": True, "lift": True},
     "renumber_all": {"numbered": True, "gone": []},

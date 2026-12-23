@@ -8852,17 +8852,24 @@
     document.addEventListener("close", () => setTimeout(() => { if (!document.querySelector("dialog[open]")) { boxOn = ""; release(); } }, 0), true);
     const unitsOf = (c) => [...c.querySelectorAll(Q_UNITS)].filter((u) => u.closest(".qcard") === c);
     const unitIn = (c, b, k) => unitsOf(c).find((u) => AO.qUnitKey(u) === k && AO.qBlockOf(u) === b) || null;
-    const quiet = (el) => { const a = document.activeElement; return !(a && el.contains(a)) && !el.querySelector("details[open].more, details[open].qdots"); };
+    // (focus on the card a refused press was on waits for nothing, as its hold; an open words box is never swapped away)
+    const quiet = (el) => {
+      const a = document.activeElement, mine = !!(a && el.contains(a)) && !(freed && cardId(a) === freed);
+      return !mine && !el.querySelector("details[open].more, details[open].qdots, .qsay");
+    };
     // what each drawn node was last drawn from, in its compared form, by its key (§4.5 *Responsiveness* rule 4, TD-3364):
     // `card:<id>`, `line:<key>`, `promote:<qid>`, and for a card drawn unit by unit, which is no one reading's copy, its
     // `unit:<id>:…` and `part:<id>:…` in place of its `card:` (while that stands they are the ones in it: `unitRecords`).
     // Moved only where the node is drawn, never compared with a reading that was not
     const applied = new Map();
     const HEAD_PARTS = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright", ".qcard > .qblock",
-      ".qhead .qmain > .qpword", ".qhead .qmain > .qcount", ".qbody > .qunder", ".qbody > .qnotices"];
-    const HEADING = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qmain > .qpword"];
-    // a part of a card by its selector, the block the card's own child
-    const partOf = (c, sel) => (sel === ".qcard > .qblock" ? $(":scope > .qblock", c) : $(sel, c));
+      ".qhead .qmain > .qpword", ".qhead .qmain > .qsaid", ".qhead .qmain > .qtally", ".qbody > .qunder",
+      ".qbody > .qnotices", ".qbody > .qpart", ".qcard > .qtrack"];
+    // what is laid out for the entry that heads the card waits with it where the reading has another lead
+    const HEADING = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qmain > .qpword", ".qhead .qmain > .qtally",
+      ".qbody > .qpart", ".qcard > .qtrack"];
+    // a part of a card by its selector, a `.qcard >` one the card's own child
+    const partOf = (c, sel) => (sel.startsWith(".qcard > ") ? $(":scope > " + sel.slice(9), c) : $(sel, c));
     // Up next's numbers are the drawn order's, in a header card's gutter and in a ticket's block
     const placesOf = (card) => $$(".qhead > .qplace, .qblock .qplace", card);
     const keepPlaces = (texts, card) => {
@@ -8914,7 +8921,8 @@
     // and the header's words; never its place, its group's look, its fold or the picks (a patch re-marks no `qoff`)
     function patchCard(el, r, same, errs) {
       let n = el;
-      if (same) {
+      // a words box open on the card (a refused press on another question ends its hold): drawn unit by unit, round it
+      if (same && !el.querySelector(".qsay")) {
         const id = el.dataset.card;
         n = swapIn(el, r, "card:" + id);
         if (n !== el) {
@@ -8943,7 +8951,7 @@
         keepPlaces(places, el);
         AO.qLook(el, r);
       }
-      if (n !== el || !same) { AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n); }
+      if (n !== el || !same || el.querySelector(".qsay")) { AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n); }
       return n;
     }
     // the difference the bar counts, between the drawn copy and the held reading, by the folds and the picks as they
