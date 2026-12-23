@@ -1073,9 +1073,12 @@ def team_groups(
                 "concluded": concluded,
                 # a live, defined team that is not: why there is no Start, a clause per session
                 # that keeps it from the reading (§4.5a *team groups*, TD-241)
-                # …and not where a Start that leaves a busy seat running is offered (TD-1569)
+                # …and not where a Start that leaves a busy seat running is offered (TD-1569), nor on a switched
+                # team, whose card draws no such line (§4.5a *team groups*, TD-2717)
                 "not_concluded": (
-                    list(row.get("not_concluded") or []) if live and concluded is None and startable is None else []
+                    list(row.get("not_concluded") or [])
+                    if live and concluded is None and startable is None and run is None
+                    else []
                 ),
                 "startable": startable,
                 "concluded_age": row.get("concluded_age") if concluded else "",

@@ -2157,3 +2157,54 @@ def test_the_pages_script_writes_the_same_words_on_every_sync():
     assert "b.dataset.live" in sync and "b.dataset.ended" in sync and "b.dataset.n" not in sync
     assert "`${live} live`" in sync and "`${ended} ended`" in sync and '.join(" · ")' in sync and '"0 live"' in sync
     assert "session" not in sync.split("b.textContent")[1].split(";")[0]
+
+
+def test_a_switched_teams_card_is_titled_and_explained_by_its_own_start_and_wind_down(monkeypatch):
+    """TD-2717 (§4.5a *The help text*, *team groups*, ***i*** mark): a switched team's Start and Wind down carry
+    `start-mark`'s and `wind-down-mark`'s sentences, its *i* panel the `team-mark` group with no Stop now and no *not
+    concluded* line, and its state words their own titles; a first-shape team's are unchanged."""
+    from markupsafe import escape
+
+    from shiftlead.ui import uiconf
+    from shiftlead.ui.help import BY_KEY
+
+    head = templates.get_template("group_head.html")
+    monkeypatch.setattr(uiconf, "switched_teams", lambda: {"sw": "r"})
+    # a `not_concluded` injected: the real rows carry none after the cut-over's marker, so without it the guard passes
+    rows = [{"name": n, "repo": "r", "not_concluded": [f"{n}-a is working"]} for n in ("sw", "first")]
+    views = [sess("ao-sw", "sw-a", team="sw", state="working"), sess("ao-f", "first-a", team="first", state="working")]
+
+    def draw(started: bool) -> dict[str, str]:
+        marks = {"sw": {"started": {"since": "2026-12-01T00:00:00Z", "by": "person"}} if started else {}}
+        return {g["team"]: head.render(g=g) for g in team_groups(views, rows, team_marks=marks)}
+
+    def panel(html: str) -> str:
+        return html.split('id="help-team-')[-1]
+
+    off, on = draw(False), draw(True)
+    assert 'data-run="0" data-tip="start-mark">Start</button>' in off["sw"]
+    assert 'data-run="1" data-tip="wind-down-mark">Wind down</button>' in on["sw"]
+    for html in (off["sw"], on["sw"]):
+        assert 'data-help="team-mark"' in html and 'data-help="team"' not in html
+        assert str(escape(BY_KEY["start-mark"].text)) in panel(html)
+        assert str(escape(BY_KEY["wind-down-mark"].text)) in panel(html)
+        assert "Runs the team again" not in panel(html) and "<b>Stop now</b>" not in panel(html)
+        assert "<b>not concluded</b>" not in panel(html) and "not concluded:" not in html
+        assert "<b>Definition</b>" in panel(html)
+    assert 'data-tip="wind-down"' in on["first"] and 'data-tip="stop-now"' in on["first"]
+    assert 'data-help="team"' in on["first"] and "Runs the team again" in panel(on["first"])
+    assert "not concluded: first-a is working" in on["first"] and "-mark" not in on["first"]
+    stopped = {g["team"]: head.render(g=g) for g in team_groups([], rows, team_marks={})}
+    assert 'data-tip="start">Start</button>' in stopped["first"]
+    finishing = (
+        "wound down: the home starts no new session for the team's entries or audits, and each running one "
+        "ends its stage"
+    )
+    assert finishing in off["sw"] and "stopped · 1 finishing" in off["sw"]
+    idle = {
+        g["team"]: head.render(g=g) for g in team_groups([], rows, team_marks={"sw": {"started": {"by": "person"}}})
+    }
+    assert (
+        "started: the home starts a session when the team has work, and its tech lead and the repo's seats as they "
+        "are needed" in idle["sw"]
+    )
