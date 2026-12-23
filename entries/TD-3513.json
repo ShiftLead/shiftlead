@@ -2,18 +2,19 @@
  "id": "TD-3513",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3513",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3513",
  "pr": 6605,
- "entered_at": "2026-12-23T10:09:38Z",
+ "entered_at": "2026-12-23T10:13:54Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "2dac5dfdd424b3ca6c44867401eee05890318ee9",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "2dac5dfdd424b3ca6c44867401eee05890318ee9",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T10:09:38Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 2dac5dfdd. Ready. Three minor findings, none blocking; the first two are the first read's, still open at this head and confirmed. 1. Slowing a built-in audit to days is left unsaid. flow3 refuses touching: beside hours or days (rule 10), and the design allows only 'never' beside a built-in touching:. So TD-3644's Done when ('every: 180 days' on the docs audit with its built-in touching:, and the check passes) cannot hold as written: say in \u00a74.9c 'every: joins what may be set' and in TD-3644 whether the repo also writes 'touching: null', the lay-over drops it, or rule 10 gives way. 2. TD-3513's 'Worth keeping' says 'one session every 60 days for each team on the built-in flow'; \u00a74.9c 'When it starts' makes the clock the repo's, so two teams make one run. 3. The synopsis's 'What it assumes' leaves out one the design makes: that the reader on the repo's fact-check model (Sonnet by default, the model whose searches the trial found wanting) is enough to catch a wrong finding from the Opus run; if not, the reader needs the audit's model. Checked and sound: the Lifts rule against ledgerboard (a form lifts by its written label; None and Keep it as it is are not waiting-only), the files and functions the builds name, \u00a74.5a's rows, the history sections, the synopsis's shape and its claims against \u00a74.9c.",
+   "by": "ao-shiftlead-second-read-td-3513",
+   "to": "fact-check",
+   "head": "2dac5dfdd424b3ca6c44867401eee05890318ee9",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3513",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T10:10:24Z",
+    "ended": "2026-12-23T10:13:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1075899,
+      "cache_write": 142406,
+      "input": 20,
+      "output": 12675,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0008
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T10:13:54Z"
   }
  ],
  "intent": null,
