@@ -302,7 +302,23 @@ sandbox then could not start again.
 | Lifetime | The daemon defers an automatic stop by 30 s once the last session disconnects, and the sandbox was found stopped |
 | Cost | 45 s for the first create, a 233 MB image download included; about 1.3 GB resident for one sandbox soon after |
 
-Not tried yet: the four CLIs, a real login and its refresh, a real `git push`, hooks, `ao`, the Focus terminal.
+The four CLIs, with the user in the `kvm` group and the sandbox started by `sbx run -d` (10 s to restart it stopped):
+
+| Check | Result |
+|---|---|
+| Claude Code 2.1.356, Gemini CLI 0.74.1, made-up API key | Each starts and gets its service's invalid-key answer |
+| Codex 0.180.0, the same | OpenAI's refusal quotes the real (made-up) value, so the swap reached it |
+| Grok Build 1.0.116, made-up `XAI_API_KEY` | Starts, says *Not signed in*, as it does outside any sandbox: its network path is untested |
+| A Claude Code `SessionStart` hook, from `--settings` | Its JSON reached a listener on the host's loopback, by `curl` through the policy |
+| The Focus terminal's path (`sbx exec -it … tmux`, from a pty) | Typing echoed within 0.1 s, a resize was seen, tmux's detach key ended the exec. The Focus page itself was not used |
+| Background mode with nothing connected for 40 s | Still running, the tmux sessions alive |
+
+**Real logins, from the docs and `sbx`'s help alone.** Claude Code: `/login` inside, the token kept outside the sandbox.
+Codex: `sbx secret set openai --oauth` on the host, stored globally only. Gemini and Grok: `google` and `xai` are API-key
+services, and no login flow for either was found, so a subscription login there would probably leave its token inside the
+sandbox. How several logins of one service (shiftlead's profiles) live beside each other is open.
+
+Not tried yet: a real login and its refresh on each CLI, a real `git push`, `ao`, a container node's image as the template.
 
 ## Questions for Paul
 
