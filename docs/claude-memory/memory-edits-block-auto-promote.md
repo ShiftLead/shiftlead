@@ -12,4 +12,4 @@ The memory folder (`docs/claude-memory/`) is inside the main checkout, so any se
 
 **Why:** the precheck on main reads its command from the checkout's tree, so it waits for that tree to be main's head with no tracked file changed (an untracked file does not count), and the automatic promote waits for a passing precheck on main's head.
 
-**How to apply:** when `ao promote status` says *precheck waits: …*, `git status` the checkout. Memory edits go to a worktree branch, then a PR (doc-only, a short fact-check), then the merge. Once the copies match, clear the checkout's own copy: `git checkout --` a tracked file, remove an untracked one. See [[a-park-is-a-merged-pr]].
+**How to apply:** when `ao promote status` says *precheck waits: …*, `git status` the checkout. Memory edits go to a worktree branch, then a PR (doc-only, a short fact-check), then the merge. Once the copies match, clear the checkout's own copy: `git checkout --` a tracked file, remove an untracked one. See cadence §3.6.

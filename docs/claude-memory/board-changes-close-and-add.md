@@ -13,4 +13,4 @@ A decide item's `Parts:` is part of its item key (ledgerboard SPEC; TD-050's D3,
 
 Better still, write the end-of-rounds item only after the closing fact-check raises nothing.
 
-**How to apply:** Board edits go through `board_edit.py` only (`--id <id>`, from `board_edit.py list`), in this order when one item replaces another: `done`, then `add --no-commit`. Lifting one part of a shared decide with its answer marks the whole item decided (ledgerboard TD-067); split the item first. See [[decided-in-the-filing-pr]], [[summary-table-conflicts-resolve-row-wise]].
+**How to apply:** Board edits go through `board_edit.py` only (`--id <id>`, from `board_edit.py list`), in this order when one item replaces another: `done`, then `add --no-commit`. Lifting one part of a shared decide with its answer marks the whole item decided (ledgerboard TD-067); split the item first. See [[decided-in-the-filing-pr]], AGENTS.md *Every role's rules here*.

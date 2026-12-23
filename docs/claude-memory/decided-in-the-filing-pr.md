@@ -13,4 +13,4 @@ When the person answers a held entry's question while its filing PR is still ope
 `ledger.py new` and `ledger.py edit` refuse a paragraph that opens in bold, because it reads as a section of its own (`**X:**` / `**X.**`). Open with plain words, and keep bold for inside a sentence or a list item.
 
 **Why:** each one cost a refused precheck-and-merge cycle (about 12 minutes) or a retry.
-**How to apply:** check the drafted Why/Fix files for lines starting with `**` before calling `ledger.py new`. Decide in the filing PR only when the answer came before the merge. See [[summary-table-conflicts-resolve-row-wise]] and [[precheck-and-merge-in-one-command]].
+**How to apply:** check the drafted Why/Fix files for lines starting with `**` before calling `ledger.py new`. Decide in the filing PR only when the answer came before the merge. See AGENTS.md *Every role's rules here* and [[precheck-and-merge-in-one-command]].

@@ -309,7 +309,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
-  systemd, skaffold or wrangler: this repo's `run` is the pip pair of CLAUDE.md and its `check`
+  systemd, skaffold or wrangler: this repo's `run` is the pip pair of `docs/promote.md` and its `check`
   prints the installed build's commit (`sessionorc.build.info()`); samscrape's would be its
   skaffold run and the deployed image's tag; contractmatch's a wrangler deploy and the deployment's
   commit; agent-cadence's its sync. Both are commands run **at the home** (§6

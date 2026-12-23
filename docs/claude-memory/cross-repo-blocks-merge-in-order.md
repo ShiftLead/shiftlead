@@ -13,4 +13,4 @@ When a new entry here waits on a new entry in another repo (`--blocked-by "agent
 
 **Why:** on 2026-12-17 two entries were refused, then written with two errors, until agent-cadence #323 had merged and been fetched; shiftlead #6380 was prechecked after it.
 
-**How to apply:** reserve both repos' ids first (`ao td reserve`, with `--repo` for the other), so that each side can name the other's. Related: [[precheck-and-merge-in-one-command]], [[td-ids-live-in-pr-diffs]].
+**How to apply:** reserve both repos' ids first (`ao td reserve`, with `--repo` for the other), so that each side can name the other's. Related: [[precheck-and-merge-in-one-command]], cadence §2.10.
