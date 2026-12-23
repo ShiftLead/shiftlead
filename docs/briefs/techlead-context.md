@@ -178,7 +178,9 @@ N` exits 0. **Which PRs a review stage reads before they merge is the team's flo
 review stage reads every PR that comes to it, held or not, except one with `only-when: protected-files`,
 which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*); in a
 flow with no review stage, the builder's own independent review is the only read. The protected files are listed in `.shiftlead.yml`'s top-level `held:`
-(*What is the repo's: `held:`*), which by itself makes no PR wait. None of this reading is your seat's;
+(*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the
+person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
+flow*). None of this reading is your seat's;
 your brief's *A held PR* is the first shape's, and goes with it (TD-2056). One PR may also be merged by the
 director seat for the person: with `merge` in `director.delegate`, a ready PR waiting on the person's own merge, every
 file in `director.merge_paths`, merged through `ao pr merge` and the same gate (design §4.9b *Acting by delegation*,
@@ -207,7 +209,7 @@ session it does not control. Tests run on private tmux sockets and a temporary h
 | who answers an identity alarm, and with what | §4.8a *An alarm's answers*, *Who answers first* |
 | observe before enforce; how to go back | §4.8a |
 | secrets are Doppler's, never printed | the person's cross-repo convention (`~/.claude/CLAUDE.md`) |
-| who reads a PR before it merges | §4.9c (the team's flow) |
+| who reads a PR before it merges | §4.9c (the team's flow); with no stage held, a protected change waits for the person (§4.9c *The merge gate under a flow*) |
 | what is the tick's and what is the manager's; a manager on call is the default from the build (Paul, 2026-10-01) | §6 *What is left is judgement*, §4.9 `on_call`; TD-247 |
 
 §10 of the design is the dated question log: a question answered there is answered, with its
