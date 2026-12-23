@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3522",
+ "holder": null,
  "branch": "design-td-3522",
  "pr": 6576,
  "entered_at": "2026-12-23T08:15:31Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:15:31Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read e4650bd56: ready, four minor findings, none blocking. (1) docs/design/4.5-ui.md changes (the Tools section gains the line) but docs/history/TD-3522.md has no section for \u00a74.5. (2) \u00a74.3 Unattended work: a node on a build without TD-3612 refuses nothing, and its report adds no lack, so until it is updated it can run Grok or Gemini unattended with no OK. \u00a74.3 covers only a node with the refusal and an older adapter, and the synopsis says an older machine is named and covered. The home already gates some calls on the node build (agent_remote.py, skipped: build). (3) \u00a74.3 puts every contract-block member in one of three lists and TD-3611 adds gaps to the block, but gaps is in none, so by \"every other member\" it reads as an offer; name it among the facts. (4) \u00a74.3 says the pull request that archives a gap entry answers the gap, but the home archives some entries in a pull request of its own with no cadence/precheck status (as #6595 did), so for an evaluation entry such as TD-2598 the gap test would fail on main only after the merge.",
+   "by": "ao-shiftlead-fact-check-td-3522",
+   "to": "merge",
+   "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3522",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:15:47Z",
+    "ended": "2026-12-23T08:17:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1758812,
+      "cache_write": 145201,
+      "input": 30,
+      "output": 12727,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.884
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:17:52Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3522": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
