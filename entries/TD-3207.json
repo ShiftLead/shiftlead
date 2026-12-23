@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3207",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
  "entered_at": "2026-12-23T03:07:36Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "061e8b358b401d5657ee19bdb233c47fb4eab4d7",
+   "head": "ac251cc781ec93c2b62f491d6097539d4a94ed04",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -1141,6 +1141,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T03:07:36Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6043 at ac251cc78 (docs only; claims read by refs against the code, no tests run beyond the head's green precheck). Ready. Borne out: unanswered.read's order; stuck.judge's branches and waiting_until; agent_tick's three stamp calls, mark fields, projected keep test and RESUME_MIN; queue's _holder_stuck, _state_word and row holder; the rollup and folded counts, title badge, phone switcher _sub, switched in sessionorc/tools.py, login anchors. Four minor findings, none blocking; all four were also the second read's and are still open at this head. (1) The synopsis leaves out that a paused session stays under Idle on the phone's switcher, that its card sorts after waiting, and the header's second mark for the tool's limit (limited \u00b7 resets 14:00). (2) Location lines lag their Fix steps: TD-3209 omits sessionorc/agent_mail.py (_unanswered_of, _unanswered_at); TD-3210 omits ui/org.py, ui/app.py, static/app.js, skill.md and ui/phone.py. (The second read's TD-3211 point I drop: its src/shiftlead/ui covers the template.) (3) Rule 13 says a paused actor's clock is what it would be with no pause; TD-3209 step 8 says what it is today for that stamp. For a gated stamp today that is idle_from(r), not the idle stamp's read time or order's open time, so the two differ: settle one. (4) The team mark's link on an unswitched host has no anchor: TD-3211 step 3 says the Settings page's Usage card at the account, and that page has id sec-usage and a data-account attribute only.",
+   "by": "ao-shiftlead-fact-check-td-3207",
+   "to": "merge",
+   "head": "ac251cc781ec93c2b62f491d6097539d4a94ed04",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T03:08:32Z",
+    "ended": "2026-12-23T03:12:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1962443,
+      "cache_write": 155685,
+      "input": 32,
+      "output": 10757,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9266
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 11789,
+      "cache_read": 1330157,
+      "cache_write": 145850,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8344
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T03:12:13Z"
   }
  ],
  "intent": null,
@@ -1223,6 +1276,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "ac251cc781ec93c2b62f491d6097539d4a94ed04",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
