@@ -2,22 +2,29 @@
  "id": "TD-3441",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3441",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3441",
  "pr": 6623,
- "entered_at": "2026-12-23T12:16:35Z",
+ "entered_at": "2026-12-23T12:18:43Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "38dd0d0534a0199a0d21ec28a09e405e37e3a22b",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:16:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 38dd0d0534. Two findings block, three are minor. 1 (blocking). \u00a74.9c, \"Nothing twice\": \"A file an open entry already names is left to that entry.\" The large and busy files are all named by open entries that have nothing to do with size. By **Location:** lines alone at this head: cli.py 32, app.js 22, ui/app.py 21, agent_tick.py 18, ui/inbox.py 18, agent.py 11, queue.py 9, teamrun.py 4. As written, the audit can never file on any of them, which are the files \"complex and often changed come first\" is for. Narrow the rule, e.g. to an open entry that opens \"From the size figures:\" or that divides the file (TD-3442), and say the same in the synopsis. 2 (blocking). \u00a74.9c, \"What only a repo's own tools know\", and TD-3677: ruff's complexity count is said to list functions \"longest and most complex first\". C901 reports only the name, line and complexity, no length, and the other command (vulture) does not measure it either. So the longest functions, which TD-3441's Fix 1 asks for and the synopsis says this repo's tools find, are measured by nothing, and TD-3677's \"two commands\" cannot be built as described. Name what counts length (ruff's PLR0915 counts statements; or a small script), or say complexity alone and why, in the design, TD-3677 and the synopsis. 3 (minor). \u00a74.9c: \"A session offered the run again is told the figures the record holds\", while a failed read makes the record keep the last figures read. A run whose own read failed, then offered again, is told an earlier run's figures, its \"run's own range\" among them, as this run's. Say they are told only where their commit is the run's base, else the \"could not be read\" line; add that case to TD-3675's tests. 4 (minor). \u00a74.9c \"A repo sets a built-in flow's audits without copying it\" still opens \"sets three keys of a built-in flow's audits\", and \"Audits start on a clock\" lists an audit's optional keys as batch:, fixes: and coverage:, while the same PR adds size: to both sets. 5 (minor). reading_share.py prints only totals over src/. The per-file shares and the five largest files' 30% in the decision record cannot be reproduced from it, although the design and TD-3442 step 5 name \"the share of sessions' input it takes\" (per file) as a figure to take again. Add the per-file output.",
+   "by": "ao-shiftlead-first-read-td-3441",
+   "to": "design",
+   "head": "38dd0d0534a0199a0d21ec28a09e405e37e3a22b",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3441",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T12:16:56Z",
+    "ended": "2026-12-23T12:18:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 369257,
+      "cache_write": 82180,
+      "input": 12,
+      "output": 2363,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3893
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T12:18:43Z"
   }
  ],
  "intent": null,
