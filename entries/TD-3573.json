@@ -2,22 +2,29 @@
  "id": "TD-3573",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3573",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3573-scheduled-cap",
  "pr": 6567,
- "entered_at": "2026-12-23T04:26:17Z",
+ "entered_at": "2026-12-23T04:28:35Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "63936913f6ad363623b7137617d604a962d5aca8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T04:26:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 63936913f. _usage_limits, the one place a usage reading marks a record limited, now passes a scheduled record by, for the poll and for a session's report alike; the usage gate, stop time and pane reading already did. The new test passes at the head and fails (exited, not scheduled) with the skip removed; tests/test_start_time.py and test_history.py pass. Design 4.2 and the history line are in the PR and match the code; TD-3592's claim that no start path reads usage is borne out in _scheduled_start and _replay. No findings.",
+   "by": "ao-shiftlead-review-td-3573",
+   "to": "protected-read",
+   "head": "63936913f6ad363623b7137617d604a962d5aca8",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3573",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T04:26:41Z",
+    "ended": "2026-12-23T04:28:35Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 294129,
+      "cache_write": 71008,
+      "input": 10,
+      "output": 3748,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7019
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T04:28:35Z"
   }
  ],
  "intent": null,
