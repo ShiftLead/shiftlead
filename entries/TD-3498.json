@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3498",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
  "entered_at": "2026-12-23T21:46:32Z",
@@ -16,13 +16,16 @@
  "moves": 10,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f5993ae899544b5f8dbf9a963df69f06e18bfaba",
+   "head": "6fbf4a624edb46873c9864c0c340a2ba8c78159e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -506,9 +509,104 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T21:46:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6fbf4a624. One build-changing finding and one minor. 1. build-changing: docs/design/4.5-ui.md screen 12, The find reads the card's page too, the place \"an entry\" (only the page draws it) lists \"its holder\" as searched. The card's page does not draw a row's holder: queue_row.html draws it as the .qpill pill, and app.css hides it there for every row (`.tktpage .qrow .qrail, .tktpage .qrow .qpill { display: none; }`); state()'s hover title is not drawn either. The holder is visible only where the state word names it (held by, with you in), which \"what its state ... name\" already covers. So an in-review or stalled row's holder is shown nowhere, against the same passage's \"a word the sheet hides on both ... is not drawn\". A builder following the list indexes it and keeps a card by a session name its page does not show; one following TD-3760's \"one the browser shows on neither is in no place\" leaves it out. Fix: drop \"its holder\" (say a holder is searched only where the state word names it), and give TD-3760's test an in-review or stalled row with a holder that finds nothing. 2. minor: a parent row's meter count d/n is drawn on the card's page (queue_row.html meter(), .qmcount, not hidden) and is in no place, neither table and not in Not searched, which names the other counts (35 of 45 done, 4 notes, 3 entries). The same passage calls such a word a fault in the build. Name it under Not searched.",
+   "by": "ao-shiftlead-first-read-td-3498",
+   "to": "person",
+   "head": "6fbf4a624edb46873c9864c0c340a2ba8c78159e",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T21:47:03Z",
+    "ended": "2026-12-23T21:49:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1764660,
+      "cache_write": 144855,
+      "input": 30,
+      "output": 12495,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8809
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 138,
+      "output": 70251,
+      "cache_read": 8790965,
+      "cache_write": 667378,
+      "turns": 69,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2514
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T21:49:06Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should a session make one more small fix to the search design, then have it read again?",
+  "context": "Read at 6fbf4a624. One build-changing finding and one minor. 1. build-changing: docs/design/4.5-ui.md screen 12, The find reads the card's page too, the place \"an entry\" (only the page draws it) lists \"its holder\" as searched. The card's page does not draw a row's holder: queue_row.html draws it as the .qpill pill, and app.css hides it there for every row (`.tktpage .qrow .qrail, .tktpage .qrow .qpill { display: none; }`); state()'s hover title is not drawn either. The holder is visible only where the state word names it (held by, with you in), which \"what its state ... name\" already covers. So an in-review or stalled row's holder is shown nowhere, against the same passage's \"a word the sheet hides on both ... is not drawn\". A builder following the list indexes it and keeps a card by a session name its page does not show; one following TD-3760's \"one the browser shows on neither is in no place\" leaves it out. Fix: drop \"its holder\" (say a holder is searched only where the state word names it), and give TD-3760's test an in-review or stalled row with a holder that finds nothing. 2. minor: a parent row's meter count d/n is drawn on the card's page (queue_row.html meter(), .qmcount, not hidden) and is in no place, neither table and not in Not searched, which names the other counts (35 of 45 done, 4 notes, 3 entries). The same passage calls such a word a fault in the build. Name it under Not searched.",
+  "answers": {
+   "Fix and read again \u2014 A design session drops the hidden session name from what is searched, names the small progress count, and the design is read again.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Drop the work \u2014 Nobody builds it: the entry is archived and its open pull request is closed; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "The search box on your work list would also find words shown only on a card's own page, and say where it found them. This is the design; nothing is built yet.",
+   "rounds": [
+    "First read, 23 December: A card could be found with nothing on it saying why.",
+    "Second read, 23 December: One fault blocked among five; the next read found them all answered.",
+    "First read, 23 December: One fault blocked among two, after the second round's answers.",
+    "First read, 23 December: Lines a card shows under a question had no place in the search, among two blocking faults.",
+    "First read, 23 December: The design searches a session's name on each entry, which the card's page hides."
+   ],
+   "open": "Whether a session's name on an entry is searched: the design says it is, and also that hidden words are not. A progress count shown on some entries is also left unlisted.",
+   "links": [
+    "[Pull request #6671](https://github.com/ShiftLead/shiftlead/pull/6671)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/6fbf4a624edb46873c9864c0c340a2ba8c78159e/docs/synopses/TD-3498.md)"
+   ],
+   "full": "Read at 6fbf4a624. One build-changing finding and one minor. 1. build-changing: docs/design/4.5-ui.md screen 12, The find reads the card's page too, the place \"an entry\" (only the page draws it) lists \"its holder\" as searched. The card's page does not draw a row's holder: queue_row.html draws it as the .qpill pill, and app.css hides it there for every row (`.tktpage .qrow .qrail, .tktpage .qrow .qpill { display: none; }`); state()'s hover title is not drawn either. The holder is visible only where the state word names it (held by, with you in), which \"what its state ... name\" already covers. So an in-review or stalled row's holder is shown nowhere, against the same passage's \"a word the sheet hides on both ... is not drawn\". A builder following the list indexes it and keeps a card by a session name its page does not show; one following TD-3760's \"one the browser shows on neither is in no place\" leaves it out. Fix: drop \"its holder\" (say a holder is searched only where the state word names it), and give TD-3760's test an in-review or stalled row with a holder that finds nothing. 2. minor: a parent row's meter count d/n is drawn on the card's page (queue_row.html meter(), .qmcount, not hidden) and is in no place, neither table and not in Not searched, which names the other counts (35 of 45 done, 4 notes, 3 entries). The same passage calls such a word a fault in the build. Name it under Not searched.",
+   "recommend": "Fix and read again",
+   "because": "The remaining fault is a few words in one list, and the fix is already known.",
+   "by": "ao-shiftlead-first-read-td-3498"
+  },
+  "at": "2026-12-23T21:49:06Z",
+  "nonce": "a037f32bee31-60a46939d0f26b9e",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3498": {
