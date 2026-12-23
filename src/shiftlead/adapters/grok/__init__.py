@@ -202,7 +202,8 @@ class GrokAdapter:
     name = NAME
     # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
     gaps = {
-        **{k: Gap(entry="TD-3520") for k in ("usage", "limited")},
+        "usage": Gap(entry="TD-3627"),
+        "limited": Gap(entry="TD-3625"),
         **{k: Gap(entry="TD-3614") for k in ("context", "conversations", "links", "prompts", "marks_errors", "spend")},
         **{k: Gap(entry="TD-3615") for k in ("background", "explain", "external_sessions", "instructions_file")},
         "mail": Gap(entry="TD-2598"),
