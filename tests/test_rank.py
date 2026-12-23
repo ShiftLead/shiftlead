@@ -447,11 +447,11 @@ def test_ao_rank_names_the_neighbours_the_design_says(monkeypatch, tmp_path):
     assert cli.main(["rank", "TD-5", "--below", "TD-2"]) == 0
     assert cli.main(["rank", "TD-5", "--top"]) == 0
     assert cli.main(["rank", "r#TD-1", "--below", "TD-5"]) == 0
-    assert [(s["ids"], s["prev"], s["next"]) for s in sent] == [
-        (["r#TD-005"], "r#TD-001", "r#TD-002"),
-        (["r#TD-005"], "r#TD-002", "r#TD-003"),
-        (["r#TD-005"], None, "r#TD-001"),
-        (["r#TD-001"], "r#TD-005", None),
+    assert [(s["ids"], s["prev"], s["next"], s["scope"]) for s in sent] == [
+        (["r#TD-005"], None, "r#TD-002", "r"),
+        (["r#TD-005"], "r#TD-002", None, "r"),
+        (["r#TD-005"], None, "r#TD-001", "r"),
+        (["r#TD-001"], "r#TD-005", None, "r"),
     ]
     with pytest.raises(cli.AgentError, match="own card"):
         cli.cmd_rank(cli.build_parser().parse_args(["rank", "TD-5", "--above", "TD-5"]))
