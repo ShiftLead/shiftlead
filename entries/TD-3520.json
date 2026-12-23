@@ -2,17 +2,18 @@
  "id": "TD-3520",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3520",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3520",
  "pr": 6593,
- "entered_at": "2026-12-23T07:39:25Z",
+ "entered_at": "2026-12-23T07:42:54Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T07:39:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "SHIP at 71cff0714. Second read of the design against the Done when and the code: it says how a Grok session reads limited (the 402 status in errorDetails) and where the usage comes from (the tool's billing method, no session), with evidence, and the three builds are filed. Checked in code: the hook's limited lifts after USAGE_FRESH with no reading (agent_tick.py _hook_lift_due), cap_window marks only at 100 so the 99 for bought credits holds, Grok's idle_prompt is sent as idle with the newest turn so the backstop drop is needed, an emptied auth.json has no identity so it draws Not signed in, window labels are the adapter's, and the primer holds nothing of invariant 6. Seven findings, none blocking. The first four are the first read's, each confirmed and still open at this head: 1. docs/ledger/TD-3625.md Fix names rpc_hook for the backstop drop; queued events go from _reconcile straight to _apply_event (agent_tick.py, queued=True), so the drop belongs in _apply_event with a queued-path test. 2. Synopsis, What it assumes, leaves out that a 402 StopFailure's errorDetails starts 'API error (status 402': no such payload is captured; if it differs a used-up plan still reads idle. 3. Design 4.3 Bought credits: nothing in the decision doc shows the tool working at 100 with a prepaid balance or on-demand room; say where it was read or list it as an assumption. 4. limit_dialog is not in the adapter contract block beside composer. New: 5. The synopsis leaves out a choice the person would weigh: until the usage build lands, which waits on their sign-in, a limited Grok session goes back to idle after fifteen minutes and is rung into the limit again (design: accepted until the reading lands). It also states as fact that the box outlives the limit; the decision doc shows no pane after a reset, so that is an assumption. 6. The lift rule needs the reading to say 100 whenever the hook says limited. The evidence is for the 402 alone (100.0, 49 seconds later). For the 403 text and the free plan's 429 text nothing shows what the billing reply reads; under 100, the next reading lifts limited to idle and the session is rung into the limit every fifteen minutes. Say so in 4.3 or give TD-3627 a test for it. 7. The backstop is dropped 'while the record is limited'. With a subagent's permission prompt over a hook's limited the record reads needs-you, and _apply_event then puts the idle beneath (_keep_beneath) and clears limited_hook_at, so the limit is lost when the prompt ends. Say 'limited, or limited beneath an open prompt'. Not checked: whether the tool fires idle_prompt while a prompt is open.",
+   "by": "ao-shiftlead-second-read-td-3520",
+   "to": "fact-check",
+   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3520",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T07:40:03Z",
+    "ended": "2026-12-23T07:42:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 915013,
+      "cache_write": 88003,
+      "input": 24,
+      "output": 9066,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9539
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T07:42:54Z"
   }
  ],
  "intent": null,
