@@ -2,17 +2,18 @@
  "id": "TD-3548",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3548",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3548",
  "pr": 6713,
- "entered_at": "2026-12-23T23:46:16Z",
+ "entered_at": "2026-12-23T23:49:02Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "620829bc7b237405451e963c7152b46a635eb38c",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "620829bc7b237405451e963c7152b46a635eb38c",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T23:46:16Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 620829bc: the design (\u00a74.1, \u00a74.6, \u00a75), history, ledger entries and synopsis, against gitinfo.py, worktreesweep.py, repoconfig.py and agent.py at that commit. The design's claims hold: the sweep and the close both ask gitinfo.worktree_holds, the home sweeps a container node's worktrees, repoconfig refuses an unknown key, ao close on a closed record reaps again, DISPOSABLE_IGNORED is as written. Four minor findings, none build-changing. (1) minor: docs/synopses/TD-3548.md 'What you will see' says a build session's worktree goes when it closes; one holding workers-api/.dev.vars, or workers-api/.wrangler if contractmatch leaves it off, is still kept (docs/history/TD-3548.md, TD-3784). (2) minor: docs/ledger/TD-3784.md puts its first Done-when bullet on the '**Done when:**' line, so it does not render as a list item. (3) minor: docs/ledger/TD-3784.md step 1 says 'ao host status contractmatch' prints both builds, running and home; the plain command prints one 'build:' line, and the two are in its --json alone (containers.py:984). (4) minor: the synopsis says no page changes, while TD-3783 step 4 adds the key to the Settings page's sentence of what the host agent reads (src/shiftlead/ui/settings_page.py:55), so that build carries a UI check.",
+   "by": "ao-shiftlead-second-read-td-3548",
+   "to": "fact-check",
+   "head": "620829bc7b237405451e963c7152b46a635eb38c",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3548",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:47:06Z",
+    "ended": "2026-12-23T23:49:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 732383,
+      "cache_write": 82438,
+      "input": 20,
+      "output": 9306,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8379
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T23:49:02Z"
   }
  ],
  "intent": null,
