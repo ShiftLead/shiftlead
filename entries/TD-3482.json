@@ -2,22 +2,29 @@
  "id": "TD-3482",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3482",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3482",
  "pr": 6549,
- "entered_at": "2026-12-23T03:08:20Z",
+ "entered_at": "2026-12-23T03:09:59Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d408691f6262b9d0cf675c2af0aca924e8b60bd4",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T03:08:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d408691f6. Every Done-when line is met: I ran the gate test's node probe against this head's app.js and its values match the assertions; cadence/precheck is green; no screenshots is right, as nothing is drawn differently. Two findings, neither blocking. (1) AO.readGate keeps its spacing by Date.now(): if the machine's clock steps back while a Queue or card page is open, unasked reads wait out the whole step (probe: clock back ten minutes, a move every second for 120 s, no read sent) until an asked read, such as a return to the tab, resets it. performance.now() for free, due and now in the gate would avoid it. (2) The Queue's two reads outside the gate, Up next's rest (readRest) and the restored-picks boot read, do not move 'free', so an unasked read can follow their end by less than the 5 s that rule 4's 'the end of the last read of any kind' says. The one-read-in-ten-seconds bound still holds; either let them renew the gate or have the design say the gate's reads.",
+   "by": "ao-shiftlead-review-td-3482",
+   "to": "protected-read",
+   "head": "d408691f6262b9d0cf675c2af0aca924e8b60bd4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3482",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T03:08:39Z",
+    "ended": "2026-12-23T03:09:59Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 227434,
+      "cache_write": 70562,
+      "input": 8,
+      "output": 1805,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6461
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T03:09:59Z"
   }
  ],
  "intent": null,
