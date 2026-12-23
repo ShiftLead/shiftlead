@@ -2,22 +2,29 @@
  "id": "TD-3504",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3504",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3504",
  "pr": 6634,
- "entered_at": "2026-12-23T13:46:41Z",
+ "entered_at": "2026-12-23T14:11:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c98cb83df46fcfc331211466d7057f027d5c419d",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:46:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c98cb83df. One blocking finding, two smaller ones. 1. BLOCKING: on a touch screen, a quick second tap on an arrow can move another repo's card. `slide()` in src/shiftlead/ui/static/app.js animates every passed card with a transform, so for part of the 200 ms slide the passed cards are painted over the pressed card and take the tap. Traced with `elementFromPoint` at the pressed \u2191 (Chromium, touch, six repos in turn, 330 cards): at 400 px, from about 94 to 190 ms after the press, the point is on TD-26, 25, 24, 23, 22 and 21 in turn, several times on their own \u2191 and once on a link; at 1000 px, from about 63 to 177 ms. Three real taps on d#TD-27's \u2191 with a 60 ms wait after each sent moves for d#TD-27, a#TD-24 and e#TD-16: two other repos' orders were changed with nothing said. With no wait, or a 120 ms wait, one of the three taps was lost. At 180 ms and over, and at every spacing under `prefers-reduced-motion`, all three moved TD-27. Design \u00a74.5 *A second press is on the same card* says the arrow stays under the finger. tests/test_queue_repo_moves.py waits 400 ms between taps, so it cannot see this. Wanted: a sliding card never takes the press (for example `pointer-events: none` on the cards while they slide, or the pressed card kept above them; check that a tap then lands on the pressed arrow), and a browser test that taps again inside the slide, with several other repos' cards between the mates, and reads which ids were sent. The mouse's \u22ef menu is not affected (traced). 2. Not blocking: the UI check's line \"`scripts/page_widths.py --page /queue` on the scratch home: nothing found\" is not what the script prints. On a default `look_home.py` home at this head it exits 1 with 21 found. None names the new arrows, and with `--long-queue 40` the list is identical to the merge base's, so the change adds none. Correct the line to say that. 3. Not blocking: the new MutationObserver in `AO.qcards` runs `mark()` on every class change in the lists, and `dragover` takes off and puts back `dropbefore` / `dropafter` each time it fires. `mark()` works out the mates three times for each drawn card over the whole order. Once the rest of Up next is read (330 cards), one such class change costs about 27 ms (an unobserved attribute: 0.1 ms; about 3 ms with 30 cards drawn), so a drag on a long Queue does that work over and over. Ignore the drag's own classes, or work out the mates once per pass. Checked and fine: the places the arrows and a drop name, the disabled arrows, stubs, the fade and the line, focus, the refused move, no sideways scroll or arrow over the words at 360, 400, 720, 721, 820 and 1101 px, the three screenshots, the design, the \u00a74.5a row and the history. The PR's own four test files (62 tests) and 355 tests in neighbouring files pass, and lint is clean.",
+   "by": "ao-shiftlead-review-td-3504",
+   "to": "build",
+   "head": "c98cb83df46fcfc331211466d7057f027d5c419d",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3504",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:47:59Z",
+    "ended": "2026-12-23T14:11:49Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1049116,
+      "cache_write": 131047,
+      "input": 22,
+      "output": 16685,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.592
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:11:49Z"
   }
  ],
  "intent": null,
