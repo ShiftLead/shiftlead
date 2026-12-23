@@ -2,22 +2,29 @@
  "id": "TD-3585",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3585",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3585-live",
  "pr": 6673,
- "entered_at": "2026-12-23T18:54:00Z",
+ "entered_at": "2026-12-23T18:58:48Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a80406632dadff753d1ce76561d5ccda8f482a98",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -67,6 +74,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:54:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Ready, read at a80406632. Re-read live 7b7b3b4 GET only at 360, 390, 721, 1101 and 1440 px: /queue is as wide as its window at each; all 58 ticket cards drawn (57 at the builder's read) have a block word and none draws a row; look screenshots are 180 px and open in a new tab; longest why line 199 characters. Both #6563 and #6639 are in 7b7b3b4. The Log carries the menu and answer-box presses over from main 61b7014, but #6625, #6629 and #6634 changed the Queue's UI after it, so I pressed them again on a scratch home at 7b7b3b4, at 390 and 1440 px: the menu opens and closes, Something else opens a box in the card, Cancel closes it, nothing sent. Done when holds. One finding, not blocking and outside this entry's Done when: at 1440 px on the live Queue, the grouped-steps box (TD-3497) draws long ids such as contractmatch#TD-323 over the start of the step's title. .qstep's first column is 9em (src/shiftlead/ui/static/app.css:2621 at 7b7b3b4) and the id does not wrap. I found no open entry for it; it wants one of its own.",
+   "by": "ao-shiftlead-review-td-3585",
+   "to": "protected-read",
+   "head": "a80406632dadff753d1ce76561d5ccda8f482a98",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3585",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:54:56Z",
+    "ended": "2026-12-23T18:58:48Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 637450,
+      "cache_write": 80693,
+      "input": 18,
+      "output": 7414,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9214
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:58:48Z"
   }
  ],
  "intent": null,
