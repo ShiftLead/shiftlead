@@ -1550,6 +1550,19 @@ def _no_line(words: str) -> bool:
     return (words.startswith(head) and tail in words) or (" was closed " in words and board_mod.MOVED in words)
 
 
+def _still_running(got: Any) -> dict[str, Any] | None:
+    """A page's press the home answered *running* (§4.4 *A press is an operation*): `{op, state, started}` of it, to
+    answer the page with, or None for any other answer (a record's `state` is never `running` beside an `op`)."""
+    if isinstance(got, dict) and got.get("state") == "running" and got.get("op"):
+        return {"op": got["op"], "state": "running", "started": got.get("started") or ""}
+    return None
+
+
+# the Start session presses under way by entry (`qid`), each `(operation, the running answer)`: the one-press-per-entry
+# lock is let go at the *running* answer, so a second press meets the start here and waits on the same operation
+_STARTING: dict[str, tuple[str, dict[str, Any]]] = {}
+
+
 def _press_args(body: Mapping[str, Any]) -> dict[str, Any]:
     """A page's press as an operation (§4.4 *A press is an operation*, TD-3193): the `id` it made, the wait it names
     (seconds; the page's 150 ms) and the pressed row's signature as the row carried it, passed to the RPC as they
@@ -5333,15 +5346,14 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             **({"start_parts": told_parts} if told_parts else {}),
             **({"host": away} if away else {}),  # routed to the team's host, as New session's Host pick is
             **_draft_of(body),
+            **_press_args(body),
         )
         words = str(body.get("words") or "").strip()  # the composer is the person's (§4.5a **Open a session**)
         text = entry_values(plan["repo"], plan["type"], priority, plan["ledger"])
-        return {
-            "ok": True,
-            "id": s["id"],
-            "name": s.get("name") or plan["name"],
-            "text": f"{text}\n\n{words}" if words else text,
-        }
+        text = f"{text}\n\n{words}" if words else text
+        if running := _still_running(s):  # its id is the operation's result, which the page waits for
+            return {"ok": True, **running, "name": plan["name"], "text": text}
+        return {"ok": True, "id": s["id"], "name": s.get("name") or plan["name"], "text": text}
 
     @app.post("/api/rank/move")
     async def api_rank_move(request: Request):
@@ -5471,6 +5483,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # one press per entry at a time (TD-1984): the records read afresh under the lock, so a racing press's session
         # is met — the person's own check, the name test and the `create` all inside it
         async with _START_LOCKS.setdefault(qid(repo, ref), asyncio.Lock()):
+            if pending := _STARTING.get(qid(repo, ref)):  # a start still under way: wait on it, never a second
+                if any(o.get("state") == "running" for o in (await call("ops", ids=[pending[0]]))["ops"]):
+                    return {"ok": True, **pending[1]}
+                del _STARTING[qid(repo, ref)]
             records = await call("list")
             held_by: dict[str, Any] = {}  # the holder beside which the session starts (`card_session`'s `other`)
             if card_id:
@@ -5639,9 +5655,15 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     controllers=[manager] if manager else [],
                     project=project,
                     team=team,
+                    **_press_args(body),
                 )
             except HTTPException as e:
                 return form(str(e.detail).strip('"') or "the host agent refused the start")
+            if running := _still_running(s):
+                url = ledger_start_form(root, name, lane, team, role, manager, prompt, "")
+                got = {**running, "name": name, "form_on_fail": url}
+                _STARTING[qid(repo, ref)] = (running["op"], got)
+                return {"ok": True, **got}
             return {"ok": True, "id": s["id"], "name": s.get("name") or name}
 
 
@@ -5677,10 +5699,12 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # in the source, never anything a session said (§4.2, TD-071 item 8).
         prompt = REOPEN_AND_PUSH if body.get("push") else ""
         try:
-            new = await call("create", **resume_create(rec, prompt=prompt))
+            new = await call("create", **resume_create(rec, prompt=prompt), **_press_args(body))
         except HTTPException as e:
             why = str(e.detail).strip('"') or "the host agent refused the resume"
             return JSONResponse({"ok": False, "form": resume_form_url(rec, why), "why": why})
+        if running := _still_running(new):  # a failure after this is the page's to take to the form
+            return JSONResponse({"ok": True, **running, "form_on_fail": resume_form_url(rec)})
         return JSONResponse({"ok": True, "id": new["id"]})
 
     @app.get("/api/sessions/{sid}/switch_profile")
@@ -5794,7 +5818,8 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         elif action == "kill":
             await call("kill", id=sid)
         elif action == "close":
-            await call("close", id=sid)
+            if running := _still_running(await call("close", id=sid, **_press_args(body))):
+                return JSONResponse({"ok": True, **running})
         elif action == "restart":
             # design §4.5a **Restart** on the Inbox restart row and the card's *more ▾* (§6 rule 2 *A
             # person's restart*, TD-250): the RPC is a person's alone and makes every refusal before

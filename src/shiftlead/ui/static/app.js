@@ -227,8 +227,9 @@
   // the press draws is what its call's return drew before (rule 0)
   async function act(id, action, body, press) {
     // an orphaned question's answer — a Reply, a suggested answer, Go with it — is one too (TD-3242)
-    const asOp = !!press && id === "person" && (action === "board" || action === "ledger"
-      || (!!press.orphan && (action === "reply" || action === "gowithit")));
+    // …and a session's Close and Resume (TD-3195)
+    const asOp = !!press && (id === "person" ? action === "board" || action === "ledger"
+      || (!!press.orphan && (action === "reply" || action === "gowithit")) : action === "close" || action === "resume");
     const op = asOp ? AO.mintKey() : "";
     if (asOp) { body = { ...(body || {}), op, wait: AO.OP_WAIT, was: press.was || "" }; AO.opMineAdd(op); }
     // the top bar's person inbox is no session: its Reply and delete have their own routes (§4.5a)
@@ -246,13 +247,31 @@
       throw err;
     }
     const res = await r.json();
-    if (asOp && res && res.state === "running" && res.op) {
-      AO.pressRunning(press.clock);  // the verb under way is the press's answer; its end is the third figure (TD-3242)
-      return AO.opWait(res.op, res.started, press.msg || "");
-    }
-    return res;
+    // a Resume's answer names the form a later failure lands on: left to `AO.startedOr`, which waits on it
+    return asOp && !(res && res.form_on_fail) ? AO.opAnswer(res, press) : res;
   }
   AO.act = act;
+  // a press's answer: one answered *running* is waited on to its operation's end, whose result is the call's return
+  AO.opAnswer = (res, press) => {
+    if (!res || res.state !== "running" || !res.op) return res;
+    AO.pressRunning(press.clock);  // the verb under way is the press's answer; its end is the third figure (TD-3242)
+    return AO.opWait(res.op, res.started, press.msg || "");
+  };
+  // a Start session or a Resume whose create failed after its press was answered *running* lands on the form, as a
+  // refusal answered at once does: the route's own URL with the home's words on it
+  AO.formWith = (url, why) => `${url}${url.includes("?") ? "&" : "?"}why=${encodeURIComponent(why)}`;
+  // a start whose operation the home no longer keeps (done ten minutes ago) has no session to name: no Focus page
+  AO.START_LOST = "started — the page lost its answer: it is on Sessions";
+  // a session's start, its press sent as an operation: `{id}` once it has started, `{form, why}` where it failed, or
+  // `{lost, why}` where it ended and the page lost its answer
+  AO.startedOr = async (res, press) => {
+    if (!res.form_on_fail) return res;
+    try {
+      const made = await AO.opAnswer(res, press);
+      if (!made || !made.id) return { ok: false, lost: true, why: AO.START_LOST };
+      return { ...res, id: made.id, name: made.name || res.name };
+    } catch (e) { return { ok: false, form: AO.formWith(res.form_on_fail, e.message), why: e.message }; }
+  };
   // §4.5 *A press asks a build; only its own page's re-read waits* (TD-3262): the last press serial this tab was
   // answered with (`X-Rows-Press`) and when, kept `AO.PRESS_AGE` (the server's `COOKIE_AGE`) in the tab's session
   // storage, so the message page's reload after its own press carries it too. `AO.pressNow()` is it, or 0 past its age.
@@ -2915,18 +2934,21 @@
       // session form filled in with the reason (`form`), as **Resume**'s press lands
       if (action === "ledger_start") {
         pressed();
+        const op = AO.mintKey();
+        AO.opMineAdd(op);
         const got = await fetch("/api/ledger/start", {
           method: "POST", headers: { "content-type": "application/json" },
           // a Queue card's press names its card (TD-912): the road checks the entry is the card's `start`; an
           // item's names the item too (TD-1246), which the prompt names first
           body: JSON.stringify({
-            repo: b.dataset.repo, id: b.dataset.ref,
+            repo: b.dataset.repo, id: b.dataset.ref, op, wait: AO.OP_WAIT,
             ...(b.dataset.card ? { card: b.dataset.card } : {}), ...(b.dataset.item ? { item: b.dataset.item } : {}),
           }),
         });
         if (!got.ok) { let t = got.statusText; try { t = (await got.json()).detail || t; } catch (e) {} throw new Error(t); }
-        const r = await got.json();
+        const r = await AO.startedOr(await got.json(), opPress);
         if (r.form) { say(`start session needs the form: ${r.why}`, true); moving = true; location.href = r.form; return; }
+        if (r.lost) { say(r.why, true); if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage(); return; }
         const to = `/focus/${r.focus || r.id}${AO.poppedId ? "?window=1" : ""}`;
         // an item's **Open session** puts its id on the clipboard for the person to paste, typing nothing into the
         // session (§4.5 screen 12 *Started from an item*); refused (plain http off localhost), the toast shows it
@@ -2976,8 +2998,9 @@
       }
       if (action === "resume" || action === "reopen-push") {
         pressed();
-        const r = await act(id, "resume", { push: action === "reopen-push" });
+        const r = await AO.startedOr(await act(id, "resume", { push: action === "reopen-push" }, opPress), opPress);
         if (r.form) { say(`resume needs the form: ${r.why}`, true); moving = true; location.href = r.form; return; }
+        if (r.lost) { say(r.why, true); if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage(); return; }
         say("resumed — same name, same record, its mail came with it", true);
         moving = true;
         location.href = `/focus/${r.id}${AO.poppedId ? "?window=1" : ""}`;
@@ -6232,11 +6255,19 @@
     $("#entrygo").onclick = () => AO.timePress("entry_session", async (clock) => {
       $("#entrygo").disabled = true;
       let r, got;
+      const op = AO.mintKey();
+      AO.opMineAdd(op);
       try {
-        r = await clock.fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), name: typed() }) });
+        r = await clock.fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), name: typed(), op, wait: AO.OP_WAIT }) });
         got = await r.json();
       } catch (e) { $("#entrygo").disabled = false; return say(`the page could not ask: ${e.message}`); }
       if (!r.ok) { $("#entrygo").disabled = false; return say(got.detail || "refused"); }
+      if (got.state === "running") {  // the session starts behind the press (§4.4, TD-3195): *starting…* till it ends
+        say("starting…");
+        try { got = { ...got, id: ((await AO.opAnswer(got, { clock })) || {}).id }; }
+        catch (e) { $("#entrygo").disabled = false; return say(e.message); }
+        if (!got.id) { $("#entrygo").disabled = false; return say(AO.START_LOST); }
+      }
       try { localStorage.setItem(AO.draftKey(got.id), got.text); } catch (_) { /* no storage: Focus opens with an empty composer */ }
       // …and Focus opens it, filled and focused, once: a draft the person folded stays on the bar (TD-500)
       try { sessionStorage.setItem("ao.draft.open", got.id); } catch (_) { /* no storage: it waits on the bar */ }

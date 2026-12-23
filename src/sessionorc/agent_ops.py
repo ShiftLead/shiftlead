@@ -44,7 +44,9 @@ log = logging.getLogger(__name__)
 # Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply; and an orphaned
 # question's answer — a Reply or a suggested answer (`msg`), or Go with it (`inbox_go_with_it`) — which opens one on
 # its mail entry alone (TD-3242): any other `msg` or Go with it opens none and is answered at its end, as before
-PRESS_RPCS = frozenset({"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply", "msg", "inbox_go_with_it"})
+PRESS_RPCS = frozenset(
+    {"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply", "msg", "inbox_go_with_it", "close", "create"}
+)
 WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms
 DONE_KEPT = 600.0  # seconds a done operation is kept, for a page that asks after it
 FAILED_KEPT = 86400.0  # …and a failed one of a page's press: the row's error line for a day at most
@@ -262,6 +264,14 @@ class OpsMixin:
         press.opened.set()
         self._op_tell(op)
         return press, op
+
+    def _op_start(self, kind: str, target: str) -> None:
+        """A session's **Close** or start (§4.4 *A press is an operation*, TD-3195), on `target`, `session:<id>`:
+        opened for a page's press of that kind alone, once, by the RPC the press calls, so a call that names no wait
+        (`ao`, a session, the home's own creates and closes) keeps no operation."""
+        press = PRESS.get()
+        if press is not None and press.kind == kind and press.page and press.op is None:
+            self._op_open("", target, kind, "")
 
     def _op_end(self, press: Press, err: BaseException | None, result: Any) -> None:
         op = press.op
