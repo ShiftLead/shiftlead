@@ -223,12 +223,16 @@ class Adapter(Protocol):
     #                                                      *name* because this package cannot build a Profile)
     #                                                      {"reason": "metered"}: the profile is billed by spend,
     #                                                      and its quota is never polled (§4.2a, TD-151)
+    #   metered_spend: bool                               False where `spend` reads subscription turns only, so a
+    #                                                      metered profile is refused at load (§4.3); True unset
     #   spend(profile: str, cursors: dict[str, int]) -> dict
     #                                                      a metered profile's turns since `cursors` (§4.3 *Spend
     #                                                      per turn*, TD-151): {"turns": [Turn], "cursors":
     #                                                      {transcript: byte offset}, "reason": "ok" | why};
     #                                                      a Turn is {at, id, source, offset, response, model,
-    #                                                      input, output, cache_read, cache_write, cost} —
+    #                                                      input, output, cache_read, cache_write, cost} and,
+    #                                                      where a turn sums several calls, `context`, its
+    #                                                      largest one call's size (0 unknown) —
     #                                                      `response` the API response's id, so the home
     #                                                      counts a response once across reads; four token
     #                                                      kinds, never folded; `cost` None where the tool does
@@ -420,6 +424,13 @@ def implements(adapter: object) -> frozenset[str]:
     """The optional methods `adapter` declares (design §4.3 *The conformance suite*): its `implements`,
     each one of `OPTIONAL_METHODS`; none where unset."""
     return frozenset(getattr(adapter, "implements", None) or ())
+
+
+def meters_spend(adapter: object) -> bool:
+    """Whether an amount would bind anything on this adapter, so a metered profile or login of it is taken (design
+    §4.3 *Sign-in, and the subscription*): it has a `spend`, and does not say `metered_spend = False`. The load of
+    `profiles.yml` and the login writer both ask here."""
+    return callable(getattr(adapter, "spend", None)) and bool(getattr(adapter, "metered_spend", True))
 
 
 def marks_errors(adapter: object) -> bool:

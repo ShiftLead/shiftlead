@@ -1,0 +1,23 @@
+{
+  "info": {
+    "id": "01a1d92e-d6ee-7403-8cc1-c8bd1788df13",
+    "cwd": "/home/kmaster/.cache/ao1835/p1"
+  },
+  "agent_id": "ag1.de3ce19da8564840b4a3628c7ac5ab10",
+  "attempt_id": "at1.594356f21bc9478ea408822b57aae913",
+  "session_summary": "",
+  "created_at": "2026-11-14T08:31:27.986010206Z",
+  "updated_at": "2026-11-14T08:31:31.400664615Z",
+  "num_messages": 13,
+  "num_chat_messages": 7,
+  "current_model_id": "grok-4.7",
+  "next_trace_turn": 1,
+  "chat_format_version": 1,
+  "session_kind": "headless",
+  "request_id": "8bdc685e-0cd4-4014-9eb8-02bba817af33",
+  "grok_home": "/home/kmaster/.config/grok-conformance",
+  "last_active_at": "2026-11-14T08:31:31.400664615Z",
+  "agent_name": "grok-build-plan",
+  "sandbox_profile": "off",
+  "reasoning_effort": "high"
+}
