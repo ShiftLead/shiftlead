@@ -59,7 +59,8 @@ class _Agent(StageMixin):
         self._first_shape_off = True
         self._repos = {"/c/r": {"ledger": {"entries": [{"id": "TD-7"}]}, "prs": {"open": [], "recent": []}}}
         self._intent_sent: dict[str, dict] = {"n": {}}
-        self._host_rec = {"teams": {"build-r": {"balance": {"crossed": False}}}}
+        self._host_rec: dict[str, Any] = {"teams": {"build-r": {"balance": {"crossed": False}}}}
+        self._full_spells: list[dict[str, str]] = []
         self.remote: dict[str, dict] = {"n": {}}
         self.roster = roster if roster is not None else []
         self.notes: list[tuple[str, str, str | None]] = []
@@ -116,6 +117,9 @@ def body(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
 def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str, Any]]) -> None:
     agent = _Agent(roster=["/n/r", "/n/q"])
+    # a node's full disk spells as the home holds them, and the home's own as it keeps them (§4.9c act 4, TD-3461)
+    agent._host_rec["disk_full"] = {"n": [{"since": "x"}], "here": [{"since": "stale"}]}
+    agent._full_spells = [{"since": "y"}]
     run_pass(agent)
     assert [c["root"] for c in body] == ["/c/r"], "a repo the home has not read yet waits for its reading"
     got = body[0]
@@ -127,6 +131,7 @@ def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str
     assert got["registries"] == {"n": ["/n/r"]}, "the node's registry apart from its sessions' repos (TD-2417)"
     assert got["host_teams"] == agent._host_rec["teams"] and got["host_teams"] is not agent._host_rec["teams"]
     assert set(got["graph"]) == {"w1", "w2@n", "w3@n"}
+    assert got["disk_full"] == {"n": [{"since": "x"}], "here": [{"since": "y"}]}
     kept = got["kept"]
     run_pass(agent)
     assert body[1]["kept"] is kept, "one Kept per repo, held between passes"

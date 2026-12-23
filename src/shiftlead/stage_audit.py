@@ -19,7 +19,8 @@ does not start it at once), and the caller tells the person once. A run whose se
 entry's holder is (act 4, TD-2910): `again` marks the run `never_took: true`, so the next such start of the run counts;
 a fresh run (`started`) carries no mark. A run whose holder the machine ended (`Holder.killed`) is offered again
 the same way, once a run, its case `killed`: `again` marks it `killed: true`, and the next kill of the run counts
-(§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819).
+(§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819). One a full temporary disk stopped (`Holder.full_disk`)
+likewise, its case `full-disk` and the run marked `full_disk: true` (TD-3461).
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from typing import Any, Literal
 
 from sessionorc.instants import instant
 from shiftlead.flow3 import EVERY
-from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder
+from shiftlead.stage_acts import FULL_DISK, KILLED, NEVER_TOOK, SECOND_LOSS, Holder
 
 OUTCOMES = ("findings-filed", "nothing-found", "other")
 READ = ("findings-filed", "nothing-found")  # the ends whose run read its range: `read_from` moves to the run's base
@@ -187,6 +188,8 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
             return AuditAct("offer-again", "stopped", counted=False)
         if h.killed and h.lost and not run.get("killed"):  # the machine ended it: no offer, once a run
             return AuditAct("offer-again", KILLED, counted=False)
+        if h.full_disk and not run.get("full_disk"):  # a full temporary disk stopped it: no offer, once a run
+            return AuditAct("offer-again", FULL_DISK, counted=False)
         if h.never_took and not run.get("never_took"):  # a start that never took spends no offer, once a run
             return AuditAct("offer-again", NEVER_TOOK, counted=False)
         case = "lost" if h.lost else "silent" if h.silent else NEVER_TOOK  # the last: stuck a second time in the run
@@ -363,7 +366,8 @@ def _pr_of(item: Any) -> int | None:
 def again(run: Mapping[str, Any], holder: str, act: AuditAct, *, read_from: str | None = None) -> dict[str, Any]:
     """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer. A start that
     never took, offered again free, marks the run `never_took: true`, which spends that run's free offer (TD-2910);
-    a kill, `killed: true` (TD-2819). A run started before `read_from` was is given `read_from`, which it was told."""
+    a kill, `killed: true` (TD-2819); a full temporary disk, `full_disk: true` (TD-3461). A run
+    started before `read_from` was is given `read_from`, which it was told."""
     offers = int(run.get("offers") or 0)
     out = {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
     if read_from and not run.get("read_from"):
@@ -372,6 +376,8 @@ def again(run: Mapping[str, Any], holder: str, act: AuditAct, *, read_from: str 
         out["never_took"] = True
     if act.case == KILLED and not act.counted:
         out["killed"] = True
+    if act.case == FULL_DISK and not act.counted:
+        out["full_disk"] = True
     return out
 
 

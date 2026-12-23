@@ -683,10 +683,17 @@ def close_ended(call: Any, holder: str, why: str) -> bool:
 NudgeKind = Literal["stage", "job", "audit"]
 
 
-def nudge_line(kind: NudgeKind, ref: str, minutes: int, stage: str | None = None) -> str:
+def nudge_line(kind: NudgeKind, ref: str, minutes: int, stage: str | None = None, *, disk: bool = False) -> str:
     """The one line a holder at rest is sent (design §4.9c act 4 *Nudged before it is replaced*, TD-3459): a stage's
     session names its entry `ref` and `stage`, a job's its key, an audit's its key. `minutes` are its rest's. Nothing in
-    it is a session's words."""
+    it is a session's words. `disk`: a holder a full temporary disk stopped, sent the second line once the disk has
+    space (*A full temporary disk holds the act*, TD-3461)."""
+    if disk:
+        named = f"`{ref}`, stage `{stage}`" if kind == "stage" else f"`{ref}`"
+        return (
+            "[shiftlead] this machine's temporary disk was full and has space again, so commands start. Carry on from "
+            f"where you stopped with {named}, and run `ao stage end` when its work is done."
+        )
     what = {
         "stage": f"your stage is not ended: `{ref}`, stage `{stage}`",
         "job": f"your job is not ended: `{ref}`",
@@ -719,14 +726,14 @@ Nudge = Callable[[str, datetime, str], Mapping[str, Any]]
 
 def nudge_holder(
     send: Nudge | None, holder: str, rest: datetime | None, minutes: timedelta, kind: NudgeKind, ref: str,
-    stage: str | None = None,
+    stage: str | None = None, *, disk: bool = False,
 ) -> Mapping[str, Any]:  # fmt: skip
     """A pass's nudge act (§4.9c act 4, TD-3459) on the holder `holder` at rest since `rest` for `minutes`, through
     `send` (a reach's `nudge`): the host's answer. With no `send` or no rest, nothing is asked and the answer is
     `left`; a failure is logged and answered `left`, so the next pass asks again."""
     if send is None or rest is None:
         return {"answer": "left"}
-    line = nudge_line(kind, ref, int(minutes.total_seconds() // 60), stage)
+    line = nudge_line(kind, ref, int(minutes.total_seconds() // 60), stage, disk=disk)
     try:
         return send(holder, rest, line)
     except Exception:  # noqa: BLE001 — one nudge's failure is the next pass's to try again

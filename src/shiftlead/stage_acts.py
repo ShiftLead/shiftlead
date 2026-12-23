@@ -23,6 +23,7 @@ SILENT_AFTER = timedelta(hours=2)
 NEVER_TOOK_AFTER = timedelta(minutes=10)  # a live holder at its composer that never took a turn is stuck (TD-2642)
 NEVER_TOOK = "never-took"
 KILLED = "killed"  # a holder the machine ended, offered again free once a stage (TD-2641, built by TD-2819)
+FULL_DISK = "full-disk"  # a holder a full temporary disk stopped, offered again free once a stage (TD-3461)
 CLOSED_KEPT = timedelta(days=30)
 SECOND_LOSS = 2
 
@@ -42,7 +43,13 @@ class Holder:
     for one reading `idle`, when its rest began (`agent_common.stage_rest`), and then `idle_for` runs from it;
     `nudgeable`, a line can go in (told, a composer its adapter reads, fewer than `STAGE_NUDGES` lines this run, and,
     for a node, the home's build, which the pass learns from the call's answer); `tried_for`, how long since this
-    rest's line was first tried (None: not tried); `nudged`, this rest's line went in."""
+    rest's line was first tried (None: not tried); `nudged`, this rest's line went in.
+
+    A full temporary disk (§4.9c act 4 *A full temporary disk holds the act*, TD-3461): `full`, a spell is open on its
+    host, so a live one is neither nudged, silent nor stuck (nor lapsed, `lease_lapsed` False); `silent_for`, Silent's
+    clock where a spell's end moved it (None: `idle_for`), which leaves `idle_for`, the nudge's own, as it was;
+    `spell_stopped`, its rest began in a spell, so its line is due at once; `full_disk`, its Silent's clock, the
+    spell's end left out, began in a spell, so its loss is `full-disk`."""
 
     ended: bool = False
     lease_lapsed: bool = False
@@ -61,6 +68,10 @@ class Holder:
     nudgeable: bool = False
     tried_for: timedelta | None = None
     nudged: bool = False
+    full: bool = False
+    silent_for: timedelta | None = None
+    spell_stopped: bool = False
+    full_disk: bool = False
 
     @property
     def _quiet(self) -> bool:
@@ -76,7 +87,8 @@ class Holder:
     @property
     def nudge_due(self) -> bool:
         """At rest `STAGE_NUDGE_AFTER`, with a line that can go in and none gone in for this rest."""
-        return self.at_rest and self.nudgeable and not self.nudged and self.idle_for >= STAGE_NUDGE_AFTER
+        due = self.spell_stopped or self.idle_for >= STAGE_NUDGE_AFTER
+        return self.at_rest and self.nudgeable and not self.nudged and not self.full and due
 
     @property
     def _nudge_holds_silent(self) -> bool:
@@ -104,7 +116,8 @@ class Holder:
             and not self.ended
             and not self.waiting
             and not self.permission
-            and self.idle_for >= SILENT_AFTER
+            and not self.full
+            and (self.idle_for if self.silent_for is None else self.silent_for) >= SILENT_AFTER
             and not self._nudge_holds_silent
         )
 
@@ -121,6 +134,7 @@ class Holder:
             and not self.ended
             and not self.waiting
             and not self.permission
+            and not self.full
             and self.age >= NEVER_TOOK_AFTER
         )
 
@@ -307,6 +321,12 @@ def killed_spent(record: Mapping[str, Any]) -> bool:
     return free_spent(record, (KILLED,))
 
 
+def full_disk_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the record's current stage has had its uncounted full-disk loss already: a `full-disk` loss row at or
+    after its `entered_at` (§4.9c act 4 *A full temporary disk holds the act*, TD-3461)."""
+    return free_spent(record, (FULL_DISK,))
+
+
 def _offer_again(record: Mapping[str, Any], holder: Holder, s: Reading) -> Act | None:
     if not s.may_start:
         return None
@@ -314,6 +334,8 @@ def _offer_again(record: Mapping[str, Any], holder: Holder, s: Reading) -> Act |
         return Act("offer-again", "stopped", counted=False)
     if holder.killed and holder.lost and not killed_spent(record):  # the machine ended it: no offer, once a stage
         return Act("offer-again", KILLED, counted=False)
+    if holder.full_disk and not full_disk_spent(record):  # a full temporary disk stopped it: no offer, once a stage
+        return Act("offer-again", FULL_DISK, counted=False)
     if holder.never_took and not never_took_spent(record):  # a start that never took spends no offer, once a stage
         return Act("offer-again", NEVER_TOOK, counted=False)
     if int(record.get("offers") or 0) >= SECOND_LOSS:

@@ -18,4 +18,4 @@ reviewer in the review record.
 fix who reads.
 
 **How to apply:** holding a stage, end it and let the flow's review stages read; holding none, run the order above.
-Related: [[design-review-loop-with-sonnet]], [[agree-the-layout-before-model-reviews]].
+Related: [[design-review-loop-with-sonnet]], the person's §4.8 rule on agreeing the shape.

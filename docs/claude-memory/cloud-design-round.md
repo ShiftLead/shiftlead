@@ -13,7 +13,7 @@ Paul settled; the repo's own rules (CLAUDE.md, the designer brief) still apply.
 
 **Before designing anything**: list the repo's open PRs for the entry's id (GitHub search) — the
 designer on kmaster works a stack of design PRs that can sit open for hours. If one exists,
-compare and reconcile; never design twice ([[check-open-prs-before-a-design-round]]).
+compare and reconcile; never design twice (cadence §2.9).
 
 **Ask for the park first.** A cloud session cannot claim a lease (`ao progress claim` needs a session on
 kmaster), so the designer would pick the same entry. Nor does it write the board: the board is written only
@@ -23,7 +23,7 @@ in a cloud session at Paul's ask — not by the designer*, with a `Due:` three d
 `agent-cadence run board_edit.py add` and merged by its PR. Where `agent-cadence` runs in the container, add a
 Log line on the entry naming the park (`agent-cadence run ledger.py note TD-NNN "…"`; an open entry's Status is
 `Open` alone), else leave that to the park too. **Check that the park merged before proposing anything**: the
-designer reads the board on `main`, so an open park PR parks nothing ([[a-park-is-a-merged-pr]]; TD-128 was
+designer reads the board on `main`, so an open park PR parks nothing (cadence §3.6; TD-128 was
 designed twice on 2026-09-25 this way). The design PR's body asks its reader to close the park item
 (`board_edit.py done`). The designer's brief honours a board park; a mail from Paul to the designer covers the
 current run only.

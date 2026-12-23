@@ -170,7 +170,7 @@ def test_the_restore_line_installs_the_tree_at_the_records_commit(home, venv, re
     assert installread.restore({**rec, "commit": old}, roots) == remade
     assert installread.restore({**rec, "commit": old, "source": str(repo)}, roots) == remade  # the pair by hand's
     nowhere = installread.restore({**rec, "source": "/nowhere"}, roots)
-    assert nowhere == f"the pair by hand (AGENTS.md), at {new[:7]}"
+    assert nowhere == f"the pair by hand (docs/promote.md), at {new[:7]}"
     assert installread.cure({"restore": nowhere}) == nowhere and installread.cure({"restore": pair}) == f"`{pair}`"
 
 

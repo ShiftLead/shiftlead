@@ -218,6 +218,21 @@ def test_a_jobs_holder_at_rest_is_sent_a_line_and_its_record_is_unchanged(store)
     assert (holder, rest) == ("s-9", NOW - timedelta(minutes=20)) and "job is not ended: `board-1a2b3c4d`" in line
 
 
+def test_a_jobs_holder_a_full_disk_stopped_is_sent_the_disk_line(store):
+    """TD-3461, §4.9c act 4: the spell's end sends it at once, through the pass."""
+    put(store, holder="s-9", offers=1)
+    sent: list = []
+    reach = dataclasses.replace(World().reach(), nudge=lambda *a: sent.append(a) or {"answer": "sent"})
+    s = _at_rest(timedelta(minutes=5))
+    f = facts(
+        live={"board-1a2b3c4d"},
+        sessions={"s-9": s},
+        disk_full={"": [{"since": "2000-01-01T00:00:00Z", "until": NOW.strftime("%Y-%m-%dT%H:%M:%SZ")}]},
+    )
+    (got,) = stage_job_pass.seat_pass(store, "board-answers", {}, f, reach)
+    assert got.act.name == "nudge" and "disk was full" in sent[0][2]
+
+
 def test_a_jobs_holder_no_line_reaches_is_replaced_at_two_hours(store):
     """TD-3459: its node is at another build, so the silent act is made, through the write's own choice."""
     put(store, holder="s-9", offers=1)

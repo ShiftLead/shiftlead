@@ -595,6 +595,7 @@ class RepoFacts:
     limits: Limits | None = None
     holds_new: bool = False
     named: Callable[[str], Mapping[str, Any] | None] | None = None  # another flow's doc by its name, for a switch
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3460)
     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
     gates: bool = True
 
@@ -684,6 +685,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         may_start=repo.may_start,
         within_size=repo.within_size,
         holds_new=repo.holds_new,
+        disk_full=repo.disk_full,
         flow_text=repo.flow_text,
         gates=repo.gates,
     )
