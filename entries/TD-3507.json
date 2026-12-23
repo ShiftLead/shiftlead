@@ -2,22 +2,29 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-23T04:33:01Z",
+ "entered_at": "2026-12-23T04:36:01Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f5d0436e63c0db565b043813ca651d2bfe21fdc4",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T04:33:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6570 at f5d0436e6. Changes wanted: 5 findings, 2 blocking. The precheck is green; no code is changed. Both blocking ones are in the format and the move that TD-3594 hands to ledgerboard, so they are cheap to fix now and not after. 1 (blocking). \u00a74.4b How a repo moves: the take-board table has no row for some open items. (a) A question naming an OPEN entry that carries no gate. These exist: \u00a74.4 Board write-back says an item whose Context: names no gate is answered on the board alone, and a Reply on a \"ledger \u00b7 yours\" row writes a decided item with Context: TD-n. The nearest row, \"A question whose gate has gone: closed as answered\", would close an unanswered question, against \"No item is closed before its recommendation is on its entry\". \"A decided item ... answered on its entry\" has the same hole, since `answered: <gate>` needs a gate. (b) Two open step or look items naming one open entry: each row writes \"that entry's Step:\", but an entry has one step gate per person and one Step line. Say where the second goes. 2 (blocking). \u00a74.4b What an entry gains: the gates share fields that the design lets coexist. An entry may hold a decision and a step for one person, or gates for two people, but has one Answers:, Lifts:, Context, Recommended, Due: and Hide until:. A look step carries Answers \"Works | Not right\" and Lifts \"Works\"; `ledger.py ask` on the same entry writes its own Answers and Lifts \"replacing an earlier question whole\", so the step is left with the question's answers once the decision lifts. `Due:` and `Hide until:` are \"taken off with\" a gate, so lifting one gate drops the other's date. Either say an entry holds one person gate at a time (a second is an entry Part of the first, as for a second question), or say whose each field is. 3. \u00a74.4b: \"An answer nobody has acted on after three days is the person's again to see, with Lift the hold\" is not in the state table. `answered` is first-that-holds, always a session's move and counted blocked, with no age. person_needs is the one reading every surface uses and TD-3594 hands ledgerboard \"the states of \u00a74.4b's table\", so nothing would compute the return. Lift the hold is also a decision's button only; say what an unacted step shows. 4. \u00a74.4b opening table: \"A seat or an audit that stopped, a check that could not run: no repo, the home's own record\". Nothing below draws a notice for a check: notices are job and audit records only, and What the daily gate sweep does says a broken check becomes a Kind: build ledger entry. Drop the words or say which record and notice. 5. \u00a74.5a and the move drop a road a step has today. Have a session do it is listed in \u00a74.4b's answers table, but its \u00a74.5a row draws it on an `act` board line only and is not changed, and it routes by the line's `Doer:` field (another repo's or team's tech lead), which is not among the fields an entry gains and has no place in take-board's table. This repo's board holds an open item with a Doer:. The ledger entry row in \u00a74.5a also does not list Done for a step (the card row does). Say what a step entry draws and whether Doer: moves.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "design",
+   "head": "f5d0436e63c0db565b043813ca651d2bfe21fdc4",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T04:33:47Z",
+    "ended": "2026-12-23T04:36:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 844099,
+      "cache_write": 120991,
+      "input": 18,
+      "output": 12522,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6936
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T04:36:01Z"
   }
  ],
  "intent": null,
