@@ -5,17 +5,17 @@
  "object": "6589",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-6589",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T062830Z",
  "pr": 6589,
- "entered_at": "2026-12-23T07:53:35Z",
+ "entered_at": "2026-12-23T08:21:38Z",
  "counts": {
   "fact-check:changes-wanted": 2,
-  "build:work-pushed": 1
+  "build:work-pushed": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
@@ -52,6 +52,15 @@
    "to": "build",
    "head": "bc646beabd9da80c8328b43181e219be525d2fe5",
    "at": "2026-12-23T07:53:35Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-6589",
+   "to": "fact-check",
+   "head": "dde0eb0743d8201505d8ffdaa6d7dc00d6bf4716",
+   "at": "2026-12-23T08:21:38Z"
   }
  ],
  "closed_at": null,
