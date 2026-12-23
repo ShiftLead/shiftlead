@@ -4808,12 +4808,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # *A listing that fails*, TD-1995)
                     if not prompt.strip():
                         person = await asyncio.to_thread(form_person, preset, None if away else str(cfg.root))
-                        if away:
-                            brief, made_from = await asyncio.to_thread(
-                                preset.compose, refs or None, read=read, person=person, **ids
-                            )
-                        else:
-                            brief, made_from = preset.compose(refs or None, person=person, **ids)
+                        # off the loop: a brief's guide asks for the repo's pinned tree (§5, TD-3588)
+                        brief, made_from = await asyncio.to_thread(
+                            preset.compose, refs or None, read=read, person=person, **ids
+                        )
             except (KeyError, ValueError) as e:
                 raise HTTPException(400, str(e).strip('"')) from None
         # design §4.5a New session **Team** picker (§4.9 *A person in the team*, TD-173): a role's own
