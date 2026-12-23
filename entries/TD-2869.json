@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2869",
+ "holder": null,
  "branch": "build-td-2869",
  "pr": 6597,
  "entered_at": "2026-12-23T08:34:57Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "da9ab05ead40d83cceedfc0854901d01304e152d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "da9ab05ead40d83cceedfc0854901d01304e152d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:34:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at da9ab05ea. The rule matches the person's recorded answer (Wait for me, decided 2026-12-22). AGENTS.md, the memory note and its index line, design 4.9c, the history line and the primer (sections 6 and 7) state one rule, and nothing in AGENTS.md or the memory notes calls it interim, so the Done when holds. The protected file here is docs/briefs/techlead-context.md: its new text is right, its pointers exist, and it fits builder.md and designer-ao-1.md, whose hand-started sessions never merge at all. Checked for contradiction: design 4.9b The reader still says a session with no review merges on the cadence, but 4.9b and 4.9c What this replaces mark that as the first shape's, and TD-2056 removes it. The package briefs' gap is stated in the design and held by TD-2889.",
+   "by": "ao-shiftlead-protected-read-td-2869",
+   "to": "merge",
+   "head": "da9ab05ead40d83cceedfc0854901d01304e152d",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2869",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:35:23Z",
+    "ended": "2026-12-23T08:36:20Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 395207,
+      "cache_write": 79361,
+      "input": 12,
+      "output": 3688,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7877
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:36:20Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2869": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "da9ab05ead40d83cceedfc0854901d01304e152d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
