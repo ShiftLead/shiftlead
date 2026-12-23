@@ -63,6 +63,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import memory as memory_mod
 from sessionorc import no_lane as no_lane_mod
 from sessionorc import queue as queue_mod
+from sessionorc import reading as reading_mod
 from sessionorc import scratch as scratch_mod
 from sessionorc import screen as screen_mod
 from sessionorc import seams as seams_mod
@@ -6263,6 +6264,7 @@ class TickMixin:
             self._repos.update(changed)
             if changed or gone:
                 self.repos_store.save(self._repos)
+                await self._queue_before_repos()
             for r in changed:
                 await self._broadcast({"event": "repos", "root": r, "repo": self._repo_view(r)})
             for r in gone:
@@ -6271,6 +6273,17 @@ class TickMixin:
                 await self._ci_spells_step()
         except Exception:  # noqa: BLE001 — a detached task: log it, and the next tick tries again
             log.exception("reading the repo facts failed")
+
+    async def _queue_before_repos(self) -> None:
+        """A move is told once its Queue is derived (§4.4 *What a build costs*, TD-3580): the pass, run by the repos'
+        reading before its `repos` events, so a build the first of them asks for reads a Queue that is not behind.
+        The tick then finds it not due. A pass that raises or is held back delays no event."""
+        if self.mode != "home":
+            return
+        try:
+            await self._queue_pass(datetime.now(UTC))
+        except Exception:  # noqa: BLE001 — the `repos` events go out either way
+            log.exception("the Queue's pass before the repos events failed")
 
     def _repo_lanes(self, root: str) -> list[tuple[list[str], str]]:
         """The repo's lanes (design §4.4 *An entry no lane takes is marked*): `(lane words, team)` of every record
@@ -6629,12 +6642,14 @@ class TickMixin:
                 got = queue_mod.lay_held(self._queue_read or self._queue, applied)
                 held = True
             else:
-                got = queue_mod.reading(
-                    applied, graph, now, doing=doing, questions=list(self.person_inbox),
-                    archived=self._archived, host=self.host,
-                    # the person's handed asks, the Inbox's own list: the handed cover (TD-1660)
-                    handed=handed_list(self._graph()),
-                )  # fmt: skip
+                handed = handed_list(self._graph())  # the person's handed asks: the handed cover (TD-1660)
+                # one reading, as the UI's build is (§4.4 *The home's loop is held by the Queue's pass*, TD-3580):
+                # its indexes are made once, not for every row; no await inside, so nothing kept outlives it
+                with reading_mod.one_reading():
+                    got = queue_mod.reading(
+                        applied, graph, now, doing=doing, questions=list(self.person_inbox),
+                        archived=self._archived, host=self.host, handed=handed,
+                    )  # fmt: skip
                 self._queue_read = got
         except Exception as e:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
             log.exception("reading the queue failed")
@@ -6651,11 +6666,12 @@ class TickMixin:
         self._queue_counts = None if held else {"n": from_n, "rev": rev}
         old = self._queue or {}
         self._queue = got
+        differs = {k: v for k, v in got.items() if k != "at"} != {k: v for k, v in old.items() if k != "at"}
+        if differs:
+            self._queue_q += 1
         # told when the cards changed, and when the counts it was derived from moved, so a build that waits on them
         # never waits on a tick that changed nothing it draws (§4.4 *It is never behind a press*, TD-3217)
-        if {k: v for k, v in got.items() if k != "at"} != {
-            k: v for k, v in old.items() if k != "at"
-        } or self._queue_counts != said:
+        if differs or self._queue_counts != said:
             await self._broadcast({"event": "queue", "counts": self._queue_said()})
 
     def _applied(self, root: str, v: dict[str, Any]) -> dict[str, Any]:
