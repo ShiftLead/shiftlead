@@ -1268,6 +1268,9 @@ class HostAgent(
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None
+        # moved at each pass whose reading differs from the last, its `at` aside (§4.4 *An event the kept rows already
+        # hold asks for no build*, TD-3580): said with the counts by the RPC and the event, never in a press's answer
+        self._queue_q = time.time_ns() // 1_000_000
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
         self._steps_init()  # what the tick's steps did (§4.4 *One step's fault is not the tick's*, TD-3443)
@@ -1739,10 +1742,11 @@ class HostAgent(
 
     def _queue_said(self) -> dict[str, Any] | None:
         """The `queue` reading's counts, as its RPC and event say them (TD-3217): the `n` of each repo reading and
-        the inbox `rev` it was derived from, and the rank's serial now; None for a reading that names none."""
+        the inbox `rev` it was derived from, the rank's serial now and `q` (TD-3580); None for a reading that names
+        none."""
         if self._queue_counts is None:
             return None
-        return {**self._queue_counts, "rank": self._rank_serial}
+        return {**self._queue_counts, "rank": self._rank_serial, "q": self._queue_q}
 
     def _witness_begin(self) -> None:
         """At the home's start: where the witness log begins (`witnessed/start`, TD-1386), then its host file,
