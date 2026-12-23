@@ -153,6 +153,14 @@ WORK_ITEM_KEPT = (
     "({ledger}). {id} is archived: read it as the record of what was done, not as open work. Read the item "
     "first{read}, and walk me through its goal and what each answer leads to."
 )
+# The grouped steps' **Start session** (design §4.5 screen 12 *The grouped steps*, TD-3497): the first sentences in
+# place of `WORK_OPENING`'s, `{steps}` the lines' ids in the card's order
+WORK_STEPS = (
+    "I opened this session from the Queue to take the steps that wait on me on finished entries of {repo}'s ledger "
+    "({ledger}), one at a time, in this order: {steps}. {id} and the rest are archived: read each as the record of "
+    "what was done, not as open work. For each, read its line first (`ao board show <its id>`), tell me what it asks "
+    "of me, wait for me, and once it is done close it (`ao board edit done --key <its id>`) before the next."
+)
 # The header's press on a card where two or more items wait on the person (design §4.5 screen 12 *Started from the
 # header on a card with items*, TD-1338, built by TD-1340): the walk sentence, in place of `WORK_OPENING`'s
 WORK_ALL = (
@@ -370,6 +378,7 @@ def work_text(
     card: Sequence[str] = (),
     added: str = "",
     held: Mapping[str, Any] | None = None,
+    steps: Sequence[str] = (),
 ) -> str:
     """`work.md` filled: the opening prompt **Start session** sends (TD-678, TD-912). `why` a key of
     `WORK_OPENING` — *yours* (`Owner: paul`), *decision* (`decision (paul)`), *card* (any other entry a
@@ -378,6 +387,7 @@ def work_text(
     `item`, pressed on a Queue card's item (TD-1246), is named by `WORK_ITEM` in the first sentence's place;
     `walk`, the header's press on a card with two or more items (TD-1340), puts `WORK_ALL` there. `kept`, an item
     pressed on a kept completed card (TD-1618), puts `WORK_ITEM_KEPT` in `WORK_ITEM`'s place, its slots the same.
+    `steps`, the grouped steps' lines (TD-3497), puts `WORK_STEPS` there.
     `card`, the card's block as `cardtext.card_block` builds it (TD-1903), fills `{card}` last, so no card line is
     read as a slot; with none the slot and its blank lines go. `added`, the person's own `work.md` additions
     (`shiftlead.layers.addition`, §4.8 *The person's own additions*, TD-1016), follows the package's text, each
@@ -394,6 +404,8 @@ def work_text(
         opening = (WORK_ITEM_KEPT if kept else WORK_ITEM).replace("{read}", read).replace("{item}", item)
     elif walk:
         opening = WORK_ALL
+    if steps:  # the grouped steps' press (TD-3497): the lines in order, in the first sentences' place
+        opening = WORK_STEPS.replace("{steps}", ", ".join(steps))
     for slot, value in (("{where}", where), ("{id}", id_), ("{repo}", repo), ("{ledger}", ledger)):
         opening = opening.replace(slot, value)
     ids = [", ".join(mine) or "none", ", ".join(rest) or "none"]

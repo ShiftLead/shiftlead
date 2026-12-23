@@ -37,7 +37,7 @@ def test_a_reaped_record_draws_no_git_card_and_a_kept_one_says_why(client, tmp_p
     reaped, kept, ahead = _start(client, repo, "rp"), _start(client, repo, "kp"), _start(client, repo, "ah")
     html = client.get(f"/focus/{reaped}").text
     assert 'id="gitcard"' in html  # live: the Git card
-    assert 'data-confirm="Close rp? It is killed and its worktree reaped unless that would lose something."' in html
+    assert "Close rp? It is killed" not in html  # TD-3440: an agent's Close asks nothing
     (repo / ".claude" / "worktrees" / "kp" / "scratch").write_text("x")
     wt = repo / ".claude" / "worktrees" / "ah"
     (wt / "f").write_text("x")

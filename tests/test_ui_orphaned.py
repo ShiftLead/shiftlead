@@ -244,7 +244,7 @@ def build_look(mid="m-9", kind="ask", **kw):
 def test_a_build_looks_row_names_no_holder_and_its_go_with_it_confirms_by_its_default():
     """§4.5a *Inbox row: orphaned question*: a build stage's look's standing names no holder; its steer's clock
     reads *then its default stands*; **Go with it**'s confirm is by its default's label; every orphaned row's
-    standing hover reads *where your answer goes (design §4.10)*, and another row's confirm is as before."""
+    standing hover reads *where your answer goes (design §4.10)*, and another row's title is as before."""
     fleet = [rec("ao-a", "review-td-149", "working", claim("TD-149"))]
     ask = build_look()
     st = mail.orphan_standing(ask, fleet, NOW)
@@ -261,19 +261,14 @@ def test_a_build_looks_row_names_no_holder_and_its_go_with_it_confirms_by_its_de
     works["left"] = "21m"
     html = rows("steering", [works])
     assert "21m left, then its default stands" in html and 'data-then="then its default stands"' in html
-    assert 'data-confirm="Go with it? Works closes it: nothing is written and nobody is told."' in html
+    assert 'title="Works closes it: nothing is written and nobody is told."' in html
     # TD-2992: a default whose label carries the `(default)` mark is Works too
     marked = build_look("m-14", "steer", default="Works (default) — it reads right", bound=None)
     marked["standing"] = mail.orphan_standing(marked, fleet, NOW)
-    assert 'data-confirm="Go with it? Works closes it: nothing is written and nobody is told."' in rows(
-        "needs", [marked]
-    )
+    assert 'title="Works closes it: nothing is written and nobody is told."' in rows("needs", [marked])
     html = rows("needs", [other, plain, ask])
-    assert 'data-confirm="Go with it? Its default is written on the board, where a session picks it up."' in html
-    assert (
-        'data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever holds '
-        'TD-149."' in html
-    )
+    assert 'title="Its default is written on the board, where a session picks it up."' in html
+    assert 'title="Its default is written on the board as your answer, and sent to whoever holds TD-149."' in html
     assert html.count('title="where your answer goes (design §4.10)"') == 3
 
 
@@ -415,7 +410,7 @@ def test_a_live_checks_orphaned_look_keeps_the_open_lines_standing():
     html = rows("steering", [e])
     assert "21m left, then its default stands" in html and "waits on you" not in html
     assert "Works closes it" not in html
-    assert 'data-confirm="Go with it? Its default is written on the board as your answer, and sent to whoever' in html
+    assert 'title="Its default is written on the board as your answer, and sent to whoever' in html
 
 
 @pytest.mark.unit

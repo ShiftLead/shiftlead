@@ -361,6 +361,20 @@ async def _reread(agent, kept):
 
 
 @pytest.mark.integration
+async def test_login_set_refuses_a_metered_grok_login(agent, tmp_path):
+    from sessionorc import paths
+    from sessionorc.client import AgentError, LocalClient
+
+    d = logins.empty()
+    d["logins"]["grok:g"] = {"folder": str(tmp_path / "g")}
+    logins.save(d, "fixture", paths.home())
+    async with LocalClient() as c:
+        with pytest.raises(AgentError, match="grok:g cannot be metered: its tool reports no spend"):
+            await c.call("login_set", login="g", key="billing", value="metered")
+    assert "billing" not in logins.load(paths.home())["logins"]["grok:g"]
+
+
+@pytest.mark.integration
 async def test_add_uses_a_home_makes_an_empty_folder_one_and_opens_its_shell(agent, tmp_path):
     from conftest import park_ticks
 

@@ -1,0 +1,7 @@
+[
+ {"name": "three repos take turns, by the key order within each turn", "cards": [{"id": "a#TD-001", "repos": ["a"]}, {"id": "a#TD-002", "repos": ["a"]}, {"id": "b#TD-003", "repos": ["b"]}, {"id": "a#TD-004", "repos": ["a"]}, {"id": "c#TD-900", "repos": ["c"]}, {"id": "b#TD-005", "repos": ["b"]}, {"id": "c#TD-901", "repos": ["c"]}], "turns": ["a#TD-001", "b#TD-003", "c#TD-900", "a#TD-002", "b#TD-005", "c#TD-901", "a#TD-004"]},
+ {"name": "a card spanning two repos is at its smallest number", "cards": [{"id": "a#TD-001", "repos": ["a"]}, {"id": "a#TD-002", "repos": ["a"]}, {"id": "a#TD-003", "repos": ["a", "b"]}, {"id": "b#TD-004", "repos": ["b"]}, {"id": "c#TD-005", "repos": ["c"]}], "turns": ["a#TD-001", "a#TD-003", "c#TD-005", "a#TD-002", "b#TD-004"]},
+ {"name": "one repo: the key order", "cards": [{"id": "a#TD-002", "repos": ["a"]}, {"id": "a#TD-001", "repos": ["a"]}], "turns": ["a#TD-002", "a#TD-001"]},
+ {"name": "a repo with no card left is not in the later turns", "cards": [{"id": "b#TD-001", "repos": ["b"]}, {"id": "a#TD-002", "repos": ["a"]}, {"id": "a#TD-003", "repos": ["a"]}, {"id": "a#TD-004", "repos": ["a"]}], "turns": ["b#TD-001", "a#TD-002", "a#TD-003", "a#TD-004"]},
+ {"name": "no card", "cards": [], "turns": []}
+]

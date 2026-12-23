@@ -237,13 +237,13 @@ def routed_around(e: Any) -> str | None:
 templates.env.globals["routed_around"] = routed_around
 
 
-def settled_by_work(e: Any) -> str | None:
-    """A question the work settled (§4.10 *A question the work settled closes itself*, TD-1469): `sessionorc.mail.
-    settled_words` — *settled — #164 merged*, *settled — TD-221 archived (#164)* — a template global as above."""
-    return mail.settled_words(e) if isinstance(e, Mapping) else None
+def closed_words(e: Any, sender: str = "") -> str | None:
+    """A closed question's words as its recipient reads them (§4.10 *One place decides open, and one gives a closed
+    question's words*, TD-3436): `mail.closed_words`, a template global as above."""
+    return mail.closed_words(e, sender=sender) if isinstance(e, Mapping) else None
 
 
-templates.env.globals["settled_by_work"] = settled_by_work
+templates.env.globals["closed_words"] = closed_words
 
 
 def lifts_hold(e: Any, answer: Any) -> str:
@@ -537,6 +537,27 @@ def stalled_title(holder: Any) -> str:
 
 
 templates.env.globals["stalled_title"] = stalled_title
+
+
+def disk_title(holder: Any) -> str:
+    """The title of a *waiting for disk space* (§4.5a *Queue card: waiting for disk space*, TD-3462): *<host>'s
+    temporary disk is full since 22:29*, *was full until 01:05* once the spell has ended, *the session is nudged once
+    there is space*, and *open <name>*; the times in the host's clock (`_clock`)."""
+    if not isinstance(holder, Mapping):
+        return ""
+    disk = holder.get("disk") if isinstance(holder.get("disk"), Mapping) else {}
+    when = ""
+    if until := _clock(disk.get("until")):
+        when = f"was full until {until}"
+    elif since := _clock(disk.get("since")):
+        when = f"is full since {since}"
+    parts = [f"{disk.get('host')}'s temporary disk {when}; the session is nudged once there is space"] if when else []
+    parts.append(f"open {holder.get('name') or holder.get('id') or ''}")
+    return " · ".join(parts)
+
+
+templates.env.globals["disk_title"] = disk_title
+templates.env.globals["DISK_WORD"] = queue_mod.DISK_WORD
 
 
 templates.env.globals["short_date"] = short_date

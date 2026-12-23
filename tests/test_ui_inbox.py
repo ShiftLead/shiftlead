@@ -235,6 +235,9 @@ def test_a_steer_row_says_the_default_and_the_time_left_and_offers_no_snooze():
     assert 'class="st timeleft" data-deadline="2026-09-20T09:00:00Z"' in html
     assert 'data-act="gowithit"' in html and 'data-act="pause"' in html and 'data-act="reply"' in html
     assert 'data-act="snooze"' not in html and 'data-act="resume"' not in html
+    # §4.5 *What asks first* (TD-3440): one press; what the confirm said is its title
+    assert 'title="The sender takes its default now instead of waiting out the clock.">Go with it<' in html
+    assert "data-confirm" not in html
 
 
 @pytest.mark.unit
@@ -256,6 +259,7 @@ def test_an_fyi_row_dismisses_and_a_system_note_has_no_reply():
     note = rows("fyi", [entry("m-1", "note")])
     assert 'data-act="unmail"' in note and ">Dismiss<" in note
     assert 'data-act="reply"' not in note  # §4.5a gives an FYI row one control, and it is Dismiss
+    assert "data-confirm" not in note  # TD-3440: the note is dismissed on one press
 
     sysnote = rows("fyi", [entry("m-2", "note", from_="system", from_name="system", from_open="")])
     assert 'data-act="reply"' not in sysnote and ">Dismiss<" in sysnote
@@ -878,7 +882,6 @@ def test_a_withdrawn_question_reads_withdrawn_by_its_sender_in_fyi_and_delete_re
     assert ask not in [e["id"] for e in client.get("/api/person/inbox").json()["entries"]]
     js = (pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui" / "static" / "app.js").read_text()
     assert 'res.closed_reason === "withdrawn" ? "withdrawn by its sender — removed"' in js
-    assert 'e.closed_reason === "withdrawn" ? "withdrawn"' in js  # AO.mailEntry's word
     client.post(f"/api/sessions/{sender}/kill")
 
 
@@ -1649,6 +1652,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = fold or 'class="qread"' in tag
             # …or a Read item's one line on a card (TD-911): its row with controls, never closed by a press
             fold = fold or 'class="cardline"' in tag
+            # …or the grouped steps' *n more* (TD-3497): lines with rows, never closed by a press
+            fold = fold or 'class="qsteps-rest"' in tag
             # …or a Queue card's *✓ n done* (TD-1131): finished rows with their ⋯, never closed by a press
             fold = fold or 'class="qfold' in tag
             # …or the Session card's *told at start* row (TD-996): text only, closed at every load
@@ -3671,6 +3676,10 @@ def test_restart_is_on_the_restart_row_and_the_cards_menu_and_never_on_a_seat(tm
     by = {r["id"]: menu(r) for r in records}
     assert 'data-act="restart" data-id="ao-m" data-tip=' in by["ao-m"]  # a mark stands: the press is its answer
     assert 'data-act="restart" data-id="ao-i" data-confirm="Restart i? It is closed if still there' in by["ao-i"]
+    # TD-3440: an ended session has nothing running for Restart to stop, so it asks nothing
+    for state in ("exited", "closed"):
+        ended = menu(rec("ao-e", state, supervised=True))
+        assert 'data-act="restart" data-id="ao-e" data-tip=' in ended, state
     for sid in ("ao-s", "ao-w", "ao-u", "ao-o"):  # a seat, a working one, one nothing supervises, a superseded one
         assert 'data-act="restart"' not in by[sid], sid
 

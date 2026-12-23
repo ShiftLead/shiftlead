@@ -40,6 +40,10 @@ QUEUE_STALL_AFTER = timedelta(hours=24)
 # An unattended holder at rest reads *stalled* on its row only after this long with nothing it waits on (§4.4 *When a
 # holder is stuck*, TD-3421): a gap between two turns, or the ring after an answer, is no stop
 QUEUE_IDLE_AFTER = timedelta(minutes=5)
+# A row's word in *stalled*'s place where a full temporary disk stopped its holder (§4.4 *A holder a full disk stops is
+# not stalled*, TD-3462), kept this long after the spell's end while the line for that rest has not gone in
+DISK_WORD = "waiting for disk space"
+DISK_WORD_AFTER = timedelta(minutes=10)
 # Completed cards are served this far back, the page's widest window (*month*, §4.5 screen 12)
 COMPLETED_WINDOW = timedelta(days=30)
 # The card's status words, by need (§4.4 *The card's status*); the reading gives the ledger's part —
@@ -1489,6 +1493,12 @@ class _Repos:
 _CLAIM_REF_RE = entryid.REF_RE
 
 
+def spells_key(disk_full: Mapping[str, list[dict[str, Any]]]) -> frozenset[tuple[str, Any, Any]]:
+    """The full disk spells as the Queue's reading counts them: a tick that finds one begun or ended since the last
+    reading derives it at once, since no session's state moves with a spell (§4.4 *A holder a full disk stops*)."""
+    return frozenset((str(h), s.get("since"), s.get("until")) for h, spells in disk_full.items() for s in spells)
+
+
 def claims_key(records: Iterable[Any]) -> frozenset[tuple[str, str, Any, Any]]:
     """The claims of the graph as the Queue's reading counts them (§4.4 *One owner*, TD-2589): each live record's
     (not `exited` or `closed`, not superseded) id with each `claimed` row's ref and pull request. A tick that finds
@@ -1702,6 +1712,8 @@ def _holder_stuck(rec: Any, now: datetime, waits: Waits = NO_WAITS, row: OnRow |
         return True
     if rec.state != "idle":
         return False
+    if agent_common.gate_holds(rec, now):
+        return False  # held by the usage gate, not stuck, however long (§4.4 *A holder a limit holds*, TD-3209)
     if agent_common.subagents_live(rec, now) or agent_common.shells_live(rec, now):
         return False
     own = waits.of(rec)
@@ -1805,6 +1817,7 @@ def reading(
     archived: Mapping[str, list[dict[str, Any]]] | None = None,
     host: str = "",
     handed: Iterable[Mapping[str, Any]] = (),
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """The `queue` reading (§4.4 *The Queue*): `{cards, completed, other_work, origins, at}`.
 
@@ -1835,7 +1848,8 @@ def reading(
     each entry links (`design_prs`, TD-1531). `host` is the home's own host name, against which `records` (other
     hosts' among them, `host` set) are keyed (`asker_repos`, TD-1541); `handed` the person's handed asks (the
     `inbox` read's `handed` list), whose `refs` draw an entry that waits on the person *handed to <seat>*
-    (`handed_hold`, TD-1660)."""
+    (`handed_hold`, TD-1660); `disk_full` each host's full temporary disk spells by host (§4.6), by which an idle
+    holder a full disk stopped reads *waiting for disk space* and not *stalled* (`_full_disk`, TD-3462)."""
     rs = _Repos(repos)
     records = list(records)
     # every record's state by id, ended ones too: an answered question's asker exited or closed is gone (TD-1316)
@@ -2018,7 +2032,7 @@ def reading(
     def row(q: str) -> dict[str, Any]:
         if q in open_:
             e = open_[q]
-            st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, now, waits)
+            st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, now, waits, disk_full or {})
             word = st
             # the need rows' `with_you` mark is the person's own session on a row that waits on them (TD-1281); on
             # any other row it holds, its record is the holder alone and the row carries no mark (TD-1567)
@@ -2106,7 +2120,7 @@ def reading(
                 "pr": (prs.get(q) or {}).get("number"),
                 # the person's own session holding their entry is its holder whatever else claims it (TD-1281,
                 # TD-1567), and a *stalled* row's the record it stands for, the first stuck one by id (TD-1567)
-                "holder": hold or (_holder(claim[0][0]) if claim and st != "stalled" else None),
+                "holder": hold or (_holder(_at_work(claim, now)[0], now) if claim and st != "stalled" else None),
                 # the row reads a restart word (TD-1856), from `_state`'s mark and never by the words: its word
                 # links the record's Focus, drawn `s-restart`
                 "restart_word": restart is not None and st == word,
@@ -2478,8 +2492,26 @@ def asked(
     return Asked(fact, early)
 
 
-def _holder(rec: Any) -> dict[str, Any]:
-    return {"id": rec.id, "name": rec.name, "state": rec.state}
+def limit_holds(rec: Any, now: datetime) -> bool:
+    """A holder **a limit holds** (§4.4 *A holder a limit holds is not stalled*, TD-3209): `limited` (the tool's
+    limit), or idle under the usage gate's mark with none of its own work live (`agent_common.gate_holds`)."""
+    from sessionorc import agent_common  # the tick's readers; imported late, as the agent's modules import this
+
+    return rec.state == "limited" or agent_common.gate_holds(rec, now)
+
+
+def _holder(rec: Any, now: datetime | None = None) -> dict[str, Any]:
+    """A row's holder: its id, name and state, and, where `now` is given, what `limit_words` reads — `limited_reset`
+    of a `limited` record, the `gated` mark where `gate_holds` reads it."""
+    out = {"id": rec.id, "name": rec.name, "state": rec.state}
+    if now is not None:
+        from sessionorc import agent_common  # as above
+
+        if rec.state == "limited":
+            out["limited_reset"] = getattr(rec, "limited_reset", None)
+        elif agent_common.gate_holds(rec, now):
+            out["gated"] = dict(rec.gated)
+    return out
 
 
 def _stalled_holder(rec: Any, waits: Waits) -> dict[str, Any]:
@@ -2497,6 +2529,7 @@ def _state(
     recs: list[Any],
     now: datetime,
     waits: Waits = NO_WAITS,
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
 ) -> tuple[str, str | None, dict[str, Any] | None, dict[str, Any] | None]:
     """A row's one state word, the first that applies (§4.4 *A row's state*), what it needs of the person —
     `owner` (`Owner: paul`) or `decision` (`decision (paul)`) — when it waits on them, which draws no word, and
@@ -2505,7 +2538,8 @@ def _state(
     on a row that needs nothing too, TD-1567), else a restart word's record (TD-1856), else a *stalled* row's first
     stuck record by id (TD-1567); and, fourth, the restart mark the word was read from (`agent_common.restart_waits`),
     None where it read none. The row keeps its need; the caller sets the need rows' `with_you` mark from the holder
-    only where the need is set."""
+    only where the need is set. A row whose every stuck holder a full disk explains (`_full_disk`) reads `DISK_WORD`
+    in *stalled*'s place, its holder carrying the spell (§4.4 *A holder a full disk stops is not stalled*)."""
     # `Owner: paul` holds nothing (TD-1375): the gate is the need, and the Owner says it is the person's to do
     need = (
         ("owner" if str(e.get("owner") or "").lower() == PERSON else "decision")
@@ -2523,12 +2557,45 @@ def _state(
     word = _state_word(e, claims, pr, recs, now, waits, own=own[0] if own else None)
     if own:
         return word, None, _holder(own[0]), None
+    if word == "limited":
+        held = sorted((rec for rec, _ in claims), key=lambda r: str(r.id))
+        return word, None, _holder(held[0], now), None
     if word == "stalled":
         stuck = sorted(
             (rec for rec, p in claims if _holder_stuck(rec, now, waits, on_row(e, pr, p))), key=lambda r: str(r.id)
         )
+        spells = [_full_disk(rec, str(e.get("id") or ""), now, disk_full or {}, waits.home) for rec in stuck]
+        if spells and all(spells):
+            return DISK_WORD, None, {**_holder(stuck[0]), "disk": spells[0]}, None
         return word, None, _stalled_holder(stuck[0], waits) if stuck else None, None
     return word, None, None, None
+
+
+def _full_disk(
+    rec: Any, tid: str, now: datetime, disk_full: Mapping[str, list[dict[str, Any]]], home: str
+) -> dict[str, Any] | None:
+    """The full spell that explains a stuck holder of `tid`, as `{host, since, until}` (`until` None while open), else
+    None (§4.4 *A holder a full disk stops is not stalled*): an `idle` holder whose host is in an open spell; or one
+    the last spell stopped (`scratch.full_spell_at` on its rest, `agent_common.stage_rest`, as the stage pass reads it),
+    for `DISK_WORD_AFTER` from that spell's end while its `stage_nudge` does not say the line for that rest went in. A
+    `stalled?` holder is in a turn, which no nudge reaches."""
+    from sessionorc import agent_common, scratch  # the tick's readers; imported late, as `_holder_stuck` does
+
+    if rec.state != "idle":
+        return None
+    host = str(getattr(rec, "host", "") or home)
+    spells = list(disk_full.get(host) or ())
+    if (spell := scratch.open_spell(spells)) is None:
+        rest = agent_common.stage_rest(rec, agent_common.own_question(rec, tid)[1])
+        if rest is None or (spell := scratch.full_spell_at(spells, rest)) is None:
+            return None
+        end = instant(spell.get("until"))
+        if end is None or now - end >= DISK_WORD_AFTER:
+            return None
+        mark = getattr(rec, "stage_nudge", None)
+        if isinstance(mark, Mapping) and instant(mark.get("rest")) == rest and mark.get("sent_at"):
+            return None
+    return {"host": host, "since": spell.get("since"), "until": spell.get("until")}
 
 
 def _restart_holder(claims: Iterable[tuple[Any, Any]]) -> tuple[Any, dict[str, Any]] | None:
@@ -2541,6 +2608,12 @@ def _restart_holder(claims: Iterable[tuple[Any, Any]]) -> tuple[Any, dict[str, A
         if (mark := agent_common.restart_waits_of(rec)) is not None:
             return rec, mark
     return None
+
+
+def _at_work(claims: list[tuple[Any, Any]], now: datetime) -> tuple[Any, Any]:
+    """The first claim whose holder no limit holds, else the first: whose name *held by* and the row's holder pill
+    carry beside a held claim (§4.4 *A holder a limit holds is not stalled*, TD-3209)."""
+    return next((c for c in claims if not limit_holds(c[0], now)), claims[0])
 
 
 def _state_word(
@@ -2558,6 +2631,8 @@ def _state_word(
     red = pr is not None and (pr.get("conflicting") or pr.get("checks") == "red" or pr.get("failing"))
     if own is None and any(_holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims):
         return "stalled"
+    if own is None and claims and all(limit_holds(rec, now) for rec, _ in claims):
+        return "limited"  # before the PR words and *held by*: nobody can act while the limit holds (TD-3209)
     if red and not claims:
         since = instant(pr.get("red_since"))
         if since and now - since >= QUEUE_STALL_AFTER and not any(workorders.holds_pr(r, dict(pr)) for r in recs):
@@ -2565,7 +2640,7 @@ def _state_word(
     if red:
         word = f"#{pr['number']} conflicting" if pr.get("conflicting") else f"#{pr['number']} failing"
         fixing = (
-            any(not _holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims)
+            any(not _holder_stuck(rec, now, waits, on_row(e, pr, p)) and not limit_holds(rec, now) for rec, p in claims)
             if own is not None
             else bool(claims)
         )
@@ -2575,7 +2650,7 @@ def _state_word(
     if own is not None:
         return f"with you in {own.name}"
     if claims:
-        return f"held by {claims[0][0].name}"
+        return f"held by {_at_work(claims, now)[0].name}"
     if e.get("settling"):
         return "settling"
     w = e.get("waiting")
