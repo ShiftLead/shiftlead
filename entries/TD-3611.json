@@ -2,22 +2,29 @@
  "id": "TD-3611",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3611",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3611",
  "pr": 6690,
- "entered_at": "2026-12-23T22:01:52Z",
+ "entered_at": "2026-12-23T22:15:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "1d60bdaace363fff2b45b0eccdac9162fb227af4",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:01:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1d60bdaac. The gap test, the three lists, the Done-when cases and the filing of TD-3770 hold: the conformance, contract-doc and docs-list tests pass (232 passed, 14 skipped) and lint is clean. The Claude Code harness's `usage`, which no test runs yet, read a window from a reply I made up, so TD-3770 can use it as it says. Two small things to fix. 1. build-changing: an unset `permission_channel` is judged the opposite way from the running code. `tests/conformance/_harness.py:247` says of the four bool offers \"unset being the same as False\", but `permission_channel` is True where unset (`sessionorc/adapters.py:826`, and the contract block in design \u00a74.3). So an adapter that gives `permission_channel` a `never` gap and forgets to set it False passes the gap test, while ShiftLead still offers Allow / Deny for its prompts. I checked it: with the attribute removed from the Gemini adapter, `gap_problems` returns [] and `adapters.permission_channel(\"gemini\")` is True. That is an offer both on and a gap, which the test exists to refuse. Fix: read an unset `permission_channel` as the core does, or fail a gap for it unless the adapter sets it False; add the made-up-adapter case; correct the comment. 2. build-changing: design \u00a74.3 *Unattended work needs a usage reading and a limit* (docs/design/4.3-adapter-contract.md:505-506) still says \"Grok Build lacks both (TD-3520)\". What a tool lacks is defined there as what its `gaps` holds, and this pull request gives Grok a gap for `usage` alone (TD-3627), its `limited` working by the captured 402 and 503. TD-3612 is built from that paragraph, and its own Done when repeats it (\"both (Grok Build today)\"). Fix: say Grok Build lacks `usage` (TD-3627) in the design, and correct that Done-when line in TD-3612, which this pull request already edits.",
+   "by": "ao-shiftlead-review-td-3611",
+   "to": "build",
+   "head": "1d60bdaace363fff2b45b0eccdac9162fb227af4",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3611",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:02:31Z",
+    "ended": "2026-12-23T22:15:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 387631,
+      "cache_write": 97365,
+      "input": 12,
+      "output": 5135,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9592
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:15:08Z"
   }
  ],
  "intent": null,
