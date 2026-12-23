@@ -247,7 +247,8 @@
       throw err;
     }
     const res = await r.json();
-    return asOp ? AO.opAnswer(res, press) : res;
+    // a Resume's answer names the form a later failure lands on: left to `AO.startedOr`, which waits on it
+    return asOp && !(res && res.form_on_fail) ? AO.opAnswer(res, press) : res;
   }
   AO.act = act;
   // a press's answer: one answered *running* is waited on to its operation's end, whose result is the call's return

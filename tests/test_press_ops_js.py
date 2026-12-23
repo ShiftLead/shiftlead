@@ -186,16 +186,27 @@ async function run() {
   opsAnswer = { started: "S1", ops: [] };
   while (timers.length) { await timers.shift()(); await tick(); }
   out.lost = await s3;
-  // …and **Resume**, run as itself, says so and stays
+  // …and **Resume** and **Reopen and push**, run as themselves over the real `act` and `startedOr`
   const js = fs.readFileSync(process.argv[2], "utf8");
   const block = js.slice(js.indexOf('if (action === "resume" || action === "reopen-push") {'),
     js.indexOf("// §4.5a **Have a session do it** on a line naming"));
   const press = new Function("action", "act", "id", "AO", "pressed", "say", "opPress", "location",
     "return (async () => { let moving = false; " + block + " })();");
-  const said = [], loc = { href: "/" };
-  const lost = { startedOr: async () => out.lost };
-  await press("resume", async () => ({}), "ao-r-w", lost, noop, (t) => said.push(t), {}, loc);
-  out.lost_resume = [...said, loc.href];
+  const resume = async (action, end) => {
+    answer = { ok: true, state: "running", started: "S1", name: "w", form_on_fail: "/new?name=w" };
+    opsAnswer = { started: "S1", ops: [] };
+    const said = [], loc = { href: "/" };
+    const done = settle(press(action, AO.act, "ao-r-w", AO, noop, (t) => said.push(t), { msg: "" }, loc));
+    await tick(); await tick();
+    const sent = posted[posted.length - 1];
+    if (end) AO.opHeard({ id: sent.body.op, ...end });
+    else while (timers.length) { await timers.shift()(); await tick(); }
+    const got = await done;
+    return { path: sent.path, push: sent.body.push, ok: got.ok, said, href: loc.href };
+  };
+  out.resumed = await resume("resume", { state: "done", result: { id: "ao-r-w", name: "w" } });
+  out.unresumed = await resume("reopen-push", { state: "failed", error: "no room", sent: false });
+  out.lost_resume = await resume("resume", null);
   console.log(JSON.stringify(out));
 }
 run().catch((e) => { console.error(e); process.exit(1); });
@@ -267,4 +278,13 @@ def test_a_sessions_close_and_start_wait_on_their_operation(tmp_path):
     assert got["at_once"] == {"ok": False, "form": "/new", "why": "taken"}
     words = "started — the page lost its answer: it is on Sessions"
     assert got["lost"] == {"ok": False, "lost": True, "why": words}
-    assert got["lost_resume"] == [words, "/"]
+    path = "/api/sessions/ao-r-w/resume"
+    assert got["resumed"] == {
+        "path": path, "push": False, "ok": True, "href": "/focus/ao-r-w",
+        "said": ["resumed — same name, same record, its mail came with it"],
+    }  # fmt: skip
+    assert got["unresumed"] == {
+        "path": path, "push": True, "ok": True, "href": "/new?name=w&why=no%20room",
+        "said": ["resume needs the form: no room"],
+    }  # fmt: skip
+    assert got["lost_resume"] == {"path": path, "push": False, "ok": True, "href": "/", "said": [words]}
