@@ -2,19 +2,19 @@
  "id": "TD-3209",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3209",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3209",
  "pr": 6600,
- "entered_at": "2026-12-23T11:29:00Z",
+ "entered_at": "2026-12-23T11:49:02Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "7fe189fc3d7233c553eb33bc2856a7ace3aca4a8",
+   "head": "711f6a3f89f04f408e9188a6ddd8f9adeba8048f",
    "stage": "review",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:29:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 711f6a3f89f04f408e9188a6ddd8f9adeba8048f. The protected read's three findings are answered: main is merged, the Queue's ticket card reads Limited / Limited \u00b7 n% with the holder's Focus link and the limit in the hover, Under way counts limited, and design 4.5 screen 12 and the 4.5a ticket row say so; the not-built markers are corrected; the widths line covers the Queue, card pages, Repo page and Inbox (as the PR body reports; I did not re-run the script). Both screenshots match their lines. A live page's patch replaces the block, its colour class and the Under way line, read in app.js. I ran the limit, stuck and clock-word tests (193 passed) and the ticket card's tests (26 passed) at this head; precheck is green on it. Not shot, as the body says: the Inbox's waiting row, the paused \u00b7 usage words and an Under way line with a limited entry; tests cover them.",
+   "by": "ao-shiftlead-review-td-3209",
+   "to": "protected-read",
+   "head": "711f6a3f89f04f408e9188a6ddd8f9adeba8048f",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3209",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:31:07Z",
+    "ended": "2026-12-23T11:49:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 957909,
+      "cache_write": 146649,
+      "input": 18,
+      "output": 6456,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.494
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 46,
+      "output": 25663,
+      "cache_read": 3189399,
+      "cache_write": 349373,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.9463
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:49:02Z"
   }
  ],
  "intent": null,
