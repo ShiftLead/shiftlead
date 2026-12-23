@@ -2,22 +2,29 @@
  "id": "TD-3542",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3542",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3542",
  "pr": 6697,
- "entered_at": "2026-12-23T22:20:35Z",
+ "entered_at": "2026-12-23T22:22:23Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "408da32eb838f752f2769ded503b2635956b293c",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:20:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6697 at 408da32e. Two findings change what gets built, two are minor. 1. build-changing: a held `provision` stop is lost at every home restart or link drop. \u00a74.4a ends the spell when \"a look finds nothing to do (... an agent that is running)\" and also says \"So a promote neither forgets it nor builds again\". A node whose re-provision ran out of disk still has its old agent running (restart_agent runs only after provision succeeds, containers.py act). After a promote or restart the link is down with an empty `why`, so containers.decide returns (\"wait\", WAITING); _supervise_containers looks at a down link at once. That look ends the spell; the node then dials in stale, is provisioned again into the full disk, and the person is told again. The same happens for a protocol-refused node before its hello is refused, and for any link drop. Say that waiting for a running agent to dial in does not end a spell (or that a `provision` spell ends only on linked-on-this-build, a success, or a failure that was not the disk), and have TD-3772 test a restart with a provision spell. 2. build-changing: the new wait (up to 1 hour) and \"What goes on meanwhile\" disagree on when a node is looked at. The wait bullet says the supervisor waits that long after a failed try. The stop's bullet says it \"still looks at the node every SUPERVISE_GRACE (30 s)\", that another finding (a container the person started by hand) \"is acted on as ever\", and \"Once the need is met and the wait above is over, the next look tries again\". In the code the wait is sup[\"next\"], which gates the look itself (agent_link.py `if now < sup[\"next\"]: continue`). One builder keeps that: a hand-started or now-existing container gets no agent for up to an hour, and with a full-disk stop nothing is looked at until the wait ends. Another splits look from act and keeps looking every 30 s. Say which, for an ordinary failed try and for a stopped one: does the wait hold back only the same act, or every look? 3. minor: \"a docker directory that is not on this machine, is left out\" and \"read with diskbook.free_space\" do not fit each other as named: free_space reads a path that does not exist at its nearest existing parent (diskbook.py:165-171), so a remote or VM docker's /var/lib/docker would be read as /var/lib's disk. Say the directory is checked for existence first. 4. minor: the synopsis leaves out a choice the design accepts and the person would weigh: a try that failed of something else while the disk was nearly full is held too, with the row and message saying the disk ran out.",
+   "by": "ao-shiftlead-first-read-td-3542",
+   "to": "design",
+   "head": "408da32eb838f752f2769ded503b2635956b293c",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3542",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:20:59Z",
+    "ended": "2026-12-23T22:22:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 351807,
+      "cache_write": 78790,
+      "input": 12,
+      "output": 1695,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3673
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:22:23Z"
   }
  ],
  "intent": null,
