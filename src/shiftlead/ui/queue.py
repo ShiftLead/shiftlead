@@ -1332,6 +1332,8 @@ def attach(
                 # with no words
                 **({"subject": _head_words(e, 12, whole_subject=True)} if card.startswith(LOOSE) else {}),
                 "red": e.get("row") == "red_pr",
+                # a board line's own kind, which the grouped steps read (§4.5 screen 12 *The grouped steps*, TD-3497)
+                **({"board_kind": str(e.get("kind") or "")} if e.get("row") == "board" else {}),
                 # a fork's PR or another login's: no Start session, as a red PR's (TD-1292, TD-3151)
                 "fork": e.get("row") in ("fork_pr", "login_pr"),
                 # a stopped holder's state row: its own controls, no Start session and outside the header's count
@@ -2281,6 +2283,8 @@ def _kept_card(
     return {
         "id": cid,
         "group": "kept",
+        # when its top entry closed: the grouped steps' *oldest first* (TD-3497)
+        "closed": str((by.get(cid) or {}).get("closed") or c.get("closed") or ""),
         "status": _side_status(wants),
         "edge": card_edge("kept", _side_status(wants), wants),
         "top": top,

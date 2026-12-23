@@ -893,6 +893,24 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "steps-done",
+        "All done",
+        "Queue grouped steps",
+        (
+            "Checks off every line this card lists, the folded ones too and none a filter or find hides, one at a "
+            "time, after asking once with the number; the ones that will not close stay, with Try again."
+        ),
+    ),
+    Help(
+        "steps-start",
+        "Start session",
+        "Queue grouped steps",
+        (
+            "Starts one session for every line this card lists, to walk through them with you one at a time, "
+            "closing each as it is done. Where your own session is already on one of them, opens that instead."
+        ),
+    ),
+    Help(
         "card-item-start",
         "Start session",
         "Queue card item",
@@ -1354,6 +1372,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "card-start",
             "card-start-all",
             "card-item-start",
+            "steps-done",
+            "steps-start",
             "card-answers",
             "not-clear",
             "card-dots",

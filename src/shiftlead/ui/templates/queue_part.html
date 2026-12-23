@@ -31,7 +31,7 @@
   {% if q.promote %}<div class="qpromotes">{% for p in q.promote %}<div class="qpromote tkt row gap wrap" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-sha="{{ p.green.sha }}"><div class="qblock b-done"><span class="qbword">{{ p.ready or '' }}</span><small>ready to go live</small></div><span class="qptext">{{ said(p.parts) }}</span><span class="grow"></span><span class="qpact">{{ promote_green(p.repo, p.green) }}</span></div>{% endfor %}</div>{% endif %}
   {#- a kept card (TD-1468): a completed card an open item that needs the person is attached to, drawn as a card at
       the head of the group whatever the window, outside its count, until the item closes #}
-  {% if q.kept %}<div class="qcards qkepts">{% for c in q.kept %}{{ tk.ticket(c) }}{% endfor %}</div>{% endif %}
+  {% if q.kept %}<div class="qcards qkepts">{% for d in kept_drawn(q.kept) %}{% if d.steps %}{{ tk.steps(d.steps) }}{% else %}{{ tk.ticket(d.card) }}{% endif %}{% endfor %}</div>{% endif %}
   {#- on a stubbed page the window's newest thirty lines the picks pass, a stub each past them (`data-dpast`, newest
       first) and one line for the rest (*Only the window's newest thirty lines are sent*, TD-3331) #}
   <div class="rlist qdone"{% if q.completed.past is not none and q.completed.past is defined %} data-dpast='{{ q.completed.past | tojson }}'{% endif %}>
