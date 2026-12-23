@@ -34,6 +34,7 @@ from _harness import (
 )
 
 from sessionorc import adapters
+from sessionorc.screen import painted_text
 
 pytestmark = pytest.mark.unit
 
@@ -282,7 +283,7 @@ def test_prompts_are_what_was_typed_each_opening_a_row_of_the_pane(name, tmp_pat
         found, leading, cursor = got
         assert [{"text": p.text, "reply": p.reply} for p in found] == t["prompts"]
         assert leading is None
-        rows = [pane_row(r) for r in fixture(name, t["pane"]).read_text(encoding="utf-8").splitlines()]
+        rows = [pane_row(painted_text(r)) for r in fixture(name, t["pane"]).read_text(encoding="utf-8").splitlines()]
         for p in found:
             if p.drawn is None:
                 continue

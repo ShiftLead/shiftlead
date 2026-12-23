@@ -2602,3 +2602,47 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .qcard.tkt .qmain > .qright > .btn { order: 6; }
   .tkt .btn, .tkt .qdotsbtn { min-height: 44px; }
 }
+
+/* the grouped steps (design §4.5 screen 12 *The grouped steps*, TD-3497): one box for a repo's finished entries each
+   waiting for one step, its lines each a card of their own; a line leaves with its row, the box with its last line */
+.qcards > .qsteps { border: 1px solid var(--needs-bg); border-radius: 12px; background: var(--card); overflow: hidden; }
+.qsteps:not(:has(.mailrow)):has(> .qsteps-said[hidden]), .qsteps:not(:has(.qstep:not(.qoff))) { display: none; }
+.qsteps-head { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px 14px; padding-right: 14px; }
+.qsteps-head > .qblock { display: flex; align-items: center; justify-content: center; width: 140px; min-height: 56px; background: var(--needs-bg); color: var(--needs-fg); }
+.qsteps-head .qbword { font-size: var(--t-head); font-weight: 600; }
+.qsteps-words { flex: 1 1 16em; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 8px 0; overflow-wrap: anywhere; }
+.qsteps-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; }
+.qsteps-said { padding: 4px 14px; color: var(--stalled-fg); font-size: var(--t-small); }
+.qsteps-lines { border-top: 1px solid var(--line2); }
+.qstep { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 10px; padding: 6px 14px; border-top: 1px solid var(--line2); }
+.qstep:first-child { border-top: 0; }
+.qstep:not(:has(.mailrow)) { display: none; }
+.qcard.qstep, .qcard.qstep.wants > .qhead { border-left: 0; }
+.qcard.qstep > .qhead, .qcard.qstep.wants > .qhead { background: none; box-shadow: none; }
+.qstep > .qhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 0; background: none; min-width: 0; font-size: var(--t-small); }
+.qstep .qpword { color: var(--muted); }
+.qstep .qpword.p-high { color: var(--strong); font-weight: 600; }
+.qstep > .qhead:target { background: var(--alarm-bg); }
+.qstep .qsec { min-width: 0; }
+/* the item's sentence alone: the rest of its words are on its entry's page */
+.qstep .qsech, .qstep .qmail .mailrow .mhead, .qstep .qmail details.fold, .qstep .qmail .mfoot, .qstep .qmail .qon, .qstep .qlead, .qstep .qmail .leads { display: none; }
+.qstep .qmail { padding: 0; }
+.qstep { align-items: center; }
+/* the sentence, then **Done** at its right; a press's error line under both */
+.qstep .qmail .mailrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 0; border: 0; background: none; }
+.qstep .qmail .mailrow > .sentence { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
+.qstep .qmail .mailrow > .sentence p { margin: 0; }
+.qstep .qmail .mailrow > .qabar { margin: 0 0 0 auto; }
+.qstep .qmail .mailrow > .rowerr, .qstep .qmail .mailrow > .qpress { flex: 1 0 100%; }
+/* a line's one button is its own **Done** */
+.qstep .qabar > :not(.qanswers), .qstep .qanswers > :not([data-board-act="done"]) { display: none; }
+.qsteps-rest:not(:has(.mailrow)) { display: none; }
+.qsteps-rest > summary { padding: 8px 14px; cursor: pointer; border-top: 1px solid var(--line2); }
+@media (max-width: 720px) {
+  .qsteps-head { padding: 0 14px 0 0; }
+  .qsteps-head > .qblock { width: 100%; min-height: 36px; margin-right: -14px; flex: 0 0 calc(100% + 14px); }
+  .qsteps-words, .qsteps-acts { padding-left: 14px; }
+  .qstep { grid-template-columns: minmax(0, 1fr); }
+  .qstep .qabar .btn, .qsteps-acts .btn, .qsteps-rest > summary { min-height: 44px; }
+  .qsteps-rest > summary { padding-block: 0; line-height: 44px; }
+}

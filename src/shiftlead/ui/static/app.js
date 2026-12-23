@@ -2445,6 +2445,11 @@
   };
   // the card drawn from its record less the keys the keep holds
   AO.qcardDraw = function (card, rec) {
+    if (card.classList.contains("qstep")) {  // a grouped steps' line: it has no head to redraw; its need goes (TD-3497)
+      AO.qPressDrawn(card);
+      card.dataset.status = Q_BLOCKS.some((b) => rec.keys[b].length) ? "" : rec.was.status;
+      return;
+    }
     if (rec.was.tkt) return qTktDraw(card, rec);
     const off = (b) => (rec.keys[b] || []).length, was = rec.was;
     const d = Math.max(0, was.decide - off("decide")), n = Math.max(0, was.do - off("do"));
@@ -3187,6 +3192,8 @@
           body: JSON.stringify({
             repo: b.dataset.repo, id: b.dataset.ref, op, wait: AO.OP_WAIT,
             ...(b.dataset.card ? { card: b.dataset.card } : {}), ...(b.dataset.item ? { item: b.dataset.item } : {}),
+            // the grouped steps' press (TD-3497): a card and an item for each line the box showed
+            ...(b.dataset.steps ? { items: AO.qStepsItems(b) } : {}),
           }),
         });
         if (!got.ok) { let t = got.statusText; try { t = (await got.json()).detail || t; } catch (e) {} throw new Error(t); }
@@ -3463,6 +3470,123 @@
       clock.refused = refusedOn; clock.moving = moving;
       AO.pressTimed(clock);
     }
+  });
+
+  // **All done** on the grouped steps (§4.5a *Queue page, Recently completed*, §4.5 screen 12 *The grouped steps*,
+  // TD-3497): asks once, then closes every line the box lists, the folded ones too, none the picks hide and none that
+  // came after, one at a time by each line's own **Done** road (`/api/person/board`), going on past a refusal. A line
+  // closed meanwhile counts as closed; the rest stay under *n of m not closed: <why>* with **Try again**. By repo: a
+  // whole draw replaces the box.
+  AO.qSteps = {};  // repo → {running, done, run, total, left: [line], why}
+  // the lines the box lists now: the rows drawn that the picks pass and that are not *gone*
+  const qStepRows = (box) => $$(".qstep:not(.qoff) .mailrow[data-msg]", box).filter((r) => !r.closest(".qgone"));
+  // **Start session**'s cards and items: those of the lines listed at the press
+  AO.qStepsItems = function (b) {
+    const listed = new Set(qStepRows(b.closest(".qsteps")).map((r) => r.closest(".qstep").dataset.item));
+    return JSON.parse(b.dataset.steps).filter((x) => listed.has(x.item));
+  };
+  // a box's words are read off its rows, so a line that leaves by any road (its own **Done** among them) leaves the
+  // heading's count and *not closed* with it
+  const qStepsWatched = new WeakSet();
+  const qText = (el, words) => { if (el && el.textContent !== words) el.textContent = words; };
+  function qStepsBox(box) {
+    const st = AO.qSteps[box.dataset.steps], said = $("[data-steps-said]", box), all = $("[data-steps-all]", box);
+    const n = qStepRows(box).length, noun = $("[data-steps-noun]", box), rest = $(".qsteps-rest", box);
+    qText($("[data-steps-n]", box), String(n));
+    if (noun) qText(noun, n === 1 ? noun.dataset.one : noun.dataset.many);
+    if (rest) qText($("summary", rest), `${qStepRows(rest).length} more`);
+    if (all) all.disabled = !!(st && st.running);
+    if (!said) return;
+    // a refused line still on the page, hidden by the picks or not
+    const left = st ? st.left.filter((ln) => $(`.qstep .mailrow[data-msg="${CSS.escape(ln.msg)}"]`, box)).length : 0;
+    const words = !st ? "" : st.running ? `closing ${Math.min(st.done + 1, st.run)} of ${st.run}…`
+      : left ? `${left} of ${st.total} not closed: ${st.why}` : "";
+    const drawn = `${st && st.running ? 1 : 0} ${words}`;
+    if (said.dataset.drawn === drawn) return;  // **Try again** keeps the focus it holds
+    said.dataset.drawn = drawn; said.hidden = !words; said.textContent = words;
+    if (words && !st.running) {
+      const again = document.createElement("button");
+      again.type = "button"; again.className = "btn sm ghost"; again.dataset.stepsRetry = ""; again.textContent = "Try again";
+      said.append(" ", again);
+    }
+  }
+  AO.qStepsDraw = function (root) {
+    $$(".qsteps[data-steps]", root || document).forEach((box) => {
+      const lines = $(".qsteps-lines", box);
+      if (lines && !qStepsWatched.has(box)) {
+        qStepsWatched.add(box);
+        new MutationObserver(() => qStepsBox(box)).observe(lines, { childList: true, subtree: true, attributeFilter: ["class"] });
+      }
+      qStepsBox(box);
+    });
+  };
+  // a line as the press reads it off its row: what its own **Done** would send, and its signature
+  const qStepLine = (row) => {
+    const d = row.querySelector('[data-board-act="done"]');
+    return d && { msg: row.dataset.msg, was: row.dataset.sig || "",
+      body: { action: "done", board: d.dataset.board, line: Number(d.dataset.line), text: lineText(d), key: d.dataset.key || "" } };
+  };
+  const qStepRow = (msg) => document.querySelector(`.qstep .mailrow[data-msg="${CSS.escape(msg)}"]`);
+  // `held`: refused lines the picks hide from a **Try again**, which stay refused; `why` is theirs
+  AO.qStepsRun = async function (repo, lines, closedLine, held = [], why = "") {
+    const st = AO.qSteps[repo] = { running: true, done: 0, run: lines.length, total: lines.length + held.length,
+      left: [...held], why };
+    const guard = (ev) => { ev.preventDefault(); ev.returnValue = ""; };
+    window.addEventListener("beforeunload", guard);
+    AO.qStepsDraw();
+    for (const ln of lines) {
+      // the row stays, marked, while its line is being closed: it leaves as the line closes, and stays where it will not
+      const row = qStepRow(ln.msg);
+      if (row) AO.markPending(row, AO.pressVerb("board_done"));
+      AO.inflight[ln.msg] = { leaves: false, verb: AO.pressVerb("board_done") };
+      let closed = true;
+      try {
+        await AO.timePress("board_done", async (clock) => {
+          AO.pressSent(clock, "board_done");
+          await act("person", "board", ln.body, { was: ln.was, msg: ln.msg, clock });
+        });
+      } catch (e) {
+        closed = closedLine.test(e.message);
+        if (!closed) { st.left.push(ln); st.why = e.message; }
+      }
+      const now = qStepRow(ln.msg);
+      if (closed) {
+        AO.inflight[ln.msg] = { leaves: true, verb: AO.pressVerb("board_done"), kind: "left", until: Date.now() + 60000 };
+        if (now) { AO.qcardOff(now, ln.msg); now.remove(); }
+      } else {
+        delete AO.inflight[ln.msg];
+        if (now) AO.unPend(now);
+      }
+      st.done++;
+      AO.qStepsDraw();
+    }
+    st.running = false;
+    window.removeEventListener("beforeunload", guard);
+    AO.qStepsDraw();
+    AO.toast(st.left.length ? `${st.left.length} of ${st.total} not closed: ${st.why}` : `checked off ${st.run}`, !st.left.length);
+  };
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-steps-all], [data-steps-retry]");
+    if (!b) return;
+    const box = b.closest(".qsteps[data-steps]");
+    if (!box) return;
+    const repo = box.dataset.steps, was = AO.qSteps[repo];
+    if (was && was.running) return;
+    const closedLine = new RegExp(box.dataset.closed), rows = qStepRows(box);
+    if (b.hasAttribute("data-steps-retry")) {
+      if (!was) return;
+      const listed = new Set(rows.map((r) => r.dataset.msg));
+      const again = was.left.filter((ln) => listed.has(ln.msg));
+      // a refused line that has since left the page is no longer refused; one the picks hide stays so
+      const held = was.left.filter((ln) => !listed.has(ln.msg)
+        && $(`.qstep .mailrow[data-msg="${CSS.escape(ln.msg)}"]`, box));
+      if (again.length) AO.qStepsRun(repo, again, closedLine, held, was.why);
+      return;
+    }
+    // the lines the box lists at the press: a row already pressed or gone is no line of it
+    const lines = rows.filter((r) => !r.classList.contains("pending")).map(qStepLine).filter(Boolean);
+    if (!lines.length || !confirm(`Check off all ${lines.length} of these? Each lands on origin by shiftlead's own pull request.`)) return;
+    AO.qStepsRun(repo, lines, closedLine);
   });
 
   // design §4.5a **Inbox row: details** (§4.10 *How a message to a person is written*; TD-138):
@@ -8604,6 +8728,9 @@
       const filtered = AO.qFiltered(picks);
       $$(".qgroup .qcard", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass(card(el), picks, teams)));
       drawMatches();
+      AO.qStepsDraw(lists);  // the grouped steps count the lines the picks leave (TD-3497)
+      // a find that passes a line under the grouped steps' *n more* opens it, to show what it found (TD-3497)
+      if (picks.find) $$("details.qsteps-rest", lists).forEach((d) => { if (d.querySelector(".qstep:not(.qoff)")) d.open = true; });
       $$(".qdline", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "line", repos: [el.dataset.repo || ""], find: el.dataset.find || "" }, picks, teams)));
       $$(".qother", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "other" }, picks, teams)));
       // each group's share, *(n of m)* while anything is picked (§4.5 screen 12 *Groups*)
@@ -8696,11 +8823,11 @@
       // may be another card's
       const own = $(`.qcard.g-kept[data-card="${CSS.escape(id)}"], .qcard.g-loose[data-card="${CSS.escape(id)}"]`, box);
       if (own) return own;
-      // then the ticket card holding the entry, which draws no row for it (TD-3494)
+      // then the ticket card (or a grouped steps' line) holding the entry, which draws no row for it (TD-3494)
       const el = document.getElementById(id) || document.getElementById(id.replace(/^.*#/, ""))
         || $(`.mailrow[data-msg="${CSS.escape(id)}"]`, box) || $(`[data-card="${CSS.escape(id)}"]`, box)
         || $$(".qcard.tkt", box).find((c) => String(c.dataset.notes || "").split(" ").includes(id))
-        || $$(".qcard.tkt", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
+        || $$(".qcard.tkt, .qcard.qstep", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
       return el && box.contains(el) ? el : null;
     }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
@@ -8721,6 +8848,7 @@
     function reveal(el, ring) {
       const g = el.closest(".qgroup"); if (g && g.classList.contains("qgfolded")) toggleGroup(g, true);
       const fold = el.closest("details.qfold"); if (fold && !fold.open) fold.open = true;  // an archived row's ✓ n done
+      const more = el.closest("details.qsteps-rest"); if (more && !more.open) more.open = true;  // a line under *n more*
       const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
       const card = el.closest(".qcard");
       if (card && card.classList.contains("folded")) qc.toggleFold(card);
@@ -9143,6 +9271,8 @@
           return;
         }
         if (!r || (r.closest(".qgroup") || { dataset: {} }).dataset.group !== (el.closest(".qgroup") || { dataset: {} }).dataset.group) return;
+        // a card gone into or out of the grouped steps is another shape: it moves at Refresh (TD-3497)
+        if (el.classList.contains("qstep") !== r.classList.contains("qstep")) { passed = true; return; }
         // a held card's words and numbers wait (its *gone* does not), with its mark drawn while they do
         if (holds(el)) { if (changed(el, r)) { el.dataset.waits = "1"; passed = true; } return; }
         delete el.dataset.waits;
