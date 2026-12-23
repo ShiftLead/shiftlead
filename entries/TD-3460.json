@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3460",
+ "holder": null,
  "branch": "build-td-3460",
  "pr": 6527,
  "entered_at": "2026-12-23T00:22:18Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "789dbdc11e70cc0e128b13386b63292233ef9a62",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "789dbdc11e70cc0e128b13386b63292233ef9a62",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -151,6 +156,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T00:22:18Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 789dbdc11. The full reading, spells, carry-over in disk.json, the home's disk_full, the room test, refusal and warning words and ao disk match design 4.6, 4.7, 4.9 and the entry's Done when; tests/test_full_disk.py and tests/test_room_on_a_host.py pass in a clean clone (26), and the head's precheck is green. No file under ui/ changes, and the form's note comes from roomwait.room_words. One finding, not blocking, the same one the Review stage raised, confirmed by running it: scratch.step_full returns an open spell unchanged on a reading of None, however long that lasts, and _room_reading takes any open spell as no room. So if the pool stops giving a share free mid-spell (seat_root moved to a file system with no inode count, or its mount lost for good), home-made stage, audit and job starts on that host stay refused as disk full, across restarts, until the pool reads 10% or more again. It needs a pool changed or lost mid-spell and the person's own starts still go on, so it can follow in an entry of its own; none is filed by this read.",
+   "by": "ao-shiftlead-protected-read-td-3460",
+   "to": "merge",
+   "head": "789dbdc11e70cc0e128b13386b63292233ef9a62",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3460",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T00:23:13Z",
+    "ended": "2026-12-23T00:24:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 324211,
+      "cache_write": 83201,
+      "input": 10,
+      "output": 3038,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7913
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:24:30Z"
   }
  ],
  "intent": null,
@@ -173,5 +219,10 @@
   "ao-shiftlead-protected-read-td-3460": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "789dbdc11e70cc0e128b13386b63292233ef9a62",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
