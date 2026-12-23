@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from sessionorc import naming
+from sessionorc import entryid, naming
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant
 
@@ -956,7 +956,7 @@ def reference_of(about: str | None) -> str | None:
     (design §4.10 *A question about a reference outlives its asker*): `normalize_ref` passes any
     other text through, so the test is the shape, not the call. A session's id or prose is None."""
     r = " ".join(str(about or "").split())
-    if re.fullmatch(r"(?i)[a-z]{2,6}-\d{1,4}", r) or re.fullmatch(r"#?\d{1,6}", r):
+    if re.fullmatch(entryid.ANY_ID, r, re.I) or re.fullmatch(r"#?\d{1,6}", r):
         return normalize_ref(r)
     return None
 
@@ -987,8 +987,8 @@ def normalize_ref(ref: str) -> str:
     r = " ".join(str(ref).split())
     if not r:
         raise ValueError("a report entry needs a reference (a TD id, a PR number, a board line)")
-    if m := re.fullmatch(r"(?i)([a-z]{2,6})-(\d{1,4})", r):
-        return f"{m[1].upper()}-{int(m[2]):03d}"
+    if re.fullmatch(entryid.ANY_ID, r, re.I):
+        return entryid.norm_any(r)
     if m := re.fullmatch(r"#?(\d{1,6})", r):
         return f"#{m[1]}"
     return r

@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from sessionorc import builtinstore, logins, naming, teamstore
+from sessionorc import builtinstore, entryid, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.models import is_ended
 from shiftlead import flow3, repoconfig, teams
@@ -240,7 +240,7 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
         lines.append(LIVE_CHECK)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
-    if work.entry.startswith("TD-"):  # a job's end goes to the person as a plain line, and takes no question
+    if entryid.has_prefix(work.entry):  # a job's end goes to the person as a plain line, and takes no question
         lines.append(TO_PERSON)
     if adds_review:
         lines.append(

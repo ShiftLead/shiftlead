@@ -46,7 +46,7 @@ from typing import Any
 from urllib.parse import quote
 
 from sessionorc import board as board_mod
-from sessionorc import cadence, gitinfo, reports
+from sessionorc import cadence, entryid, gitinfo, reports
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc.ledgerboard import board as lb_board
@@ -403,7 +403,7 @@ def plan(
     }
 
 
-_DECISION_CTX = re.compile(r"(TD-\d+) decision \([^)]+\)")
+_DECISION_CTX = re.compile(rf"({entryid.ID}) decision \([^)]+\)")
 
 
 def _same_questions(items: list[dict[str, Any]], text: str) -> None:
@@ -721,7 +721,7 @@ def _qualify(repo: str, it: dict[str, Any]) -> dict[str, Any]:
     """The item with a bare `TD-n` in its words and detail written `<repo>#TD-n`, the id its `Context:` names:
     on another repo's board a bare id is that repo's own (gate_sweep.py's rule). An id inside a path or a longer
     name (`docs/plans/TD-109-x.md`, `TD-109.md`) is left as written (TD-1868)."""
-    m = re.match(r"\S+#(TD-\d+)\b", str(it.get("context") or ""))
+    m = re.match(rf"\S+#({entryid.ID})\b", str(it.get("context") or ""))
     if not m:
         return it
     bare = re.compile(rf"(?<![#\w/.-]){re.escape(m.group(1))}(?![\w/-]|\.\w)")
@@ -851,12 +851,12 @@ GO_ANSWERS = ("go", "go ahead", "yes")  # the answers the presses that give a de
 DECISION_LINES = ("gate-added", "gate-lifted", "gate-reassigned", "kept-waiting")  # about the decision gate
 DATE_HEAD = re.compile(r"\d{4}-\d{2}-\d{2}")  # `review_stats.py`'s `DATE_RE`, read at the line's start (`match`)
 DEFAULT_MARK = " (default)"
-RECORD_LINE = re.compile(r"^- record: (TD-\d+) — ", re.M)  # a record PR body's line for each record
+RECORD_LINE = re.compile(rf"^- record: ({entryid.ID}) — ", re.M)  # a record PR body's line for each record
 
 
 def review_path(tid: str) -> str:
     """The review record of `tid` in the repo's own form: three-digit ids as `TD-NNN` (`TD-058`)."""
-    return f"{REVIEWS}/TD-{int(tid.removeprefix('TD-')):03d}.md"
+    return f"{REVIEWS}/{entryid.norm(tid)}.md"
 
 
 def _entry_texts(text: str) -> list[tuple[dict[str, Any], str]]:
