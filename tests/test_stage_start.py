@@ -139,6 +139,7 @@ def test_a_build_entrys_session_is_told_nothing_of_a_live_check(world):
     assert CHECK not in text and "check-waits" not in text
 
 
+SECTIONS = ("What it does", "The key choices, and why", "What it rules out", "What it assumes", "What you will see")
 DESIGN_PR = "**A design's pull request is recorded on its entry and carries its synopsis**"
 
 
@@ -159,9 +160,13 @@ def test_a_design_stage_with_no_designer_supplement_is_told_to_record_its_pr_and
     assert "*TD-7 design: …*" in text
     assert 'ledger.py edit TD-7 --section "Design PR" --from <file>' in text
     assert "`docs/synopses/TD-7.md`" in text and "`# TD-7: <the entry's title>`" in text
-    for section in ("What it does", "The key choices, and why", "What it rules out", "What you will see"):
+    for section in SECTIONS:
         assert f"*{section}*" in text
     for rule in (  # the shape and rule docs/synopses/README.md states, for a repo that has no README
+        "*What it rules out*, *What it assumes* and *What you will see*",
+        "took as true without being told it or able to check it",
+        "would change the design if it were wrong",
+        "one line saying so",
         "in the present tense",
         "the title with its backticks dropped",
         "at most 40 non-blank lines wrapped at 120 columns",
