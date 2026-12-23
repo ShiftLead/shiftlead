@@ -2,17 +2,18 @@
  "id": "TD-3668",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3668",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3668",
  "pr": 6636,
- "entered_at": "2026-12-23T15:01:13Z",
+ "entered_at": "2026-12-23T15:06:14Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "9f0cb6f6a1f4d56ca0f33a1269ec7ed2b1c6aeff",
+   "head": "9a9e5af7ca67f91e8c874ca9163ecd627a29441a",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T15:01:13Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 9a9e5af7c. Both findings of the last round are fixed: each new assert fails with the line it guards taken out. About 15,600 random scoped moves with neighbours gone (three repos, mixed priorities, spanning cards) and 5,700 random ao rank calls all landed where the design says; the 48 rank tests and lint pass. Two minor findings, neither blocking. 1. src/shiftlead/cli.py, the rank parser's help is stale: --top says 'first in Up next', but the card now becomes the 1 of each of its repos, not first in the whole order; --list says 'the cards in rank order', but with no --repo Up next is now in turns. 2. tests/test_rank_turns.py: the move, spanning and gone-neighbour tests run on two repos at one Priority (_two_repos), where the Done-when asks for three repos with mixed ids and Priorities; only the turns test uses _three(). The random check covered that shape and found nothing wrong.",
+   "by": "ao-shiftlead-review-td-3668",
+   "to": "protected-read",
+   "head": "9a9e5af7ca67f91e8c874ca9163ecd627a29441a",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3668",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T15:01:45Z",
+    "ended": "2026-12-23T15:06:14Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 409014,
+      "cache_write": 90966,
+      "input": 12,
+      "output": 7137,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9523
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 11302,
+      "cache_read": 707967,
+      "cache_write": 118476,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3155
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T15:06:14Z"
   }
  ],
  "intent": null,
