@@ -49,7 +49,8 @@ Added and removed compare the two ends. Files new in the 30 days hold 22,638 of 
 merges touched the source: `ui/app.py` 116 of them, `cli.py` 108, `agent.py` 103, `agent_tick.py` 92 and `app.js` 81.
 
 **The script** is [`reading_share.py`](2026-12-23-what-reading-source-costs/reading_share.py), run by hand with no
-arguments on the machine that holds the transcripts. It prints the two source columns, the
+arguments on the machine that holds the transcripts. It prints the table's three share columns, the
 fifteen files read most, each with its share of source reading and of all input, and the same shares for the five
 largest files of the checkout it is in; no rule calls it. The window is the 14 days before the run, so a later run's
-figures differ: one a few hours on found 2,309 transcripts and the same shares but one, first read's at 9.7%.
+figures differ a little: one later the same day found 2,323 transcripts, every source share within 0.2 of a point of
+the table's, every tests share the same, and the five largest files at 30.5% of all source reading.
