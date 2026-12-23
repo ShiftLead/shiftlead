@@ -174,7 +174,7 @@ def test_a_box_open_on_one_card_holds_that_card_while_another_card_patches():
     loop = p[p.index('$$(".qgroup .qcard[data-card]", lists).forEach((el) => {') :]
     loop = loop[: loop.index("});")]
     assert loop.index("if (holds(el))") < loop.index("patchCard(el, r,")
-    assert 'el.dataset.waits = "1"; return;' in loop  # this card waits, the loop goes on to the next
+    assert 'el.dataset.waits = "1"; passed = true; } return;' in loop  # this card waits, the loop goes on to the next
     # a box's hold follows its card through a re-top, and a hidden page's draw keeps the boxed card's node
     assert "if (boxOn === from) boxOn = to;" in p
     w = Q[Q.index("function drawWhole(opts)") : Q.index("function slide(was)")]

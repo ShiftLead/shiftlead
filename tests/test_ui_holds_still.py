@@ -521,7 +521,7 @@ def test_completed_and_other_work_lines_patch_by_key_and_count_nothing():
     lines = lines[: lines.index("\n    }\n")]
     assert 'const LINES = ".qdline[data-key], .qother[data-key]";' in Q and "$$(LINES, lists)" in lines
     assert 'n.hidden = hid; n.classList.toggle("qoff", off);' in lines and "if (open) openLine(n);" in lines
-    assert "if (!r || !quiet(el)) return;" in lines  # a line gone from the reading stays as drawn
+    assert "if (!r) return;" in lines and "if (!quiet(el)) {" in lines  # a line gone from the reading stays as drawn
     t = Path(APP_JS).parents[1] / "templates" / "queue_part.html"
     assert 'data-other="1" data-key="{{ o.ref }}"' in t.read_text()
     m = JS[JS.index("AO.qModel = function") :]

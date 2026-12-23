@@ -151,9 +151,12 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     waits_of,
 )
 from .common import (  # re-exported: routes, templates and tests read these from the app (TD-196)
+    _CLOCK_CLASSES,  # noqa: F401
+    _CLOCKED_TAG,  # noqa: F401
     _DICT_NAMES,  # noqa: F401
     _MONTHS,  # noqa: F401
     _WAITS_UNTIL,  # noqa: F401
+    CLOCK_WORDS,  # noqa: F401
     GO_SHOWN,  # noqa: F401
     GRANT_NOTES,  # noqa: F401
     HERE,  # noqa: F401

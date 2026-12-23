@@ -258,7 +258,7 @@ def test_the_rest_is_read_once_by_part_1_with_open_up_next():
     # every later re-read of a page that asked for it, or draws Up next whole, reads it whole
     assert 'if (askedRest || !stubbed()) q.set("open", "up_next");' in q
     # a stubbed reading on a whole page is dropped, a whole one on a stubbed page is the rest
-    assert "if (shaped && !stubbed()) return;" in q and "restIn(fresh, html); return; }" in q
+    assert "if (shaped && !stubbed()) return;" in q and "restIn(fresh, html, res, q); return; }" in q
 
 
 def test_the_line_reads_its_states_and_counts_the_stubs_the_picks_pass():

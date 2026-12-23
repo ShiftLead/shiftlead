@@ -387,11 +387,12 @@ def test_the_patch_and_the_whole_draw_carry_the_line():
     js = APP_JS.read_text()
     q = js[js.index("function patchCard(el, r, same, errs)") :]
     p = q[q.index("    function patch() {") : q.index("    function drawBar(diff) {")]
-    assert "patchLines();\n      patchPromote(diff, folded);" in p
+    assert "patchLines();\n      patchPromote(pd, own);" in p
     pp = p[p.index("function patchPromote(") :]
-    assert "diff.new += pd.new; diff.done += pd.done;" in pp
-    assert 'if (!r || !quiet(el) || el.matches(":hover")) return;  // held' in pp  # held as a card's values are
-    assert "const own = AO.qPromoteSettle(lists, reading);" in pp and "if (!r && own(k)) return;" in pp
+    # the arrivals and leavings are counted with the cards', before the lines are patched (TD-3481)
+    assert "diff.new += pd.new; diff.done += pd.done;" in q[q.index("    function count(own) {") :]
+    assert "const own = AO.qPromoteSettle(lists, reading);" in p and "if (!r && own(k)) return;" in pp
+    assert 'if (!quiet(el) || el.matches(":hover")) {' in pp  # held as a card's values are
     assert 'applied.delete("promote:" + k)' in pp and "AO.qPromoteRestore(n);" in pp  # a re-read keeps a refusal
     w = js[js.index("    function drawWhole(opts) {") :]
     assert "AO.qPromoteReapply(lists);" in w[: w.index("    function slide(was)")]
