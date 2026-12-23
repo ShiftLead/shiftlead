@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3456",
+ "holder": null,
  "branch": "design-td-3456",
  "pr": 6665,
  "entered_at": "2026-12-23T18:41:45Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "452b953be40034def538016d94c43d921f04e516",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "452b953be40034def538016d94c43d921f04e516",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:41:45Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 452b953be: ready, 2 minor findings, neither blocking (both also raised by the second read; checked again here). The design's statements about today's code hold, TD-3456's Done when is met, TD-3755 and TD-3756 carry the tests asked for, the branch merges cleanly with main, and no primer or control change is owed. Minor 1: a board-line job's and an audit's own pull request is not among the work's numbers while its holder is live (the job record's pr and the audit record's fix_pr are written at the end), so a question to the person --about that pull request holds nothing, though the new brief sentence invites naming it; cure in TD-3755. Minor 2: the synopsis's 'What it assumes' leaves out that a session never needs the other repo's answer, the new entry's id, to go on.",
+   "by": "ao-shiftlead-fact-check-td-3456",
+   "to": "merge",
+   "head": "452b953be40034def538016d94c43d921f04e516",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3456",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:42:32Z",
+    "ended": "2026-12-23T18:44:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1257615,
+      "cache_write": 129506,
+      "input": 26,
+      "output": 12046,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7643
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:44:22Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3456": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "452b953be40034def538016d94c43d921f04e516",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
