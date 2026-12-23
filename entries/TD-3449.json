@@ -2,17 +2,17 @@
  "id": "TD-3449",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3449",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3449",
  "pr": 6642,
- "entered_at": "2026-12-23T16:01:52Z",
+ "entered_at": "2026-12-23T16:04:40Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b65abc2eaa0f3bf9bedd44746ca84df8dc3bf9aa",
+   "head": "919cb015cac8bde0903c5cdef2785749205d4707",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:01:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 919cb015c. One thing to change before it ships, three smaller. Checked and holding: 487 functions of src and tests are over ten at 726c1b530; every one falls to a slice entry; the per-entry counts I compared agree (cli 12/17/16, agent_tick 21/38, ui/app 7 whole + create_app + 3 presses + 15 others, the pages' 1+25+38+23+32+47 = 166); what C901 counts matches ruff 0.16.6; RUF100 accepts the mark's \"\u2014 text\" form; the synopsis is within its shape. 1. (blocking) No build gives the reviewer the rule it is said to apply. \u00a76 'What holds it' rests two things on a reviewer alone: reading each new `whole:` (and a new TD-<n>), and catching the moves under 'What is no cure', 'which no test sees'; the synopsis promises 'a reviewer looks for it'. Neither TD-3710 nor another entry puts this in docs/briefs/reviewer.md (which says nothing of complexity or noqa), and a reviewer reads only the sections the entry and diff name, which a feature PR that adds a `whole:` does not name. So after TD-3710 any `whole:` with any text passes. Fix: a step in TD-3710 adding a finding line to docs/briefs/reviewer.md (and its Done when). 2. TD-3449's own Done when is unchanged and no longer fits the design: it asks for 'the steps of the limit' (there are none) and for the limit 'at 10 in both linters' (\u00a76 and TD-3720 allow Paul to set 15). Its Log says only that the steps are replaced. Update the Done when. 3. The synopsis says the large first pull request 'adds only comments'. TD-3710 also turns the rule on in pyproject.toml and adds tests/test_complexity.py; its own Done when says the diff outside those two is comments alone. 4. \u00a76 says RUF100 (TD-3447) keeps what is done from growing again, but TD-3710 neither turns RUF100 on nor waits for TD-3447, and TD-3720 step 3 ('the marks RUF100 then names') is not blocked by it. Until TD-3447 lands a function brought to ten can keep its mark and grow. Turn RUF100 on for C901's marks in TD-3710, or block TD-3720 on TD-3447 and say in \u00a76 that the hold starts there.",
+   "by": "ao-shiftlead-first-read-td-3449",
+   "to": "design",
+   "head": "919cb015cac8bde0903c5cdef2785749205d4707",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3449",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:02:17Z",
+    "ended": "2026-12-23T16:04:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 629140,
+      "cache_write": 89598,
+      "input": 16,
+      "output": 12212,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5434
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 15789,
+      "cache_read": 1171905,
+      "cache_write": 106563,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7014
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:04:40Z"
   }
  ],
  "intent": null,
