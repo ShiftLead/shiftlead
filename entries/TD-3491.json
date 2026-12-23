@@ -2,17 +2,18 @@
  "id": "TD-3491",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3491",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3491",
  "pr": 6517,
- "entered_at": "2026-12-23T00:11:01Z",
+ "entered_at": "2026-12-23T00:13:06Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8736c0d74b22144215712f1c4ff69d574f616f5f",
+   "head": "b7e848136bf08ab2c24978177951730c5bd6f63c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T00:11:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6517 at b7e848136 against TD-3491's Done when and design \u00a74.9c. Every part is there: the design, the synopses README, the package's designer brief and the design stage's told text state the five sections and what What it assumes holds; the reviewer brief asks for a missing assumption and for filler; the tests assert the new text; the exempt list is exactly main's synopses plus the three open design PRs' (TD-2336, TD-3207, TD-3417). cadence/precheck is green on this head; I ran no tests myself. Two minor findings, neither blocking. 1. docs/synopses/README.md (last paragraph) and design \u00a74.9c say a listed file may leave the section out, with no word on a later round that rewrites it whole, while both also say every design writes it. A later-round designer on any of the listed designs can read that as leave to skip it, and the test passes either way. A sentence saying a rewrite adds the section would settle it. 2. Design \u00a74.9c gives, in italics after Paul's name and the date, words Paul did not say (list the design assumptions when approval of a design is asked); the history file has the real quotation. Quote it or drop the italics.",
+   "by": "ao-shiftlead-review-td-3491",
+   "to": "protected-read",
+   "head": "b7e848136bf08ab2c24978177951730c5bd6f63c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3491",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T00:12:05Z",
+    "ended": "2026-12-23T00:13:06Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 311476,
+      "cache_write": 90465,
+      "input": 10,
+      "output": 3263,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8513
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 12,
+      "output": 4742,
+      "cache_read": 431754,
+      "cache_write": 83839,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.852
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:13:06Z"
   }
  ],
  "intent": null,
