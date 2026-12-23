@@ -286,6 +286,24 @@ def test_a_holder_at_rest_is_sent_its_line_and_its_record_is_unchanged(store):
     assert sent == [("s1", NOW - timedelta(minutes=20), stage_start.nudge_line("stage", TID, 20, "build"))]
 
 
+def test_a_holder_a_full_disk_stopped_is_sent_the_disk_line(store):
+    """TD-3461, §4.9c act 4: the spell's end sends it at once, through the step."""
+    record, world, sent = put(store, holder="s1", offers=1), World(), []
+    reach = replace(world.reach, nudge=lambda *a: sent.append(a) or {"answer": "sent"})
+    s = _at_rest(timedelta(minutes=5))
+    got = step(
+        store,
+        record,
+        facts(
+            may_start=True,
+            session=s,
+            disk_full={"": [{"since": "2000-01-01T00:00:00Z", "until": NOW.strftime("%Y-%m-%dT%H:%M:%SZ")}]},
+        ),
+        reach,
+    )
+    assert got.act.name == "nudge" and "disk was full" in sent[0][2] and store.entry(TID) == record
+
+
 def test_a_holder_no_line_reaches_is_replaced_at_two_hours_and_a_failed_nudge_is_its_own(store):
     """TD-3459: a node at another build is learnt from the answer, and the silent act passes the write's own choice."""
     record, world = put(store, holder="s1", offers=1), World()

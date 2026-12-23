@@ -410,6 +410,12 @@ class StageMixin:
             if not by_repo:
                 return
             graph = copy.deepcopy(self._graph())  # type: ignore[attr-defined]
+            # each host's full temporary disk spells (§4.9c act 4, TD-3461), the home's own as the room test reads it
+            disk_full = copy.deepcopy(self._host_rec.get("disk_full") or {})  # type: ignore[attr-defined]
+            if self._full_spells:  # type: ignore[attr-defined]
+                disk_full[self.host] = copy.deepcopy(self._full_spells)  # type: ignore[attr-defined]
+            else:
+                disk_full.pop(self.host, None)  # type: ignore[attr-defined]
             snapshotted = frozenset(self._intent_sent)  # type: ignore[attr-defined]
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
             call = self._stage_call(asyncio.get_running_loop())
@@ -439,6 +445,7 @@ class StageMixin:
                     "checkouts": checkouts,
                     "registries": registries,
                     "host_teams": host_teams,
+                    "disk_full": disk_full,
                     "local": self.host,  # type: ignore[attr-defined]
                     "call": call,
                     "kept": kept.setdefault(root, calls.Kept()),

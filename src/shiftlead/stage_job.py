@@ -16,7 +16,9 @@ is offered again once a stage spending no offer (case `never-took`, or `review-n
 as an entry's is (§4.9c act 4, TD-2910): `offered` writes a `lost` row of that case on the record's `history`, and
 `never_took_spent` reads it from the record's `entered_at`. A holder the machine ended (`Holder.killed`) is offered
 again the same way, once a stage, its case `killed` or `review-killed` (§4.9c act 4 *A kill counts no offer, once a
-stage*, TD-2819), read by `killed_spent`. A review stage's session is no job session of the seat,
+stage*, TD-2819), read by `killed_spent`; and one a full temporary disk stopped (`Holder.full_disk`), its case
+`full-disk` or `review-full-disk`, read by `full_disk_spent` (TD-3461). A review stage's session is no job session
+of the seat,
 so the seat's one job session at a time never holds it back. `JobReading.at_job_stage` says which stage the record is
 at; a record at a stage that is neither the job's nor a review stage reads as its stage gone.
 """
@@ -30,7 +32,7 @@ from typing import Any, Literal, NamedTuple
 
 from sessionorc import workorders
 from shiftlead import stage_work
-from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder, free_spent
+from shiftlead.stage_acts import FULL_DISK, KILLED, NEVER_TOOK, SECOND_LOSS, Holder, free_spent
 from shiftlead.stagerecord import JOB_KEY
 
 SEATS = ("board-answers", "unheld-pull-requests")
@@ -180,6 +182,12 @@ def killed_spent(record: Mapping[str, Any]) -> bool:
     return free_spent(record, (KILLED, f"review-{KILLED}"))
 
 
+def full_disk_spent(record: Mapping[str, Any]) -> bool:
+    """Whether the job's current stage has had its uncounted full-disk loss already: a `lost` row of case `full-disk`
+    or `review-full-disk` at or after the record's `entered_at` (§4.9c act 4, TD-3461)."""
+    return free_spent(record, (FULL_DISK, f"review-{FULL_DISK}"))
+
+
 def _offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> JobAct | None:
     if not s.may_start:
         return None
@@ -190,6 +198,8 @@ def _offer_again(record: Mapping[str, Any], holder: Holder, s: JobReading) -> Jo
         return JobAct("offer-again", f"{pre}stopped", counted=False) if not busy else None
     if holder.killed and holder.lost and not killed_spent(record):  # the machine ended it: no offer, once a stage
         return JobAct("offer-again", f"{pre}{KILLED}", counted=False) if not busy else None
+    if holder.full_disk and not full_disk_spent(record):  # a full temporary disk stopped it: no offer, once a stage
+        return JobAct("offer-again", f"{pre}{FULL_DISK}", counted=False) if not busy else None
     if holder.never_took and not never_took_spent(record):  # a start that never took spends no offer, once a stage
         return JobAct("offer-again", f"{pre}{NEVER_TOOK}", counted=False) if not busy else None
     if int(record.get("offers") or 0) >= SECOND_LOSS:
@@ -383,12 +393,12 @@ def _now() -> str:
 
 def offered(record: Mapping[str, Any], holder: str, act: JobAct) -> dict[str, Any]:
     """The record an offer writes: `holder` named, and a counted offer spent. An offer again whose case is a start that
-    never took, or a kill, writes its `lost` row on the history, from which `never_took_spent` and `killed_spent` read
-    it (TD-2910, TD-2819)."""
+    never took, a kill or a full disk, writes its `lost` row on the history, from which `never_took_spent`,
+    `killed_spent` and `full_disk_spent` read it (TD-2910, TD-2819, TD-3461)."""
     offers = int(record.get("offers") or 0)
     spent = offers + 1 if act.counted else max(offers, 1)
     out = {**record, "holder": holder, "offers": spent}
-    if act.name == "offer-again" and act.case.endswith((NEVER_TOOK, KILLED)):
+    if act.name == "offer-again" and act.case.endswith((NEVER_TOOK, KILLED, FULL_DISK)):
         stage = record.get("stage")
         row = {"from": stage, "to": stage, "outcome": "lost", "by": "home", "reason": act.case, "at": _now()}
         out["history"] = [*(record.get("history") or []), row]
