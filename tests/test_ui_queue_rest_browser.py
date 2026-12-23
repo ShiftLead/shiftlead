@@ -1,7 +1,7 @@
 """TD-3246, design §4.5 screen 12 *Up next*: *Only what is shown* (TD-3223): on the seeded home of
 `test_ui_page_bytes` (224 Up next cards), the Queue draws the first thirty and a stub for each of the rest, and the
 page reads the rest once, by `part=1&open=up_next`, on its *+n more up next* line and on what needs it: a message
-page's **‹ Back** to an item on a card past the thirty, a move past the last drawn card, a Back load of an entry
+page's **‹ Back** to an item on a card past the thirty, an arrow past a stub, a Back load of an entry
 that had read it. A message page's `j` / `k` walk the whole list as filtered, a remembered pick costs one bounded
 read, and a failed read keeps the page stubbed, its counts whole. Run in a browser, served on a port of its own;
 what needs two team chips (TD-3276) runs on a home of its own, the seeded home and a second repo."""
@@ -91,12 +91,12 @@ with sync_playwright() as p:
             f"() => {{ const r = document.querySelector('{ring}'); "
             "return !!r && r.getBoundingClientRect().height > 0; }")
 
-    # ↓ on the last drawn card reads the rest first, then moves (the switch's pick, remembered above, forgotten)
+    # ↓ whose mate is a stub reads the rest first, then moves (the switch's pick, remembered above, forgotten)
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
     pg.click("#qcards > .qcard[data-card]:nth-child(30) .qhead .qright summary")  # the moves are in the card's ⋯
-    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qmove[data-move='down']")
+    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qdots .qmove[data-move='down']")
     pg.wait_for_function(WHOLE, timeout=20000)
     out["move"] = pg.evaluate(STATE)
 

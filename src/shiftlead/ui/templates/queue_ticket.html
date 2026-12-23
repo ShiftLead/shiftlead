@@ -10,8 +10,11 @@
 {% macro block(v, up) %}{% set b = v.block %}
   <div class="qblock b-{{ b.css }}"{% if b.title %} title="{{ b.title }}"{% endif %}>
     {%- if up %}<span class="qgrip" draggable="true" title="drag to move it in the order">⋮⋮</span>{% endif %}
+    {#- the two arrows a touch screen draws on the card (§4.5 *A move stays among its repo's cards*) #}
+    {%- if up %}<button type="button" class="qmove qarrow qarrowup" data-move="up" aria-label="Move up past the repo's next card" title="Move up"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5"/></svg></button>{% endif %}
     <span class="qbword{% if b.css == 'next' %} qplace{% endif %}">{{ b.word }}</span>
     {%- for l in b.lines %}<small{% if up %} class="qplace"{% endif %}>{% if l.href %}<a href="{{ l.href }}"{% if l.title %} title="{{ l.title }}"{% endif %}>{{ l.text }}</a>{% else %}{{ l.text }}{% endif %}</small>{% endfor %}
+    {%- if up %}<button type="button" class="qmove qarrow qarrowdown" data-move="down" aria-label="Move down past the repo's next card" title="Move down"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5-5"/></svg></button>{% endif %}
   </div>
 {%- endmacro %}
 

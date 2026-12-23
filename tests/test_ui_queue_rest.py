@@ -278,9 +278,9 @@ def test_every_trigger_reads_the_rest_first():
     assert "if (stubbed() && stubNames(id, true)) {" in q  # an anchor, a message id among them
     assert "if (!at && stubbed() && stubNames(hid, false)) {" in q  # a holds link
     assert "if (stubbed() && land) { readRest().then(() => { drop(); land(); }); return true; }" in q  # hidden()
-    assert "beyond: (order, id, how) => {" in q and "rest: () => readRest()," in q  # a move past the last drawn card
+    assert "mates: () => {" in q and "rest: () => readRest()," in q  # an arrow whose mate is a stub (TD-3504)
     js = JS.read_text()
-    assert "if (!scope && still && still.beyond && still.beyond(before, card.dataset.card, how)) {" in js
+    assert "if (!(cards.get(way.before || way.after) || {}).el) {" in js
 
 
 def test_history_entries_carry_qrest_while_up_next_is_whole():
