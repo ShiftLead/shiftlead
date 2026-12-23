@@ -1317,7 +1317,9 @@
     const tpl = document.getElementById("qmenutpl");
     if (!tpl) return false;
     const off = mark.getAttribute("aria-disabled") === "true";
-    m.replaceChildren(...menu.split(",").filter((k) => MENU_ITEMS[k]).map((k) => {
+    // what the page drew in the menu itself stays (a ticket card's moves, TD-3494); the filled items follow it
+    const own = [...(m.children || [])].filter((x) => !(x.dataset && x.dataset.lazyitem));
+    m.replaceChildren(...own, ...menu.split(",").filter((k) => MENU_ITEMS[k]).map((k) => {
       const x = tpl.content.querySelector(MENU_ITEMS[k]).cloneNode(true);
       if (k === "open") {
         x.setAttribute("href", `/repo/${repo}#${ref}`);
@@ -1326,6 +1328,7 @@
         Object.assign(x.dataset, { repo, ref, quote, name: `${repo || "the repo"}'s board` });
       }
       if (off) { x.setAttribute("aria-disabled", "true"); if (x.tagName === "BUTTON") x.disabled = true; }
+      x.setAttribute("data-lazyitem", "1");
       return x;
     }));
     mark.dataset.filled = rec;
@@ -1360,7 +1363,7 @@
     [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
       s.removeAttribute("data-filled");
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
-      if (m) { m.replaceChildren(); m.removeAttribute("style"); }
+      if (m) { [...m.children].filter((x) => x.hasAttribute("data-lazyitem")).forEach((x) => x.remove()); m.removeAttribute("style"); }
     });
     return formOf(c);
   };
@@ -1676,7 +1679,49 @@
       dlg.returnValue = ""; dlg.showModal(); (list.querySelector("input:checked") || cancel).focus();
     });
   };
+  // **Something else…** on a ticket card (§4.5a *Queue card, the ticket*, TD-3494): the box opens in the card, under
+  // the question and in place of its buttons, bound to its item as the dialog is; it resolves what the dialog does
+  AO.composeInline = function (o, row) {
+    const bar = row.querySelector(".qabar"), keep = o.keep || o.row;
+    const open = row.querySelector(".qsay");
+    if (open) { open.querySelector("textarea").focus(); return Promise.resolve(null); }
+    const box = document.createElement("form");
+    box.className = "qsay";
+    const label = document.createElement("label"), text = document.createElement("textarea");
+    text.id = `qsay-${o.row}`; label.htmlFor = text.id; label.textContent = "What should happen instead?";
+    text.value = o.text || "";
+    if (keep && AO.keptWords[keep]) { text.value = AO.keptWords[keep]; delete AO.keptWords[keep]; }
+    const foot = document.createElement("div"); foot.className = "row gap";
+    const send = document.createElement("button"); send.type = "submit"; send.className = "btn sm primary"; send.textContent = "Send";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "btn sm ghost"; cancel.textContent = "Cancel";
+    foot.append(send, cancel);
+    box.append(label, text);
+    if (o.foot) { const why = document.createElement("div"); why.className = "st"; why.textContent = o.foot; box.append(why); }
+    box.append(foot);
+    if (bar) { bar.hidden = true; bar.after(box); } else row.append(box);
+    text.focus();
+    return new Promise((resolve) => {
+      const close = (got) => {
+        if (!got && text.value.trim()) AO.keptWords[keep] = text.value;
+        box.remove();
+        if (bar) bar.hidden = false;
+        resolve(got);
+      };
+      cancel.addEventListener("click", () => close(null));
+      text.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); close(null); }
+        else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.requestSubmit(); }
+      });
+      box.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (text.value.trim() || o.empty) close({ text: text.value, kind: "ask", about: "" });
+        else text.focus();
+      });
+    });
+  };
   AO.compose = function (o) {
+    const inCard = o.row ? document.querySelector(`.qcard.tkt .mailrow[data-msg="${CSS.escape(o.row)}"]`) : null;
+    if (inCard) return AO.composeInline(o, inCard);
     const dlg = $("#mailbox");
     if (!mailAttach && $("#mailattach")) {
       const button = $("#mailattach");
@@ -2232,7 +2277,38 @@
   const qBlock = (card, b) => [...card.querySelectorAll(".qsec[data-sec]")].find((s) => s.dataset.sec === b && s.closest(".qcard") === card) || null;
   const qHeadLine = (card) => card.querySelector(".qhead .qright");
   // the card as drawn: the pill's numbers, each block's heading number, its status, edge and look
+  const qTktBlock = (card) => [...card.children].find((x) => x.classList.contains("qblock"));
+  const qTktCount = (card, b) => card.querySelectorAll(`.qsec[data-sec="${b}"] .mailrow[data-msg]`).length;
+  const qTktLook = (card) => card.className.split(/\s+/).filter((c) => /^(edge-|st-|b-)/.test(c) || c === "wants");
+  // a ticket card after the person's press (§4.5 screen 12 *After an answer*): while something on it still asks, its
+  // block as it was; with nothing left, the next row of the block's table, which the server sent (`data-after`)
+  const qTktDraw = (card, rec) => {
+    const was = rec.was, left = Q_BLOCKS.reduce((k, b) => k + Math.max(0, was[b] - (rec.keys[b] || []).length), 0);
+    const block = qTktBlock(card);
+    AO.qPressDrawn(card);
+    qTktLook(card).forEach((c) => card.classList.remove(c));
+    if (left || card.dataset.lneed !== undefined) {
+      if (block) block.outerHTML = was.block;
+      was.cls.forEach((c) => card.classList.add(c));
+      card.dataset.status = was.status;
+      return;
+    }
+    let next = {};
+    try { next = JSON.parse(card.dataset.after || "{}"); } catch (e) { next = {}; }
+    card.classList.add("b-" + (next.css || "answered"), "edge-ended");
+    card.dataset.status = "";
+    if (!block) return;
+    block.className = "qblock b-" + (next.css || "answered");
+    block.querySelectorAll("small").forEach((x) => x.remove());
+    const word = block.querySelector(".qbword");
+    if (word) { word.classList.remove("qplace"); word.textContent = next.word || "Answered"; }
+  };
   AO.qcardRead = function (card) {
+    if (card.classList && card.classList.contains("tkt")) {
+      const b = qTktBlock(card);
+      return { tkt: true, decide: qTktCount(card, "decide"), do: qTktCount(card, "do"), block: b ? b.outerHTML : "",
+        status: card.dataset.status || "", cls: qTktLook(card), hd: {} };
+    }
     const pill = card.querySelector(".qwpill"), t = pill ? pill.textContent : "";
     const num = (re) => { const m = re.exec(t); return m ? Number(m[1]) : 0; };
     const hd = {};
@@ -2255,13 +2331,14 @@
   // `wants` classes, and no child — the status word, the pill and a *stalled* link are the header's right part's
   // (§4.5 *Responsiveness* rule 4 *A card patched unit by unit takes its look, not its word*, TD-3364)
   AO.qLook = function (el, r) {
-    ["status", "director", "lneed"].forEach((k) => { if (r.dataset[k] !== undefined) el.dataset[k] = r.dataset[k]; else delete el.dataset[k]; });
-    const look = (c) => c.className.split(/\s+/).filter((x) => /^(edge-|st-)/.test(x) || x === "wants");
+    ["status", "director", "lneed", "after", "entries", "notes"].forEach((k) => { if (r.dataset[k] !== undefined) el.dataset[k] = r.dataset[k]; else delete el.dataset[k]; });
+    const look = (c) => c.className.split(/\s+/).filter((x) => /^(edge-|st-|b-)/.test(x) || x === "wants");
     look(el).forEach((c) => el.classList.remove(c));
     look(r).forEach((c) => el.classList.add(c));
   };
   // the card drawn from its record less the keys the keep holds
   AO.qcardDraw = function (card, rec) {
+    if (rec.was.tkt) return qTktDraw(card, rec);
     const off = (b) => (rec.keys[b] || []).length, was = rec.was;
     const d = Math.max(0, was.decide - off("decide")), n = Math.max(0, was.do - off("do"));
     AO.qPressDrawn(card);
@@ -2299,6 +2376,17 @@
     card.dataset.status = "";
   };
   const qRecount = () => { if (typeof AO.qRecount === "function") AO.qRecount(); };
+  // a ticket card's ⋯ draws an item's other controls as proxies: the press is the control's own, in its row
+  if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("click", (e) => {
+    const p = e.target && e.target.closest ? e.target.closest(".qproxy[data-px]") : null;
+    const card = p && p.closest(".qcard");
+    const row = card && card.querySelector(`.mailrow[data-msg="${CSS.escape(p.dataset.pxMsg)}"]`);
+    const x = row && row.querySelector(`[data-px="${p.dataset.px}"]:not(.qproxy)`);
+    if (!x) return;
+    const menu = p.closest("details");
+    if (menu) menu.open = false;
+    x.click();
+  });
   // **Go now**'s held builds as the button drew them (`data-builds`, §4.4 *Go now lifts the design and its builds*,
   // TD-2027): every lift press sends them, an empty list under a plain **Lift the hold**
   const liftBuilds = (d) => String((d && d.builds) || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -6467,6 +6555,23 @@
     if (el.closest("details.qread")) return "read";
     return el.closest(".qrows") ? "rows" : "head";
   };
+  // the entries a ticket card holds, drawn or not (`data-entries`, §4.5 screen 12 *The Queue draws no rows*): the top
+  // first, `{q, s, t, st, d}`; null on a card that draws its rows
+  AO.qEntries = (card) => {
+    const t = card && card.dataset && card.dataset.entries;
+    if (!t) return null;
+    try { return JSON.parse(t); } catch (e) { return null; }
+  };
+  // the entries a find passes a card by that the card does not draw (*Matches TD-n*): none where the lead and the top
+  // hold every word
+  AO.qMatched = (entries, lead, find) => {
+    const words = String(find || "").split(/\s+/).filter(Boolean).map(AO.qWord);
+    if (!words.length || !entries) return [];
+    const shown = entries.filter((e, i) => i === 0 || e.q === lead), rest = entries.filter((e) => !shown.includes(e));
+    const has = (es, w) => AO.qFinds(w, AO.qFindText(es.map((e) => ({ qid: e.q, title: e.t }))));
+    if (words.every((w) => has(shown, w))) return [];
+    return rest.filter((e) => words.some((w) => has([e], w) && !has(shown, w)));
+  };
   // a unit's key: an item's `data-msg`, a row's `data-qid`
   AO.qUnitKey = (u) => (u.dataset.msg ? "m:" + u.dataset.msg : "r:" + u.dataset.qid);
   const Q_UNITS = ".mailrow[data-msg], .qrow[data-qid]";
@@ -6522,13 +6627,19 @@
         // a row whose entry was archived: in the card's ✓ n done fold, or drawn `archived` where it was
         if (b === "done" || u.classList.contains("archived")) done.add(k);
       });
+      // a ticket card draws no rows: its entries after the top are read as rows' units are
+      (AO.qEntries(c) || []).slice(1).forEach((e) => {
+        const b = e.d ? "done" : "rows", k = "r:" + e.q;
+        (units[b] = units[b] || []).push(k);
+        if (e.d) done.add(k);
+      });
       const head = [...c.children].find((x) => x.classList.contains("qhead"));
       // its open members (`data-ids`), and every entry it holds — its top and its rows — for a re-top's match
       const ids = String(c.dataset.ids || "").split(" ").filter(Boolean), holds = new Set([id, ...ids]);
       Object.values(units).forEach((ks) => ks.forEach((k) => { if (k.startsWith("r:")) holds.add(k.slice(2)); }));
       cards.set(id, { id, group: g ? g.dataset.group : "", off: c.classList.contains("qoff"), units, done,
         headDone: !!(head && head.getAttribute("data-done") !== null), ids: ids.length ? ids : [id], holds,
-        newTop: c.dataset.newtop || "" });
+        newTop: c.dataset.newtop || "", lead: c.dataset.lead || "" });
       order.push(id);
     });
     const upnext = AO.qOrderOf(root, "up_next"), waiting = AO.qOrderOf(root, "waiting");
@@ -6690,6 +6801,8 @@
         const common = ks.filter((k) => mine.includes(k) && !own(k)), was = mine.filter((k) => ks.includes(k) && !own(k));
         if (common.join(" ") !== was.join(" ")) inside = true;
       });
+      // a ticket card headed by another entry: its heading waits for Refresh, counted as a move (TD-3494)
+      if (d.lead && r.lead && d.lead !== r.lead) inside = true;
       if (inside) shape = false;
       if (shape && Object.keys(d.units).length === Object.keys(r.units).length) out.same.add(id);
       if ((hidden(d) && hidden(r)) || askCards.has(id)) return;
@@ -6910,6 +7023,7 @@
     if (was === status && AO.qStalledKey(el) === AO.qStubStalledKey(status, stalled)) return;
     el.dataset.status = status;
     el.classList.remove("st-" + was.replace(/ /g, "-")); el.classList.add("st-" + status.replace(/ /g, "-"));
+    if (el.classList.contains("tkt")) return;  // a ticket says it in its block, patched from the reading
     const head = [...el.children].find((x) => x.classList.contains("qhead"));
     const right = head && head.querySelector(".qright");
     if (!right) return;
@@ -7548,8 +7662,8 @@
     });
     return bits.join(" ").toLowerCase();
   };
-  AO.qCardRows = (card) => $$(".qhead[data-qid], .qrows > .qrow[data-qid]", card)
-    .map((el) => ({ qid: el.dataset.qid, title: ($(".qtitle", el) || {}).textContent || "" }));
+  AO.qCardRows = (card) => AO.qEntries(card) ? AO.qEntries(card).map((e) => ({ qid: e.q, title: e.t }))
+    : $$(".qhead[data-qid], .qrows > .qrow[data-qid]", card).map((el) => ({ qid: el.dataset.qid, title: ($(".qtitle", el) || {}).textContent || "" }));
   // the summary line's bar (§4.5 screen 12 *The page's top section is one block*, TD-1293, TD-1311): a segment's
   // flex is its count, never under a sliver — the same one line as `ui.queue.bar_flex`, which draws it first
   AO.qBarFlex = (n, total) => Math.max(n, total * 0.012);
@@ -8167,7 +8281,21 @@
     if (picks.filter || picks.team.length) remember();
     // each card's find text, built once per card drawn: at load, and for the cards a re-read swaps in (TD-892)
     const finds = new WeakMap();
-    const cardFind = (el) => { if (!finds.has(el)) finds.set(el, AO.qFindText(AO.qCardRows(el))); return finds.get(el); };
+    const cardFind = (el) => {
+      const sig = (el.dataset && el.dataset.entries) || "", got = finds.get(el);
+      if (got && got[0] === sig) return got[1];
+      const text = AO.qFindText(AO.qCardRows(el));
+      finds.set(el, [sig, text]);
+      return text;
+    };
+    // *Matches TD-n, <title>* on a card the find keeps only by an entry it does not draw (TD-3494)
+    const drawMatches = () => $$(".qgroup .qcard.tkt", lists).forEach((el) => {
+      const line = $(".qmatch", el);
+      if (!line) return;
+      const hits = AO.qMatched(AO.qEntries(el), el.dataset.lead, picks.find);
+      line.hidden = !hits.length;
+      line.textContent = hits.length ? `Matches ${hits[0].s || hits[0].q}, ${hits[0].t}${hits.length > 1 ? ` and ${hits.length - 1} more` : ""}` : "";
+    });
     const card = (el) => ({ kind: "card", status: el.dataset.status || "", director: el.dataset.director !== undefined,
       repos: (el.dataset.repos || "").split(" ").filter(Boolean), find: cardFind(el) });
     // ---- Up next's first thirty, Waiting's first ten and their stubs (§4.5 screen 12 *Up next* and *Waiting*: *Only
@@ -8197,7 +8325,7 @@
       { ...p, find: "" }, teams);
     const stubOff = (st) => !stubPass(st, picks);
     // whether a stub names an id: as its card, as one of its open members, or (`msgs`) as one of its mail items
-    const stubNames = (id, msgs) => !!id && pastOf().some((st) => [st.id, ...(st.ids || []), ...(msgs ? st.msgs || [] : [])]
+    const stubNames = (id, msgs) => !!id && pastOf().some((st) => [st.id, ...(st.ids || []), ...(msgs ? [...(st.msgs || []), ...(st.notes || [])] : [])]
       .some((x) => x === id || AO.qIdsHave(x, id)));
     // Recently completed's line stubs (TD-3331): a line stub passes by its repo, never under the switch (no line does),
     // and a find leaves it, as it leaves a card stub; `inWin` whether it is in a window
@@ -8225,6 +8353,7 @@
     function applyPicks() {
       const filtered = AO.qFiltered(picks);
       $$(".qgroup .qcard", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass(card(el), picks, teams)));
+      drawMatches();
       $$(".qdline", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "line", repos: [el.dataset.repo || ""], find: el.dataset.find || "" }, picks, teams)));
       $$(".qother", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "other" }, picks, teams)));
       // each group's share, *(n of m)* while anything is picked (§4.5 screen 12 *Groups*)
@@ -8317,8 +8446,11 @@
       // may be another card's
       const own = $(`.qcard.g-kept[data-card="${CSS.escape(id)}"], .qcard.g-loose[data-card="${CSS.escape(id)}"]`, box);
       if (own) return own;
+      // then the ticket card holding the entry, which draws no row for it (TD-3494)
       const el = document.getElementById(id) || document.getElementById(id.replace(/^.*#/, ""))
-        || $(`.mailrow[data-msg="${CSS.escape(id)}"]`, box) || $(`[data-card="${CSS.escape(id)}"]`, box);
+        || $(`.mailrow[data-msg="${CSS.escape(id)}"]`, box) || $(`[data-card="${CSS.escape(id)}"]`, box)
+        || $$(".qcard.tkt", box).find((c) => String(c.dataset.notes || "").split(" ").includes(id))
+        || $$(".qcard.tkt", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
       return el && box.contains(el) ? el : null;
     }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
@@ -8526,7 +8658,7 @@
     function holds(el) {
       const id = el.dataset.card, a = document.activeElement;
       if (id && id === freed) return false;
-      if (el.querySelector("details.more[open], details.qdots[open]")) return true;
+      if (el.querySelector("details.more[open], details.qdots[open], .qsay")) return true;
       if (id === boxOn && !!document.querySelector("dialog[open]")) return true;
       // while the page is hidden only a menu or a box holds (§4.5 screen 12 *The card the person is on holds*)
       if (document.hidden) return false;
@@ -8588,7 +8720,17 @@
     // `unit:<id>:…` and `part:<id>:…` in place of its `card:` (while that stands they are the ones in it: `unitRecords`).
     // Moved only where the node is drawn, never compared with a reading that was not
     const applied = new Map();
-    const HEAD_PARTS = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"];
+    const HEAD_PARTS = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright", ".qcard > .qblock",
+      ".qhead .qmain > .qpword", ".qhead .qmain > .qcount", ".qbody > .qunder", ".qbody > .qnotices"];
+    const HEADING = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qmain > .qpword"];
+    // a part of a card by its selector, the block the card's own child
+    const partOf = (c, sel) => (sel === ".qcard > .qblock" ? $(":scope > .qblock", c) : $(sel, c));
+    // Up next's numbers are the drawn order's, in a header card's gutter and in a ticket's block
+    const placesOf = (card) => $$(".qhead > .qplace, .qblock .qplace", card);
+    const keepPlaces = (texts, card) => {
+      const b = placesOf(card);
+      if (texts.length === b.length) b.forEach((x, i) => { x.textContent = texts[i]; });
+    };
     const ofCard = (id, k) => k === `card:${id}` || k.startsWith(`unit:${id}:`) || k.startsWith(`part:${id}:`);
     // a card written in place is no reading's copy: every record under it goes, and the next patch swaps what it draws
     function dropCard(id) { [...applied.keys()].filter((k) => ofCard(id, k)).forEach((k) => applied.delete(k)); }
@@ -8599,7 +8741,7 @@
       const c = parse(whole).firstElementChild;
       const put = (k, x) => { if (!applied.has(k)) applied.set(k, x.outerHTML); };
       unitsOf(c).filter((u) => !u.querySelector(Q_UNITS)).forEach((u) => put(`unit:${id}:${AO.qBlockOf(u)}:${AO.qUnitKey(u)}`, u));
-      HEAD_PARTS.forEach((sel) => { const x = $(sel, c); if (x) put(`part:${id}:${sel}`, x); });
+      HEAD_PARTS.forEach((sel) => { const x = partOf(c, sel); if (x) put(`part:${id}:${sel}`, x); });
     }
     const lineKey = (el) => "line:" + (el.classList.contains("qother") ? "other:" : "done:") + el.dataset.key;
     const LINES = ".qdline[data-key], .qother[data-key]";
@@ -8619,7 +8761,7 @@
       return unitsOf(el).filter((u) => !u.querySelector(Q_UNITS)).some((u) => {
         const b = AO.qBlockOf(u), k = AO.qUnitKey(u), ru = unitIn(r, b, k);
         return !!ru && !ru.querySelector(Q_UNITS) && applied.get(`unit:${id}:${b}:${k}`) !== AO.compared(ru);
-      }) || HEAD_PARTS.some((sel) => { const b = $(sel, r); return !!b && !!$(sel, el) && applied.get(`part:${id}:${sel}`) !== AO.compared(b); });
+      }) || HEAD_PARTS.some((sel) => { const b = partOf(r, sel); return !!b && !!partOf(el, sel) && applied.get(`part:${id}:${sel}`) !== AO.compared(b); });
     }
     // a reason typed in a permission's *why?* survives it (TD-1808)
     function swapIn(el, from, key) {  // `el` drawn from `from`'s copy, where that differs from the one it was drawn from
@@ -8642,8 +8784,7 @@
           ["folded", "qoff", "qring", "qlit"].forEach((c) => n.classList.toggle(c, el.classList.contains(c)));
           [...n.classList].filter((c) => c.startsWith("g-")).forEach((c) => n.classList.remove(c));
           [...el.classList].filter((c) => c.startsWith("g-")).forEach((c) => n.classList.add(c));
-          const op = $(".qhead > .qplace", el), np = $(".qhead > .qplace", n);
-          if (op && np) np.replaceWith(op);  // Up next's numbers are the drawn order's
+          keepPlaces(placesOf(el).map((x) => x.textContent), n);
         }
       } else {
         unitRecords(el.dataset.card);  // drawn unit by unit now: a later whole patch is never skipped
@@ -8653,12 +8794,15 @@
           const key = `unit:${el.dataset.card}:${b}:${k}`;
           if (quiet(u)) swapIn(u, ru, key); else if (applied.get(key) !== AO.compared(ru)) passed = true;
         });
+        const moved = el.dataset.lead !== r.dataset.lead, places = placesOf(el).map((x) => x.textContent);
         HEAD_PARTS.forEach((sel) => {
-          const a = $(sel, el), b = $(sel, r);
+          if (moved && HEADING.includes(sel)) return;
+          const a = partOf(el, sel), b = partOf(r, sel);
           if (!a || !b || a.querySelector(Q_UNITS)) return;
           const key = `part:${el.dataset.card}:${sel}`;
           if (quiet(a)) swapIn(a, b, key); else if (applied.get(key) !== AO.compared(b)) passed = true;
         });
+        keepPlaces(places, el);
         AO.qLook(el, r);
       }
       if (n !== el || !same) { AO.restoreRowErrs(n, errs); AO.remarkPresses(n); AO.reopenFolds(n); }
@@ -8855,7 +8999,7 @@
       const focusCard = cardId(document.activeElement);
       const focusIn = !!(document.activeElement && lists.contains(document.activeElement));
       // a hidden page's draw keeps the node of a card with a menu or a box open, and nothing else held
-      const kept = opts.keepOpen ? before.filter((c) => c.querySelector("details.more[open], details.qdots[open]")
+      const kept = opts.keepOpen ? before.filter((c) => c.querySelector("details.more[open], details.qdots[open], .qsay")
         || (c.dataset.card === boxOn && !!document.querySelector("dialog[open]"))).map((c) => {
         let p = c.previousElementSibling; while (p && !p.matches(".qcard[data-card]")) p = p.previousElementSibling;
         const g = c.closest(".qgroup");

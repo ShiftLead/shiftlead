@@ -412,8 +412,8 @@ def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch
     for group in ("in_progress", "waiting"):
         drawn = [c for c in cards if f" g-{group}" in c[:200]]
         # as heavy as the live ones: a big card, folds, synopsis links and Decide items about some
-        assert max(c.count('<div class="qrow') for c in drawn) >= 20, group
-        assert sum("qfoldsum" in c for c in drawn) >= 2 and sum("st synopsis" in c for c in drawn) >= 2, group
+        # a ticket draws no rows, folds or synopsis links (TD-3494): its entries are its data
+        assert max(c.split("data-entries=", 1)[1].split("'")[1].count('"q": ') for c in drawn) >= 20, group
         assert sum('data-msg="m-group' in c for c in drawn) >= len(drawn) // 3, group
 
 
@@ -547,10 +547,10 @@ def test_the_queue_draws_up_nexts_first_thirty_and_a_stub_for_each_of_the_rest(t
     assert 'Up next <span class="qshare" data-of="224">(224)</span>' in up
     assert f'id="qmore" title="read the rest of Up next">+{224 - UP_NEXT_SHOWN} more up next</button>' in up
     # every mail item a stub's card draws, a Read item's among them, and its Decide and Do keys
-    msgs = {m for s in past for m in s["msgs"]}
+    msgs = {m for s in past for m in [*s["msgs"], *s.get("notes", [])]}
     assert any(m.startswith("m-ask") for m in msgs) and any(m.startswith("m-note") for m in msgs)
     assert {k for s in past for k in s["keys"]} >= {m for m in msgs if m.startswith("m-ask")}
-    assert all(set(s) == {"id", "ids", "done", "msgs", "repos", "status", "director", "keys"} for s in past)
+    assert all(set(s) - {"notes"} == {"id", "ids", "done", "msgs", "repos", "status", "director", "keys"} for s in past)
 
 
 def test_the_switch_bounds_by_what_it_passes_and_counts_whole(tmp_path, monkeypatch):
@@ -725,7 +725,7 @@ def test_a_stub_names_every_archived_row_and_mail_item_its_card_draws():
         },
     }
     st = up_next_stub(shaped)
-    assert st["msgs"] == ["m-1", "m-2", "m-3"]  # in the card's order: Decide, Do, then Read's lines
+    assert st["msgs"] == ["m-1"] and st["notes"] == ["m-2", "m-3"]  # a Read note is drawn on no Queue card
     assert st["keys"] == ["m-1", "board:ab&c"] and st["director"] is True and st["status"] == "needs you"
 
 

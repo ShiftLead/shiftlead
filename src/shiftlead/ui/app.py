@@ -72,6 +72,7 @@ from . import ops as opsmod
 from . import phone, repo_board, timing, uiconf
 from . import rows as rows_mod
 from . import settings_page as setmod
+from . import ticket as _ticket  # noqa: F401 — registers the ticket card's template globals
 from .cards import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     BRANCH_SHOWN,  # noqa: F401
     COUNT_ORDER,  # noqa: F401
