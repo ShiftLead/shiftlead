@@ -84,6 +84,7 @@ test-fast = "pytest -q -m unit"
 # that reads docs/ joins this list; tests/test_docs_list.py fails one whose text shows it may (a docs path a glob
 # could match, beside a way to the checkout) and is neither here nor excused. A read through src/ alone it cannot see.
 test-docs = { cmd = ["pytest", "-q", "-n", "8",
+    "tests/conformance/test_gaps.py",
     "tests/test_adapter_contract_doc.py",
     "tests/test_board.py",
     "tests/test_board_default.py",
