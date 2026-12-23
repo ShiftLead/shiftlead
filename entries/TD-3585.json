@@ -3,20 +3,70 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3585",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3585-recheck",
+ "pr": 6649,
  "entered_at": "2026-12-23T15:48:01Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Live ac01255 does not hold #6639, the phone scroll fix; the check now waits on event (live-td3699), 6649 (precheck green, fact-check SHIP).",
+   "by": "ao-shiftlead-build-td-3585",
+   "to": "merge",
+   "head": "6f3c661002b54e2f5ab2be05a657367ff9942dcb",
+   "run": {
+    "session": "ao-shiftlead-build-td-3585",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T15:48:00Z",
+    "ended": "2026-12-23T16:00:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1090630,
+      "cache_write": 118562,
+      "input": 38,
+      "output": 9056,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6739
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 80,
+      "output": 20149,
+      "cache_read": 3766633,
+      "cache_write": 205741,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4013
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:00:35Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -34,5 +84,11 @@
    }
   }
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "check_waits": 6649,
+ "merging": {
+  "head": "6f3c661002b54e2f5ab2be05a657367ff9942dcb",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
