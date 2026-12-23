@@ -2,19 +2,19 @@
  "id": "TD-3506",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3506",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td3506-short-name-ids",
  "pr": 6568,
- "entered_at": "2026-12-23T06:19:44Z",
+ "entered_at": "2026-12-23T06:22:50Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d2f003e4d849f7adddda630f02808095fc66f501",
+   "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:19:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 5856804b8. The second read's blocking finding is answered: \u00a74.4, \u00a74.10, the synopsis, TD-3604 and TD-3605 now give one rule for a bare id, with LB-4 cases in both builds. 1 finding, not blocking. \u00a74.4 'The merge check of an older pin' says the gap (a check run from a checkout on the older pin) is covered here because the precheck 'runs ledger.py --check at the branch's own pin and is red on the refusal'. Neither half holds. (a) The full 'precheck' command in docs/cadence.toml, which a code PR takes, runs no ledger.py --check; only the [precheck-paths] docs command does. (b) At the branch's own pin there is no refusal: version and pin move together, so a branch that declares 4 has a pin that reads it (on an older pin, run in a scratch clone at 4, hostlog validate and ledger.py --check do refuse, but no branch in the design's order is in that state). So the precheck would not be red for a stale-checkout merge check; say what does cover it (entry fields are then checked by main's or a docs PR's ledger.py --check), or make the full precheck run it in one of this design's builds. No build depends on the sentence. For information, not counted: agent-cadence#TD-358 still has 'prefix' write the version; its correction is agent-cadence#380, open, and should merge before this PR's merge lifts TD-358's gate.",
+   "by": "ao-shiftlead-first-read-td-3506",
+   "to": "second-read",
+   "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3506",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:20:32Z",
+    "ended": "2026-12-23T06:22:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 887709,
+      "cache_write": 106222,
+      "input": 20,
+      "output": 10635,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.62
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 50,
+      "output": 26912,
+      "cache_read": 2451327,
+      "cache_write": 224507,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4124
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:22:50Z"
   }
  ],
  "intent": null,
