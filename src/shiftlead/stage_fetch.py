@@ -23,7 +23,7 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from sessionorc import agent_common, held, ledger, ledgerboard, mail, naming, reports, workorders
+from sessionorc import agent_common, entryid, held, ledger, ledgerboard, mail, naming, reports, workorders
 from sessionorc.models import Session, is_live
 from shiftlead import flow3, repoconfig, stage_audit
 from shiftlead.stage_read import (
@@ -39,7 +39,7 @@ from shiftlead.stage_read import (
 )
 from shiftlead.stage_size import Limits
 
-TD_ID = re.compile(r"TD-[0-9]+")
+TD_ID = re.compile(entryid.ID_ASCII)
 
 
 class LedgerRead(NamedTuple):
@@ -81,7 +81,7 @@ def entry_on(root: Path | str, ref: str, read: LedgerRead, tid: str, index: Ledg
     """Where `tid` stands in `read`, taken at `ref`: open with its own text, archived, or renumbered. An entry in
     neither file and not renumbered is the empty answer, no reading of it this pass."""
     standing = ledger_on(tid, read.text, read.archive, index)
-    names = tuple(dict.fromkeys((tid, f"TD-{ledgerboard._num(tid):03d}")))  # a file's name may be padded, the id not
+    names = tuple(dict.fromkeys((tid, entryid.norm(tid))))  # a file's name may be padded, the id not
     if standing is None:
         return EntryOn(renumbered_to=next(filter(None, (renumbered_on(root, ref, read.rel, n) for n in names)), None))
     if standing.entry != "open":
@@ -461,7 +461,7 @@ def stranded(
             continue
         tid = ref
         # the lane holds the normalized ref (TD-008), the name the ledger's spelling (build-td-8) (TD-2422)
-        spelt = {tid.lower(), f"td-{int(tid[3:])}"} if TD_ID.fullmatch(tid) else set()
+        spelt = set(entryid.name_forms(tid)) if TD_ID.fullmatch(tid) else set()
         if not spelt or s.name not in {f"{k}-{t}" for k in keys for t in spelt}:
             continue
         if not any(p.ref == tid and p.status != "claimed" for p in s.progress):
@@ -521,10 +521,7 @@ def started_by_pass(name: str, lane: list[Any], team: str, doc: Mapping[str, Any
         return False
     ref = str(lane[0])
     if TD_ID.fullmatch(ref):
-        for t in (ref.lower(), f"td-{int(ref[3:])}"):
-            if name.endswith(f"-{t}") and _key_form(name[: -len(t) - 1]):
-                return True
-        return False
+        return any(name.endswith(f"-{t}") and _key_form(name[: -len(t) - 1]) for t in entryid.name_forms(ref))
     if ref.startswith(workorders.PREFIX) or ref.startswith(workorders.PR_PREFIX):
         prefix, _, obj = ref.partition(":")
         key = f"{prefix}-{obj}"

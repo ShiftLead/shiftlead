@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import quote
 
 from sessionorc import board as board_mod
+from sessionorc import entryid
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
@@ -1564,47 +1565,38 @@ def _line_find(rows: list[Mapping[str, Any]]) -> str:
 def _finds(w: str, text: str) -> bool:
     """A find word in a card's or line's find text: an id whole — `TD-7` never finds TD-70 or TD-77 — and a
     title's words as written, anywhere."""
-    if re.fullmatch(r"(?:[\w.-]+#)?td-\d+", w):
+    if entryid.FIND_RE.fullmatch(w):
         return any(t == w or t.endswith("#" + w) for t in text.split())
     return w in text
 
 
 def _find_word(w: str) -> str:
     """A find word as `_find_text` writes it: lower-cased, an id with its number as the ledger writes it."""
-    w = re.sub(r"(?i)\btd-(?=\d)", "TD-", w)
+    w = entryid.upper(w)
     refs = _refs(w) if TD_REF.fullmatch(w) else []
     return (refs[0] if refs else w).lower()
 
 
-def same_td(a: Any, b: Any) -> bool:
-    """Two ids one entry, by number where both are `TD-n` (`TD-9` and a card's `TD-009`), else as written."""
-    a, b = str(a or ""), str(b or "")
-    if re.fullmatch(r"TD-\d+", a, re.I) and re.fullmatch(r"TD-\d+", b, re.I):
-        return int(a[3:]) == int(b[3:])
-    return a == b
-
-
-# the name of the person's own session started **beside another holder** (§4.5 screen 12 *Beside another holder*,
-# TD-1984): `with-td-<n>`, else `with-td-<n>-<k>` for the second to the ninth, tested on the lower-cased name
-BESIDE_RE = re.compile(r"^with-td-(\d+)(?:-[2-9])?$")
+BESIDE_RE = entryid.BESIDE_RE
+same_td = entryid.same  # two ids one entry, by number (`TD-9` and a card's `TD-009`), else as written
 
 
 def beside_td(name: Any, ref: Any) -> bool:
     """`name` is a `with-td-` name (`BESIDE_RE`) on `ref`, its digits compared through `same_td` as `TD-<digits>`
     (so `with-td-1` never meets `TD-12`, and `with-td-012` is `TD-12`)."""
     m = BESIDE_RE.fullmatch(str(name or "").lower())
-    return bool(m) and same_td(f"TD-{m.group(1)}", ref)
+    return bool(m) and same_td(entryid.written(m.group(1)), ref)
 
 
 def started_on(name: Any, lane: Iterable[Any]) -> str:
     """The entry a session being started is on (§4.4 *A start under way is drawn on every page*, TD-3523): the first
     `TD-n` of its lane, else the one its `td-<n>` or `with-td-` name names, else none."""
     for ref in lane:
-        if re.fullmatch(r"TD-\d+", str(ref), re.I):
+        if re.fullmatch(entryid.ID, str(ref), re.I):
             return str(ref)
     low = str(name or "").lower()
-    m = BESIDE_RE.fullmatch(low) or re.fullmatch(r"td-(\d+)", low)
-    return f"TD-{m.group(1)}" if m else ""
+    m = BESIDE_RE.fullmatch(low) or entryid.NAME_RE.fullmatch(low)
+    return entryid.written(m.group(1)) if m else ""
 
 
 def claim_on(s: Mapping[str, Any], ref: str) -> Mapping[str, Any] | None:
@@ -1702,7 +1694,7 @@ def card_session(card: Mapping[str, Any], fleet: Iterable[Mapping[str, Any]] | N
 def _norm_qid(q: Any) -> str:
     """A `<repo>#TD-n` as a `qid`, padded (`TD-3` and `TD-003` one entry); anything else as written."""
     name, _, tid = str(q or "").partition("#")
-    return qid(name, tid) if re.fullmatch(r"TD-\d+", tid) else str(q or "")
+    return qid(name, tid) if entryid.ID_RE.fullmatch(tid) else str(q or "")
 
 
 def item_start(
@@ -2518,7 +2510,7 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     for o in view.get("other") or ():
         o["off"] = status_pick or bool(repos) or bool(words)
     view["find_miss"] = None
-    ref = next(iter(_refs(re.sub(r"(?i)\btd-(?=\d)", "TD-", str(picks.get("find") or "")))), "")
+    ref = next(iter(_refs(entryid.upper(str(picks.get("find") or "")))), "")
     if ref:
         held = {x for c in cards for r in [c.get("top") or {}, *(c.get("rows") or ())] if not r.get("archived")
                 for q in _refs(r.get("qid")) for x in (q, q.rpartition("#")[2])}  # fmt: skip

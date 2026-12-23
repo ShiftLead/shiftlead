@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, ledgerboard, naming
+from sessionorc import adapters, entryid, ledgerboard, naming
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant, must
 from sessionorc.models import (
@@ -665,7 +665,7 @@ def withdrawn_refusal(e: MailEntry) -> str | None:
 
 # -- a question the work settled closes itself (design §4.10, TD-1469) ------------------------------------------------
 _PR_ABOUT = re.compile(r"#(\d{1,6})")
-_TD_ABOUT = re.compile(r"(?i)[a-z]{2,6}-\d{1,4}")
+_TD_ABOUT = re.compile(entryid.ANY_ID, re.I)
 
 
 def _get(e: Any, key: str) -> Any:

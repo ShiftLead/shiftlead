@@ -38,7 +38,7 @@ PROBE = """
 const fs = require("fs");
 const src = fs.readFileSync(process.argv[2], "utf8");
 const AO = {};
-for (const name of ["AO.qRefs = ", "AO.qIdsHave = "]) {
+for (const name of ["AO.entryIds = ", "AO.qRefs = ", "AO.qIdsHave = "]) {
   const s = src.indexOf(name), e = src.indexOf("\\n  };\\n", s);
   eval(src.slice(s, e + 5));
 }

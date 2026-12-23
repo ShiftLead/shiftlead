@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from sessionorc import entryid
 from shiftlead.feedback import UPSTREAM
 
 AREAS = ("shiftlead", "agent-cadence", "ledgerboard")  # a finding's area, a known count's repo
@@ -79,7 +80,7 @@ class Refused(ValueError):
 
 # ── the fields ────────────────────────────────────────────────────────────────────────────────
 
-TD_ID = re.compile(r"TD-\d+")
+TD_ID = re.compile(entryid.ID)
 
 
 def _whole(v: Any, where: str, top: int, *, cap: bool = False) -> int:
@@ -227,9 +228,9 @@ _ID_RE = re.compile(
     r"(?![^\W_])"
 )
 _SECRET_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{32,}")
-_REPO_REF_RE = re.compile(r"(?<![\w.-])([A-Za-z0-9_.-]+)#TD-\d+(?!\d)", re.IGNORECASE)
+_REPO_REF_RE = re.compile(rf"(?<![\w.-])([A-Za-z0-9_.-]+)#{entryid.ID}(?!\d)", re.IGNORECASE)
 _KEPT_NUMBER_RE = re.compile(r"(?<![\w.-])(?:" + "|".join(AREAS) + r")#\d+(?!\d)", re.IGNORECASE)  # not bare
-_BARE_REF_RE = re.compile(r"(?:(?<![\w-])TD-\d+|#\d+)(?!\d)", re.IGNORECASE)
+_BARE_REF_RE = re.compile(rf"(?:(?<![\w-]){entryid.ID}|#\d+)(?!\d)", re.IGNORECASE)
 
 
 def _urls(t: _Text) -> None:

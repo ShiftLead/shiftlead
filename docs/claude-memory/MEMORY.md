@@ -12,7 +12,7 @@
 - [Headless screenshots on kmaster](headless-screenshots-on-kmaster.md) — Playwright from `~/ao-shots/pwlib`; live UI read-only
 - [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` runs its backticks; `--body-file`
 - [Dates are local, but the ledger's are UTC](dates-and-pr-numbers-are-local-and-real.md) — never correct the helper's UTC date
-- [Read inbox before merging](read-inbox-before-merging.md) — a stage never merges; a protected change waits for the person (TD-2869)
+- [Read inbox before merging](read-inbox-before-merging.md) — a stage never merges; with no stage, a protected change waits for the person's read or Go
 - [Retarget a stacked PR with the API](retarget-a-stacked-pr-with-the-api.md) — delete the base branch last
 - [An interactive UI/UX review makes the change visible](ui-review-screenshots.md) — significant UI changes come with shots
 - [Design help text is bound to help.py](design-help-text-is-bound-to-help-py.md) — a design PR never rewords §4.5a's help list

@@ -6,14 +6,13 @@ each name from the app as before.
 
 from __future__ import annotations
 
-import re
 import subprocess
 from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import ledger, reports, teamstore
+from sessionorc import entryid, ledger, reports, teamstore
 from sessionorc import settle as settle_mod
 from sessionorc.models import has_control, is_ended, stop_note
 from shiftlead import doctor, repoconfig, review, teamrun, teams
@@ -144,13 +143,13 @@ LEDGER_FLAG = ledger.NO_KIND
 LEDGER_FLAGS = {"other": ledger.NO_KIND, "evaluation": ledger.NO_LANE}
 LEDGER_FOLD = 4  # a list folds past this many rows, with *+n more*
 PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
-LOCAL_ID = re.compile(r"TD-(\d+)")  # a `blocked_by` item that is a local id, not a decision or `<repo>#` item
+LOCAL_ID = entryid.ID_RE  # a `blocked_by` item that is a local id, not a decision or `<repo>#` item
 
 
 def _tid(item: str) -> str:
     """A local id written `TD-NNN`, as the archive's are (`TD-42` and `TD-042` are one entry), or ''."""
     m = LOCAL_ID.fullmatch(item.strip())
-    return f"TD-{int(m.group(1)):03d}" if m else ""
+    return entryid.spell(m.group(1)) if m else ""
 
 
 def design_builds(
@@ -176,7 +175,7 @@ def design_builds(
     back: dict[str, list[str]] = {}
     for e in entries:
         parts = [_tid(str(x)) for x in [*(e.get("parts_open") or []), *(e.get("parts_archived") or [])]]
-        ids = sorted({x for x in parts if x}, key=lambda x: int(x[3:]))
+        ids = sorted({x for x in parts if x}, key=entryid.number)
         if not ids:
             continue
         mine = {_tid(b) for b in ids}

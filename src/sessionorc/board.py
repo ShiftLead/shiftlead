@@ -41,7 +41,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import gitinfo, ledgerboard, paths, promote, workorders
+from sessionorc import entryid, gitinfo, ledgerboard, paths, promote, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc.ledgerboard import board as lb_board
 from sessionorc.ledgerboard import ledger as lb_ledger
@@ -2006,10 +2006,10 @@ def _gate_live_checks(
     """The open live checks `Blocked by:` the entry `tid`, which `changes` archives, each given its gate in place of
     that id (design §4.9b *A live check waits on a gate for its build to be live*, TD-3420): the files to write beside
     `changes`, and the checks' ids. None where the repo has no `promote:` block: it has no live ref to wait on."""
-    number = int(tid[3:])
+    number = entryid.number(tid)
 
     def names(item: str) -> bool:
-        return bool(ledgerboard.ID_ITEM_RE.match(item)) and int(item[3:]) == number
+        return bool(ledgerboard.ID_ITEM_RE.match(item)) and entryid.number(item) == number
 
     found: list[tuple[str, str, str, dict[str, Any]]] = []
     for path, was in led.files.items():
@@ -2034,7 +2034,7 @@ def _gate_live_checks(
     declared = tuple(ledgerboard.declared(led.texts()[0])[0])
     out: dict[str, str | None] = {}
     for path, text, _, waits in found:
-        name, n = f"live-td{tid[3:]}", 2
+        name, n = f"live-{entryid.slug(tid)}", 2
         while f"event ({name})" in text.lower():  # a gate's name is never reused: its old text would pass at once
             name, n = f"live-{n}", n + 1
         words = (

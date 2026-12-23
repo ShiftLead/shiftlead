@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sessionorc import agent_common, mail, naming, work, workorders
+from sessionorc import agent_common, entryid, mail, naming, work, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc.instants import instant
 from sessionorc.models import PERSON, MailEntry, Session, is_ended, normalize_ref, reference_of
@@ -408,7 +408,7 @@ def opened(
 
 # -- a line the person is asked about (§6 rule 13 *Never stuck*) -------------------------------------------------
 
-_BARE_TD = re.compile(r"(?i)TD-\d+")
+_BARE_TD = re.compile(entryid.ID, re.I)
 
 
 def in_snoozed_fold(e: MailEntry, now: datetime) -> bool:

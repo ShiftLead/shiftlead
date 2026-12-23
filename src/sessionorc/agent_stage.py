@@ -19,7 +19,7 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
@@ -209,7 +209,7 @@ def held_ref(ref: str, *, jobs: bool = False) -> bool:
     """Whether `ref` is what a stage's session holds: an entry; with `jobs`, also a built-in seat's job's work order
     (`board:<8 hex>`, `pr:<n>`, §4.9d *How each one runs*) or an audit run's lease (`audit:<team>/<audit>`, §4.9c
     *Audits start on a clock*), whose outcomes the body takes too (TD-2053)."""
-    if ref.startswith("TD-"):
+    if entryid.has_prefix(ref):
         return True
     return jobs and bool(HELD.fullmatch(ref))
 

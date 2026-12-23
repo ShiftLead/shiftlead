@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import ledgerboard, reports, workorders
+from sessionorc import entryid, ledgerboard, reports, workorders
 from sessionorc.instants import instant
 from sessionorc.models import PERSON as PERSON_ID
 
@@ -63,7 +63,7 @@ def brief_dir() -> Path:
 
 WORK_OFF = "director.work is off (design §4.9b *On by the person's choice*): the Director card's work toggle"
 
-_ENTRY = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#(?P<id>TD-\d+)$")
+_ENTRY = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#(?P<id>" + entryid.ID + r")$")
 _PR = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#(?P<n>[1-9]\d*)$")
 _GAP = re.compile(r"^(?P<repo>[A-Za-z0-9._/-]+)#gap:(?P<slug>[a-z0-9][a-z0-9-]{0,63})$")
 
