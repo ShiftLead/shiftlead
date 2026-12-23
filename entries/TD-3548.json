@@ -2,22 +2,29 @@
  "id": "TD-3548",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3548",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3548",
  "pr": 6713,
- "entered_at": "2026-12-23T23:43:00Z",
+ "entered_at": "2026-12-23T23:46:16Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "620829bc7b237405451e963c7152b46a635eb38c",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T23:43:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 620829bc. Two minor findings. (1) minor: docs/synopses/TD-3548.md 'What you will see' says a build session's worktree goes when it closes; one holding workers-api/.dev.vars, or workers-api/.wrangler if contractmatch leaves it off, is still kept (docs/history/TD-3548.md, TD-3784). (2) minor: docs/ledger/TD-3784.md puts its first Done-when bullet on the '**Done when:**' line, so it does not render as a list item.",
+   "by": "ao-shiftlead-first-read-td-3548",
+   "to": "second-read",
+   "head": "620829bc7b237405451e963c7152b46a635eb38c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3548",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:44:10Z",
+    "ended": "2026-12-23T23:46:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1136074,
+      "cache_write": 104536,
+      "input": 26,
+      "output": 11477,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6466
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T23:46:16Z"
   }
  ],
  "intent": null,
