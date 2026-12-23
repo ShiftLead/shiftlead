@@ -3778,6 +3778,11 @@ teams:
   next usable login below it in the list first, and pauses, as above, only where there is none, even while an earlier login is usable
   (a running session never moves back up, §4.9e *A session moves down the list*).
 
+  **A tool with no usage reading** (TD-3522, *designed, not built*, TD-3612) gives the gate no number, so the gate never
+  pauses a session on it. That is why no session runs unattended on such a tool until the person allows it (§4.3
+  *Unattended work needs a usage reading and a limit*); once allowed, the gate stays out of it, and the session runs
+  until it reads `limited`, where its adapter can tell.
+
   **A reserve is the account's** (TD-1581; Paul, 2026-11-10: *one reserve per account, and no profile
   keeps a reserve of its own*). A quota is one number per account, so its reserve is too.
   - **The key.** `usage_gate:` is keyed by the account's usage key, `<adapter>:<account>` — the profile's
