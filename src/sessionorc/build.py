@@ -19,7 +19,7 @@ from typing import Any
 from sessionorc.instants import instant
 
 # What "moved on" is measured against: what is merged, as the checkout last fetched it. The promote
-# rule is *after a merge that should be live, with `main` clean and current* (CLAUDE.md).
+# rule is *after a merge that should be live, with `main` clean and current* (docs/promote.md).
 REF = "origin/main"
 
 

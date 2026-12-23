@@ -12,4 +12,4 @@ A `!` command Paul types into a Claude Code session runs in that session's shell
 
 **Why:** the host agent decides who asks from the caller's environment, and a `!` shell inherits the session's.
 
-**How to apply:** for an act only the person may do, give Paul the command for his own terminal (or the page's control), never a `!` line. Once the live install holds TD-2420, `ao service install` from a `!` line needs no prefix; before that, prefix `export XDG_RUNTIME_DIR=/run/user/$(id -u);`. Check linger with `loginctl show-user "$USER" -p Linger`. See [[shiftlead-is-pinned-run-dev-cadence-scripts]].
+**How to apply:** for an act only the person may do, give Paul the command for his own terminal (or the page's control), never a `!` line. Once the live install holds TD-2420, `ao service install` from a `!` line needs no prefix; before that, prefix `export XDG_RUNTIME_DIR=/run/user/$(id -u);`. Check linger with `loginctl show-user "$USER" -p Linger`. See AGENTS.md on the pinned agent-cadence.

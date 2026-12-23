@@ -55,6 +55,7 @@ const advance = async (ms) => {
 };
 global.setTimeout = (f, ms) => { const t = { f, at: now + (ms || 0) }; timers.push(t); return t; };
 global.clearTimeout = (t) => { timers = timers.filter((x) => x !== t); };
+Date.now = () => now;  // the gate spaces its unasked reads by the clock (TD-3482)
 global.setInterval = noop;
 global.sessionStorage = { getItem: () => null, setItem: noop, removeItem: noop };
 global.localStorage = { getItem: () => null, setItem: noop };

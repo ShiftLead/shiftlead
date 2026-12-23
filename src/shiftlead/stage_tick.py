@@ -291,6 +291,7 @@ def run(
     boards: Mapping[str, Any] | None = None,
     registries: Mapping[str, Collection[str]] | None = None,
     unserved: Collection[str] = (),
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
@@ -300,7 +301,8 @@ def run(
     checkouts of the repo, apart from `checkouts`, which adds its sessions' repos. `unserved` is the home's reading's
     lack words where the repo reads unserved (§5 *The seams*): then no team reads as started, so no entry, next stage
     or audit is offered, and no `merging` record's gate is run; the rest of the pass runs as on any (§4.9d *A team
-    whose repo is unserved is not started*, TD-2936)."""
+    whose repo is unserved is not started*, TD-2936). `disk_full` is each host's full temporary disk spells, by host
+    (§4.6, §4.9c act 4, TD-3461)."""
     root = Path(root)
     served = not unserved
     now = now or datetime.now(UTC)
@@ -373,6 +375,7 @@ def run(
             limits=stage_size.limits(teams.get(team)),
             gates=served,
             jobs=jobs,
+            disk_full=disk_full,
         )
 
     held: list[orgmod.Org | None] = []
@@ -444,6 +447,7 @@ def run(
                 ref=ref,
                 room_out=room_out,
                 protected=protected,
+                disk_full=disk_full,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -469,6 +473,7 @@ def run(
             room_out=room_out,
             visited=visited,
             gate_land=kept.gate_land or stage_merge.gate_and_land(root),
+            disk_full=disk_full,
         )
         got = dataclasses.replace(got, audits=audits)
     except Exception:  # noqa: BLE001 — the audits' pass failing is a log line and never the teams' pass
@@ -661,6 +666,7 @@ def _jobs(
     ref: str = "",
     room_out: dict[str, dict[str, Any]] | None = None,
     protected: Collection[str] | None = None,
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -714,6 +720,7 @@ def _jobs(
         reread=stage_merge.head_of(root),
         root=root,
         protected=protected,
+        disk_full=disk_full,
     )
 
 
@@ -846,6 +853,7 @@ def _audits(
     room_out: dict[str, dict[str, Any]] | None = None,
     visited: list[str] | None = None,
     gate_land: tuple[stage_merge.Gate, stage_merge.Land] | None = None,
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
 ) -> tuple[stage_audit_pass.AuditStep, ...]:
     """Act 6 over the started teams' audits. A run's session launches on its team's host from the flow in force, its
     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
@@ -937,6 +945,7 @@ def _audits(
         may_start=True,
         limits={t: stage_size.limits(teams.get(t)) for t in started},
         agent_start=stage_audit_measure.AGENT_START,
+        disk_full=disk_full,
     )
     steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
     if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full

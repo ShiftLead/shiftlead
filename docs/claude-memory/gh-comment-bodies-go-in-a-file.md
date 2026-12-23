@@ -19,4 +19,4 @@ is also the fix when it happens.
 (`cat > "$SCRATCH/body.md" <<'EOF' … EOF`), then `gh pr comment N --body-file "$SCRATCH/body.md"`.
 A single-quoted heredoc delimiter is what makes it literal.
 
-Related: [[open-the-pr-before-writing-its-number]].
+Related: cadence §2.8.
