@@ -33,7 +33,7 @@
   {{ col_head(c.name, c.n, c.kinds, c.people) }}
   {% for r in c.claimed %}<div class="bclaim">{{ brow(r, c.key) }}<div class="meta bdoing">{{ r.holders | join(', ') }}{% if r.doing %} · {{ r.doing }}{% endif %}</div></div>{% endfor %}
   {% for e in c.orders %}{{ order_row(dict(e, repo_name=name), c.key, false) }}{% endfor %}
-  {% if c.groups %}<div class="qcards bcards" data-upnext='{{ bd.upnext | tojson }}' data-scope="{{ name }}">
+  {% if c.groups %}<div class="qcards bcards" data-uprank='{{ bd.upnext | tojson }}' data-scope="{{ name }}">
   {% for g in c.groups %}
     <div class="qcard bcard{% if g.up %} g-up_next{% elif g.wait %} g-waiting{% endif %}" data-card="{{ g.card }}" data-ids="{{ g.ids | join(' ') }}"{% if g.up %} data-up="1"{% endif %}>
       {% if bd.numbered %}<div class="bgut">{% if g.up %}<span class="qgrip" draggable="true" title="moves {{ g.rows[0].show }}'s card">⋮⋮</span><span class="qplace"{{ help_attr('up-next-number') }}>{{ g.place or '' }}</span><span class="qmoves"><button type="button" class="qmove" data-move="top" title="moves {{ g.rows[0].show }}'s card to the top of this repo's Up next" aria-label="to the top">⤒</button><button type="button" class="qmove" data-move="up" title="moves {{ g.rows[0].show }}'s card up one" aria-label="up one">↑</button><button type="button" class="qmove" data-move="down" title="moves {{ g.rows[0].show }}'s card down one" aria-label="down one">↓</button></span>{% elif g.wait %}<span class="qplace qwait"{{ help_attr('wait-column') }}><span class="qn">{{ g.wait.column }}</span>{% if g.would_be %}<span class="qwouldbe">would be {{ g.would_be }} in {{ name }}</span>{% endif %}</span>{% endif %}</div>{% endif %}
