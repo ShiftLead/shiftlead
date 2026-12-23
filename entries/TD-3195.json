@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3195",
+ "holder": null,
  "branch": "build-td-3195",
  "pr": 6476,
  "entered_at": "2026-12-23T01:04:24Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "1dcec8e6a9ee129d63ffa3e8279bf9aee39006a5",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1dcec8e6a9ee129d63ffa3e8279bf9aee39006a5",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -491,6 +496,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T01:04:24Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1dcec8e6a9ee129d63ffa3e8279bf9aee39006a5. No findings. In the protected files (src/sessionorc/agent.py, agent_ops.py): the operation opens only for a page's press of its own kind, below create's argument checks and after close's id check; a call routed to another host opens none; I found no task started inside a create or close that later marks a board or ledger row, so the press's context leaks into no other operation; a failed Close or start matches no board or ledger row's error line. On the page: a done, failed and lost Close, Resume, Start session and Open a session each do what design 4.4 says; a second Start session press waits on the first under the entry's lock. Design 4.4 and 4.5, the history and TD-3523, TD-3524 and TD-3525 agree with the code; the three screenshots match their lines and the page_widths line is there. The branch merges cleanly into main as it stands. I ran test_press_ops_js, test_slow_home, test_queue_start and test_ui_entry at this head: 89 passed. I did not run the whole suite; cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-protected-read-td-3195",
+   "to": "merge",
+   "head": "1dcec8e6a9ee129d63ffa3e8279bf9aee39006a5",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3195",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T01:05:17Z",
+    "ended": "2026-12-23T01:07:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 978674,
+      "cache_write": 164362,
+      "input": 18,
+      "output": 10792,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7265
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T01:07:19Z"
   }
  ],
  "intent": null,
@@ -537,6 +583,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "1dcec8e6a9ee129d63ffa3e8279bf9aee39006a5",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
