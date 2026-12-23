@@ -1844,9 +1844,11 @@ def test_a_switched_teams_head_presses_start_and_wind_down_after_the_cut_over(wo
     got = head_of()
     assert 'data-team-act="stop" data-team="solo"' in got and 'data-team-act="start"' not in got
     assert "Start or wind down on Sessions" not in got
+    assert 'data-tip="wind-down-mark"' in got  # titled as the Sessions card's (TD-2717)
     head.update(word="stopped", by="person", finishing=1)
     got = head_of()
     assert 'data-team-act="start" data-team="solo"' in got and 'data-team-act="stop' not in got
+    assert 'data-tip="start-mark"' in got
     said = client.post("/api/teams/solo/stop", json={})
     assert said.status_code == 200 and said.json()["text"] == "solo wound down"
     assert client.post("/api/teams/solo/start", json={}).status_code == 200
