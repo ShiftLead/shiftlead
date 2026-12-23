@@ -2,17 +2,18 @@
  "id": "TD-3442",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3442",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3442",
  "pr": 6632,
- "entered_at": "2026-12-23T14:24:42Z",
+ "entered_at": "2026-12-23T14:31:44Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cdb175fb088a625ea20345a09c0032fbc1bd769b",
+   "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:24:42Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "First read at 550d47a7a: ready. The second read's four findings are answered. Three small ones, none blocking. (1) The quiet-patch check does not cover the tick as worded. TD-3680 builds tests/patch_sites.py for the UI's modules only, yet \u00a74.4 How a slice lands has TD-3689 to TD-3697 list patches on tick modules and on the host agent from it, and no entry asks for that. A module-level patch left behind in the tick also fails nothing: the HostAgent guard covers only names taken off the host agent, so the synopsis's 'a new check fails on one left behind' holds for the pages and only partly for the loop. TD-3680 or TD-3689 should say the tool covers these, or the claim should narrow. (2) \u00a74.4 says making a rule's facts is cheap because they are live objects. TD-3691's SeatFacts holds _graph(), a new dict of all records built at each call plus a hosts-file read per linked host, and settings_mod.load(), a file open and deep copy. _seat_due would pay both for every seat every tick, where today only some triggers load settings. Drop the claim, or have the facts made once per pass or the two fields read only when a rule needs them. (3) TD-3683 says the form and Add entry are about 740 and 730 lines of one 1,241-line function. The two sum to more than that: the script's part rows count helpers outside the function.",
+   "by": "ao-shiftlead-first-read-td-3442",
+   "to": "second-read",
+   "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3442",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:25:41Z",
+    "ended": "2026-12-23T14:31:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3833334,
+      "cache_write": 170201,
+      "input": 54,
+      "output": 30138,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3656
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 74,
+      "output": 56839,
+      "cache_read": 4369187,
+      "cache_write": 271389,
+      "turns": 37,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.091
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:31:44Z"
   }
  ],
  "intent": null,
