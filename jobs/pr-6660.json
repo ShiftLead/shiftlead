@@ -9,20 +9,24 @@
  "holder": null,
  "branch": "lift/TD-3585/live-td3699",
  "pr": 6660,
- "entered_at": "2026-12-23T17:52:19Z",
+ "entered_at": "2026-12-23T17:52:32Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
+   "passed": true
   }
  },
  "history": [
@@ -43,7 +47,21 @@
    "to": "protected-read",
    "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
    "at": "2026-12-23T17:52:19Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
+   "at": "2026-12-23T17:52:32Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
