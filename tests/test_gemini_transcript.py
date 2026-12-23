@@ -411,12 +411,54 @@ def test_a_kept_copy_is_drawn_as_the_line_its_record_held(tmp_path):
     records = [
         user("a", "1", sent, displayContent=[{"text": "Summarise @notes.txt"}]),
         user("s", "2", ["<state_snapshot>\nthe summary\n</state_snapshot>"]),
+        {"id": "ack", "timestamp": "2", "type": "gemini", "content": "Got it. Thanks for the additional context!"},
         user("copy", "2", sent),
         user("other", "2", ["a copy of no record", "alpha file"]),
         {"$patch": {"removeIds": ["a"]}},
     ]
     p.write_text("".join(json.dumps(r) + "\n" for r in records))
-    assert [e.text for e in t.read(p).entries] == ["Summarise @notes.txt"]
+    assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == ["Summarise @notes.txt"]
+
+
+@pytest.mark.parametrize(
+    "lead", ["<scratchpad>\nwhat was done\n</scratchpad>\n\n", "```xml\n", "Here is the snapshot:\n"]
+)
+def test_a_summary_is_left_out_whatever_the_model_wrote_before_its_tag(tmp_path, lead):
+    """The record is the model's raw answer: nothing promises it opens with the tag."""
+    tag = b'"text":"<state_snapshot>'
+    data = FIXTURE.read_bytes()
+    assert data.count(tag) == 1
+    p = tmp_path / "chat.jsonl"
+    p.write_bytes(data.replace(tag, b'"text":"' + json.dumps(lead)[1:-1].encode() + b"<state_snapshot>"))
+    assert t.prompts(p)[0] == t.prompts(FIXTURE)[0]
+    assert t.read(p).entries[0].text == t.read(FIXTURE).entries[0].text
+    assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == [
+        e.text for e in t.read(FIXTURE).entries if e.kind == "prompt"
+    ]
+
+
+def test_a_read_that_ends_anywhere_in_a_compress_lists_no_line_twice(tmp_path):
+    """The tool appends the summary, its answer and the kept turns one by one: a cursor may land between any two."""
+    lines = FIXTURE.read_bytes().splitlines(keepends=True)
+    summary = next(i for i, b in enumerate(lines) if b"<state_snapshot>" in b)
+    whole = [x.text for x in t.prompts(FIXTURE)[0]]
+    p = tmp_path / "chat.jsonl"
+    for cut in range(summary, summary + 6):
+        p.write_bytes(b"".join(lines[:cut]))
+        first, _leading, cursor = t.prompts(p)
+        p.write_bytes(b"".join(lines))
+        later = t.prompts(p, cursor)[0]
+        assert [x.text for x in first + later] == whole, cut
+
+
+def test_a_typed_line_that_mentions_the_snapshot_tag_is_listed(tmp_path):
+    line = "What writes <state_snapshot> here?"
+    p = _write(tmp_path / "c.jsonl", [_meta(), _user("u1", line)])
+    assert t.prompts(p)[0] == []  # it may yet be a summary: the cursor waits for what answers it
+    assert t.prompts(p)[2] < p.stat().st_size
+    _write(p, [_meta(), _user("u1", line), _gemini("g1", "The tool does.")])
+    assert [(x.text, x.reply) for x in t.prompts(p)[0]] == [(line, "The tool does.")]
+    assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == [line]
 
 
 # -- weights (TD-3616) ----------------------------------------------------------------------------------
