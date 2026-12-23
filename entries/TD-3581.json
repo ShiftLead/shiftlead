@@ -2,22 +2,29 @@
  "id": "TD-3581",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3581",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3581",
  "pr": 6585,
- "entered_at": "2026-12-23T06:46:58Z",
+ "entered_at": "2026-12-23T06:54:21Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "72ab8f1118783214abc938a901c40c1cf84ca8bc",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:46:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 72ab8f1. The keeper, made_from, the rows line, the smoke and the brought-to-present design do what TD-3581's Done when and design 4.4 (What a build costs) say. Every home path that changes a repo's view moves its count, so no event the keeper now ignores hides a change. tests/test_ui_rows.py and tests/test_smoke.py pass (165), and cadence/precheck is green on this head. I broke rows.py seven ways: five made exactly the matching test fail; the other two (a build that takes back every ask, an unnamed root counted as met) made several fail or time out. One finding, not blocking: tests/test_ui_rows.py, test_every_ask_but_an_events_runs_its_build_when_the_build_under_way_meets_every_event[minute] still passes with 'self._due = None' added in _put, because the next 0.5 s TICK asks again inside _until's 5 s, so it does not hold that the minute's ask made during a build survives it. The press, stir, get, session, gone, inbox, op and resubscribe cases do fail on that change, and they share the same _due, so the behaviour is covered. To fix it, stop the ticker after its first ask, or assert keeper._due is still set right after the build is put in place.",
+   "by": "ao-shiftlead-review-td-3581",
+   "to": "protected-read",
+   "head": "72ab8f1118783214abc938a901c40c1cf84ca8bc",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3581",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:47:07Z",
+    "ended": "2026-12-23T06:54:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 890942,
+      "cache_write": 143589,
+      "input": 18,
+      "output": 10151,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.53
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:54:21Z"
   }
  ],
  "intent": null,
