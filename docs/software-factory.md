@@ -1,8 +1,8 @@
 # Is ShiftLead a software factory?
 
 **Mostly yes: it is the control system for a software factory that you still run.** Work goes in as written entries,
-passes through design, build and review done by AI agent sessions, and comes out merged. You decide what gets
-built, answer what the agents cannot, and can take over any session. ShiftLead is not a "dark factory", where nobody
+passes through build and review by AI agent sessions, with a design step first where it needs one, and comes out
+merged. You set the direction, answer what the agents cannot, and can take over any session. ShiftLead is not a "dark factory", where nobody
 reads the code and nobody is needed.
 
 This page is for a person deciding whether ShiftLead fits, and for an AI asked the same question. It explains the
@@ -27,19 +27,21 @@ design and does not define it: where the two differ, [the design](design.md) is 
 | In a factory | In ShiftLead | Design |
 |---|---|---|
 | Work order | A ledger entry, one file each, held by one session at a time | [§4.4](design/4.4-host-agent.md) |
-| Production line | A flow: design, build and review stages, where each outcome has one destination | [§4.9c](design/4.9c-flows.md) |
+| Production line | A flow: a list of stages (design, build, review), where each outcome has one destination. You pick a team's flow | [§4.9c](design/4.9c-flows.md) |
 | Workers | Agent sessions in tmux on your own machines, each stage on the model its flow names | [§4.1](design/4.1-session-substrate.md), [§4.9d](design/4.9d-teams.md) |
 | Inspection | Independent review, by another session or (on the simplest flow) a fresh subagent, then the repo's merge gate | [§4.9c](design/4.9c-flows.md) |
 | Rework limit | A limit on how often work may be sent back before it comes to you | [§4.9c](design/4.9c-flows.md) |
-| Process audit | Docs and tests audits that start on a clock or a count of merges | [§4.9c](design/4.9c-flows.md) |
-| Capacity | Run windows, and a usage reserve that pauses work before an account's limit | [§6](design/6-policies.md) |
-| Shipping | The home merges; a promote makes it live, and a failed smoke test puts the old copy back | [§6](design/6-policies.md) |
+| Process audit | On the fullest built-in flow, docs and tests audits that start after a number of merges | [§4.9c](design/4.9c-flows.md) |
+| Capacity | Start and stop times, and a usage reserve that pauses unattended work before an account's limit (Claude Code only so far: ShiftLead cannot yet read Gemini CLI's or Grok Build's usage) | [§6](design/6-policies.md) |
+| Shipping | ShiftLead merges. Where a repo says how to deploy, you press **Promote** or turn on automatic promotion; where it also names a smoke test, a failure puts the old copy back | [§6](design/6-policies.md) |
 | Calling the supervisor | `needs-you`, the Inbox and the Queue | [§4.5](design/4.5-ui.md) |
 
 ## Where it differs, on purpose
 
 - **You are in every flow, and are no stage of one.** Questions of product and direction come to you, and so does work
   that hits its limit. Routine work can merge without you, once its reviews and the gate pass.
+- **Agents add to the work list too.** An audit or a session files the problems it finds as entries, and a team may take
+  one without asking you. An entry you want kept back has to be marked as waiting for your decision.
 - **It runs the agents; it is not one.** Claude Code, Gemini CLI and Grok Build do the work, under your own logins and in
   terminals you can open. ShiftLead supplies the organisation around them: who may act on whom, what is reviewed, when
   work pauses, and that nothing is stranded ([§4.5c](design/4.5c-product-direction.md)).
