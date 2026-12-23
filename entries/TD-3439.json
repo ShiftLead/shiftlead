@@ -2,18 +2,19 @@
  "id": "TD-3439",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3439",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3439",
  "pr": 6637,
- "entered_at": "2026-12-23T14:43:23Z",
+ "entered_at": "2026-12-23T14:46:35Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "9db47368a4a8fe824221373f6631091392db818c",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "9db47368a4a8fe824221373f6631091392db818c",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:43:23Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9db47368 (PR #6637). The audit, its clock, the brief's three new kinds, what is no finding, the filing rules and the cost figures hold against the design and the code (1305 counted merges in 30 days is 32 runs, about 600 under src/** is 14; the end already takes a filing pull request that changes an open entry's file). One finding blocks. 1. BLOCKING. docs/design/4.9c-flows.md, 'It leaves a finding only to an audit that runs': the rule does not do what the history line says it does ('only to one that would read it'). A listed audit whose touching: takes the merge has, in the usual case, already read it. Docs and Tests run every 20 counted merges and Code every 40, all first due at once, so at a code run the first half of its range was read by the other two audits a run ago and the second half is being read by runs started at the same tick. A wrong document or weak test the code run meets in the first half is one that audit read past and did not file: it is left, and no run reads that merge again. The first read's finding 1 (a file reached by the repo-wide search, from a merge before the other audit's range) is the same hole and is still open at this head. Leaving saves nothing that 'Nothing twice' does not already save, since an open entry stops a second filing. Cure: the run confirms and files any wrong document, weak test or code against the design it meets, unless an open entry covers it; the waste sentence can stay as it is. Then the list of the flow's other audits in every audit's prompt has no use left here: take it out of the bullet, out of TD-3703 (its 'one code change', its Location's stage_audit_start.py and its third Done-when test), out of the PR body and the third history line, and reword the synopsis line 'left to that audit if the project runs one'. If leaving is kept for wording a docs audit with fixes: would mend itself, say that as the reason and keep it to that case. This mechanism was added for the first read's finding and has now failed two reads: ask whether it is needed. 2. Not blocking. Same section, 'Old code is not read through': 'shiftlead's older code has been searched for repeated rules alone, twice' is not so. TD-3445's Why records the pilot of 2026-12-17 that read about 18% of agent.py and agent_tick.py for defects and found TD-3443 and TD-3444, the trial this bullet takes its eleven million tokens from. Drop the sentence or name the pilot. (The first read's finding 2, unanswered at this head.) 3. Not blocking. docs/synopses/TD-3439.md, 'What it assumes', leaves out an assumption the design makes: that a finding left to another audit will be found by that audit. If finding 1's cure is taken the assumption goes and the section is right as it stands; if leaving is kept, it needs this bullet.",
+   "by": "ao-shiftlead-second-read-td-3439",
+   "to": "design",
+   "head": "9db47368a4a8fe824221373f6631091392db818c",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3439",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:44:09Z",
+    "ended": "2026-12-23T14:46:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 878296,
+      "cache_write": 84528,
+      "input": 22,
+      "output": 8738,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8778
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:46:35Z"
   }
  ],
  "intent": null,
