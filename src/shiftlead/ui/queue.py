@@ -671,8 +671,14 @@ def design_link(
     hit = index.get(DESIGN_KEY + ref)
     if not hit or not hit[0].isdigit():
         return {}
-    syn = synopsis_view(index.get(SYNOPSIS_KEY + ref))
+    raw = index.get(SYNOPSIS_KEY + ref)
+    syn = synopsis_view(raw)
     out: dict[str, Any] = {"synopsis": syn} if syn else {}
+    # where a card's page reads its words (§4.5 screen 12, TD-3495): a design's own alone. A build's question, linked
+    # to its `Part of:` parent's design, keeps its own *context* there
+    if raw and len(raw) > 5 and raw[4] and raw[5]:
+        url = review_mod.pr_url(hit[1], int(hit[0])) if hit[1] else ""
+        out["synopsis_src"] = {"root": raw[3], "sha": raw[4], "path": raw[2], "pr": int(hit[0]), "pr_url": url}
     own = str(e.get("pr") or "").strip().lstrip("#")
     if (n := int(hit[0])) == (int(own) if own.isdigit() else None):
         return out  # its own `#n` is the design's: the number is not repeated, the synopsis is drawn (TD-1536)
@@ -1348,6 +1354,7 @@ def attach(
                 # the design PR it links, *· design #n* (TD-1531), and its synopsis (TD-1536)
                 **({"design_pr": e["design_pr"]} if e.get("design_pr") else {}),
                 **({"synopsis": e["synopsis"]} if e.get("synopsis") else {}),
+                **({"synopsis_src": e["synopsis_src"]} if e.get("synopsis_src") and not raw else {}),
                 **({"row": dict(e), "tied": e.get("tied"), "repo": _repo_of(e)} if raw else {}),
             }
         )

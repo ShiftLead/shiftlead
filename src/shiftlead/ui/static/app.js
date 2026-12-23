@@ -1437,7 +1437,8 @@
   // an element's markup as the page drew it (§4.5 *Page loads*: *What the browser adds is not a change*): its HTML
   // with what the browser added left out — a filled menu's items, the fill's record and the place it was put at —
   // so a card's page that compares a re-read with what is drawn never reads a menu opened and closed as a change
-  AO.asDrawn = function (el) {
+  AO.asDrawn = (el) => formOf(drawnClone(el));
+  function drawnClone(el) {
     const c = el.cloneNode(true);
     // the `title` that `helps.js`' listener set on a control carrying `data-tip` (TD-3298): a control hovered once is
     // not taken for a changed one
@@ -1458,8 +1459,8 @@
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
       if (m) { [...m.children].filter((x) => x.hasAttribute("data-lazyitem")).forEach((x) => x.remove()); m.removeAttribute("style"); }
     });
-    return formOf(c);
-  };
+    return c;
+  }
   // the words the page's clock writes (the one-second tick, `showLocalTimes`) are emptied: they move while a reading
   // stands still. The instant each is written from (`data-since`, `data-deadline`, `data-at`) stays (TD-3398)
   const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .endsin[data-deadline], .localtime[data-at]";
@@ -1482,8 +1483,17 @@
   }
   // a reading's copy of an element, in its compared form: what the Queue's patch records and compares
   AO.compared = (el) => formOf(el.cloneNode(true));
-  // whether a reading's copy of an element is the one drawn, what the browser added and its clock wrote left out
-  AO.sameDrawn = (el, from) => AO.compared(from) === AO.asDrawn(el);
+  // what the person pressed on an element, taken off a clone of the drawn one and of the reading's alike: the `open`
+  // of a fold they pressed (`AO.pressedFold`) and a synopsis's **Show the rest**, neither of them a change
+  function unpressed(c) {
+    [c, ...c.querySelectorAll("details[data-fold]")].filter((d) => d.matches("details[data-fold]") && AO.pressedFold && AO.pressedFold(d.dataset.fold))
+      .forEach((d) => d.removeAttribute("open"));
+    c.querySelectorAll(".qsynmore").forEach((b) => { b.setAttribute("aria-expanded", "false"); b.textContent = "Show the rest"; });
+    return c;
+  }
+  // whether a reading's copy of an element is the one drawn, what the browser added, its clock wrote and the person
+  // pressed left out
+  AO.sameDrawn = (el, from) => formOf(unpressed(from.cloneNode(true))) === formOf(unpressed(drawnClone(el)));
   document.addEventListener("focusin", fillAt, true);
   // a menu item the arrow keys can stand on: not disabled, and not a move a touch screen draws on the card instead
   AO.qTakesFocus = (x) => !x.disabled && !(x.matches && x.matches('.qmove:not([data-move="top"])')
@@ -1815,6 +1825,7 @@
       });
       box.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (send.disabled) return;  // the card has left the Queue: Ctrl+Enter sends no more than the button does
         if (text.value.trim() || o.empty) close({ text: text.value, kind: "ask", about: "" });
         else text.focus();
       });
@@ -3597,6 +3608,8 @@
   // from the person's press on the summary, never from `toggle`, which a fold drawn open fires too;
   // the capture runs before the summary's own toggling, so `d.open` is the state being left.
   const foldsOpen = new Set(), foldsShut = new Set();
+  AO.pressedFold = (id) => foldsOpen.has(id) || foldsShut.has(id);
+  AO.shutFold = (id) => foldsShut.has(id);
   document.addEventListener?.("click", (ev) => {
     const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary");
     const d = s && s.parentElement;
@@ -3626,7 +3639,7 @@
       else if (foldsOpen.has(d.dataset.fold)) { d.open = true; AO.fillFold(d); }
     });
     // a row a poll redrew keeps its links, from what its context knows, asking nothing (§4.6, TD-1108)
-    (root ? $$(".mailrow[data-paths-ctx]", root) : []).forEach((row) => AO.linkItem(row, row, true));
+    (root ? $$(AO.PATH_ROWS, root) : []).forEach((row) => AO.linkItem(row, row, true));
   };
   // a menu (`details.more`: a Queue card's ⋯, a row's Snooze) the person has open when a re-read swaps the HTML
   // under it is opened again on the fresh copy (TD-1315), as a session card's delta keeps its menu (TD-121): keyed by
@@ -3671,7 +3684,7 @@
       (d.querySelectorAll ? $$("details.fold[data-fold]", d) : []).forEach((x) => {
         if (foldsShut.has(x.dataset.fold)) x.open = false; else if (foldsOpen.has(x.dataset.fold)) x.open = true;
       });
-      const row = d.closest && d.closest(".mailrow[data-paths-ctx]");  // its paths, linked (§4.6, TD-1108)
+      const row = d.closest && d.closest(AO.PATH_ROWS);  // its paths, linked (§4.6, TD-1108)
       if (row && AO.linkItem) AO.linkItem(row, d, false);
     };
     d.dataset.filled = "1";
@@ -7713,6 +7726,9 @@
   // one the person's own press answered, and the bar reads *done* or *no longer on the Queue* alone.
   const CARD_FROM = "qcardfrom";  // the tab's entry the Queue writes before it opens a card's page (TD-1763)
   const CARD_OPEN_GROUPS = { in_progress: "In progress", waiting: "Waiting", up_next: "Up next" };
+  // the parts of the card a patch draws again where they differ (its items and rows are patched unit by unit)
+  const CARD_PARTS = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qpword", ".qhead .qsaid", ".qhead .qtally",
+    ".qhead .qright", ".qcard > .qblock", ".qbody > .qunder", ".qbody > .qnotices", ".qcard > .qtrack", ".qleftn"];
   // the bar's words for a card's page, in the design's order; `d` from `AO.cardDiff`
   AO.cardBarParts = (d) => {
     const s = (n) => (n === 1 ? "" : "s"), parts = [];
@@ -7735,6 +7751,10 @@
   // patch or a whole draw replaces the node the ring was on (TD-1791)
   AO.ringAddress = function (page, lists, search, byId) {
     const a = AO.cardAddress(lists, search, byId), el = a.it || a.at;
+    // a row in a closed fold is opened to (the page's *n done*, TD-3495), but a fold the person shut stays shut
+    for (let d = el && el.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) {
+      if (!(AO.shutFold && d.dataset && AO.shutFold(d.dataset.fold))) d.open = true;
+    }
     if (el && !el.classList.contains("qring")) {
       $$(".qring", page).forEach((x) => x.classList.remove("qring"));
       el.classList.add("qring");
@@ -7791,12 +7811,28 @@
     // the reading's validator (§4.5 *Responsiveness* rule 4, TD-3481): set where `reading` is set and nowhere else;
     // `owes` while a press's keep has been live at a send and no body to a read sent with none live is taken yet
     let tag = "", owes = false;
-    // the Read and ✓ n done folds open, the card never folded (§4.5a *Card page*); the Queue's move controls are its own
-    function openFolds(root) {
-      $$("details.qread, details.qfold", root).forEach((d) => { d.open = true; });
-      $$(".qcard", root).forEach((c) => c.classList.remove("folded"));
-      $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
+    // the notes open, the *n done* fold as the person left it (§4.5 screen 12 *The ticket card's page*); a completed
+    // line's body open; a synopsis the person opened past its first section stays open through a redraw
+    const synOpen = new Set();
+    function synShow(panel, on) {
+      panel.classList.toggle("open", on);
+      const b = $(".qsynmore", panel);
+      if (b) { b.setAttribute("aria-expanded", String(on)); b.textContent = on ? "Show less" : "Show the rest"; }
     }
+    function openFolds(root) {
+      // a fold the person shut stays shut: its own toggle is a re-read's cue, which would open it again (TD-3495)
+      $$("details.qread", root).forEach((d) => { if (!AO.shutFold(d.dataset.fold)) d.open = true; });
+      $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
+      $$(".qaboutp", root).forEach((p) => { if (synOpen.has(p.dataset.about)) synShow(p, true); });
+    }
+    lists.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest(".qsynmore") : null;
+      const panel = b && b.closest(".qaboutp");
+      if (!panel) return;
+      const on = !panel.classList.contains("open");
+      if (on) synOpen.add(panel.dataset.about); else synOpen.delete(panel.dataset.about);
+      synShow(panel, on);
+    });
     // ‹ Queue: back in history when the Queue opened this page, else the Queue's find for the card
     const back = $("#cardback", page);
     if (back) back.addEventListener("click", (e) => {
@@ -7806,9 +7842,10 @@
       if (from && from.card === id && ref === "/queue" && history.length > 1) { e.preventDefault(); history.back(); }
     });
     // an item's or a row's hold: the pointer over it, keyboard focus in it, its menu open; an open box holds the page
-    const unitOf = (t) => (t && t.closest ? t.closest(Q_UNITS + ", .qhead[data-qid]") : null);
+    const unitOf = (t) => (t && t.closest ? t.closest(Q_UNITS + ", .qhead[data-qid], .qaboutp") : null);
     let pointerOn = null;
-    const boxOpen = () => !!document.querySelector("dialog[open]");
+    // a dialog, or a card's own words box (*Something else…*): the page holds while either is open
+    const boxOpen = () => !!document.querySelector("dialog[open], #cardlists .qsay");
     function held(u) {
       if (u.querySelector("details.more[open], details.qdots[open]")) return true;
       if (document.hidden) return false;
@@ -7862,13 +7899,21 @@
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
           if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && !AO.sameDrawn(u, ru)) { swap(u, ru); swapped = true; }
         });
-        [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
-          const a = $(sel, c), b = $(sel, rc);
-          if (a && b && !(held(a.closest(".qhead")) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
+        CARD_PARTS.forEach((sel) => {
+          const a = $(sel, c), b = $(sel, rc), head = a && a.closest(".qhead");
+          if (a && b && !(head && held(head) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
+        });
+        // the panels *About the question*, each by its item, held as a row is. One whose item the reading no longer
+        // holds stays where it is until **Refresh**, as the item does: nothing here moves. Its words are a value; its
+        // heading is chosen when the card is drawn whole
+        $$(".qaboutp", c).forEach((p) => {
+          const a = $(".qpbox", p), b = $(`.qaboutp[data-about="${CSS.escape(p.dataset.about)}"] .qpbox`, rc);
+          if (a && b && !(held(p) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
         });
         // the card element itself is not swapped: its look, and over what was, the presses still kept (TD-3364)
         if (groupOf(c) === groupOf(rc)) AO.qLook(c, rc);
-        if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); }
+        if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); AO.reopenFolds(c); }
+        AO.qTktMenus(c);
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);
           if (gone.has(k) && !done.has(k)) goneOn(u, k, ""); else AO.qGone(u, done.has(k), done.has(k) ? "done" : "");
@@ -7894,8 +7939,9 @@
     // a box still open over a card that has left the Queue: its words kept, its send disabled, *the card has left
     // the Queue*; withdrawn when a reading holds the card again or the box closes
     function boxLeft(on) {
-      $$("dialog", document).forEach((dlg) => {
-        const here = on && dlg.open;
+      // a dialog, or a card's own words box (*Something else…*), which is open while it is drawn
+      $$("dialog, #cardlists .qsay", document).forEach((dlg) => {
+        const here = on && (dlg.open || dlg.classList.contains("qsay"));
         $$("button.primary", dlg).forEach((b) => {
           if (here && !b.disabled) { b.disabled = true; b.dataset.cardleft = "1"; }
           if (!here && b.dataset.cardleft) { b.disabled = false; delete b.dataset.cardleft; }
@@ -10964,6 +11010,8 @@
   // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and it keys the asker, its `meta` with it,
   // so a session that moved has each run asked again; the `ctx` sent is unchanged.
   AO.ITEM_TEXT = ".body, .boardreply";
+  // a row, and a card page panel its context is moved to (*About the question*, TD-3495)
+  AO.PATH_ROWS = ".mailrow[data-paths-ctx], .qpctx[data-paths-ctx]";
   const itemAskers = new Map();
   const itemKey = (ctx, cwd) => `${ctx}\n${cwd || ""}`;
   AO.itemAsker = function (ctx, cwd) {
@@ -11046,7 +11094,7 @@
     return AO.linkItem(row, row, false);
   };
   document.addEventListener?.("mouseover", (ev) => {
-    const row = ev.target && ev.target.closest && ev.target.closest(".mailrow[data-paths-ctx]");
+    const row = ev.target && ev.target.closest && ev.target.closest(AO.PATH_ROWS);
     if (row) AO.askItem(row);
   });
   // The Session card's **recent files** (§4.5 item 4, §4.5a, TD-525): the record's `files`, newest

@@ -181,8 +181,8 @@ def test_a_long_wait_phrase_wraps_inside_the_card(tmp_path, monkeypatch):
     c = tq.client(monkeypatch, tmp_path, tq.fake(q))
     # on the Queue the phrase is the block's small print, which wraps anywhere (§4.5 screen 12 *The block*)
     assert "<small>" + phrase.replace("'", "&#39;") + "</small>" in c.get("/queue").text
-    html = c.get("/card/s%23TD-41").text
-    assert re.search(r'<span class="qstatus s-waits"[^>]*>' + re.escape(phrase.replace("'", "&#39;")) + "</span>", html)
+    # as it does on the card's page, which draws the same card (TD-3495)
+    assert "<small>" + phrase.replace("'", "&#39;") + "</small>" in c.get("/card/s%23TD-41").text
     css = (Path(__file__).parents[1] / "src/shiftlead/ui/static/app.css").read_text()
     rule = re.search(r"\.qstatus\.s-waits \{([^}]*)\}", css)
     assert rule and all(d in rule[1] for d in ("white-space: normal", "overflow-wrap: anywhere", "min-width: 0"))

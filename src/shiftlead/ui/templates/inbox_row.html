@@ -87,7 +87,8 @@
 {# design §4.5 *Page loads* (*A row's folded details on a Queue card*, TD-891): a fold's body, one macro the
    row and `GET /api/fold` both draw — a message's `rest`, a board line's rest and detail block, a ledger
    row's detail. On a Queue card a fold drawn closed is sent as its summary alone (`data-lazy`), its body
-   read on its first open; drawn open, and on every other page, it is sent whole. #}
+   read on its first open; drawn open, on a card's own page (`whole_folds`, which moves an item's *context* to
+   *About the question*, TD-3495), and on every other page, it is sent whole. #}
 {#- §4.5a **Inbox board row: detail block** (§4.5 screen 12 *An item's shape*, TD-3415): a board item's block, its
     **In full:** under **Context:** drawn apart in a closed fold of its own, *in full*, remembered as the other folds
     are (`data-fold`); a block with none is drawn whole, as before -#}
@@ -114,7 +115,7 @@
 {% macro fold(key, is_open, kind, e, rest=none) -%}
 {%- set label = 'context' if card_whole(mode, e) else 'details' %}
 <details class="fold" data-fold="{{ key }}"{% if is_open %} open{% endif %}
-{%- if drawn_on_queue and not is_open %} data-lazy="1"><summary>{{ label }}</summary></details>
+{%- if drawn_on_queue and not is_open and not whole_folds %} data-lazy="1"><summary>{{ label }}</summary></details>
 {%- else %}><summary>{{ label }}</summary>{{ fold_body(kind, e, rest) }}</details>{% endif %}
 {%- endmacro %}
 
