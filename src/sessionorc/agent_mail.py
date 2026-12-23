@@ -2757,22 +2757,37 @@ class MailMixin:
             seen.add(sid)
         return sid
 
-    def _unanswered_of(self, records: dict[str, Session], sid: str, taken: MailEntry, now: datetime) -> dict[str, Any]:
+    def _unanswered_of(
+        self, records: dict[str, Session], sid: str, taken: MailEntry, now: datetime, *, own_state: bool = False
+    ) -> dict[str, Any]:
         """`unanswered.read` of the record `sid` (the walk's last) for the question `taken`, its inputs gathered
         here once — for a take-up's stamp (§4.9b) and for rule 13's acting test (§6 *Stuck work*, TD-1496)."""
-        return self._unanswered_at(records, sid, now, question_at=taken.at, kind=taken.kind, skip=taken.id)
+        return self._unanswered_at(
+            records, sid, now, question_at=taken.at, kind=taken.kind, skip=taken.id, own_state=own_state
+        )
 
     def _unanswered_at(
-        self, records: dict[str, Session], sid: str, now: datetime, *, question_at: str, kind: str, skip: str | None
+        self,
+        records: dict[str, Session],
+        sid: str,
+        now: datetime,
+        *,
+        question_at: str,
+        kind: str,
+        skip: str | None,
+        own_state: bool = False,
     ) -> dict[str, Any]:
         """`unanswered.read` of the record `sid` for work opened at `question_at`: a question's (`_unanswered_of`)
         or, for rule 13's work order, the line's open time (§6 *Stuck work*), whose `skip` is None (no ask of the
-        record's own is the work)."""
+        record's own is the work). `own_state` (rule 13 alone, TD-3209): a record that is `limited`, `needs-you` or
+        `stalled?` is read by that state, with no usage row, since `read` puts `gated` before those."""
         at = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
         r = records.get(sid)
         if r is None:
             return unanswered.read(None, sid, question_at=question_at, at=at)
         over = self._profile_over(r.profile, now, r.team)  # the fill's own reading (§6 rule 3), unguarded as it is
+        if own_state and r.state in ("limited", "needs-you", "stalled?"):
+            over = None
         kw = self._read_when_kwargs(r, now, records)
         tail = mail.read_when(r, kind, now, person=False, lapses=False, unreachable=self._away(r), **kw)
         return unanswered.read(

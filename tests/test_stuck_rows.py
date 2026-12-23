@@ -74,7 +74,7 @@ def test_a_stuck_ask_naming_a_held_entry_is_a_do_item_on_its_card_and_makes_it_n
 
 @pytest.mark.unit
 def test_a_stuck_ask_at_waiting_is_under_waiting_on_them_in_no_number_and_leaves_the_status():
-    _, secs, v = sections(reading(waiting_until=(NOW + timedelta(minutes=20)).isoformat()))
+    _, secs, v = sections(reading(waiting=True, waiting_until=(NOW + timedelta(minutes=20)).isoformat()))
     assert not secs["needs"] and secs["count"] == 0 and secs["queue_n"] == 0
     (r,) = secs["waiting"]
     assert r["home"] == "queue" and r["on_card"] == "s#TD-20"
@@ -182,6 +182,7 @@ def test_the_cut_compares_the_reasons_words_and_never_crosses_a_section():
     assert all("as on" not in r["text"] for r in secs["needs"])
     # one at *waiting* (earlier) and one counted: the counted one keeps its words
     stuck = {**reading("m-1"), **reading("m-2", about="TD-20")}
+    stuck["ask:m-1"]["waiting"] = True
     stuck["ask:m-1"]["waiting_until"] = (NOW + timedelta(minutes=20)).isoformat()
     stuck["ask:m-2"]["since"] = at(1)
     _, secs, _v = sections(stuck)

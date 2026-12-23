@@ -123,6 +123,7 @@ class Actor:
     own: bool = False
     team: bool = False  # a team read whole (a work order's): its reason is the team's, and it names no actor
     until: datetime | None = None  # the instant its reason names its own end at (`comes_back`), where it names one
+    paused: bool = False  # the usage gate's pause holds it (§6 rule 13 *The usage gate's pause is never a need*)
 
 
 def comes_back(reason: Mapping[str, Any] | None, r: Session | None = None) -> datetime | None:
@@ -198,6 +199,28 @@ def judge(
         start = agent_common.idle_from(r)
         a.reason = {"state": "restart", "word": str(mark.get("word") or ""), **({"since": iso(start)} if start else {})}
         figure = _latest(idle_clock, r.subagent_at, r.shells_at)
+    elif stamp.get("state") == "gated" and (r.state == "working" or agent_common.on_its_own(r, now)):
+        a.acting = True  # still finishing its step, or its own work runs: held to no reader (§4.2)
+        return a
+    elif (
+        r.unattended
+        and r.state == "idle"
+        and (
+            stamp.get("state") == "gated"
+            or (stamp.get("state") == "idle" and agent_common.gate_holds(r, now))  # the mark outlasts the reading
+        )
+    ):
+        # paused: not acting, and its reason ends by itself, however far off the reset is and known or not
+        gate = stamp.get("gate")
+        if not isinstance(gate, Mapping):
+            mark = r.gated if isinstance(r.gated, Mapping) else {}
+            gate = {"profile": mark.get("profile") or r.profile}
+            if mark.get("resets"):
+                gate["resets"] = mark["resets"]
+        a.reason, a.paused = {"state": "gated", "gate": dict(gate)}, True
+        figure = agent_common.idle_from(r)  # the clock it has with no pause
+        if stamp.get("state") == "idle":
+            figure = _latest(idle_clock, r.subagent_at, r.shells_at)
     elif stamp.get("state") == "idle":
         if agent_common.on_its_own(r, now):
             a.acting = True  # a live subagent or background shell is working (§4.2 *Working on its own*)
@@ -242,16 +265,30 @@ def reading(actors: Iterable[Actor], now: datetime, wait: timedelta) -> dict[str
     return got
 
 
-def waiting_until(actors: Iterable[Actor], now: datetime, wait: timedelta) -> datetime | None:
-    """Stuck work drawn at *waiting* (§6 rule 13 *A reason that names its own end waits*): where every actor not
-    acting (a person's own session passed over) has a reason naming an instant (`Actor.until`), the earliest, while
-    it is ahead of now by no more than `wait`; None where one names none, or the earliest is past or further off.
-    Recomputed every tick from each actor's own reading, never from the stored `reason`, and never stored."""
+def waiting_until(actors: Iterable[Actor], now: datetime, wait: timedelta) -> tuple[bool, datetime | None]:
+    """Stuck work drawn at *waiting* (§6 rule 13 *A reason that names its own end waits*, *The usage gate's pause is
+    never a need*): `(waiting, instant)`. At *waiting* where every actor not acting (a person's own session passed
+    over) is paused or names an instant (`Actor.until`), and one is paused or the earliest instant is ahead of now by
+    no more than `wait`. The instant is the earliest named one ahead of now, a pause's `gate.resets` among them and
+    however far off, or None. Recomputed every tick from each actor's own reading, never from the stored `reason`,
+    and never stored."""
     others = [a for a in actors if not a.own and not a.acting]
-    if not others or any(a.until is None for a in others):
-        return None
-    first = min(a.until for a in others if a.until is not None)
-    return first if now < first <= now + wait else None
+    if not others or any(a.until is None and not a.paused for a in others):
+        return False, None
+    named = [a.until for a in others if a.until is not None]
+    ahead = min((t for t in named if t > now), default=None)
+    if any(a.paused for a in others):
+        return True, ahead
+    first = min(named)
+    return (True, first) if now < first <= now + wait else (False, None)
+
+
+def note_waiting(into: dict[str, str], key: str, actors: Iterable[Actor], now: datetime, wait: timedelta) -> None:
+    """Keep `waiting_until`'s reading for the tick's `_stuck_until`: the key present is *waiting*, its value the
+    instant (`""` where none is known)."""
+    waiting, at = waiting_until(actors, now, wait)
+    if waiting:
+        into[key] = iso(at) if at else ""
 
 
 def shape_ok(key: str, value: Any) -> bool:

@@ -1528,6 +1528,20 @@ def on_its_own(s: Session, now: datetime) -> bool:
     return subagents_live(s, now) or shells_live(s, now)
 
 
+def gate_holds(rec: Any, now: datetime) -> bool:
+    """**The one test** of the usage gate's pause (design §4.2 *Limited by your line*, TD-3209): `state` is `idle`, the
+    record carries the gate's `gated` mark (a dict) and none of its own work is live — on a record, not `on_its_own`;
+    on a view mapping, neither `subagents_live` nor `shells_live`. Nothing else reads `gated` to decide the pill or the
+    stall."""
+    if isinstance(rec, Mapping):
+        if rec.get("state") != "idle" or not isinstance(rec.get("gated"), dict):
+            return False
+        return not (rec.get("subagents_live") or rec.get("shells_live"))
+    if getattr(rec, "state", None) != "idle" or not isinstance(getattr(rec, "gated", None), dict):
+        return False
+    return not on_its_own(rec, now)
+
+
 def idle_from(s: Session) -> datetime | None:
     """When an idle stretch counts from (§6 rules 3 and 4, TD-734, TD-766): the later of `since`,
     `subagent_at` and `shells_at`, so a session whose last subagent or shell has just ended is not read

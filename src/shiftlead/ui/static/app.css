@@ -1512,6 +1512,9 @@ mark.findmark { background: var(--alarm-bg); color: inherit; border-radius: 2px;
 .qmove:hover, .qmove:focus-visible { background: var(--hover); color: var(--fg); }
 .qpill { white-space: nowrap; color: var(--working-fg); }
 .qpill::before { content: "● "; color: var(--working); }
+/* a holder a limit holds (§4.5a *Queue card: holder's word*): the word plain, the pill's dot violet */
+.qpill.s-limited { background: none; } .qpill.s-limited::before { color: var(--limited); }
+.qstate.s-limited { background: none; color: var(--muted); }
 .qstate { white-space: nowrap; color: var(--muted); }
 .qstate.needs { color: var(--needs-word); font-weight: 600; }
 .qstate.s-stalled { border-bottom: 1px dashed var(--ended); }

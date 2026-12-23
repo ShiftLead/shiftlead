@@ -97,7 +97,7 @@ def test_a_stuck_decided_line_with_an_actor_opens_its_focus(tmp_path, monkeypatc
 @pytest.mark.unit
 def test_a_stuck_decided_line_at_waiting_stays_under_waiting_on_them_uncounted_its_words_a_line():
     until = (NOW + timedelta(minutes=20)).isoformat()
-    _, secs, v = sections(stuck(waiting_until=until))
+    _, secs, v = sections(stuck(waiting=True, waiting_until=until))
     assert not secs["needs"] and secs["count"] == 0
     (r,) = secs["waiting"]
     assert r["key"] == "board:k1" and r["stuck"]["waiting_until"] == until
@@ -189,7 +189,7 @@ def test_a_stale_line_at_waiting_is_no_stuck_item_and_ao_card_prints_its_own_kin
     until = (NOW + timedelta(minutes=20)).isoformat()
     q = queue()
     secs = inbox_sections(
-        [], now=NOW, states=stuck_rows(stuck(waiting_until=until), now=NOW),
+        [], now=NOW, states=stuck_rows(stuck(waiting=True, waiting_until=until), now=NOW),
         boards=[line(stale=True)], cards=card_index(q),
     )  # fmt: skip
     (r,) = secs["needs"]  # past its wait days: where it would be unanswered, as before

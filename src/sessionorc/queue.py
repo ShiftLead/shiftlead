@@ -1711,6 +1711,8 @@ def _holder_stuck(rec: Any, now: datetime, waits: Waits = NO_WAITS, row: OnRow |
         return True
     if rec.state != "idle":
         return False
+    if agent_common.gate_holds(rec, now):
+        return False  # held by the usage gate, not stuck, however long (§4.4 *A holder a limit holds*, TD-3209)
     if agent_common.subagents_live(rec, now) or agent_common.shells_live(rec, now):
         return False
     own = waits.of(rec)
@@ -2115,7 +2117,7 @@ def reading(
                 "pr": (prs.get(q) or {}).get("number"),
                 # the person's own session holding their entry is its holder whatever else claims it (TD-1281,
                 # TD-1567), and a *stalled* row's the record it stands for, the first stuck one by id (TD-1567)
-                "holder": hold or (_holder(claim[0][0]) if claim and st != "stalled" else None),
+                "holder": hold or (_holder(_at_work(claim, now)[0], now) if claim and st != "stalled" else None),
                 # the row reads a restart word (TD-1856), from `_state`'s mark and never by the words: its word
                 # links the record's Focus, drawn `s-restart`
                 "restart_word": restart is not None and st == word,
@@ -2487,8 +2489,26 @@ def asked(
     return Asked(fact, early)
 
 
-def _holder(rec: Any) -> dict[str, Any]:
-    return {"id": rec.id, "name": rec.name, "state": rec.state}
+def limit_holds(rec: Any, now: datetime) -> bool:
+    """A holder **a limit holds** (§4.4 *A holder a limit holds is not stalled*, TD-3209): `limited` (the tool's
+    limit), or idle under the usage gate's mark with none of its own work live (`agent_common.gate_holds`)."""
+    from sessionorc import agent_common  # the tick's readers; imported late, as the agent's modules import this
+
+    return rec.state == "limited" or agent_common.gate_holds(rec, now)
+
+
+def _holder(rec: Any, now: datetime | None = None) -> dict[str, Any]:
+    """A row's holder: its id, name and state, and, where `now` is given, what `limit_words` reads — `limited_reset`
+    of a `limited` record, the `gated` mark where `gate_holds` reads it."""
+    out = {"id": rec.id, "name": rec.name, "state": rec.state}
+    if now is not None:
+        from sessionorc import agent_common  # as above
+
+        if rec.state == "limited":
+            out["limited_reset"] = getattr(rec, "limited_reset", None)
+        elif agent_common.gate_holds(rec, now):
+            out["gated"] = dict(rec.gated)
+    return out
 
 
 def _stalled_holder(rec: Any, waits: Waits) -> dict[str, Any]:
@@ -2532,6 +2552,9 @@ def _state(
     word = _state_word(e, claims, pr, recs, now, waits, own=own[0] if own else None)
     if own:
         return word, None, _holder(own[0]), None
+    if word == "limited":
+        held = sorted((rec for rec, _ in claims), key=lambda r: str(r.id))
+        return word, None, _holder(held[0], now), None
     if word == "stalled":
         stuck = sorted(
             (rec for rec, p in claims if _holder_stuck(rec, now, waits, on_row(e, pr, p))), key=lambda r: str(r.id)
@@ -2552,6 +2575,12 @@ def _restart_holder(claims: Iterable[tuple[Any, Any]]) -> tuple[Any, dict[str, A
     return None
 
 
+def _at_work(claims: list[tuple[Any, Any]], now: datetime) -> tuple[Any, Any]:
+    """The first claim whose holder no limit holds, else the first: whose name *held by* and the row's holder pill
+    carry beside a held claim (§4.4 *A holder a limit holds is not stalled*, TD-3209)."""
+    return next((c for c in claims if not limit_holds(c[0], now)), claims[0])
+
+
 def _state_word(
     e: Mapping[str, Any],
     claims: list[tuple[Any, Any]],
@@ -2567,6 +2596,8 @@ def _state_word(
     red = pr is not None and (pr.get("conflicting") or pr.get("checks") == "red" or pr.get("failing"))
     if own is None and any(_holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims):
         return "stalled"
+    if own is None and claims and all(limit_holds(rec, now) for rec, _ in claims):
+        return "limited"  # before the PR words and *held by*: nobody can act while the limit holds (TD-3209)
     if red and not claims:
         since = instant(pr.get("red_since"))
         if since and now - since >= QUEUE_STALL_AFTER and not any(workorders.holds_pr(r, dict(pr)) for r in recs):
@@ -2574,7 +2605,7 @@ def _state_word(
     if red:
         word = f"#{pr['number']} conflicting" if pr.get("conflicting") else f"#{pr['number']} failing"
         fixing = (
-            any(not _holder_stuck(rec, now, waits, on_row(e, pr, p)) for rec, p in claims)
+            any(not _holder_stuck(rec, now, waits, on_row(e, pr, p)) and not limit_holds(rec, now) for rec, p in claims)
             if own is not None
             else bool(claims)
         )
@@ -2584,7 +2615,7 @@ def _state_word(
     if own is not None:
         return f"with you in {own.name}"
     if claims:
-        return f"held by {claims[0][0].name}"
+        return f"held by {_at_work(claims, now)[0].name}"
     if e.get("settling"):
         return "settling"
     w = e.get("waiting")

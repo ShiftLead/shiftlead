@@ -54,6 +54,8 @@ from shiftlead.ending import (
     ending_hover,
     ending_unnamed,
     exit_words,
+    gate_move,
+    gate_number,
     own_work,
     pill_of,
     restart_words,
@@ -987,7 +989,7 @@ def brief_unsent(s: Mapping[str, Any]) -> dict[str, str] | None:
     return {"text": text, "full": full}
 
 
-def gated_view(raw: Any) -> dict[str, str] | None:
+def gated_view(raw: Any, now: datetime | None = None) -> dict[str, str] | None:
     """design §4.5a **paused · usage** mark (§6 *Usage gate*, TD-100 slice 3): the record's `gated`
     as the words a card's slot and the Focus header show — *paused · usage — grind week 75% ≥ 70%,
     line moves 14:00 · pause sent* — composed from the mark's own fields, never from anything the
@@ -998,16 +1000,14 @@ def gated_view(raw: Any) -> dict[str, str] | None:
     pct, line = raw.get("pct"), raw.get("line")
     if any(isinstance(n, bool) or not isinstance(n, int | float) for n in (pct, line)):
         return None  # a bool is an int to isinstance, and `True%` is no reading
-    prof = str(raw.get("profile") or "default")
     # under a team's reserve priority (§6, TD-146) the line is the team's, and the words say whose
     te = raw.get("team_extra") if isinstance(raw.get("team_extra"), dict) else {}
     n = te.get("n")
     team = f" ({te.get('team')} +{n})" if te.get("team") and isinstance(n, int) and not isinstance(n, bool) else ""
-    text = f"paused · usage{team} — {prof} {raw.get('label') or '?'} {pct:g}% ≥ {line:g}%"
-    if nxt := _clock(raw.get("next")):
-        # a flat reserve's line moves only at the reset, where the honest word is *resets* (§4.5a)
-        same = instant(raw.get("next")) is not None and instant(raw.get("next")) == instant(raw.get("resets"))
-        text += f", {'resets' if same else 'line moves'} {nxt}"
+    text = f"paused · usage{team} — {gate_number(raw, now)}"
+    # a flat reserve's line moves only at the reset, where the honest word is *resets* (§4.5a)
+    if move := gate_move(raw, now):
+        text += f", {move}"
     if raw.get("sent_at"):
         text += " · pause sent"
     since = _clock(raw.get("since"))
