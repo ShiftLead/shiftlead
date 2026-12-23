@@ -25,10 +25,12 @@
   "reason": "TD-3652 TD-3653 TD-3654 TD-3655 TD-3656 TD-3657 TD-3658 TD-3659 TD-3660 TD-3661 TD-3662 TD-3663 TD-3664 TD-3665"
  },
  "filing": 6615,
- "filing_head": "6f5f694f69562d42a696b3f3eba78ac890109fc3",
- "filing_merge": {
-  "since": "2026-12-23T11:28:48Z"
+ "filing_gate": {
+  "at": "2026-12-23T12:28:58Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "6f5f694f69562d42a696b3f3eba78ac890109fc3",
  "handed": [
   {
    "pr": 5780,
