@@ -128,13 +128,15 @@ def rest(pg):
     load(pg)
     read(pg)
     ev(pg, "async () => { T.rest = await (await T.real('/queue?part=1&win=day&open=up_next')).text(); }")
+    ev(pg, "() => { T.log = []; }")
     pg.click("#qmore")
     pg.wait_for_function("() => !document.querySelector('#qcards').hasAttribute('data-past')")
+    asked = ev(pg, "T.log.filter((e) => e.url.includes('open=up_next')).map((e) => [e.inm, e.status])")
     got = ev(pg, "async () => { await T.settle(); await T.read(); const e = T.log[T.log.length - 1]; return [e.inm === T.tag(T.rest), e.status]; }")
     # a stubbed reading on the whole page is dropped, and the validator stands
     ev(pg, "async () => { T.kept = T.rest; T.rest = T.base; await T.read(); T.rest = T.kept; }")
     after = ev(pg, "async () => { await T.read(); const e = T.log[T.log.length - 1]; return [e.inm === T.tag(T.rest), e.status]; }")
-    return {"rest_tag": got, "after_dropped": after}
+    return {"asked": asked, "rest_tag": got, "after_dropped": after}
 
 @case
 def rank(pg):
@@ -235,9 +237,9 @@ def hidden_keeps_a_menu(pg):
     ev(pg, "async () => { T.hide(true); await T.read(); }")
     old = ev(pg, "(id) => T.card(id).querySelector('.qtitle').textContent", card)
     held = read(pg)["inm"]
-    ev(pg, "async (id) => { T.log = []; T.card(id).querySelector('details[open]').open = false; T.hide(false); await T.settle(); }", card)
-    # the return to the tab asks its own read; the menu's closing drew the card from the held reading before it
-    return {"kept": old != "menu words", "held_inm": held, "drawn": ev(pg, "(id) => T.card(id).querySelector('.qtitle').textContent", card)}
+    ev(pg, "async (id) => { T.log = []; T.card(id).querySelector('details[open]').open = false; await T.settle(); }", card)
+    # the page stays hidden, so no read is asked: the menu's closing draws the card from the held reading
+    return {"kept": old != "menu words", "held_inm": held, "drawn": ev(pg, "(id) => T.card(id).querySelector('.qtitle').textContent", card), "reads": ev(pg, "T.log.length")}
 
 @case
 def count_follows_folds(pg):
@@ -321,6 +323,7 @@ def card_304(pg):
     # an id that left: marked gone, the page never navigating
     ev(pg, "async () => { T.put((d) => { d.querySelector('#cardfound').dataset.found = ''; d.querySelector('.qgroup').remove(); }); await T.read(); }")
     path = ev(pg, "location.pathname")
+    out["left_hidden"] = ev(pg, "async (p) => { T.hide(true); T.left = []; T.log = []; await T.read(); return [T.log[0].status, T.left.length, location.pathname === p]; }", path)
     out["left"] = ev(pg, "async (p) => { T.log = []; T.show(); await T.settle(); return [T.log[0].status, location.pathname === p, !!document.querySelector('.qgonew')]; }", path)
     return out
 
@@ -388,7 +391,11 @@ def test_no_validator_over_a_press_drawn_card_or_for_a_wider_window(served, brow
 
 
 def test_up_nexts_rest_gives_the_validator_and_a_dropped_answer_leaves_it(served, browser_python):
-    assert _run(browser_python, served, "rest") == {"rest_tag": [True, 304], "after_dropped": [True, 304]}
+    assert _run(browser_python, served, "rest") == {
+        "asked": [["", 200]],
+        "rest_tag": [True, 304],
+        "after_dropped": [True, 304],
+    }
 
 
 def test_a_rank_move_drops_the_validator_until_a_body_is_taken(served, browser_python):
@@ -431,6 +438,7 @@ def test_a_hidden_draw_that_keeps_a_menu_card_owes_it(served, browser_python):
         "kept": True,
         "held_inm": False,
         "drawn": "menu words",
+        "reads": 0,
     }
 
 
@@ -465,6 +473,7 @@ def test_a_cards_page_304_draws_only_where_asked_whole_with_no_box(served, brows
         "box": [304, 0],
         "asked_whole": True,
         "after": False,
+        "left_hidden": [304, 0, True],
         "left": [304, True, True],
     }
 

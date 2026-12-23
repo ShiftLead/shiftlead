@@ -6654,7 +6654,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         `data-etag`. No `Cache-Control`: a `no-store` answer to a script's request keeps a page out of the browser's
         back-forward cache."""
         answer = templates.TemplateResponse(request, part_name, ctx)
-        tag = part_etag(answer.body)
+        with timing.step("render"):  # the digest's pass over the whole part is no wait in no named step (TD-3481)
+            tag = part_etag(answer.body)
         if request.query_params.get("part"):
             if request.headers.get("if-none-match") == tag:
                 return Response(status_code=304, headers={"ETag": tag})
