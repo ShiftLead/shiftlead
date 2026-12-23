@@ -2,17 +2,17 @@
  "id": "TD-3523",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3523",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3523",
  "pr": 6556,
- "entered_at": "2026-12-23T05:10:59Z",
+ "entered_at": "2026-12-23T05:13:27Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "9bd79bf925fcf019d05b98afc75c6f8235e1c569",
+   "head": "5ec1972251eafa2392f4f34f610bd93aee4db922",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T05:10:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5ec1972251eafa2392f4f34f610bd93aee4db922. The last round's three findings are fixed (the Repo page board's cards, the function's name in \u00a74.4, the live role), the precheck is green and the screenshots match their lines. 1 (blocking): a start line at the top of the groups reorders the team groups. syncGroups (src/shiftlead/ui/static/app.js:4274) takes the lines out before it places the sections by child index, but inside its loop it calls AO.remarkPresses(fresh) for each swapped team summary (app.js:4325), and remarkPresses now calls AO.drawStarts() (app.js:2071). With no section drawn for the start, drawStarts does box.prepend(line) in the middle of the placing, so every later AO.placeAt(box, sec, at++) is off by one. Reproduced in headless Chromium with this head's app.js, AO.org() and a fake stream, on four teams a b c d that have summaries: an op event for a start with no group, then a groups event, leaves b c d a. When the operation ends the order stays b c d a, until the next groups event puts it back. It is the same where the groups event brings the start's own new strip: b c d strip a. A start whose team group is already drawn keeps the order. Who meets it: every open Sessions page, on a start with no drawn group, e.g. an Open a session or Resume with no team in a repo that has no strip yet, or a Resume of a session in no registered repo. The start's own session delta carries the groups, so the reorder comes with the start itself. Fix: draw no line while syncGroups is placing (for example a flag that drawStarts honours, since groupsEvent draws the lines at its end anyway), or do not count the line among the box's children. Add a test that sends a groups event with summaries while a top line stands and checks the sections' order. The present node probe never runs syncGroups. 2 (minor): \u00a74.4 says a page asks GET /api/ops?running=1 again every 5 s \"while it draws a line\". startsPoll (app.js:402) asks while any start is known, so the Inbox and Focus pages, which draw no line, poll too while a start runs. Either poll only where a line can be drawn, or say it that way in \u00a74.4.",
+   "by": "ao-shiftlead-review-td-3523",
+   "to": "build",
+   "head": "5ec1972251eafa2392f4f34f610bd93aee4db922",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3523",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T05:11:42Z",
+    "ended": "2026-12-23T05:13:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 288937,
+      "cache_write": 87796,
+      "input": 10,
+      "output": 4108,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8423
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 7647,
+      "cache_read": 845683,
+      "cache_write": 134540,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3985
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T05:13:27Z"
   }
  ],
  "intent": null,
