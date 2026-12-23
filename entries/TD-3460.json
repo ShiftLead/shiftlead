@@ -2,22 +2,29 @@
  "id": "TD-3460",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3460",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3460",
  "pr": 6527,
- "entered_at": "2026-12-23T00:18:30Z",
+ "entered_at": "2026-12-23T00:22:18Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "789dbdc11e70cc0e128b13386b63292233ef9a62",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -103,6 +110,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T00:18:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 789dbdc11. The full reading, the spells, the home's disk_full, the room test and the words match design 4.6, 4.9 and the entry's Done when; the new tests, test_room_on_a_host and the neighbouring disk, room and memory test files pass. No UI file changes. One finding, not blocking: an open spell never ends once its pool stops giving a share free. scratch.step_full returns the spells unchanged on None and _room_reading reads any open spell as no room, so if seat_root is moved during a full spell to a file system with no inode count (btrfs, say), or loses its mount for good, the spell loaded from disk.json stays open across restarts and every stage, audit and job start on that host is refused as 'disk full' for ever. Design 4.6 says a file system with no share free has no spells, while a single failed reading changes nothing. Cure: tell the two apart, for example end or ignore an open spell when the pool itself has no reading or is no longer the pool it began on. It needs a pool changed mid-spell, so it can follow in an entry of its own.",
+   "by": "ao-shiftlead-review-td-3460",
+   "to": "protected-read",
+   "head": "789dbdc11e70cc0e128b13386b63292233ef9a62",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3460",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T00:19:04Z",
+    "ended": "2026-12-23T00:22:18Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 447186,
+      "cache_write": 107751,
+      "input": 12,
+      "output": 5653,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0646
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:22:18Z"
   }
  ],
  "intent": null,
