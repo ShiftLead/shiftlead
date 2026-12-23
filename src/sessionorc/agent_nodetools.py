@@ -100,8 +100,9 @@ class NodeToolsMixin:
         await self._tools_poll()
 
     def _node_read(self, kept: dict[str, Any]) -> dict[str, Any]:
-        """The kept read as the node sends it: each login's `ended_records` counted on its own records, and none of
-        what the home fills — an account's `gauges`, a login's `lists`, `limited` and `till`."""
+        """The kept read as the node sends it: each login's `ended_records` counted and `moved_while_running` judged on
+        its own records, and none of what the home fills — an account's `gauges`, a login's `lists`, `limited` and
+        `till`."""
         cards = []
         for card in kept.get("tools") or []:
             accounts = [{k: v for k, v in a.items() if k != "gauges"} for a in card.get("accounts") or []]
@@ -110,7 +111,7 @@ class NodeToolsMixin:
                     **{k: v for k, v in lg.items() if k not in ("lists", "till")},
                     "ended_records": self._login_ended(f"{card.get('adapter')}:{lg.get('name')}"),
                 }
-                for lg in card.get("logins") or []
+                for lg in (self._login_moved(str(card.get("adapter")), x) for x in card.get("logins") or [])
             ]
             cards.append({**card, "accounts": accounts, "logins": rows})
         return {**kept, "tools": cards}
