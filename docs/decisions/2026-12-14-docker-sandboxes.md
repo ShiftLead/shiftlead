@@ -318,7 +318,13 @@ Codex: `sbx secret set openai --oauth` on the host, stored globally only. Gemini
 services, and no login flow for either was found, so a subscription login there would probably leave its token inside the
 sandbox. How several logins of one service (shiftlead's profiles) live beside each other is open.
 
-Not tried yet: a real login and its refresh on each CLI, a real `git push`, `ao`, a container node's image as the template.
+**A real push works with only a placeholder inside.** With a throwaway fine-grained token stored as the `github` secret, in the
+`codex` sandbox: `gh api`, `gh repo clone` and `git push` over HTTPS (`gh auth git-credential` as the credential helper) to a
+private scratch repo all worked. A root search of the sandbox's files and process environments found no token.
+The balanced policy refuses Grok's hosts (`*.x.ai`, `*.grok.com`) and `accounts.google.com`; each was allowed for the one
+sandbox that needs it.
+
+Not tried yet: a real login and its refresh on each CLI, `ao`, a container node's image as the template.
 
 ## Questions for Paul
 
