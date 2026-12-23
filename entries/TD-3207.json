@@ -2,20 +2,20 @@
  "id": "TD-3207",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3207",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
- "entered_at": "2026-12-23T03:02:48Z",
+ "entered_at": "2026-12-23T03:07:36Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "061e8b358b401d5657ee19bdb233c47fb4eab4d7",
+   "head": "ac251cc781ec93c2b62f491d6097539d4a94ed04",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1088,6 +1088,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T03:02:48Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #6043 at ac251cc78 (docs only; read by refs against the code, no tests run beyond the head's green precheck). Ready. Checked against the code and borne out: unanswered.read tests gated before limited and needs_you and gives working for a stalled? record with no usage row; rule 13's three calls (agent_tick 834, 1100, 1206) and stuck.judge's branch order; the four readers of waiting_until; queue._holder_stuck, _state_word and the row's holder (today the first claim's); the gate's mark fields and RESUME_MIN counted from the pause's start; _account_key; pill_of, pill_word, the badge counts by state, the phone's groups by state; the Tools page's login anchors. The synopsis has its five sections in 30 lines and says nothing the design does not; its one assumption is a real one. The primer says nothing this changes; the new control has its row and the changed rows say designed, not built. Four minor findings, none blocking. (1) The synopsis leaves out three things the person would see: the phone's switcher keeps a paused session under Idle (the first read's finding, still open at this head); a paused card sorts after waiting, with the quiet ones, while a tool-limited one stays near the top; and the team header has a second mark for the tool's own limit, limited \u00b7 resets 14:00. (2) The builds' Location lines lag their steps: TD-3210 omits ui/phone.py, skill.md, ui/org.py, ui/app.py and static/app.js (steps 5 to 7); TD-3209 omits sessionorc/agent_mail.py (_unanswered_of, _unanswered_at, step 8); TD-3211 names only src/shiftlead/ui, though step 3 adds an id in the Tools page's template. (3) A paused actor's clock is said two ways: \u00a76 rule 13 says it is what it would be with no pause (the idle clock: the ask's read time or the order's open time), TD-3209 step 8 says what it is today for that stamp, and today a gated stamp takes agent_common.idle_from (stuck.py's last branch). The two differ, so the stuck entry's since could move when the stamp turns from gated to idle while the mark stands. It changes only when the waiting row first appears; say one. (4) The team mark's link on a host that is not switched has no target: TD-3211 step 3 says the Settings page's Usage card at the account, but that card has only id sec-usage and a data-account attribute, while the Tools link is given exactly with the id to add. Name the anchor.",
+   "by": "ao-shiftlead-second-read-td-3207",
+   "to": "fact-check",
+   "head": "ac251cc781ec93c2b62f491d6097539d4a94ed04",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T03:03:23Z",
+    "ended": "2026-12-23T03:07:36Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3317811,
+      "cache_write": 178014,
+      "input": 46,
+      "output": 18238,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2417
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 58,
+      "output": 21566,
+      "cache_read": 3419616,
+      "cache_write": 144951,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8662
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T03:07:36Z"
   }
  ],
  "intent": null,
