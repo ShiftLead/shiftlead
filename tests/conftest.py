@@ -589,14 +589,30 @@ def _take_suite_slot(config: pytest.Config) -> None:
                 say(f"suite slot: took slot {slot.n} after waiting {slot.waited:.0f}s")
 
 
+# set where the run's interrupt is the keyboard's: pytest's exit status 2 is also a collection error's and, under
+# xdist, a `-x` run's (the hook has no config to keep it on)
+_keyboard_interrupted = False
+
+
+def pytest_keyboard_interrupt(excinfo: pytest.ExceptionInfo) -> None:
+    """Tell a keyboard's interrupt from pytest's own `Interrupted`, a subclass: this process's own, or a worker's."""
+    global _keyboard_interrupted
+    if excinfo.type is KeyboardInterrupt or "keyboard-interrupt" in str(excinfo.value):
+        _keyboard_interrupted = True
+
+
 def _end_suite_slot(config: pytest.Config) -> None:
-    """Tell the run's suite slot, where it took one, how the run ended, so its usage line says so (agent-cadence
-    §4.12.4): pytest's exit 0 passed, 2 (interrupted) stopped, any other failed. The slot stays held."""
+    """Tell the run's suite slot, where it took one, how the run ended, so its usage line says so (design §6
+    *Suites at once*): exit 0 *passed*, a keyboard interrupt *stopped*, anything else *failed*. The slot stays held,
+    and nothing here changes the run's exit status."""
     slot = getattr(config, "_suite_slot", None)
     if slot is None or not hasattr(slot, "ended"):  # an older pin's slot has none
         return
-    code = getattr(config, "_suite_exit", None)
-    slot.ended({0: "passed", 2: "stopped", None: "stopped"}.get(code, "failed"))
+    how = "passed" if getattr(config, "_suite_exit", None) == 0 else "failed"
+    try:
+        slot.ended("stopped" if _keyboard_interrupted else how)
+    except Exception as e:  # noqa: BLE001 — the record never fails a run
+        print(f"suite slot: how this run ended is not recorded ({e})", file=sys.stderr)
 
 
 RUN_LOCK = ".test-run.lock"  # in the session's scratch (design §6 *A session runs one test run at a time*, TD-2871)

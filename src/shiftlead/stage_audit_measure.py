@@ -95,7 +95,6 @@ def measure(
         return None
     slot = r.take_slot(f"audit {team}/{key}")
     slot_env: dict[str, str] = dict(slot.env()) if slot is not None and hasattr(slot, "env") else {}
-    ended = None  # how the tools' run ended, for the slot's usage line; None where none ran
     try:
         with store.locked():
             cur = store.audit(team, key)
@@ -104,9 +103,7 @@ def measure(
             running = stage_audit.measure_running(cur or {}, now())
             store.put_audit(team, key, running)
         try:
-            ended = "failed"
             got = _measure(cfg, running, place(team, key, home), r, slot_env)
-            ended = "passed"
         except cov.Unanswered as e:
             r.other(running, str(e))
             return None
@@ -116,8 +113,6 @@ def measure(
             return None
     finally:
         if slot is not None:
-            if ended and hasattr(slot, "ended"):  # an older pin's slot has none
-                slot.ended(ended)
             slot.release()
     with store.locked():
         cur = store.audit(team, key)
@@ -346,7 +341,8 @@ def _keep_output(output: Path, stdout: Path, stderr: Path) -> str:
 
 def slot_taker(root: Path | str) -> Callable[[str], Any]:
     """A suite slot taken as the home's runs take one: agent-cadence's `suite_slot.take`, from the repo's pinned tree.
-    Where it cannot be loaded the measure runs uncounted, as a run with no slot directory does."""
+    Where it cannot be loaded the measure runs uncounted, as a run with no slot directory does. It leaves no usage
+    line (§6 *Suites at once*): the host agent is not the suite, so a line of its own figures would mislead."""
 
     def take(what: str) -> Any:
         try:
@@ -361,7 +357,10 @@ def slot_taker(root: Path | str) -> Callable[[str], Any]:
                 return None
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            kw = {"unattended": True} if "unattended" in inspect.signature(mod.take).parameters else {}
+            has = inspect.signature(mod.take).parameters  # audited repos pin different versions
+            kw: dict[str, Any] = {"unattended": True} if "unattended" in has else {}
+            if "use" in has:  # a line the caller owns, never begun or finished, is never written
+                kw["use"] = mod.Use(what, Path(root).name, True)
             return mod.take(what, repo=Path(root).name, sid="", say=log.info, **kw)  # nobody waits on it (TD-3477)
         except Exception:  # noqa: BLE001 — an uncounted measure, said once in the log
             log.exception("no suite slot could be taken for %s: it runs uncounted", what)

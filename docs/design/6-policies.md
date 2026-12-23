@@ -3216,7 +3216,12 @@ is agent code and needs no grant; a session doing the same work does.
     `CADENCE_SUITE_SLOT=<n>:<pid>:<start>`, and a run that finds it takes no slot while that slot's file still names
     that live process, and its own otherwise, so a shell, a tmux server or a session that outlives the holder is
     counted. A `precheck.py` killed with `SIGKILL` leaves what it ran going and its slot free: one suite more than N
-    for that while, kept rather than a lock a dead parent could hold for good.
+    for that while, kept rather than a lock a dead parent could hold for good. Each slot's run leaves a line of its
+    wait and what it used (agent-cadence's TD-360, `suite_slot.py usage`). A run by hand says how it ended in that
+    line once its workers have, at `pytest_unconfigure`: *passed* for exit 0, *stopped* for a keyboard interrupt, and
+    *failed* for anything else, a `-x` run's interrupted exit included (TD-3751). An audit's measure, a third holder,
+    takes its slot inside the host agent, which is not the suite, so it passes a line of its own that it never begins
+    and leaves none.
   - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
     smaller of *half the memory limit over 3 GB* (`SUITE_GB`) and *the cores over 4*, rounded down, never below one.
     The limits are the sessions' unit's (`/sys/fs/cgroup/system.slice/shiftlead-tmux.service/`: `memory.max`, and
@@ -3265,11 +3270,6 @@ is agent code and needs no grant; a session doing the same work does.
     - **An audit's measure.** `stage_audit_measure.slot_taker` takes its slot with `unattended=True`, where the pinned
       tree's `take()` has that argument (a pin older than TD-328 takes it unmarked, as before).
     A run by hand in the person's own shell sets nothing and is a person's.
-  - **How a run ended** (TD-3589, agent-cadence's TD-360). A suite that takes its slot itself says how it ended once
-    its workers have, so the line `suite_slot.py usage` keeps has an outcome: this repo's pytest controller at
-    `pytest_unconfigure` (exit 0 *passed*, 2, an interrupt, *stopped*, any other *failed*), and an audit's measure
-    before it frees the slot (*passed* where it has its figures, else *failed*). The slot stays held until the run's
-    end as before, and a pin whose slot has no `ended()` records none.
   - **The home's runs.** `PRECHECK_BOUND` on a main precheck and a sync precheck (`promote.precheck_on_main` and
     `promote.precheck_pr_bound`) counts from the `since` of the slot whose pid or session id is the one in the run's
     file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo

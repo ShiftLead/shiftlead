@@ -4,7 +4,6 @@ its `other`s, the figures from Cobertura and LCOV, and the end's check of uncove
 from __future__ import annotations
 
 import copy
-import dataclasses
 import json
 import threading
 from datetime import UTC, datetime, timedelta
@@ -216,26 +215,6 @@ class Slot:
 
     def release(self):
         Slot.released += 1
-
-
-def test_a_measure_tells_its_slot_how_its_tools_ended(tmp_path):
-    """TD-3589 (design §6 *Suites at once*, *How a run ended*): *passed* with figures, *failed* without, told before
-    the slot is freed."""
-    for how, over in (("passed", {"report": COBERTURA}), ("failed", {"fails": "pytest's command failed"})):
-        said: list[str] = []
-
-        class Told(Slot):
-            def ended(self, how, said=said):
-                said.append(how)
-
-            def release(self, said=said):
-                said.append("released")
-
-        store = Store(_queued())
-        at = tmp_path / how
-        reach = dataclasses.replace(_reach(at, **over), take_slot=lambda what, cls=Told: cls())
-        stage_audit_measure.measure(store, "core", "tests", _cfg(), store.record, reach, home=at, now=lambda: NOW)
-        assert said == [how, "released"]
 
 
 def _queued(**over) -> dict:
@@ -625,6 +604,14 @@ def test_a_real_measure_takes_a_slot_its_tool_runs_nested_in_and_frees_it(tmp_pa
     assert result["uncovered"] == {"src/shiftlead/flow3.py": [2, 3]}
     tree = tmp_path / "audits" / "core" / "tests" / "tree"
     assert (tree / "src" / "shiftlead" / "flow3.py").read_text() == "a = 1\nb = 2\nc = 3\nd = 4\n"
+
+
+def test_a_measures_slot_leaves_no_usage_line(slot_tree):  # noqa: F811
+    """TD-3751 (design §6 *Suites at once*): the host agent is not the suite, so a measure writes no line."""
+    slot = stage_audit_measure.slot_taker(Path(__file__).parent.parent)("audit core/tests")
+    assert slot is not None
+    slot.release()
+    assert not (slot_tree["dir"] / "use.jsonl").exists()
 
 
 def test_a_measures_slot_is_taken_marked_unattended(slot_tree):  # noqa: F811
