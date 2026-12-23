@@ -2,17 +2,18 @@
  "id": "TD-3506",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3506",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td3506-short-name-ids",
  "pr": 6568,
- "entered_at": "2026-12-23T05:46:32Z",
+ "entered_at": "2026-12-23T05:49:34Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "6a7198233426bf384f9d8364705974d3f21bf54b",
+   "head": "d2f003e4d849f7adddda630f02808095fc66f501",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T05:46:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at d2f003e4d. The three findings of the read at 6a7198233 are answered. 2 findings, neither blocking. 1. The two handed-over entries still state the behaviour the design dropped. ledgerboard#TD-389 (Fix \"The command\", and its Done when: \"`ledger.py prefix` writing both lines\") and agent-cadence#TD-358 (Fix \"Taking a name\") have `prefix` write the `Prefix:` line and the version together. \u00a74.4 now says it never writes the version and refuses below `Ledgerboard: 4`. TD-389 was filed before 53ed2f9a2. Both say the merged section wins, but a builder meeting TD-389's Done when would write 4, which declares TD-3507's move. Send both repos the change before the merge lifts their gate (`pr-merged ShiftLead/shiftlead#6568`). Nothing in this pull request has to change. 2. \u00a74.5a's row \"Queue page | filters, find\" (docs/design/4.5a-controls.md line 157) still says the find matches \"an id or words of a title\". \u00a74.5 screen 12 now has it take any case and any prefix the repo has, drawn as the file spells it (designed, TD-3605). Add that to the row, here or in TD-3605's build.",
+   "by": "ao-shiftlead-first-read-td-3506",
+   "to": "second-read",
+   "head": "d2f003e4d849f7adddda630f02808095fc66f501",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3506",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T05:47:43Z",
+    "ended": "2026-12-23T05:49:34Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 691503,
+      "cache_write": 87118,
+      "input": 18,
+      "output": 12050,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5381
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 14542,
+      "cache_read": 1653571,
+      "cache_write": 136689,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8576
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T05:49:34Z"
   }
  ],
  "intent": null,
