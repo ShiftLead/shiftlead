@@ -5,19 +5,26 @@
  "object": "6548",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6548",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3524/live",
  "pr": 6548,
- "entered_at": "2026-12-23T02:58:47Z",
+ "entered_at": "2026-12-23T03:00:06Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
    "at": "2026-12-23T02:58:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 73c9885a5. Re-ran event_checks.py at origin/main b2d6875f8: TD-3524's live check passed, evidence shiftlead@673ba4acb, which is where promote/live stands now, and #6476's squash 93f22af32 is an ancestor of it. The diff is only the gate's removal from Blocked by and its one Log line; the section stays, as the design asks. The entry's own Fix still asks for a few days of presses before the timings are read, so whoever takes it waits for them; that is not this diff's fault.",
+   "by": "ao-shiftlead-review-job-pr-6548",
+   "to": "protected-read",
+   "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
+   "at": "2026-12-23T03:00:06Z"
   }
  ],
  "closed_at": null
