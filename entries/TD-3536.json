@@ -2,22 +2,29 @@
  "id": "TD-3536",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3536",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3536",
  "pr": 6687,
- "entered_at": "2026-12-23T20:51:35Z",
+ "entered_at": "2026-12-23T20:55:23Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "8853e1d0b25f6cac77d22ab3288125226731cde1",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T20:51:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #6687 at 8853e1d0b. Changes wanted: 5 findings, 1 build-changing. The two mechanisms otherwise hold up against the code: record_intent is the one road for every stage question, and the TD-3495/TD-3625 archive-before-first-offer claim checks out against the state branch. 1. build-changing: no build delivers what the pages say for an entry held behind another. \u00a74.9c \"What the pages say\" has the Queue row and Repo Review row read \"TD-3343 waits for TD-3507\". \u00a74.4's \"The entry's Queue card\" bullet gives a state word only for a date, an event or a decision. queue._state_word returns \"in review #n\" / \"#n conflicting\" before it looks at blockers, so a held record with a pull request (the case this is for) reads that. TD-3768 names neither queue.py nor ui/repo.py and no Done-when line tests either page. TD-3762 handles only date/event/decision, is not blocked by TD-3768 and carries no note of on: entry; if it is built after TD-3768, nothing tells its builder to set it. The synopsis says such an entry \"says which entry it waits for\". Say the Queue word in \u00a74.4, and give the words, the on: entry case and a test to a named build in either build order. 2. minor: \u00a74.4 \"Where it is read\" still says entry_waits' `on` is one of person, decision, until and event; the new bullet above adds `entry`. 3. minor: \u00a74.9c says an entry added to Blocked by after the answer holds the offer. answer_over is a list of ids rewritten only when an answer is applied, so an id removed and later put back as a new hold stays passed over. Say so, or drop from answer_over what no longer blocks. 4. minor: the sentence given beside typed words says \"change nothing\", so \"Hold until Friday\" (TD-663's kind of answer) ends as a 30-day Not yet and the date is kept nowhere on the entry. TD-3536's Fix expected the session taking Something else to write an `until`. Either let the session write the date, or say in the design and synopsis that a typed date is dropped. 5. minor: docs/history/TD-3536.md says TD-2418's question \"still offered\" Back to Design and Something else on 2026-12-23. The stage record still holds it, but its item 2026-11-29-742febdd was closed on 2026-11-30 as superseded, and the entry's standing Ask offers Go / One more round / Hold. Say the record holds it.",
+   "by": "ao-shiftlead-first-read-td-3536",
+   "to": "design",
+   "head": "8853e1d0b25f6cac77d22ab3288125226731cde1",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3536",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T20:51:44Z",
+    "ended": "2026-12-23T20:55:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1500729,
+      "cache_write": 148952,
+      "input": 28,
+      "output": 12704,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.873
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T20:55:23Z"
   }
  ],
  "intent": null,
