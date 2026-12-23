@@ -695,6 +695,7 @@ class GeminiAdapter:
         stale = r["state"] == "stale"
         # a stale layer still gives hooks; what it may lack is the wake (design §4.3 *The second adapter*)
         wakes = layer_wakes(Path(r["path"])) if stale else True
+        takes = layer_takes_brief(Path(r["path"])) if stale else True
         if stale:
             lead = "The Gemini layer is stale: the installed layer is not this install's."
             if not wakes:
@@ -702,6 +703,8 @@ class GeminiAdapter:
                     " Until it is reinstalled, a background command's end wakes no Gemini session launched "
                     "under it, and its foreground CI watch is not refused."
                 )
+            if not takes:
+                lead += " Until it is reinstalled, a Gemini member's brief stays typed."
         else:
             lead = f"The Gemini layer {words}, so a Gemini session gets no hooks and is refused."
         text = (
@@ -709,8 +712,9 @@ class GeminiAdapter:
             f"Gemini CLI reads its hooks only from a settings file root owns ({MACHINE_LAYER}: {r['why']}); "
             "ShiftLead writes the file it wants and never runs sudo (design §4.3)."
         )
-        # the wake's reading in the key: a stale layer's wording refreshes when it changes
-        return {"key": f"{digest}:{r['state']}" + ("" if wakes else ":no-wake"), "text": text}
+        # each reading the lead words is in the key: a stale layer's wording refreshes when one changes
+        lacks = ("" if wakes else ":no-wake") + ("" if takes else ":no-brief")
+        return {"key": f"{digest}:{r['state']}{lacks}", "text": text}
 
     def machine_layers(self, hook: str) -> list[tuple[str, str]]:
         """The machine layer a container node's root stage installs (design §4.3 *A container node needs
