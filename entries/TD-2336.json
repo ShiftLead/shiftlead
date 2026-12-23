@@ -2,18 +2,19 @@
  "id": "TD-2336",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2336",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2336",
  "pr": 6515,
- "entered_at": "2026-12-23T00:39:43Z",
+ "entered_at": "2026-12-23T00:44:04Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T00:39:43Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read 16c537bb (precheck green). Ship: 4.9c, 4.5 screen 16 and the two new 4.5a rows meet the entry's Done when, the builds TD-3549 and TD-3550 are filed, and the design's claims hold against the code at that head (compose's fill order, the three places a repo file is named and their order, the audit's told with no branch saying fix nothing, the fix branch and lease forms, the three templates' order of parts and their sentence on which wins, 4.8's words for no layers, the Open file row, the Briefs card's anchor). 5 findings, none blocking: 2 new, and the first read's 3, which stand at this same head and which I confirmed. New (1) TD-3549 Done when: the join test writes a layout slot word (gate) and the stage word in a layer's and a repo's file, both filled after those parts' own places, so a build that fills every slot in every piece passes it. compose fills the repo place first, then the person's, the flow's, the stage's: the repo word written in a layer's file, or the person word in a brief, stays as written in the prompt, and step 1's \"every slot is then filled in each piece\" would fill it on the page's side only if the join were not compared for that case. Add to the test a slot word whose place is filled before the part it is written in, and say in step 1 that a piece takes only the fills that come after its own. New (2) 4.5a row \"what a session is told\" says all parts start closed but the brief; 4.5 screen 16 says the Also box is always drawn on a flow of the person's, and the mockup draws Also open: make the row say Also too. Standing from the first read: (3) an own brief or Also naming a slot word is drawn unfilled on the page and filled in the prompt (compose fills layout words over the whole text); cure in TD-3550. (4) both mockups end the repo part's head with \"changed by a pull request to contractmatch\", words neither 4.9c's source column nor screen 16 has. (5) synopsis: \"A brief on the Briefs page shows the same\" is wider than 4.9c (there the stage part is one line and there is no Also), and \"names the file that would fill it\" is not so for Also's \"none\". Not a finding: the synopsis has no What it assumes; main's tests/synopses_without_assumptions.txt names it as open on 2026-12-22. One it would hold: that every part can be read within the 30 seconds the page waits, a node's file across the link included.",
+   "by": "ao-shiftlead-second-read-td-2336",
+   "to": "fact-check",
+   "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2336",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T00:40:35Z",
+    "ended": "2026-12-23T00:44:04Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1270212,
+      "cache_write": 117153,
+      "input": 26,
+      "output": 12776,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6397
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:44:04Z"
   }
  ],
  "intent": null,
