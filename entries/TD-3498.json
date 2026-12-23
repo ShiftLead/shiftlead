@@ -2,19 +2,19 @@
  "id": "TD-3498",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3498",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
- "entered_at": "2026-12-23T21:03:07Z",
+ "entered_at": "2026-12-23T21:06:50Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4dfe1acf4fe299455337e26f4347712abb790cd3",
+   "head": "f5993ae899544b5f8dbf9a963df69f06e18bfaba",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -404,6 +404,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T21:03:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f5993ae899544b5f8dbf9a963df69f06e18bfaba. 3 findings, 2 build-changing. 1. build-changing: lines an item draws on the Queue card have no place (design \u00a74.5 screen 12, \"What is searched is what the page draws\"; TD-3760 step 2). \"The question\" is only each sentence, its answers and the consequences. But `.tkt` hides only .mhead, details.fold, .mfoot and .qon (app.css:2536), so the card also draws: a steer's \"unless you say otherwise: <default>\" (inbox_row.html, macro steer); \"<passer> recommends: \u2026\" and \"The director recommends: \u2026\" (recommends); \"<reviewer> read it: \u2026\" (looked_by); a handed Do item's \"doing: \u2026\" line and stuck words; a blocked outcome's words in the press line (owed_press). None is in a place, in the table or in \"Not searched\", so by the design's own rule each is a fault, and a builder must pick a place: \"the question\" (empty where) or a page-only one, which quotes under \"Matches in \u2026\" words already on the card. \"doing:\" is also listed under \"who asked\", a place only the page draws, though a handed item's doing line is drawn on the card. Say which place each of these lines is in. 2. build-changing: TD-3760's first Done-when holds \"each word its card-mode markup draws ... and what Not searched and the table leave out\" to be in row_places. Card-mode markup also carries .mfoot lines that CSS hides on the card AND on its page (app.css:2536; .tktpage overrides only .mhead and details.fold), e.g. the ask's \"open \u00b7 no bound \u2014 it waits until you answer it\" (macro ask, drawn whether or not `whole`), \"handed \u00b7 waiting on <holder> to report \u2026\", \"answered from the record \u2014 nothing waits on you\". \"Not searched\" names none of them. A build that passes the test indexes them, so \"bound\" finds every open ask's card with no Matches line and nothing on either page showing it, against \"what the page draws, and no more\". The test and the design should say the words that are visible (hidden .mfoot left out, and on the Queue .mhead and the folds). 3. minor: \"Of a state, only what it names is searched\" puts \"what follows blocked:\" in, but two of the phrases sessionorc/queue.py writes there are stock state words: \"blocked: no lane takes it\" and \"blocked: \u2026 block each other\" (also \"waits on an event\", with no event named). As written \"lane\" or \"block each other\" keeps every such card; say whether these are searched. Checked and fine: the consequences rule matches ticket.item's `leads`; the 10-of-titles / 115-of-files figure holds (the four entries this PR's head adds or has since aside); the branch merges cleanly with origin/main.",
+   "by": "ao-shiftlead-first-read-td-3498",
+   "to": "design",
+   "head": "f5993ae899544b5f8dbf9a963df69f06e18bfaba",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T21:04:04Z",
+    "ended": "2026-12-23T21:06:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2709947,
+      "cache_write": 198817,
+      "input": 38,
+      "output": 12908,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1955
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 92,
+      "output": 50122,
+      "cache_read": 5181392,
+      "cache_write": 454100,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8359
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T21:06:50Z"
   }
  ],
  "intent": null,
