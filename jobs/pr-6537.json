@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-6537",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-23T20:24:13.285439+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "Superseded: its only change is a TD-3536 log line; main (#6675) already records the open point and design PR #6687 settles it, so merging it would only conflict with #6687.",
+   "by": "ao-shiftlead-job-pr-6537",
+   "to": "closed",
+   "head": "c01779e91d9c0251e960bef613cd8640d2578d17",
+   "at": "2026-12-23T21:25:42Z"
+  }
+ ],
+ "closed_at": "2026-12-23T21:25:42Z",
+ "closed_holder": "ao-shiftlead-job-pr-6537"
 }
