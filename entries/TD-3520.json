@@ -2,19 +2,19 @@
  "id": "TD-3520",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3520",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3520",
  "pr": 6593,
- "entered_at": "2026-12-23T08:47:39Z",
+ "entered_at": "2026-12-23T08:50:40Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "head": "a2f4b6165aaa44ca4e65cc16f8e60021bdd16cd2",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -255,6 +255,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:47:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "SHIP at a2f4b6165, one finding, not blocking. The design meets the Done when; the earlier reviews' findings are answered in the text; the 402 text, the 99-then-100 billing replies and the no-Stop-after-StopFailure capture check out. 1. Design 4.3 'What ends it' and TD-3625: when the main thread's 402 arrives while a prompt is already open (a subagent's), _apply_event writes it beneath with _keep_beneath, which stores pending None (agent_tick.py). When the prompt ends, the record reads limited with no limit pending, and _usage_limits lifts only where s.pending.kind == 'limit', so neither a reading nor USAGE_FRESH ends it; the new backstop skip also stops idle_prompt ending it, and a limited record is not rung, so an unattended session stays there until someone sends a prompt. TD-3625's test covers the other order (limited first, then the prompt), which keeps the pending. The build should keep the limit pending in kept, with a test of this order.",
+   "by": "ao-shiftlead-first-read-td-3520",
+   "to": "second-read",
+   "head": "a2f4b6165aaa44ca4e65cc16f8e60021bdd16cd2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3520",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:48:44Z",
+    "ended": "2026-12-23T08:50:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 927556,
+      "cache_write": 109981,
+      "input": 20,
+      "output": 10846,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6412
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 15133,
+      "cache_read": 1069070,
+      "cache_write": 124099,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7547
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:50:40Z"
   }
  ],
  "intent": null,
