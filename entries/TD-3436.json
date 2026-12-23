@@ -2,22 +2,29 @@
  "id": "TD-3436",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3436",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3436",
  "pr": 6624,
- "entered_at": "2026-12-23T12:31:55Z",
+ "entered_at": "2026-12-23T12:36:32Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "7d002f92b81b91cab91e58da7d459af47e9626ba",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:31:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7d002f92b. The four surfaces the entry names take their words from mail.closed_words, and MailEntry.open and the three copies the entry lists call models.entry_open. The five related test files pass on a clone of the head (54 passed) and the head's precheck is green. Design, history and controls agree with the code. Two minor findings, neither blocking: 1. src/sessionorc/queue.py:1609 (_is_open) is a further exact copy of entry_open's rule for an entry's dict, and src/sessionorc/work.py:365 (waiting_of) writes the same closed test out again. Both predate this change, are outside the copies the entry lists, and behave the same today, but \"one place decides open\" in design 4.10 is not yet true of them. They should call entry_open, here or under an entry of their own. 2. The UI check has no shot of the two words that changed on the Focus Inbox (withdrawn by <sender>, declined \u00b7 the sender was told): its screenshot shows only lapsed, answered and open rows. tests/test_closed_words.py does draw both through app.js, so the behaviour is covered.",
+   "by": "ao-shiftlead-review-td-3436",
+   "to": "protected-read",
+   "head": "7d002f92b81b91cab91e58da7d459af47e9626ba",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3436",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T12:32:19Z",
+    "ended": "2026-12-23T12:36:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 609373,
+      "cache_write": 103917,
+      "input": 16,
+      "output": 5431,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0619
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T12:36:32Z"
   }
  ],
  "intent": null,
