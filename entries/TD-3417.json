@@ -2,19 +2,19 @@
  "id": "TD-3417",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3417",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3417",
  "pr": 6437,
- "entered_at": "2026-12-23T02:19:08Z",
+ "entered_at": "2026-12-23T02:23:46Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f1253a54720d1a854bfe83b96413a24d502a446b",
+   "head": "21efa4796157f74bdeb82215cd37cf1f1f145dde",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -416,6 +416,81 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T02:19:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6437 at 21efa4796. Changes wanted: 3 findings, 1 blocking. 1 (blocking). An entry with a live claim and no stage record or pull request still counts pickable or design, though no session can be started on it. This is the case of a person's own session, a Queue Start session, a job or a seat that has claimed an entry and not opened a PR yet. \u00a74.4's new table has no row for a claim; `taken` (\u00a74.4 *Work already begun is counted apart*, TD-3530) covers only open stage records and pull requests. The launcher does refuse it: `stage_make.offer` (stage_make.py:733) has the claim refused by the lease and ends the session it just started. So \"counted for what a session can take now and nothing else\" is not borne out, nor is the synopsis's \"a session has it\" under *under way*, and this is the fault the entry was filed for (a bar offering work nobody can start). TD-3530's done-when would not catch it: `new_targets` still \"offers\" a claimed entry. Fix: count a ref under another live session's lease as under way (the home holds the leases), in the table, TD-3530 and its test; or say in the design and synopsis that claimed entries stay counted, and why. 2. TD-3486's list of owner compares omits `queue.gate_pair` (queue.py:838, `str(e.get(\"owner\")...) != PERSON`). The entry's \"grep `PERSON_OWNER` and `== PERSON`\" misses it, being a `!=`. Left as is, a gated `Owner: person` entry with an Ask and no Answers is still offered Go / Not yet (Inbox reading and `ledger_decide`), where the design says *yours to do* with Done. Add `gate_pair` to the list and `!= PERSON` to the grep. 3. TD-3487 says \"an unserved repo's reading is as today\", but `cli._unserved_lanes` lowers `by_kind[for_page]` for each pickable, design or live-check entry. Once `by_kind` is built from `counts`, an entry whose `for_page` differs from its `counts` (the person's own, a waiting or team-less one) takes a count from a kind it was never in, and stays counted under its own, so `ao repo`'s numbers for an unserved repo no longer add up to the open entries. TD-3487 should have it subtract by `counts`.",
+   "by": "ao-shiftlead-first-read-td-3417",
+   "to": "design",
+   "head": "21efa4796157f74bdeb82215cd37cf1f1f145dde",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3417",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T02:21:12Z",
+    "ended": "2026-12-23T02:23:46Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 2492722,
+      "cache_write": 247325,
+      "input": 30,
+      "output": 12265,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3612
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 18,
+      "output": 4378,
+      "cache_read": 626768,
+      "cache_write": 71210,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.454
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 22573,
+      "cache_read": 2837773,
+      "cache_write": 186066,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2539
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T02:23:46Z"
   }
  ],
  "intent": null,
