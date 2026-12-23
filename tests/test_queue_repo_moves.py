@@ -102,8 +102,10 @@ ORDER.insert(12, "c#TD-99")
 SIX = [f"{'abcdef'[i % 6]}#TD-{i}" for i in range(30)]
 
 
-def _queue(order: list[str]) -> dict:
+def _queue(order: list[str], spans: dict[str, list[str]] | None = None) -> dict:
     cards = [card(row(i.split("#")[0], i.split("#")[1], f"entry {i}"), place=n + 1) for n, i in enumerate(order)]
+    for i, c in zip(order, cards, strict=True):
+        c["repos"] = (spans or {}).get(i, c["repos"])
     rank.number(cards)
     return {"cards": cards, "completed": [], "other_work": [], "at": "2026-12-23T00:00:00+00:00"}
 
@@ -111,7 +113,7 @@ def _queue(order: list[str]) -> dict:
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     """The UI on a port of its own, its host agent a fake that records each `rank_move` and refuses while told to."""
-    said = {"moves": [], "refuse": "", "order": ORDER}
+    said = {"moves": [], "refuse": "", "order": ORDER, "spans": {}}
 
     class Fake:
         def __init__(self, *a, **k):
@@ -132,7 +134,7 @@ def served(tmp_path, monkeypatch):
             if method == "inbox":
                 return {"entries": []}
             if method == "queue":
-                return _queue(said["order"])
+                return _queue(said["order"], said["spans"])
             return {"repos": {}, "doing_log": [], "list": [], "usage": {}, "host": {"name": "kmaster"}}.get(method, {})
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
@@ -355,6 +357,34 @@ print(json.dumps(out))
 )
 
 
+# a card of both repos, 2nd in a and 6th in b, drawn at its 2 between b's 2 and 3: out of turn among b's cards
+SPANNING = ["b#TD-1", "b#TD-2", "b#TD-3", "b#TD-4", "b#TD-5", "a#TD-6", "a#TD-50", "b#TD-7"]
+
+SPAN_DRAG = (
+    HEAD
+    + r"""
+    ctx, pg, sent = open_queue(b, viewport={"width": 1200, "height": 900})
+    pg.route("**/api/rank/move", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+    out["drawn"] = pg.evaluate(ORDER)
+    pg.hover(CARD("b#TD-4") + " .qgrip")
+    pg.mouse.down()
+    r = pg.locator(CARD("a#TD-50")).bounding_box()
+    for _ in range(2):
+        pg.mouse.move(r["x"] + 300, r["y"] + r["height"] * 0.3, steps=4)
+    pg.wait_for_timeout(400)
+    out["mates"] = pg.evaluate("[...document.querySelectorAll('#qcards > .qcard.qmate')].map((c) => c.dataset.card)")
+    out["opacity"] = pg.evaluate("(s) => getComputedStyle(document.querySelector(s)).opacity", CARD("a#TD-50"))
+    out["line"] = pg.evaluate("[...document.querySelectorAll('.dropbefore, .dropafter')]"
+                              ".map((c) => [c.dataset.card, c.classList.contains('dropbefore'), c.dataset.dropn])")
+    pg.mouse.up()
+    pg.wait_for_timeout(400)
+    out["sent"] = sent[:]
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
 def _run(python: str, script: str, url: str) -> dict:
     p = subprocess.run([python, "-c", script, url], capture_output=True, text=True, timeout=240)
     assert p.returncode == 0, p.stderr[-4000:]
@@ -420,3 +450,16 @@ def test_the_arrows_focus_and_the_drag_with_a_mouse(served, browser_python):
     assert got["after_drop"] == [1, 0]
     assert got["same_line"] == 0 and got["same_sent"] == []
     assert got["escaped"] == [1, 0, []]
+
+
+@pytest.mark.integration
+def test_no_drop_is_beside_a_card_of_two_repos_where_it_is_out_of_turn(served, browser_python):
+    url, said = served
+    said["order"], said["spans"] = SPANNING, {"a#TD-50": ["a", "b"]}
+    got = _run(browser_python, SPAN_DRAG, url)
+    assert got["drawn"] == ["b#TD-1", "a#TD-6", "b#TD-2", "a#TD-50", "b#TD-3", "b#TD-4", "b#TD-5", "b#TD-7"]
+    assert got["mates"] == ["b#TD-1", "b#TD-2", "b#TD-3", "b#TD-4", "b#TD-5", "b#TD-7"]
+    assert float(got["opacity"]) < 0.4, "the card of two repos is faded"
+    # over it, the line is on the in-turn mate below, with the number the card takes
+    assert got["line"] == [["b#TD-3", True, "3 in b"]]
+    assert [(m.get("prev"), m.get("next"), m["scope"]) for m in got["sent"]] == [(None, "b#TD-3", "b")]

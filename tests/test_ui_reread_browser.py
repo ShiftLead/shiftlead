@@ -181,6 +181,60 @@ def held(pg):
     off(pg)
     return {**was, "after": pg.evaluate("async (id) => { await T.settle(); return T.card(id).querySelector('.qtitle').textContent; }", card)}
 
+# an Up next stub under a new id, its old one now a member of it: the two lists and the numbers, on the two roads that
+# rewrite a stub's id (§4.5 screen 12 *The page holds both orders*). `_renamed` edits a reading so; `_after` reads the
+# rest, moves a card below the renamed one and reads back both lists and every drawn card's number
+RENAMED = '''(d, [old, neu]) => {
+  const q = d.querySelector("#qcards");
+  ["upnext", "uprank"].forEach((k) => { q.dataset[k] = JSON.stringify(JSON.parse(q.dataset[k]).map((x) => (x === old ? neu : x))); });
+  if (q.dataset.past) q.dataset.past = JSON.stringify(JSON.parse(q.dataset.past).map((s) => (s.id === old ? { ...s, id: neu, ids: [neu, old] } : s)));
+  const c = T.card(old, d); if (c) { c.dataset.card = neu; c.dataset.ids = neu + " " + old; }
+}'''
+LISTS = '''() => { const q = document.querySelector("#qcards"); return [JSON.parse(q.dataset.upnext), JSON.parse(q.dataset.uprank)]; }'''
+NUMBERS = '''() => [...document.querySelectorAll("#qcards > .qcard[data-card]")].map((c) => { const b = c.querySelector(":scope > .qblock");
+  return [c.dataset.card, b.classList.contains("b-next") ? Number(b.querySelector(".qbword").textContent)
+    : Number((b.textContent.match(/No\\. (\\d+)/) || [])[1])]; })'''
+
+def _rest_of(pg, names):
+    pg.evaluate(f'''async (names) => {{ const html = await (await T.real("/queue?part=1&win=day&open=up_next")).text();
+      const d = new DOMParser().parseFromString(html, "text/html"); ({RENAMED})(d, names); T.rest = d.body.innerHTML; }}''', names)
+
+def _after(pg, names, was):
+    old, neu = names
+    pg.click("#qmore")
+    pg.wait_for_function("() => !document.querySelector('#qcards').hasAttribute('data-past')")
+    read = pg.evaluate(LISTS)
+    pg.route("**/api/rank/move", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+    want = [neu if x == old else x for x in was]
+    k = want.index(neu) + 3  # a card below the renamed one goes up one: every number is counted again
+    pg.evaluate("(id) => T.card(id).querySelector('.qdots .qmove[data-move=up]').click()", want[k])
+    pg.wait_for_timeout(300)
+    want[k - 1], want[k] = want[k], want[k - 1]
+    moved, nums = pg.evaluate(LISTS), pg.evaluate(NUMBERS)
+    return {"read": read == [[neu if x == old else x for x in was]] * 2, "moved": moved == [want, want],
+            "drawn": len(nums) == len(was), "numbers": [n for n in nums if n[1] != want.index(n[0]) + 1][:3]}
+
+def _stubbed(pg):
+    load(pg)
+    was = pg.evaluate(LISTS)
+    old = pg.evaluate("() => JSON.parse(document.querySelector('#qcards').dataset.past)[3].id")
+    assert was[0] == was[1] and old in was[0]  # one repo: the drawn order is the key order
+    return [old, "samscrape#TD-99999"], was[0]
+
+@case
+def stub_retopped(pg):
+    names, was = _stubbed(pg)
+    _rest_of(pg, names)
+    pg.evaluate(f"async (names) => {{ T.put((d) => ({RENAMED})(d, names)); await T.read(); }}", names)
+    stub = pg.evaluate(LISTS) == [[names[1] if x == names[0] else x for x in was]] * 2
+    return {"reread": stub, **_after(pg, names, was)}
+
+@case
+def rest_renames_a_stub(pg):
+    names, was = _stubbed(pg)
+    _rest_of(pg, names)
+    return _after(pg, names, was)
+
 @case
 def stub_status(pg):
     load(pg)
@@ -532,6 +586,8 @@ EXPECTED = {
     "renumbered": {"named": True, "lift": True},
     "renumber_all": {"numbered": True, "gone": []},
     "stub_status": {"stub": "stalled", "changed": True, "back": True},
+    "stub_retopped": {"reread": True, "read": True, "moved": True, "drawn": True, "numbers": []},
+    "rest_renames_a_stub": {"read": True, "moved": True, "drawn": True, "numbers": []},
     # the pill and the look are the reading's; the item and its block are drawn by Refresh
     "first_decide": {"same": True, "look": YOU, "again": [], "still": "You"},
     "decide_queue": {"n": 2, "looks": [YOU, YOU, YOU], "drawn": True},
