@@ -2,17 +2,18 @@
  "id": "TD-3497",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3497",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3497",
  "pr": 6629,
- "entered_at": "2026-12-23T14:08:41Z",
+ "entered_at": "2026-12-23T14:16:00Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "cd4eac29e7b1f07bc91fb9abd2602e31609c14a9",
+   "head": "bfcbf7ee99c1f816bd505f6891411bb94f368c21",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:08:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at bfcbf7ee9. Ready. The four findings of the review at cd4eac29e are fixed: heading, All done, Try again and Start session take only the lines the picks and find leave; the box goes with its last line; the count falls as lines close; one closed-line pattern serves the home and the page. Run here: the new browser test (1), test_queue_grouped_steps.py (10) and test_ui_queue.py (57) pass; cadence/precheck is green on this head. The four screenshots match their lines. TD-3496's Done when already owes the held-Done test. Three small findings, none blocking. 1. (reproduced in Chromium) A refused line loses its refusal when All done is pressed again under a find: two lines refused, a find leaves one, All done closes it, find cleared: the other line is still listed and counted, but \"n of m not closed: <why>\" and Try again are gone. The All done handler calls AO.qStepsRun without the held lines and why that Try again passes. 2. (read from the code, not reproduced) With a refused line hidden by a find that lists another line, \"1 of n not closed ... Try again\" is still drawn, and Try again then does nothing and says nothing (`if (again.length)`). 3. With one line listed the confirm reads \"Check off all 1 of these?\"; the browser test asserts that wording.",
+   "by": "ao-shiftlead-review-td-3497",
+   "to": "protected-read",
+   "head": "bfcbf7ee99c1f816bd505f6891411bb94f368c21",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3497",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:12:15Z",
+    "ended": "2026-12-23T14:16:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 541559,
+      "cache_write": 97006,
+      "input": 14,
+      "output": 7119,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0268
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 30,
+      "output": 16957,
+      "cache_read": 1896906,
+      "cache_write": 167718,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0604
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:16:00Z"
   }
  ],
  "intent": null,
