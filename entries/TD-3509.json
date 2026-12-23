@@ -2,17 +2,17 @@
  "id": "TD-3509",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3509",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3509",
  "pr": 6598,
- "entered_at": "2026-12-23T09:50:19Z",
+ "entered_at": "2026-12-23T09:53:12Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d19edc090ebe28afab8437dfed563af98f8d3681",
+   "head": "850be00558666e807a404fd6892094eca304d971",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T09:50:19Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Third read of #6598 at 850be0055: changes wanted, 4 findings, 1 blocking. The second read's six findings are answered. Paragraphs named are in docs/design/4.4-host-agent.md, \"The sweep's lifts land together\". 1 (blocking) One bad lift can hold all the others, against \"One bad lift never holds the others\" (also in the synopsis). The sweep drops a lift only if the writer refuses it or plain `ledger.py --check` flags something new. The merge check's ledger row runs the --since form on every changed entry (check_cadence.py ledger_edit_check: L.check(text, arch, before)), where an old fault on a lifted entry becomes an error. Checked with the pinned ledgerboard: an entry with no Priority, or with an Ask and no decision gate, gated `until`, shows no new flag under plain --check after lift_gate(), and an error under --since. The whole pass's pull request is then refused by a row other than review, so it is \"left open at once\", and every later pass leaves out all of its gates until someone mends or closes it; closing it writes the same one again. Fix: say the sweep drops (and asks about) a lift that fails the check the gate runs, `--check --since <base>` or its equivalent, not one that only adds a plain flag; add that case to TD-3632's Done when. 2 (minor) \"A repo whose pinned agent-cadence has no such verdict yet, read from the pinned tree as cadence.composes reads another word\": composes looks for a named string (`squash-message`) in a named script. No word or script is named here, and TD-3630 asks agent-cadence only for \"a carve-out with a name of its own\". Name it in the design and the hand-over, or TD-3632 has nothing to test for. 3 (minor) The rewrite after a conflict \"runs that repo's pass again from main\", but the sweep reads origin/<default> as last fetched and fetches nothing (gatesweep.Tree adds a worktree at the ref). Written again on a stale ref it can conflict again, with the one rewrite spent. Say the home fetches before it writes again. 4 (minor) Unserved repos are not settled. The landing sits in the Sync policy's pass, which leaves an unserved repo's pull requests to the person (agent_sync._sync_repo), while the sweep runs on any eligible repo and the text says no started team is needed. Say whether the home lands there.",
+   "by": "ao-shiftlead-first-read-td-3509",
+   "to": "design",
+   "head": "850be00558666e807a404fd6892094eca304d971",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3509",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T09:50:41Z",
+    "ended": "2026-12-23T09:53:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1966508,
+      "cache_write": 169790,
+      "input": 30,
+      "output": 14282,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0187
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 44919,
+      "cache_read": 4202036,
+      "cache_write": 356561,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2958
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T09:53:12Z"
   }
  ],
  "intent": null,
