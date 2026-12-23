@@ -2,17 +2,18 @@
  "id": "TD-2869",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2869",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2869",
  "pr": 6597,
- "entered_at": "2026-12-23T08:33:56Z",
+ "entered_at": "2026-12-23T08:34:57Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5fcfe9ace82cf33cc69f61b17058fb0efa520e7e",
+   "head": "da9ab05ead40d83cceedfc0854901d01304e152d",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:33:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at da9ab05ea. The first round's three findings are fixed: the primer's section 6 and its section 7 row carry the rule, the memory note dates the answer 2026-12-22 as the board item does, and the AGENTS.md paragraph is re-wrapped. AGENTS.md, the memory note and its index line, design 4.9c, the history file and the primer state one rule, which is Paul's answer (Wait for me). Nothing in AGENTS.md or the memory notes calls it interim, so the Done when holds. The package briefs still say otherwise; the design says so and TD-2889 holds that work. Precheck is green on this head.",
+   "by": "ao-shiftlead-review-td-2869",
+   "to": "protected-read",
+   "head": "da9ab05ead40d83cceedfc0854901d01304e152d",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2869",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:34:16Z",
+    "ended": "2026-12-23T08:34:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 14,
+      "output": 4826,
+      "cache_read": 495770,
+      "cache_write": 81873,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8507
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:34:57Z"
   }
  ],
  "intent": null,
