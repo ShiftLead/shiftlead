@@ -3490,6 +3490,9 @@ is agent code and needs no grant; a session doing the same work does.
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
 
+  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509; *designed, not
+  built*, TD-3632), by step 4's precheck and with entries of their own, whether or not this policy is on for the repo.
+
   It waits on *pending*, leaves a `not_run` PR alone with no verdict (§4.4 *CI that never started
   is the person's*: it waits for the person, with no timeout), and leaves red, conflicting and draft
   PRs to the team (§4.4). A green sync
