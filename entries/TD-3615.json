@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3615",
+ "holder": null,
  "branch": "build-td-3615",
  "pr": 6640,
  "entered_at": "2026-12-23T15:48:32Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "a1c6ed49e66681041330ecb7765ea03636e70b76",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a1c6ed49e66681041330ecb7765ea03636e70b76",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T15:48:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a1c6ed49e. The move of the process walk into sessionorc/adapters.py (the held path) keeps Claude Code's and Gemini CLI's behaviour, imports nothing from shiftlead and names no tool. external_sessions feeds occupancy, the pull, a resume's holder check and the close's reap correctly: one row per process and directory, an unreadable list reads blind. The sign-in verdict is applied and cleared by the tick's existing screen path. In-memory mutations of the row key, the newest choice, the process-start check and the wrapper test each fail a Grok test. On this head the Grok, Gemini background, conformance and history tests pass, as do test_background_shells, test_claude_adapter, test_pull and test_close_reap; test_agent.py I did not finish here and take from the green cadence/precheck. It merges cleanly with main, and the design and history are in the same pull request.",
+   "by": "ao-shiftlead-protected-read-td-3615",
+   "to": "merge",
+   "head": "a1c6ed49e66681041330ecb7765ea03636e70b76",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3615",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T15:48:45Z",
+    "ended": "2026-12-23T15:57:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 693103,
+      "cache_write": 117269,
+      "input": 16,
+      "output": 7290,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2226
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T15:57:50Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3615": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a1c6ed49e66681041330ecb7765ea03636e70b76",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
