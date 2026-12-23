@@ -2,20 +2,20 @@
  "id": "TD-3419",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3419",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3419",
  "pr": 6617,
- "entered_at": "2026-12-23T12:37:26Z",
+ "entered_at": "2026-12-23T12:42:25Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
+   "head": "4a15dc5798c84269a484d4861a5b3b61e6d1e055",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -411,6 +411,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:37:26Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship at 4a15dc579. Read against TD-3419's Done when, rank.py (intent, derive, number), cli.py's cmd_rank, app.js (rankMove, rankMoveScoped, qRankFrom, qDiff) and the passages the new text amends. The drawn order, the spanning card's place, each move, the key rule, the top move and both builds' tests bear out, the six Done-when tests are in TD-3668 and TD-3669, and the synopsis meets its README (five sections, 30 lines, no code). Three findings, none blocking. 1. Still open from the first read, and I confirm it: \u00a74.5 screen 12 'Once the repos take turns', What is sent: the stand-in for a passed mate that left is 'the nearest of the repo's drawn cards above it'. Down the page is not number order once a spanning card is drawn at its smallest number, so the stand-in can be a card out of turn and the move lands at the wrong number. Say the stand-in is the nearest mate by number in data-uprank, the moved card left out, and give TD-3669's 'passed mate has left' test a card out of turn. 2. New. \u00a74.4 'What a move answers' says the reading's place 'is printed and drawn nowhere'. At this head four readers still fall back to it: queue_card.html draws c.place on a Queue card where one repo is read, and ticket.py, cardtext.py and card_where.html use it where a card has no places; cmd_rank prints it twice. TD-3668 covers cmd_rank and says place does not change; neither build names the other four. With one repo the two numbers are equal, so nothing shows wrong. Either say 'beyond a card with no places' or add the four to TD-3669. 3. New, synopsis 'What it assumes': the first bullet (you see a repo's number as the place that matters) is what Paul asked for on 2026-12-17 and repeats the second line of 'What it rules out', so by the README it is no assumption. I found no assumption the design makes that the section leaves out.",
+   "by": "ao-shiftlead-second-read-td-3419",
+   "to": "fact-check",
+   "head": "4a15dc5798c84269a484d4861a5b3b61e6d1e055",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3419",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T12:38:20Z",
+    "ended": "2026-12-23T12:42:25Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1494022,
+      "cache_write": 162362,
+      "input": 24,
+      "output": 19340,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6704
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 15963,
+      "cache_read": 914381,
+      "cache_write": 101156,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4401
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T12:42:25Z"
   }
  ],
  "intent": null,
