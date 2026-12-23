@@ -166,9 +166,9 @@ Since the switch-over (design §4.9e) nobody asks a reader and `ao pr held` answ
 that is no leave to merge one. A stage's session never merges; `merge` is the home's, after the flow's review stages
 (§4.9c *The merge gate under a flow*). Flow by flow: `design-wise` reads it on its build route (*Build* → *Review* →
 *Protected read*); its design route, `build-review` and `build` have no such stage, so there it merges after the
-route's own reads (on `build`, its builder's independent review) with no further one. **Interim, until TD-2869 is
-answered**, since the design does not say: a session that holds no stage (one the person started, which otherwise
-merges on the cadence) merges a protected change only once the person has read it or said Go.
+route's own reads (on `build`, its builder's independent review) with no further one. A session that holds no stage
+(one the person started, which otherwise merges on the cadence) merges a protected change only once the person has read
+it or said Go (design §4.9c *The merge gate under a flow*).
 
 ## If you are a cloud session (claude.ai/code)
 
