@@ -2,18 +2,19 @@
  "id": "TD-3495",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3495",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3495",
  "pr": 6633,
- "entered_at": "2026-12-23T14:48:02Z",
+ "entered_at": "2026-12-23T15:03:37Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "dfe7b3a9954b3a429fd69b4baafee85934adc01a",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "dfe7b3a9954b3a429fd69b4baafee85934adc01a",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:48:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at dfe7b3a9954b3a429fd69b4baafee85934adc01a. The protected change (src/sessionorc/queue.py: card_index carries the synopsis's commit and whether the design is the entry's own) is right, and its readers take the longer tuple. The five earlier findings are fixed. The seven changed test files pass here (97 tests), and the four screenshots match their lines. One thing must change. BLOCKING 1. *The reviewer's full notes* shuts by itself as soon as the pointer leaves its panel, with nothing changed in the reading. Reproduced in Chromium on /card/samscrape#TD-20400 with a board item whose detail has an **In full:** bullet, so the fold is the server's own: press the fold, it opens; move the pointer off the panel, and within 300 ms it is shut and its .qpbox is a new node. With the fold unopened the same re-read leaves the node alone. Cause: in AO.cardPage's patch() (app.js), AO.sameDrawn compares .qpbox with the person's `open` on details.infull still in it (AO.asDrawn strips `open` from lazy folds alone), so it reads as changed and is swapped for the reading's closed copy, and patch() never calls AO.reopenFolds. The 4.5a row this PR adds says the two folds are \"each kept as left\", and the page says \"nothing here moves\". So a person cannot read the notes with the pointer elsewhere. Leave the person's `open` out of the comparison, and restore folds after a real swap; test both, an unchanged re-read and a changed one. The same comparison sees **Show less** and aria-expanded on an opened synopsis: it is opened again, but its node is replaced on each patch, which loses a selection in it (reproduced with injected markup). NOT BLOCKING 2. The *n done* fold cannot be kept shut on a page whose address rings a row in it. Reproduced on /card/samscrape#TD-20100?row=<a done row>: press the fold to shut it, move the pointer off, and it is open again. AO.ringAddress sets d.open = true on every call, and patch() calls it each time. Without ?row= the fold stays as pressed. Open it once, at load (showAddress), or only where the person has not shut it (foldsShut).",
+   "by": "ao-shiftlead-protected-read-td-3495",
+   "to": "build",
+   "head": "dfe7b3a9954b3a429fd69b4baafee85934adc01a",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3495",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:48:18Z",
+    "ended": "2026-12-23T15:03:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1595909,
+      "cache_write": 177467,
+      "input": 24,
+      "output": 14444,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0279
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T15:03:37Z"
   }
  ],
  "intent": null,
