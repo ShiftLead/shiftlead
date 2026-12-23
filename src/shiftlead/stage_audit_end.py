@@ -30,6 +30,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from sessionorc import entryid
 from sessionorc.instants import instant
 from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_audit import LEASE_PREFIX
@@ -37,7 +38,7 @@ from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, Pul
 from shiftlead.stagerecord import StageStore
 
 log = logging.getLogger(__name__)
-TID = re.compile(r"\bTD-[1-9]\d*\b")
+TID = re.compile(rf"\b{entryid.ID_FROM_1}\b")
 DONE = "done"  # where `findings-filed` and `nothing-found` take the run (§4.9c: both finish it, as `done`)
 PERSON = "person"  # where `other` takes it: the home's board line
 

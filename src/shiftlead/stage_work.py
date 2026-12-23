@@ -13,14 +13,11 @@ a draft, is held by a live session or named by an open job record, or is another
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from sessionorc import reports
-
-_TOKEN = re.compile(r"(?<![a-z0-9])td-?(\d+)(?![a-z0-9])", re.IGNORECASE)
+from sessionorc import entryid, reports
 
 State = Literal["none", "take", "wait", "unread"]
 
@@ -45,7 +42,9 @@ class EntryWork:
 def branch_ids(branch: object) -> frozenset[str]:
     """The entry ids a branch name holds as whole tokens: `td2051-acts` and `TD-2051/acts` hold TD-2051, `td-205-1`
     holds TD-205 alone, and `xtd2051` and `td2051b` hold none."""
-    return frozenset(f"TD-{m.group(1)}" for m in _TOKEN.finditer(branch)) if isinstance(branch, str) else frozenset()
+    if not isinstance(branch, str):
+        return frozenset()
+    return frozenset(entryid.written(m.group(1)) for m in entryid.TOKEN_RE.finditer(branch))
 
 
 def _filing(row: Mapping[str, Any]) -> bool | None:

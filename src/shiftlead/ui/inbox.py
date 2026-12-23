@@ -25,8 +25,8 @@ from urllib.parse import quote
 from sessionorc import balance as balance_mod
 from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
+from sessionorc import entryid, hosts, ledgerboard, roomwait
 from sessionorc import held as held_mod
-from sessionorc import hosts, ledgerboard, roomwait
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
@@ -2415,7 +2415,7 @@ def board_text(body: str, it: Mapping[str, Any]) -> dict[str, Any]:
 
 
 # a `Context:` reference into a named repo — `<repo>#TD-n` or `<repo>#n` — read for a card's *in <repo>*
-_REPO_REF = re.compile(r"(?<![\w/.#-])(?P<repo>[A-Za-z0-9][\w.-]*)#(?:TD-\d+|\d+)\b")
+_REPO_REF = re.compile(r"(?<![\w/.#-])(?P<repo>[A-Za-z0-9][\w.-]*)#(?:" + entryid.ID + r"|\d+)\b")
 
 
 def _item_prefix(it: Mapping[str, Any]) -> str:
@@ -4604,7 +4604,7 @@ def _hold_inputs(
                 continue
             if ref.startswith(workorders_mod.PREFIX):
                 claims.setdefault(ref, sid)
-            elif home and re.fullmatch(r"TD-\d+", ref):
+            elif home and entryid.ID_RE.fullmatch(ref):
                 claims.setdefault(queue_mod.qid(home, ref), sid)
     return boards, claims, alive
 

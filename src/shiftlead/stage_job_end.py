@@ -38,7 +38,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sessionorc import workorders
+from sessionorc import entryid, workorders
 from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_end import (
     CLOSED_UNMERGED,
@@ -153,7 +153,7 @@ def fix_target(record: Mapping[str, Any], doc: Mapping[str, Any], here: str, at:
     return None
 
 
-ENTRY_FILE = r"(TD-[1-9]\d*)\.md"
+ENTRY_FILE = entryid.FILE_FROM_1
 
 
 def job_began(record: Mapping[str, Any]) -> Any:

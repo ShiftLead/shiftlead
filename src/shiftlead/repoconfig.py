@@ -42,7 +42,7 @@ from typing import Any
 import yaml
 
 from sessionorc import brief as brief_mod
-from sessionorc import cadence, paths, workorders
+from sessionorc import cadence, entryid, paths, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settle as settle_mod
@@ -390,7 +390,7 @@ def work_text(
     opening = WORK_CARD_BESIDE if held and why == "card" else WORK_OPENING[why]
     if item:
         read = next((r for k, r in WORK_ITEM_READ.items() if item.startswith(k)), "")
-        read = read or (", in the ledger" if re.fullmatch(r"(?:[\w.-]+#)?TD-\d+", item) else "")
+        read = read or (", in the ledger" if re.fullmatch(rf"(?:[\w.-]+#)?{entryid.ID}", item) else "")
         opening = (WORK_ITEM_KEPT if kept else WORK_ITEM).replace("{read}", read).replace("{item}", item)
     elif walk:
         opening = WORK_ALL

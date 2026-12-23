@@ -9,6 +9,33 @@
     set(k, v) { try { localStorage.setItem("ao." + k, JSON.stringify(v)); } catch (e) {} },
   };
 
+  // The page's one reader of an entry's id (design §4.4 *One place knows the form*, TD-3603), held equal to
+  // `sessionorc.entryid` by shared cases, and the only place in this file that knows the form.
+  AO.entryIds = (prefixes = ["TD"]) => {
+    const alt = `(?:${prefixes.join("|")})`, id = `${alt}-\\d+`;
+    const path = "[\\w.-]+(?:/[\\w.-]+)*";  // a checkout's name or its origin's path
+    return {
+      // the entries a text names, in order, each once, numbered as the ledger writes them: `entryid.read`
+      refs(text) {
+        const s = String(text || ""), seen = [];
+        for (const m of s.matchAll(new RegExp(`(?<![\\w-])(?:(${path})#)?(${alt})-(\\d+)\\b`, "g"))) {
+          let repo = m[1] || "";
+          if (repo && m.index && s[m.index - 1] === "/") repo = repo.slice(repo.lastIndexOf("/") + 1);
+          if (repo.includes("/")) repo = repo.toLowerCase();
+          const ref = `${repo ? repo + "#" : ""}${m[2]}-${String(parseInt(m[3], 10)).padStart(3, "0")}`;
+          if (!seen.includes(ref)) seen.push(ref);
+        }
+        return seen;
+      },
+      upper: (text) => String(text).replace(new RegExp(`\\b${alt}-(?=\\d)`, "gi"), (m) => m.toUpperCase()),
+      isRef: (w) => new RegExp(`^(?:${path}#)?${id}$`).test(w),
+      // a lower-cased id as a find's text writes it, bare or behind a checkout's name
+      isFindRef: (w) => new RegExp(`^(?:[\\w.-]+#)?${id.toLowerCase()}$`).test(w),
+      endsInId: (text) => new RegExp(`${id}$`).test(text),
+      any: /^[A-Za-z]+-\d+$/,  // any prefix, as a ledger row's own id is read
+    };
+  };
+
   // The states of a session that has ended, as `sessionorc.models.DEAD` has them, written here alone (TD-3425): a test
   // holds the two equal. `v` is a record as drawn; one that is missing has not ended.
   AO.DEAD = ["exited", "closed"];
@@ -7550,7 +7577,7 @@
       $$('a.qon[href^="#"], a.qsub[href^="#"], a.holdsref[href^="#"], .qbuilds a[href^="#"], .meta a[href^="#"]', root || lists).forEach((a) => {
         let q = "";
         try { q = decodeURIComponent(a.getAttribute("href").slice(1)); } catch (err) { return; }
-        if (!/TD-\d+$/.test(q)) return;
+        if (!AO.entryIds().endsInId(q)) return;
         const here = document.getElementById(q) || $(`[data-qid="${CSS.escape(q)}"]`, lists)
           || (!q.includes("#") && $$("[data-qid]", lists).some((x) => x.dataset.qid.replace(/^.*#/, "") === q));
         if (!here) a.setAttribute("href", `/card/${encodeURIComponent(q)}?row=${encodeURIComponent(q)}`);
@@ -7707,12 +7734,7 @@
   // card, a completed line or an *other work* line. A press answers with these and no request.
   const Q_FILTERS = ["needs-you"];
   AO.qRefs = (text) => {
-    const seen = [];
-    for (const m of String(text || "").matchAll(/(?<![\w-])(?:([\w.-]+)#)?TD-(\d+)\b/g)) {
-      const ref = `${m[1] ? m[1] + "#" : ""}TD-${String(parseInt(m[2], 10)).padStart(3, "0")}`;
-      if (!seen.includes(ref)) seen.push(ref);
-    }
-    return seen;
+    return AO.entryIds().refs(text);
   };
   // whether a completed line's entry ids (`data-ids`, space-separated) name the id a `/queue#<id>` address asks for:
   // the same ref, zero-padded as qRefs writes it, and a bare id any repo's (TD-1762). Pure, for a test.
@@ -7722,12 +7744,13 @@
     return AO.qRefs(String(ids || "")).some((r) => r === want || (!want.includes("#") && r.replace(/^.*#/, "") === want));
   };
   AO.qWord = (w) => {
-    w = String(w).replace(/\btd-(?=\d)/gi, "TD-");
-    const refs = /^(?:[\w.-]+#)?TD-\d+$/.test(w) ? AO.qRefs(w) : [];
+    const ids = AO.entryIds();
+    w = ids.upper(w);
+    const refs = ids.isRef(w) ? AO.qRefs(w) : [];
     return (refs[0] || w).toLowerCase();
   };
   AO.qFinds = (w, text) => {
-    if (/^(?:[\w.-]+#)?td-\d+$/.test(w)) return String(text).split(/\s+/).some((t) => t === w || t.endsWith("#" + w));
+    if (AO.entryIds().isFindRef(w)) return String(text).split(/\s+/).some((t) => t === w || t.endsWith("#" + w));
     return String(text).includes(w);
   };
   AO.qPicks = (search) => {
@@ -8739,7 +8762,7 @@
         e.preventDefault(); clearTimeout(typing);
         setPicks(typed(), false);
         // on a stubbed Up next Enter waits for the rest before it decides; a failed read drops it (TD-3246)
-        const decide = () => { if (AO.qRefs(picks.find.replace(/\btd-(?=\d)/gi, "TD-")).some((r) => !held(r))) reread(); };
+        const decide = () => { if (AO.qRefs(AO.entryIds().upper(picks.find)).some((r) => !held(r))) reread(); };
         if (restRead) restRead.then((ok) => { if (ok) decide(); }); else if (!restFailed) decide();
       });
     }
@@ -9235,7 +9258,7 @@
       const a = $("#qfindmiss", lists), b = $("#qfindmiss", fresh);
       if (b) { const n = b.cloneNode(true); if (a) a.replaceWith(n); else { const none = $("#qnone", lists); if (none) none.before(n); } }
       else if (a) a.remove();
-      const ref = AO.qRefs(picks.find.replace(/\btd-(?=\d)/gi, "TD-"))[0];
+      const ref = AO.qRefs(AO.entryIds().upper(picks.find))[0];
       if (ref && !held(ref) && heldIn(fresh, ref)) {
         let m = $("#qfindmiss", lists);
         if (!m) { m = document.createElement("div"); m.className = "qnote qfindmiss"; m.id = "qfindmiss"; const none = $("#qnone", lists); if (none) none.before(m); }
@@ -9519,7 +9542,7 @@
 
   // the Repo page's windows, narrowest first: the rows of one hold every narrower window's (TD-882)
   AO.REPO_WINDOWS = ["day", "week", "month"];
-  AO.TD_ID = /^[A-Za-z]+-\d+$/;  // an entry's id, as a ledger row carries it
+  AO.TD_ID = AO.entryIds().any;  // an entry's id, as a ledger row carries it
   AO.repo = function () {
     const box = $("#repopage"); if (!box) return;
     const repo = box.dataset.repo, whoKey = "doingwho:" + repo, teamKey = "doingteam:" + repo;

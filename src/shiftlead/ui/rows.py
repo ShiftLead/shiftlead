@@ -8,9 +8,13 @@ the cards' mail, `sections` and `later`) — is derived here, on a worker thread
 takes the reading from memory. The `RowsKeeper` builds it at the UI's start and keeps it as long as the UI process
 runs, not as long as a page's stream is open, so the first page after an idle hour finds it.
 
-**When it builds.** An input that carries a revision — a `repos`, `inbox` or `queue` event, a `gone`, a press this
-process answered, a settings write (`stir`) — asks for a build at once; a session's delta that moves what a row reads
-(`SHAPE_KEYS`, `LIGHT_KEYS`) is gathered for `GATHER` seconds, as a recount is; the minute builds for what falls due.
+**When it builds.** An input that carries a revision — an `inbox` event, a `gone`, a press this process answered, a
+settings write (`stir`) — asks for a build at once; a session's delta that moves what a row reads (`SHAPE_KEYS`,
+`LIGHT_KEYS`) is gathered for `GATHER` seconds, as a recount is; the minute builds for what falls due. A `repos` or
+`queue` event asks one only where the kept reading does not **meet** the counts it names (`meets`; TD-3581): it is kept
+with when it was heard until a build put in place meets it, and asks for no second build after the one that begins after
+it. Those events' ask is apart from every other (`_event_due` beside `_due`), so a build put in place takes back theirs
+alone; one still unmet after `EVENT_KEEP` is dropped. An event that names no counts asks as the others do.
 One build runs at a time and at most one waits, whatever the burst. A build that fails — the host agent down, or a
 surprise inside the build — keeps the rows last built, is logged (its first failure, and each new reason, with the
 traceback; its recovery), and is tried again after `RETRY`. While builds fail with none ever kept (`failing`), a read
@@ -19,8 +23,8 @@ derivation meets rather than *still loading* for good.
 
 **What it was made from.** A build answers, beside its rows, `counts` — each repo reading's `n`, the person inbox's
 `rev` and the rank's serial it was made from (`readcount`), each the lower of the `repos` reading's and the `queue`
-reading's where the queue names it — and `whole`, whether its `queue` reading was derived from the repo readings it
-read (or names no counts, as one held after a restart does).
+reading's where the queue names it, and the `queue` reading's `q` — and `whole`, whether its `queue` reading was
+derived from the repo readings it read (or names no counts, as one held after a restart does).
 
 **What a request waits for.** A request before the first build waits for it, `WAIT` seconds at most, and is
 answered `None` past it: the page is drawn as still loading, never a list's empty state, and re-reads on `rows`
@@ -34,10 +38,11 @@ write moved, which the page writes as its `rows_at` (`AO.opEnded`, TD-3255), so 
 the keeper takes the end as an input moved and builds at once. While the last build to end failed, no read waits:
 the host agent cannot be read, and the rows last built, or none, are the answer.
 
-**`rev`** moves when a whole build's rows differ from the last kept, or when a `queue` event came since the last
-build; a build that is not whole keeps its rows but leaves the move to the next whole one, so a page that re-reads on
-`rows` never draws the repo readings past the cards under them. Every page's stream is sent `{event: "rows", rev}`
-when it moves, as `counts` is, and a page re-reads on it.
+**`rev`** moves when a whole build's rows differ from the last kept, when its `queue` reading has another `q` or rank
+serial than the last kept one's, or when a `queue` event naming no `q` came since the last build; a build that is not
+whole keeps its rows but leaves the move to the next whole one, so a page that re-reads on `rows` never draws the repo
+readings past the cards under them. Every page's stream is sent `{event: "rows", rev}` when it moves, as `counts` is,
+and a page re-reads on it.
 
 **The Inbox's part** (TD-3262). A person's view also carries the Inbox's own rows — the person inbox as drawn, the
 state rows, the sections, the horizon, *Later*'s ledger rows and the rail's rows — which the Inbox page, its poll, its
@@ -56,12 +61,13 @@ thread makes it: `same` walks in Python `LEVELS` down, and `pickled` gives the i
 reading is then put in place in one step on the loop (`_put`), with no await in it, and the one it replaces is freed
 on a thread after it, in pieces too (`let_go`).
 
-**Its time** is kept as a page's steps are (`timing.RECENT["rows"]`, the last `timing.KEPT` builds), answered by
-each page as `X-Rows-Build` and, less its wait for the host agent's answers, `X-Rows-Work`, and appended to the home's
-rows file (`keep`, `timing.keep_build`) as a `rows` line: `build_ms`, `read_ms`, `work_ms`, the end's `keep_ms` and
-`moved`, how many repos' readings had another `n` than at the last build kept. The smoke's note tells the work after one
-repo moved against §4.5's 200 ms — a file of its own, never TD-3191's press file, whose presses a build a minute would
-push out of the week."""
+**Its time** is kept as a page's steps are (`timing.RECENT["rows"]`, the last `timing.KEPT` builds), answered by each
+page as `X-Rows-Build` and, less its wait for the host agent's answers, `X-Rows-Work`, and appended to the home's rows
+file (`keep`, `timing.keep_build`) as a `rows` line: `build_ms`, `read_ms`, `reads` (it by the host agent's call
+waited for), `work_ms`, the end's `keep_ms`, `moved`, how many repos' readings had another `n` than at the last build
+kept, and, where the build met an event kept for it, `told_ms`, the longest wait of those. The smoke's note tells the
+week's median `told_ms` against §4.5's second — a file of its own, never TD-3191's press file, whose presses a build a
+minute would push out of the week."""
 
 from __future__ import annotations
 
@@ -88,6 +94,7 @@ KEEP = True  # off, the keeper builds nothing and every read derives, as before 
 GATHER = 5.0  # seconds a session's delta waits for others: a burst of deltas is one build
 TICK = 60.0  # the minute's build, for what falls due
 RETRY = 5.0  # a failed build, or a lost subscription, is tried again after this
+EVENT_KEEP = 60.0  # an event still unmet this long after it was heard is dropped, untimed (TD-3581)
 CLEAR_AFTER = 0.1  # seconds `clear` gives a push that moved two readers of it to ask this one's build
 WAIT = 2.0  # the most a request waits for a first build, or for rows at or past the counts it names
 SEND_WAIT = 2.0  # one page's socket that takes longer than this to take a push is skipped, not waited on
@@ -309,7 +316,45 @@ def made_from(repos: Any, inbox_rev: Any, queue_counts: Mapping[str, Any] | None
     if queue_counts.get("rev") is not None and inbox_rev is not None:
         counts["rev"] = min(inbox_rev, queue_counts["rev"])
     counts["rank"] = queue_counts.get("rank")
+    if queue_counts.get("q") is not None:
+        counts["q"] = queue_counts["q"]
     return counts, whole
+
+
+def meets(have: Mapping[str, Any] | None, named: Mapping[str, Any]) -> bool:
+    """Whether readings counted `have` meet an event naming `named` (§4.4 *When an event is met*, TD-3581): `have`
+    names every count the event names, each at or past the event's. A count or a root `have` does not name is **not
+    met**: stricter than `readcount.at_or_past`, which a page's re-read uses, since it must not wait on one."""
+    if not have:
+        return False
+    hn = have.get("n") or {}
+    for root, v in (named.get("n") or {}).items():
+        if hn.get(root) is None or hn[root] < v:
+            return False
+    return all(
+        (at := have.get(k)) is not None and at >= v for k in ("rev", "rank", "q") if (v := named.get(k)) is not None
+    )
+
+
+def named_by(ev: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The counts a `repos` or `queue` event names, for `meets`; None for one that names none (a repo dropped, a held
+    reading's `queue` event, an older home's, whose `queue` event names no `q`)."""
+    if ev.get("event") == "repos":
+        repo = ev.get("repo")
+        n = repo.get("n") if isinstance(repo, Mapping) else None
+        return None if n is None or ev.get("root") is None else {"n": {str(ev["root"]): n}}
+    counts = ev.get("counts")
+    if not isinstance(counts, Mapping) or counts.get("q") is None:
+        return None
+    return {k: counts[k] for k in ("n", "rev", "rank", "q") if counts.get(k) is not None}
+
+
+class Heard(NamedTuple):
+    """A `repos` or `queue` event the kept reading did not meet, kept until a build put in place does (TD-3581)."""
+
+    seq: int  # its order among those heard: a build begun after it is the one it asked for
+    at: float  # when it was heard (monotonic)
+    named: dict[str, Any]
 
 
 def said(raw: str | None) -> dict[str, Any] | None:
@@ -383,6 +428,9 @@ class RowsKeeper:
         self._queue_moved = False  # a `queue` event since the last build: the next whole one moves `rev`
         self._unsaid = False  # a build that was not whole changed the rows: the next whole one moves `rev`
         self._due: float | None = None  # when the next build is due (monotonic), None for none asked
+        self._event_due: float | None = None  # …and the one the events ask for, kept apart (TD-3581)
+        self._events: list[Heard] = []  # those no build put in place has met yet
+        self._seq = 0  # the events kept so far
         self._failed = False  # whether the last build to end failed
         self.error: str | None = None  # why the last build to end failed, None once one has kept a reading
         self._ends = 0  # builds ended, kept or failed
@@ -483,7 +531,9 @@ class RowsKeeper:
         return frozenset(k for serial, keys in self._holds if serial > self._kept_press for k in keys)
 
     def lost(self) -> None:
-        """The subscription to the host agent's events was lost: the kept reading is marked down at once."""
+        """The subscription to the host agent's events was lost: the kept reading is marked down at once, and the
+        events kept are dropped (a subscription made again builds at once)."""
+        self._events, self._event_due = [], None
         self._mark_down()
 
     def _mark_down(self) -> None:
@@ -499,10 +549,32 @@ class RowsKeeper:
         self._due = at if self._due is None else min(self._due, at)
         self._wake.set()
 
+    def _heard(self, ev: Mapping[str, Any]) -> None:
+        """A `repos` or `queue` event (§4.4 *What an event asks*, TD-3581): one the kept reading meets asks nothing;
+        any other asks a build at once and is kept until a build put in place meets it. One that names no counts
+        asks as every other input does, and a `queue` event then moves `rev` at the next build."""
+        named = named_by(ev)
+        if named is None:
+            if ev.get("event") == "queue":
+                self._queue_moved = True
+            self._ask(urgent=True)
+            return
+        if meets(self.counts, named):
+            return
+        now = time.monotonic()
+        self._seq += 1
+        self._events = [e for e in self._events if now - e.at < EVENT_KEEP] + [Heard(self._seq, now, named)]
+        self._event_due = now
+        self._wake.set()
+
+    def _next_due(self) -> float | None:
+        return min((t for t in (self._due, self._event_due) if t is not None), default=None)
+
     @property
     def busy(self) -> bool:
         """Whether a build is under way, or asked for now."""
-        return self._building or (self._due is not None and self._due <= time.monotonic())
+        due = self._next_due()
+        return self._building or (due is not None and due <= time.monotonic())
 
     async def clear(self, bound: float = WAIT) -> None:
         """Wait, `bound` seconds at most, until no build is under way or asked for now: what is drawn off the loop and
@@ -520,7 +592,7 @@ class RowsKeeper:
 
     async def build_once(self) -> bool:
         """One build now; whether it kept a reading. A build that fails keeps the rows last built."""
-        queue_moved, press = self._queue_moved, self.presses
+        queue_moved, press, began = self._queue_moved, self.presses, self._seq
         self._queue_moved, self._building = False, True
         t0 = time.perf_counter()
         # in a context of its own: what the build sets for its reads (`_DERIVING`, its memo) never reaches this
@@ -534,7 +606,7 @@ class RowsKeeper:
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts)
             old = [self._kept, self._kept_parts]  # freed below: in the step it would hold the loop
-            line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved)
+            line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
             task.cancel()
             self._building = False
@@ -558,7 +630,7 @@ class RowsKeeper:
         if moved or inbox_moved:
             await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev})
         await asyncio.to_thread(let_go, old)
-        if self._keep is not None:  # the rows file, told against 200 ms by the smoke's note (§4.5, TD-3217)
+        if self._keep is not None:  # the rows file, its `told_ms` judged by the smoke's note (§4.5, TD-3581)
             with contextlib.suppress(Exception):
                 await asyncio.to_thread(self._keep, line)
         return True
@@ -581,12 +653,20 @@ class RowsKeeper:
         took: float,
         press: int,
         queue_moved: bool,
+        began: int,
     ) -> tuple[dict[str, Any], bool, bool, list[Hold]]:
         """The reading put in place in one step on the loop: the rows, their pickle, counts and comparisons, the
         revisions and the holds it ends. `press` is the serial taken as the build began; the holds are read as they
         stand now, so a press made since keeps its own. Answers the build's `rows` line, whether `rev` and `inbox_rev`
-        moved, and the holds ended."""
-        moved, inbox_moved = end.moved or queue_moved or self._unsaid, end.inbox_moved
+        moved, and the holds ended. `began` is the events' count as the build began (`Heard.seq`)."""
+        was, now_counts = self.counts, facts["counts"]
+        # a `queue` reading of another `q` or rank serial than the kept one's, named against unnamed among them
+        requeued = (
+            was is not None
+            and now_counts is not None
+            and (was.get("q"), was.get("rank")) != (now_counts.get("q"), now_counts.get("rank"))
+        )
+        moved, inbox_moved = end.moved or queue_moved or requeued or self._unsaid, end.inbox_moved
         # the holds a build begun after their press ends; one whose rows still stand moves the revisions, since the
         # read's drop is outside the comparison that moves them (§4.5 *A hold that ends with its row still in it*)
         ended = [keys for serial, keys in self._holds if serial <= press]
@@ -604,6 +684,7 @@ class RowsKeeper:
         if (work := facts["work"]) is not None:  # what the build ran itself, and where its time went (TD-3463)
             line["cpu_ms"], line["gc_ms"] = round(work["cpu_ms"], 1), round(work["gc_ms"], 1)
             line["parts"] = {k: round(v, 1) for k, v in work["parts"].items()}
+            line["reads"] = {k: round(v, 1) for k, v in work["reads"].items()}
         line["keep_ms"] = round(end.ms, 1)
         if (n_moved := repos_moved(facts["repos_n"], self._kept_n)) is not None:
             line["moved"] = n_moved
@@ -611,6 +692,16 @@ class RowsKeeper:
         timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": line["build_ms"]})
         self._kept, self._blob, self.counts = got, end.blob, facts["counts"]
         self._kept_parts, self._kept_press = end.parts, press
+        # the events this reading meets are timed and dropped; one heard since the build began that it does not meet
+        # has the next build run at once, and one it was begun after asks for no more (TD-3581)
+        now = time.monotonic()
+        fresh = [e for e in self._events if now - e.at < EVENT_KEEP]
+        if met := [now - e.at for e in fresh if meets(self.counts, e.named)]:
+            line["told_ms"] = round(max(met) * 1000, 1)
+        self._events = [e for e in fresh if not meets(self.counts, e.named)]
+        self._event_due = now if any(e.seq > began for e in self._events) else None
+        if self._event_due is not None:
+            self._wake.set()
         # a build that keeps a reading: the host agent answers; a page that drew the agent-down note re-reads, and the
         # counts recount out of the down shape, though the parts compared equal (review of #6262)
         inbox_moved = inbox_moved or self.down is not None
@@ -653,14 +744,14 @@ class RowsKeeper:
     async def _builder(self) -> None:
         while True:
             await self._wake.wait()
-            while self._due is not None and (left := self._due - time.monotonic()) > 0:
+            while (due := self._next_due()) is not None and (left := due - time.monotonic()) > 0:
                 self._wake.clear()  # a nearer ask wakes the wait
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._wake.wait(), left)
             self._wake.clear()
-            if self._due is None:
+            if self._next_due() is None:
                 continue
-            self._due = None  # asks from here on are the one build that waits
+            self._due = self._event_due = None  # asks from here on are the one build that waits
             if not await self.build_once():
                 self._due = time.monotonic() + RETRY if self._due is None else self._due
                 self._wake.set()
@@ -690,6 +781,7 @@ class RowsKeeper:
     async def _follow(self) -> None:
         known: dict[str, tuple[Any, ...]] = {}
         urgent: dict[str, tuple[Any, ...]] = {}
+        self._events, self._event_due = [], None
         async with self._client() as c:
             with contextlib.suppress(Exception):
                 fleet = await c.call("list")
@@ -714,10 +806,10 @@ class RowsKeeper:
                     # that waits on it re-reads naming the counts its end carries (TD-3255), which this build meets
                     if (ev.get("op") or {}).get("state") != "running":
                         self._ask(urgent=True)
-                elif kind in ("inbox", "repos", "queue", "gone"):
+                elif kind in ("repos", "queue"):
+                    self._heard(ev)
+                elif kind in ("inbox", "gone"):
                     if kind == "gone":
                         known.pop(str(ev.get("id")), None)
                         urgent.pop(str(ev.get("id")), None)
-                    if kind == "queue":
-                        self._queue_moved = True
                     self._ask(urgent=True)

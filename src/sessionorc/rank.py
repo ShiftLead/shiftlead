@@ -19,8 +19,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from sessionorc import entryid, paths
 from sessionorc import ledgerboard as lb
-from sessionorc import paths
 from sessionorc.store import _atomic_write
 
 # A flush runs this long after the last move (§4.4 *A move lands*), and this long after a join or a
@@ -46,7 +46,7 @@ def split(q: str) -> tuple[str, str]:
 
 def _sort(c: Mapping[str, Any]) -> tuple[tuple[int, ...], int, str]:
     repo, tid = split(str(c["id"]))
-    return lb.key_order(str(c.get("key") or "")), int(tid[3:]), repo
+    return lb.key_order(str(c.get("key") or "")), entryid.number(tid), repo
 
 
 def order(cards: list[dict[str, Any]], keys: Mapping[str, str] | None = None) -> list[dict[str, Any]]:

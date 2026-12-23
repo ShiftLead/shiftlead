@@ -2251,7 +2251,9 @@ class Readings:
         try:
             return await timing.Stepped(self._call(method, **params), work.decoded)
         finally:
-            work.waited += (time.perf_counter() - t0) * 1000
+            took = (time.perf_counter() - t0) * 1000
+            work.waited += took
+            work.reads[method] = work.reads.get(method, 0.0) + took
 
     async def kept(self) -> dict[str, Any] | None:
         """The kept rows (`RowsKeeper.get`), made from readings at or past the counts this request names
@@ -2338,7 +2340,7 @@ class Readings:
         return {
             **made,
             "read_ms": work.waited,
-            "work": {"cpu_ms": work.cpu - work.read, "gc_ms": work.gc, "parts": work.parts},
+            "work": {"cpu_ms": work.cpu - work.read, "gc_ms": work.gc, "parts": work.parts, "reads": work.reads},
         }
 
     async def _rows_build(self) -> dict[str, Any]:
@@ -3424,7 +3426,7 @@ def create_app() -> FastAPI:
         parts=rows_parts,  # `rev` and the Inbox's own `inbox_rev` (TD-3262)
         present=rows_present,  # …and whether a hold that ends leaves its row standing
         # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
-        # push out — told by the smoke against 200 ms (TD-3217)
+        # push out — its `told_ms` judged by the smoke against a second (TD-3581)
         keep=lambda rec: timing.keep_build(paths.home(), rec),
     )
     rd.watching = lambda: h.counts.watching  # the build reads the person inbox with `watching` (TD-3262)
