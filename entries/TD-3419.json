@@ -2,22 +2,29 @@
  "id": "TD-3419",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3419",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3419",
  "pr": 6617,
- "entered_at": "2026-12-23T11:06:24Z",
+ "entered_at": "2026-12-23T11:08:27Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "12e1a3f199f3cc3b5f4d2751397f444f88880eba",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:06:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #6617 at 12e1a3f19. 4 findings, 1 blocking. The turns order, the one-neighbour move and the two builds otherwise match TD-3419's Done when. 1. BLOCKING. \u00a74.5 \"Once the repos take turns\", The drag: it covers mates out of turn, not a MOVED card that is out of turn. Reachable: a card 1 in ledgerboard and 6 in shiftlead with only shiftlead picked (or with no other ledgerboard card in Up next) moves in shiftlead, number 6, but is drawn in turn 1. \"Between two mates it already stands between, there is no line\" can then mean by page or by number, and they disagree. Let go where it is drawn, between shiftlead's 1 and 2: by page, nothing; by the number rule (6 is larger than 2) it goes before 2 and becomes 2. Let go between 5 and 7: by page it has moved, but neither \"after the upper one\" nor \"before the lower one\" applies. TD-3669's Done when tests exactly this pick. Say which reading holds, and what a drop means for such a card. 2. \u00a74.5 \"The page holds both orders\": data-uprank is added, but the standing re-top rule (screen 12, \"A stub is kept as the drawn copy's own\") rewrites a changed id only in data-upnext, and the new text says the roads that walk that list are \"as it is\". The numbers are now counted from data-uprank, so a re-topped card or stub keeps its old id there and drops out of the count. Say that both lists are rewritten (a drawn card's re-top too). 3. docs/synopses/TD-3419.md \"What you will see\": \"The first cards on the page are the next card of each repo. Today that is the first seven cards.\" This reads as if today's page already does it, against the problem itself. Say e.g. \"With the seven repos read today, those are the first seven cards.\" 4. \u00a74.5 \"The repos take turns\" carries a dated measurement in the design (\"on 2026-12-17 the first card of one repo was 113th\"). It is already in docs/history/TD-3419.md; drop it from the design or word it without the date (AGENTS.md: no dated lines in the design).",
+   "by": "ao-shiftlead-first-read-td-3419",
+   "to": "design",
+   "head": "12e1a3f199f3cc3b5f4d2751397f444f88880eba",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3419",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:06:32Z",
+    "ended": "2026-12-23T11:08:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 587995,
+      "cache_write": 136373,
+      "input": 14,
+      "output": 14757,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7519
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:08:27Z"
   }
  ],
  "intent": null,
