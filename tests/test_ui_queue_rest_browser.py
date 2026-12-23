@@ -79,13 +79,14 @@ with sync_playwright() as p:
 
     # the message page's ‹ Back to an item on a card past the thirty: the rest read, the row ringed — a Decide item
     # and a Read item
-    on = next(s for s in past if s["status"] == "needs you" and len(s["msgs"]) > 1)
+    on = next(s for s in past if s["status"] == "needs you" and s["msgs"] and s.get("notes"))
     out["back_to"] = {}
-    for mid in on["msgs"]:
+    for mid in [*on["msgs"], *on["notes"]]:
         pg.goto(url + "/queue?filter=needs-you#" + mid, wait_until="load")
         pg.wait_for_function(WHOLE, timeout=20000)
-        pg.wait_for_selector(f'.mailrow.qring[data-msg="{mid}"]', timeout=20000)
-        ring = f'.mailrow.qring[data-msg="{mid}"]'
+        # a note is drawn on no Queue card: the card holding it is ringed
+        ring = f'.mailrow.qring[data-msg="{mid}"]' if mid in on["msgs"] else f'.qcard.qring[data-notes~="{mid}"]'
+        pg.wait_for_selector(ring, timeout=20000)
         out["back_to"][mid] = pg.evaluate(
             f"() => {{ const r = document.querySelector('{ring}'); "
             "return !!r && r.getBoundingClientRect().height > 0; }")
@@ -94,6 +95,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
+    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qhead .qright summary")  # the moves are in the card's ⋯
     pg.click("#qcards > .qcard[data-card]:nth-child(30) .qmove[data-move='down']")
     pg.wait_for_function(WHOLE, timeout=20000)
     out["move"] = pg.evaluate(STATE)

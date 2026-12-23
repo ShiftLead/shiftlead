@@ -144,7 +144,7 @@ def test_the_card_draws_start_session_beside_another_holder_or_open_session(tmp_
 
     def head(html: str, cid: str) -> str:
         i = html.index(f'data-card="{cid}"')
-        return html[i : html.index('<span class="qgap">', i)]
+        return html[i : html.index('<div class="qbody">', i)]
 
     html = page([_rec("g1", "/x/s", "TD-10", name="grinder-1")])
     assert ">Start session<" in head(html, held["id"]), "another holds `start`: drawn all the same (TD-1984)"
@@ -565,7 +565,7 @@ def test_the_queue_page_draws_an_asks_start_session_on_its_card_and_none_in_the_
     ask = entry("m-1", "ask", text="TD-20: merge PR 9?", subject="TD-20: merge PR 9?", answers=["merge it"])
     html = client(monkeypatch, tmp_path, fake(_q(), entries=[{**ask, "about": "samscrape#TD-020"}])).get("/queue").text
     i = html.index('data-card="samscrape#TD-020"')
-    head = html[i : html.index('<span class="qgap">', i)]
+    head = html[i : html.index('<div class="qbody">', i)]
     assert 'data-act="ledger_start"' not in head, "the item draws its own: none in the header"
     btn = html[html.index('class="btn sm qstart qistart"') :]
     assert btn.index('data-item="m-1"') < btn.index(">") and 'data-ref="TD-009"' in btn[: btn.index(">")]
