@@ -1,0 +1,31 @@
+{
+  "info": {
+    "id": "ba364d92-d137-4a66-bc46-63b6e8d6f889",
+    "cwd": "/home/kmaster/shiftlead/.claude/worktrees/fact-check-ao-2"
+  },
+  "agent_id": "ag1.f36ede9a2ed54507b3cc8055c89f64f1",
+  "attempt_id": "at1.75301936b9634063b8b86ad252d7742c",
+  "session_summary": "Fact-check TD-2077 round 8 ledger PRs",
+  "created_at": "2026-11-25T13:41:32.555380732Z",
+  "updated_at": "2026-11-25T15:51:04.584024108Z",
+  "num_messages": 1398,
+  "num_chat_messages": 29,
+  "current_model_id": "grok-4.7",
+  "next_trace_turn": 9,
+  "chat_format_version": 1,
+  "git_root_dir": "/home/kmaster/shiftlead/.claude/worktrees/fact-check-ao-2/",
+  "git_remotes": [
+    "https://github.com/ShiftLead/shiftlead.git"
+  ],
+  "head_commit": "39fbef9de281557b0743e1e7c13465769d7c6d50",
+  "head_branch": "fact-check-ao-2",
+  "request_id": "05a1fa59-97e8-4c48-a255-8769b924b192",
+  "grok_home": "/home/kmaster/.config/grok-reader",
+  "last_active_at": "2026-11-25T15:51:04.584024108Z",
+  "generated_title": "Fact-check TD-2077 round 8 ledger PRs",
+  "agent_name": "grok-build-plan",
+  "sandbox_profile": "off",
+  "reasoning_effort": "high",
+  "last_turn_summary": "PR #4649 BLOCK; asked commit not on origin",
+  "last_turn_summary_prompt_id": "05a1fa59-97e8-4c48-a255-8769b924b192"
+}

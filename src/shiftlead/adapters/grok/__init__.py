@@ -30,7 +30,10 @@ from sessionorc import logins as logins_mod
 from sessionorc import settings as settings_mod
 from sessionorc.adapters import (
     HANDOFF_TURNS,
+    Conversation,
     LaunchSpec,
+    Link,
+    Prompt,
     Transcript,
     account_match,
     handoff_turns,
@@ -207,12 +210,16 @@ class GrokAdapter:
     start_context = False  # no Grok hook hands the model context at the start (§4.3 `start_context`)
     asking_args = ASKING_ARGS  # added to an unattended launch under `permission_prompts: all` (§4.3, TD-823)
     skip_args = ALWAYS_APPROVE  # an unattended launch's own, which skip its prompts (§4.3 `skip_args`, TD-2071)
-    # the optional methods it has, tested by the conformance suite (design §4.3, TD-112): the reads of its
-    # transcript come with TD-1637's later slices
+    marks_errors = True  # a tool call's `status` `failed` (design §4.3 `read_transcript`, TD-3614)
+    # its `spend` reads a subscription's turns, priced by the tool itself; a metered profile (an API key) has no
+    # launch here, so the load refuses one (§4.3 *Sign-in, and the subscription*)
+    metered_spend = False
+    # the optional methods it has, tested by the conformance suite (design §4.3, TD-112)
     implements: frozenset[str] = frozenset(
         {
             *("composer", "title", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
             *("models", "model_family", "model_arg", "new_home", "make_home", "handoff", "credentials_ok"),
+            *("context", "conversations", "links", "prompts", "spend"),
         }
     )
     # its title does not tell a question tool's wait from a turn's spinner (§4.3 *The title as the check*)
@@ -368,6 +375,81 @@ class GrokAdapter:
         names its model; None where there is no log or it names none."""
         p = self.transcript_path(session_id, cwd, profile)
         return None if p is None else transcript_mod.model(p)
+
+    def context(self, session_id: str, cwd: Path, profile: str = "") -> dict | None:
+        """The session's context size now (design §4.3 `context`, §6 rule 5). None when it cannot tell."""
+        p = self.transcript_path(session_id, cwd, profile)
+        if p is None:
+            return None
+        prof = _profile(profile)
+        return transcript_mod.context(p, Path(prof.config_dir).expanduser())
+
+    def conversations(self, cwd: Path, profile: str = "") -> list[Conversation] | None:
+        """Every session the profile's home holds for `cwd`, oldest first, a subagent's left out (design §4.3
+        `conversations`). None when the profile is unknown or names no home, [] when there are none."""
+        prof = _profile(profile)
+        if prof is None or not prof.config_dir:
+            return None
+        return transcript_mod.conversations(transcript_mod.sessions_root(Path(prof.config_dir).expanduser()), cwd)
+
+    def links(self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0) -> tuple[list[Link], int] | None:
+        """The http/https URLs the session printed past byte `cursor` and the new cursor (design §4.3 `links`).
+        None when there is no log, or the profile is unknown."""
+        p = self.transcript_path(session_id, cwd, profile)
+        if p is None:
+            return None
+        try:
+            return transcript_mod.links(p, cursor)
+        except OSError:
+            return None
+
+    def prompts(
+        self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0
+    ) -> tuple[list[Prompt], str | None, int] | None:
+        """The prompts the log holds past byte `cursor`, the first reply line before any of them and the new
+        cursor (design §4.3 `prompts`). None when there is no log, or the profile is unknown."""
+        p = self.transcript_path(session_id, cwd, profile)
+        if p is None:
+            return None
+        try:
+            return transcript_mod.prompts(p, cursor)
+        except OSError:
+            return None
+
+    def spend(self, profile: str, cursors: dict[str, int] | None = None) -> dict:
+        """Spend per turn for a profile (design §4.3 *Spend per turn*): `{turns, cursors, reason}`, every log under
+        the profile's home read from its cursor, sessions ShiftLead did not start included; a subagent's log is
+        skipped, its usage being in its parent's turn. `reason` is `ok`, or why nothing could be read, with the
+        cursors unchanged."""
+        before = {str(k): int(v) for k, v in (cursors or {}).items() if isinstance(v, int) and v >= 0}
+        prof = _profile(profile)
+        if prof is None or not prof.config_dir:
+            return {"turns": [], "cursors": before, "reason": "no_profile"}
+        root = transcript_mod.sessions_root(Path(prof.config_dir).expanduser())
+        if not root.is_dir():
+            return {"turns": [], "cursors": before, "reason": f"no sessions under {root}"}
+        try:
+            files = sorted(root.glob(f"*/*/{transcript_mod.LOG}"))
+        except OSError as e:
+            return {"turns": [], "cursors": before, "reason": f"unreadable: {root}: {type(e).__name__}"}
+        turns: list[dict] = []
+        after: dict[str, int] = {}
+        for p in files:
+            key = str(p)
+            try:
+                if p.stat().st_size == before.get(key, -1):
+                    after[key] = before[key]
+                    continue
+                doc = transcript_mod.summary(p)
+                if transcript_mod.is_subagent(doc):
+                    continue
+                got, after[key] = transcript_mod.turns(p, before.get(key, 0), p.parent.name, transcript_mod.cwd_of(doc))
+            except OSError:
+                if key in before:
+                    after[key] = before[key]
+                continue
+            turns.extend(got)
+        return {"turns": turns, "cursors": after, "reason": "ok"}
 
     def account_for(self, profile: str) -> str | None:
         """The account a profile naming this adapter runs under (§4.2a); None for any other (TD-1581)."""
