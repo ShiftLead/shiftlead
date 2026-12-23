@@ -2,17 +2,17 @@
  "id": "TD-3542",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3542",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3542",
  "pr": 6697,
- "entered_at": "2026-12-23T22:51:56Z",
+ "entered_at": "2026-12-23T22:54:26Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "408da32eb838f752f2769ded503b2635956b293c",
+   "head": "c1ce98a4d3b64ac9e26c07d030beda832b717d44",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:51:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6697 at c1ce98a4d: 4 findings, 3 build-changing. 1. build-changing. \u00a74.4a \"An agent is started only where one is installed\" (and TD-3772 item 6) brings back the loop it is meant to stop, on a new node. First provision: no mark, no wheel; the wheel is copied, the install fails. Next look: nothing installed, so `provision`, which first gives \"a node with no mark ... one naming its newest wheel\": that is the wheel that never installed. If this try fails too, the mark says it is installed, the finding becomes `start`, and `docker exec -d` \"succeeds\" for ever (and a start ends no spell). Same for an existing node whose install had already failed before the change and has no older install. TD-3772's Done when tests only the over-an-older-install case, so it passes with the bug. The design also needs to say what \"nothing installed\" reads (the mark alone would treat every pre-mark node as uninstalled) and when a mark may be backfilled. 2. build-changing. \"What the stop holds\" says any `provision` is held, but a stopped existing container \"is brought up\", and the supervisor's `up` is `host_up` whole, which provisions (containers.py act -> host_up -> provision, lines 1237 and 939). So under a `provision` spell (say after a reboot) the home installs into the full disk. And by \"The spell\", that `up` failing for any non-disk reason ends the stop while the free space is still under the need. Say whether an `up` under a stop skips the install, is held, or keeps the spell. TD-3772 has no test for it; the synopsis's \"builds and installs wait\" is wrong the same way. 3. build-changing, false statement. \"A look that itself fails, docker not answering, is no try ... changes no finding's wait and no stop.\" In the code a docker that does not answer does not fail the look: `observe` calls `container_id` with check=False (containers.py 1224, 426-428), which reads as no container, so the finding is \"container gone - bringing it up\" and `up` runs and fails as a try. For a `volatile` node it reads as \"left as the person left it\", which by \"The spell\" ends the stop. Say that the look must ask with must_answer (and a failed state reading likewise) and put it in TD-3772's Fix; its Done when line \"a docker that does not answer changes no finding's wait\" would pass with a fake that raises where the real runner does not. 4. minor. The branch now conflicts with origin/main in docs/ledger/TD-3541.md (git merge-tree). Checked and holding: the 2026-12-22 waits of 6, 12 and 23 s and the 0 B readings, against the host agent's journal; the current backoff and grace as described.",
+   "by": "ao-shiftlead-first-read-td-3542",
+   "to": "design",
+   "head": "c1ce98a4d3b64ac9e26c07d030beda832b717d44",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3542",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:52:45Z",
+    "ended": "2026-12-23T22:54:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 363775,
+      "cache_write": 88958,
+      "input": 12,
+      "output": 1748,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4097
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 16,
+      "output": 9228,
+      "cache_read": 552535,
+      "cache_write": 90804,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5108
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:54:26Z"
   }
  ],
  "intent": null,
