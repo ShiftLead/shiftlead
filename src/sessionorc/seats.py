@@ -139,12 +139,12 @@ def weight_for(model: str, weights: dict[str, Any]) -> dict[str, float] | None:
 def figure_of(
     turn: dict[str, Any], tokens: dict[str, int], prices: dict[str, float] | None, weights: dict[str, Any]
 ) -> tuple[float | None, bool]:
-    """A turn's worth and whether it is a bill: its own `cost`, else the metered profile's prices,
-    both bills; else its tokens at the weights — a kind with no weight at `input`, as `prices:` does
-    (§4.2a) — API-equivalent; else `(None, False)`: unweighed."""
+    """A turn's worth and whether it is a bill: its own `cost`, else the metered profile's prices, both bills on a
+    metered profile (`prices` not None) and a subscription's own `cost` none; else its tokens at the weights — a kind
+    with no weight at `input`, as `prices:` does (§4.2a) — API-equivalent; else `(None, False)`: unweighed."""
     billed = spend_mod.cost_of(tokens, turn.get("cost"), prices or None)
     if billed is not None:
-        return billed, True
+        return billed, prices is not None
     w = weight_for(str(turn.get("model") or ""), weights)
     if not w:
         return None, False

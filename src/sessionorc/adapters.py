@@ -223,6 +223,8 @@ class Adapter(Protocol):
     #                                                      *name* because this package cannot build a Profile)
     #                                                      {"reason": "metered"}: the profile is billed by spend,
     #                                                      and its quota is never polled (§4.2a, TD-151)
+    #   metered_spend: bool                               False where `spend` reads subscription turns only, so a
+    #                                                      metered profile is refused at load (§4.3); True unset
     #   spend(profile: str, cursors: dict[str, int]) -> dict
     #                                                      a metered profile's turns since `cursors` (§4.3 *Spend
     #                                                      per turn*, TD-151): {"turns": [Turn], "cursors":
