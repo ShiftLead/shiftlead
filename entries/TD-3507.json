@@ -13,13 +13,57 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix it, keep cards clean": {
+   "blocked": true
+  },
+  "Fix it, show on card": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "d04b7fa59100-6aa4ea4892b88b21",
+  "ask": "Should a session fix where a question is snoozed and shows its due date, then send the design back to review?",
+  "context": "First read of #6570 at f6f107ea2. Changes wanted: 3 findings, 1 blocking. The precheck is green, no code is changed, the merge with main is clean, and the third read's five are answered in the text. 1 (blocking). The snooze and the due date have no place to be on a question in a moved repo. \u00a74.4b promises both: \"Snooze, a new due date\" in the answers table, Snooze on a `returned` item, and in the synopsis \"a day to hide it until\" and \"a snooze on it\". But a row whose item names an entry has `home: queue` and is drawn on its Queue card, not in the Inbox (\u00a74.5 screen 6 *Where a row is drawn*; an item that needs the person always draws on a card). The standing rule there is no Snooze and no `Due:` on a card (\u00a74.5 screen 12 *No dates of the person's on a card*, Paul's ADR 2026-10-19 \u00a73; also \"the Queue has no Snooze\", and the end of \u00a74.5a *Queue card: what needs the person*). Neither passage is changed. Meanwhile \u00a74.5a *Inbox row: ledger entry* now says \"Snooze \u25be beside its answers\", and the same row says one renderer draws it on the card. So TD-3595/3596 either cannot offer the snooze on nearly any question, or reverse that ruling without saying so. Choose, and say it in \u00a74.4b, \u00a74.5 screen 12, both \u00a74.5a rows and the synopsis: a card gets Snooze and shows `Due:` in a moved repo (the person's choice, since it was theirs to rule out), or the snooze lives somewhere named (the card's page, the Repo page, `ao`). Name also the control that sets \"a new due date\" on an entry: I find none in \u00a74.5a. 2 (minor). \u00a74.4b *What the daily gate sweep does* moves a note 30 days old to the board's archive. The synopsis says only \"The board keeps notes\". Notes disappearing after 30 days is a choice the person would weigh (docs/synopses/README.md: leaves out none). 3 (minor). \u00a74.4b's list of what `person_needs`' record carries (id, person, kind, sentence, answers, context, due, answer, last) leaves out `scope`, which *A delegate's answer* says it carries and TD-3622 reads. It also gives no hidden-until day, which the `hidden` row says it gives. TD-3594 hands ledgerboard this section, so make the list whole.",
+  "answers": {
+   "Fix it, keep cards clean \u2014 A design session keeps cards without snooze or dates, names another place to snooze and set a due day, and fixes the two small points.": {
+    "blocked": true
+   },
+   "Fix it, show on card \u2014 A design session gives the Queue card a snooze and a due date in moved repos, reversing your earlier ruling for them, and fixes the two small points.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A design to keep everything you must do or decide on its ledger entry alone, with the board holding only notes and stopped-seat notices drawn from their records.",
+   "rounds": [
+    "First read, 23 December: Two blocking: moving open board items left some with no place, and two waiting items on one entry shared their dates and answers.",
+    "First read, 23 December: Two blocking: a live check you must judge could not finish, and the director could no longer answer for you in a moved repo.",
+    "First read, 23 December: One blocking: an answer of yours left unacted could read as not yet pressing, letting the director answer over your words.",
+    "First read, 23 December: One blocking: the design promises a snooze and due date on questions, but they appear on Queue cards, where you ruled neither appears."
+   ],
+   "open": "The earlier blocking points are answered. Where you snooze a question or see its due day is unsettled. Two small points remain, on the plain-words summary and one incomplete list.",
+   "links": [
+    "[Pull request #6570](https://github.com/ShiftLead/shiftlead/pull/6570)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/f6f107ea25f2a611597ada95c3859e1299a4ba69/docs/synopses/TD-3507.md)"
+   ],
+   "full": "First read of #6570 at f6f107ea2. Changes wanted: 3 findings, 1 blocking. The precheck is green, no code is changed, the merge with main is clean, and the third read's five are answered in the text. 1 (blocking). The snooze and the due date have no place to be on a question in a moved repo. \u00a74.4b promises both: \"Snooze, a new due date\" in the answers table, Snooze on a `returned` item, and in the synopsis \"a day to hide it until\" and \"a snooze on it\". But a row whose item names an entry has `home: queue` and is drawn on its Queue card, not in the Inbox (\u00a74.5 screen 6 *Where a row is drawn*; an item that needs the person always draws on a card). The standing rule there is no Snooze and no `Due:` on a card (\u00a74.5 screen 12 *No dates of the person's on a card*, Paul's ADR 2026-10-19 \u00a73; also \"the Queue has no Snooze\", and the end of \u00a74.5a *Queue card: what needs the person*). Neither passage is changed. Meanwhile \u00a74.5a *Inbox row: ledger entry* now says \"Snooze \u25be beside its answers\", and the same row says one renderer draws it on the card. So TD-3595/3596 either cannot offer the snooze on nearly any question, or reverse that ruling without saying so. Choose, and say it in \u00a74.4b, \u00a74.5 screen 12, both \u00a74.5a rows and the synopsis: a card gets Snooze and shows `Due:` in a moved repo (the person's choice, since it was theirs to rule out), or the snooze lives somewhere named (the card's page, the Repo page, `ao`). Name also the control that sets \"a new due date\" on an entry: I find none in \u00a74.5a. 2 (minor). \u00a74.4b *What the daily gate sweep does* moves a note 30 days old to the board's archive. The synopsis says only \"The board keeps notes\". Notes disappearing after 30 days is a choice the person would weigh (docs/synopses/README.md: leaves out none). 3 (minor). \u00a74.4b's list of what `person_needs`' record carries (id, person, kind, sentence, answers, context, due, answer, last) leaves out `scope`, which *A delegate's answer* says it carries and TD-3622 reads. It also gives no hidden-until day, which the `hidden` row says it gives. TD-3594 hands ledgerboard this section, so make the list whole.",
+   "recommend": "Fix it, keep cards clean",
+   "because": "It keeps your ruling that an ordered queue has no snooze or dates, and you can still choose the card later.",
+   "by": "ao-shiftlead-first-read-td-3507"
+  },
+  "at": "2026-12-23T07:41:22Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,44 +462,7 @@
    "at": "2026-12-23T07:41:22Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session fix where a question is snoozed and shows its due date, then send the design back to review?",
-  "context": "First read of #6570 at f6f107ea2. Changes wanted: 3 findings, 1 blocking. The precheck is green, no code is changed, the merge with main is clean, and the third read's five are answered in the text. 1 (blocking). The snooze and the due date have no place to be on a question in a moved repo. \u00a74.4b promises both: \"Snooze, a new due date\" in the answers table, Snooze on a `returned` item, and in the synopsis \"a day to hide it until\" and \"a snooze on it\". But a row whose item names an entry has `home: queue` and is drawn on its Queue card, not in the Inbox (\u00a74.5 screen 6 *Where a row is drawn*; an item that needs the person always draws on a card). The standing rule there is no Snooze and no `Due:` on a card (\u00a74.5 screen 12 *No dates of the person's on a card*, Paul's ADR 2026-10-19 \u00a73; also \"the Queue has no Snooze\", and the end of \u00a74.5a *Queue card: what needs the person*). Neither passage is changed. Meanwhile \u00a74.5a *Inbox row: ledger entry* now says \"Snooze \u25be beside its answers\", and the same row says one renderer draws it on the card. So TD-3595/3596 either cannot offer the snooze on nearly any question, or reverse that ruling without saying so. Choose, and say it in \u00a74.4b, \u00a74.5 screen 12, both \u00a74.5a rows and the synopsis: a card gets Snooze and shows `Due:` in a moved repo (the person's choice, since it was theirs to rule out), or the snooze lives somewhere named (the card's page, the Repo page, `ao`). Name also the control that sets \"a new due date\" on an entry: I find none in \u00a74.5a. 2 (minor). \u00a74.4b *What the daily gate sweep does* moves a note 30 days old to the board's archive. The synopsis says only \"The board keeps notes\". Notes disappearing after 30 days is a choice the person would weigh (docs/synopses/README.md: leaves out none). 3 (minor). \u00a74.4b's list of what `person_needs`' record carries (id, person, kind, sentence, answers, context, due, answer, last) leaves out `scope`, which *A delegate's answer* says it carries and TD-3622 reads. It also gives no hidden-until day, which the `hidden` row says it gives. TD-3594 hands ledgerboard this section, so make the list whole.",
-  "answers": {
-   "Fix it, keep cards clean \u2014 A design session keeps cards without snooze or dates, names another place to snooze and set a due day, and fixes the two small points.": {
-    "blocked": true
-   },
-   "Fix it, show on card \u2014 A design session gives the Queue card a snooze and a due date in moved repos, reversing your earlier ruling for them, and fixes the two small points.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A design to keep everything you must do or decide on its ledger entry alone, with the board holding only notes and stopped-seat notices drawn from their records.",
-   "rounds": [
-    "First read, 23 December: Two blocking: moving open board items left some with no place, and two waiting items on one entry shared their dates and answers.",
-    "First read, 23 December: Two blocking: a live check you must judge could not finish, and the director could no longer answer for you in a moved repo.",
-    "First read, 23 December: One blocking: an answer of yours left unacted could read as not yet pressing, letting the director answer over your words.",
-    "First read, 23 December: One blocking: the design promises a snooze and due date on questions, but they appear on Queue cards, where you ruled neither appears."
-   ],
-   "open": "The earlier blocking points are answered. Where you snooze a question or see its due day is unsettled. Two small points remain, on the plain-words summary and one incomplete list.",
-   "links": [
-    "[Pull request #6570](https://github.com/ShiftLead/shiftlead/pull/6570)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/f6f107ea25f2a611597ada95c3859e1299a4ba69/docs/synopses/TD-3507.md)"
-   ],
-   "full": "First read of #6570 at f6f107ea2. Changes wanted: 3 findings, 1 blocking. The precheck is green, no code is changed, the merge with main is clean, and the third read's five are answered in the text. 1 (blocking). The snooze and the due date have no place to be on a question in a moved repo. \u00a74.4b promises both: \"Snooze, a new due date\" in the answers table, Snooze on a `returned` item, and in the synopsis \"a day to hide it until\" and \"a snooze on it\". But a row whose item names an entry has `home: queue` and is drawn on its Queue card, not in the Inbox (\u00a74.5 screen 6 *Where a row is drawn*; an item that needs the person always draws on a card). The standing rule there is no Snooze and no `Due:` on a card (\u00a74.5 screen 12 *No dates of the person's on a card*, Paul's ADR 2026-10-19 \u00a73; also \"the Queue has no Snooze\", and the end of \u00a74.5a *Queue card: what needs the person*). Neither passage is changed. Meanwhile \u00a74.5a *Inbox row: ledger entry* now says \"Snooze \u25be beside its answers\", and the same row says one renderer draws it on the card. So TD-3595/3596 either cannot offer the snooze on nearly any question, or reverse that ruling without saying so. Choose, and say it in \u00a74.4b, \u00a74.5 screen 12, both \u00a74.5a rows and the synopsis: a card gets Snooze and shows `Due:` in a moved repo (the person's choice, since it was theirs to rule out), or the snooze lives somewhere named (the card's page, the Repo page, `ao`). Name also the control that sets \"a new due date\" on an entry: I find none in \u00a74.5a. 2 (minor). \u00a74.4b *What the daily gate sweep does* moves a note 30 days old to the board's archive. The synopsis says only \"The board keeps notes\". Notes disappearing after 30 days is a choice the person would weigh (docs/synopses/README.md: leaves out none). 3 (minor). \u00a74.4b's list of what `person_needs`' record carries (id, person, kind, sentence, answers, context, due, answer, last) leaves out `scope`, which *A delegate's answer* says it carries and TD-3622 reads. It also gives no hidden-until day, which the `hidden` row says it gives. TD-3594 hands ledgerboard this section, so make the list whole.",
-   "recommend": "Fix it, keep cards clean",
-   "because": "It keeps your ruling that an ordered queue has no snooze or dates, and you can still choose the card later.",
-   "by": "ao-shiftlead-first-read-td-3507"
-  },
-  "at": "2026-12-23T07:41:22Z",
-  "nonce": "d04b7fa59100-6aa4ea4892b88b21",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3507": {
