@@ -26,6 +26,9 @@ input tokens.
 The files read most, as a share of all source reading: `ui/static/app.js` 11.8%, `ui/app.py` 9.1%, `agent_tick.py`
 4.4%, `ui/inbox.py` 3.5%, `agent.py` 2.6%.
 
+The five largest files, by lines, are `app.js` (13,935), `agent_tick.py` (10,576), `ui/app.py` (9,330), `cli.py` (8,612)
+and `agent.py` (6,664). Together they are 30.1% of all source reading and 2.7% of all input.
+
 **How it is counted.** The result of a Read of a file under `src/`, or of a shell command that prints files and names
 one, is that file's, four characters to a token. It counts once for each later model call that carries it, up to the
 session's next compaction or its end. Input is the three input counts of each call's usage. Cost weighs a token read
@@ -46,4 +49,7 @@ Added and removed compare the two ends. Files new in the 30 days hold 22,638 of 
 merges touched the source: `ui/app.py` 116 of them, `cli.py` 108, `agent.py` 103, `agent_tick.py` 92 and `app.js` 81.
 
 **The script** is [`reading_share.py`](2026-12-23-what-reading-source-costs/reading_share.py), run by hand with no
-arguments on the machine that holds the transcripts. It prints the two source columns; no rule calls it.
+arguments on the machine that holds the transcripts. It prints the two source columns, the
+fifteen files read most, each with its share of source reading and of all input, and the same shares for the five
+largest files of the checkout it is in; no rule calls it. The window is the 14 days before the run, so a later run's
+figures differ: one a few hours on found 2,309 transcripts and the same shares but one, first read's at 9.7%.

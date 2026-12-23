@@ -1,6 +1,15 @@
 import json,re,sys,glob,os,time,collections
 P=re.compile(r'(?:\.\.?/|/home/kmaster/shiftlead/(?:\.claude/worktrees/[^/ ]+/)?)?((?:src|tests)/[\w./-]+?\.(?:py|js|html|css))\b')
 LP=re.compile(r'^(?:\./)?((?:src|tests)/[\w./-]+?\.(?:py|js|html|css))[:\-]\d+[:\-]')
+VENDORED=('src/shiftlead/ui/static/vendor/','src/sessionorc/ledgerboard/','src/sessionorc/agent_cadence.py')
+def largest(n):  # the n largest source files of the checkout this script is in, with their lines
+    root=os.path.abspath(os.path.join(os.path.dirname(__file__),'../../..')); out=[]
+    for d,_,fs in os.walk(os.path.join(root,'src')):
+        for f in fs:
+            k=os.path.relpath(os.path.join(d,f),root)
+            if f.endswith(('.py','.js','.html','.css')) and not k.startswith(VENDORED):
+                with open(os.path.join(root,k),'rb') as h: out.append((sum(1 for _ in h),k))
+    return sorted(out,reverse=True)[:n]
 def role(d):
     m=re.search(r'worktrees-(build|review|design|first-read|second-read|fact-check|protected-read|audit)',d)
     return m and m.group(1)
@@ -68,12 +77,20 @@ if __name__=='__main__':
                 if now-os.path.getmtime(f)<=14*86400: js.append((ro,f))
     W=(1,.1,2,5)
     A=collections.defaultdict(lambda:[0,0.0,0.0,0.0,0.0,0.0])
+    F=collections.Counter()
     with ProcessPoolExecutor(4) as ex:
         for ro,x in ex.map(job,js,chunksize=20):
             if not x or x[0]<3: continue
             n,t,ar,fi,ca=x
             cost=sum(a*b for a,b in zip(t,W))
+            F.update({a:b for a,b in ca.items() if a.startswith('src/')})
             s1=sum(b for a,b in fi.items() if a.startswith('src/')); s2=sum(b for a,b in ca.items() if a.startswith('src/'))
             for k in (ro,'ALL'):
                 z=A[k]; z[0]+=1; z[1]+=cost; z[2]+=s1*2+s2*.1; z[3]+=t[3]*5; z[4]+=sum(t[:3]); z[5]+=s2
     for k,z in sorted(A.items()): print(f'{k:15} n={z[0]} srccost={z[2]/z[1]:.1%} output share={z[3]/z[1]:.1%} src input share={z[5]/z[4]:.1%}')
+    src=sum(F.values()); inp=A['ALL'][4]
+    print('\nfile, share of all source reading, share of all input')
+    for k,v in F.most_common(15): print(f'{k:45} {v/src:6.1%} {v/inp:6.2%}')
+    big=largest(5); v=sum(F[k] for _,k in big)
+    print('\nthe five largest files:',', '.join(f'{k} ({n:,} lines)' for n,k in big))
+    print(f'together {v/src:.1%} of all source reading, {v/inp:.2%} of all input')
