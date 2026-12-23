@@ -6,17 +6,33 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6692",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T214148Z",
  "pr": 6692,
- "entered_at": "2026-12-23T22:14:19Z",
+ "entered_at": "2026-12-23T22:16:51Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "928afec7f93df9039c4aa58bc9124745305484a2",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 928afec7f: each changed sentence matches the code. 2 minor. (1) docs/glossary.md 'answer bar' is now the row a question ends in, but \u00a74.5a's changed \u22ef row and the code (.qabar) also call a non-question item's row the answer bar. (2) The \u00a74.5a 'the answer bar' row, which the changed \u22ef row cites, still puts Open in the bar and none in \u22ef for every Decide or Do item; a question's Open is drawn in \u22ef (ui/ticket.py item()).",
+   "by": "ao-shiftlead-fact-check-job-pr-6692",
+   "to": "merge",
+   "head": "928afec7f93df9039c4aa58bc9124745305484a2",
+   "at": "2026-12-23T22:16:51Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -24,5 +40,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-23T22:14:19Z"
+ "opened_at": "2026-12-23T22:14:19Z",
+ "merging": {
+  "head": "928afec7f93df9039c4aa58bc9124745305484a2",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
