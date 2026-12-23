@@ -62,7 +62,7 @@ def test_a_move_is_an_intent_between_two_adjacent_up_next_cards(tmp_path):
     root, r = _repo(tmp_path, "r", FIVE)
     cards = _cards({root: r})
     assert _ups(cards) == ["r#TD-001", "r#TD-002", "r#TD-003", "r#TD-004", "r#TD-005"]
-    it = rank.intent(cards, ["r#TD-005"], "r#TD-001", "r#TD-002", "person", NOW.isoformat())
+    it = rank.intent(cards, ["r#TD-005"], "r#TD-001", "r#TD-002", "person", NOW.isoformat(), scope="r")
     assert it["ids"] == ["r#TD-005"] and it["prev"] == "r#TD-001" and it["next"] == "r#TD-002"
     assert it["prevs"] == [] and it["nexts"] == ["r#TD-003", "r#TD-004"]
     card, key = rank.derive(it, cards, keys := {})
@@ -71,7 +71,7 @@ def test_a_move_is_an_intent_between_two_adjacent_up_next_cards(tmp_path):
     assert _ups(cards, keys) == ["r#TD-001", "r#TD-005", "r#TD-002", "r#TD-003", "r#TD-004"]
     assert rank.place(cards, "r#TD-005", keys) == 2
     # the top: no prev, the first Up next card next
-    top = rank.intent(cards, ["r#TD-004"], None, "r#TD-001", "person", NOW.isoformat())
+    top = rank.intent(cards, ["r#TD-004"], None, "r#TD-001", "person", NOW.isoformat(), scope="r")
     rank.derive(top, cards, keys)
     assert _ups(cards, keys)[0] == "r#TD-004"
 
@@ -80,26 +80,26 @@ def test_a_move_that_leaves_the_card_where_it_is_lands_nothing_and_the_refusals(
     root, r = _repo(tmp_path, "r", [*FIVE, _entry(6, "after 5", Priority="Low", Blocked_by="TD-005")])
     cards = _cards({root: r}, [_rec("w", root, "TD-001")])
     at = NOW.isoformat()
-    assert rank.intent(cards, ["r#TD-003"], "r#TD-002", "r#TD-004", "person", at) is None
+    assert rank.intent(cards, ["r#TD-003"], "r#TD-002", "r#TD-004", "person", at, scope="r") is None
     for ids, prev, nxt, why in (
         (["r#TD-099"], None, None, "not on an open card"),
         (["r#TD-001"], None, "r#TD-002", "In progress, which does not move"),
         (["r#TD-003", "r#TD-004"], None, None, "not one card's"),
         (["r#TD-005"], "r#TD-006", None, "on the moved card itself"),
         (["r#TD-004"], "r#TD-001", "r#TD-002", "not in Up next"),
-        (["r#TD-004"], "r#TD-002", "r#TD-005", "not adjacent"),
+        (["r#TD-004"], "r#TD-002", "r#TD-001", "not in Up next"),
     ):
         with pytest.raises(rank.Refused, match=why):
-            rank.intent(cards, ids, prev, nxt, "person", at)
+            rank.intent(cards, ids, prev, nxt, "person", at, scope="r")
     # every open member of the moved card gets the one key
-    it = rank.intent(cards, ["r#TD-006"], None, "r#TD-002", "person", at)
+    it = rank.intent(cards, ["r#TD-006"], None, "r#TD-002", "person", at, scope="r")
     assert sorted(it["ids"]) == ["r#TD-005", "r#TD-006"]
 
 
 def test_an_intent_is_re_derived_after_its_neighbour_archives(tmp_path):
     root, r = _repo(tmp_path, "r", FIVE)
     cards = _cards({root: r})
-    it = rank.intent(cards, ["r#TD-005"], "r#TD-002", "r#TD-003", "person", NOW.isoformat())
+    it = rank.intent(cards, ["r#TD-005"], "r#TD-002", "r#TD-003", "person", NOW.isoformat(), scope="r")
     # TD-002 and TD-003 archive before the flush: the nearest surviving card the intent remembers stands in
     root, r = _repo(tmp_path, "r", [FIVE[0], FIVE[3], FIVE[4]],
                     archive=[_entry(2, "e", Resolved="2026-10-16"), _entry(3, "x", Resolved="2026-10-16")])  # fmt: skip
@@ -133,7 +133,7 @@ def test_a_lined_card_keeps_its_place_through_a_priority_edit_and_joins_and_prun
 def test_two_cards_of_one_key_refuse_a_key_between_them(tmp_path):
     root, r = _repo(tmp_path, "r", FIVE, lines="TD-001: 0|5\nTD-002: 0|5\n")
     cards = _cards({root: r})
-    it = rank.intent(cards, ["r#TD-005"], "r#TD-001", "r#TD-002", "person", NOW.isoformat())
+    it = rank.intent(cards, ["r#TD-005"], "r#TD-001", "r#TD-002", "person", NOW.isoformat(), scope="r")
     with pytest.raises(rank.Refused, match="no key fits"):
         rank.derive(it, cards, {})
 
@@ -201,15 +201,15 @@ async def test_rank_move_is_the_persons_and_an_interactive_sessions(agent, tmp_p
     with pytest.raises(RpcError, match="ao-gone is not a session this home holds"):
         await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", caller="ao-gone")
     assert agent.rank_store.load()["intents"] == []
-    with pytest.raises(RpcError, match="In progress|not adjacent"):
-        await agent.rpc_rank_move(ids=["r#TD-005"], prev="r#TD-001", next="r#TD-003", caller="ao-i")
-    got = await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", caller="ao-i")
+    with pytest.raises(RpcError, match="a move names the repo it is made in"):
+        await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", caller="ao-i")
+    got = await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", scope="r", caller="ao-i")
     assert got["moved"] and got["card"] == "r#TD-005" and got["place"] == 1
     assert agent.rank_store.load()["intents"][0]["by"] == "ao-i"
     # applied on the reading at once, marked pending
     q = await agent.rpc_queue()
     assert [c["id"] for c in q["cards"]][0] == "r#TD-005" and q["cards"][0]["pending"] and q["cards"][0]["place"] == 1
-    again = await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")  # the person; where it is
+    again = await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", scope="r")  # where it is
     assert not again["moved"] and len(agent.rank_store.load()["intents"]) == 1
 
 
@@ -222,7 +222,7 @@ async def test_the_flush_lands_per_repo_and_a_failed_pr_keeps_its_intent(agent, 
     agent._repos = {a: ra, b: rb}
     agent._archived = archives(agent._repos)  # what the ledger reads hand the Queue
     await agent._queue_pass(NOW)
-    await agent.rpc_rank_move(ids=["b#TD-009"], prev=None, next="a#TD-001")
+    await agent.rpc_rank_move(ids=["b#TD-009"], prev=None, next="a#TD-001", scope="a")
     landed: list[tuple[str, dict, str]] = []
 
     def land(root, rel, lines, msg):
@@ -292,7 +292,7 @@ async def test_a_flush_is_due_rank_flush_after_the_last_move(agent, tmp_path, mo
     await agent._queue_pass(NOW)
     flushed: list[int] = []
     monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos: flushed.append(len(cards)))
-    await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")
+    await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", scope="r")
     await agent._rank_pass(NOW)
     assert flushed == []  # within RANK_FLUSH of the move
     state = agent.rank_store.load()
@@ -411,7 +411,7 @@ async def test_a_move_tells_the_page_and_a_move_where_it_is_does_not(agent, tmp_
 
     monkeypatch.setattr(agent, "_broadcast", broadcast)
     serial = agent._rank_serial
-    await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")
+    await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", scope="r")
     # a move kept steps the rank's serial, and the page is told the serial it is at (TD-3217, TD-3355)
     assert agent._rank_serial == serial + 1
     assert told[0]["counts"]["rank"] == serial + 1
@@ -420,7 +420,7 @@ async def test_a_move_tells_the_page_and_a_move_where_it_is_does_not(agent, tmp_
     assert all(isinstance(e.get("counts"), dict) for e in told)  # the counts it was derived from (TD-3217)
     assert (await agent.rpc_queue())["cards"][0]["id"] == "r#TD-005"
     told.clear()
-    await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001")  # where it is now
+    await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", scope="r")  # where it is now
     assert told == []
     assert agent._rank_serial == serial + 1  # nothing kept: the serial stays
 

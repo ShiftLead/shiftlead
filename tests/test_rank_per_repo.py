@@ -66,7 +66,7 @@ def test_a_repo_page_move_names_the_repos_own_neighbours_and_lands_past_the_othe
     cards = _two(tmp_path)
     at = NOW.isoformat()
     # up one on repo a's page: a#TD-005 between a#TD-001 and a#TD-003, which the whole order does not hold adjacent
-    with pytest.raises(rank.Refused, match="not adjacent"):
+    with pytest.raises(rank.Refused, match="a move names the repo it is made in"):
         rank.intent(cards, ["a#TD-005"], "a#TD-001", "a#TD-003", "person", at)
     it = rank.intent(cards, ["a#TD-005"], "a#TD-001", "a#TD-003", "person", at, scope="a")
     # the cards remembered: a's, beyond the named ones
@@ -104,7 +104,7 @@ async def test_rank_move_takes_the_scope_and_the_reading_serves_places(agent, tm
     agent._repos = {ra: a, rb: b}
     agent._archived = archives(agent._repos)  # what the ledger reads hand the Queue
     await agent._queue_pass(NOW)
-    with pytest.raises(RpcError, match="not adjacent"):
+    with pytest.raises(RpcError, match="a move names the repo it is made in"):
         await agent.rpc_rank_move(ids=["a#TD-005"], prev="a#TD-001", next="a#TD-003")
     got = await agent.rpc_rank_move(ids=["a#TD-005"], prev="a#TD-001", next="a#TD-003", scope="a")
     assert got["moved"] and got["place"] == 2

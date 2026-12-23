@@ -38,6 +38,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sessionorc import queue as queue_mod
+from sessionorc import rank as rank_mod
 from shiftlead.ui.org import DOING_SHOWN, doing_shown
 from shiftlead.ui.queue import (
     COMPLETED_SHOWN,
@@ -267,7 +268,9 @@ def _groups(queue: dict, root: str, waiting: int, day: int = COMPLETED_DAY, kept
     completed += [_completed(60000, n, 1 + n * 20 / max(day, 1), 1 + n % 3) for n in range(day)]
     # and the week's lines past the day, as many as the live page sent (27, of 79 lines)
     completed += [_completed(70000, n, 30 + n * 5, 1 + n % 3) for n in range(COMPLETED_WEEK)]
-    return {**queue, "cards": cards + up_next, "completed": completed + list(queue.get("completed") or [])}
+    cards += up_next
+    rank_mod.number(cards)  # as the home numbers a reading, so every Up next card has its `places`
+    return {**queue, "cards": cards, "completed": completed + list(queue.get("completed") or [])}
 
 
 def _kept_items(kept: int = KEPT) -> list[dict]:

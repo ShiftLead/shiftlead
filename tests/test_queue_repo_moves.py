@@ -16,17 +16,18 @@ import uvicorn
 from conftest import scratch_dir
 from test_ui_queue_cards import JS, card, row
 
+from sessionorc import rank
 from sessionorc.client import AgentError
 
 # ---- the places, in node ------------------------------------------------------------------------------------------
 
 PROBE = r"""
 const src = require("fs").readFileSync(process.argv[2], "utf8"), AO = {};
-for (const name of ["rankMove", "qRankFrom", "qMates", "qArrow", "qSpot"]) {
+for (const name of ["qNumbers", "qTurns", "qMates", "qMovingRepo", "qArrow", "qSpot", "qPlaced", "qMove"]) {
   const s = src.indexOf(`AO.${name} = function`), e = src.indexOf("\n  };\n", s);
   eval(src.slice(s, e + 5));
 }
-// a: a1 a2 a3 · b: b1 b2 b3 · ab: of both repos · c1: alone in its repo
+// a: a1 a2 a3 · b: b1 b2 b3 · ab: of both repos (its 4th in a and in b) · c1: alone in its repo
 const order = ["a1", "b1", "a2", "b2", "c1", "b3", "a3", "ab"];
 const cards = (hidden = [], stubs = []) => new Map(order.map((id) => [id,
   { repos: id === "ab" ? ["a", "b"] : [id[0]], shown: !hidden.includes(id), el: stubs.includes(id) ? null : {} }]));
@@ -34,10 +35,10 @@ const all = cards();
 const sent = (map, id, how) => {
   const way = AO.qArrow(order, map, id, how);
   if (!way) return null;
-  const m = AO.qRankFrom(order, order, id, way);
-  return { way, prev: m.prev, next: m.next };
+  const m = AO.qMove(order, order, map, id, way, AO.qMovingRepo(order, map, id));
+  return { way, prev: m.prev ?? null, next: m.next ?? null, scope: m.scope };
 };
-const spot = (mates, id, y) => AO.qSpot(mates, mates.map((x, i) => 100 * i + 50), id, y);
+const spot = (ns, k, at, y) => AO.qSpot(ns.map((n) => "n" + n), ns.map((n, i) => 100 * i + 50), ns, k, at, y);
 console.log(JSON.stringify({
   mates_a2: AO.qMates(order, all, "a2"), mates_ab: AO.qMates(order, all, "ab"),
   up: sent(all, "a3", "up"), down: sent(all, "a2", "down"), top: sent(all, "a3", "top"),
@@ -47,9 +48,12 @@ console.log(JSON.stringify({
   two_up: sent(all, "ab", "up"), two_top: sent(all, "ab", "top"),
   first_up: sent(all, "a1", "up"), first_top: sent(all, "a1", "top"), last_down: sent(all, "ab", "down"),
   alone: ["top", "up", "down"].map((h) => sent(all, "c1", h)),
-  drop_up: spot(["a1", "a2", "a3"], "a3", 120), drop_down: spot(["a1", "a2", "a3"], "a1", 180),
-  drop_first: spot(["a1", "a2", "a3"], "a3", -900), drop_last: spot(["a1", "a2", "a3"], "a1", 900),
-  drop_same: [60, 149, 151, 240].map((y) => spot(["a1", "a2", "a3"], "a2", y)),
+  // mates numbered 1 2 3, the dragged card their 4th, picked up below them
+  drop_up: spot([1, 2, 3], 4, 3, 120), drop_first: spot([1, 2, 3], 4, 3, -900),
+  // the dragged card their 1st, picked up above them
+  drop_down: spot([2, 3, 4], 1, 0, 180), drop_last: spot([2, 3, 4], 1, 0, 900),
+  // where it was picked up, and where its number is already between the two
+  drop_same: [60, 149].map((y) => spot([1, 3], 2, 1, y)), drop_between: spot([1, 3], 2, 0, 80),
 }));
 """
 
@@ -65,23 +69,26 @@ def test_the_place_each_arrow_and_drop_names():
     got = json.loads(out)
     assert got["mates_a2"] == ["a1", "a2", "a3", "ab"]
     assert got["mates_ab"] == ["a1", "b1", "a2", "b2", "b3", "a3", "ab"], "a card of two repos has both's mates"
-    # the arrows step over the other repos' cards and name the place beside the mate passed
-    assert got["up"] == {"way": {"before": "a2"}, "prev": "b1", "next": "a2"}
-    assert got["down"] == {"way": {"after": "a3"}, "prev": "a3", "next": "ab"}
-    assert got["top"] == {"way": {"before": "a1"}, "prev": None, "next": "a1"}
+    # the arrows step over the other repos' cards and name the one mate passed, and the repo
+    assert got["up"] == {"way": {"before": "a2"}, "prev": None, "next": "a2", "scope": "a"}
+    assert got["down"] == {"way": {"after": "a3"}, "prev": "a3", "next": None, "scope": "a"}
+    assert got["top"] == {"way": {"before": "a1"}, "prev": None, "next": "a1", "scope": "a"}
     # a pick on: ↑ ↓ pass a shown mate, a hidden one among the cards stepped over; ⤒ goes before a hidden first mate
-    assert got["hidden_up"] == {"way": {"before": "a1"}, "prev": None, "next": "a1"}
-    assert got["hidden_down"] == {"way": {"after": "a3"}, "prev": "a3", "next": "ab"}
+    assert got["hidden_up"]["way"] == {"before": "a1"} and got["hidden_down"]["way"] == {"after": "a3"}
     assert got["hidden_top"]["way"] == {"before": "a1"}
     assert got["hidden_none"] is None, "no shown mate that way: disabled"
     assert got["stub"] == {"after": "a3"}, "a stub is a mate"
-    assert got["two_up"]["way"] == {"before": "a3"} and got["two_top"]["way"] == {"before": "a1"}
+    # a card of two repos: 4th in each, so it moves in the first by name
+    assert got["two_up"]["way"] == {"before": "a3"} and got["two_up"]["scope"] == "a"
+    assert got["two_top"]["way"] == {"before": "a1"}
     assert got["first_up"] is None and got["first_top"] is None and got["last_down"] is None
     assert got["alone"] == [None, None, None]
-    # a drop goes between the two mates the pointer is between, beside the one it passes
-    assert got["drop_up"] == {"before": "a2"} and got["drop_down"] == {"after": "a2"}
-    assert got["drop_first"] == {"before": "a1"} and got["drop_last"] == {"after": "a3"}
-    assert got["drop_same"] == [None, None, None, None], "where it would stay, nothing"
+    # a drop goes between the two mates the pointer is between, beside the one it passes, with that one's number
+    assert got["drop_up"] == {"way": {"before": "n2"}, "n": 2}
+    assert got["drop_first"] == {"way": {"before": "n1"}, "n": 1}
+    assert got["drop_down"] == {"way": {"after": "n3"}, "n": 3}
+    assert got["drop_last"] == {"way": {"after": "n4"}, "n": 4}
+    assert got["drop_same"] == [None, None] and got["drop_between"] is None, "where it would stay, nothing"
 
 
 # ---- the page, in a browser ---------------------------------------------------------------------------------------
@@ -95,15 +102,18 @@ ORDER.insert(12, "c#TD-99")
 SIX = [f"{'abcdef'[i % 6]}#TD-{i}" for i in range(30)]
 
 
-def _queue(order: list[str]) -> dict:
+def _queue(order: list[str], spans: dict[str, list[str]] | None = None) -> dict:
     cards = [card(row(i.split("#")[0], i.split("#")[1], f"entry {i}"), place=n + 1) for n, i in enumerate(order)]
+    for i, c in zip(order, cards, strict=True):
+        c["repos"] = (spans or {}).get(i, c["repos"])
+    rank.number(cards)
     return {"cards": cards, "completed": [], "other_work": [], "at": "2026-12-23T00:00:00+00:00"}
 
 
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     """The UI on a port of its own, its host agent a fake that records each `rank_move` and refuses while told to."""
-    said = {"moves": [], "refuse": "", "order": ORDER}
+    said = {"moves": [], "refuse": "", "order": ORDER, "spans": {}}
 
     class Fake:
         def __init__(self, *a, **k):
@@ -124,7 +134,7 @@ def served(tmp_path, monkeypatch):
             if method == "inbox":
                 return {"entries": []}
             if method == "queue":
-                return _queue(said["order"])
+                return _queue(said["order"], said["spans"])
             return {"repos": {}, "doing_log": [], "list": [], "usage": {}, "host": {"name": "kmaster"}}.get(method, {})
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
@@ -270,9 +280,10 @@ MOUSE = (
     # a refused move puts the card back, with the home's words
     pg.route("**/api/rank/move", lambda r: r.fulfill(status=409, content_type="application/json",
                                                      body=json.dumps({"detail": "not adjacent"})))
-    before = pg.evaluate(ORDER)
+    BOTH = "() => { const q = document.querySelector('#qcards'); return [q.dataset.upnext, q.dataset.uprank]; }"
+    before, both = pg.evaluate(ORDER), pg.evaluate(BOTH)
     press("b#TD-7", "up")
-    out["refused"] = [pg.evaluate(ORDER) == before, pg.inner_text("#qwhy")]
+    out["refused"] = [pg.evaluate(ORDER) == before, pg.inner_text("#qwhy"), pg.evaluate(BOTH) == both]
     pg.unroute("**/api/rank/move")
     pg.keyboard.press("Escape")
 
@@ -316,10 +327,12 @@ MOUSE = (
     out["fade"] = [pg.evaluate(FADED, CARD(i)) for i in ("a#TD-10", "a#TD-8", "b#TD-9", "c#TD-99")]
     out["fade_heading"] = pg.evaluate(FADED, "#qupnext .qghead")
     out["line"] = pg.evaluate("[...document.querySelectorAll('.dropbefore, .dropafter')]"
-                              ".map((c) => [c.dataset.card, c.classList.contains('dropbefore')])")
+                              ".map((c) => [c.dataset.card, c.classList.contains('dropbefore'), c.dataset.dropn])")
     pg.mouse.up()
     pg.wait_for_timeout(400)
     out["dropped"] = sent[:]
+    out["numbers"] = [pg.inner_text(CARD(i) + " > .qblock .qbword") for i in ("a#TD-12", "a#TD-10")]
+    out["drawn"] = pg.evaluate(ORDER)[10:14]
     out["after_drop"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qdg, .qmate").count()]
 
     # where letting go would leave it among its mates as it is: no line, nothing sent
@@ -338,6 +351,34 @@ MOUSE = (
     pg.mouse.up()
     pg.wait_for_timeout(400)
     out["escaped"] = [pg.evaluate(FADED, CARD("b#TD-9")), pg.locator(".qdg, .qmate, .dragging").count(), sent[:]]
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
+# a card of both repos, 2nd in a and 6th in b, drawn at its 2 between b's 2 and 3: out of turn among b's cards
+SPANNING = ["b#TD-1", "b#TD-2", "b#TD-3", "b#TD-4", "b#TD-5", "a#TD-6", "a#TD-50", "b#TD-7"]
+
+SPAN_DRAG = (
+    HEAD
+    + r"""
+    ctx, pg, sent = open_queue(b, viewport={"width": 1200, "height": 900})
+    pg.route("**/api/rank/move", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+    out["drawn"] = pg.evaluate(ORDER)
+    pg.hover(CARD("b#TD-4") + " .qgrip")
+    pg.mouse.down()
+    r = pg.locator(CARD("a#TD-50")).bounding_box()
+    for _ in range(2):
+        pg.mouse.move(r["x"] + 300, r["y"] + r["height"] * 0.3, steps=4)
+    pg.wait_for_timeout(400)
+    out["mates"] = pg.evaluate("[...document.querySelectorAll('#qcards > .qcard.qmate')].map((c) => c.dataset.card)")
+    out["opacity"] = pg.evaluate("(s) => getComputedStyle(document.querySelector(s)).opacity", CARD("a#TD-50"))
+    out["line"] = pg.evaluate("[...document.querySelectorAll('.dropbefore, .dropafter')]"
+                              ".map((c) => [c.dataset.card, c.classList.contains('dropbefore'), c.dataset.dropn])")
+    pg.mouse.up()
+    pg.wait_for_timeout(400)
+    out["sent"] = sent[:]
     b.close()
 print(json.dumps(out))
 """
@@ -395,14 +436,30 @@ def test_the_arrows_focus_and_the_drag_with_a_mouse(served, browser_python):
     assert got["up1"] == {"focus": ["a#TD-4", "up"], "open": True}
     assert got["up2"] == {"focus": ["a#TD-4", "down"], "open": True}, "↑ disabled now: the arrow beside it"
     assert got["top"] == {"focus": ["a#TD-10", "summary"], "open": True}
-    assert [(m["prev"], m["next"]) for m in got["sent_menu"]] == [
-        ("b#TD-1", "a#TD-2"), (None, "a#TD-0"), (None, "a#TD-4"),
+    assert [(m.get("prev"), m.get("next"), m["scope"]) for m in got["sent_menu"]] == [
+        (None, "a#TD-2", "a"), (None, "a#TD-0", "a"), (None, "a#TD-4", "a"),
     ]  # fmt: skip
     assert got["refused"][0] and "not adjacent" in got["refused"][1]
+    assert got["refused"][2], "both orders are put back"
     assert got["fade"][0] == got["fade"][1] == 1 and all(o < 0.4 for o in got["fade"][2:]), got["fade"]
     assert got["fade_heading"] < 0.4
-    assert got["line"] == [["a#TD-10", True]], "the one line, before the mate it passes moving up"
-    assert [(m["prev"], m["next"]) for m in got["dropped"]] == [("b#TD-9", "a#TD-10")]
+    assert got["line"] == [["a#TD-10", True, "6 in a"]], "the one line, before the mate it passes, with its number"
+    assert [(m.get("prev"), m.get("next"), m["scope"]) for m in got["dropped"]] == [(None, "a#TD-10", "a")]
+    # the card takes the number the line said, drawn where the card it passed stood, and the turns are counted again
+    assert got["numbers"] == ["6", "7"] and got["drawn"].index("a#TD-12") < got["drawn"].index("a#TD-10"), got
     assert got["after_drop"] == [1, 0]
     assert got["same_line"] == 0 and got["same_sent"] == []
     assert got["escaped"] == [1, 0, []]
+
+
+@pytest.mark.integration
+def test_no_drop_is_beside_a_card_of_two_repos_where_it_is_out_of_turn(served, browser_python):
+    url, said = served
+    said["order"], said["spans"] = SPANNING, {"a#TD-50": ["a", "b"]}
+    got = _run(browser_python, SPAN_DRAG, url)
+    assert got["drawn"] == ["b#TD-1", "a#TD-6", "b#TD-2", "a#TD-50", "b#TD-3", "b#TD-4", "b#TD-5", "b#TD-7"]
+    assert got["mates"] == ["b#TD-1", "b#TD-2", "b#TD-3", "b#TD-4", "b#TD-5", "b#TD-7"]
+    assert float(got["opacity"]) < 0.4, "the card of two repos is faded"
+    # over it, the line is on the in-turn mate below, with the number the card takes
+    assert got["line"] == [["b#TD-3", True, "3 in b"]]
+    assert [(m.get("prev"), m.get("next"), m["scope"]) for m in got["sent"]] == [(None, "b#TD-3", "b")]
