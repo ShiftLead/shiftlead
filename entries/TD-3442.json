@@ -2,17 +2,17 @@
  "id": "TD-3442",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3442",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3442",
  "pr": 6632,
- "entered_at": "2026-12-23T13:54:16Z",
+ "entered_at": "2026-12-23T13:58:55Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f4edc1221304407a0425a19e8b91909260b4e692",
+   "head": "cdb175fb088a625ea20345a09c0032fbc1bd769b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:54:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at cdb175fb0. The first read's five findings are answered. Four new ones; only 1 blocks. 1. BLOCKING. docs/synopses/TD-3442.md, \"About 4,000 lines of the loop stay together\", is wrong, and the design states no such figure. It looks like the script's \"stays\" row (5,724) less the 1,800, but the part rows also hold code that stays (the seat fill and pass, both gate loops, the tick's list, imports). agent_tick.py is 10,592 lines; less 1,800, and less even all 4,008 lines of every part row, 4,768 would remain. The functions the entries move whole come to about 2,650, so about 5,500 stay. Fix: correct the figure or drop it. 2. TD-3680 and TD-3681 put chip_build in two places. Readings calls it (app.py:2950, 2970, 3134), so TD-3680's \"whatever Readings calls must not be left in the app\" takes it into readings.py. TD-3681 then lists it for routes/common.py, which readings.py may not import. Fix: chip_build goes to readings.py; drop it from TD-3681's list. 3. A patch on the app can go quietly dead between slices. Tests patch uiapp.org_here, build_chip, board_reading, team_notes, who_note and others. Once the reader moves (board_reading with Readings in TD-3680, the rest with the routes from TD-3682), app still holds the name until TD-3688, so the old setattr succeeds, reaches nothing, and the test can pass against the real function. \u00a74.5 and tests/test_ui_split.py's new rules cover only the client's names and imports. Fix: each slice's Done when says every patch on a module of a name the moved code reads is retargeted, ideally with a guard. 4. \u00a74.5 says ui/app.py becomes create_app, the middleware and main, and its table gives the routes to modules. TD-3687 keeps the static files, /sw.js, /api/timing and /api/ops in the app. Fix: \u00a74.5 says so. Also, not counted: the PR now conflicts with origin/main in docs/ledger/TD-3442.md (main added a Log line there).",
+   "by": "ao-shiftlead-first-read-td-3442",
+   "to": "design",
+   "head": "cdb175fb088a625ea20345a09c0032fbc1bd769b",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3442",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:54:51Z",
+    "ended": "2026-12-23T13:58:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2627597,
+      "cache_write": 143418,
+      "input": 42,
+      "output": 30759,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1441
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 25758,
+      "cache_read": 1572691,
+      "cache_write": 125127,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9154
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:58:55Z"
   }
  ],
  "intent": null,
