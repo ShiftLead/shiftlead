@@ -2,22 +2,29 @@
  "id": "TD-3535",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3535",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3535",
  "pr": 6675,
- "entered_at": "2026-12-23T19:06:57Z",
+ "entered_at": "2026-12-23T19:10:24Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "18a49ad19b4cda63c6b92dad82a97359b3f25f6d",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T19:06:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 18a49ad19. 4 findings, 1 blocking. 1 (blocking) A pull request held by an open stage record is not covered, and that includes the entry's own date case. On shiftlead/state, entries/TD-663.json is stage build, holder null, waits null, pr 5163, while TD-663 is \"Blocked by: until 2026-12-26\". stage_acts.choose offers such a record on may_start and size alone; no gate is read (only _first_offer reads pickable). So the home can start a build session that rebases #5163 during the wait, which is the harm TD-3535 exists to stop. The new clause removes only the pr: order, which the seat already skipped for a record's PR (stage_job.pr_objects). Rule 13 is open too: section 6 says \"one a record carries is read by its record\", so this one reads \"next\", or stopped/queued, and can turn the card stuck over the date. That is what the new paragraph says it prevents, and what TD-3762's Done-when \"rule 13 draws no stuck row for it\" expects not to happen. history/TD-3535.md says \"what was left was an entry with a gate and no record\"; TD-663 shows that is not so. TD-3762 tests only records waiting on the person. Either make Offer / Offer again of an unheld record wait on the entry's decision/until/event and have rule 13 leave a gated carried PR unread, with a test for each; or say plainly in 4.4 and in the synopsis that a pull request already in a stage is still worked, TD-663's #5163 among them, so the person decides knowing it. 2 (non-blocking) 4.4 \"A job already open goes on\" ends \"A person who wants it left alone makes the pull request a draft\", and the synopsis repeats it. No job code reads draft: live_keys keeps the job while the PR is open, _reconcile never looks at draft, and seat_pass acts on every open record whatever the orders say, so a lost job session is offered again on a draft. Design what the draft does to an open job, or drop the sentence in both places. 3 (non-blocking) The deferral \"(TD-3536)\", in 4.4, the synopsis and the PR body, rests on a Log note that is only in open PR #6537. On main and at this head TD-3536 is about Not yet on stopped-move questions and says nothing about a date added by hand. Merge #6537 first, or name an entry that says it. 4 (non-blocking) The Queue card is unspecified for \"decision (<anyone else>)\": the Queue bullet covers rows waiting on the person, and unclaimed rows held on a date or event. Such a row keeps \"#n conflicting\" while the Repo page says \"no order: TD-n waits on decision (who)\". Say which word it reads.",
+   "by": "ao-shiftlead-first-read-td-3535",
+   "to": "design",
+   "head": "18a49ad19b4cda63c6b92dad82a97359b3f25f6d",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3535",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T19:07:23Z",
+    "ended": "2026-12-23T19:10:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 4349888,
+      "cache_write": 217382,
+      "input": 50,
+      "output": 19275,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4974
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:10:24Z"
   }
  ],
  "intent": null,
