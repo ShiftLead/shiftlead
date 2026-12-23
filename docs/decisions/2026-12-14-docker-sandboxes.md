@@ -1,6 +1,6 @@
 # ADR 2026-12-14: Docker Sandboxes — a microVM for an unattended agent, and what it would take to run shiftlead's sessions in one
 
-Status: decided 2026-12-14 as a future feature; **the trial is on since 2026-12-22** (Paul; *Decision* and *Addition, 2026-12-22* below). **Nothing here changes the design by itself.** It says what
+Status: decided 2026-12-14 as a future feature; **tried 2026-12-22, and it goes to a design round** (Paul; *Decision*, *Addition, 2026-12-22* and *Outcome* below). **Nothing here changes the design by itself.** It says what
 Docker Sandboxes is, which of shiftlead's problems it touches, where it does not fit, and what a first
 trial would be. Research was read-only: nothing was installed or run, and no docker, tmux or `ao`
 command was issued. Every fact about Docker is from the vendor's own pages (read 2026-12-14) and is
