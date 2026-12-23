@@ -2,22 +2,29 @@
  "id": "TD-3496",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3496",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3496",
  "pr": 6685,
- "entered_at": "2026-12-23T22:11:43Z",
+ "entered_at": "2026-12-23T22:17:12Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c818b2daffcf94f4a2230b6931a311c425f54cf4",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:11:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c818b2da. The home side (one send per id, the day's file, hand-off and witness in the press) reads right, and its tests and the browser test pass here (14). Four things to fix before this ships, one minor. 1. build-changing: with the home down, an answer ends in a line with no way out. `agent_call` (ui/app.py:1502) answers 503 \"host agent unreachable\" when the host agent is gone, as it is during a promote's restart. `AO.answerFailed` (app.js:3050) reads every 503 as \"it had written something\" and sets `wrote` and `noretry`, so the line has neither Try again nor Change answer, while `.qholding` hides the question's own buttons. The record is kept, so a reload draws the same dead line, for up to a day. Reproduced in Chromium with the test's own harness and a 503 on the reply: \"Not sent: ...\", 0 buttons, answers hidden, the same after a reload. Design 4.5 *Not sent* wants Try again and Change answer where the answer never arrived (safe: same id). A 503 that did write something (`sent`) loses only Try again there, so it needs Change answer too. `test_held_answers_browser.py` only fails a send with 400; add the 503 cases. 2. build-changing: a press cut off by a home restart keeps Change answer for one load only. `answerAsk` (app.js:3122) stores `noretry` and draws Change answer; the next load goes through `answersResume` (app.js:3108), which sets `rec.wrote = rec.noretry` and drops the button. Reproduced: first load 1 button, second load 0, the answers hidden. The design gives that case \"the home's words and Change answer alone\", on every load. Keep `wrote` apart from `noretry` in the record. 3. build-changing: \"The card holds still as it does around an open box\" (4.5 *While held nothing has been sent*, now marked built) is not built. The Queue's hold (app.js:9634, 9693, 9989) and the card page's (`boxOpen`, app.js:8294) test for `.qsay`, menus and dialogs, never for `.qhold`, so a reading can patch, move or drop the card under a held answer. If the item is not on the page at that redraw, `answersRedraw` finds no element, drops the held answer and says \"It was already answered\", which may be false. This one is from reading the code, not reproduced. Hold the card while an answer is held, and test it. 4. build-changing: the entry is archived Resolved with tests its *Done when* names missing. I found none for: Go now's press line naming every entry it lifts; a wait of 0 asking nothing on Done, Go with it, Lift the hold or Go now, and the Inbox's still asking; a press on a stopped session not held; a line's Done in the grouped card held (TD-3497 is in); a running press that then fails drawn as one line after a reload; a sent record that landed drawing nothing on the next load; a live look's Not right filing its entry from a page then left (the route's `hand_of` has no test); typed words that fill a form sent twice (`test_a_board_decide_and_a_filled_reply_...` sends a Reply that fills none); a Not clear on a question a director passed up. Leaving the page is tested only by a dispatched `pagehide`, not by a navigation or reload. Add them, or say in the entry which are owed and where. 5. minor: `_press_again` refuses a cut-short or failed id with `sent` but no `op`, and `agent_call` makes a 503 only where both are there, so the page gets a 400 and offers Try again, which the home will refuse each time. By reading. It shows once 1 is fixed.",
+   "by": "ao-shiftlead-review-td-3496",
+   "to": "build",
+   "head": "c818b2daffcf94f4a2230b6931a311c425f54cf4",
+   "findings": {
+    "all": 5,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3496",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:12:40Z",
+    "ended": "2026-12-23T22:17:12Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1292929,
+      "cache_write": 180697,
+      "input": 22,
+      "output": 11247,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9292
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:17:12Z"
   }
  ],
  "intent": null,
