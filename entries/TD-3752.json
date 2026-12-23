@@ -2,22 +2,29 @@
  "id": "TD-3752",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3752",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3752",
  "pr": 6679,
- "entered_at": "2026-12-23T19:53:27Z",
+ "entered_at": "2026-12-23T19:56:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "17a69cb75c62d7ba4b2e7ea5e2bbfd01dfddfc8e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T19:53:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 17a69cb75. The adapter change does what the entry asks and its precheck is green, but the live-check entry this PR files can never start. 4 findings, 1 blocking. 1. BLOCKING. docs/ledger/TD-3764.md:16, the gate's check reads the wrong file: `file-contains shiftlead@promote/live docs/ledger/TD-3752.md \"**Event (live):**\"`. This PR moves TD-3752.md to archive/, and the archived text holds no `**Event (live):**`, so event_checks.py answers \"not yet\" at every promote and TD-3764 stays blocked. It is the only installed-layer check of this change, which the PR body and \u00a74.3 lean on. Every other such gate in the ledger names its own entry's file. Fix: name docs/ledger/TD-3764.md, through ledger.py. 2. Not blocking, fix in the same round. Gemini CLI rewrites a context file before it reaches the system prompt: `processImports` (called by readGeminiMdFiles, in both installed versions, 0.66.0 and 0.74.1) takes any `@word` or `@path` after whitespace and outside a backtick span as a file import. I ran 0.66.0's own function on \"Ping @alice and read @AGENTS.md;\": each name became `<!-- Import failed: alice - ENOENT ... -->`, and a name that resolves to an allowed file would have that file's text put in. The hook's additionalContext does not go through that loader. The 57 files under src/shiftlead/briefs and docs/briefs and the 81 context files now on this host all came through unchanged, so nothing breaks today, but one bare @name in a repo's or a person's brief is silently lost. Make write_brief keep such text from being read as an import (or have the launch use the hook's road for it), with a test, and say it in \u00a74.3 *A Gemini brief goes in the system prompt*. 3. Not blocking. The TD-3611 note and the PR body say Gemini's start_context_system gap is simply dropped. On origin/build-td-3611, gap_problems (tests/conformance/_harness.py:333) reads that offer with a plain getattr, with no scratch layer patched in, and here the property reads /etc/shiftlead/gemini-settings.json. So with the gap dropped its test fails on any machine whose layer is missing or not yet reinstalled (\"neither works nor is in gaps\"), and with the gap kept it fails where the layer is installed. The note should say the test must read the offer under the harness's scratch layer. For the same reason tests/conformance/test_conformance.py:79 checks nothing for Gemini on a machine without the new layer. 4. Not blocking. test_an_older_layer_leaves_the_brief_typed_and_the_context_the_hooks says a resume of a kept file \"still hands it through the hook\" under an older layer. The home never does that: with start_context_system False, HostAgent._launch_texts passes start_context=start_context_file_text(None), not keep_context, so launch writes the preface alone over a file that held a moved brief, and the brief is lost. It needs a layer that took a brief and is later replaced by an older one (a going back, with the install line re-run). Either keep the file in that case or state the limit in \u00a74.3 and correct the docstring. Also: the branch conflicts with main in docs/ledger/TD-3611.md alone (both sides added Log lines): take main's copy and run the note again. Not run: the test suite (its precheck is green on this head) and the cache captures, whose figures I did not re-measure.",
+   "by": "ao-shiftlead-review-td-3752",
+   "to": "build",
+   "head": "17a69cb75c62d7ba4b2e7ea5e2bbfd01dfddfc8e",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3752",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T19:54:27Z",
+    "ended": "2026-12-23T19:56:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 769967,
+      "cache_write": 102677,
+      "input": 18,
+      "output": 7803,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1315
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:56:37Z"
   }
  ],
  "intent": null,
