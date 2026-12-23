@@ -152,6 +152,24 @@ def test_an_offer_that_works_and_is_in_gaps_fails(tmp_path, monkeypatch):
     _one(got, "model_in_use", "works and is in gaps")
 
 
+@pytest.mark.parametrize(
+    "value, words",
+    [
+        (None, ("unset the core reads it as on",)),
+        (True, ("works and is in gaps",)),
+    ],
+)
+def test_a_permission_channel_gap_needs_it_set_false(tmp_path, monkeypatch, value, words):
+    class Unset(MadeUp):
+        pass
+
+    ad = Unset(gaps={"permission_channel": Gap(never="no hook answers")})
+    monkeypatch.delattr(MadeUp, "permission_channel")
+    if value is not None:
+        ad.permission_channel = value
+    _one(_check(tmp_path, monkeypatch, ad), "permission_channel", *words)
+
+
 def test_a_gap_for_no_offer_fails(tmp_path, monkeypatch):
     _one(_check(tmp_path, monkeypatch, MadeUp(gaps={"usage_for": Gap(never="x")})), "usage_for", "no offer")
 

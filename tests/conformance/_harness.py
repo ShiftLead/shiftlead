@@ -244,8 +244,10 @@ class RecordedProc:
 # -- what an adapter leaves out (design §4.3 *What an adapter leaves out says why*, TD-3522) --------------
 
 LEDGER = Path(__file__).parents[2] / "docs" / "ledger"
-# the offers a bool says, unset being the same as False
+# the offers a bool says: each works only where set True
 BOOL_OFFERS = frozenset({"marks_errors", "permission_channel", "start_context", "start_context_system"})
+# the one the core reads as on where unset (`adapters.permission_channel`): a gap for it needs it set False
+ON_WHERE_UNSET = frozenset({"permission_channel"})
 ANSWERS = "declare it, or name it in `gaps` with `entry` (an open entry), `never` (why) or `without` (the decision)"
 
 
@@ -345,6 +347,8 @@ def gap_problems(
             continue
         if why is None:
             out.append(f"{name}: {offer} works and is in gaps too: take its gap out")
+        elif offer in ON_WHERE_UNSET and getattr(ad, offer, True) is not False:
+            out.append(f"{name}: {offer} is in gaps, and unset the core reads it as on: set it False")
         if bad := gap_shape_problem(gaps[offer], ledger):
             out.append(f"{name}: the gap for {offer} {bad}")
     return out

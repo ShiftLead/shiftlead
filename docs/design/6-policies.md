@@ -1739,8 +1739,9 @@ is agent code and needs no grant; a session doing the same work does.
              the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
              (`parts`);
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
-             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763): not
-             read, whether its team is started or not, since nothing is to act until the gate lifts;
+             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763), or
+             behind an entry that still blocks it (*designed, not built*, TD-3768): not
+             read, whether its team is started or not, since nothing is to act until the wait ends;
            - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
              (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
              (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
