@@ -26,7 +26,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import cadence, identity, paths
+from sessionorc import cadence, paths
 from sessionorc.adapters import (
     HANDOFF_TURNS,
     Conversation,
@@ -42,6 +42,8 @@ from sessionorc.adapters import (
     plain_name,
     read_version,
     same_home,
+    shell_tasks,
+    tool_below,
 )
 from sessionorc.identity import ProcReader
 from sessionorc.instants import instant
@@ -86,10 +88,6 @@ CONTEXT_WINDOWS = (
     ("claude-sonnet-4-6", 200_000),
     ("claude-haiku-4-5", 200_000),
 )
-# The background-shell read (design §4.2 *A background shell task*, TD-766): how many processes the walk
-# down from the pane reads before it gives up, and how much of a task's command its `cmd` keeps.
-SHELL_WALK_NODES = 256
-SHELL_CMD_LEN = 120
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 SKIP_FLAG = "--dangerously-skip-permissions"  # added to an unattended launch under `permission_prompts: skip`
 # the mode that asks every permission, added under `permission_prompts: all` (§4.2a, §4.3 `asking_args`, TD-823):
@@ -650,6 +648,11 @@ def write_context_file(conversation: str, text: str) -> Path:
     return path
 
 
+def _is_wrapper(argv: list[str]) -> bool:
+    """Whether a child's argv is the tool's command wrapper (§4.3 `background`)."""
+    return len(argv) >= 3 and argv[1] == "-c" and "/shell-snapshots/" in argv[2]
+
+
 class ClaudeCodeAdapter:
     name = "claude-code"
     label = "Claude"  # the tool's display name: the usage chip's first word, never a key (§4.3, TD-122)
@@ -887,32 +890,14 @@ class ClaudeCodeAdapter:
     def background(self, pid: int, proc: ProcReader) -> list[dict] | None:
         """The tool's live background shell tasks under the pane's process `pid` (design §4.3 `background`,
         §4.2 *A background shell task*, TD-766): `[{pid, start, cmd}]`. From `pid`, its own included, down
-        to the first process whose `comm` is the binary's name (`comm` keeps 15 characters) — the pane's
-        own for an ao launch, a descendant under a hand-started shell — bounded by `identity.WALK_LIMIT`
-        levels and `SHELL_WALK_NODES` processes; then its direct children that are the tool's command
-        wrapper (`<shell> -c` with a `/shell-snapshots/` script), `cmd` the argv of the wrapper's first
-        child, joined and cut to `SHELL_CMD_LEN`. An MCP server is a child too, never a wrapper. None
-        when no such process is found, which is never an error."""
-        name = os.path.basename(self.binary)[:15]
-        level, seen, tool = [int(pid)], 0, None
-        for _ in range(identity.WALK_LIMIT):
-            tool = next((p for p in level if proc.comm(p) == name), None)
-            if tool is not None or not level or seen > SHELL_WALK_NODES:
-                break
-            seen += len(level)
-            level = [c for p in level for c in proc.children(p) or ()]
+        to the first process whose `comm` is the binary's name (`comm` keeps 15 characters; `tool_below`);
+        then its direct children that are the tool's command wrapper (`<shell> -c` with a
+        `/shell-snapshots/` script), `cmd` the argv of the wrapper's first child. An MCP server is a child
+        too, never a wrapper. None when no such process is found, which is never an error."""
+        tool = tool_below(pid, proc, os.path.basename(self.binary)[:15])
         if tool is None:
             return None
-        out = []
-        for child in proc.children(tool) or ():
-            argv = proc.cmdline(child) or []
-            st = proc.stat(child)
-            if st is None or len(argv) < 3 or argv[1] != "-c" or "/shell-snapshots/" not in argv[2]:
-                continue
-            kids = [(k.start, k.pid) for c in proc.children(child) or () if (k := proc.stat(c)) is not None]
-            first = proc.cmdline(min(kids)[1]) if kids else None
-            out.append({"pid": child, "start": st.start, "cmd": " ".join(first or [])[:SHELL_CMD_LEN]})
-        return out
+        return shell_tasks([tool], proc, _is_wrapper)
 
     @staticmethod
     def _reported(reading: dict | None, session_id: str) -> dict | None:

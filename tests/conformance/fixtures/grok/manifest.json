@@ -39,6 +39,21 @@
    "file": "captured/panes/question.txt",
    "state": null,
    "composer": null
+  },
+  {
+   "file": "captured/panes/sign-in.txt",
+   "state": "needs-you",
+   "composer": null
+  },
+  {
+   "file": "captured/panes/limit-dialog-tall.txt",
+   "state": null,
+   "composer": null
+  },
+  {
+   "file": "captured/panes/limit-dialog-short.txt",
+   "state": null,
+   "composer": null
   }
  ],
  "titles": [
@@ -373,6 +388,70 @@
    "file": "captured/hooks-stop-failure.jsonl",
    "at_composer": true,
    "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "idle"
+    },
+    {
+     "state": "exited"
+    },
+    {
+     "state": null
+    }
+   ]
+  },
+  {
+   "file": "captured/hooks-limit.jsonl",
+   "at_composer": true,
+   "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "limited",
+     "pending": "limit"
+    },
+    {
+     "state": "idle"
+    }
+   ]
+  },
+  {
+   "file": "captured/hooks-busy.jsonl",
+   "at_composer": true,
+   "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "idle"
+    },
+    {
+     "state": "exited"
+    },
+    {
+     "state": null
+    },
     {
      "state": "idle"
     },
@@ -747,6 +826,16 @@
      "last_at": "2026-11-14T08:31:31Z",
      "size": 7669
     }
+   ]
+  }
+ ],
+ "procs": [
+  {
+   "file": "captured/procs/background.json",
+   "background": [
+    "sleep 301",
+    "sleep 302",
+    "tail -f /dev/null"
    ]
   }
  ]

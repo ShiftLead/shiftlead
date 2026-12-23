@@ -328,14 +328,13 @@ def test_a_hovered_mail_row_on_a_card_page_is_left_in_place_by_an_unchanged_rere
     assert got["selected_after"] == got["selected"], got
 
 
-# ---- a card's page: a mail row's lazy *context* fold opened (filled), then left, is left in place by an unchanged
-# re-read (TD-3341): `AO.asDrawn` reads a filled lazy fold as the server drew it, closed and its summary alone ----
+# ---- a card's page: an item's *context* is drawn whole under *About the question* (TD-3495), and is left in place
+# by an unchanged re-read, a selection in it kept (TD-3398) ----
 
 
 @pytest.fixture
-def served_folds(tmp_path, monkeypatch):
-    """The seeded home's UI, each of its mail texts two sentences, the second of which a card draws under a lazy
-    *context* fold that its first open fills."""
+def served_context(tmp_path, monkeypatch):
+    """The seeded home's UI, each of its mail texts two sentences, the second of which is the item's *context*."""
     app = _app(tmp_path, monkeypatch)
     from shiftlead.ui import app as ui
 
@@ -356,7 +355,7 @@ def served_folds(tmp_path, monkeypatch):
     yield from _serve(app)
 
 
-FOLD = r"""
+CONTEXT = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
 url = sys.argv[1]
@@ -368,52 +367,42 @@ with sync_playwright() as p:
     pg.on("request", lambda r: folds.append(r.url) if "/api/fold" in r.url else None)
     pg.clock.install()
     pg.goto(url + "/card/samscrape%23TD-1010", wait_until="networkidle")  # the load's own re-read is done
-    fold = pg.locator(".qcard .mailrow details.fold[data-lazy]").first
-    out["folds"] = pg.locator(".qcard .mailrow details.fold[data-lazy]").count()
-    with pg.expect_response(lambda r: "/api/fold" in r.url, timeout=20000):
-        fold.locator("summary").click()
-    pg.wait_for_function("(d) => !!d.querySelector('.body')", arg=fold.element_handle(), timeout=10000)
-    fh = fold.element_handle()
-    out["filled"] = fh.evaluate('''(d) => ({ open: d.open, filled: d.dataset.filled,
-      body: d.querySelector('.body').textContent.trim() })''')
-    fh.evaluate("(d) => { d.__kept = 1; d.closest('.mailrow').__kept = 1; }")
+    el = pg.locator(".qaboutp .qpctx .body").first.element_handle()
+    out["body"] = el.text_content().strip()
+    el.evaluate("(d) => { d.__kept = 1; }")
     # a minute turns on the page's clock while the reading held is the old one, and the poll's re-read answers with the
-    # old minute too: both are in hand when the pointer leaves, just before the selection is made (TD-3398)
-    age = "(e) => e.closest('.mailrow').querySelector('.age[data-since]').textContent"
-    was = fh.evaluate(age)
+    # old minute too: both are in hand just before the selection is made (TD-3398)
+    age = "() => document.querySelector('.qcard .age[data-since]').textContent"
+    was = pg.evaluate(age)
     with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=20000):
         pg.clock.fast_forward(61000)
-    out["ticked"] = fh.evaluate(age) != was
-    pg.hover("#cardback")  # the pointer off the row lets the page patch it
+    out["ticked"] = pg.evaluate(age) != was
+    pg.hover("#cardback")  # the pointer off the panel lets the page patch it
     pg.wait_for_timeout(100)
-    fh.evaluate('''(d) => { const g = document.createRange(); g.selectNodeContents(d.querySelector('.body'));
+    el.evaluate('''(d) => { const g = document.createRange(); g.selectNodeContents(d);
       const s = getSelection(); s.removeAllRanges(); s.addRange(g); }''')
     out["selected"] = pg.evaluate("getSelection().toString().length")
-    asked = len(folds)
     with pg.expect_response(lambda r: "/card/" in r.url and "part=1" in r.url, timeout=20000):
         pg.evaluate("AO.refreshInboxPage()")
     pg.wait_for_timeout(300)
-    out["after"] = fh.evaluate('''(d) => ({ kept: d.__kept === 1, connected: d.isConnected, open: d.open,
-      row: d.closest('.mailrow').__kept === 1 })''')
+    out["after"] = el.evaluate("(d) => ({ kept: d.__kept === 1, connected: d.isConnected })")
     out["selected_after"] = pg.evaluate("getSelection().toString().length")
-    out["asked_again"] = len(folds) - asked
+    out["folds_asked"] = len(folds)
     b.close()
 print(json.dumps(out))
 """
 
 
-def test_an_opened_context_fold_on_a_card_page_is_left_in_place_by_an_unchanged_reread(served_folds, browser_python):
-    p = subprocess.run([browser_python, "-c", FOLD, served_folds], capture_output=True, text=True, timeout=180)
+def test_an_items_context_on_a_card_page_is_left_in_place_by_an_unchanged_reread(served_context, browser_python):
+    p = subprocess.run([browser_python, "-c", CONTEXT, served_context], capture_output=True, text=True, timeout=180)
     assert p.returncode == 0, p.stderr
     got = json.loads(p.stdout)
-    assert got["folds"] > 0, got
-    assert got["filled"]["open"] and got["filled"]["filled"] == "1", got
-    assert "away until the morning" in got["filled"]["body"], got
+    assert "away until the morning" in got["body"], got  # drawn whole: nothing to open, nothing to fetch
     assert got["ticked"], got
     assert got["selected"] > 0, got
-    assert got["after"] == {"kept": True, "connected": True, "open": True, "row": True}, got
+    assert got["after"] == {"kept": True, "connected": True}, got
     assert got["selected_after"] == got["selected"], got
-    assert got["asked_again"] == 0, got
+    assert got["folds_asked"] == 0, got
 
 
 # ---- what the page's clock writes is not a change (TD-3398): `AO.sameDrawn` leaves an age's, a time left's and a local

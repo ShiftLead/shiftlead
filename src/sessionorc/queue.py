@@ -233,6 +233,8 @@ def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
                 str(syn.get("branch") or ""),
                 str(syn.get("path")),
                 str(syn.get("root")),
+                str(syn.get("sha") or ""),  # the commit a card's page reads its words at (TD-3495)
+                "1" if d.get("own") else "",  # the entry's own design, not its `Part of:` parent's: a page draws those
             )
             if isinstance(syn, Mapping) and syn.get("exists")
             else None

@@ -1824,7 +1824,9 @@ is agent code and needs no grant; a session doing the same work does.
          **Left to the person.** A pull request is not read while the person already has it, on its entry's card or
          on an Inbox row: one need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
-         names none has only its own number. It is left to the person while any of these holds:
+         names none has only its own number (from TD-3632, *designed, not built*, a pass's lifts pull request reads the
+         entry its Queue item is drawn on, §4.4 *The sweep's lifts land together*, so its stuck row is never the Inbox's
+         while it holds an entry up). It is left to the person while any of these holds:
          - the record that carries it waits on the person;
          - an open `ask` or `steer` in the person inbox is about its entry or about the pull request itself,
            filtered by repo and snooze as a line's are (*Never stuck*, below). It is about the entry when its
@@ -1844,7 +1846,8 @@ is agent code and needs no grant; a session doing the same work does.
              pull request is then read as the org's own;
            - it has an ***Inbox row: red PR*** (§4.5a): an order the reading lists for it, but a filing one, in a repo
              no team services (`teamrun.serviced`) — red or conflicting past `ORPHAN_AFTER`, a sync, one the gate
-             sweep opened, or one handed over. One function says which orders have that row, over the repo's reading
+             sweep opened (a pass's lifts pull request has a Queue item there in its place, which counts the same), or one
+             handed over. One function says which orders have that row, over the repo's reading
              and the home's records, and the row and this rule both call it, so the two never disagree. One there that has no such row yet (red
              for less than the hour, green, or a filing one, which draws none) is read as any, and its stuck row
              goes when the red row comes. In a repo a team services such an order is the seat's, and is read;
@@ -3421,6 +3424,60 @@ is agent code and needs no grant; a session doing the same work does.
     head, or of the newest commit a run passed (*The newest green commit*, TD-2400, TD-2405).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
+  **No function in this repo's code is over a complexity of ten, but one marked with why** (*designed, not built*, TD-3449: the
+  limit TD-3710, the pages' JavaScript TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
+  precheck runs. Complexity is ruff's `C901`: one, and one more for each `if` and `elif`, loop, `except`, a `try`'s `else`,
+  `case` (not a last `case _`) and nested function, with all that one holds. It does not count a comprehension or the ifs in it, a ternary, or an `and` or `or`.
+  - **The limit is ten from the day it is turned on**, for `src` and `tests`, with no file left out but the vendored ones. It
+    does not come down in steps: 124 functions of `src` passed ten in the 30 days to 2026-12-23 and 10 left, so a limit still at 40 would let
+    in more than the work takes out ([the figures](../decisions/2026-12-23-how-complex-the-functions-are.md)).
+  - **Each of the 487 functions over it that day carries a mark** at the end of its `def` line, so no work stops on a function nobody
+    has reached. A mark has one of two forms:
+    - `# noqa: C901 — TD-<n>`: still to be done, by the open entry it names. A script writes these once, and no later change
+      adds one: a new function over ten is made simpler or given the other form.
+    - `# noqa: C901 — whole: <reason>`: it stays, for the reason given.
+  - **What holds it.** `tests/test_complexity.py` fails on a mark of any other shape, on a `whole:` with no reason, and on a mark that names
+    an entry which is not open. So an entry cannot be archived while a function still waits for it. Ruff's `RUF100` fails on
+    a mark whose function has come down to ten, so what is done stays done. It is asked about these marks alone from the day the limit is turned on, by a
+    second ruff command in `pdm run lint` (TD-3710); TD-3447 asks it about every rule's, and that command then goes. What no test sees is a reviewer's:
+    whether a new `whole:` holds, a new `TD-<n>`, and the moves under *What is no cure*. `docs/briefs/reviewer.md`, which every review here is given,
+    lists the three as findings (TD-3710).
+  - **What a good cut is.** The part has a name that says what it answers or does, is handed what it reads, and can be understood without the
+    function it left:
+    - *one item of a loop*: `_heal_carries` in `agent.py` walks every record's old records and, five levels in, mends one. The
+      mending of one is the part.
+    - *the refusals before an act*: `_ledger_road` in `agent_inbox.py` asks six questions before it writes. They become one function that returns the refusal's words, or
+      None.
+    - *a job after another*: `measured` in `coverage.py` counts lines, sums them, then compares them with the goals.
+    - *a table in place of a chain on one word*: `words` in `unanswered.py` has a branch for each state.
+  - **What is no cure**: a part named for its place (*the second half*); one that needs most of the function's own names handed to it, or hands
+    several back to be joined; a flag that picks which half runs; a branch moved to where `C901` does not count it, the function no simpler: a loop and its ifs
+    turned into a comprehension, an `if` into a ternary or an `and`/`or`. A comprehension that reads plainer than its loop is welcome, but where the function comes to
+    ten only by such moves it is not done: it is cut, or marked `whole:`.
+  - **What may stay whole**: a list of refusals or cases, each a line or two that ends the function (`Gate.judge` in `ui/listener.py`); steps
+    whose order is the rule (`link_copies` in `scratch.py`); a parser's walk; a function that only holds others, as the one that registers a
+    page's routes, since each route in it is counted by itself too. Over 25, only the last kind may, or one whose reason says which cut was tried and
+    why it read worse.
+  - **How a slice lands.** A slice is one entry and one pull request, over the functions whose marks name it. It changes no behaviour, and no test's expected value
+    changes. Before a cut, the lines it moves are looked up in a coverage run of the module's own tests; a branch none of them runs gets its test first,
+    in a commit before the cut, passing on the old code. A fault found on the way is an entry of its own, never mended in the slice. A name a test patches is
+    still read where the patch is set. Where main changed a function under the slice, it is cut again from main's text. The pull
+    request says how many were cut, how many stay whole and what was found.
+  - **The order.** What is both complex and often changed comes first: mail, the Queue, the host agent's calls, the command line and the settings
+    (TD-3711 to TD-3719). TD-3720 then looks at what they cost and gave. It asks the person whether the limit should be 15 only
+    where two in three of the functions between 11 and 15 stayed whole; else the rest follow (TD-3721 to TD-3730). No other slice that holds a function
+    between 11 and 15 starts before TD-3720 is done, the divided files' (TD-3732, TD-3734) and the JavaScript's among them. If the person says 15, TD-3720 files the
+    build that sets it, and an entry left with no function over 15 is dropped. Slices of different files
+    may be open at once; those of one file follow each other.
+  - **`ui/app.py` and `agent_tick.py` are marked with the rest and cut after they are divided** (TD-3731 to TD-3734, after TD-3688 and TD-3697). TD-3731 and TD-3733
+    hold only functions over 15, so they do not wait for TD-3720. A mark is on
+    the `def` line, so it moves with its function (§4.4 *How a slice lands*).
+  - **The pages' JavaScript the same way**, once it has a linter (TD-3448): ten from the first day, the same two forms in that linter's own comment, read by the
+    same test (TD-3735), then its slices (TD-3736 to TD-3741). Its linter counts a nested function only by itself, so the figures of the two are not compared.
+
+  Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are
+  divided** (they are two of the four files of `src` that change most, and would go on growing); **a list of today's figures in a file of its own** (every slice and every move would
+  conflict in it, where a mark is beside its function).
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
@@ -3487,6 +3544,10 @@ is agent code and needs no grant; a session doing the same work does.
   it green, and the *green* test applies after it (TD-1033). Only one that is
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
+
+  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509; *designed, not
+  built*, TD-3632), by step 4's precheck and with entries of their own, whether or not this policy is on for
+  the repo and whether or not a team services it, and in no unserved one.
 
   It waits on *pending*, leaves a `not_run` PR alone with no verdict (§4.4 *CI that never started
   is the person's*: it waits for the person, with no timeout), and leaves red, conflicting and draft
