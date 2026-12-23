@@ -2,17 +2,18 @@
  "id": "TD-3615",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3615",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3615",
  "pr": 6640,
- "entered_at": "2026-12-23T15:44:52Z",
+ "entered_at": "2026-12-23T15:48:32Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3ba934a7f27ff960b9a16f931911d54909abc0ae",
+   "head": "a1c6ed49e66681041330ecb7765ea03636e70b76",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T15:44:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a1c6ed49e. Both findings of the round at 3ba934a7f are fixed: external_sessions keeps the newest row per process and directory, held by a test on a captured /fork --worktree list, with the one-directory cost written in design \u00a74.3; the stray comment over USAGE_URL is gone. The four reads each match their capture, the sign-in rule matches no other captured pane, and its verdict clears once the screen goes. The Grok, Gemini background, conformance and history tests pass on this head, its cadence/precheck is green, and it merges cleanly with main.",
+   "by": "ao-shiftlead-review-td-3615",
+   "to": "protected-read",
+   "head": "a1c6ed49e66681041330ecb7765ea03636e70b76",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3615",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T15:45:51Z",
+    "ended": "2026-12-23T15:48:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 223436,
+      "cache_write": 77634,
+      "input": 8,
+      "output": 2551,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7168
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 8209,
+      "cache_read": 907034,
+      "cache_write": 144712,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5034
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T15:48:32Z"
   }
  ],
  "intent": null,
