@@ -1437,7 +1437,8 @@
   // an element's markup as the page drew it (§4.5 *Page loads*: *What the browser adds is not a change*): its HTML
   // with what the browser added left out — a filled menu's items, the fill's record and the place it was put at —
   // so a card's page that compares a re-read with what is drawn never reads a menu opened and closed as a change
-  AO.asDrawn = function (el) {
+  AO.asDrawn = (el) => formOf(drawnClone(el));
+  function drawnClone(el) {
     const c = el.cloneNode(true);
     // the `title` that `helps.js`' listener set on a control carrying `data-tip` (TD-3298): a control hovered once is
     // not taken for a changed one
@@ -1458,8 +1459,8 @@
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
       if (m) { [...m.children].filter((x) => x.hasAttribute("data-lazyitem")).forEach((x) => x.remove()); m.removeAttribute("style"); }
     });
-    return formOf(c);
-  };
+    return c;
+  }
   // the words the page's clock writes (the one-second tick, `showLocalTimes`) are emptied: they move while a reading
   // stands still. The instant each is written from (`data-since`, `data-deadline`, `data-at`) stays (TD-3398)
   const CLOCKED = ".age[data-since], .timeleft[data-deadline], .countdown[data-deadline], .endsin[data-deadline], .localtime[data-at]";
@@ -1482,8 +1483,17 @@
   }
   // a reading's copy of an element, in its compared form: what the Queue's patch records and compares
   AO.compared = (el) => formOf(el.cloneNode(true));
-  // whether a reading's copy of an element is the one drawn, what the browser added and its clock wrote left out
-  AO.sameDrawn = (el, from) => AO.compared(from) === AO.asDrawn(el);
+  // what the person pressed on an element, taken off a clone of the drawn one and of the reading's alike: the `open`
+  // of a fold they pressed (`AO.pressedFold`) and a synopsis's **Show the rest**, neither of them a change
+  function unpressed(c) {
+    [c, ...c.querySelectorAll("details[data-fold]")].filter((d) => d.matches("details[data-fold]") && AO.pressedFold && AO.pressedFold(d.dataset.fold))
+      .forEach((d) => d.removeAttribute("open"));
+    c.querySelectorAll(".qsynmore").forEach((b) => { b.setAttribute("aria-expanded", "false"); b.textContent = "Show the rest"; });
+    return c;
+  }
+  // whether a reading's copy of an element is the one drawn, what the browser added, its clock wrote and the person
+  // pressed left out
+  AO.sameDrawn = (el, from) => formOf(unpressed(from.cloneNode(true))) === formOf(unpressed(drawnClone(el)));
   document.addEventListener("focusin", fillAt, true);
   AO.qDots = function (ev) {
     const d = ev.target && ev.target.closest && ev.target.closest("details.qdots");
@@ -3595,6 +3605,8 @@
   // from the person's press on the summary, never from `toggle`, which a fold drawn open fires too;
   // the capture runs before the summary's own toggling, so `d.open` is the state being left.
   const foldsOpen = new Set(), foldsShut = new Set();
+  AO.pressedFold = (id) => foldsOpen.has(id) || foldsShut.has(id);
+  AO.shutFold = (id) => foldsShut.has(id);
   document.addEventListener?.("click", (ev) => {
     const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary");
     const d = s && s.parentElement;
@@ -7516,8 +7528,10 @@
   // patch or a whole draw replaces the node the ring was on (TD-1791)
   AO.ringAddress = function (page, lists, search, byId) {
     const a = AO.cardAddress(lists, search, byId), el = a.it || a.at;
-    // a row in a closed fold is opened to (the page's *n done*, TD-3495)
-    for (let d = el && el.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true;
+    // a row in a closed fold is opened to (the page's *n done*, TD-3495), but a fold the person shut stays shut
+    for (let d = el && el.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) {
+      if (!(AO.shutFold && d.dataset && AO.shutFold(d.dataset.fold))) d.open = true;
+    }
     if (el && !el.classList.contains("qring")) {
       $$(".qring", page).forEach((x) => x.classList.remove("qring"));
       el.classList.add("qring");
@@ -7674,7 +7688,7 @@
         });
         // the card element itself is not swapped: its look, and over what was, the presses still kept (TD-3364)
         if (groupOf(c) === groupOf(rc)) AO.qLook(c, rc);
-        if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); }
+        if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); AO.reopenFolds(c); }
         AO.qTktMenus(c);
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);
