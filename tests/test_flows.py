@@ -466,6 +466,8 @@ def test_an_edit_to_a_stage_brief_is_brief_changed(tmp_path):
     mine = flowdefs.load("mine", cfg)
     assert mine is not None and mine.usable, mine.problems
     _, made = repoconfig.resolve_role(cfg, "grinder").compose(flow=flowdefs.under(mine, "grinder"))
+    # the package's template from disk: inside this checkout it would be read as origin has it, not as composed
+    made["base"] = str(shutil.copy(made["base"], tmp_path / "template.md"))
     was = brief.record(made)
     assert was is not None and brief.changed(was)[0] == []
     (flow_dir / "build.md").write_text("other build words\n")

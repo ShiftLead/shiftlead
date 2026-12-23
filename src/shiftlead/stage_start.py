@@ -102,6 +102,33 @@ TO_PERSON = (
 )
 
 
+# Where the flow does a step the cadence gives the session, the mechanics say so (design §4.9c, TD-3588): the words name
+# the cadence and never a guide, so they read the same for a session whose brief holds none
+READ_BY_REVIEW = (
+    "\nA review stage reads this work after you, and that is the independent review the cadence asks for: run none of "
+    "your own{but}. The home merges."
+)
+BUT_CHECK_WAITS = ", but for the fact-check a `check-waits` end asks for"
+RUN_THE_REVIEW = (
+    "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
+    "cadence's review model), fix what it finds, and post its `cadence-review:` comment on the pull request: "
+    "no review stage reads this work on every route to merge. The home merges."
+)
+DESIGN_ROUNDS = (
+    "\nThis design's rounds are the flow's: its review stages' passes over the pull request, as many as it takes, and "
+    "they are over when it merges. So of the cadence's steps for a design's rounds, take none: no round of your own, "
+    "none of a round's readings (its fact-checks, the closing read, the judge), no verdict from `review_stats.py` and "
+    "no `next:` step of its, no end-of-rounds item, and no Go asked for because the rounds ended. What is yours is the "
+    "design, the head of its review record (its class and its reach, with `Verdict:`, `Decided:` and `Go by:` left "
+    "`pending`), its synopsis and its builds. Where the entry or this repo's rules hold the design for the person, you "
+    "write that gate and its question."
+)
+REVIEW_LINE = (
+    "\nThe home posts the cadence's `cadence-review:` line, from your outcome: post none. A finding the cadence calls "
+    "`build-changing` is one that `--blocking` counts."
+)
+
+
 @dataclass(frozen=True)
 class Work:
     """The entry a stage's session is started for, with the branch and pull request its record already carries, and
@@ -242,12 +269,14 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
         lines.append(DESIGN_PR.format(id=work.entry))
     if entryid.has_prefix(work.entry):  # a job's end goes to the person as a plain line, and takes no question
         lines.append(TO_PERSON)
-    if adds_review:
-        lines.append(
-            "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
-            "cadence's review model), fix what it finds, and post its `cadence-review:` comment on the pull request: "
-            "no review stage reads this work on every route to merge."
-        )
+    if kind == "review":
+        lines.append(REVIEW_LINE)
+    elif adds_review:
+        lines.append(RUN_THE_REVIEW)
+    else:
+        lines.append(READ_BY_REVIEW.format(but=BUT_CHECK_WAITS if check else ""))
+    if kind == "design" and not check:
+        lines.append(DESIGN_ROUNDS)
     return "\n".join(lines)
 
 
