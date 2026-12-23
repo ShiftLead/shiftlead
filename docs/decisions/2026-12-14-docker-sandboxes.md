@@ -282,6 +282,28 @@ below ran with the filter off (`allowAllUnixSockets`):
 
 Not tried on either: a real login and its refresh, hooks, `ao`, the Focus terminal, Doppler.
 
+### Trial, `sbx` signed in (2026-12-22, a plain `shell` sandbox, made-up secrets only)
+
+A Docker account is needed; telemetry was off throughout. `/dev/kvm` has to be opened by the `kvm` group: a one-off
+`setfacl` was reset within minutes, since Ubuntu's `uaccess` rule rewrites the device's permissions, and the
+sandbox then could not start again.
+
+| Check | Result |
+|---|---|
+| Placeholder in the environment, and as `sudo` root a search of every process's environment, `/home`, `/etc`, `/run`, `/var`, `/tmp` and the workspace | No real value found |
+| `Basic`, the form git uses, against a server that checks the password | **Swapped**: 200 with the right value, 401 for the control |
+| A secret from a host command (`--command`), the slot Doppler would take | Swapped, the same check |
+| The placeholder to another allowed host | Not swapped |
+| A host that echoes the request | The real value is put back to the placeholder in the response |
+| A stored GitHub secret | `gh` sends the made-up token (*Bad credentials*). A bare `git` in the shell sandbox asked for a username, so it needs a credential helper or a token in the URL |
+| A refused host | `403`, *Approval required for example.com:443*, naming the command that answers it |
+| A port on the host's loopback | Refused until allowed for that one sandbox, then reached by plain HTTP at `host.docker.internal` |
+| tmux | The server outlives the `sbx exec` that started it, and `sbx exec -it … tmux attach` draws |
+| Lifetime | The daemon defers an automatic stop by 30 s once the last session disconnects, and the sandbox was found stopped |
+| Cost | 45 s for the first create, a 233 MB image download included; about 1.3 GB resident for one sandbox soon after |
+
+Not tried yet: the four CLIs, a real login and its refresh, a real `git push`, hooks, `ao`, the Focus terminal.
+
 ## Questions for Paul
 
 1. Is the goal a **safer skip flag for unattended workers** or **egress control** or both? If neither is felt
