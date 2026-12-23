@@ -2,16 +2,17 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-23T16:18:09Z",
+ "entered_at": "2026-12-23T16:20:17Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f6f107ea25f2a611597ada95c3859e1299a4ba69",
+   "head": "18095fb5379305a9cc499bd1c7fd55af0a637bc3",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:18:09Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6570 at 18095fb53. Changes wanted: 1 finding, blocking. The precheck is green, no code is changed, the merge with main is clean, and the fourth read's three are answered. 1 (blocking). A work-order answer already given would be shown as \"you said not yet\". \u00a74.4b *How a repo moves* has `migrate-body` write `Asks again:` on any entry whose decision has a `kept waiting` line under 30 days old, and TD-3594's first step reads a `waiting` gate, over today's gates, from the same test. Today's ledgerboard logs `kept waiting` for EVERY non-lifting answer to a decision, not only Not yet: `decide_lift()` (\"for a decision, so does any other label\"), and \u00a74.4's own text says \"a work order's too, and that line is no wait\". On this head, TD-2544 and TD-2624 carry a decision whose newest such line is `answer \"Hold: retire team reserves instead...\"` (2026-12-22) and TD-2042 one `answer \"Later\"`. After the move these read \"you said not yet, asks again <date>\" and are counted nowhere. Where take-board adds the reply as `answered`, the state is `waiting` rather than `returned` from the third day, so an answer nobody acted on does not come back to the person for up to 30 days. TD-3594's reading ships before any move, into the session start and /attention. Say in both places (\u00a74.4b and TD-3594) that only a `kept waiting` line whose answer is a waiting-only label (`Not yet`, `Keep waiting`; ledgerboard's `waiting_only()`) is a Not yet, and ask for a fixture with a work-order line. \"Later\" is not such a label today, so say if it should be.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "design",
+   "head": "18095fb5379305a9cc499bd1c7fd55af0a637bc3",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:18:33Z",
+    "ended": "2026-12-23T16:20:17Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 524651,
+      "cache_write": 133033,
+      "input": 14,
+      "output": 5283,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6374
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 112,
+      "output": 61315,
+      "cache_read": 6191804,
+      "cache_write": 521082,
+      "turns": 56,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3169
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:20:17Z"
   }
  ],
  "intent": null,
