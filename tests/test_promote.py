@@ -671,7 +671,7 @@ async def test_a_press_that_finds_its_run_done_files_the_note(agent, checkout):
 
 def test_this_repos_block_is_the_promote_pair_read_from_the_checkout():
     """TD-132 slice 4: shiftlead's own `.shiftlead.yml` carries `promote:` with `run`, `check` and `smoke`
-    (TD-812) — `run` is CLAUDE.md's pair with the checkout's path taken from where it runs, `check` the live
+    (TD-812) — `run` is docs/promote.md's pair with the checkout's path taken from where it runs, `check` the live
     venv's build record, `smoke` `scripts/smoke.py` under the live venv. Its `teams:` and `roles:` are
     TD-229 slice 2's (`tests/test_org.py`)."""
     root = Path(__file__).resolve().parent.parent
@@ -1900,7 +1900,7 @@ def test_a_hand_install_past_the_failed_commit_clears_it_and_draws_the_by_hand_r
     readings, _, _, _, _ = promote.survey([str(checkout)], {}, True, {"repo": True}, datetime.now(UTC))
     assert readings["repo"]["failed"] and readings["repo"]["by_hand"] is False
     z = _merge(checkout, "z")
-    (checkout.parent / "live").write_text(z + "\n")  # CLAUDE.md's pair, by hand, at main's head
+    (checkout.parent / "live").write_text(z + "\n")  # docs/promote.md's pair, by hand, at main's head
     readings, _, _, _, _ = promote.survey([str(checkout)], readings, True, {"repo": True}, datetime.now(UTC))
     r = readings["repo"]
     assert r["failed"] is None and promote.failed("repo") is None and r["by_hand"] is True

@@ -59,6 +59,7 @@ class JobFacts:
     may_start: bool = False
     root: Path | str | None = None
     protected: Collection[str] | None = None
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3461)
 
     @property
     def first_started(self) -> str | None:
@@ -141,7 +142,7 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
         read, s = _session(f, h)
         if not read:
             return None
-        holder = holder_on(s, lane_of(record), f.now, open_ask=h in f.open_asks)
+        holder = holder_on(s, lane_of(record), f.now, open_ask=h in f.open_asks, disk_full=f.disk_full)
     head, nothing = None, False
     if doc is not None and f.root is not None and not record.get("holder") and not record.get("waits"):
         head, files = judged_files(f.root, record, doc, f.rows, f.protected)
@@ -195,7 +196,9 @@ def step(
     act = stage_job.choose(record, s)
     if act is not None and act.name == "nudge" and record is not None and s.holder is not None:
         h = s.holder
-        got = stage_start.nudge_holder(reach.nudge, str(record["holder"]), h.rest, h.idle_for, "job", key)
+        got = stage_start.nudge_holder(
+            reach.nudge, str(record["holder"]), h.rest, h.idle_for, "job", key, disk=h.spell_stopped
+        )
         if got.get("skipped") != "build":  # writes nothing on the record, spends nothing (§4.9c act 4, TD-3459)
             return JobStep(key, act=act, made=Made(True, str(got.get("answer") or "left")))
         s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at two hours, as the act's write reads

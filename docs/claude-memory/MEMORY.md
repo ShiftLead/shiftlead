@@ -1,74 +1,48 @@
 # Project Memory
 
-<!-- Index of docs/claude-memory/ — one line per memory, pointers only, never content.
-     Format:  - [Title](file.md) — one-line hook
-     Group under ## headers by topic as the list grows. -->
-- [Unattended workers run inside ShiftLead](unattended-workers-run-inside-shiftlead.md) — launch one by hand with `ao new --unattended --role grinder --lane TD-n`, roles' files in docs/briefs/
-- [TD-grind mechanics in ShiftLead](shiftlead-td-grind-mechanics.md) — the merge gate is the precheck, not CI; post comments from a file; a review comment after the merge never counts; kill by pid; the ledger habits are cadence §2.5, §2.8, §2.12
-- [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsubmitted prompt; check `capture-pane -e`
-- [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions' (cadence §3.7); tool wiring in adapters
-- [No VS Code windows for agent worktrees](no-vscode-windows-for-agent-worktrees.md) — cadence §1.1: open_worktree.sh is for the person; git worktree add for a session's own
-- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — round counts are cadence §4.8 outside a flow, the flow's review stages under one (design §4.9c); a mechanism that keeps failing rounds: ask if it is needed
-- [Alternate review rounds](alternate-review-rounds.md) — under a flow its review stages read, no order by round (design §4.9c); outside one, cadence §4.8: Sonnet, fix, Fable, fix (Paul, 2026-10-19)
-- [Agree the layout before model reviews](agree-the-layout-before-model-reviews.md) — in a UI round with Paul, no Sonnet/Fable rounds until he and the session agree on the mockups (2026-10-21)
-- [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home` fits a socket; nothing written to ~/.cache, /var/tmp or ~/ao-shots
-- [How a design round runs from a cloud session](cloud-design-round.md) — ask Paul for a board park first, propose in chat, Sonnet rounds to READY, builds listed for the reader to file, one branch
-- [Check open PRs before a design round](check-open-prs-before-a-design-round.md) — cadence §2.9 `forge.py in-flight`; a restarted run's own open design PRs too; reconcile, never design twice
-- [A park is a merged PR, not an open one](a-park-is-a-merged-pr.md) — cadence §3.6: a park holds once merged; §2.9: re-search the id's PRs in every state before the round
-- [Check in-flight work before a TD step](check-in-flight-before-a-td-step.md) — cadence §2.9 `forge.py in-flight`; conformance-read a held step; `ao msg` for leads, never a peer message
-- [Headless screenshots on kmaster](headless-screenshots-on-kmaster.md) — Playwright (`~/ao-shots/pwlib`, read) with Chromium; script and shots in `$SHIFTLEAD_SCRATCH/shots/`; read-only against the live UI
-- [Open the PR before writing its number](open-the-pr-before-writing-its-number.md) — cadence §2.8: a PR number is the forge's; `ao progress done --pr N` too
-- [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` lets bash run its backticks; use `--body-file`
-- [Dates are local, but the ledger's are UTC](dates-and-pr-numbers-are-local-and-real.md) — `ledger.py` dates entries by the UTC day: never correct it; `date` before typing one in history or prose; PR numbers: cadence §2.8
-- [Read inbox before merging](read-inbox-before-merging.md) — merge rights change by mail; a stage's session never merges; a session with no stage merges a protected change only after the person's read or Go (interim, TD-2869), never after an ask (AGENTS.md)
-- [Gate a merge on the check's exit code](gate-a-merge-on-the-checks-exit-code.md) — merge only through cadence step 5's line, whose `&&` is the gate; any other gate captures the check's own exit, never through `| head`
-- [Reviewer prompts keep out of the anchor](reviewer-prompts-keep-out-of-the-anchor.md) — cadence §4.8: refs or its own worktree; name the anchor path only for `git fetch`
-- [A reviewer can detach your HEAD](reviewer-can-detach-your-head.md) — tell it never to checkout; after a push compare HEAD with origin's branch (#3793, 2026-11-13)
-- [Scratch-worktree tests import the main checkout](scratch-worktree-tests-import-main-checkout.md) — run a branch's tests with `PYTHONPATH=$PWD/src` and the main venv
-- [Retarget a stacked PR with the API](retarget-a-stacked-pr-with-the-api.md) — `gh pr edit` (--base, --body-file) fails on projectCards; PATCH pulls/N, rebase --onto, delete the base last
-- [Ledger conflicts resolve by the helper](summary-table-conflicts-resolve-row-wise.md) — since TD-1195 the ledger is one file per entry; an entry's conflict: main's copy, then the `ledger.py` command again
-- [Designer run lessons 2026-09-25](designer-run-lessons-2026-09-25.md) — a steer is refused when the person inbox's open questions are full, a `--source` reply when its FYIs are (board line / `Source:` first line instead); reviewer agents read refs (cadence §4.8); a build entry's id from `ao td reserve`
-- [An interactive UI/UX review makes the change visible](ui-review-screenshots.md) — significant UI changes reviewed with Paul always come with something to look at: screenshots, renderings or a design page (one per compared shape), kept under docs/mockups/reviews/ and sent into the chat
-- [Design help text is bound to help.py](design-help-text-is-bound-to-help-py.md) — a design PR never rewords §4.5a's help list; the wording goes in the build entry; run `pdm run test-docs` before pushing
-- [Delete only your own branches, by name](delete-only-your-own-branches-by-name.md) — `git branch` is every session's; never loop a delete over it (2026-09-27 incident, refs/recovered)
-- [Designer run lessons 2026-09-28](designer-run-lessons-2026-09-28.md) — `ao msg`'s id is `.entry.id`, a warning is not a refusal, a duplicate ask or steer is withdrawn; run test_ledger.py; a renumber's id from `ao td reserve`; the host agent never moves the person's checkout
-- [Gate everything after a merge on its state](gate-everything-after-a-merge-on-its-state.md) — cadence §1.4: `MERGED` before deleting or reporting; a closed PR comes back by pushing the same sha and reopening
-- [The primer is a held path](primer-is-a-held-path.md) — docs/briefs/techlead-context.md is under docs/briefs/**; a design PR leaves it to the build entry's briefs slice, read on the build route
-- [ao msg: read the whole reply](ao-msg-options-before-recipients.md) — a send piped through `tail` hid a usage error (options-first is retired since TD-1001); read `delivered`
-- [A designed entry's builds name it in Part of](designed-entry-needs-blocked-by.md) — cadence §2.4: pickable is derived, no Pickable line; each build carries `Part of: TD-n`, the design's Blocked by names no build
-- [Steer replies land on the board](steer-replies-land-on-the-board.md) — Paul's Reply to a steer reaches main's board via the anchor, not a new run's inbox; grep the board for each open steer id before merging at a bound
-- [Edit scripts assert before writing](edit-script-asserts-before-writing.md) — never on the ledger or board (helpers only); check every replacement count first, then write, re-reading per replacement; never chain `git commit` after an edit script
-- [Never count the unread inbox](never-count-the-unread-inbox.md) — `ao inbox --unread` marks entries read; save it to a file, never pipe it through `jq length`; check open questions from the full inbox before stopping
-- [Stop a scratch home by its pid](stop-a-scratch-home-by-its-pid.md) — `pkill -f`/`pgrep -f` on look_home args kills the tool's own shell; `ps | grep '[l]ook…'`, then kill the number
-- [Designer run lessons 2026-10-04](designer-run-lessons-2026-10-04.md) — a history line goes to its own entry's `docs/history/TD-<n>.md` (design-history.md is frozen); ids from `ao td reserve`; the tree stays put while a reviewer reads (cadence §4.8)
-- [Memory edits block auto promote](memory-edits-block-auto-promote.md) — a memory write lands in the main checkout; a changed tracked file holds the precheck on main, and so auto promote (the promote itself no longer reads the checkout); land it by PR
-- [Read the claim's reply](read-the-claims-reply.md) — `ao progress claim` can be refused; never send it to /dev/null, check your record before the first step (TD-152 pressed twice, 2026-10-05)
-- [Designer run lessons 2026-10-05](designer-run-lessons-2026-10-05.md) — a steer's first paragraph is warned past ~100 words (read the reply as ao-msg-warning-precedes-json says); the manager is a seat on call, never mailed news; a fact-check by commit ref frees the worktree
-- [Unused weekly tokens are lost velocity](unused-weekly-tokens-are-lost-velocity.md) — the weekly window does not carry over; near the reset keep every session busy, never defer to "save" it
-- [Designer run lessons 2026-10-06](designer-run-lessons-2026-10-06.md) — a steer needs `--default`; a build number taken mid-PR: squash, rebase once, renumber in the one resolution
-- [ao msg's warning precedes its JSON](ao-msg-warning-precedes-json.md) — a jq parse error on the reply is not a failed send; strip the warning line, check `entry.id` or `ao inbox --sent` before resending
-- [Never kill a parent pid unseen](never-kill-a-parent-pid-unseen.md) — a `kill $ppid` loop over `sleep 90` matches killed `systemd --user` and the whole org for 4h20m (2026-10-09); kill only pids you started and recorded
-- [Designer run lessons 2026-10-12](designer-run-lessons-2026-10-12.md) — a techlead-answered steer owes no --outcome; `ao inbox --json` has a stderr trailer line (raw_decode under `2>&1`); a ledger rebase conflict: re-run the `ledger.py` command on main's copy; `--shot` only to person; a failed carry script stops the rebase
-- [Take TD ids from ao td reserve](td-ids-live-in-pr-diffs.md) — cadence §2.10: never number by hand, a renumber too (TD-942 → 951 → 964, 2026-10-22)
-- [ao td reserve spends an id every call](ao-td-next-held-reserves-an-id.md) — its old name `ao td next` too; never a probe that the home answers (TD-1148, TD-1198 lost)
-- [Designer run lessons 2026-10-13](designer-run-lessons-2026-10-13.md) — a §4.5a row's first cells are test keys (pointer at the row's end); run `grep -ln 4.5a tests` in the background; the view is `agent_serve._view`; a capability lists the name checks it replaces
-- [Agent settings are the person's](agent-settings-are-the-persons.md) — never add allow rules or change Claude/other tool settings; propose them and let the person decide
-- [Hold a design until its round ends](hold-a-design-until-its-round-ends.md) — an unblocked design-first entry or design PR, once merged, is in a lane in 10 min (a design's builds at once); keep `Blocked by: decision (paul)` or the PR unmerged until Fable and Sonnet converge (TD-722 → #1832 → #1840, 2026-10-15)
-- [Replace the span, not the lead](replace-the-span-not-the-lead.md) — an edit that swaps a section's lead sentence leaves its old items standing; replace from the lead to the next survivor, then grep for the old items (#2154, 2026-10-18)
-- [Walk an unregistered adapter](walk-an-unregistered-adapter.md) — conformance walk on an adapter with no entry point (Gemini before TD-785): a scratch `*.dist-info` on `PYTHONPATH`, nothing installed
-- [Prefer standard practice before custom design](prefer-standard-practice-before-custom-design.md) — find the tool's own check (git branch -d, worktree remove, reflog fork-point) before inventing one; TD-978 rounds 8–11 reinvented git cherry (2026-10-23)
-- [`!` commands run as this session](bang-commands-run-as-this-session.md) — person-only acts (`ao promote`) are refused from a `!` line; `ao service install` sets `XDG_RUNTIME_DIR` itself since TD-2420
-- [Shiftlead is pinned: run agent-cadence's scripts](shiftlead-is-pinned-run-dev-cadence-scripts.md) — since #2391 no `scripts/ledger.py`/`check_cadence.py`/`precheck.py`; `agent-cadence run <script>`
-- [Precheck and merge in one command](precheck-and-merge-in-one-command.md) — the precheck takes minutes and main moves the ledger under it; precheck, gate and merge as one background command
-- [Show the unconstrained design pass](show-the-unconstrained-design-pass.md) — frontend-design on a mockup: render the skill's own pick beside the house-style refinement (TD-1203, 2026-10-28)
-- [Mockup from a static copy](mockup-from-a-static-copy.md) — edit a script-free copy of the live page in Playwright; prefix the mockup's classes, never nest links
-- [Work open asks before idle](work-open-asks-before-idle.md) — never end a turn on a list of open asks; the doorbell never rings a read ask again (TD-1435, 2026-11-06)
-- [Decided in the filing PR](decided-in-the-filing-pr.md) — a decide answered before the filing PR merges: `board_edit.py decide --id <id>`, then remove each entry's Ask and drop the board item's file; ledger.py refuses bold paragraph openers
-- [A merge outside the flow leaves its ask](a-merge-outside-the-flow-leaves-its-ask.md) — a stage PR merged by hand leaves its "what next?" decide on the Queue; Paul answers it, recorded by `board_edit.py decide` (full item id; in the stage's own PR before its archive, else `--board-only` in a PR titled `board: …`)
-- [Board changes: close and add](board-changes-close-and-add.md) — a changed decide item is `done` then `add`, by `--id`; never restore an item's file (#3447, 2026-11-11)
-- [Review rounds count once the design holds](review-rounds-count-once-the-design-holds.md) — reads while Paul still reshapes a design are not the capped rounds; round 1 starts when he says it is settled (TD-1953, 2026-11-18)
-- [Review what is written after the last round](review-what-is-written-after-the-last-round.md) — fixes, build entries and board questions written after a READY round get a round of their own (TD-1954 rounds 7–9, 2026-11-21)
-- [Release a review copy when its review ends](remove-a-review-copy-when-its-review-ends.md) — clones hold ~100k files and filled /tmp's inodes (2026-11-26); once its review is posted, release each by `mv` to `copies/.gone-<name>`, never `rm -rf`
-- [Gate the commit on ruff](gate-the-commit-on-ruff.md) — `ruff check … && git commit`, never `;`: lint errors reached several PRs in one session (2026-12-01)
-- [Cross-repo blocks merge in order](cross-repo-blocks-merge-in-order.md) — an entry blocked by another repo's new entry: open that repo's PR first, merge and fetch it, then precheck the PR here
-- [When a new Claude model ships](when-a-new-claude-model-ships.md) — the flows follow by alias; check `seats.WEIGHTS` (never a row for the current model) and `CONTEXT_WINDOWS` by hand
+<!-- One line per memory in docs/claude-memory/, pointers only: - [Title](file.md) — hook -->
+- [Unattended workers run inside ShiftLead](unattended-workers-run-inside-shiftlead.md) — by hand: `ao new --unattended --role grinder --lane TD-n`
+- [TD-grind mechanics in ShiftLead](shiftlead-td-grind-mechanics.md) — precheck not CI; a review comment after the merge never counts
+- [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsent prompt
+- [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions'
+- [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — a mechanism that keeps failing rounds: ask if it is needed; after a push compare HEAD with origin
+- [Alternate review rounds](alternate-review-rounds.md) — outside a flow: Sonnet, fix, Fable, fix
+- [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home`; nothing in ~/.cache or /var/tmp
+- [How a design round runs from a cloud session](cloud-design-round.md) — board park first, one branch, the reader files builds
+- [Headless screenshots on kmaster](headless-screenshots-on-kmaster.md) — Playwright from `~/ao-shots/pwlib`; live UI read-only
+- [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` runs its backticks; `--body-file`
+- [Dates are local, but the ledger's are UTC](dates-and-pr-numbers-are-local-and-real.md) — never correct the helper's UTC date
+- [Read inbox before merging](read-inbox-before-merging.md) — a stage never merges; a protected change waits for the person (TD-2869)
+- [Retarget a stacked PR with the API](retarget-a-stacked-pr-with-the-api.md) — delete the base branch last
+- [An interactive UI/UX review makes the change visible](ui-review-screenshots.md) — significant UI changes come with shots
+- [Design help text is bound to help.py](design-help-text-is-bound-to-help-py.md) — a design PR never rewords §4.5a's help list
+- [Delete only your own branches, by name](delete-only-your-own-branches-by-name.md) — never loop a delete over `git branch`
+- [Gate everything after a merge on its state](gate-everything-after-a-merge-on-its-state.md) — see `MERGED` before deleting or reporting
+- [Steer replies land on the board](steer-replies-land-on-the-board.md) — grep the board before merging at a bound
+- [Edit scripts assert before writing](edit-script-asserts-before-writing.md) — check counts first; never chain commit or `--continue`
+- [Never count the unread inbox](never-count-the-unread-inbox.md) — `--unread` marks read: save it whole
+- [Stop a scratch home by its pid](stop-a-scratch-home-by-its-pid.md) — `pkill -f` kills your own shell
+- [Memory edits block auto promote](memory-edits-block-auto-promote.md) — land memory edits by PR
+- [Read the claim's reply](read-the-claims-reply.md) — a claim can be refused
+- [Unused weekly tokens are lost velocity](unused-weekly-tokens-are-lost-velocity.md) — never defer to save it
+- [ao msg's warning precedes its JSON](ao-msg-warning-precedes-json.md) — a jq error is not a failed send; check before resending
+- [Never kill a parent pid unseen](never-kill-a-parent-pid-unseen.md) — kill only pids you started and recorded
+- [ao td reserve spends an id every call](ao-td-next-held-reserves-an-id.md) — never a probe
+- [Agent settings are the person's](agent-settings-are-the-persons.md) — never add allow rules; propose them
+- [Replace the span, not the lead](replace-the-span-not-the-lead.md) — then grep for the old items
+- [Walk an unregistered adapter](walk-an-unregistered-adapter.md) — a scratch `*.dist-info` on `PYTHONPATH`
+- [Prefer standard practice before custom design](prefer-standard-practice-before-custom-design.md) — find the tool's own check first
+- [`!` commands run as this session](bang-commands-run-as-this-session.md) — person-only acts are refused there
+- [Precheck and merge in one command](precheck-and-merge-in-one-command.md) — main moves under a slow precheck
+- [Show the unconstrained design pass](show-the-unconstrained-design-pass.md) — beside the house-style one
+- [Mockup from a static copy](mockup-from-a-static-copy.md) — of the live page, script-free
+- [Work open asks before idle](work-open-asks-before-idle.md) — a read ask is never rung again
+- [Decided in the filing PR](decided-in-the-filing-pr.md) — an answer before the filing PR merges
+- [A merge outside the flow leaves its ask](a-merge-outside-the-flow-leaves-its-ask.md) — answer it in the same close-out
+- [Board changes: close and add](board-changes-close-and-add.md) — never restore an item's file
+- [Review rounds count once the design holds](review-rounds-count-once-the-design-holds.md) — not while Paul still reshapes it
+- [Review what is written after the last round](review-what-is-written-after-the-last-round.md) — it gets a round of its own
+- [Release a review copy when its review ends](remove-a-review-copy-when-its-review-ends.md) — `mv` to `copies/.gone-<name>`, never `rm -rf`
+- [Gate the commit on ruff](gate-the-commit-on-ruff.md) — `&&`, never `;` or `| head`
+- [Cross-repo blocks merge in order](cross-repo-blocks-merge-in-order.md) — the other repo's PR merges first
+- [When a new Claude model ships](when-a-new-claude-model-ships.md) — check `seats.WEIGHTS` and `CONTEXT_WINDOWS`

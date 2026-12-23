@@ -2064,7 +2064,8 @@ is agent code and needs no grant; a session doing the same work does.
        the pause where it is said (§4.5a *team card: limited mark*), so work that waits on it asks them for nothing.
        - **Who is paused.** An unattended actor **whose record is `idle`**, and either `agent_common.gate_holds` reads
          it (§4.2 *Limited by your line*) or its `unanswered.read` gives `gated`. Both are asked, since either can stand
-         alone for a while: the mark stays for `RESUME_MIN` after the reading falls back, when `read` gives `idle`, and
+         alone for a while: the mark can outlast the reading, when `read` gives `idle` (it stands until `RESUME_MIN` after
+         the pause began, and until the resume prompt is taken), and
          the profile can be over its line a tick before the mark is written. It is read only where `read` gives `gated`
          or `idle`, so a state that comes before `gated` there (`suspended`, `unreachable`, `taken_over` and the rest)
          keeps its own reason, and after this rule's own `stalled` and `restart`, which want the person's press
@@ -2445,13 +2446,11 @@ is agent code and needs no grant; a session doing the same work does.
   Nothing else clears it: there is
   no Dismiss. Sessions are never told: no send, no state change; they
   live in tmux and survive a restart of the home, an attached Focus reconnects under §4.6's
-  contract, and a blocked `wait` ends with the socket as §4.7 says. This repo's block is CLAUDE.md's
-  pair: `run` rebuilds the live venv from the tree it runs in, the promote's detached worktree (its path from where it runs, never written
+  contract, and a blocked `wait` ends with the socket as §4.7 says. This repo's block is `docs/promote.md`'s pair: `run` rebuilds the live venv from the tree it runs in, the promote's detached worktree (its path from where it runs, never written
   in) and `ao service install` replaces client and host agent together; `check` prints the live
   install's build commit (§4.4 *What is running says which commit it is*), or exits 1 with *build
   unknown*. The home reads the block from main's head (*The block is main's too*), so it stands as
-  soon as `main` holds it; with `auto` off, the row or `ao promote` is the person's press, and CLAUDE.md's
-  pair by hand stays the fallback where no press can run (*Who runs the pair by hand*).
+  soon as `main` holds it; with `auto` off, the row or `ao promote` is the person's press, and `docs/promote.md`'s pair by hand stays the fallback where no press can run (*Who runs the pair by hand*).
   **Who runs the pair by hand** (TD-2435). **No agent makes a live copy as its own step** — not a seat, a
   lead or a worker, and not the anchor session, whoever asked it to: it presses no `ao promote` (which an agent
   started by hand in the person's shell would pass, above), runs no pair, and starts no repo's `promote.run` by
@@ -2478,7 +2477,7 @@ is agent code and needs no grant; a session doing the same work does.
   finding the user's manager itself (§4.1, TD-2420). **A going back sets the manager's directory itself**: the commit it
   installs may be older than TD-2420 (`79f5b5905`), and in a shell pane or a `!` line, whose environment may carry
   no `XDG_RUNTIME_DIR` (§4.1: none under the tmux system unit), its `ao service install` fails after `pip` has replaced the package, leaving the units
-  unrestarted; so `AGENTS.md`'s going back runs it as `XDG_RUNTIME_DIR=/run/user/$(id -u) … ao service install`,
+  unrestarted; so `docs/promote.md`'s going back runs it as `XDG_RUNTIME_DIR=/run/user/$(id -u) … ao service install`,
   which changes nothing in a login's terminal.
   Neither the pair nor the press of an agent started by hand (in the person's shell, or a terminal outside
   ShiftLead) meets a refusal, so the rule is held by `AGENTS.md` (which CLAUDE.md includes) and the briefs; an
@@ -2656,7 +2655,7 @@ is agent code and needs no grant; a session doing the same work does.
   live is at any commit but the one a run finished at, the tag stays where the last push left it, so it may
   name a build no longer live — after a hand install of an older commit, or a run that failed after `check`
   read it — and a gate it lifted stays lifted, as one lifted before a rollback does: accepted.
-  **A copy installed by hand** — CLAUDE.md's pair, or its going back by hand — is tagged only by a run.
+  **A copy installed by hand** — `docs/promote.md`'s pair, or its going back by hand — is tagged only by a run.
   While live reads main's head and `last.json` does not name it with `done`, the row (§4.5a *Inbox row:
   promote*) is drawn under FYI, uncounted, *installed by hand — promote to tag it* — never while a run is in
   flight, any failure stands or a hold stands, whose rows stand in its place (the held row's
@@ -2677,7 +2676,7 @@ is agent code and needs no grant; a session doing the same work does.
   run finished at it, so this one is taken, runs that commit again and tags it when it concludes. Its `from`
   is its own commit, so it **writes no hold** (none stood for the hand install, and a hold *rolled back from*
   itself would name nothing; one standing already is kept as it is), and its failed smoke rolls nothing
-  back, its failure blocking main's head as any person's rollback's does; `auto` goes on as it would after the hand install, which is why CLAUDE.md's going back by hand turns
+  back, its failure blocking main's head as any person's rollback's does; `auto` goes on as it would after the hand install, which is why `docs/promote.md`'s going back by hand turns
   `auto` off first.
   The sha compared is the ref's own object as `ls-remote`
   prints it (`--refs` leaves out an annotated tag's peeled `^{}` line), so an annotated tag (its tag
@@ -2787,8 +2786,8 @@ is agent code and needs no grant; a session doing the same work does.
   back when the run fails), so the host agent reads the tree's `HEAD` with each reading:
   - at the record's `commit`: `<prefix>/bin/pip install --upgrade '<tree>[ui]' && <prefix>/bin/ao service install`;
   - anywhere else, or with no tree: the same line led by `git -C <root> worktree remove --force <tree>;
-    git -C <root> worktree add --detach <tree> <commit> && `, as AGENTS.md's going back by hand is;
-  - with no such repo: *the pair by hand (AGENTS.md), at `<commit7>`*.
+    git -C <root> worktree add --detach <tree> <commit> && `, as `docs/promote.md`'s going back by hand is;
+  - with no such repo: *the pair by hand (docs/promote.md), at `<commit7>`*.
 
   The person's or the anchor's to run, as *Who runs the pair by hand* says. A **Promote** press cures it too, and
   `auto` goes on as it would: the reading blocks nothing, since a promote's `pip install` replaces an editable
@@ -2802,7 +2801,7 @@ is agent code and needs no grant; a session doing the same work does.
   - **Which commit.** The home fetches, then resolves the commit in the checkout. It is refused when
     it is not hex (a branch, a tag or `HEAD` would be read in the person's checkout, not on main),
     when it names no commit or more than one, when it is **not an ancestor of `origin/main`** (a
-    branch is never promoted, CLAUDE.md; a hotfix is a merge and then a press), and when it is live
+    branch is never promoted, `docs/promote.md`; a hotfix is a merge and then a press), and when it is live
     already and a run finished at it (`last.json` names it with `done`; a copy installed by hand there is
     taken, *A copy installed by hand*). Main's head is the plain press, by the path above. `--back` is `from` in
     `~/.shiftlead/promotes/<repo>/last.json` — `{sha, from, at, by, kind, done}`, `done` set by the conclusion alone (*The live ref*), the rest written on the first pass whose
@@ -2857,7 +2856,7 @@ is agent code and needs no grant; a session doing the same work does.
   - **What it does not reach.** The press is an RPC, so it needs a host agent that answers and an
     `ao` that runs. Below it are a live copy that does not start and one whose host agent answers but
     whose `ao` does not run: the person makes the worktree and starts the repo's `run` in it by hand (*Who
-    runs the pair by hand*), and this repo's CLAUDE.md says so beside the promote's own pair.
+    runs the pair by hand*), and this repo's `docs/promote.md` says so beside the promote's own pair.
   **The smoke** (TD-804). CI judges a commit on fixtures, so a build that breaks only on the person's
   real state passes it. A repo's block may carry **`smoke:`** (§5), a command the home runs **after
   `check` reads the new commit**, to say whether what is now live works.

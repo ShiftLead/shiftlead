@@ -15,4 +15,4 @@ keeps two grinders off one entry, and it only works if it is read.
 
 **How to apply:** run the claim without redirection and read it; or check
 `ao status --json | jq '.[]|select(.name=="<you>")|.progress'` shows the ref `claimed` before the
-first step. Related: [[check-in-flight-before-a-td-step]].
+first step. Related: cadence §2.9.

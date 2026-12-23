@@ -14,4 +14,4 @@ printf '[shiftlead.adapters]\ngemini = shiftlead.adapters.gemini:GeminiAdapter\n
 PYTHONPATH=$PWD/src:<scratchpad>/gemreg /home/kmaster/shiftlead/.venv/bin/python scripts/conformance.py gemini --profile gemini-conformance --capture
 ```
 
-The walk's host agent inherits `PYTHONPATH` (`look_home.child_env`). The hook needs no registration: `shiftlead-hook --adapter gemini` imports the module directly. Gemini's walk also needs the root-owned layer in `/etc/shiftlead/` (installed 2026-10-21). Running the walk from a worktree: [[scratch-worktree-tests-import-main-checkout]].
+The walk's host agent inherits `PYTHONPATH` (`look_home.child_env`). The hook needs no registration: `shiftlead-hook --adapter gemini` imports the module directly. Gemini's walk also needs the root-owned layer in `/etc/shiftlead/` (installed 2026-10-21). Running the walk from a worktree: AGENTS.md *Stack and conventions*.

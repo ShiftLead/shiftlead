@@ -214,7 +214,14 @@ def step(
     if act == NUDGE and record is not None and s.holder is not None:
         h = s.holder
         got = stage_start.nudge_holder(
-            reach.nudge, str(record["holder"]), h.rest, h.idle_for, "stage", f.tid, str(record.get("stage") or "")
+            reach.nudge,
+            str(record["holder"]),
+            h.rest,
+            h.idle_for,
+            "stage",
+            f.tid,
+            str(record.get("stage") or ""),
+            disk=h.spell_stopped,
         )
         if got.get("skipped") != "build":  # writes nothing on the record, spends nothing (§4.9c act 4, TD-3459)
             return Step(f.tid, act=act, made=Made(True, str(got.get("answer") or "left")))
@@ -599,6 +606,7 @@ def repo_facts(
     limits: stage_size.Limits | None = None,
     gates: bool = True,
     jobs: Collection[int] = (),
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -646,6 +654,7 @@ def repo_facts(
         within_size=within_size,
         limits=limits,
         gates=gates,
+        disk_full=disk_full,
     )
 
 
