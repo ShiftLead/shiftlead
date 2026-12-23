@@ -65,28 +65,30 @@ def test_the_queue_draws_every_item_whole_with_every_control_and_no_preview(tmp_
     assert card20.count('class="btn sm answer') >= 2  # its Start session: test_queue_start.py, on the Queue again
     # the ledger's items: Done and Lift the hold, which the previews had left to the card's page
     assert ">Lift the hold</button>" in html and 'data-words="done"' in html
-    # the header's ⋯ on the top entry, and each row's
-    head = card20[: card20.index('class="qgap"')]
-    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head  # its mark alone (TD-3299)
-    assert card20.count('class="more qdots"') >= 3  # the header's, the item's and the row's
+    # two questions: each box has its own ⋯, the card's holds the card's (§4.5 screen 12 *⋯*), filled on first open
+    head = card20[: card20.index('<div class="qbody">')]
+    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head  # its mark (TD-3299)
+    assert 'class="qproxy"' not in head and 'class="qproxy" data-px-msg="m1"' in card20
 
 
-def test_the_header_draws_start_session_and_its_dots_then_its_own_page(tmp_path, monkeypatch):
+def test_the_header_draws_start_session_then_details_then_its_dots(tmp_path, monkeypatch):
     html = _page(tmp_path, monkeypatch, items=False)
-    # a card with no item draws Start session in its header, then ⋯, then Its own page
+    # a card with no item draws Start session in its header, then Details, then ⋯
     head = _card(html, "s#TD-30", None)
-    head = head[: head.index('class="qgap"')]
-    assert head.index(">Start session</button>") < head.index('class="more qdots"') < head.index("Its own page")
-    own = re.search(r'<a class="qownpage" href="([^"]+)" data-cardhref data-tip="([\w-]+)">Its own page</a>', head)
+    head = head[: head.index('<div class="qbody">')]
+    assert head.index(">Start session</button>") < head.index(">Details</a>") < head.index('class="more qdots"')
+    own = re.search(
+        r'<a class="btn sm ghost qdetails" href="([^"]+)" data-cardhref data-tip="([\w-]+)">Details</a>', head
+    )
     assert own and own.group(1) == "/card/s%23TD-30"
     assert own.group(2) == "card-open-card"  # its help sentence, by key (TD-3298)
     # every Queue card draws it, once, in its header
-    assert html.count(">Its own page</a>") == html.count('<div class="qhead"')
+    assert html.count(">Details</a>") == html.count('<div class="qhead"')
 
 
 def test_the_part_the_queue_rereads_draws_the_same(tmp_path, monkeypatch):
     part = _page(tmp_path, monkeypatch, "/queue?part=1")
-    assert "Its own page" in part and ">Answer…</button>" in part and "qdots" in part
+    assert ">Details</a>" in part and ">Answer…</button>" in part and "qdots" in part
     for gone in GONE:
         assert gone not in part, gone
 
@@ -157,7 +159,12 @@ def test_a_press_on_an_items_sentence_does_on_the_queue_what_it_does_on_the_card
     item = 'class="mailrow" tabindex="0" data-page="/inbox/m1"'
     assert item in q and item in p
     one = lambda h: h[h.index(item) : h.index('class="st rowerr"', h.index(item))]  # noqa: E731
-    assert one(q) == one(p)
+    # the Queue hides the controls its ⋯ draws, in place (§4.5 screen 12 *⋯*): the row is the card's page's
+    plain = lambda s: re.sub(r' data-px="\d+"', "", s.replace("qhid ", ""))  # noqa: E731
+    assert (
+        plain(one(q)).split('<div class="row gap wrap qabar">')[0]
+        == one(p).split('<div class="row gap wrap qabar">')[0]
+    )
 
 
 # -- the page holds still under a box; a refused press ends the hold ---------------------------------------------
@@ -327,7 +334,7 @@ def test_a_gone_item_and_a_done_header_keep_its_own_page(probe):
 def test_queue_back_from_a_card_opened_by_its_own_page_returns_to_it(tmp_path, monkeypatch):
     html = _page(tmp_path, monkeypatch)
     head = _card(html, "s#TD-20", "s#TD-30")
-    assert '<a class="qownpage" href="/card/s%23TD-20" data-cardhref' in head[: head.index('class="qgap"')]
+    assert '<a href="/card/s%23TD-20" data-cardhref' in head[: head.index('<div class="qbody">')]
     # a plain press on it writes the card and its screen place before the card's page opens in this tab
     click = Q[Q.index('const a = e.target.closest && e.target.closest("a[data-cardhref]");') :]
     click = click[: click.index("});")]

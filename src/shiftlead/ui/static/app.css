@@ -1583,6 +1583,7 @@ a.qstate:hover, a.qstatus:hover { text-decoration: none; color: var(--link); }
 .qownpage { font-size: var(--t-small); color: var(--link); opacity: .8; text-decoration: none; white-space: nowrap; }
 .qownpage:hover { text-decoration: underline; }
 details.qdots { display: inline-block; }
+details.qdots[hidden] { display: none; }
 .qdotsbtn[aria-disabled="true"] { pointer-events: none; opacity: .4; }  /* off while its press is out (TD-1321) */
 .qdotsbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 4px; color: var(--muted); cursor: pointer; font-weight: 600; letter-spacing: .05em; user-select: none; }
 .qdotsbtn:hover, .qdotsbtn:focus-visible, details.qdots[open] > .qdotsbtn { background: var(--hover); color: var(--fg); }
@@ -2476,4 +2477,98 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* Focus's rail put away, on a tablet: at a phone's width it is a row of 44 px targets (above) */
 @media (pointer: coarse) and (min-width: 721px) {
   .focus .side.rail { width: 44px; } .focus .railbtn { width: 40px; height: 40px; }
+}
+
+/* The Queue's ticket card (design §4.5 screen 12 *The ticket card*, TD-3494): the block at the left, the card's words
+   beside it, its progress along the foot. The card's own page keeps the header card. */
+.tkt { --tk: var(--line); --tkbg: transparent; --tkfg: var(--fg); }
+.qcards:not(.bcards) > .qcard.tkt, .qpromote.tkt { border: 1px solid var(--tk); border-radius: 12px; overflow: visible; }
+.qcard.tkt, .qpromote.tkt { display: grid; grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+.tkt.b-you { --tk: var(--needs-bg); --tkbg: var(--needs-bg); --tkfg: var(--needs-fg); }
+.tkt.b-stalled { --tk: var(--stalled-bg); --tkbg: var(--stalled-bg); --tkfg: var(--stalled-fg); }
+.tkt.b-with { --tk: var(--idle-bg); --tkbg: var(--idle-bg); --tkfg: var(--idle-fg); }
+.tkt.b-answered, .tkt.b-waiting { --tk: var(--ended-bg); --tkbg: var(--ended-bg); --tkfg: var(--ended-fg); }
+.tkt.b-working, .tkt.b-review { --tk: var(--working-bg); --tkbg: var(--working-bg); --tkfg: var(--working-fg); }
+.qpromote.tkt { --tk: var(--done-bg); --tkbg: var(--done-bg); --tkfg: var(--done-fg); }
+.tkt > .qblock { grid-column: 1; grid-row: 1 / -1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 12px 8px; border-radius: 11px 0 0 11px; background: var(--tkbg); color: var(--tkfg); text-align: center; overflow-wrap: anywhere; }
+.tkt .qbword { font-size: var(--t-head); font-weight: 600; line-height: 1.2; }
+.tkt > .qblock small { font-size: var(--t-small); max-width: 100%; }
+.tkt > .qblock a { color: inherit; }
+.tkt > .qblock .qplace { font-size: var(--t-small); font-weight: 400; opacity: 1; color: inherit; text-align: center; line-height: inherit; }
+.tkt > .qblock .qbword.qplace { font-size: calc(var(--t-head) * 1.4); font-weight: 600; }
+.tkt > .qblock .qgrip { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); color: transparent; }
+.qcard.tkt:hover > .qblock .qgrip { color: inherit; }
+@media (hover: none), (pointer: coarse) { .tkt > .qblock .qgrip { display: none; } }
+.qcard.tkt > .qhead, .qcard.tkt.wants > .qhead { grid-column: 2; display: block; padding: 10px 14px 0; background: none; min-width: 0; }
+.qcard.tkt > .qhead:target { background: var(--alarm-bg); }
+.qcard.tkt > .qbody { grid-column: 2; min-width: 0; padding: 0 14px 10px; }
+.tkt .qmain { align-items: baseline; }
+.tkt .qtitle { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.tkt .qtitle a { color: inherit; text-decoration: none; }
+.tkt .qtitle a:hover { text-decoration: underline; }
+.tkt .qright { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.tkt .qbreak { flex: 1 0 100%; height: 0; }
+.tkt .qid, .tkt .qpword, .tkt .qcount, .tkt .qnotesn, .tkt .qmain .meta { font-size: var(--t-small); color: var(--muted); }
+.tkt .qpword.p-high { color: var(--strong); font-weight: 600; }
+.tkt .qsaid, .tkt .qtally { display: contents; }
+.tkt .qpart:empty { display: none; }
+.tkt .qheldw { display: none; }
+.tkt.held .qheldw { display: inline; font-size: var(--t-small); color: var(--muted); }
+.tkt .qunder a, .tkt .qnote, .tkt .qmatch, .tkt .qpart { font-size: var(--t-small); color: var(--muted); }
+.tkt .qunder a { text-decoration: none; }
+.tkt .qunder a:hover { text-decoration: underline; }
+.tkt .qunder .bad { color: var(--stalled-fg); }
+.tkt .qpart { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
+.tkt .qpart a { color: inherit; }
+.tkt .qmini { width: 80px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.tkt .qmini u, .tkt .qtrack u { display: block; height: 100%; background: var(--bar); }
+.tkt > .qtrack { grid-column: 2; height: 4px; background: var(--line2); border-radius: 0 0 11px 0; overflow: hidden; align-self: end; }
+.tkt .qsec { margin-top: 6px; }
+.tkt .qsech, .tkt .qmail .mailrow .mhead, .tkt .qmail details.fold, .tkt .qmail .mfoot, .tkt .qmail .qon { display: none; }
+.tkt .qmail .leads, .tkt .qmail .leads p { font-size: var(--t-small); margin: 2px 0; }
+.tkt .qmail { padding: 0; }
+.tkt .qmail .mailrow { padding: 0; border: 0; background: none; }
+.tkt .qask { min-width: 0; }
+.tkt .qask + .qask { margin-top: 8px; }
+.tkt .qabar[hidden] { display: none; }
+.tkt .qask.boxed { position: relative; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.tkt .qask.boxed { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-content: start; }
+.tkt .qask.boxed > * { grid-column: 1; min-width: 0; }
+.tkt .qask.boxed > details.qdots { grid-column: 2; grid-row: 1; align-self: start; }
+@media (pointer: coarse) { .tkt .qtitle a, .tkt .qcount, .tkt .qnotesn, .tkt .qunder a, .tkt .qabout a, .tkt .qpart a { display: inline-block; min-height: 40px; } }
+.tkt .qabout { font-size: var(--t-small); color: var(--muted); }
+.tkt .qabout a { color: inherit; }
+.tkt .qlead { margin: 4px 0; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+.tkt .qhid { display: none !important; }
+.tkt .qanswers .alead { display: none; }
+.tkt .qabar .qrule { display: none; }
+.tkt .qanswers .qans { display: contents; }
+.tkt .qanswers .btn.answer { border-width: 1px; }
+.tkt .qanswers .btn.answer.rec { --btn-wash: var(--primary-hover); background: var(--primary); border-color: transparent; color: var(--primary-fg); }
+.tkt .qask:not(:has(.mailrow)) { display: none; }
+.tkt .qabar .qabarright { margin-left: 0; }
+.qsay { display: grid; gap: 6px; margin-top: 4px; }
+.qsay label { font-size: var(--t-small); font-weight: 600; }
+.qsay textarea { width: 100%; min-height: 4.5em; font: inherit; }
+.qpromote.tkt { display: grid; align-items: center; padding: 0; }
+.qpromote.tkt .qptext { grid-column: 2; padding: 8px 14px 0; }
+.qpromote.tkt .grow { display: none; }
+.qpromote.tkt .qpact { grid-column: 2; padding: 6px 14px 10px; }
+.qpromotes:has(> .qpromote.tkt) { border: 0; background: none; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 720px) {
+  .qcard.tkt, .qpromote.tkt { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .tkt > .qblock { grid-column: 1; grid-row: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 6px 12px; border-radius: 11px 11px 0 0; }
+  .tkt .qbword, .tkt > .qblock .qbword.qplace { font-size: var(--t-body); }
+  .qcard.tkt > .qhead, .qcard.tkt.wants > .qhead, .qcard.tkt > .qbody, .tkt > .qtrack, .qpromote.tkt .qptext, .qpromote.tkt .qpact { grid-column: 1; }
+  .tkt > .qtrack { border-radius: 0 0 11px 11px; }
+  .qcard.tkt .qmain { display: flex; flex-wrap: wrap; }
+  .qcard.tkt .qmain > .qright { display: contents; }
+  .qcard.tkt .qmain > *, .qcard.tkt .qsaid > *, .qcard.tkt .qtally > * { order: 4; flex: none; }
+  .qcard.tkt .qmain > .qtitle { order: 1; display: block; flex: 1 1 0; min-width: 0; }
+  .qcard.tkt .qmain > .qright > details.qdots { order: 2; }
+  .qcard.tkt .qmain > .qbreak { order: 3; display: block; flex: 1 0 100%; }
+  .qcard.tkt .qmain > .qid { order: 4; flex: 0 1 auto; padding-right: 0; }
+  .qcard.tkt .qmain::after { content: ""; order: 5; flex: 1 0 100%; }
+  .qcard.tkt .qmain > .qright > .btn { order: 6; }
+  .tkt .btn, .tkt .qdotsbtn { min-height: 44px; }
 }

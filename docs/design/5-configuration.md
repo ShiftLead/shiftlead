@@ -306,7 +306,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 
   **`flows:`** is checked with the flow it sets, not as this file loads: a wrong one is a problem of that flow, whose team
   keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
-  TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that.
+  TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
+  audit's `every:`, `never` among its values, joins the keys a repo may set (*designed, not built*, TD-3644).
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,

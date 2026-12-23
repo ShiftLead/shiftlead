@@ -270,7 +270,8 @@ def test_the_counts_a_build_was_made_from():
     got, whole = rows.made_from(repos, 3, {"n": {"a": 5, "b": 8}, "rev": 3, "rank": 4})
     assert got == {"n": {"a": 5, "b": 8}, "rev": 3, "rank": 4} and not whole
     assert rows.made_from(repos, 3, {"n": {"a": 5, "b": 9}, "rev": 3, "rank": 4})[1]
-    assert not rows.made_from(repos, 3, {"n": {"a": 5, "b": 9}, "rev": 2, "rank": 4})[1]  # the inbox moved since
+    got, whole = rows.made_from(repos, 3, {"n": {"a": 5, "b": 9}, "rev": 2, "rank": 4})
+    assert not whole and got["rev"] == 2  # the inbox moved since: the rows claim no `rev` their queue is behind
     assert rows.later({"n": {"a": 1}, "rev": 4, "rank": None}, {"n": {"a": 3, "b": 2}, "rev": 2, "rank": 6}) == {
         "n": {"a": 3, "b": 2},
         "rev": 4,
