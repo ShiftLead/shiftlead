@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3439",
+ "holder": null,
  "branch": "design-td-3439",
  "pr": 6637,
  "entered_at": "2026-12-23T15:37:11Z",
@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "c94baf4b0a7b56f2388f5bdc4e10b1b56ec94095",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c94baf4b0a7b56f2388f5bdc4e10b1b56ec94095",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -409,6 +414,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T15:37:11Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at c94baf4b. Ready: \u00a74.9c holds against flow.yml, .shiftlead.yml, briefs/standard/code.md and the audit's start and end code, and TD-3703 and TD-3704 build what it says. Three findings, none blocking. (1) Not raised before: TD-3180 is open and asks Paul to switch ao-grind with the words 'the two flows have the same stages and the same audits' and 'both audits keep their clocks'; once TD-3704 lands that is false, since switching starts a Code audit at once, and \u00a74.9c 'The built-in flows' still says the copy 'sets the same audits'. This PR notes TD-3445 and TD-3646 but not TD-3180. Cure: have TD-3704 reword TD-3180's Context and that sentence, or note TD-3180 here. (2) Not raised before: docs/synopses/TD-3439.md says 'The rest is low priority', which reads as covering the four kinds of defect too, while the design makes only agreeing copies, uncalled code and several jobs Low; and 'Every finding must show its harm' gives the bar for copies and unused code but leaves out the one for several jobs (a merge that shows the cost). (3) Still standing from both earlier reads at this head: only the code brief is to search the entries open filing pull requests add; briefs/standard/docs.md and tests.md say nothing of searching the ledger, so a docs or tests run can file again what a code run has filed and not yet had merged. The cost is a duplicate entry.",
+   "by": "ao-shiftlead-fact-check-td-3439",
+   "to": "merge",
+   "head": "c94baf4b0a7b56f2388f5bdc4e10b1b56ec94095",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3439",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T15:37:31Z",
+    "ended": "2026-12-23T15:39:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 399955,
+      "cache_write": 91655,
+      "input": 12,
+      "output": 3032,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.437
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T15:39:18Z"
   }
  ],
  "intent": null,
@@ -456,5 +502,10 @@
   "ao-shiftlead-fact-check-td-3439": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c94baf4b0a7b56f2388f5bdc4e10b1b56ec94095",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
