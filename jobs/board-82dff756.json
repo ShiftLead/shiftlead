@@ -4,19 +4,26 @@
  "object": "82dff756",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-board-82dff756",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "job-board-82dff756",
  "pr": 6525,
- "entered_at": "2026-12-23T00:00:17Z",
+ "entered_at": "2026-12-23T00:04:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0120d2b88c656e5a359417650fbb3076f7e1b6d8",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "0120d2b88c656e5a359417650fbb3076f7e1b6d8",
    "at": "2026-12-23T00:00:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 0120d2b8. The filing carries out Paul's Hold as design 4.9a and 4.9c say: TD-3569 is design-first, designer, Part of TD-2544; TD-2544 keeps decision (paul); Holds: names round 4; the line is closed carried to TD-3569. ledger.py --check passes, cadence/precheck is green on this head, and no team in the home's settings.yml sets a reserve. Two minor findings, neither blocking: (1) TD-3569 Fix step 1's grep matches nothing in docs/design/4.4a-home-and-nodes.md (line 48, the designed login_set record field) or docs/design/5-configuration.md (line 101; section 5 is at least named in the list), and the entry never says whether login_set, designed only for the old rule, goes too; a wider grep adding login_set and TD-2624 finds them. (2) TD-2624's Ask and Context still put the old question with its counted Go, where TD-2544's were rewritten; only its new Log line says it is not to be built.",
+   "by": "ao-shiftlead-review-job-board-82dff756",
+   "to": "protected-read",
+   "head": "0120d2b88c656e5a359417650fbb3076f7e1b6d8",
+   "at": "2026-12-23T00:04:15Z"
   }
  ],
  "closed_at": null
