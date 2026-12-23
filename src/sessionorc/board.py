@@ -2354,7 +2354,8 @@ def land_rank(root: str | Path, rel: str, lines: dict[str, str | None], msg: str
     tree for the checkout `root`, and land it by the board's road (§4.4 *A move lands*): a branch, a PR titled
     `msg` (ledgerboard's `queue_subject`), squash-merged at once. Two flushes conflict only on one line, and
     the later is made once more on origin's new head. Returns `{commit, message, pr}`, or None when origin's
-    file already says every line; raises `Refused` with nothing changed on origin."""
+    file already says every key, whatever is to be removed — a line is never taken out by a PR of its own
+    (§4.4 *The rank file*); raises `Refused` with nothing changed on origin."""
     root = Path(root)
     with tree_lock(root):
         clock = _Clock()
@@ -2370,6 +2371,9 @@ def _land_rank(root: Path, rel: str, lines: dict[str, str | None], msg: str, clo
         text = path.read_text(encoding="utf-8") if path.exists() else ""
     except OSError as e:
         raise Refused(f"{rel} on origin cannot be read: {e}") from None
+    have = ledgerboard.rank(text)[0]
+    if all(k is None or have.get(t) == k for t, k in lines.items()):
+        return None
     try:
         new = ledgerboard.set_rank(text, lines)
     except ledgerboard.Refused as e:
