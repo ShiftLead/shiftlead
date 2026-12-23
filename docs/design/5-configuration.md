@@ -519,7 +519,10 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     session is given a guide, and the later of the two changes also takes out the words of a brief that only repeat one:
     in the standard `build` brief, *since an entry can lag it*; in the grinder's template, *(entries lag reality — grep
     before building)*. The step each belongs to, checking the code first, stays. A comment beside
-    `OLDEST` in the code keeps this list, and gains what TD-3590 finds in the other roles' briefs.
+    `OLDEST` in the code keeps this list. The other templates and standard briefs hold no such words: the designer's,
+    auditor's, hunter's, manager's and sweeper's templates, the stage and audit templates and the standard `design`,
+    `docs`, `code` and `tests` briefs were read against their guides, and what they share with one is a step in the
+    brief's own order, or reaches further than the guide's line.
   Convention notices (§6 rule 12) run in every served repo. The SessionStart line (§4.3) is carried by
   ShiftLead's launch for every session it starts (`CADENCE_HOOK_LINE`), so a repo whose own
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
