@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import paths
+from sessionorc import entryid, paths
 from sessionorc.models import LANE_WORDS, owner_word
 from shiftlead import flow3, repoconfig
 
@@ -38,7 +38,7 @@ PACKAGE_REF = "package:"
 # a `seats:` entry of that role on `asks` (§4.9c *A review stage any seat may hold*, TD-315)
 REVIEW_ROLE = "techlead"
 FACT_CHECKER_ROLE = "fact-checker"  # a seat that answers no --verdict, so no review stage's reader (§4.9c, TD-1576)
-REF_RE = re.compile(r"(?i)[a-z]{2,6}-\d{1,4}|#?\d{1,6}")
+REF_RE = re.compile(rf"(?i){entryid.ANY_ID}|#?\d{{1,6}}")
 
 
 @dataclass

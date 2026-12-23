@@ -25,7 +25,7 @@ from typing import Any, NamedTuple, Protocol
 
 import yaml
 
-from sessionorc import board, ledger, ledgerboard, reports, workorders
+from sessionorc import board, entryid, ledger, ledgerboard, reports, workorders
 from shiftlead import flow3, repoconfig, stage_question, stage_work
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
@@ -914,7 +914,7 @@ def _open_entries(root: str, ledger_dir: str) -> list[str]:
         )
         if cp.returncode != 0:
             raise unread
-        names = [n for n in cp.stdout.splitlines() if re.fullmatch(r".*/TD-[1-9]\d*\.md", n)]
+        names = [n for n in cp.stdout.splitlines() if re.fullmatch(".*/" + entryid.FILE_FROM_1, n)]
         if not names:
             return []
         got = subprocess.run(
@@ -1168,8 +1168,8 @@ def show(*, root: str, tid: str, closed: bool = False) -> dict[str, Any]:
             store = StageStore(root)
             with store.reading():  # both spellings' copies of one tip (§4.9c *The records are read once*)
                 got = store.closed(tid)
-                if not got and re.fullmatch(r"TD-\d+", tid):  # a lane's padded ref, the copies under the ledger's
-                    got = store.closed(f"TD-{int(tid[3:])}")  # spelling (TD-2422)
+                if not got and entryid.ID_RE.fullmatch(tid):  # a lane's padded ref, the copies under the ledger's
+                    got = store.closed(entryid.short(tid))  # spelling (TD-2422)
             return {"entry": tid, "closed": got}
         record = StageStore(root).entry(tid)
     except (StateError, ValueError) as e:

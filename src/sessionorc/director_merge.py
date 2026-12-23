@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, held, paths, reports, review_line, sync, workorders
+from sessionorc import cadence, entryid, held, paths, reports, review_line, sync, workorders
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant
 from sessionorc.models import is_live
@@ -32,7 +32,7 @@ MANY_FILES = 100
 DIFF_CUT = 200_000  # `ao pr show`'s diff is cut here, `truncated: true` (§4.7)
 PASSED = ("SHIP", "FIXED")  # the review evidence a ready PR carries (§4.9b *Acting by delegation*)
 GH_TIMEOUT = 30.0
-_LEDGER_FILE = re.compile(r"(?:^|/)(?:archive/)?(TD-\d+)\.md$")
+_LEDGER_FILE = re.compile(r"(?:^|/)(?:archive/)?" + entryid.FILE_RE.pattern + "$")
 
 # the refusals `ao pr merge` names (§4.7), in the order they are read
 NOT_DIRECTOR = "not the director: ao pr merge is the director seat's alone (design §4.9b *Acting by delegation*)"

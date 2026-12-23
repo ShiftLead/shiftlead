@@ -22,9 +22,9 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from sessionorc import board as board_mod
+from sessionorc import entryid, naming, witness, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
-from sessionorc import naming, witness, workorders
 from sessionorc import rank as rank_mod
 from sessionorc import reading as reading_mod
 from sessionorc import synopsis as synopsis_mod
@@ -61,7 +61,7 @@ def qid(repo: str, tid: str) -> str:
 
 # an entry named in a mail item, a board line's `Context:` or a PR's title: `TD-n`, or `<repo>#TD-n`, the
 # `<repo>` a checkout's name or its origin's path (`owner/name`, deeper for a nested group; TD-1371)
-TD_REF = re.compile(r"(?<![\w-])(?:([\w.-]+(?:/[\w.-]+)*)#)?TD-(\d+)\b")
+TD_REF = entryid.prose_re()
 
 
 def refs(text: Any) -> list[str]:
@@ -80,16 +80,7 @@ def _refs(text: str) -> tuple[str, ...]:
     """`refs`' reading: each Queue reading (at most every ten seconds with nothing moved, and at each press, TD-2589)
     reads the same board lines and mail again, so each text is searched once while it is among the last few thousand
     (TD-2507)."""
-    seen: list[str] = []
-    for m in TD_REF.finditer(text):
-        repo, n = m.group(1) or "", m.group(2)
-        if repo and m.start(1) and text[m.start(1) - 1] == "/":
-            repo = repo.rpartition("/")[2]  # a link's path (`/repo/<name>#TD-n`, a URL): its last part, as before
-        repo = repo.lower() if "/" in repo else repo
-        ref = f"{repo}#TD-{int(n):03d}" if repo else f"TD-{int(n):03d}"
-        if ref not in seen:
-            seen.append(ref)
-    return tuple(seen)
+    return entryid.read(text)
 
 
 # a completed card's entry in `card_index`, keyed `kept:<ref>` so no open card's lookup meets it: only an item that
@@ -116,7 +107,7 @@ DESIGN_KEY = "design:"
 SYNOPSIS_KEY = "synopsis:"
 # a PR whose title leads with an entry's id and the word *design* (§4.9c *The designer records its PR*): `TD-n
 # design: …`, never a build's (*TD-m: … TD-n …*) or a ledger edit's (*TD-n: …*)
-DESIGN_TITLE = re.compile(r"^\s*TD-(\d+)\s+design(?=[\s:]|$)", re.I)
+DESIGN_TITLE = re.compile(rf"^\s*{entryid.ID_N}\s+design(?=[\s:]|$)", re.I)
 
 
 def design_prs(
@@ -141,7 +132,7 @@ def design_prs(
         for pr in (got or {}).get("open") or () if isinstance(got, Mapping) else ():
             n = pr.get("number") if isinstance(pr, Mapping) else None
             if isinstance(n, int) and not isinstance(n, bool) and (m := DESIGN_TITLE.match(str(pr.get("title") or ""))):
-                open_design.setdefault(qid(name, f"TD-{m.group(1)}"), []).append(pr)
+                open_design.setdefault(qid(name, entryid.written(m.group(1))), []).append(pr)
 
     def own(q: str, e: Mapping[str, Any]) -> tuple[int, Mapping[str, Any] | None] | None:
         section = [n for n in e.get("design_pr") or () if isinstance(n, int) and not isinstance(n, bool)]
@@ -1037,7 +1028,7 @@ def _case_d_lines(
     return tuple(out)
 
 
-_LIFT_REF_RE = re.compile(r"(?:(?P<repo>[^#\s]+)#)?(?P<id>TD-\d+)", re.IGNORECASE)
+_LIFT_REF_RE = entryid.REF_RE
 
 
 def lift_ask_target(repos: Mapping[str, Mapping[str, Any]], ref: str, repo: str | None) -> dict[str, Any] | None:
@@ -1359,7 +1350,7 @@ def _carried_rank(ln: Mapping[str, Any]) -> int:
     """A closed line's place among same-day answers (§4.4 *One line answers*, TD-2020): the highest `TD-m` number
     its `Closed:` carries it to, 0 where it carries to none. A later answer is carried to an entry filed later, so
     the higher number is the newer answer; the board keeps no time of day."""
-    return max((int(m.group(2)) for t in ln.get("to") or () if (m := TD_REF.search(str(t)))), default=0)
+    return max((int(m["n"]) for t in ln.get("to") or () if (m := TD_REF.search(str(t)))), default=0)
 
 
 def board_hold(
@@ -1495,7 +1486,7 @@ class _Repos:
         return None
 
 
-_CLAIM_REF_RE = re.compile(r"(?:(?P<repo>[^#\s]+)#)?(?P<id>TD-\d+)", re.IGNORECASE)
+_CLAIM_REF_RE = entryid.REF_RE
 
 
 def claims_key(records: Iterable[Any]) -> frozenset[tuple[str, str, Any, Any]]:
@@ -1602,7 +1593,7 @@ def _closed_order(closed: str) -> datetime:
 
 def _key_sort(key: str, q: str) -> tuple[tuple[int, ...], int, str]:
     repo, _, tid = q.partition("#")
-    return lb.key_order(key), int(tid[3:]), repo
+    return lb.key_order(key), entryid.number(tid), repo
 
 
 def _is_open(e: Any) -> bool:
@@ -1923,7 +1914,7 @@ def reading(
                 continue  # an `until` or `event` gate is a wait, never past reach (TD-1395)
             if m := re.fullmatch(r"decision \((.+)\)", b):
                 far = m.group(1).strip().lower() != PERSON
-            elif re.fullmatch(r"TD-\d+", b):
+            elif entryid.ID_RE.fullmatch(b):
                 far = qid(e["repo"], b) not in open_
             elif "#" in b:
                 far = xref(b) not in open_
@@ -1957,7 +1948,7 @@ def reading(
         for n, p in enumerate(rec.progress):
             if p.status != "claimed":
                 continue
-            if home and (q := qid(home, p.ref) if re.fullmatch(r"TD-\d+", p.ref) else None) in open_:
+            if home and (q := qid(home, p.ref) if entryid.ID_RE.fullmatch(p.ref) else None) in open_:
                 held.setdefault(q, []).append((rec, p))
                 # a stopped holder's state row reads which of its claims to draw on (TD-1468): `n` its place in
                 # the record's `progress`, the tie's order
@@ -2590,7 +2581,7 @@ def _state_word(
     w = e.get("waiting")
     if isinstance(w, Mapping):
         return f"waits until {w.get('until')}" if w.get("on") == "until" else "waits on an event"
-    opened = [b for b in e.get("blocked_by") or [] if re.fullmatch(r"(?:[\w./-]+#)?TD-\d+", b)]
+    opened = [b for b in e.get("blocked_by") or [] if re.fullmatch(rf"(?:[\w./-]+#)?{entryid.ID}", b)]
     if opened or e.get("parts_open"):  # an open blocker or an open part; the row's `after` names the blockers
         return "waiting"
     return "ready"
@@ -2992,7 +2983,7 @@ def _completed(
         ents.sort(key=lambda e: _closed_order(e["closed"]), reverse=True)
         out.append(
             {
-                "id": min(members, key=lambda q: (int(q.partition("#")[2][3:]), q)),
+                "id": min(members, key=lambda q: (entryid.number(q.partition("#")[2]), q)),
                 "ids": members,
                 "titles": {q: archived[q].get("title") or "" for q in members},
                 # each member's archived `Type:`, normalised as an open entry's: what a kept card's item starts with

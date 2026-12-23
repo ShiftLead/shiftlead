@@ -19,6 +19,7 @@ import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
+from sessionorc import entryid
 from shiftlead import flow3
 
 COVERAGE = ("coverage goal", "coverage waivers")  # *Coverage*'s own causes (TD-3040), bounded by its rules, not `max`
@@ -187,7 +188,7 @@ def added_entries(files: Sequence[str], ledger: str, at_base: Callable[[str], bo
     out = []
     for f in files:
         folder, _, name = f.rpartition("/")
-        if folder == ledger.rstrip("/") and (m := re.fullmatch(r"(TD-[1-9]\d*)\.md", name)) and not at_base(f):
+        if folder == ledger.rstrip("/") and (m := re.fullmatch(entryid.FILE_FROM_1, name)) and not at_base(f):
             out.append(m.group(1))
     return tuple(dict.fromkeys(out))
 
