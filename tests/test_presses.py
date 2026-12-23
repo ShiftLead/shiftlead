@@ -4,6 +4,8 @@ presses, a repeat answered from it, the witness recorded once, and a live look's
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 import test_board
 import test_ledger_lift_press as lift
@@ -144,6 +146,28 @@ async def test_a_board_decide_and_a_filled_reply_write_once_and_hand_on_once(age
     assert len(filed) == 1 and filed[0]["text"] == "Which window? — Keep it"
     assert filed[0]["key"] == f"{repo.name}:{item['key']}"
     assert test_board.origin_item(repo, item["key"].split(":")[-1]).replies.__len__() == 1
+
+
+async def test_one_id_sent_again_while_it_runs_and_after_it_failed_writes_once(agent, tmp_path, monkeypatch, forge):
+    repo = lift.make_repo(tmp_path, forge)
+    root = await lift._home(agent, repo, monkeypatch, [lift._entry(190, gated=False)])
+    kw = {"repo": root, "id": "TD-190", "words": "Keep it", "op": "op-run", "wait": 30}
+    async with LocalClient() as me, LocalClient() as other:
+        first, second = await asyncio.gather(me.call("ledger_decide", **kw), other.call("ledger_decide", **kw))
+    assert first["decided"] == second["decided"] and [first.get("repeat"), second.get("repeat")].count(True) == 1
+    calls = []
+
+    async def breaks(**params):
+        calls.append(params)
+        raise RuntimeError("the disk gave out")
+
+    monkeypatch.setattr(agent, "rpc_ledger_decide", breaks)
+    async with LocalClient() as me:
+        for _ in range(2):
+            with pytest.raises(AgentError):
+                await me.call("ledger_decide", **{**kw, "op": "op-bad"})
+            _restart(agent)
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("bad", [-1, 31, 2.5, True, "5"])

@@ -2737,7 +2737,7 @@
     write(v) { try { localStorage.setItem("ao.unsent", JSON.stringify(v)); } catch (e) { /* kept by its page alone */ } },
     put(rec) {
       const v = this.read();
-      v[rec.id] = { id: rec.id, key: rec.key, url: rec.url, body: rec.body, words: rec.words, said: rec.said,
+      v[rec.id] = { id: rec.id, key: rec.key, act: rec.act, url: rec.url, body: rec.body, words: rec.words, said: rec.said,
         sig: rec.sig, at: rec.at, why: rec.why || "", noretry: !!rec.noretry };
       this.write(v);
     },
@@ -3103,7 +3103,7 @@
       const el = itemOf(r.key);
       if (!el) continue;
       if (!r.key.startsWith("q:") && !answerable(el)) { answerStore.drop(k); continue; }
-      const rec = { ...r, act: "", control: "answer", wrote: false };
+      const rec = { ...r, act: r.act || "", control: "answer", wrote: false };
       AO.answers[rec.key] = rec;
       if (rec.why) { rec.state = "failed"; rec.wrote = rec.noretry; rec.changed = !!rec.sig && !!el.dataset.sig && el.dataset.sig !== rec.sig; AO.drawAnswer(rec); continue; }
       rec.state = "asking";

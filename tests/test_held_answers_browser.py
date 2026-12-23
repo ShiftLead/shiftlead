@@ -137,6 +137,65 @@ with sync_playwright() as p:
     pg.locator(item).first.locator("[data-act='answer']").first.dispatch_event("click")
     pg.wait_for_timeout(800)
     out["zero"] = [len(sent), pg.locator("[data-answer-undo]").count()]
+    # answered elsewhere inside the wait: the held answer dropped, and said
+    how["status"] = 200
+    load()
+    pg.evaluate("localStorage.clear()")
+    sent.clear()
+    mid, row = press()
+    row.evaluate("(r) => { r.querySelectorAll('.qanswers, .sugg').forEach((x) => x.remove()); r.append('.'); }")
+    pg.wait_for_timeout(300)
+    out["elsewhere"] = [row.locator(".qhold").count(), "already answered" in pg.inner_text("body")]
+    pg.clock.run_for(8000)
+    out["elsewhere"].append(len(sent))
+
+    # hidden inside the wait sends once; Undo leaves focus on the first answer
+    load()
+    mid, row = press()
+    row.locator("[data-answer-undo]").click()
+    out["undo_focus"] = pg.evaluate("document.activeElement.dataset.act || ''")
+    mid, row = press()
+    pg.evaluate("() => { Object.defineProperty(document, 'visibilityState', {get: () => 'hidden'});"
+                " document.dispatchEvent(new Event('visibilitychange')); }")
+    pg.wait_for_timeout(500)
+    pg.clock.run_for(8000)
+    out["hid"] = len(sent)
+
+    # typed words refused: still *Not sent* with them after a reload, and back in the box on **Change answer**
+    load()
+    pg.evaluate("localStorage.clear()")
+    how["status"] = 400
+    say = ".qcard.tkt .mailrow[data-msg]:has([data-act='reply'])"
+    mid = pg.locator(say).first.get_attribute("data-msg")
+    pg.locator(say).first.locator("[data-act='reply']").first.dispatch_event("click")
+    pg.wait_for_selector(".qsay textarea")
+    pg.fill(".qsay textarea", "take the short way")
+    pg.click(".qsay button[type=submit]")
+    pg.wait_for_selector(".qhold")
+    pg.clock.run_for(5200)
+    pg.wait_for_selector("[data-answer-retry]")
+    load()
+    pg.wait_for_selector("[data-answer-change]")
+    out["typed"] = pg.locator(".qhold").first.inner_text()
+    pg.click("[data-answer-change]")
+    pg.wait_for_selector(".qsay textarea")
+    out["box"] = pg.input_value(".qsay textarea")
+    how["status"] = 200
+
+    # a steer whose bound would pass inside the wait is sent on the press
+    load()
+    sent.clear()
+    row = pg.locator(item).first
+    row.evaluate("(r) => { const t = document.createElement('span'); t.className = 'timeleft';"
+                 " t.dataset.deadline = new Date(Date.now() + 2000).toISOString(); r.append(t); }")
+    row.locator("[data-act='answer']").first.dispatch_event("click")
+    pg.wait_for_timeout(800)
+    out["near"] = [len(sent), pg.locator("[data-answer-undo]").count()]
+
+    # off the Queue and a card's page nothing is claimed: the same control is sent by the page's own handler
+    load()
+    out["elsewise"] = pg.evaluate("(s) => { history.replaceState(null, '', '/inbox');"
+                                  " return AO.heldPress(document.querySelector(s)); }", item + " [data-act='answer']")
     b.close()
 print(json.dumps(out))
 """
@@ -163,3 +222,7 @@ def test_a_held_answer_is_taken_back_sent_once_and_kept_where_it_fails(got):
     assert "It did not reach shiftlead" in got["lost"]
     assert got["old"] == [0, "{}"]
     assert got["zero"] == [1, 0]
+    assert got["elsewhere"] == [0, True, 0]
+    assert got["undo_focus"] == "answer" and got["hid"] == 1
+    assert "take the short way" in got["typed"] and got["box"] == "take the short way"
+    assert got["near"] == [1, 0] and got["elsewise"] is False
