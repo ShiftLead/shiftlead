@@ -2,17 +2,17 @@
  "id": "TD-3616",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3616",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3616",
  "pr": 6644,
- "entered_at": "2026-12-23T17:37:08Z",
+ "entered_at": "2026-12-23T17:42:51Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "27a1c5cd4329d628e801b795d1931c2ba4647105",
+   "head": "7fe00b125f6966237234f79ccf4a680ec7a3e1f8",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -342,6 +342,81 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T17:37:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7fe00b125f6966237234f79ccf4a680ec7a3e1f8. The second review's two findings are fixed for the captured file: a summary is found whatever precedes its tag, and a cursor between the writes lists nothing twice. The Gemini transcript, conformance and spend-page tests pass here, precheck is green, and every price with a section on Google's page today matches. Three findings, one blocking. 1. (blocking) src/shiftlead/adapters/gemini/transcript.py, `_compactions`, `_type_kept` and `prompts`: the /compress rule needs the summary, its answer and every kept copy to carry one timestamp, and the tool does not write them so. In 0.66.0 (chunk-HJ5KJXNZ.js) `updateMessagesFromHistory` calls `newMessage` for each record, which takes its own `new Date().toISOString()`, then a synchronous mkdir and append. The captured file is one where all four landed in the same millisecond. A copy of that write loop, timed on this machine: with 4 records the answer's time differs from the summary's in about 4% of runs and some record's differs in 10-14%; with 20 records of 2 KB some record differs in about half; with 60, in every run. So a longer session, the one that gets compressed, normally breaks the rule. Reproduced on the PR's own prompts.jsonl by moving times 1 ms: - the kept copies 1 ms later: `prompts` gives 10 rows, not 9 (\"Then reply with the single word: steered\" twice); - the answer and the copies 1 ms later: 11 rows, with the model's `<state_snapshot>` listed as typed, and `read` draws it too. By the code, `_type_kept` also skips a copy with another time, so a kept `@file` turn again draws the file's content as typed (the first review's finding 2). Design \u00a74.3 states the same wrong fact (\"written again with the summary's time\", \"of the same time\"). Know the block by its place, not its time: the tool appends the summary, the answer, the kept copies, then one `$patch` with `removeIds`, back to back. For example, a user record without `displayContent` holding the tag whose next message is the exact answer text opens the block, and the next `$patch` closes it; the cursor waits before a block not yet closed. Check that against the bundle, correct \u00a74.3, the history and the docstrings, and add tests with the times 1 ms apart at the answer and at a kept copy, for both `prompts` and `read`, one with a kept `@file` turn. 2. (minor) `typed`: the tool's own loop recovery is listed as a prompt the person typed. `_recoverFromLoop` sends \"System: Potential loop detected. Details: ...\" as a new user record and passes on the original line as `displayContent`, so `prompts` and `read` list the person's last prompt a second time (reproduced with such a record). Leave out a record whose `content` opens with that text, whatever its `displayContent`, or file an entry for it. 3. (minor) docs/history/TD-3616.md: the last line, on how a /compress summary is known, is a \u00a74.3 fact filed under `## \u00a75`, so `scripts/history.py` would give it for the wrong section. Move it under `## \u00a74.3`.",
+   "by": "ao-shiftlead-review-td-3616",
+   "to": "build",
+   "head": "7fe00b125f6966237234f79ccf4a680ec7a3e1f8",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3616",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T17:37:17Z",
+    "ended": "2026-12-23T17:42:51Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 630742,
+      "cache_write": 97858,
+      "input": 16,
+      "output": 5838,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0258
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 6,
+      "output": 5568,
+      "cache_read": 11433,
+      "cache_write": 42945,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0115
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 36,
+      "output": 18801,
+      "cache_read": 1622412,
+      "cache_write": 239905,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6199
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T17:42:51Z"
   }
  ],
  "intent": null,
