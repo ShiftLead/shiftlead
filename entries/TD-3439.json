@@ -2,19 +2,20 @@
  "id": "TD-3439",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3439",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3439",
  "pr": 6637,
- "entered_at": "2026-12-23T15:33:59Z",
+ "entered_at": "2026-12-23T15:37:11Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "9db47368a4a8fe824221373f6631091392db818c",
+   "head": "c94baf4b0a7b56f2388f5bdc4e10b1b56ec94095",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +356,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T15:33:59Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at c94baf4b. Ready: the design names the code audit, its clock, what its brief looks for and what it leaves alone, and both builds (TD-3703, TD-3704) name TD-3439 in Part of. Checked against the code and found true: the four defects the brief names today; the audit's touching and batch equal the other two audits'; the end's check counts only files a filing pull request adds, so a note on an open entry passes with no code change, as TD-3703 says; nothing-found is not refused with such a pull request open; 32 and 14 runs in the 30 days to 2026-12-23 (1281 counted merges, 578 touching src); TD-3644, TD-3180, TD-3445 and TD-3677 are open and say what is claimed of them; docs/briefs is a protected path; the history is under its section; the synopsis has its five sections in 31 lines and says nothing the design does not. Two findings, neither blocking. (1) The first read's finding still stands: 'What it meets of another kind it files' leans on 'an open entry stops a second filing', but only the code brief is to read the entries open filing pull requests add; briefs/standard/docs.md and tests.md say nothing of it and docs/briefs/auditor.md searches docs/ledger at origin/main alone, so a docs or tests run can file again what a code run has filed and not yet had merged. The cost is a duplicate entry; TD-3703 could give the other two briefs the same words, or the design could say the duplicate is accepted. (2) docs/synopses/TD-3439.md, What it assumes, leaves out one: the design costs the audit at one Sonnet session every 40 merges, taking it that one session can read 40 merges and search the whole repo for every rule they add or change. Nothing measured it; if it does not fit, runs are lost or read thinly and the clock or the search has to change.",
+   "by": "ao-shiftlead-second-read-td-3439",
+   "to": "fact-check",
+   "head": "c94baf4b0a7b56f2388f5bdc4e10b1b56ec94095",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3439",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T15:34:24Z",
+    "ended": "2026-12-23T15:37:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 533882,
+      "cache_write": 71387,
+      "input": 16,
+      "output": 5692,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4768
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 26,
+      "output": 12094,
+      "cache_read": 1087020,
+      "cache_write": 88591,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1188
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T15:37:11Z"
   }
  ],
  "intent": null,
