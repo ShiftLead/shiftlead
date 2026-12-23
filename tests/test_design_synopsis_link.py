@@ -168,7 +168,8 @@ def github(monkeypatch):
 
 def test_the_index_keys_a_synopsis_only_where_it_is_there(github):
     idx = card_index(_q(_syn(), TD20=12))
-    assert idx[SYNOPSIS_KEY + "s#TD-020"] == ("/r/s/docs/synopses/TD-20.md", "main", "docs/synopses/TD-20.md", "/r/s")
+    got = ("/r/s/docs/synopses/TD-20.md", "main", "docs/synopses/TD-20.md", "/r/s", "a" * 40)
+    assert idx[SYNOPSIS_KEY + "s#TD-020"] == got  # the commit last: a card's page reads the words at it
     assert SYNOPSIS_KEY + "TD-020" in idx  # the bare spelling where one repo holds it
     assert not any(k.startswith(SYNOPSIS_KEY) for k in card_index(_q(_syn(exists=False), TD20=12)))
 

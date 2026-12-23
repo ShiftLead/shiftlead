@@ -442,13 +442,11 @@ def _look(pill: str, hd: str, on: bool = True) -> dict:
     return {"pill": pill, "hd": hd, "status": "needs you" if on else "", "wants": on, "needs": on}
 
 
-D1, D2 = _look("Decide 1", "One decision for you"), _look("Decide 2", "2 decisions for you")
-YOU = _look("You", "")  # the Queue's ticket card: its block, and no section heading
+YOU = _look("You", "")  # the ticket card, on the Queue and its own page: its block, and no section heading
 CHANGED = {"one": True, "again": []}
 PATCHED = {"same": True, "waits": True, "on": False, "other": True, "moved": True, "wholes": 0}
 LET_GO = {**PATCHED, "waits": False, "on": True}
 WHOLE = {"same": False, "waits": False, "on": True, "other": True, "moved": False, "wholes": 1}
-NEVER = {"was": "Decide 2", "within": ["Decide 1", False], "past": ["Decide 2", True, True], "back": True}
 TKT_NEVER = {"was": "You", "within": ["You", False], "past": ["You", True, True], "back": True}
 
 EXPECTED = {
@@ -479,7 +477,7 @@ EXPECTED = {
     # the pill and the look are the reading's; the item and its block are drawn by Refresh
     "first_decide": {"same": True, "look": YOU, "again": [], "still": "You"},
     "decide_queue": {"n": 2, "looks": [YOU, YOU, YOU], "drawn": True},
-    "decide_card": {"n": 3, "looks": [D2, D2, D2], "drawn": True},
+    "decide_card": {"n": 3, "looks": [YOU, YOU, YOU], "drawn": True},
     # the new ask waits for Refresh, and the block says You while the reading has one
     "press_then_new_ask": {
         "two": [YOU, YOU],
@@ -490,7 +488,7 @@ EXPECTED = {
         "own_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
         "rest_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
     },
-    "done_never_lands": {"queue": TKT_NEVER, "card": NEVER},
+    "done_never_lands": {"queue": TKT_NEVER, "card": TKT_NEVER},
     "decide_never_lands": {"same": True, "answers": True, "again": []},
     "pressed_then_stub": {"stands": True, "pill": ""},
     "held_refusal": {"drawn": True, "ended": True, "again": True, "gone": []},

@@ -96,8 +96,8 @@ def test_the_part_the_queue_rereads_draws_the_same(tmp_path, monkeypatch):
 def test_the_cards_page_draws_every_control_and_its_own_page(tmp_path, monkeypatch):
     page = _page(tmp_path, monkeypatch, "/card/s%23TD-20")
     assert ">Answer…</button>" in page and "qdots" in page and ">Lift the hold</button>" in page
-    # the header draws Its own page on the card's page too, as on the Queue (§4.5a *Queue card: Its own page*)
-    assert '<a class="qownpage" href="/card/s%23TD-20" data-cardhref' in page
+    # on its own page the card draws no link to it (§4.5a *Queue card, the ticket*, TD-3495)
+    assert "data-cardhref" not in page and ">Details</a>" not in page
     for gone in GONE:
         assert gone not in page, gone
 

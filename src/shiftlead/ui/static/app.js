@@ -3499,7 +3499,7 @@
       else if (foldsOpen.has(d.dataset.fold)) { d.open = true; AO.fillFold(d); }
     });
     // a row a poll redrew keeps its links, from what its context knows, asking nothing (§4.6, TD-1108)
-    (root ? $$(".mailrow[data-paths-ctx]", root) : []).forEach((row) => AO.linkItem(row, row, true));
+    (root ? $$(AO.PATH_ROWS, root) : []).forEach((row) => AO.linkItem(row, row, true));
   };
   // a menu (`details.more`: a Queue card's ⋯, a row's Snooze) the person has open when a re-read swaps the HTML
   // under it is opened again on the fresh copy (TD-1315), as a session card's delta keeps its menu (TD-121): keyed by
@@ -3544,7 +3544,7 @@
       (d.querySelectorAll ? $$("details.fold[data-fold]", d) : []).forEach((x) => {
         if (foldsShut.has(x.dataset.fold)) x.open = false; else if (foldsOpen.has(x.dataset.fold)) x.open = true;
       });
-      const row = d.closest && d.closest(".mailrow[data-paths-ctx]");  // its paths, linked (§4.6, TD-1108)
+      const row = d.closest && d.closest(AO.PATH_ROWS);  // its paths, linked (§4.6, TD-1108)
       if (row && AO.linkItem) AO.linkItem(row, d, false);
     };
     d.dataset.filled = "1";
@@ -7366,6 +7366,9 @@
   // one the person's own press answered, and the bar reads *done* or *no longer on the Queue* alone.
   const CARD_FROM = "qcardfrom";  // the tab's entry the Queue writes before it opens a card's page (TD-1763)
   const CARD_OPEN_GROUPS = { in_progress: "In progress", waiting: "Waiting", up_next: "Up next" };
+  // the parts of the card a patch draws again where they differ (its items and rows are patched unit by unit)
+  const CARD_PARTS = [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qpword", ".qhead .qsaid", ".qhead .qtally",
+    ".qhead .qright", ".qcard > .qblock", ".qbody > .qunder", ".qbody > .qnotices", ".qcard > .qtrack", ".qleftn"];
   // the bar's words for a card's page, in the design's order; `d` from `AO.cardDiff`
   AO.cardBarParts = (d) => {
     const s = (n) => (n === 1 ? "" : "s"), parts = [];
@@ -7388,6 +7391,8 @@
   // patch or a whole draw replaces the node the ring was on (TD-1791)
   AO.ringAddress = function (page, lists, search, byId) {
     const a = AO.cardAddress(lists, search, byId), el = a.it || a.at;
+    // a row in a closed fold is opened to (the page's *n done*, TD-3495)
+    for (let d = el && el.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true;
     if (el && !el.classList.contains("qring")) {
       $$(".qring", page).forEach((x) => x.classList.remove("qring"));
       el.classList.add("qring");
@@ -7444,12 +7449,27 @@
     // the reading's validator (§4.5 *Responsiveness* rule 4, TD-3481): set where `reading` is set and nowhere else;
     // `owes` while a press's keep has been live at a send and no body to a read sent with none live is taken yet
     let tag = "", owes = false;
-    // the Read and ✓ n done folds open, the card never folded (§4.5a *Card page*); the Queue's move controls are its own
-    function openFolds(root) {
-      $$("details.qread, details.qfold", root).forEach((d) => { d.open = true; });
-      $$(".qcard", root).forEach((c) => c.classList.remove("folded"));
-      $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
+    // the notes open, the *n done* fold as the person left it (§4.5 screen 12 *The ticket card's page*); a completed
+    // line's body open; a synopsis the person opened past its first section stays open through a redraw
+    const synOpen = new Set();
+    function synShow(panel, on) {
+      panel.classList.toggle("open", on);
+      const b = $(".qsynmore", panel);
+      if (b) { b.setAttribute("aria-expanded", String(on)); b.textContent = on ? "Show less" : "Show the rest"; }
     }
+    function openFolds(root) {
+      $$("details.qread", root).forEach((d) => { d.open = true; });
+      $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
+      $$(".qaboutp", root).forEach((p) => { if (synOpen.has(p.dataset.about)) synShow(p, true); });
+    }
+    lists.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest(".qsynmore") : null;
+      const panel = b && b.closest(".qaboutp");
+      if (!panel) return;
+      const on = !panel.classList.contains("open");
+      if (on) synOpen.add(panel.dataset.about); else synOpen.delete(panel.dataset.about);
+      synShow(panel, on);
+    });
     // ‹ Queue: back in history when the Queue opened this page, else the Queue's find for the card
     const back = $("#cardback", page);
     if (back) back.addEventListener("click", (e) => {
@@ -7461,7 +7481,8 @@
     // an item's or a row's hold: the pointer over it, keyboard focus in it, its menu open; an open box holds the page
     const unitOf = (t) => (t && t.closest ? t.closest(Q_UNITS + ", .qhead[data-qid]") : null);
     let pointerOn = null;
-    const boxOpen = () => !!document.querySelector("dialog[open]");
+    // a dialog, or a card's own words box (*Something else…*): the page holds while either is open
+    const boxOpen = () => !!document.querySelector("dialog[open], #cardlists .qsay");
     function held(u) {
       if (u.querySelector("details.more[open], details.qdots[open]")) return true;
       if (document.hidden) return false;
@@ -7515,13 +7536,20 @@
           const k = AO.qUnitKey(u), b = AO.qBlockOf(u), ru = unitIn(rc, b, k);
           if (ru && !ru.querySelector(Q_UNITS) && !(held(u) && !freed) && !AO.sameDrawn(u, ru)) { swap(u, ru); swapped = true; }
         });
-        [".qhead .qmain > .qid", ".qhead .qtitle", ".qhead .qright"].forEach((sel) => {
-          const a = $(sel, c), b = $(sel, rc);
-          if (a && b && !(held(a.closest(".qhead")) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
+        CARD_PARTS.forEach((sel) => {
+          const a = $(sel, c), b = $(sel, rc), head = a && a.closest(".qhead");
+          if (a && b && !(head && held(head) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
+        });
+        // the panels *About the question*, each by its item: one the pointer is on is left as it is
+        $$(".qaboutp", c).forEach((a) => {
+          const b = $(`.qaboutp[data-about="${CSS.escape(a.dataset.about)}"]`, rc);
+          if (!b) a.remove();
+          else if (!(a.contains(pointerOn) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
         });
         // the card element itself is not swapped: its look, and over what was, the presses still kept (TD-3364)
         if (groupOf(c) === groupOf(rc)) AO.qLook(c, rc);
         if (swapped) { AO.restoreRowErrs(c, errs); AO.remarkPresses(c); }
+        AO.qTktMenus(c);
         unitsOf(c).forEach((u) => {
           const k = AO.qUnitKey(u);
           if (gone.has(k) && !done.has(k)) goneOn(u, k, ""); else AO.qGone(u, done.has(k), done.has(k) ? "done" : "");
@@ -10609,6 +10637,8 @@
   // record's `cwd` as it was rendered (`data-paths-cwd`, TD-1988), and it keys the asker, its `meta` with it,
   // so a session that moved has each run asked again; the `ctx` sent is unchanged.
   AO.ITEM_TEXT = ".body, .boardreply";
+  // a row, and a card page panel its context is moved to (*About the question*, TD-3495)
+  AO.PATH_ROWS = ".mailrow[data-paths-ctx], .qpctx[data-paths-ctx]";
   const itemAskers = new Map();
   const itemKey = (ctx, cwd) => `${ctx}\n${cwd || ""}`;
   AO.itemAsker = function (ctx, cwd) {
@@ -10691,7 +10721,7 @@
     return AO.linkItem(row, row, false);
   };
   document.addEventListener?.("mouseover", (ev) => {
-    const row = ev.target && ev.target.closest && ev.target.closest(".mailrow[data-paths-ctx]");
+    const row = ev.target && ev.target.closest && ev.target.closest(AO.PATH_ROWS);
     if (row) AO.askItem(row);
   });
   // The Session card's **recent files** (§4.5 item 4, §4.5a, TD-525): the record's `files`, newest

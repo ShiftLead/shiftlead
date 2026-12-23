@@ -14,6 +14,18 @@ import functools
 import json
 from dataclasses import dataclass
 
+# the fixed sentences beside a card page's buttons (design §4.5 screen 12 *The ticket card's page*, TD-3495), each
+# under the button's own label; an answer whose writer gave a consequence says that instead. Written here once, and
+# `tests/test_card_page_ticket.py` holds them to the design's passage
+BUTTON_SENTENCES: dict[str, str] = {
+    "Go": "Lifts the hold, so the work goes ahead.",
+    "Not yet": "Keeps it waiting.",
+    "Done": "Closes this item, once you have done it.",
+    "Something else…": "Type what you want instead. A session takes your words back to the stage that asked.",
+    "Start session": "Opens a session of your own on this, to talk it through or do it together.",
+    "Open session": "Takes you to the session you already have on this.",
+}
+
 
 @dataclass(frozen=True)
 class Help:

@@ -1,9 +1,11 @@
 {# The Queue's ticket card (design §4.5 screen 12 *The ticket card*, §4.5a *Queue card, the ticket*; TD-3492, built
-   by TD-3494): the block at its left says what the card waits for, and its questions stand beside it. It draws no
-   rows, folds nothing and keeps every entry it holds as data (`data-entries`); the card's own page keeps today's
-   card (`queue_card.html`) until TD-3495. `.qhead` is the heading (`data-qid` the top entry's, what the card's ⋯
+   by TD-3494, the card's page by TD-3495): the block at its left says what the card waits for, and its questions
+   stand beside it. On the Queue it draws no rows, folds nothing and keeps every entry it holds as data
+   (`data-entries`); with `page` it is the card's own page's (§4.5 screen 12 *The ticket card's page*): the same card
+   first, its buttons a list with what each does, then *About the question*, *What's left* and the notes, all inside
+   the one `.qcard`, so the page's patch and its hold read them as they read the card. `.qhead` is the heading (`data-qid` the top entry's, what the card's ⋯
    acts on), `data-lead` the entry it is headed by. `ui/ticket.py` reads the block, the lead and the bars. #}
-{% from "queue_row.html" import controls, open_item, go_attrs, synopsis %}
+{% from "queue_row.html" import controls, open_item, go_attrs, synopsis, row, read, mentioned %}
 
 {% macro block(v, up) %}{% set b = v.block %}
   <div class="qblock b-{{ b.css }}"{% if b.title %} title="{{ b.title }}"{% endif %}>
@@ -21,28 +23,65 @@
     mark reads beside them, and a ⋯ with nothing in it is drawn hidden, so the patch always has its place #}
 {% macro dots(names) %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own="[]">⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>{{ caller() }}</div></details>{% endmacro %}
 
-{% macro ticket(c, repo='') %}{% set v = ticket_view(c) %}{% set t = c.top %}{% set up = c.group == 'up_next' %}
+{#- *About the question* (§4.5 screen 12 *The ticket card's page*): a panel for each question that has something to
+    say — a design's, the synopsis's own words at its pull request's head (`syn`, `ui.cardpage`), with a link to that
+    pull request; any other, the item's *context* — and what the item keeps *in full* folded under it -#}
+{% macro about(drawn, syn, v) %}
+  {%- for sec, m, ti in drawn if sec != 'with_you' or ti.context %}{% set words = syn.get(m.id) %}
+  {%- if words or ti.context or ti.full %}
+  <section class="qpsec qaboutp" data-about="{{ m.id }}">
+    <div class="qph"><h3>About the question</h3>{% if words %}<span class="meta">the design in plain words</span>{% elif drawn | length > 1 %}{% set e = v.entries | selectattr('q', 'equalto', m.on_row) | first %}{% if e %}<span class="meta">{{ e.s }}, {{ md(e.t, inline=True) }}</span>{% endif %}{% endif %}</div>
+    <div class="qpbox">
+      {%- if words %}
+      <div class="qsyn">{% for h, body in words.sections %}<div class="qsynsec{% if not loop.first %} qsynrest{% endif %}"><h4>{{ h }}</h4><div class="md">{{ body }}</div></div>{% endfor %}</div>
+      {%- if words.sections | length > 1 %}<button type="button" class="btn sm ghost qsynmore" aria-expanded="false">Show the rest</button>{% endif %}
+      {%- if words.pr_url %}<a class="qsynpr" href="{{ words.pr_url }}" target="_blank" rel="noopener">Design PR #{{ words.pr }}</a>{% elif words.pr %}<span class="qsynpr">Design PR #{{ words.pr }}</span>{% endif %}
+      {%- else %}<div class="qpctx"{% if ti.paths %} {{ ti.paths }}{% endif %}>{{ ti.context }}</div>{% endif %}
+      {{- ti.full }}
+    </div>
+  </section>
+  {%- endif %}{% endfor %}
+{%- endmacro %}
+
+{#- the rest of a card's page: the open entries as one list, indented by *Part of*, the finished ones folded, then the
+    notes, open, each with its Inbox controls -#}
+{% macro rest(c, v, repo) %}{% set own = own_repo(c.id) %}{% set r = v.rows %}
+  {%- if r.open %}
+  <section class="qpsec qleft">
+    <div class="qph"><h3>What’s left</h3><span class="meta qleftn">{{ r.open | length }} open, indented under the entry each is part of</span></div>
+    <div class="qpbox qrows">{% for x in r.open %}{{ row(x, repo, True, own, pword=True) }}{% endfor %}</div>
+  </section>
+  {%- endif %}
+  {%- if r.done %}
+  <section class="qpsec"><details class="qfold qpbox" data-fold="{{ c.id }}:done:all"><summary class="qfoldsum"><span class="qtick" aria-hidden="true">✓</span> {{ r.done | length }} done</summary>
+    {%- for x in r.done %}{{ row(x, repo, True, own, pword=True) }}{% endfor %}</details></section>
+  {%- endif %}
+  {%- set wants = c.wants or {} %}{% set notes = v.notes %}
+  {%- if wants.read and notes %}<section class="qpsec qnotesp"><div class="qpbox">{{ read(c, True, own, title=(notes ~ (' note' if notes == 1 else ' notes')), skip=v.acted) }}</div></section>{% endif %}
+{%- endmacro %}
+
+{% macro ticket(c, repo='', page=False, syn=none) %}{% set v = ticket_view(c, page) %}{% set t = c.top %}{% set up = c.group == 'up_next' %}
 {%- set w = c.wants or {} %}{% set n = w.n or {} %}{% set lead = v.lead %}{% set href = card_path(c.id) %}
 {%- set secs = [('decide', w.decide or []), ('do', w.do or []), ('with_you', (w.with_you or []) + (w.answered or []) + v.acted)] %}
 {%- set asked = (secs[0][1] | length) + (secs[1][1] | length) + (secs[2][1] | length) %}
-{%- set drawn = [] %}{% for sec, ms in secs %}{% for m in ms %}{% set _ = drawn.append((sec, m, ticket_item(m.html, 'do' if sec == 'do' else 'decide', href))) %}{% endfor %}{% endfor %}
-<div class="qcard tkt b-{{ v.block.css }} edge-{{ c.edge or 'ended' }} g-{{ c.group or 'new' }} st-{{ (c.status or '') | replace(' ', '-') }}{% if n.decide or n.do %} wants{% endif %}{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}"{% if up %} data-up="1"{% endif %} data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if c.lneed %} data-lneed{% endif %}{% if w.director %} data-director{% endif %} data-lead="{{ lead.qid }}" data-after='{{ v.after | tojson }}' data-entries='{{ v.entries | tojson }}'{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
-  {{ block(v, up) }}
+{%- set drawn = [] %}{% for sec, ms in secs %}{% for m in ms %}{% set _ = drawn.append((sec, m, ticket_item(m.html, 'do' if sec == 'do' else 'decide', '' if page else href, page))) %}{% endfor %}{% endfor %}
+<div class="qcard tkt{% if page %} tktpage{% endif %} b-{{ v.block.css }} edge-{{ c.edge or 'ended' }} g-{{ c.group or 'new' }} st-{{ (c.status or '') | replace(' ', '-') }}{% if n.decide or n.do %} wants{% endif %}{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}"{% if up %} data-up="1"{% endif %} data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if c.lneed %} data-lneed{% endif %}{% if w.director %} data-director{% endif %} data-lead="{{ lead.qid }}" data-after='{{ v.after | tojson }}'{% if not page %} data-entries='{{ v.entries | tojson }}'{% endif %}{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
+  {{ block(v, up and not page) }}
   <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}"{% if t.archived %} data-done{% endif %} tabindex="-1">
     <div class="qmain">
-      <span class="qtitle"><a href="{{ href }}" data-cardhref{{ help_attr('card-open-card') }}>{{ md(lead.title, inline=True) }}</a>{% if lead.qid == t.qid %}{{ synopsis(t.synopsis, ' ') }}{% endif %}</span>
+      <span class="qtitle">{% if page %}{{ md(lead.title, inline=True) }}{% else %}<a href="{{ href }}" data-cardhref{{ help_attr('card-open-card') }}>{{ md(lead.title, inline=True) }}</a>{% endif %}{% if lead.qid == t.qid %}{{ synopsis(t.synopsis, ' ') }}{% endif %}</span>
       <span class="qright">
         {%- set ss = c.session or {} %}{% set sp = (ss.start or '').split('#') %}
         {%- if c.items_n != 1 %}
           {%- if ss.own %}<button class="btn sm qstart" type="button" data-act="ledger_start" data-verb="opening…" data-id="person" data-repo="{{ sp[0] }}" data-ref="{{ sp[1] }}" data-card="{{ c.id }}" title="your session on this card: go to its Focus — nothing is started">Open session</button>
           {%- elif ss.start %}<button class="btn sm qstart" type="button" data-act="ledger_start" data-id="person" data-repo="{{ sp[0] }}" data-ref="{{ sp[1] }}" data-card="{{ c.id }}"{% if c.items_n %}{{ help_attr('card-start-all') }}{% else %}{{ help_attr('card-start') }}{% endif %}>Start session</button>{% endif %}
         {%- endif %}
-        {%- if not asked %}<a class="btn sm ghost qdetails" href="{{ href }}" data-cardhref{{ help_attr('card-open-card') }}>Details</a>{% endif %}
+        {%- if not asked and not page %}<a class="btn sm ghost qdetails" href="{{ href }}" data-cardhref{{ help_attr('card-open-card') }}>Details</a>{% endif %}
         {#- the ⋯: on a card with one question that item's own controls first, then the card's #}
         {%- set single = drawn | length == 1 %}
         {%- set names = [] %}
         {%- if single %}{% for x in drawn[0][2].more %}{% set _ = names.append(x.label) %}{% endfor %}{% endif %}
-        {%- if up %}{% set _ = names.extend(['Move to top', 'Move up', 'Move down']) %}{% endif %}
+        {%- if up and not page %}{% set _ = names.extend(['Move to top', 'Move up', 'Move down']) %}{% endif %}
         {%- set live = t.id and not t.archived %}
         {%- if live and t.lift_here %}{% set _ = names.append('Go now' if t.go_builds else 'Lift the hold') %}{% endif %}
         {%- if live and (t.page in ('pickable', 'live-check') or (t.page == 'blocked' and t.blocked_open)) %}{% set _ = names.append('Back to design…') %}{% endif %}
@@ -55,7 +94,7 @@
         {%- if not t.lift_here or t.archived %}{% for name in names %}{% if name in ('Back to design…', 'Done…', 'Open') %}{% set _ = keys.append({'Back to design…': 'design', 'Done…': 'done', 'Open': 'open'}[name]) %}{% endif %}{% endfor %}{% endif %}
         {%- if names or drawn %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own='{{ own | list | tojson }}'{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
           {%- if single %}{{ proxies(drawn[0][2]) }}{% endif %}
-          {%- if up %}<button type="button" role="menuitem" class="qmove" data-move="top">Move to top</button><button type="button" role="menuitem" class="qmove" data-move="up">Move up</button><button type="button" role="menuitem" class="qmove" data-move="down">Move down</button>{% endif %}
+          {%- if up and not page %}<button type="button" role="menuitem" class="qmove" data-move="top">Move to top</button><button type="button" role="menuitem" class="qmove" data-move="up">Move up</button><button type="button" role="menuitem" class="qmove" data-move="down">Move down</button>{% endif %}
           {%- if live and t.lift_here %}<button role="menuitem" type="button" data-act="ledger" data-id="person" data-repo="{{ t.repo }}" data-ref="{{ t.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ go_attrs(t.id, t.go_builds) }}>{{ go_now(t.id, t.go_builds).label }}</button>
           {{- controls(t, in_menu=True) }}{{ open_item(t.repo, t.id) }}{% endif %}
         </div></details>{% endif %}
@@ -65,13 +104,14 @@
       {#- each wrapper is always there, empty or not, so a patch has its place for what it says (app.js `HEAD_PARTS`) #}
       <span class="qsaid">{% if v.why %}<b class="qwhy1">{{ v.why }}</b>{% endif %}
       {%- if up and c.status in ('blocked', 'waiting') %}<span class="qsword meta">{{ c.status }}</span>{% endif %}</span>
-      <span class="qtally">{% if not v.leads %}{% if v.of > 1 %}<a class="qcount" href="{{ href }}" data-cardhref>{{ v.done }} of {{ v.of }} done</a>{% endif %}
-      {%- if v.notes %}<a class="qnotesn" href="{{ href }}" data-cardhref>{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</a>{% endif %}{% endif %}</span>
+      <span class="qtally">{% if not v.leads %}{% if v.of > 1 %}{% if page %}<span class="qcount">{{ v.done }} of {{ v.of }} done</span>{% else %}<a class="qcount" href="{{ href }}" data-cardhref>{{ v.done }} of {{ v.of }} done</a>{% endif %}{% endif %}
+      {%- if v.notes %}{% if page %}<span class="qnotesn">{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</span>{% else %}<a class="qnotesn" href="{{ href }}" data-cardhref>{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</a>{% endif %}{% endif %}{% endif %}</span>
       {%- if c.new %}<span class="meta">not on the Queue yet</span>{% endif %}
+      {%- if page %}{{ mentioned(t, True) }}{% endif %}
     </div>
   </div>
   <div class="qbody">
-    <div class="qunder">{% if v.under %}{% set one = v.under.one %}<a href="{{ href }}" data-cardhref>Under way: {% if one %}{% if one.href %}{{ one.show }},{% else %}<span{% if v.under.stalled %} class="bad"{% endif %}>{{ one.show }}, {{ one.word }}</span>{% endif %}{% else %}{% for text, bad in v.under.parts %}{% if not loop.first %}, {% endif %}<span{% if bad %} class="bad"{% endif %}{% if text in v.under.titles %} title="{{ v.under.titles[text] }}"{% endif %}>{{ text }}</span>{% endfor %}{% endif %}</a>
+    <div class="qunder">{% if v.under %}{% set one = v.under.one %}{% if page %}<span>{% else %}<a href="{{ href }}" data-cardhref>{% endif %}Under way: {% if one %}{% if one.href %}{{ one.show }},{% else %}<span{% if v.under.stalled %} class="bad"{% endif %}>{{ one.show }}, {{ one.word }}</span>{% endif %}{% else %}{% for text, bad in v.under.parts %}{% if not loop.first %}, {% endif %}<span{% if bad %} class="bad"{% endif %}{% if text in v.under.titles %} title="{{ v.under.titles[text] }}"{% endif %}>{{ text }}</span>{% endfor %}{% endif %}{% if page %}</span>{% else %}</a>{% endif %}
     {#- a *limited* entry's word is its holder's, so it opens that Focus, not the card #}
     {%- if one and one.href %} <a href="{{ one.href }}" title="{{ one.title }}">{{ one.word }}</a>{% endif %}{% endif %}</div>
     <div class="qnotices">{% for line in v.notices %}<div class="qnote">{{ line }}</div>{% endfor %}</div>
@@ -80,7 +120,7 @@
       {%- for s2, m, ti in drawn if s2 == sec %}
       <section class="qask{% if drawn | length > 1 %} boxed{% endif %}" data-want="{{ sec }}">
         {%- if drawn | length > 1 %}{% call dots(ti.more | map(attribute='label') | list) %}{{ proxies(ti) }}{% endcall %}{% endif %}
-        {%- if m.on_row and m.on_row != lead.qid %}{% set e = v.entries | selectattr('q', 'equalto', m.on_row) | first %}{% if e %}<div class="qabout"><a href="{{ href }}" data-cardhref>{{ md(e.t, inline=True) }}</a> <span class="mono">{{ e.s }}</span></div>{% endif %}{% endif %}
+        {%- if m.on_row and m.on_row != lead.qid %}{% set e = v.entries | selectattr('q', 'equalto', m.on_row) | first %}{% if e %}{% if page %}<div class="qabout">About <span class="mono">{{ e.s }}</span>, {{ md(e.t, inline=True) }}</div>{% else %}<div class="qabout"><a href="{{ href }}" data-cardhref>{{ md(e.t, inline=True) }}</a> <span class="mono">{{ e.s }}</span></div>{% endif %}{% endif %}{% endif %}
         <div class="qmail inboxrows">{{ ti.html }}</div>
       </section>
       {%- endfor %}
@@ -92,5 +132,6 @@
     <div class="qmatch" hidden></div>
   </div>
   <i class="qtrack"{% if v.leads or v.of <= 1 %} hidden{% endif %}><u style="width: {{ (v.done * 100 / v.of) | round | int if v.of else 0 }}%"></u></i>
+  {%- if page %}{{ about(drawn, syn or {}, v) }}{{ rest(c, v, repo) }}{% endif %}
 </div>
 {% endmacro %}

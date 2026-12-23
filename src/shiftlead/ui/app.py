@@ -66,11 +66,11 @@ from shiftlead import profiles as profiles_mod
 from shiftlead import review as reviewmod
 from shiftlead.cli import stop_time as clistop
 
+from . import cardpage, phone, repo_board, timing, uiconf
 from . import cards as cards_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
 from . import ops as opsmod
-from . import phone, repo_board, timing, uiconf
 from . import rows as rows_mod
 from . import settings_page as setmod
 from . import ticket as _ticket  # noqa: F401 — registers the ticket card's template globals
@@ -6602,6 +6602,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 fleet = await call("list")
                 one = templates.get_template("queue_mail.html")
                 origin = page_origin(request)
+                whole = request.url.path.startswith("/card/")  # a card's own page reads each *context* whole
                 sections, mail = await card_mail(
                     h,
                     fleet,
@@ -6609,7 +6610,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # the card's own repo, which *The Queue's words* bare ids by (§4.5 screen 12, TD-1809)
                     lambda e, sec, choices: Markup(
                         one.render(
-                            e=e, section=sec, origin=origin, board_choices=choices, own=own_repo(e.get("on_card"))
+                            e=e,
+                            section=sec,
+                            origin=origin,
+                            board_choices=choices,
+                            own=own_repo(e.get("on_card")),
+                            whole_folds=whole,
                         )
                     ),
                     # a kept card's items start sessions too (TD-1618): its id must be in `by_id`
@@ -6770,6 +6776,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "cid": cid,
             "found": found,
             "c": c,
+            "synopses": await asyncio.to_thread(cardpage.synopses, c),
             "line": (found or {}).get("line"),
             "group": (found or {}).get("group") or "",
             "group_word": GROUP_WORD.get((found or {}).get("group") or "", ""),
