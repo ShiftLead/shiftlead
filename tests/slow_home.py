@@ -22,14 +22,17 @@ HELD_MAX = 30.0  # a gate the test never opens fails the write, and so the test,
 
 
 class SlowHome:
-    """Every write in `WRITES` held until `open()`. `started` is set as the first reaches the gate; `fail`, set before
-    the opening, is raised there in place of the write. `hold_again()` shuts the gate for the next press."""
+    """Every write in `WRITES` held until `open()`, and every `(object, name)` in `also` (a session press's work, which
+    lands through no board write). `started` is set as the first reaches the gate; `fail`, set before the opening, is
+    raised there in place of the write. `hold_again()` shuts the gate for the next press."""
 
-    def __init__(self, monkeypatch: Any, fail: Exception | None = None) -> None:
+    def __init__(self, monkeypatch: Any, fail: Exception | None = None, also: tuple[tuple[Any, str], ...] = ()) -> None:
         self.started, self.release, self.fail = threading.Event(), threading.Event(), fail
         self.held: list[str] = []
         for name in WRITES:
             monkeypatch.setattr(agent_inbox.board_mod, name, self._held(name, getattr(agent_inbox.board_mod, name)))
+        for obj, name in also:
+            monkeypatch.setattr(obj, name, self._held(name, getattr(obj, name)))
 
     def _held(self, name: str, real: Any) -> Any:
         def held(*a: Any, **kw: Any) -> Any:
