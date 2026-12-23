@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3462",
+ "holder": null,
  "branch": "build-td-3462",
  "pr": 6616,
  "entered_at": "2026-12-23T11:41:44Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "f07034bbe371d10143b676c5e7e1f9f4779e6761",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f07034bbe371d10143b676c5e7e1f9f4779e6761",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:41:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at f07034bbe371d10143b676c5e7e1f9f4779e6761. The code does what each Done-when case says, each has a test, the stage pass and the Queue share one reader of a holder's rest and one of the spells, and the design (4.4, 4.5, 4.5a, 4.6, 4.7) and history are in the PR. The head's precheck is green; I did not run the suite, only a short probe of queue._full_disk. Two minor findings, neither blocking. (1) src/sessionorc/queue.py _full_disk: with two spells close together, a holder stopped in the first and not nudged before the second begins reads 'waiting for disk space' during the second, then 'stalled' the moment the second ends if the first ended over ten minutes ago, since the ten minutes are counted from the spell its rest fell in (probe: rest 60 min ago, spells 90-30 and 25-2 min ago, returns None). The nudge is still to come, so the row can say stalled for those minutes. That follows the design's literal words and corrects itself with the nudge; counting from the host's latest spell end would close it. No test holds two spells. (2) docs/mockups/reviews/2026-12-23-td3462-under-way.png is cropped above the block's word, so it shows the amber block and the Under way line but not the 'You' its UI check line cites; the test asserts that word. The other three shots match their lines.",
+   "by": "ao-shiftlead-protected-read-td-3462",
+   "to": "merge",
+   "head": "f07034bbe371d10143b676c5e7e1f9f4779e6761",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3462",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:42:57Z",
+    "ended": "2026-12-23T11:44:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 446815,
+      "cache_write": 133741,
+      "input": 12,
+      "output": 6421,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2878
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:44:19Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3462": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f07034bbe371d10143b676c5e7e1f9f4779e6761",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
