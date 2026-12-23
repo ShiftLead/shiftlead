@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-3460",
  "branch": "build-td-3460",
  "pr": 6527,
  "entered_at": "2026-12-23T00:18:30Z",
@@ -11,7 +11,7 @@
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -120,7 +120,8 @@
      "\u2248$": 1.0945
     }
    }
-  }
+  },
+  "ao-shiftlead-review-td-3460": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null
