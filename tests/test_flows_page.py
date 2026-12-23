@@ -356,3 +356,36 @@ def test_the_page_draws_a_flow_as_screen_16_says(home, tmp_path):
     assert ["ship", "⊣ merge it if the merge is refused: ↑ Build up to 3 times, then you"] in review
     assert got["copy_tag"] == "yours · not saved yet"
     assert got["edit_limit"] and got["file"]
+
+
+FLOWS_NEVER = r"""
+const fs = require("fs");
+const els = {};
+const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", hidden: false, dataset: {}, on: {},
+  addEventListener(t, f) { this.on[t] = f; } });
+const doc = { format: 3, name: "one", stages: [{ name: "Build", does: "build", model: "opus", takes: "any", "work-pushed": "merge" }],
+  audits: [{ name: "Docs audit", model: "opus", every: "never", brief: "docs" }] };
+const repo_sets = [{ repo: "r", sets: { "docs-audit": { every: "180 days", touching: null } } }, { repo: "s", sets: { "docs-audit": { every: "never" } } }];
+el("flowsdata").textContent = JSON.stringify({ in_use: true, flows: [{ name: "one", place: "builtin", version: "v1", text: "t", problems: [], info: [], doc, repo_sets }], models: ["opus"], briefs: {} });
+global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };
+global.fetch = async () => ({ ok: true, json: async () => ({ problems: [], info: [], text: "t" }) });
+eval(fs.readFileSync(process.argv[2], "utf8"));
+setTimeout(() => console.log(el("flmain").innerHTML), 260);
+"""  # noqa: E501
+
+
+def test_the_page_draws_an_audit_turned_off_and_a_repos_every(tmp_path):
+    """TD-3644 (§4.5a *Flows page: Audits*): `never` with no number, and a repo's `every:` among the keys it sets."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the row is drawn in JavaScript, and nothing else runs it")
+    probe = tmp_path / "never.js"
+    probe.write_text(FLOWS_NEVER, encoding="utf-8")
+    js = app_mod.Path(app_mod.__file__).parent / "static" / "flows.js"
+    run = subprocess.run([node, str(probe), str(js)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    html = run.stdout
+    assert '<span class="flon"><b>never</b></span>' in html
+    assert "<b>r</b> sets, in its .shiftlead.yml: every 180 days · touching taken off" in html
+    assert "<b>s</b> sets, in its .shiftlead.yml: never starts" in html

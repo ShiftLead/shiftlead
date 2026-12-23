@@ -581,3 +581,55 @@ def test_an_audits_holder_a_full_disk_stopped_is_sent_the_disk_line(store):
     full = {"": [{"since": "2000-01-01T00:00:00Z", "until": stamp(NOW)}]}
     (got,) = stage_audit_pass.audit_pass(store, facts(sessions={"s-9": s}, disk_full=full), reach)
     assert got.act.name == "nudge" and "disk was full" in sent[0][2]
+
+
+# -- an audit at `every: never` (§4.9c *`every: never` turns an audit off*, TD-3644) -----------------------------------
+
+
+@pytest.mark.parametrize("record", [False, True])
+def test_an_audit_turned_off_starts_nothing_with_and_without_a_run_record(store, record):
+    kept = finished(NOW - timedelta(days=400))
+    if record:
+        store.put_audit("t", "docs", kept)
+    w = World(merged=999)
+    got = one(store, facts("never"), w)
+    assert got.act is None and w.started == [] and w.counted == []
+    assert store.audit("t", "docs") == (kept if record else None)
+
+
+def test_a_run_under_way_when_the_audit_is_turned_off_keeps_its_session(store):
+    held = stage_audit.started("s-9", "c0ffee", NOW - timedelta(hours=1))
+    store.put_audit("t", "docs", held)
+    w = World()
+    got = one(store, facts("never", sessions={"s-9": session("s-9")}), w)
+    assert got.act is None and w.ended == [] and store.audit("t", "docs") == held
+
+
+def test_a_lost_run_of_an_audit_turned_off_is_not_offered_again_and_its_record_holds_nobody(store):
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=1)))
+    w = World()
+    got = one(store, facts("never"), w)  # s-9 has no record: ended, so lost
+    assert (got.act.name, got.act.case) == ("drop", "lost") and got.made.made and w.started == []
+    run = store.audit("t", "docs")
+    assert run["holder"] is None and run["base"] == "beef" and run["started_at"] == stamp(NOW - timedelta(hours=1))
+    assert run["ended"]["outcome"] == "lost" and "turned off" in run["ended"]["reason"]
+    assert one(store, facts("never"), w).act is None
+
+
+@pytest.mark.parametrize("word", ["queued", "running", "done"])
+def test_a_measure_of_an_audit_turned_off_starts_no_session(store, word):
+    store.put_audit("t", "docs", {**stage_audit.queued("beef", NOW, "then"), "measure": word})
+    w = World()
+    got = one(store, facts("never"), w)
+    assert got.act.name == "drop" and w.started == []
+    run = store.audit("t", "docs")
+    assert "measure" not in run and run["ended"]["outcome"] == "lost"
+
+
+def test_an_audit_set_going_again_counts_from_its_last_start(store):
+    kept = finished(NOW - timedelta(days=3))
+    store.put_audit("t", "docs", kept)
+    w = World()
+    assert one(store, facts("never"), w).act is None
+    assert one(store, facts("5 days"), w).act is None, "three days of five since the start it kept"
+    assert one(store, facts("2 days"), w).act.name == "start"

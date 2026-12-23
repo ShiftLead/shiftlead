@@ -38,9 +38,9 @@ WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
 AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "fixes", "prompts", "brief", "also")
-# the keys of a built-in flow's audits a repo sets in `.shiftlead.yml`'s `flows:`, which name its paths and tools (§4.9c
-# *A repo sets a built-in flow's audits without copying it*, TD-3160)
-REPO_KEYS = ("touching", "fixes", "coverage")
+# the keys of a built-in flow's audits a repo sets in `.shiftlead.yml`'s `flows:`: how often each runs, and its
+# paths and tools (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160)
+REPO_KEYS = ("every", "touching", "fixes", "coverage")
 # the last key of a built-in's text as a repo sets it: the keys it set, by audit. Not in `TOP_KEYS`: no flow file has it
 REPO_SET = "repo-set"
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
@@ -53,7 +53,9 @@ ROUTE_HEADS = {
 }
 ROUTE_OTHER = "Reached only by other outcomes"
 MAX_MOVES = 25
-EVERY = re.compile(r"[1-9]\d* (merged-pull-requests|hours|days)")
+NEVER = "never"  # an audit turned off (§4.9c, TD-3644)
+EVERY = re.compile(r"[1-9]\d* (merged-pull-requests|hours|days)|never")
+TIMED = re.compile(r"[1-9]\d* (hours|days)")
 STANDARD = briefs.STANDARD  # the standard briefs, each with its kind (§4.9c *What a stage's session is told*)
 BRIEF_NAME = briefs.NAME
 
@@ -234,9 +236,12 @@ def _audits(
         if (why := _prompts_problem(a)) is not None:
             bad.append(f"{name}: {why} (rule 10)")
         if not EVERY.fullmatch(str(a.get("every", ""))):
-            bad.append(f"{name}: `every` is written like `10 merged-pull-requests`, `6 hours` or `1 days` (rule 10)")
+            bad.append(
+                f"{name}: `every` is written like `10 merged-pull-requests`, `6 hours`, `1 days` or `never` (rule 10)"
+            )
         if "touching" in a:
-            if not str(a.get("every", "")).endswith(" merged-pull-requests"):
+            every = str(a.get("every", ""))
+            if every != NEVER and not every.endswith(" merged-pull-requests"):
                 bad.append(f"{name}: `touching:` stands only beside a count of merged pull requests (rule 10)")
             elif why := audit_globs.problem(a["touching"]):
                 bad.append(f"{name}: `touching:` {why} (rule 10)")
@@ -770,6 +775,11 @@ def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dic
                 bad.append(f"{here}.{k}: has nothing under it, and the flow sets no `{k}:` to take off")
                 continue
             taken.setdefault(key, []).append(k)
+        # hours or days take the built-in's `touching:` off, as the Flows page's unit change does (§4.9c, TD-3644)
+        timed = "every" in taken.get(key, []) and TIMED.fullmatch(str(audit.get("every", "")))
+        if timed and "touching" not in keys and "touching" in audit:
+            del audit["touching"]
+            taken[key].append("touching")
     return {k: taken[k] for k in audits if k in taken}
 
 

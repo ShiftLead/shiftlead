@@ -461,3 +461,32 @@ def test_ao_flow_check_takes_a_builtins_name_and_reads_the_repos_settings_as_the
         assert f"PROBLEM: {DW}.audits.docs-audit.fixes: " in capsys.readouterr().out
     assert cli.main(["flow", "check", "design-wise"]) == 0, "without --repo it is checked as defined"
     assert cli.main(["flow", "check", "no-such-flow"]) == 1
+
+
+@pytest.mark.parametrize("every", ["180 days", "never"])
+def test_a_repo_sets_an_audits_every_and_the_builtins_touching_goes_with_a_time_clock(every):
+    """TD-3644 (§4.9c *`every: never` turns an audit off*): both audits of `design-wise` carry a `touching:`, which
+    rule 10 allows beside a count of merged pull requests or `never` alone."""
+    got = laid({"design-wise": {"audits": {"docs-audit": {"every": every}, "tests-audit": {"every": every}}}})
+    assert got.problems == []
+    for audit in got.doc["audits"]:
+        assert audit["every"] == every
+        assert ("touching" in audit) is (every == "never"), "`never` keeps the built-in's globs"
+    keys = ["every"] if every == "never" else ["every", "touching"]
+    assert got.doc[flow3.REPO_SET] == {"docs-audit": keys, "tests-audit": keys}
+
+
+def test_a_repos_own_touching_beside_hours_or_days_is_refused():
+    got = laid(docs_audit({"every": "180 days", "touching": ["src/**"]}))
+    assert any("`touching:` stands only beside" in p for p in got.problems), got.problems
+    assert laid(docs_audit({"every": "never", "touching": ["src/**"]})).problems == []
+    assert laid(docs_audit({"every": "3 weeks"})).problems != []
+
+
+def test_ao_flow_check_passes_a_repo_that_turns_an_audit_off_or_slows_it(tmp_path, capsys):
+    pin = tmp_path / "docs" / "cadence.toml"
+    pin.parent.mkdir()
+    pin.write_text(PIN)
+    for every in ("180 days", "never"):
+        (tmp_path / ".shiftlead.yml").write_text(yaml.safe_dump({"flows": docs_audit({"every": every})}))
+        assert cli.main(["flow", "check", "design-wise", "--repo", str(tmp_path)]) == 0, capsys.readouterr().out
