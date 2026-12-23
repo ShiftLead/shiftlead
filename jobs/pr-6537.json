@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-6537",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-23T20:24:13.285439+00:00",
@@ -16,6 +16,17 @@
  "waits": null,
  "person_line": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "Superseded: already closed with a comment. The conflict in TD-3536.md was why it was red; main records the open point (#6675) and TD-3536's open design #6687 adds the TD-3343 case's builds.",
+   "by": "ao-shiftlead-job-pr-6537",
+   "to": "closed",
+   "head": "c01779e91d9c0251e960bef613cd8640d2578d17",
+   "at": "2026-12-23T21:29:07Z"
+  }
+ ],
+ "closed_at": "2026-12-23T21:29:07Z",
+ "closed_holder": "ao-shiftlead-job-pr-6537"
 }
