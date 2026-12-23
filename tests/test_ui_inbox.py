@@ -3782,7 +3782,7 @@ def test_every_button_has_one_hover_one_press_and_one_ring():
     for state in (":hover", ":active", ":focus-visible"):
         mine = [s for s in rules if ".btn" in s and state in s]
         assert len(mine) == 1 and mine[0].startswith(f".btn{state}"), (state, mine)
-    assert ".btn:hover:not(:disabled)" in css and ".btn.primary { --btn-wash: transparent;" in css
+    assert ".btn:hover:not(:disabled)" in css and ".btn.primary { --btn-wash: var(--primary-hover); }" in css
 
 
 @pytest.mark.integration

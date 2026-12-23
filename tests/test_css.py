@@ -200,5 +200,5 @@ def test_the_amber_word_is_needs_word_off_the_amber_tint():
 
 def test_the_filled_button_darkens_by_its_own_colour():
     css = CSS.read_text(encoding="utf-8")
-    assert ".btn.primary:hover:not(:disabled) { background-color: var(--primary-hover);" in css
+    assert ".btn.primary { --btn-wash: var(--primary-hover); }" in css
     assert ".topbar .btn.primary { height: 26px; }" in css, "+ New takes --primary as every filled button does"

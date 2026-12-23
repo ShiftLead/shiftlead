@@ -162,7 +162,7 @@ html.phonefocus body { padding: 0; }
 .btn[hidden] { display: none; }  /* .btn sets display, which beats [hidden]: Settings' Cancel showed always (TD-296 #2) */
 .warn[hidden] { display: none; }  /* .warn sets display too: the Add entry form's error note drew as an empty orange box (TD-668) */
 .sugg[hidden] { display: none; }  /* .row sets display: a board decide hides its answers on the press (rule 4, TD-1321) */
-.btn.primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+.btn.primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
 .btn.danger { color: var(--stalled-fg); border-color: #e5b4b4; }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--strong); }
 .btn.light { background: transparent; color: var(--topfg); border-color: #4b5563; height: 26px; } .topbar .btn.primary { height: 26px; }  /* + New ▾, the bar's one filled button in both themes (§4.5a *the bar's three groups*) */
@@ -172,11 +172,10 @@ html.phonefocus body { padding: 0; }
 .btn.on { background: var(--ended-bg); color: var(--fg); }
 /* §4.5a **a control's look** (§4.5 screen 6 *A control answers the press*, TD-340): one hover, one
    press and one focus ring for every `.btn`, whatever its variant — the wash is a layer over the
-   variant's own colour, so a variant differs at rest and in nothing else; a filled one darkens instead
-   (`--btn-wash` transparent, `--btn-shade`), and a disabled one keeps its dimmed look and takes neither */
+   variant's own colour, so a variant differs at rest and in nothing else; the filled one's wash is
+   `--primary-hover`, which covers its own colour (its border is transparent, so the edge takes it too), and a disabled one keeps its dimmed look and takes neither */
 .btn { --btn-wash: var(--hover); --btn-shade: brightness(1); }
-.btn.primary { --btn-wash: transparent; }
-.btn.primary:hover:not(:disabled) { background-color: var(--primary-hover); border-color: var(--primary-hover); }
+.btn.primary { --btn-wash: var(--primary-hover); }
 .btn.light { --btn-wash: rgba(255, 255, 255, .12); }
 .btn:hover:not(:disabled) { background-image: linear-gradient(var(--btn-wash), var(--btn-wash)); filter: var(--btn-shade); }
 .btn:active:not(:disabled) { background-image: linear-gradient(var(--btn-wash), var(--btn-wash)); filter: var(--btn-shade) brightness(.94); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .28); }
