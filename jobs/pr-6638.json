@@ -5,18 +5,36 @@
  "object": "6638",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6638",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T141816Z",
  "pr": 6638,
- "entered_at": "2026-12-23T14:50:43Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-23T14:53:36Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "80f6577cd2e0d477ea939e642283cb0e6ab916a6",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 80f6577cd. 2 findings, 1 blocking; neither changes what the code should do. 1 (blocking) docs/design/4.5a-controls.md, row 'Queue card: \u22ef' (line 172): the added lead-in 'The card's page's card, until TD-3495; the Queue draws the ticket card (rows Queue card, the ticket)' is not what the code does. The Queue's ticket card draws \u22ef too (queue_ticket.html: the header's, and one per question box, holding the moves, Lift the hold / Go now, Back to design\u2026, Done\u2026, Open and the item's controls), none of the 'Queue card, the ticket' rows is a \u22ef row, and the same row still says 'Drawn on the Queue and on the card's page alike'. Take the lead-in off this row, or word it to say which parts (the header-card rows) are the card's page's and that the ticket card has a \u22ef of its own (\u00a74.5 screen 12 The ticket card). 2 (minor) docs/design/4.5-ui.md:3539: 'a synopsis's links, the end of the title' holds only where the card is headed by its top entry: queue_ticket.html draws synopsis(t.synopsis) only when lead.qid == t.qid; otherwise the ticket card draws no synopsis link and it is on the card's page. Say so. The other changed sentences match the code.",
+   "by": "ao-shiftlead-fact-check-job-pr-6638",
+   "to": "build",
+   "head": "80f6577cd2e0d477ea939e642283cb0e6ab916a6",
+   "at": "2026-12-23T14:53:36Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
