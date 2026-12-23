@@ -2,19 +2,19 @@
  "id": "TD-3495",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3495",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3495",
  "pr": 6633,
- "entered_at": "2026-12-23T16:33:48Z",
+ "entered_at": "2026-12-23T16:40:28Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "dfe7b3a9954b3a429fd69b4baafee85934adc01a",
+   "head": "004dbeaea47f2eddeb6c6a8291b0d5e142dc75b9",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -355,6 +355,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:33:48Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 004dbeaea47f2eddeb6c6a8291b0d5e142dc75b9. The protected change (src/sessionorc/queue.py: card_index carries the synopsis's commit and whether the design is the entry's own) is right. The two findings of the protected read at dfe7b3a99 are fixed for the folds they named. The eight changed or related test files I ran pass (98 tests, browser ones included), cadence/precheck is green on this head, and the four screenshots match their lines. Two small things must change. BLOCKING 1. The notes fold cannot be shut on a card's page. Reproduced in Chromium on the seeded home's /card/samscrape#TD-1010, nothing injected: press \"1 note\"; its toggle events are open=false, then open=true 22 ms later, and it stays open though AO.shutFold(<its key>) is true. Cause, read from app.js: shutting a fold fires the lists' toggle listener, which calls release(), then patch(), then openFolds(), and openFolds sets open = true on every details.qread. main's openFolds forces it too, but this PR rewrites that function and writes the rule it breaks: \"What the person opened or shut on the page is no change to a re-read\" (4.5-ui.md, The ticket card's page). The new test covers the n done and full notes folds only. Have openFolds skip a fold the person shut (AO.shutFold), and add the notes fold to test_card_page_folds_browser.py: shut at once, and still shut after an unchanged and a changed re-read. BLOCKING 2. A design's synopsis is dropped from the panel once its question is answered and is still landing (raised as not blocking in the review at this head; I hold it as blocking). Confirmed by rendering one item in each place: asked, the panel has the synopsis and the context; in wants.read.waiting as waiting, handed or applying, the context alone. cardpage.synopses() reads decide, do, with_you and answered, while the ticket also draws acted_on(wants). By patch()'s code the next re-read then swaps the panel's words for the shorter ones once the pointer is off it (that swap I read, and did not run in a browser), so the text the page exists to show goes and what is below moves up, on a page that says \"nothing here moves\". Read acted_on(wants) in synopses() too, and test it. Also there: about() skips a with_you, answered or landing item with no context (`sec != 'with_you' or ti.context`), so with the synopsis restored a design question that has no context would still draw no panel on a fresh load. Let `words` count in that test. NOTE, no finding: the branch conflicts with main in docs/design/4.5a-controls.md, so it needs a merge of main.",
+   "by": "ao-shiftlead-protected-read-td-3495",
+   "to": "build",
+   "head": "004dbeaea47f2eddeb6c6a8291b0d5e142dc75b9",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3495",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:33:56Z",
+    "ended": "2026-12-23T16:40:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 439014,
+      "cache_write": 121761,
+      "input": 12,
+      "output": 6607,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.194
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 28,
+      "output": 15994,
+      "cache_read": 1990866,
+      "cache_write": 180688,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1637
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:40:28Z"
   }
  ],
  "intent": null,
