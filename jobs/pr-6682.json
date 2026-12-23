@@ -5,19 +5,26 @@
  "object": "6682",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6682",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3701/live",
  "pr": 6682,
- "entered_at": "2026-12-23T20:07:11Z",
+ "entered_at": "2026-12-23T20:08:01Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9ed1628bceda666bf1304d14d0ce5976805bbeb3",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "9ed1628bceda666bf1304d14d0ce5976805bbeb3",
    "at": "2026-12-23T20:07:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read 9ed1628bc: one file, the Blocked by line removed and one Log line added. Check re-run by hand: origin's promote/live tag is 55a9381cb, docs/ledger/TD-3701.md there holds the **Event (live):** line, and #6633's merge 0042d1bd5 is an ancestor of it. cadence/precheck is green on the head.",
+   "by": "ao-shiftlead-review-job-pr-6682",
+   "to": "protected-read",
+   "head": "9ed1628bceda666bf1304d14d0ce5976805bbeb3",
+   "at": "2026-12-23T20:08:01Z"
   }
  ],
  "closed_at": null
