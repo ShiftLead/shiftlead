@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3540",
+ "holder": null,
  "branch": "design-td-3540",
  "pr": 6691,
  "entered_at": "2026-12-23T22:31:08Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:31:08Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at d13e28bf2. Ready: the facts I checked hold (main_checkout and worktree_root in code, the lock's callers, cancel on forget, contractmatch's .dockerignore now naming .claude/worktrees). The earlier reads' findings stand and are not counted again. Two new, both minor. 1. minor, \u00a74.4a 'Docker still applies the ignore rules': 'Lines are read as docker reads them' lists what is dropped but not the blanks after a '!'. Tried on kmaster's docker 28.2.2: with 'vendor' then '! vendor/keep', vendor/keep is sent. A reader built from the list takes the leading name as ' vendor', leaves vendor out of the copy, and the build lacks the file, against 'never too little'. TD-3771 has no test for it. 2. minor, TD-3771 Fix 1 and the TD-3541 note: the walk is said to yield 'what would be sent', but it yields what is copied, a superset by the design's own 'may copy too much' (nothing is left out for certain without a context .dockerignore, or past a '!' line with a leading wildcard). TD-3541 measuring from it would over-count what docker is sent and could refuse a build that fits.",
+   "by": "ao-shiftlead-fact-check-td-3540",
+   "to": "merge",
+   "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3540",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:32:13Z",
+    "ended": "2026-12-23T22:33:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 359358,
+      "cache_write": 74907,
+      "input": 12,
+      "output": 5187,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3875
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:33:28Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3540": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
