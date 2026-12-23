@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3520",
+ "holder": null,
  "branch": "design-td-3520",
  "pr": 6593,
  "entered_at": "2026-12-23T07:42:54Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T07:42:54Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "SHIP at 71cff0714, none blocking. Done when is met: limited is read from the 402 status, usage from the billing method, three builds filed. New: 1. grok-reader's unified.jsonl shows the billing reply still at 99.0 at 2s and 18s after the 402 (02:36:23.690, 02:36:39.714), 100.0 first at 02:37:10; the decision doc quotes only the last. With TD-3627 a reading fetched in that window passes the 'taken after it' lift with no cap, so limited goes idle and the next ring meets the 402 again. Say so in 4.3, or have TD-3627 require a newer reading, with a test. The second read's seven, confirmed: 2. TD-3625 puts the backstop drop in rpc_hook; queued events go from _reconcile straight to _apply_event, so it belongs there, with a test. 3. Synopsis assumptions omit that a 402 payload's errorDetails starts 'API error (status 402' (none captured). 4. Nothing in the evidence shows the tool working at 100 on a prepaid balance or on-demand room: cite it or list it as assumed. 5. limit_dialog is not in the 4.3 adapter contract block. 6. Synopsis omits that until TD-3627 a limited session goes idle after 15 minutes and is rung again, and states as fact that the box outlives the week's reset, which was not seen. 7. The lift for the 403 and free-plan 429 texts needs the reading to say 100; no evidence for either. 8. With a subagent's prompt over a hook's limited, the backstop idle is not dropped and clears limited_hook_at: say 'limited, or limited beneath an open prompt'.",
+   "by": "ao-shiftlead-fact-check-td-3520",
+   "to": "merge",
+   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3520",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T07:43:09Z",
+    "ended": "2026-12-23T07:44:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 431216,
+      "cache_write": 104956,
+      "input": 12,
+      "output": 4829,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5113
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T07:44:38Z"
   }
  ],
  "intent": null,
@@ -161,5 +207,10 @@
   "ao-shiftlead-fact-check-td-3520": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
