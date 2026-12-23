@@ -2,19 +2,19 @@
  "id": "TD-3498",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3498",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
- "entered_at": "2026-12-23T20:04:23Z",
+ "entered_at": "2026-12-23T20:07:36Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e908e72de67eb426eb6340847e52147ee2064e91",
+   "head": "4dfe1acf4fe299455337e26f4347712abb790cd3",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "e908e72de67eb426eb6340847e52147ee2064e91",
@@ -302,6 +302,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T20:04:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4dfe1acf4fe299455337e26f4347712abb790cd3 (design only). The second read's five findings are answered in the text. 2 findings, 1 blocking. 1. BLOCKING (the list added this round, against the place list). design \u00a74.5 screen 12, \"The find reads the card's page too\", searches a card's block (\"the card's own words (its block, Under way, its notices)\"). \"Not searched\" then leaves out \"the words that say where a card stands or how much is on it, which many cards share\", naming the repo and the place, but only as the page's own line. The block the Queue's card draws is made of such words: its word (You, Working, In review) and on every Up next card a line \"next in <repo>\" or \"No. 7 in <repo>\" (ui/ticket.py block(); the table under \"The ticket card\"). One builder indexes the block whole, so \"shiftlead\", \"next\" or \"working\" keeps every such card with no Matches line; another drops those words. The synopsis tells the person the group, repo and team are not searched. The quiet \"blocked\"/\"waiting\" word under an Up next card's title (ticket card, .qsword) and \"held\" are in neither a place nor the list, which the text calls a fault in the build. Fix: say which of the block's word and lines are searched (a holder's name or a wait may well be; \"next in / No. n in <repo>\" by the section's own reason not), put the quiet word on one side, and make TD-3760's test and the synopsis follow. 2. Not blocking. \"A landing waits for the answer\" holds the landing \"until the first answer for those words is drawn\" wherever find= is in the address. Words all under three characters and not an id are never asked (\"When it is asked\"), so there is no answer, failure or ten seconds: /queue?find=ab#TD-5 with TD-5 hidden would neither land nor drop the pick. The scroll-offset rule beside it says \"words the server is asked for\"; the landing rule and TD-3760 step 5 need the same words.",
+   "by": "ao-shiftlead-first-read-td-3498",
+   "to": "design",
+   "head": "4dfe1acf4fe299455337e26f4347712abb790cd3",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T20:05:37Z",
+    "ended": "2026-12-23T20:07:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1279572,
+      "cache_write": 126757,
+      "input": 28,
+      "output": 9839,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7334
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 36915,
+      "cache_read": 3603638,
+      "cache_write": 317887,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0012
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T20:07:36Z"
   }
  ],
  "intent": null,
