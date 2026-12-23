@@ -286,6 +286,16 @@
     try { p = JSON.parse(sessionStorage.getItem("ao.press") || "null"); } catch (e) { p = null; }
     return p && p.n > 0 && (now === undefined ? Date.now() : now) - p.at < AO.PRESS_AGE ? p.n : 0;
   };
+  // §4.5 *Responsiveness* rule 4 *Unasked reads are spaced* (TD-3482): is a move inside the page's own press? For
+  // `AO.PRESS_AGE` after a press is answered (`AO.pressNow`), and after an operation of this tab's own ends — a time of
+  // its own (`ao.opend`), since a press answered *running* has spent its age by then; it renews no press serial
+  AO.opEndNow = () => { try { sessionStorage.setItem("ao.opend", String(Date.now())); } catch (e) { /* no storage */ } };
+  AO.pressNear = (now = Date.now()) => {
+    if (AO.pressNow(now)) return true;
+    let at = 0;
+    try { at = Number(sessionStorage.getItem("ao.opend")) || 0; } catch (e) { /* no storage */ }
+    return at > 0 && now - at < AO.PRESS_AGE;
+  };
   // …a re-read's query with it: `press=<n>` where a press of this page's is within its age
   AO.withPress = (q) => { const n = AO.pressNow(); if (n) q.set("press", String(n)); return q; };
 
@@ -370,7 +380,8 @@
     opStore.put(id, { started: started || "", msg: msg || "" });
     opMineAdd(id);
     return new Promise((resolve, reject) => {
-      opWaiters[id] = (end) => { delete opWaiters[id]; opStore.drop(id); (end.ok ? resolve : reject)(end.value); };
+      // the operation's end, done, failed or unknown to the home: the gate's press window counts from it
+      opWaiters[id] = (end) => { delete opWaiters[id]; opStore.drop(id); AO.opEndNow(); (end.ok ? resolve : reject)(end.value); };
       opPollSoon();
     });
   };
@@ -458,6 +469,7 @@
         return;
       }
       opStore.drop(i);
+      AO.opEndNow();  // found ended, or unknown: the press window counts from this load (TD-3482)
       // ended while the tab was between pages: its counts, and a re-read that waits on them, since this load's rows
       // were read without them
       if (o && o.counts) { AO.rowsAt(o.counts); reread = true; }
@@ -3514,7 +3526,10 @@
     // The Org reads it at load too: its number is server-rendered, but the team headers' *answered
     // for you* marks are counted in the browser (§4.9b) and would otherwise wait a whole poll.
     if (location.pathname !== "/inbox") AO.refreshInboxCount();
-    setInterval(() => { if (AO.refreshInboxPage) AO.refreshInboxPage(); else if (!streamsUp) AO.refreshInboxCount(); }, 20000);
+    // …and on a Queue's or a card's page it is an unasked read (`AO.pollInboxPage`, TD-3482)
+    setInterval(() => {
+      if (AO.pollInboxPage) AO.pollInboxPage(); else if (AO.refreshInboxPage) AO.refreshInboxPage(); else if (!streamsUp) AO.refreshInboxCount();
+    }, 20000);
   }
   // a page drawn before the UI's first build of its rows says they are still loading (§4.4 *The rows a page draws*,
   // TD-3217): read again every two seconds while it says so, whatever stream the page has
@@ -7041,37 +7056,54 @@
   // drawn; `blocked()` is true while a card is dragged. An ask is `{whole, anchor}`, how its read is drawn and the card a
   // back-forward return is anchored on: the read's own, so one that is out takes nothing from a later ask. Asks joined
   // into one read are whole where any was, on the last anchor given. `ask` answers with a promise of its read's end.
-  AO.readGate = function ({ send, blocked, wait = 1500 }) {
-    let out = null, next = null, timer = null;
+  // **Unasked reads are spaced** (TD-3482): a move's (`moved`) and a poll's (`poll`) is sent no sooner than `least`
+  // after the gate is made and after the end of the last read of any kind, save a move inside the page's own press.
+  AO.readGate = function ({ send, blocked, wait = 1500, least = 5000 }) {
+    let out = null, next = null, timer = null, due = 0;
+    let free = Date.now() + least;  // no unasked read before this
+    let owed = false;  // an unasked read a read that is out has yet to be followed by
     const make = () => { const a = { whole: false, anchor: null, back: false }; a.done = new Promise((res) => { a.end = res; }); return a; };
     const join = (a, o) => { a.whole = a.whole || !!o.whole; if (o.anchor) a.anchor = o.anchor; if (o.returned) a.back = true; return a.done; };
+    const drop = () => { if (timer !== null) clearTimeout(timer); timer = null; owed = false; };  // the waiting unasked read
     function go() {
       if (out || !next || (blocked && blocked())) return;
       const a = out = next; next = null;
       let p;
       try { p = Promise.resolve(send(a)); } catch (err) { p = Promise.reject(err); }
-      p.catch(() => {}).then(() => { out = null; a.end(); go(); });
+      p.catch(() => {}).then(() => {
+        out = null; free = Date.now() + least; a.end();
+        const after = owed; owed = false;
+        go();
+        if (after && !out && !next) unasked(false);
+      });
     }
-    // read at once, or once when the read that is out, or the drag, ends. A page returned to tells it twice
-    // (`returned`: it is visible, it is shown): the second joins the first's read where that is out or waiting
+    // read at once, or once when the read that is out, or the drag, ends; an unasked read waiting joins it. A page
+    // returned to tells it twice (`returned`: it is visible, it is shown): the second joins the first's read where that
+    // is out or waiting
     function ask(o) {
       o = o || {};
       const back = o.returned && [next, out].find((a) => a && a.back);
       if (back) return join(back, o);
+      drop();
       next = next || make();
       const done = join(next, o);
       go();
       return done;
     }
+    // a read nobody asked for: the first starts the wait, the rest join it, as they join one not yet sent. `press`: a
+    // move inside the page's own press waits `wait` alone, and is sent at the end of a read that is out
+    function unasked(press) {
+      if (next) return;
+      if (out) { if (press) ask(); else owed = true; return; }  // that read may have been answered before the move
+      const now = Date.now(), at = press ? now + wait : Math.max(now + wait, free);
+      if (timer !== null) { if (due <= at) return; clearTimeout(timer); }
+      due = at;
+      timer = setTimeout(() => { timer = null; ask(); }, at - now);
+    }
     return {
       ask,
-      // a `rows` or a `counts` move: the first starts the wait, the rest join it; one that lands while a read is out may
-      // be later than its answer, so one more read is sent when it ends
-      moved() {
-        if (timer !== null) return;
-        if (out) { ask(); return; }
-        timer = setTimeout(() => { timer = null; ask(); }, wait);
-      },
+      moved() { unasked(AO.pressNear()); },  // a `rows` or a `counts` move
+      poll() { unasked(false); },
       // a hold that begins makes every whole read already asked a patch and lets its anchor go; a later ask is its own
       held() { [out, next].forEach((a) => { if (a) { a.whole = false; a.anchor = null; } }); },
       hidden() { [out, next].forEach((a) => { if (a) a.back = false; }); },  // the next return is another
@@ -7415,6 +7447,7 @@
       AO.openEntry(e.target.closest(".mailrow").dataset.msg);
     });
     if (typeof AO.refreshInboxPage !== "function") AO.refreshInboxPage = () => gate.ask();
+    AO.pollInboxPage = () => gate.poll();  // the top bar's tick: unasked (TD-3482)
     // the page as served is the first reading, but where it drew no card: its first client read opens the address
     if (drawnCard() || $(".qdline", lists)) { opened = true; readingHtml = lists.innerHTML; reading = parse(readingHtml); tag = lists.dataset.etag || ""; }
     openFolds(lists);
@@ -7422,7 +7455,7 @@
     showAddress();
     const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
     gate.ask({ whole: !!nav && nav.type === "back_forward" });
-    setInterval(() => { if (!streamsUp) gate.ask(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
+    setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // the kept rows moved (§4.4 *The rows a page draws*, TD-3192): read again once, after the build, never on an
     // event alone — a `queue` event is a build first, and its `rows` follows
     let rowsRev = null;
@@ -9187,7 +9220,7 @@
     countedWith = countKey();
     wire();
     showHash();
-    setInterval(() => { if (!streamsUp) reread(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
+    setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
     // an Inbox item drawn on a card opens its message page as the Inbox's does: Back returns here, and j / k
     // step through the items this page draws (§4.5 screen 6 *Where a row is drawn*)
     box.addEventListener("click", (e) => {
@@ -9201,6 +9234,7 @@
     });
     // a press on a row drawn here by the Inbox's renderer refreshes this page's lists (TD-771)
     if (typeof AO.refreshInboxPage !== "function") AO.refreshInboxPage = reread;
+    AO.pollInboxPage = () => gate.poll();  // the top bar's tick: unasked (TD-3482)
     // the kept rows moved (TD-3192): read again once the build is kept, not on the `queue` event before it
     let rowsRev = null;
     connectEvents((ev) => {
