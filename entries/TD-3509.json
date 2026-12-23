@@ -2,17 +2,17 @@
  "id": "TD-3509",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3509",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3509",
  "pr": 6598,
- "entered_at": "2026-12-23T09:12:14Z",
+ "entered_at": "2026-12-23T09:16:31Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f8b87a2230f4bd6b7dffba7be538d5eb06242aa8",
+   "head": "d19edc090ebe28afab8437dfed563af98f8d3681",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T09:12:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6598 at d19edc090: changes wanted, 6 findings, 2 blocking. All in docs/design/4.4-host-agent.md \"The sweep's lifts land together\" unless named. 1 (blocking) Nothing paces the landing of a PR left open. \"No state is kept\" beyond the PR (also TD-3632 Fix), the home works \"on the ticks that follow\", and \"still merges one that is its to land and has come to pass\". A head with a green precheck that the merge check refuses (second review-row refusal that day, or another row) is indistinguishable from a new one, so the home runs the whole merge gate on it (300 s bound, event checks against the forge) on every tick for as long as it stays open. The same holds for a gate with no reading, and for a precheck run that ends with no status recorded, which would be started again each time. The sync road it borrows bounds these with kept entries: one check per head (sync.settled), SYNC_TRIES, SYNC_PRECHECK_WAIT. Say what is kept per head, or how often a refused head is gated again. 2 (blocking) \"A pass ... leaves out every gate an open one's `- lift:` lines name\" is not limited to the org's own PR. The design will not run or merge a fork's or another login's lifts/ PR, but by this text one whose body names gates keeps them from lifting for as long as it stays open; a stranger's fork PR needs no diff at all. Today's _lift at least requires the PR's diff to add the `gate lifted:` line. Say the lines are read only from a PR that passes the org's-own test (and what a foreign one holds, if anything). 3 (minor) 4.5a-controls.md, Inbox row: red PR: the lifts row's line offers \"the failing checks, conflicting, or the merge check refused it\". The home keeps no state, so it cannot know the third after the gate ran; and there are no words for a green or pending PR left open for another reason (a pin with no verdict, a waiting precheck, a reader's comment). 4 (minor) docs/synopses/TD-3509.md, \"Entries whose wait has ended become ready in minutes\": the sweep runs once a UTC day (and after a live tag push), so a pr-merged or file-contains event that passes at noon waits for the next day's pass. Only the landing after the pass gets faster. 5 (minor) The synopsis's \"What it assumes\" leaves out that the home's precheck can start only while the registered checkout is on origin's default branch and clean, and no other precheck of the repo runs (sync step 4, precheck_blocked). Where that fails for an hour, every lift is a session's again. 6 (minor) \"a last line Written by the sweep at <sha>, which is how the home knows its own work\": every session shares the home's login and can write that line. A hand-made lifts/ PR lifting a host-log gate on well-formed evidence passes the shape test and the merge check (which does not re-run host-log) and is merged unread. Either say this is accepted or keep the pushed sha at the home.",
+   "by": "ao-shiftlead-first-read-td-3509",
+   "to": "design",
+   "head": "d19edc090ebe28afab8437dfed563af98f8d3681",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3509",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T09:13:12Z",
+    "ended": "2026-12-23T09:16:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2000990,
+      "cache_write": 188971,
+      "input": 30,
+      "output": 21127,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1673
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 18733,
+      "cache_read": 1781773,
+      "cache_write": 159708,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0044
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T09:16:31Z"
   }
  ],
  "intent": null,
