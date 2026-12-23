@@ -2,18 +2,19 @@
  "id": "TD-3209",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3209",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3209",
  "pr": 6600,
- "entered_at": "2026-12-23T10:09:49Z",
+ "entered_at": "2026-12-23T10:15:34Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "7fe189fc3d7233c553eb33bc2856a7ace3aca4a8",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "7fe189fc3d7233c553eb33bc2856a7ace3aca4a8",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T10:09:49Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7fe189fc3d7233c553eb33bc2856a7ace3aca4a8, and merged onto origin/main (70d03133d) in a scratch clone. At its own head the work does what the entry says: the state, rule 13's waiting, the gate's mark and limit_words match the design, the six limit and stuck test files pass (190), precheck is green, and both screenshots match their lines. The problem is what it does once merged. BLOCKING 1. On current main the Queue page never says \"limited\"; a paused holder's card reads \"Working\". TD-3494 (#6563) merged after this branch was cut, and the Queue now draws queue_ticket.html through ui/ticket.py instead of queue_card.html and queue_row.html. The merge has no text conflict, so nothing flags it. ticket._words knows only \"with you in\", \"held by\", \"in review\", \"red PR\" and \"stalled\", so the new state `limited` reads as no word, and block() falls through to its last in_progress line. I rendered the merged tree with one claim held by a gated idle record, then by a `limited` one: both draw a green block \"Working\" with no session name, no Focus link, no \"80%\" and no hover, and Under way leaves the entry out. With a green PR open the card also reads \"Working\" with no link. So a session that is stopped is shown as at work, and the Done when (\"reads limited \u00b7 n% ... each a link to the holder's Focus with the limit in its hover, the holder pill beside it drawing a violet dot\") holds only on /card/<id> and the Repo page, not on the Queue. No open entry I found covers it. What must change: merge main in; give the ticket's block and its Under way line a reading of `limited` (word from holder.limit, link to the Focus, the limit in the hover); write that row into section 4.5 screen 12 \"The block\" table, the Under way rule and the 4.5a ticket row in this PR, since neither names it today; add a test that renders queue_ticket.html for a gated and a tool-limited holder, alone and beside a held-by or in-review entry; and retake the Queue shots, since the committed ones show a card the Queue no longer draws. The present tests render queue_row.html and queue_card.html directly, which is why they still pass on the merged tree (I ran test_limit_holds, test_stuck_rows, the ticket tests, test_queue and test_usage_gate there: all pass). NOT BLOCKING 2. The PR body says the design markers were updated to built, but five places still say TD-3209 is not built: 4.2-state-feed.md \"Limited by your line\" (line 798, \"designed, not built: the Queue's row, TD-3209\") and line 856 (\"Until TD-3207's builds (TD-3210, TD-3211, and TD-3209 for the Queue)\"); 4.4-host-agent.md \"A row's state\" (line 3470, \"limited ... designed, not built, TD-3209\"); 4.5-ui.md \"A holder's word opens the holder\" (line 3697); and docs/glossary.md \"limited\" (line 312, named by the last review too). The last review took 4.2 as already done; it is not. 3. The widths line covers /queue alone, and was read on the old card. After the merge run scripts/page_widths.py on the Queue, a card's own page, the Repo page and the Inbox, which are the pages this PR's templates draw, and say what it found on each.",
+   "by": "ao-shiftlead-protected-read-td-3209",
+   "to": "build",
+   "head": "7fe189fc3d7233c553eb33bc2856a7ace3aca4a8",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3209",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T10:10:18Z",
+    "ended": "2026-12-23T10:15:34Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 869877,
+      "cache_write": 153574,
+      "input": 18,
+      "output": 9218,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.587
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T10:15:34Z"
   }
  ],
  "intent": null,
