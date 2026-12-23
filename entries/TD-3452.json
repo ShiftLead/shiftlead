@@ -2,17 +2,17 @@
  "id": "TD-3452",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3452",
+ "stage": "design",
+ "holder": null,
  "branch": "td3452-design-role-guides",
  "pr": 6564,
- "entered_at": "2026-12-23T05:52:38Z",
+ "entered_at": "2026-12-23T05:58:37Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7a786856260dfe3a3af611b69e2a0d25ee208783",
+   "head": "a007c488e0d0a527ed8bfea546bbc26ef0e21129",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T05:52:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6564 at a007c488. Two findings, both blocking. 1. The designer's, auditor's and session guides already exist, and the PR says they do not. agent-cadence#TD-322 merged as agent-cadence#371 at 2026-12-23 04:53Z (8c767f46), before this branch's head commits; files/docs/guides/ there holds all five. So these are false: the board item's Caveats (\"still to be written\"), the synopsis (\"when the rulebook's own project has written theirs\"), TD-3590's title, Why and `Blocked by: agent-cadence#TD-322`. It also loses work: TD-3589 bumps to agent-cadence main, so it takes #371, and its Fix then says TD-3590 \"has nothing left to do\". That drops TD-3590's reading of the designer, auditor, hunter, sweeper and manager briefs against their guides, and the list of repeated clauses beside OLDEST, which the design (design 5, How long the older words stay) and the history rely on. Fix: read the three guides now, or keep that reading in an entry TD-3589 cannot close; correct the board item, synopsis, PR body and TD-3590. 2. The designer guide clashes with a flow's design stage, and design 4.9c's new sentences do not cover it. guides/designer.md tells the session to take the design through its review rounds to a Go: fact-check at each round (4.8.8), take the verdict from review_stats.py (4.8.12), do its `next:` step (4.8.16) and send the Go to the person (4.8.15). Under a flow those are the review stages' and the home's. The added design-stage sentence says only that a review stage's read is the independent review, so \"run none of your own\". The standard design brief (briefs/standard/design.md) says nothing of rounds, verdict or Go, so \"the brief wins\" does not settle it; only this repo's supplement (docs/briefs/designer-ao-1.md) does, and another repo has none. A builder of TD-3588 would ship a design stage that is told to run rounds and ask for the Go itself. Fix: 4.9c's sentence for a design stage (and TD-3588 item 4) says the rounds, the verdict and the Go are the flow's too; check the same for the auditor guide against an audit run.",
+   "by": "ao-shiftlead-first-read-td-3452",
+   "to": "design",
+   "head": "a007c488e0d0a527ed8bfea546bbc26ef0e21129",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3452",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T05:53:42Z",
+    "ended": "2026-12-23T05:58:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 867601,
+      "cache_write": 102671,
+      "input": 22,
+      "output": 6635,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5638
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 58,
+      "output": 38533,
+      "cache_read": 3841461,
+      "cache_write": 330693,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0924
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T05:58:37Z"
   }
  ],
  "intent": null,
