@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3520",
+ "holder": null,
  "branch": "design-td-3520",
  "pr": 6593,
  "entered_at": "2026-12-23T08:54:33Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -32,7 +32,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "head": "a2f4b6165aaa44ca4e65cc16f8e60021bdd16cd2",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -361,6 +361,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:54:33Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "SHIP at a2f4b6165, four findings, none blocking. Checked: the 402 text, the 99/99/100 billing replies, the emptied auth.json on two homes, synopsis 30 lines. (1) A main-thread limited landing under an open prompt is kept by _keep_beneath with pending None, so _usage_limits (needs pending.kind limit) never lifts it, and the new backstop skip removes the idle_prompt that would have: TD-3625 should keep the limit pending in kept and test that order, lift included. (2) 4.3 and the decision record say a 429 has been retried up to 15 times: ~/.grok's log shows only attempt 1 of 15, and 429s ending the turn about 2.4s later (2026-12-22 15:33:09-11Z); idle still holds, but TD-3625's capture of a 429 out of retries may end at once. (3) 4.3 Bought credits reads 99 where prepaidBalance is 'not zero', while the record says signed cents: it should be above zero, else a negative balance reads 99 on a used-up plan; TD-3627 should test it. (4) Decision record says onDemandCap/onDemandUsed appear in two replies of 11 November: the logs also hold 48 of 14 November (grok-conformance); all zero, so the conclusion holds.",
+   "by": "ao-shiftlead-fact-check-td-3520",
+   "to": "merge",
+   "head": "a2f4b6165aaa44ca4e65cc16f8e60021bdd16cd2",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3520",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:54:57Z",
+    "ended": "2026-12-23T08:55:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 287996,
+      "cache_write": 94113,
+      "input": 10,
+      "output": 3129,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4365
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 11023,
+      "cache_read": 956347,
+      "cache_write": 118269,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.679
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:55:55Z"
   }
  ],
  "intent": null,
@@ -421,5 +474,9 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "a2f4b6165aaa44ca4e65cc16f8e60021bdd16cd2",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
