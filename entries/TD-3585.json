@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -56,15 +56,13 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-23T13:04:54Z",
  "spent_before": {
   "ao-shiftlead-build-td-3585": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": 6628,
- "merging": {
-  "head": "a53ff01520361a31e006840828ae09c730087f5f",
-  "stage": "build",
-  "outcome": "check-waits"
- }
+ "merging": null,
+ "clearing": null,
+ "carried": null
 }
