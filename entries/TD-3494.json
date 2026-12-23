@@ -2,17 +2,17 @@
  "id": "TD-3494",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3494",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3494",
  "pr": 6563,
- "entered_at": "2026-12-23T08:05:14Z",
+ "entered_at": "2026-12-23T08:23:43Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "fcae102131b56db04d8377c32aa1225b13aa0b05",
+   "head": "278388affd5ab233b386526a91076be3f9bae631",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:05:14Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 278388affd5ab233b386526a91076be3f9bae631. The five findings of the earlier review are fixed, and the new tests hold them. The affected test files pass here (ticket card, Queue, page bytes, promote line, menu fill, re-read, widths, rest, 304). The four screenshots match their lines and the ledger and history are in order. Two things still go against the design. BLOCKING 1. A refused press on another question of the same card throws away the words typed in the open box. The box is no longer modal, so with 'Something else\u2026' open on question A the person can press an answer on question B. If that is refused (a 409), app.js dispatches 'ao:refused', whose handler sets 'freed'. holds() then returns false before it looks for '.qsay', and patchCard swaps the whole card with swapIn. Nothing saves the text, so the box and its words go, and AO.keptWords stays empty. Reproduced in Chromium on the seeded home of tests/test_ui_reread_browser.py: open the box on the two-question card (samscrape#TD-20200), type words, let a reading change the card's title (the box correctly holds it), then dispatch ao:refused for that card, as the refusal path does. Result: no .qsay, keptWords {}. Design \u00a74.5 *The buttons*: the box 'holds its card as an open box does now, keeps its words through every redraw'. The hold's end on a refusal was safe while the box was a dialog. Keep the box's node or its words through that patch: for example patch unit by unit around it, with quiet() also refusing a unit that holds a .qsay (today it tests only focus and open menus, and focus is on the other question's button). Add a test beside say_refresh. 2. The quiet word *blocked* or *waiting* on an Up next card is not drawn. Design \u00a74.5 screen 12 *The block*: '*blocked* or *waiting* on an Up next card is a quiet word on the line under its title'. queue_ticket.html and ticket.py draw it nowhere: rest_waits() returns '' outside the Waiting and kept groups. I rendered an up_next card with status 'blocked' and one with 'waiting', and both show only '7, next in s'. The state is reachable: sessionorc/queue.py _status returns 'blocked' when any one entry is unreachable, while _wait puts a card in Waiting only when all the rest wait. The old card showed this word (queue_card.html line 75), so the person now loses it, and the PR's list of differences from the design does not mention it. Draw it, patch it with the other header parts, and test it. NOT BLOCKING 3. When a held or changed card is patched unit by unit, some values are left stale until Refresh, because HEAD_PARTS does not list them: '4 notes' (.qnotesn), the reason after the priority (.qwhy1, 'The rest waits until Dec 19'), the 'Part of' line's count and bar (.qpart) and the foot bar (.qtrack). The count beside them (.qcount) is patched, so 'n of m done' and its bar can disagree. Found by reading, not reproduced.",
+   "by": "ao-shiftlead-review-td-3494",
+   "to": "build",
+   "head": "278388affd5ab233b386526a91076be3f9bae631",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3494",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:05:43Z",
+    "ended": "2026-12-23T08:23:43Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1533775,
+      "cache_write": 173021,
+      "input": 30,
+      "output": 10827,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9076
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 14185,
+      "cache_read": 1267771,
+      "cache_write": 193622,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0863
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:23:43Z"
   }
  ],
  "intent": null,
