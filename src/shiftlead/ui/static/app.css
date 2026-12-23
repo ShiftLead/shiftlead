@@ -2586,6 +2586,9 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tktpage .qask .qabar > .qanswers { grid-column: 1 / -1; }
 .tktpage .qabar .qabarright, .tktpage .qanswers .qans, .tktpage .qask .qabar .qctl { display: contents; }
 .tktpage .qanswers > .sugglabel, .tktpage .qabar > .qrule { display: none; }
+/* *gone* lies where the first button was, taking no row of the list, so a gone item keeps its height */
+.tktpage .qask .sugg { position: relative; }
+.tktpage .qask .sugg > .qgonew { position: absolute; left: 0; top: 6px; white-space: nowrap; }
 .tktpage .qask .qabar > .btn, .tktpage .qask .qanswers .btn, .tktpage .qabar .qabarright > .btn { grid-column: 1; justify-self: stretch; }
 .tktpage .qanswers .alead { display: block; }
 .tktpage .qask .qanswers .alead, .tktpage .qask .qabar .qbwhat { grid-column: 2; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }

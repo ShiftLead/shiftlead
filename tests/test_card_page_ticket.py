@@ -65,6 +65,41 @@ def test_a_designs_synopsis_is_the_pull_requests_heads_and_is_escaped(tmp_path, 
     assert panel.count("qsynsec qsynrest") == 1
 
 
+ASKS = "Shall the design go?\n\nIt matters now.\n\nThe marker is quokka."
+
+
+def _panel(html: str) -> str:
+    return html[html.index('class="qpsec qaboutp"') : html.index('class="qpsec qleft"')]
+
+
+def test_a_builds_question_keeps_its_own_context_under_a_design_with_a_synopsis(tmp_path, monkeypatch, design):
+    build = {"s#TD-21": {**design["s#TD-20"], "own": False}}  # linked through `Part of:`: the parent's design
+    q = {**queue(), "design_prs": {**design, **build}}
+    c = client(monkeypatch, tmp_path, fake(q, [mail("m1", ASKS, about="TD-21")]))
+    panel = _panel(page(c, "s#TD-20"))
+    assert "quokka" in panel and "the design in plain words" not in panel and "head&#x27;s words" not in panel
+
+
+def test_a_designs_own_question_draws_its_context_under_the_synopsis(tmp_path, monkeypatch, design):
+    q = {**queue(), "design_prs": design}
+    c = client(monkeypatch, tmp_path, fake(q, [mail("m1", ASKS, about="TD-20")]))
+    panel = _panel(page(c, "s#TD-20"))
+    assert panel.index("head&#x27;s words") < panel.index("quokka")
+
+
+def test_two_questions_on_one_entry_are_each_named_by_their_sentence(tmp_path, monkeypatch):
+    asks = [
+        mail("m1", "Shall the first go?\n\nWhy one.", about="TD-21"),
+        mail("m2", "Shall the second go?\n\nWhy two.", about="TD-21"),
+    ]
+    c = client(monkeypatch, tmp_path, fake(queue(), asks))
+    html = page(c, "s#TD-20")
+    heads = re.findall(r'<h3>About the question</h3><span class="meta">(.*?)</span></div>', html, re.S)
+    assert len(heads) == 2
+    assert "Shall the first go?" in heads[0] and "Shall the second go?" in heads[1]
+    assert "TD-21" in heads[0] and "TD-21" in heads[1]
+
+
 def test_a_synopsis_that_cannot_be_read_is_none(tmp_path):
     assert cardpage.synopsis({"root": str(tmp_path), "sha": "a" * 40, "path": "docs/synopses/TD-1.md"}) is None
     assert cardpage.synopsis({"root": str(tmp_path), "sha": "main", "path": "docs/synopses/TD-1.md"}) is None

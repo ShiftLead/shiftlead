@@ -390,6 +390,7 @@ def _details_end(s: str, start: int) -> int | None:
 
 
 _PATHS = re.compile(r'data-paths-(?:ctx|cwd)="[^"]*"')
+_SENTENCE = re.compile(r'<div class="(?:body(?: md)?|subj) sentence">(.*?)</div>', re.S)
 
 
 def _take_context(markup: str) -> tuple[str, str, str]:
@@ -432,14 +433,17 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
     line of what an answer leads to is drawn above the bar."""
     markup = str(markup)  # a Markup would escape every plain string joined to it
     msg = m.group(1) if (m := _MSG.search(markup)) else ""
-    context = full = paths = ""
+    context = full = paths = sentence = ""
     if page:
+        # the question's own sentence names its panel where two are about one entry
+        sentence = _text(s.group(1)) if (s := _SENTENCE.search(markup)) else ""
         # the context keeps its row's path links where it is moved to (§4.6, TD-1108)
         paths = " ".join(m.group(0) for m in _PATHS.finditer(markup))
         markup, context, full = _take_context(markup)
     span = _bar_span(markup)
     more: list[dict[str, str]] = []
-    out = {"more": more, "msg": msg, "context": Markup(context), "full": Markup(full), "paths": Markup(paths)}
+    out = {"more": more, "msg": msg, "context": Markup(context), "full": Markup(full), "paths": Markup(paths),
+           "sentence": sentence}
     if span is None:
         return {"html": Markup(markup), **out}
     a, b = span

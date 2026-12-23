@@ -673,7 +673,9 @@ def design_link(
     raw = index.get(SYNOPSIS_KEY + ref)
     syn = synopsis_view(raw)
     out: dict[str, Any] = {"synopsis": syn} if syn else {}
-    if raw and len(raw) > 4 and raw[4]:  # where a card's page reads its words (§4.5 screen 12, TD-3495)
+    # where a card's page reads its words (§4.5 screen 12, TD-3495): a design's own alone. A build's question, linked
+    # to its `Part of:` parent's design, keeps its own *context* there
+    if raw and len(raw) > 5 and raw[4] and raw[5]:
         url = review_mod.pr_url(hit[1], int(hit[0])) if hit[1] else ""
         out["synopsis_src"] = {"root": raw[3], "sha": raw[4], "path": raw[2], "pr": int(hit[0]), "pr_url": url}
     own = str(e.get("pr") or "").strip().lstrip("#")

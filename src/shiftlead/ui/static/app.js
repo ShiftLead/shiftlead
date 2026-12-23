@@ -1812,6 +1812,7 @@
       });
       box.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (send.disabled) return;  // the card has left the Queue: Ctrl+Enter sends no more than the button does
         if (text.value.trim() || o.empty) close({ text: text.value, kind: "ask", about: "" });
         else text.focus();
       });
@@ -7479,7 +7480,7 @@
       if (from && from.card === id && ref === "/queue" && history.length > 1) { e.preventDefault(); history.back(); }
     });
     // an item's or a row's hold: the pointer over it, keyboard focus in it, its menu open; an open box holds the page
-    const unitOf = (t) => (t && t.closest ? t.closest(Q_UNITS + ", .qhead[data-qid]") : null);
+    const unitOf = (t) => (t && t.closest ? t.closest(Q_UNITS + ", .qhead[data-qid], .qaboutp") : null);
     let pointerOn = null;
     // a dialog, or a card's own words box (*Something else…*): the page holds while either is open
     const boxOpen = () => !!document.querySelector("dialog[open], #cardlists .qsay");
@@ -7540,11 +7541,12 @@
           const a = $(sel, c), b = $(sel, rc), head = a && a.closest(".qhead");
           if (a && b && !(head && held(head) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
         });
-        // the panels *About the question*, each by its item: one the pointer is on is left as it is
-        $$(".qaboutp", c).forEach((a) => {
-          const b = $(`.qaboutp[data-about="${CSS.escape(a.dataset.about)}"]`, rc);
-          if (!b) a.remove();
-          else if (!(a.contains(pointerOn) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
+        // the panels *About the question*, each by its item, held as a row is. One whose item the reading no longer
+        // holds stays where it is until **Refresh**, as the item does: nothing here moves. Its words are a value; its
+        // heading is chosen when the card is drawn whole
+        $$(".qaboutp", c).forEach((p) => {
+          const a = $(".qpbox", p), b = $(`.qaboutp[data-about="${CSS.escape(p.dataset.about)}"] .qpbox`, rc);
+          if (a && b && !(held(p) && !freed) && !AO.sameDrawn(a, b)) { swap(a, b); swapped = true; }
         });
         // the card element itself is not swapped: its look, and over what was, the presses still kept (TD-3364)
         if (groupOf(c) === groupOf(rc)) AO.qLook(c, rc);
@@ -7575,8 +7577,9 @@
     // a box still open over a card that has left the Queue: its words kept, its send disabled, *the card has left
     // the Queue*; withdrawn when a reading holds the card again or the box closes
     function boxLeft(on) {
-      $$("dialog", document).forEach((dlg) => {
-        const here = on && dlg.open;
+      // a dialog, or a card's own words box (*Something else…*), which is open while it is drawn
+      $$("dialog, #cardlists .qsay", document).forEach((dlg) => {
+        const here = on && (dlg.open || dlg.classList.contains("qsay"));
         $$("button.primary", dlg).forEach((b) => {
           if (here && !b.disabled) { b.disabled = true; b.dataset.cardleft = "1"; }
           if (!here && b.dataset.cardleft) { b.disabled = false; delete b.dataset.cardleft; }

@@ -24,19 +24,25 @@
 {% macro dots(names) %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own="[]">⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>{{ caller() }}</div></details>{% endmacro %}
 
 {#- *About the question* (§4.5 screen 12 *The ticket card's page*): a panel for each question that has something to
-    say — a design's, the synopsis's own words at its pull request's head (`syn`, `ui.cardpage`), with a link to that
-    pull request; any other, the item's *context* — and what the item keeps *in full* folded under it -#}
+    say — a design's own, the synopsis's words at its pull request's head (`syn`, `ui.cardpage`), with a link to that
+    pull request, its *context* under them; any other, its *context* — and what the item keeps *in full* folded under
+    it. Its heading names the entry where the card holds two questions or more, and the question's own sentence where
+    two are about one entry -#}
 {% macro about(drawn, syn, v) %}
   {%- for sec, m, ti in drawn if sec != 'with_you' or ti.context %}{% set words = syn.get(m.id) %}
   {%- if words or ti.context or ti.full %}
+  {%- set ns = namespace(n=0) %}{% for _, other, _ in drawn if other.on_row == m.on_row %}{% set ns.n = ns.n + 1 %}{% endfor %}
+  {%- set e = (v.entries | selectattr('q', 'equalto', m.on_row) | first) if drawn | length > 1 else none %}
+  {%- set say = ti.sentence if ns.n > 1 else '' %}
   <section class="qpsec qaboutp" data-about="{{ m.id }}">
-    <div class="qph"><h3>About the question</h3>{% if words %}<span class="meta">the design in plain words</span>{% elif drawn | length > 1 %}{% set e = v.entries | selectattr('q', 'equalto', m.on_row) | first %}{% if e %}<span class="meta">{{ e.s }}, {{ md(e.t, inline=True) }}</span>{% endif %}{% endif %}</div>
+    <div class="qph"><h3>About the question</h3>{% if words or e or say %}<span class="meta">{% if words %}the design in plain words{% elif e %}{{ e.s }}, {{ md(e.t, inline=True) }}{% endif %}{% if say %}{% if words or e %} · {% endif %}{{ say }}{% endif %}</span>{% endif %}</div>
     <div class="qpbox">
       {%- if words %}
       <div class="qsyn">{% for h, body in words.sections %}<div class="qsynsec{% if not loop.first %} qsynrest{% endif %}"><h4>{{ h }}</h4><div class="md">{{ body }}</div></div>{% endfor %}</div>
       {%- if words.sections | length > 1 %}<button type="button" class="btn sm ghost qsynmore" aria-expanded="false">Show the rest</button>{% endif %}
       {%- if words.pr_url %}<a class="qsynpr" href="{{ words.pr_url }}" target="_blank" rel="noopener">Design PR #{{ words.pr }}</a>{% elif words.pr %}<span class="qsynpr">Design PR #{{ words.pr }}</span>{% endif %}
-      {%- else %}<div class="qpctx"{% if ti.paths %} {{ ti.paths }}{% endif %}>{{ ti.context }}</div>{% endif %}
+      {%- endif %}
+      {%- if ti.context %}<div class="qpctx"{% if ti.paths %} {{ ti.paths }}{% endif %}>{{ ti.context }}</div>{% endif %}
       {{- ti.full }}
     </div>
   </section>

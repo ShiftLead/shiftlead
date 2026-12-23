@@ -198,6 +198,55 @@ def first_decide(pg):
       const el = T.card(id); await T.read(); const a = T.look(T.card(id)); T.gone(); await T.read();
       return { same: T.card(id) === el, look: a, again: T.gone(), still: T.look(T.card(id)).pill }; }''', ONE)
 
+# a card's page's *About the question* panels, and where what lies under them starts
+PANELS = '''() => ({ panels: document.querySelectorAll('.qaboutp').length,
+  below: Math.round(document.querySelector('.qaboutp:last-of-type').getBoundingClientRect().bottom + scrollY) })'''
+
+# a question answered elsewhere: its item and its panel gone from the reading
+@case
+def about_gone(pg):
+    load(pg, card_path(THREE))
+    pg.locator(".qaboutp").first.scroll_into_view_if_needed(); pg.locator(".qaboutp").first.hover()
+    was = pg.evaluate(PANELS)
+    gone = pg.evaluate('''async () => { const id = document.querySelector('.qaboutp').dataset.about;
+      T.put((d) => { const c = d.querySelector('.qcard'); c.querySelector(`.qaboutp[data-about="${CSS.escape(id)}"]`).remove();
+        T.row(c, id).closest('.qask').remove(); });
+      await T.read(); return T.row(document.querySelector('.qcard'), id).classList.contains('qgone'); }''')
+    off(pg)
+    pg.evaluate("T.settle()")
+    return {"item": gone, "stands": pg.evaluate(PANELS) == was, "panels": was["panels"]}
+
+# a panel under the pointer keeps its words until the pointer leaves it
+@case
+def about_held(pg):
+    load(pg, card_path(THREE))
+    pg.locator(".qaboutp").first.scroll_into_view_if_needed(); pg.locator(".qaboutp .qpbox").first.hover()
+    says = "() => document.querySelector('.qaboutp .qpbox').textContent.includes('new words')"
+    pg.evaluate('''async () => { T.put((d) => { d.querySelector('.qaboutp .qpbox').textContent = 'new words'; });
+      await T.read(); }''')
+    held = pg.evaluate(says)
+    off(pg)
+    pg.evaluate("T.settle()")
+    return {"held": held, "after": pg.evaluate(says)}
+
+# *Something else…* open over a card that leaves the Queue: its words kept, its send disabled, and back again
+@case
+def box_left(pg):
+    load(pg, card_path(THREE))
+    pg.evaluate("() => { AO.compose({ row: document.querySelector('.qcard .mailrow').dataset.msg, id: 'person' }); }")
+    pg.fill(".qsay textarea", "keep these words")
+    look = '''() => ({ off: document.querySelector('.qsay button.primary').disabled,
+      said: (document.querySelector('.qsay .cardleftw') || {}).textContent || '',
+      words: document.querySelector('.qsay textarea').value })'''
+    pg.evaluate('''async () => { T.put((d) => { d.querySelector('#cardfound').dataset.found = '';
+      d.querySelector('.qgroup').remove(); }); await T.read(); }''')
+    left = pg.evaluate(look)
+    pg.press(".qsay textarea", "Control+Enter")
+    pg.evaluate("T.settle()")
+    after_keys = pg.evaluate(look)
+    pg.evaluate("async () => { T.put(null); await T.read(); }")
+    return {"left": left, "keys": after_keys == left, "back": pg.evaluate(look)}
+
 def decide_twice(pg, card):
     return pg.evaluate('''async (id) => { const m = T.msgs(T.card(id)), n = m.length; T.decide(T.card(id), m[0]); const out = [T.look(T.card(id))];
       for (let i = 0; i < 2; i++) { await T.read(); out.push(T.look(T.card(id))); }
@@ -469,6 +518,13 @@ EXPECTED = {
         "bar": "75%",
         "box": True,
         "words": "keep these words",
+    },
+    "about_gone": {"item": True, "stands": True, "panels": 3},
+    "about_held": {"held": False, "after": True},
+    "box_left": {
+        "left": {"off": True, "said": "the card has left the Queue", "words": "keep these words"},
+        "keys": True,
+        "back": {"off": False, "said": "", "words": "keep these words"},
     },
     "second_question": {"some": True, "kept": True, "asks": 1},
     "renumbered": {"named": True, "lift": True},
