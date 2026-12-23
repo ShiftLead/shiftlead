@@ -9,20 +9,24 @@
  "holder": null,
  "branch": "lift/TD-3524/live",
  "pr": 6548,
- "entered_at": "2026-12-23T03:00:06Z",
+ "entered_at": "2026-12-23T03:00:30Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
+   "passed": true
   }
  },
  "history": [
@@ -43,7 +47,21 @@
    "to": "protected-read",
    "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
    "at": "2026-12-23T03:00:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
+   "at": "2026-12-23T03:00:30Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "73c9885a5653665c943ea148e263a5fb2aea0b83",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
