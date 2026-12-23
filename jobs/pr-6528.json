@@ -9,20 +9,24 @@
  "holder": null,
  "branch": "lift/TD-2107/until-2026-12-23",
  "pr": 6528,
- "entered_at": "2026-12-23T00:33:09Z",
+ "entered_at": "2026-12-23T00:33:28Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "8dd6406bc4dcb1cfd2a628c4e4c708c8522ad2f2",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8dd6406bc4dcb1cfd2a628c4e4c708c8522ad2f2",
+   "passed": true
   }
  },
  "history": [
@@ -43,7 +47,21 @@
    "to": "protected-read",
    "head": "8dd6406bc4dcb1cfd2a628c4e4c708c8522ad2f2",
    "at": "2026-12-23T00:33:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "8dd6406bc4dcb1cfd2a628c4e4c708c8522ad2f2",
+   "at": "2026-12-23T00:33:28Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "8dd6406bc4dcb1cfd2a628c4e4c708c8522ad2f2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
