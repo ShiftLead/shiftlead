@@ -35,9 +35,22 @@ def _asks(c: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def _words(r: Mapping[str, Any]) -> str:
     """The state word a row draws, "" where it says none the card reads (*with you in*, *held by*, *in review*, a red
-    PR's words, *stalled*)."""
+    PR's words, *stalled*, *limited*)."""
     s = str(r.get("state") or "")
-    return s if s.startswith(("with you in", "held by", "in review", "red PR")) or s == "stalled" else ""
+    return s if s.startswith(("with you in", "held by", "in review", "red PR")) or s in ("stalled", "limited") else ""
+
+
+def _limit(r: Mapping[str, Any]) -> Mapping[str, str]:
+    """A *limited* row's drawn word and hover (§4.4 *A holder a limit holds is not stalled*): the holder's `limit`,
+    `limit_words`' own, and the bare word where the row carries none."""
+    h = r.get("holder")
+    got = h.get("limit") if isinstance(h, Mapping) else None
+    return got if isinstance(got, Mapping) else {"word": "limited", "title": "limited"}
+
+
+def _limit_title(r: Mapping[str, Any]) -> str:
+    """The hover of a link to a limited holder, as the header card's word has it (§4.5a *Queue card: holder's word*)."""
+    return f"{_limit(r)['title']} · open {_name(r)}"
 
 
 def _holder_row(c: Mapping[str, Any]) -> Mapping[str, Any] | None:
@@ -116,6 +129,12 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:
         return {**out, "css": "with", "word": "With you", "lines": lines, "read": str(held.get("qid") or "")}
     if _answered(c):
         return {**out, "css": "answered", "word": "Answered"}
+    if held is not None and _words(held) == "limited":
+        lim = _limit(held)
+        lines = [_line(_name(held), _focus(held), _limit_title(held))]
+        word = lim["word"][:1].upper() + lim["word"][1:]
+        read = str(held.get("qid") or "")
+        return {**out, "css": "limited", "word": word, "lines": lines, "title": lim["title"], "read": read}
     if held is not None and _words(held).startswith("held by"):
         lines = [_line(_name(held), _focus(held))]
         return {**out, "css": "working", "word": "Working", "lines": lines, "read": str(held.get("qid") or "")}
@@ -165,31 +184,36 @@ def head_entry(c: Mapping[str, Any]) -> Mapping[str, Any]:
 
 def under_way(c: Mapping[str, Any], read: str = "") -> dict[str, Any] | None:
     """The quiet line *Under way* (§4.5 screen 12): the card's open entries by the state word each has, less the one
-    the block reads its words from (`read`). `{parts, one}`: `parts` `[(text, stalled)]`; `one` the single entry
-    where the line counts one. None with nothing counted."""
+    the block reads its words from (`read`). `{parts, one}`: `parts` `[(text, stalled)]`, with
+    `titles` the hover of a part that has one, by its text; `one` the single entry
+    where the line counts one, a *limited* one with its holder's Focus (`href`) and hover (`title`). None with nothing
+    counted."""
     counted: list[tuple[str, Mapping[str, Any]]] = []
     for r in _open(c):
         w = _words(r)
         if not w or str(r.get("qid") or "") == read:
             continue
-        kind = (
-            "stalled" if w == "stalled" else "in review" if w.startswith(("in review", "red PR")) else "being worked on"
-        )
+        if w in ("stalled", "limited"):
+            kind = w
+        else:
+            kind = "in review" if w.startswith(("in review", "red PR")) else "being worked on"
         counted.append((kind, r))
     if not counted:
         return None
     if len(counted) == 1:
         kind, r = counted[0]
-        return {
-            "parts": [],
-            "one": {"show": str(r.get("show") or r.get("qid") or ""), "word": _words(r)},
-            "stalled": kind == "stalled",
-        }
-    parts = []
-    for kind in ("being worked on", "in review", "stalled"):
-        if k := sum(1 for x, _ in counted if x == kind):
-            parts.append((f"{k} {kind}", kind == "stalled"))
-    return {"parts": parts, "one": None, "stalled": False}
+        one = {"show": str(r.get("show") or r.get("qid") or ""), "word": _words(r)}
+        if kind == "limited":
+            one.update(word=_limit(r)["word"], href=_focus(r), title=_limit_title(r))
+        return {"parts": [], "one": one, "stalled": kind == "stalled"}
+    parts, titles = [], {}
+    for kind in ("being worked on", "in review", "limited", "stalled"):
+        if rs := [r for x, r in counted if x == kind]:
+            text = f"{len(rs)} {kind}"
+            parts.append((text, kind == "stalled"))
+            if kind == "limited":
+                titles[text] = "; ".join(f"{r.get('show') or r.get('qid')}: {_limit(r)['title']}" for r in rs)
+    return {"parts": parts, "titles": titles, "one": None, "stalled": False}
 
 
 def rest_waits(c: Mapping[str, Any]) -> str:

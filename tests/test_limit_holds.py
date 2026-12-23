@@ -5,6 +5,7 @@ reads *limited*, never *stalled*; the gate's pause is drawn at *waiting*, never 
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -35,6 +36,7 @@ from sessionorc.client import LocalClient
 from sessionorc.queue import card_index
 from shiftlead import cli, ending
 from shiftlead.cardtext import card_text
+from shiftlead.ui import ticket
 from shiftlead.ui.cards import gated_view
 from shiftlead.ui.inbox import inbox_sections, stuck_rows
 from shiftlead.ui.queue import attach, card_view, queue_view
@@ -465,3 +467,60 @@ def test_an_idle_paused_actor_is_clocked_the_same_under_the_reading_and_under_th
     read_at = SNOW - timedelta(minutes=90)
     over, under = (judge(r, {"state": s}, clock=read_at) for s in ("gated", "idle"))
     assert over.since == under.since == read_at
+
+
+def _ticket(q):
+    """The Queue's own card for a reading with one card: its view and its drawn markup (`queue_ticket.html`)."""
+    from shiftlead.ui.app import templates
+
+    v = queue_view(q, NOW, {"cards": {}, "mentioned": {}})
+    (c,) = [*v["in_progress"], *v["up_next"], *v["waiting"]]
+    return ticket.view(c), str(templates.env.get_template("queue_ticket.html").module.ticket(c))
+
+
+@pytest.mark.unit
+def test_the_queues_ticket_says_limited_links_the_holder_and_is_violet(tmp_path):
+    root, r = _one(tmp_path)
+    for rec_, word, said in (
+        (_gated("b", root, "TD-001"), "Limited · 80%", "limited by your line: claude-code:paul"),
+        (_limited("b", root, "TD-001", reset=_z(NOW + timedelta(days=1))), "Limited", "own limit, resets"),
+    ):
+        for checks in (None, "green", "red"):
+            r["prs"]["open"] = []
+            if checks:
+                _pr(r, checks)
+            v, html = _ticket(_cards({root: r}, [rec_]))
+            assert (v["block"]["word"], v["block"]["css"]) == (word, "limited"), checks
+            assert said in v["block"]["title"] and v["under"] is None
+            assert "tkt b-limited" in html and f">{word}</span>" in html and "Working" not in html
+            line = v["block"]["lines"][0]
+            assert (line["text"], line["href"]) == ("b", "/focus/b") and line["title"].endswith(" · open b")
+            assert '<a href="/focus/b" title="limited by ' in html
+
+
+@pytest.mark.unit
+def test_under_way_says_limited_beside_an_entry_at_work_or_in_review(tmp_path):
+    root, r = _one(tmp_path, _entry(1, "a build", Priority="High"), _entry(2, "a part", **{"Part of": "TD-001"}))
+    busy = _rec("a-busy", root, "TD-001", state="working")
+    for held in (_gated("b", root, "TD-002"), _limited("b", root, "TD-002")):
+        word = "limited · 80%" if held.gated else "limited"
+        v, html = _ticket(_cards({root: r}, [busy, held]))
+        assert v["block"]["word"] == "Working" and v["under"]["one"]["word"] == word
+        assert re.search(rf'<a href="/focus/b" title="limited by [^"]* · open b">{re.escape(word)}</a>', html)
+    r["prs"]["open"] = [{"number": 7, "branch": "td1-x", "checks": "green"}]
+    v, _ = _ticket(_cards({root: r}, [busy, _gated("b", root, "TD-002")]))
+    assert v["block"]["word"] == "In review" and v["under"]["one"]["word"] == "limited · 80%"
+    # the header's own entry is held: the block names it, and *Under way* the one at work
+    r["prs"]["open"] = []
+    v, _ = _ticket(_cards({root: r}, [_gated("b", root, "TD-001"), _rec("a-busy", root, "TD-002", state="working")]))
+    assert v["block"]["word"] == "Limited · 80%" and v["under"]["one"]["word"] == "held by a-busy"
+
+
+@pytest.mark.unit
+def test_under_way_counts_the_limited_and_names_each_limit_in_the_hover():
+    lim = {"word": "limited", "title": "limited by the tool's own limit, no reset known"}
+    held = [{"qid": f"r#TD-{n}", "show": f"TD-{n}", "state": "limited", "holder": {"id": "b", "limit": lim}}
+            for n in (2, 3)]  # fmt: skip
+    u = ticket.under_way({"top": {"qid": "r#TD-1", "state": "held by a"}, "rows": held}, "r#TD-1")
+    assert u["parts"] == [("2 limited", False)]
+    assert u["titles"] == {"2 limited": f"TD-2: {lim['title']}; TD-3: {lim['title']}"}
