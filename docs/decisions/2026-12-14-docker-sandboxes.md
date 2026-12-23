@@ -257,6 +257,31 @@ docs, read 2026-12-22; nothing had been run:
 | **[Infisical Agent Vault](https://infisical.com/docs/documentation/platform/agent-vault/overview)** | The fallback. Not tied to one agent, but a proxy to run and a second secret store beside Doppler. Its standalone open-source version is no longer recommended by its makers. |
 | **Claude Code's own [`sandbox.credentials`](https://code.claude.com/docs/en/settings-reference.md)** | Out. It covers Claude Code's shell commands alone: no other CLI, and not its hooks or MCP servers. |
 
+### Trial, first results (2026-12-22, kmaster, made-up secrets only)
+
+**`sbx` 0.57.0, unpacked from its release archive under a scratch home: not started yet.** `sbx ls` refuses without a
+Docker sign-in, so it does not run signed out. Local sandboxes need `/dev/kvm`, which exists on kmaster (a KVM guest),
+but the session's user is not in the `kvm` group, and Docker's package brings an AppArmor profile. Both need root.
+
+**`srt` 0.0.84**, with `socat` and `ripgrep` unpacked beside it. Its unix-socket filter does not start on Ubuntu 25.04 while
+`kernel.apparmor_restrict_unprivileged_userns` is 1; changing that, or adding a profile, needs root. So everything
+below ran with the filter off (`allowAllUnixSockets`):
+
+| Check | Result |
+|---|---|
+| Placeholder in the environment and in a masked file | Yes, both |
+| `Authorization: Bearer <placeholder>` to a chosen host | Swapped for the real value |
+| The same to another allowed host | Stays a placeholder |
+| `Authorization: Basic`, the form a token in a git URL takes | **Not swapped**: the placeholder is base64 inside it. `git push` with a real token was not tried |
+| The real value found inside | **Yes: `/proc/1/environ` holds every masked variable's real value**, readable by any command in the sandbox. The filter's own process namespace may close this; not tested |
+| A host that echoes a request | The real value comes back in the response, unmasked |
+| A refused host | `403 host is not on the allow list`, with `X-Proxy-Error: blocked-by-allowlist` |
+| tmux | A server starts on a socket under a writable path; `/tmp` is read-only |
+| Claude Code, Codex 0.180.0, Gemini CLI 0.74.1 with a made-up API key | Each starts and gets an invalid-key answer; Codex's shows the swapped value reached OpenAI |
+| Grok Build with a made-up `XAI_API_KEY` | *Not signed in*, the same outside `srt`, so nothing learned |
+
+Not tried on either: a real login and its refresh, hooks, `ao`, the Focus terminal, Doppler.
+
 ## Questions for Paul
 
 1. Is the goal a **safer skip flag for unattended workers** or **egress control** or both? If neither is felt
