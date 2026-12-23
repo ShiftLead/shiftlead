@@ -138,6 +138,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     LAUNCH_KEYS,  # noqa: F401
     LEASE_TTL,  # noqa: F401
     LIMIT_DIALOG_LINES,  # noqa: F401
+    LIMIT_DIALOG_TRIES,  # noqa: F401
     LINKS_EVERY,  # noqa: F401
     LOG_RETRY,  # noqa: F401
     LOG_STAMP_LEAD,  # noqa: F401
