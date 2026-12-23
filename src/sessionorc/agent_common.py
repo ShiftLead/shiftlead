@@ -1572,6 +1572,31 @@ def stage_rest(s: Session, closed: datetime | None = None) -> datetime | None:
     return max(times) if times else None
 
 
+def own_question(s: Session, tid: str) -> tuple[bool, datetime | None]:
+    """A holder's own questions about `tid` (design §4.9c *Lost*: a question of its own holds the lease, TD-2898):
+    whether an `ask` or `steer` in its outbox about `tid` is open, and the newest instant one of them closed — its
+    `expired_at` where an `ask` expired at its bound, else its `closed_at` (an answer, a Go with it, a withdrawal, a
+    `steer`'s lapse, which writes no `expired_at`). The stage pass's and the Queue's reader of the close `stage_rest`
+    takes."""
+    is_open, closed = False, None
+    for e in s.outbox:
+        if e.kind not in ("ask", "steer") or not _same_ref(e.about, tid):
+            continue
+        if e.open:
+            is_open = True
+        elif (at := instant(e.closed_at or e.expired_at)) is not None and (closed is None or at > closed):
+            closed = at
+    return is_open, closed
+
+
+def _same_ref(about: str | None, tid: str) -> bool:
+    """Whether a message's `about` names `tid`, both read as `normalize_ref` writes a claim's reference."""
+    try:
+        return bool(about) and normalize_ref(str(about)) == normalize_ref(tid)
+    except ValueError:
+        return False
+
+
 def rest_moved(s: Session, rest: datetime) -> bool:
     """Whether one of the instants the record's host holds itself is later than `rest`, the rest the home sent with a
     `stage_nudge` (§4.9c act 4 *How it is sent*, TD-3459): the session has taken a turn, worked, changed state, run a

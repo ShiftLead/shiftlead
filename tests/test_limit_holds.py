@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks
 from test_queue import NOW, _by_id, _cards, _entry, _rec, _repo
+from test_queue_disk_wait import HOST, OPEN, _stuck
 from test_queue_with_you import _mine
 from test_stuck import (  # noqa: F401 — `home` is a fixture
     HOUR,
@@ -38,6 +39,7 @@ from shiftlead import cli, ending
 from shiftlead.cardtext import card_text
 from shiftlead.ui import ticket
 from shiftlead.ui.cards import gated_view
+from shiftlead.ui.common import templates
 from shiftlead.ui.inbox import inbox_sections, stuck_rows
 from shiftlead.ui.queue import attach, card_view, queue_view
 
@@ -524,3 +526,29 @@ def test_under_way_counts_the_limited_and_names_each_limit_in_the_hover():
     u = ticket.under_way({"top": {"qid": "r#TD-1", "state": "held by a"}, "rows": held}, "r#TD-1")
     assert u["parts"] == [("2 limited", False)]
     assert u["titles"] == {"2 limited": f"TD-2: {lim['title']}; TD-3: {lim['title']}"}
+
+
+@pytest.mark.unit
+def test_a_disk_wait_and_a_limit_on_one_card_each_keep_their_word(tmp_path):
+    """TD-3462's word and *limited* on one card: the block takes the disk's, *Under way* keeps the limit's."""
+    root, r = _one(tmp_path, _entry(1, "a build", Priority="High"), _entry(2, "a part", **{"Part of": "TD-001"}))
+    for disk_on, lim_on in (("TD-001", "TD-002"), ("TD-002", "TD-001")):
+        q = _cards({root: r}, [_stuck(root, disk_on), _gated("b", root, lim_on)], disk_full=OPEN, host=HOST)
+        v, html = _ticket(q)
+        assert (v["block"]["word"], v["block"]["css"]) == ("Waiting for disk space", "waiting"), disk_on
+        assert v["block"]["lines"][0]["href"] == "/focus/w"
+        assert v["under"]["one"]["word"] == "limited · 80%" and v["under"]["one"]["href"] == "/focus/b"
+        assert re.search(r'<a href="/focus/b" title="limited by [^"]* · open b">limited · 80%</a>', html)
+        view = queue_view(q, NOW, {"cards": {}, "mentioned": {}})
+        (c,) = [*view["in_progress"], *view["up_next"], *view["waiting"]]
+        under = ticket.under_way({**c, "status": "needs you"})
+        assert under["parts"] == [("1 limited", False), ("1 waiting for disk space", False)]
+        assert under["titles"]["1 limited"].startswith(f"{lim_on}: limited by your line")
+        rows = {row["qid"]: row for row in (c["top"], *c["rows"])}
+        macro = templates.env.get_template("queue_row.html").module
+        disk_row = str(macro.row({**rows[f"r#{disk_on}"], "depth": 1}))
+        assert '<a class="qstate s-disk" href="/focus/w"' in disk_row and ">waiting for disk space</a>" in disk_row
+        assert "temporary disk is full" in disk_row
+        lim_row = str(macro.row({**rows[f"r#{lim_on}"], "depth": 1}))
+        assert '<a class="qstate s-limited" href="/focus/b" title="limited by your line' in lim_row
+        assert ">limited · 80%</a>" in lim_row

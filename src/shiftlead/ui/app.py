@@ -217,6 +217,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     checkout_of,  # noqa: F401
     clauses,  # noqa: F401
     close_state,  # noqa: F401
+    disk_title,  # noqa: F401
     editor_file,  # noqa: F401
     editor_file_link,  # noqa: F401
     editor_link,  # noqa: F401

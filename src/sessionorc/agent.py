@@ -247,6 +247,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _reported,  # noqa: F401
     _restart_reading,  # noqa: F401
     _review,  # noqa: F401
+    _same_ref,  # noqa: F401
     _scale,  # noqa: F401
     _slices,  # noqa: F401
     _source,  # noqa: F401
@@ -275,6 +276,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     log,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
+    own_question,  # noqa: F401
     permission_word,
     person_only,  # noqa: F401
     pushed_ceiling_words,  # noqa: F401
@@ -1267,6 +1269,7 @@ class HostAgent(
         self._queue_from: dict[str, Any] = {}
         self._queue_rev: int | None = None
         self._queue_claims: frozenset[Any] = frozenset()
+        self._queue_spells: frozenset[Any] = frozenset()  # the full disk spells it was derived from (TD-3462)
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None
@@ -1896,7 +1899,8 @@ class HostAgent(
         over the person inbox, §4.9a *Waiting is read, never declared*, TD-274) — references and
         bounds, never the questions' text — which a session's `ao team status` cannot read for
         itself, since nobody reads the person inbox but a person; and rule 13's stuck work (`stuck`, §6 *Stuck
-        work*, TD-1496) with its `waiting_until` where this tick read one, each `ask:<id>` entry with its `work`
+        work*, TD-1496), an entry at *waiting* carrying `waiting: true` and, only where an instant is known,
+        `waiting_until`, each `ask:<id>` entry with its `work`
         and each `pr:` one the name its repo's reading carries (TD-3152)
         (`stuck.ask_works`, TD-1497: its sender's id and name, its addressees' names, its `about`, the refs its
         subject and text name and its envelope's `repo` — computed here, never stored, and never the text)."""

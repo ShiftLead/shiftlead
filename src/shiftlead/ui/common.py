@@ -539,6 +539,27 @@ def stalled_title(holder: Any) -> str:
 templates.env.globals["stalled_title"] = stalled_title
 
 
+def disk_title(holder: Any) -> str:
+    """The title of a *waiting for disk space* (§4.5a *Queue card: waiting for disk space*, TD-3462): *<host>'s
+    temporary disk is full since 22:29*, *was full until 01:05* once the spell has ended, *the session is nudged once
+    there is space*, and *open <name>*; the times in the host's clock (`_clock`)."""
+    if not isinstance(holder, Mapping):
+        return ""
+    disk = holder.get("disk") if isinstance(holder.get("disk"), Mapping) else {}
+    when = ""
+    if until := _clock(disk.get("until")):
+        when = f"was full until {until}"
+    elif since := _clock(disk.get("since")):
+        when = f"is full since {since}"
+    parts = [f"{disk.get('host')}'s temporary disk {when}; the session is nudged once there is space"] if when else []
+    parts.append(f"open {holder.get('name') or holder.get('id') or ''}")
+    return " · ".join(parts)
+
+
+templates.env.globals["disk_title"] = disk_title
+templates.env.globals["DISK_WORD"] = queue_mod.DISK_WORD
+
+
 templates.env.globals["short_date"] = short_date
 templates.env.globals["state_words"] = state_words
 templates.env.globals["bare_id"] = bare_id
