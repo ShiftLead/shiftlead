@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3650",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3650",
+ "pr": 6674,
  "entered_at": "2026-12-23T18:55:08Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "The build is live, but no Grok session has run on the live copy since and both Grok logins are emptied; the check is Blocked by TD-3627, which waits on Paul's sign-in (PR #6674).",
+   "by": "ao-shiftlead-build-td-3650",
+   "to": "merge",
+   "head": "f2b46391ca5c753c6e2160391dab0568f48dc1d7",
+   "run": {
+    "session": "ao-shiftlead-build-td-3650",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:55:08Z",
+    "ended": "2026-12-23T19:04:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2378744,
+      "cache_write": 178937,
+      "input": 54,
+      "output": 17266,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1264
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:04:51Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3650": {}
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "check_waits": 6674,
+ "merging": {
+  "head": "f2b46391ca5c753c6e2160391dab0568f48dc1d7",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
