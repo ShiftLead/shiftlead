@@ -2,19 +2,20 @@
  "id": "TD-3417",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3417",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3417",
  "pr": 6437,
- "entered_at": "2026-12-23T03:40:40Z",
+ "entered_at": "2026-12-23T03:45:35Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:ship": 2,
   "second-read:changes-wanted": 1,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "second-read:ship": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "65471bf5953fd27090af72e438ec9aac7a2e32ee",
+   "head": "4b6b9da54a9294f15e75ce71e1e82c048efb9459",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -637,6 +638,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T03:40:40Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 4b6b9da54a9294f15e75ce71e1e82c048efb9459: ship. Checked against the code at that head: the table's held-empty case is what pickable_on and lane_matches take today (work order, kind list, owner words, settling, waiting, needs_team, team, pickable), so what is offered does not change; entry_work's wait and unread and its words, _lease_holder's test (ref alone, declared, live, under LEASE_TTL), stage_make's refused claim ending the session, and _stage_repo keeping pr_waits are as the design says; both mockups match their lines; the synopsis meets its shape (33 lines, five sections, no code) and its two assumptions are real ones. Three minors, none blocking. (1) As the first read said: docs/glossary.md 'person's step' still reads 'nothing asked and nothing counted' and 'Not: for you', and \u00a74.4 The card's status still reads 'Yours is no need: it enters no count (\u2026 a repo's count)', while a few lines below this diff says the kind bar counts a person's step for you. Say in both: no number that asks the person something counts it; the bar's, ao repo's and the Repo page's for you do. (2) TD-3487 changes a member's own count on the card to leave out an entry the person owns, but does not name src/shiftlead/team_skill.md, whose line 'a bare free-pick member's own pick, and its own count on the card, still take an Owner: paul build' is then wrong for the count: add the file and that line to TD-3487's Fix. (3) Two stale words: the comment above _UNBUILT_1920 in tests/test_design_doc.py still says TD-1951 builds the owner predicate (TD-3486 now), and \u00a74.7 still says the first line names 'the seven kinds' after the cut-over, where under way makes eight from TD-3530.",
+   "by": "ao-shiftlead-second-read-td-3417",
+   "to": "fact-check",
+   "head": "4b6b9da54a9294f15e75ce71e1e82c048efb9459",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3417",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T03:41:28Z",
+    "ended": "2026-12-23T03:45:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3450637,
+      "cache_write": 143506,
+      "input": 56,
+      "output": 18500,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7267
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 48,
+      "output": 29029,
+      "cache_read": 3860793,
+      "cache_write": 208693,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.591
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T03:45:35Z"
   }
  ],
  "intent": null,
