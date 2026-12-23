@@ -2060,9 +2060,7 @@ is agent code and needs no grant; a session doing the same work does.
        for a team's. The sentence and the `+n` are made at render. Kept on
        disk, so a home restart keeps the row standing, and time the home was down counts: nothing
        could act then either.
-     - **The usage gate's pause is never a need** (TD-3207, *designed, not built*, TD-3209: until it lands a paused
-       actor is read by *A reason that names its own end waits*, below, so a week's line days off makes a need of
-       every pull request and question its sessions hold). The gate resumes a session by itself, and the person reads
+     - **The usage gate's pause is never a need** (TD-3207, built by TD-3209). The gate resumes a session by itself, and the person reads
        the pause where it is said (§4.5a *team card: limited mark*), so work that waits on it asks them for nothing.
        - **Who is paused.** An unattended actor **whose record is `idle`**, and either `agent_common.gate_holds` reads
          it (§4.2 *Limited by your line*) or its `unanswered.read` gives `gated`. Both are asked, since either can stand
@@ -3758,8 +3756,7 @@ teams:
   projection reaches the line** — the account's, less a team's reserve priority where the session is under one
   (*A team's reserve priority*, below) — **the gate
   pauses as it pauses on a reading**, the mark saying which it was — *paused · usage — claude-code:paul
-  week projected 96% ≥ 95%, last read 6h ago* (§4.2 *Limited by your line*; TD-3207, *designed, not built*, TD-3209:
-  until it lands the mark's words do not say it) — and one `system` note tells the person, FYI, *pausing on a
+  week projected 96% ≥ 95%, last read 6h ago* (§4.2 *Limited by your line*; TD-3207, built by TD-3209) — and one `system` note tells the person, FYI, *pausing on a
   projection: no reading of Claude · paul for 6h*, once per account while a pause on a projection
   stands. **A pause on a projection ends** when a reading shows every window under its line (paused
   sessions report nothing, so that reading is the endpoint's, asked for as §4.4 says), when the
@@ -3913,7 +3910,7 @@ teams:
   since, next, resets, sent_at}` — `next` being when the line next moves or the window resets,
   whichever is sooner, `resets` the window's reset, `account` the key of the account whose reserve was read, `switched`
   whether the gate's host is switched and, on a projection, `read_at` when the window was last read (what each is for:
-  §4.2 *Limited by your line*; TD-3207, *designed, not built*, TD-3209), `team_extra` and `projected` where they apply (below), and `sent_at` when the pause prompt **landed**,
+  §4.2 *Limited by your line*; TD-3207, built by TD-3209), `team_extra` and `projected` where they apply (below), and `sent_at` when the pause prompt **landed**,
   as `wrapup_sent_at` is to `wrapup_at` (§4.4a): the mark is written the tick the line is crossed,
   the send is retried on every tick until it lands, and a card reads the two apart — *paused ·
   usage* once the mark exists, *· pause sent* once it landed. A session sitting on a permission or a
@@ -3932,8 +3929,7 @@ teams:
   pause does not, and the mark is drawn once that clears; the Focus header shows the mark whatever
   the slot shows. A mark, not a state — the session still reads `idle` in every payload, and its pill is drawn
   ***limited · 70%***, the line after the word (*working* while its own subagent or background shell runs), so a paused
-  session reads as one a limit holds, whichever limit (§4.2 *Limited by your line*; TD-3207, *designed, not built*,
-  TD-3209, TD-3210, TD-3211); its team's header says the gate holds it (§4.5a *team card: limited mark*), and a Queue
+  session reads as one a limit holds, whichever limit (§4.2 *Limited by your line*; TD-3207; the Queue's part built by TD-3209, the pill and the team's mark *designed, not built*, TD-3210, TD-3211); its team's header says the gate holds it (§4.5a *team card: limited mark*), and a Queue
   row whose every holder a limit holds reads *limited*, never *stalled* (§4.4 *A row's state*); work that waits on a
   paused session is never a need of the person's (rule 13 *The usage gate's pause is never a need*). **Resume** is the record's
   `resume_prompt` — *resume: carry on from where you paused* — sent once when every window of the

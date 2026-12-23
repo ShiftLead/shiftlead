@@ -71,7 +71,9 @@
     </div>
   </div>
   <div class="qbody">
-    <div class="qunder">{% if v.under %}<a href="{{ href }}" data-cardhref>Under way: {% if v.under.one %}<span{% if v.under.stalled %} class="bad"{% endif %}>{{ v.under.one.show }}, {{ v.under.one.word }}</span>{% else %}{% for text, bad in v.under.parts %}{% if not loop.first %}, {% endif %}<span{% if bad %} class="bad"{% endif %}>{{ text }}</span>{% endfor %}{% endif %}</a>{% endif %}</div>
+    <div class="qunder">{% if v.under %}{% set one = v.under.one %}<a href="{{ href }}" data-cardhref>Under way: {% if one %}{% if one.href %}{{ one.show }},{% else %}<span{% if v.under.stalled %} class="bad"{% endif %}>{{ one.show }}, {{ one.word }}</span>{% endif %}{% else %}{% for text, bad in v.under.parts %}{% if not loop.first %}, {% endif %}<span{% if bad %} class="bad"{% endif %}{% if text in v.under.titles %} title="{{ v.under.titles[text] }}"{% endif %}>{{ text }}</span>{% endfor %}{% endif %}</a>
+    {#- a *limited* entry's word is its holder's, so it opens that Focus, not the card #}
+    {%- if one and one.href %} <a href="{{ one.href }}" title="{{ one.title }}">{{ one.word }}</a>{% endif %}{% endif %}</div>
     <div class="qnotices">{% for line in v.notices %}<div class="qnote">{{ line }}</div>{% endfor %}</div>
     {%- for sec, ms in secs %}{% if ms %}
     <div class="qsec qwant qsec-{{ sec }}" data-sec="{{ sec }}">

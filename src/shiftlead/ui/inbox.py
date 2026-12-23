@@ -1653,7 +1653,7 @@ def stuck_rows(
     one row per `ask:<id>` entry of the home's `stuck` reading (`host`'s, with each ask's `work`, `stuck.ask_works`),
     *stuck <age>: <the work> — <reason>*, the age from its `since`, the work *<sender>'s ask to <addressees>*,
     the reason `_stuck_reason`'s, `+n` where `more` actors are not acting either. Keyed by its stuck key (`id`,
-    `sid`). One whose reading carries `waiting_until` is drawn at *waiting* (`inbox_sections`: under *Waiting on
+    `sid`). One whose reading carries `waiting` is drawn at *waiting* (`inbox_sections`: under *Waiting on
     them*, in no number); the rest are needs, counted. Where it is drawn is `item_home`'s `stuck` branch, from
     its work's `about`, `refs` and `repo`. **Open** (`open`) is the actor's Focus, none for a `gone` actor or one
     whose record is not among `records` (the page's; with none given, not checked).
@@ -1722,6 +1722,7 @@ def stuck_rows(
         if more > 0:
             why += f" (+{more})"
         age = _age(since, at)
+        waiting = bool(v.get("waiting"))
         until = str(v.get("waiting_until") or "")
         refs = [str(r) for r in work.get("refs") or () if isinstance(r, str)]
         out.append(
@@ -1749,6 +1750,7 @@ def stuck_rows(
                 "at": since,
                 "age": age,
                 **_stuck_said({"at": since, "age": age, "reason_words": why}, what),
+                **({"waiting": True} if waiting else {}),
                 **({"waiting_until": until, "until_words": _left(until, at)} if until else {}),
                 "find": " ".join(x for x in (name, "stuck", what, why) if x),
                 **({"board_repo": repo} if board else {}),
@@ -1831,6 +1833,7 @@ def stuck_onto_boards(
                 "reason_base": r.get("reason_base") or "",
                 "at": r.get("at") or "",
                 "reason_words": r.get("reason_words") or "",
+                **({"waiting": True} if r.get("waiting") else {}),
                 **({"waiting_until": r["waiting_until"]} if r.get("waiting_until") else {}),
             },
         }
@@ -1874,6 +1877,7 @@ def stuck_onto_handed(
                 if k in r
             }
             | {"reason_words": r.get("reason_words") or ""}
+            | ({"waiting": True} if r.get("waiting") else {})
             | ({"waiting_until": r["waiting_until"]} if r.get("waiting_until") else {}),
         }
     return kept, out_handed
@@ -1905,7 +1909,7 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
       (`waiting_on` its words), in no number. On two surfaces each row is drawn, the stuck words ending *— its holder
       row is on <TD-n>* or *— its holder row is in the Inbox* (`holder_where`, which `stuck_cut` keeps).
 
-    A row at *waiting* (its `waiting_until`) is left as it is: it is in no number already. The holder row's
+    A row at *waiting* (its `waiting`) is left as it is: it is in no number already. The holder row's
     `stuck_lines` are its lines, oldest first, the rest of one reason cut to *— <actor>, as on <first work>*.
     Rewrites `out` in place; its rows are the caller's copies."""
     holders: dict[str, dict[str, Any]] = {}  # a session's stopped holder's row, its pending one first
@@ -1938,7 +1942,7 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
                     lines.setdefault(aid, []).append(it)
                 continue  # never a row of its own, at *waiting* too
             h = holders.get(aid) if aid else None
-            if it.get("waiting_until") or h is None:
+            if it.get("waiting") or h is None:
                 kept.append(r)
                 continue
             same = h.get("home") == r.get("home") and (h.get("home") != "queue" or h.get("on_card") == r.get("on_card"))
@@ -3584,7 +3588,7 @@ def inbox_sections(
             # a stopped team's row the person stopped, and a team with no record's (§6 rule 8, TD-781):
             # *Later*'s, never counted
             out["later"].append(r)
-        elif r.get("row") == "stuck" and r.get("waiting_until"):
+        elif r.get("row") == "stuck" and r.get("waiting"):
             # stuck work whose every reason names its end within the wait (§6 rule 13, TD-1497): *waiting*, uncounted
             out["waiting"].append(r)
         else:
@@ -3632,7 +3636,7 @@ def inbox_sections(
     for e in handed:
         st = e.get("stuck") if isinstance(e.get("stuck"), Mapping) else None
         # blocked, or stuck and a need (§6 rule 13, TD-1497 slice 4): its row moves to *Needs you*, counted
-        need = _outcome_of(e).get("state") == "blocked" or (st is not None and not st.get("waiting_until"))
+        need = _outcome_of(e).get("state") == "blocked" or (st is not None and not st.get("waiting"))
         out["needs" if need else "waiting"].append(e)
     out["fyi"].extend(_trail_rows(trail or (), at))
     # the teams a *team start* row names (§6 rule 8): a decided line pickable by one says so (TD-384)
@@ -3650,7 +3654,7 @@ def inbox_sections(
             # as the mark says, a stuck line held until the press's re-read (§6 rule 13, TD-1497)
             r = {k: v for k, v in r.items() if k != "stuck"}
             out["waiting"].append({**r, "waiting_on": queue_mod.applying_words(r["applying"])})
-        elif st is not None and not st.get("waiting_until"):
+        elif st is not None and not st.get("waiting"):
             # stuck and a need (§6 rule 13 *What the person sees*, TD-1497): the decided line's row moves from
             # *Waiting on them* to *Needs you* (on a card, its Do group), counted, the stuck words a line under it
             out["needs"].append({**r, "standing": board_standing(r, fleet, at)})

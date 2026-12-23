@@ -478,7 +478,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {{ body(e) }}
 {#- a `blocked` handed entry on its card (TD-1843): its press line says what came of it, so no outcome line -#}
-{%- set hpress = whole and (e.outcome or {}).state == 'blocked' and not (e.stuck and not e.stuck.waiting_until) %}
+{%- set hpress = whole and (e.outcome or {}).state == 'blocked' and not (e.stuck and not e.stuck.waiting) %}
 {%- if not hpress %}{{ outcome_line(e) }}{% endif %}
 {%- if e.holder_doing %}<div class="st" title="what the holder says it is doing (design §4.8): its own words">doing: {{ e.holder_doing.text }}{% if e.holder_doing.age %} · says {{ ago(e.holder_doing.at, e.holder_doing.age) }}{% endif %}</div>{% endif %}
 {%- if e.holder_waits and section != 'needs' %}<div class="st dflt routed" title="its seat cannot answer now (design §4.9b *A seat that cannot answer is routed around*)">{{ e.holder_waits }}</div>{% endif %}
@@ -487,19 +487,19 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
     Focus — moved to *Needs you* (a card's Do group) while a need, under *Waiting on them* at *waiting* -#}
 {%- if e.stuck %}
 <div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ said(e.stuck.parts or [e.stuck.text]) }}</span>
-  {%- if e.stuck.waiting_until %}<span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">· waiting</span>{% endif %}
+  {%- if e.stuck.waiting %}<span class="st" title="every reason ends by itself (design §6 rule 13)">· waiting</span>{% endif %}
   {%- if not whole %}
   <span class="grow"></span>
   {%- if e.stuck.open %}<a class="btn sm primary" href="/focus/{{ e.stuck.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}
   {%- endif %}
 </div>
 {%- endif %}
-{%- set stuck = e.stuck and not e.stuck.waiting_until %}
+{%- set stuck = e.stuck and not e.stuck.waiting %}
 {%- if hpress %}{% set s = (e.holder_name ~ ' could not do it: ' ~ (e.outcome.text or 'blocked')) | trim %}
 <div class="qpress qp-needs" role="status">{{ s }}{% if not s.endswith(('.', '?', '!')) %}.{% endif %} Start a session, or dismiss it.</div>
 {%- else %}
 <div class="row gap wrap mfoot">
-  {%- if section == 'needs' and not (e.stuck and not e.stuck.waiting_until) %}
+  {%- if section == 'needs' and not (e.stuck and not e.stuck.waiting) %}
   <span class="st">blocked on something only a person can move — {{ e.holder_name }}'s questions come as rows of their own</span>
   {%- elif e.holder_state in DEAD %}
   <span class="st">handed · {{ e.holder_name }} {{ e.holder_state }} before reporting — the seat is filled again to finish it</span>
@@ -1320,7 +1320,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- set whole = card_whole(mode, e) %}
 {%- if e.stuck %}
 <div class="row gap wrap stuckline"><span class="badge kindmark k-stuck">{% call cap() %}stuck{% endcall %}</span><span class="st">{{ said(e.stuck.parts or [e.stuck.text]) }}</span>
-  {%- if e.stuck.waiting_until %}<span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">· waiting</span>{% endif %}
+  {%- if e.stuck.waiting %}<span class="st" title="every reason ends by itself (design §6 rule 13)">· waiting</span>{% endif %}
   {%- if not whole %}
   <span class="grow"></span>
   {%- if e.stuck.open %}<a class="btn sm primary" href="/focus/{{ e.stuck.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}
@@ -1372,7 +1372,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ then_line(e.then_yours, e.repo_name) }}
 {%- set right %}{% if e.repo_name %}<a class="btn sm ghost" href="/repo/{{ e.repo_name }}#{{ e.key or 'waiting' }}" title="the line on {{ e.repo_name }}'s board, on the Repo page">Open</a>{% endif %}{% endset %}
 {{ bar('', right) }}
-{%- elif e.stuck and not e.stuck.waiting_until %}
+{%- elif e.stuck and not e.stuck.waiting %}
 {%- set right %}{% if e.stuck.open %}<a class="btn sm ghost" href="/focus/{{ e.stuck.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}{% endset %}
 {{ bar('', right) }}
 {%- else %}
@@ -1818,11 +1818,11 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="body">{{ said(e.parts or [e.text]) }}</div>
 {%- if card_whole(mode, e) %}
 {#- on a card (TD-1842): its one control, **Open**, in its answer bar's right group -#}
-{%- if e.waiting_until %}<div class="row gap wrap mfoot"><span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">waiting{{ ends_in(e.waiting_until, ': its reason ends in ', e.until_words) }}</span></div>{% endif %}
+{%- if e.waiting %}<div class="row gap wrap mfoot"><span class="st" title="every reason ends by itself (design §6 rule 13)">waiting{% if e.waiting_until %}{{ ends_in(e.waiting_until, ': its reason ends in ', e.until_words) }}{% endif %}</span></div>{% endif %}
 {%- set right %}{% if e.open %}<a class="btn sm ghost" href="/focus/{{ e.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}{% endset %}{{ bar('', right) }}
 {%- else %}
 <div class="row gap wrap mfoot">
-  {%- if e.waiting_until %}<span class="st" title="every reason names when it ends, within the wait (design §6 rule 13)">waiting{{ ends_in(e.waiting_until, ': its reason ends in ', e.until_words) }}</span>{% endif %}
+  {%- if e.waiting %}<span class="st" title="every reason ends by itself (design §6 rule 13)">waiting{% if e.waiting_until %}{{ ends_in(e.waiting_until, ': its reason ends in ', e.until_words) }}{% endif %}</span>{% endif %}
   <span class="grow"></span>
   {%- if e.open %}<a class="btn sm primary" href="/focus/{{ e.open }}"{{ help_attr('stuck-open') }}>Open</a>{% endif %}
 </div>
