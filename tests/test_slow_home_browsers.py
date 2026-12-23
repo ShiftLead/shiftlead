@@ -62,7 +62,7 @@ WHEN = {  # each step's condition on (A, B)
   # A gave the answer here, so its line is *Not sent* in the refused one's place, its buttons giving way (TD-3496)
   "failed": "(a, b) => !a.go && b.go && a.line && b.line",
   "held_b": "(a, b) => /landing on the board|Being written/.test(b.text) && b.waits && !b.go && !a.go && !a.line",
-  "done": "(a, b) => /decided: Go|You answered: Go\\\\. A session/.test(b.text)"
+  "done": "(a, b) => /decided: Go|You answered: Go\\. A session/.test(b.text)"
           " && !/landing|Being written/.test(b.text) && !a.go && !a.line && !b.line",
 }
 HELD = ("held_a", "held_a_within", "held_b")
