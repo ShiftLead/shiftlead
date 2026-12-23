@@ -6,43 +6,15 @@
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-23T08:56:03Z",
+ "entered_at": "2026-12-23T19:15:12Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Try again later": "build",
-  "Mark it missing for now": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "711cf0dd951c-fd53050c822b38d9",
-  "ask": "How should the adapter check get the sample usage reply for Claude Code that the usage service refused to give?",
-  "context": "Built and pushed on build-td-3611; one test fails: Claude Code's usage offer needs a captured reply of the usage endpoint, which answered HTTP 429 (retry in 3600s) on every read this session, so no pull request is open.",
-  "answers": {
-   "Try again later \u2014 A new build session reads the usage service again, saves the reply with no sign-in key in it, and opens the pull request.": "build",
-   "Mark it missing for now \u2014 A build session records Claude Code's usage reading as a gap with its own entry. Once the unattended rule is built, Claude Code would need your OK until that entry is done.": "build",
-   "Not yet \u2014 Nobody works on it and you are asked again in 30 days; the built branch waits.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A check that stops a new tool's support from silently leaving out something ShiftLead needs. It is built and pushed on branch build-td-3611.",
-   "rounds": [],
-   "open": "One test fails because no real reply of Claude Code's usage service is saved. Six or more reads from your login were refused as too frequent, the last asking to wait an hour. The service gave no other reason.",
-   "links": [],
-   "full": "Built and pushed on build-td-3611; one test fails: Claude Code's usage offer needs a captured reply of the usage endpoint, which answered HTTP 429 (retry in 3600s) on every read this session, so no pull request is open.",
-   "recommend": "Try again later",
-   "because": "The refusal is a rate limit that should pass, while marking a working reading as missing would be untrue and could block unattended Claude Code sessions.",
-   "by": "ao-shiftlead-build-td-3611"
-  },
-  "at": "2026-12-23T11:20:42Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: Try again later. Read the usage service once; if it refuses, wait at least as long as it says before one more try, and don't repeat it in a loop. If that fails too, open the pull request with what is built, say what is missing, and file the sample as its own entry, so the rest isn't held up. I am open to push back.",
  "verdicts": {},
  "history": [
   {
@@ -81,6 +53,15 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:20:42Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Something else: Try again later. Read the usage service once; if it refuses, wait at least as long as it says before one more try, and don't repeat it in a loop. If that fails too, open the pull request with what is built, say what is missing, and file the sample as its own entry, so the rest isn't held up. I am open to push back.",
+   "by": "paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-23T19:15:12Z"
   }
  ],
  "intent": null,
@@ -89,5 +70,7 @@
   "ao-shiftlead-build-td-3611": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
