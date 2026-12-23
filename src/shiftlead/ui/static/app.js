@@ -3796,7 +3796,8 @@
           if (reloadOnReturn()) return;
           reconnected = false;  // held back: this stream is the page's own from here on
         }
-        if (!up) { up = true; streamsUp++; AO.startsAsk(); }
+        if (!up) AO.startsAsk();  // the starts already under way, which no `op` event here told (TD-3523)
+        if (!up) { up = true; streamsUp++; }
         if (ev.event === "op") { AO.opHeard(ev.op); return; }  // a press's operation moved (TD-3193)
         if (ev.event === "usage") onUsage(ev); else if (ev.event === "counts") AO.drawCounts(ev); else onEvent(ev);
       };
