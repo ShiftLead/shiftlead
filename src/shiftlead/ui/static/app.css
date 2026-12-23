@@ -2603,6 +2603,13 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* the item's sentence alone: the rest of its words are on its entry's page */
 .qstep .qsech, .qstep .qmail .mailrow .mhead, .qstep .qmail details.fold, .qstep .qmail .mfoot, .qstep .qmail .qon, .qstep .qlead, .qstep .qmail .leads { display: none; }
 .qstep .qmail { padding: 0; }
+.qstep { align-items: center; }
+/* the sentence, then **Done** at its right; a press's error line under both */
+.qstep .qmail .mailrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 0; border: 0; background: none; }
+.qstep .qmail .mailrow > .sentence { flex: 1 1 14em; min-width: 0; overflow-wrap: anywhere; }
+.qstep .qmail .mailrow > .sentence p { margin: 0; }
+.qstep .qmail .mailrow > .qabar { margin: 0 0 0 auto; }
+.qstep .qmail .mailrow > .rowerr, .qstep .qmail .mailrow > .qpress { flex: 1 0 100%; }
 /* a line's one button is its own **Done** */
 .qstep .qabar > :not(.qanswers), .qstep .qanswers > :not([data-board-act="done"]) { display: none; }
 .qsteps-rest:not(:has(.mailrow)) { display: none; }
