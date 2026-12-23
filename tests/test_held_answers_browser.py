@@ -5,10 +5,15 @@ once at a wait of 0."""
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
+import threading
+import time
 
 import pytest
+import uvicorn
 from test_ticket_card_browser import served  # noqa: F401
+from test_ui_page_bytes import WAITING, _app
 
 pytestmark = pytest.mark.integration
 
@@ -233,3 +238,351 @@ def test_a_held_answer_is_taken_back_sent_once_and_kept_where_it_fails(got):
     assert got["undo_focus"] == "answer" and got["hid"] == 1
     assert "take the short way" in got["typed"] and got["box"] == "take the short way"
     assert got["near"] == [1, 0] and got["elsewise"] is False
+
+
+# the second pass (TD-3496's review): the failures with no way out, the card that holds still, and the rest of the
+# *Done when*. A control the seeded home draws none of (Go now, Done, Not right…) is put on a drawn row, as the
+# server draws it: what is under test is what the page does with the press.
+MORE = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+
+url, out = sys.argv[1], {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1200, "height": 900})
+    ctx.route_web_socket("**/events*", lambda ws: None)
+    sent, how = [], {"status": 200, "sent": False, "running": False, "ops": [], "edit": None}
+
+    def api(route):
+        u = route.request.url
+        if route.request.method != "POST":
+            if "/api/ops" in u:
+                ids = u.split("ids=")[-1].split("%2C")
+                ops = [{**how["ops"], "id": i} for i in ids] if how["ops"] else []
+                return route.fulfill(status=200, content_type="application/json", body=json.dumps({"ops": ops}))
+            if "part=1" in u and how["edit"]:
+                got = route.fetch(headers={k: v for k, v in route.request.headers.items() if k != "if-none-match"})
+                return route.fulfill(response=got, body=how["edit"](got.text()), headers={"content-type": "text/html"})
+            return route.continue_()
+        if "/api/person/" not in u:
+            return route.fulfill(status=200, content_type="application/json", body="{}")
+        sent.append(json.loads(route.request.post_data or "{}"))
+        if how["status"] != 200:
+            return route.fulfill(status=how["status"], content_type="application/json",
+                                 headers={"X-AO-Sent": "1"} if how["sent"] else {},
+                                 body='{"detail": "the home said no"}')
+        body = {"state": "running", "op": sent[-1].get("op"), "started": "s"} if how["running"] else {}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    ctx.route("**/api/**", api)
+    ctx.route("**/queue**", api)
+    ctx.route("**/card/**", api)
+    pg = ctx.new_page()
+    pg.clock.install()
+    item = ".qcard.tkt .mailrow[data-msg]:has([data-act='answer'])"
+
+    def load(wait=None, path="/queue"):
+        how["edit"] = None
+        pg.goto("about:blank")
+        pg.goto(url + path, wait_until="load")
+        pg.wait_for_selector(".qcard.tkt .mailrow[data-msg]", state="attached")
+        # what asks to confirm, recorded and refused
+        pg.evaluate("() => { window.asked = []; window.confirm = (m) => { window.asked.push(m); return false; }; }")
+        if wait is not None:
+            pg.evaluate("(w) => { document.body.dataset.undo = w; }", str(wait))
+
+    def clear():
+        pg.evaluate("localStorage.clear()")
+        sent.clear()
+        how.update(status=200, sent=False, running=False, ops=[])
+
+    def posted(n):
+        for _ in range(200):
+            if len(sent) >= n:
+                return
+            pg.wait_for_timeout(100)
+
+    def first():
+        mid = pg.locator(item).first.get_attribute("data-msg")
+        return mid, pg.locator(f'.mailrow[data-msg="{mid}"]').first
+
+    def press():
+        mid, row = first()
+        row.locator("[data-act='answer']").first.dispatch_event("click")
+        pg.wait_for_selector(f'.mailrow[data-msg="{mid}"] .qhold')
+        return mid, row
+
+    def put(row, data, label="Press", step=False):
+        row.evaluate("(r, [d, label, step]) => { const x = document.createElement('button'); x.type = 'button';"
+                     " x.id = 'put'; Object.assign(x.dataset, d); x.textContent = label;"
+                     " (r.querySelector('.qanswers, .sugg') || r).append(x);"
+                     " if (step) r.closest('.qcard').classList.add('qstep'); }", [data, label, step])
+
+    def shown(mid):
+        row = pg.locator(f'.mailrow[data-msg="{mid}"]').first
+        return [row.locator("[data-answer-retry]").count(), row.locator("[data-answer-change]").count(),
+                row.locator("[data-act='answer']").first.is_visible()]
+
+    # the home down: a 503 that wrote nothing has both ways out, over a reload too; one that wrote has Change answer
+    for name, wrote in (("down", False), ("wrote", True)):
+        load()
+        clear()
+        how.update(status=503, sent=wrote)
+        mid, row = press()
+        pg.clock.run_for(5200)
+        pg.wait_for_selector("[data-answer-change]")
+        out[name] = [shown(mid)]
+        out[name + "_why"] = pg.locator(f'.mailrow[data-msg="{mid}"] .qhold').first.inner_text()
+        load()
+        pg.wait_for_selector("[data-answer-change]")
+        out[name].append(shown(mid))
+
+    # cut off by a restart: **Change answer** on every load
+    load()
+    clear()
+    mid, row = first()
+    pg.evaluate("(m) => localStorage.setItem('ao.unsent', JSON.stringify({cut: {id: 'cut', key: m, words: 'Yes',"
+                " said: 'x', url: '/api/person/reply', body: {reply_to: m, answer: 0, op: 'cut'}, sig: '',"
+                " at: Date.now()}}))", mid)
+    how["ops"] = {"state": "failed", "error": "cut short — look before you press again", "sent": True}
+    out["cut"] = []
+    for _ in range(3):
+        load()
+        pg.wait_for_selector("[data-answer-change]")
+        out["cut"].append(shown(mid))
+    pg.click("[data-answer-change]")
+    out["cut_back"] = [pg.locator(".qhold").count(), shown(mid)[2]]
+
+    # a press answered *running* that then fails: one line, on a reload too
+    load()
+    clear()
+    how.update(running=True)
+    mid, row = press()
+    pg.clock.run_for(5200)
+    posted(1)
+    how["ops"] = {"state": "failed", "error": "the disk gave out", "sent": True}
+    pg.clock.run_for(6000)
+    pg.wait_for_selector("[data-answer-change]")
+    lines = "(m) => document.querySelectorAll(`.mailrow[data-msg=\"${m}\"] :is(.qpress, .rowerr:not([hidden]))`).length"
+    out["ran"] = [pg.evaluate(lines, mid), shown(mid)]
+    load()
+    pg.wait_for_selector("[data-answer-change]")
+    out["ran"] += [pg.evaluate(lines, mid), shown(mid)]
+
+    # a sent record that landed draws nothing on the next load
+    how["ops"] = {"state": "done"}
+    pg.evaluate("(m) => localStorage.setItem('ao.unsent', JSON.stringify({ok: {id: 'ok', key: m, words: 'Yes',"
+                " said: 'x', url: '/api/person/reply', body: {reply_to: m, answer: 0, op: 'ok'}, sig: '',"
+                " at: Date.now()}}))", mid)
+    load()
+    pg.wait_for_function("localStorage.getItem('ao.unsent') === '{}'")
+    out["landed"] = [pg.locator(".qhold").count(), shown(mid)[2]]
+
+    # **Go now**'s line names every entry it lifts
+    go = {"act": "ledger", "id": "person", "repo": "r", "ref": "TD-1", "words": "go ahead", "lift": "1",
+          "builds": "TD-2,TD-3", "confirm": "Lift TD-1, TD-2, TD-3?"}
+    load()
+    clear()
+    mid, row = first()
+    put(row, go, "Go now — build TD-2, TD-3")
+    pg.dispatch_event("#put", "click")
+    pg.wait_for_selector(".qhold")
+    out["gonow"] = row.locator(".qhold").inner_text()
+    pg.clock.run_for(5200)
+    posted(1)
+    out["gonow_body"] = [sent[0]["lift"], sent[0]["builds"]]
+
+    # a wait of 0 asks nothing and draws no **Undo**: **Done**, **Go with it**, **Lift the hold**, **Go now**
+    out["zero"] = []
+    for data in ({"act": "board", "boardAct": "done", "board": "/b.md", "line": "3", "confirm": "Done?"},
+                 {"act": "gowithit", "msg": "m-1", "confirm": "Go with it?"},
+                 {**go, "builds": "", "confirm": "Lift the hold?"}, go):
+        load(wait=0)
+        clear()
+        mid, row = first()
+        put(row, data)
+        pg.dispatch_event("#put", "click")
+        posted(1)
+        out["zero"].append([len(sent), len(pg.evaluate("window.asked")), pg.locator("[data-answer-undo]").count()])
+    # the Inbox's still asks, and sends nothing when refused
+    load()
+    clear()
+    mid, row = first()
+    put(row, {"act": "board", "boardAct": "done", "board": "/b.md", "line": "3", "confirm": "Done?"})
+    pg.evaluate("history.replaceState(null, '', '/inbox')")
+    pg.dispatch_event("#put", "click")
+    pg.wait_for_timeout(300)
+    out["inbox"] = [len(sent), pg.evaluate("window.asked")]
+
+    # a press on a stopped session is not held: sent by the page's own handler
+    load()
+    mid, row = first()
+    out["stopped"] = row.evaluate("(r) => { r.classList.add('staterow');"
+                                  " return AO.heldPress(r.querySelector(\"[data-act='answer']\")); }")
+
+    # a line's **Done** in the grouped card is held, then leaves it
+    load()
+    clear()
+    mid, row = first()
+    put(row, {"act": "board", "boardAct": "done", "board": "/b.md", "line": "3"}, "Done", step=True)
+    pg.dispatch_event("#put", "click")
+    pg.wait_for_selector(".qhold")
+    out["grouped"] = [len(sent), row.locator(".qhold").inner_text()]
+    pg.clock.run_for(5200)
+    posted(1)
+    row.wait_for(state="detached")
+    out["grouped"] += [len(sent), sent[0]["action"]]
+
+    # the card holds still under a held answer: a reading's new words wait, and are drawn once it is taken back
+    card = lambda mid: f".qcard:has(.mailrow[data-msg='{mid}'])"
+    for name, path in (("queue", "/queue"), ("card", None)):
+        load()
+        clear()
+        if path is None:
+            href = "/card/" + pg.locator(card(out["held_on"])).first.get_attribute("data-card").replace("#", "%23")
+            load(path=href)
+        mid, row = press()
+        out["held_on"] = mid
+        title = pg.locator(card(mid) + " .qhead .qtitle").first
+        was = title.inner_text()
+        how["edit"] = lambda t: t.replace('<span class="qtitle">', '<span class="qtitle">Renamed ')
+        pg.evaluate("AO.refreshInboxPage()")
+        pg.clock.run_for(1500)
+        pg.wait_for_timeout(500)
+        during = [title.inner_text() == was, row.locator(".qhold").count()]
+        pg.evaluate("document.querySelector('[data-answer-undo]').click()")
+        pg.evaluate("document.activeElement.blur()")  # **Undo** left the focus on the card, which holds it too
+        pg.clock.run_for(100)
+        pg.wait_for_timeout(500)
+        out[name] = during + [title.inner_text().startswith("Renamed ")]
+
+        # one the reading holds as answered is dropped and said, under the hold
+        load(path=href) if path is None else load()
+        clear()
+        mid, row = press()
+        how["edit"] = lambda t: t.replace("qanswers", "qx-answered").replace("sugg", "sx-answered")
+        pg.evaluate("AO.refreshInboxPage()")
+        pg.clock.run_for(1500)
+        pg.wait_for_function("!document.querySelector('.qhold')")
+        said = "already answered" in pg.inner_text("body")
+        pg.clock.run_for(8000)
+        out[name + "_gone"] = [said, len(sent)]
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@pytest.fixture
+def more(served, browser_python):  # noqa: F811
+    p = subprocess.run([browser_python, "-c", MORE, served], capture_output=True, text=True, timeout=240)
+    assert p.returncode == 0, p.stderr
+    return json.loads(p.stdout)
+
+
+def test_a_failed_answer_has_a_way_out_and_a_held_one_holds_its_card(more):
+    got = more
+    assert got["down"] == [[1, 1, False]] * 2 and "Shiftlead did not respond" in got["down_why"]
+    assert "The home said no" in got["wrote_why"]
+    assert got["wrote"] == [[0, 1, False]] * 2
+    assert got["cut"] == [[0, 1, False]] * 3 and got["cut_back"] == [0, True]
+    assert got["ran"] == [1, [0, 1, False], 1, [0, 1, False]]
+    assert got["landed"] == [0, True]
+    assert "lifts TD-1, TD-2, TD-3" in got["gonow"] and got["gonow_body"] == [True, ["TD-2", "TD-3"]]
+    assert got["zero"] == [[1, 0, 0]] * 4
+    assert got["inbox"] == [0, ["Done?"]]
+    assert got["stopped"] is False
+    assert got["grouped"][0] == 0 and "Done" in got["grouped"][1] and got["grouped"][2:] == [1, "done"]
+    for name in ("queue", "card"):
+        assert got[name] == [True, 1, True], name
+        assert got[name + "_gone"] == [True, 0], name
+
+
+# a page truly left: nothing is intercepted, so what arrives is what the browser sent after the page had gone
+LEFT = r"""
+import json, sys, time
+from playwright.sync_api import sync_playwright
+
+url, out = sys.argv[1], {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1200, "height": 900})
+    ctx.route_web_socket("**/events*", lambda ws: None)
+    pg = ctx.new_page()
+    item = ".qcard.tkt .mailrow[data-msg]:has([data-act='answer'])"
+
+    def load():
+        pg.goto("about:blank")
+        pg.goto(url + "/queue", wait_until="load")
+        pg.wait_for_selector(item, state="attached")
+        pg.evaluate("localStorage.clear()")
+        pg.reload(wait_until="load")  # drawn with nothing kept from the answer before
+        pg.wait_for_selector(item, state="attached")
+
+    for go in (lambda: pg.reload(wait_until="load"), lambda: pg.goto(url + "/settings", wait_until="load")):
+        load()
+        pg.locator(item).first.locator("[data-act='answer']").first.dispatch_event("click")
+        pg.wait_for_selector(".qhold")
+        go()
+        time.sleep(1)
+
+    # a live look's *Not right*, put on a drawn row as the server draws it: sent with what hands its entry on
+    load()
+    row = pg.locator(item).first
+    row.evaluate("(r) => { const x = document.createElement('button'); x.type = 'button'; x.id = 'put';"
+                 " Object.assign(x.dataset, {act: 'board_notright', board: '/b.md', line: '3', pair: '1', repo: 'r',"
+                 " head: 'The keys', answers: JSON.stringify(['Works', 'Not right: <what>'])});"
+                 " r.querySelector('.qanswers, .sugg').append(x); }")
+    pg.dispatch_event("#put", "click")
+    pg.wait_for_selector(".qsay textarea")
+    pg.fill(".qsay textarea", "Not right: amber")
+    pg.click(".qsay button[type=submit]")
+    pg.wait_for_selector(".qhold")
+    pg.goto(url + "/settings", wait_until="load")
+    time.sleep(1)
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@pytest.fixture
+def arrived(tmp_path, monkeypatch):
+    """The seeded home on a port of its own, keeping each answer that reaches it."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = _app(tmp_path, monkeypatch, waiting=WAITING)
+    got: list[dict] = []
+
+    async def keeping(scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "POST" or not scope["path"].startswith("/api/person/"):
+            return await app(scope, receive, send)
+        body = b""
+        while True:
+            more = await receive()
+            body += more.get("body", b"")
+            if not more.get("more_body"):
+                break
+        got.append({"path": scope["path"], **json.loads(body or b"{}")})
+        await send({"type": "http.response.start", "status": 200, "headers": [(b"content-type", b"application/json")]})
+        await send({"type": "http.response.body", "body": b"{}"})
+
+    server = uvicorn.Server(uvicorn.Config(keeping, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{port}", got
+    server.should_exit = True
+    t.join(10)
+
+
+def test_a_page_reloaded_or_navigated_away_from_sends_what_it_held(arrived, browser_python):
+    url, got = arrived
+    p = subprocess.run([browser_python, "-c", LEFT, url], capture_output=True, text=True, timeout=200)
+    assert p.returncode == 0, p.stderr
+    assert [x["path"] for x in got] == ["/api/person/reply", "/api/person/reply", "/api/person/board"], got
+    assert got[2]["hand"] == {"repo": "r", "head": "The keys"} and got[2]["answer"] == "Not right: amber"

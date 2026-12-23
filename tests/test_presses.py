@@ -8,6 +8,7 @@ import asyncio
 
 import pytest
 import test_board
+import test_director_primer as primer
 import test_ledger_lift_press as lift
 from test_ask_lift import _worker
 
@@ -176,3 +177,54 @@ async def test_an_undo_wait_outside_its_bounds_is_refused(agent, bad):
         with pytest.raises(AgentError, match="answer_undo"):
             await me.call("set_settings", person={"answer_undo": bad})
         await me.call("set_settings", person={"answer_undo": 0})
+
+
+async def test_typed_words_that_fill_a_form_sent_twice_decide_once(agent, tmp_path, monkeypatch, forge):
+    repo = test_board.make_repo(tmp_path, forge)
+    test_board.push_board(repo, test_board.BOARD_TEXT + f"- [ ] {test_board.LOOK}\n", "asked")
+    await test_board._registered(agent, repo, tmp_path, monkeypatch)
+    from sessionorc import board
+
+    item = next(
+        it for b in agent._repos[str(repo)]["boards"]["boards"] for it in b["items"] if "keys" in it.get("text", "")
+    )
+    filed: list[dict] = []
+
+    async def entry_add(**kw):
+        filed.append(kw)
+        return {"id": "m-handed", "to": "techlead@x"}
+
+    monkeypatch.setattr(agent, "rpc_entry_add", entry_add)
+    hand = {"head": "The keys", "type": "debt", "teams": [], "team": "", "to": "techlead@x", "name": "techlead"}
+    kw = {"board": str(repo / board.BOARD), "text": test_board.LOOK, "key": item["key"],
+          "reply": "Not right: the ring is amber", "hand": hand, "op": "op-form", "wait": 5}  # fmt: skip
+    async with LocalClient() as me:
+        first = await me.call("board_reply", **kw)
+        head = test_board.git(repo, "ls-remote", "origin", "main")
+        second = await me.call("board_reply", **kw)
+        _restart(agent)
+        third = await me.call("board_reply", **kw)
+    assert first["decided"] == "Not right: the ring is amber"
+    assert second == {**first, "repeat": True} == third
+    assert test_board.git(repo, "ls-remote", "origin", "main") == head and len(filed) == 1
+
+
+async def test_not_clear_on_a_question_a_director_passed_up_is_counted_under_its_writer(
+    agent, tmp_path, monkeypatch, forge
+):
+    await lift.park_ticks(agent)
+    async with LocalClient() as me:
+        w = await primer._make(me, tmp_path, "w", team="ao-grind")
+        tl = await primer._make(me, tmp_path, "tl", team="ao-grind")
+        d = await primer._make(me, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc, LocalClient(caller=d) as dc:
+            q = (await wc.call("msg", to=tl, kind="ask", text="Which one?"))["entry"]["id"]
+            await tc.call("pass_up", id=q, recommend="this one")
+            await dc.call("pass_up", id=q, recommend="Go — I send it", question="Which one should go first?")
+        (up,) = [e for e in agent.person_inbox if e.kind == "ask"]
+        kw = {"msg": up.id, "op": "op-up", "wait": 5,
+              "witness": {"word": "not-clear", "target": "{kind} {repo}:" + up.id + " {writer}"}}  # fmt: skip
+        first = await me.call("inbox_not_clear", **kw)
+        assert await me.call("inbox_not_clear", **kw) == {**first, "repeat": True}
+    texts = [r["text"] for r in witness.records() if r["text"].startswith("not-clear ")]
+    assert len(texts) == 1 and texts[0].endswith(f":{up.id} director"), texts

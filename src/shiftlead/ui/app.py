@@ -1507,8 +1507,12 @@ async def agent_call(method: str, **params: Any) -> Any:
         # wait names itself (`op`, in `X-AO-Op`), so its line ends at the target's next operation (§4.4, TD-3199);
         # one whose failure may have written (`sent`) is a 503, a verdict unknown, as its `op` event would say
         op = str(e.data.get("op") or "")
-        status = 503 if op and e.data.get("sent") else 409 if e.data.get("conflict") else 400
-        raise HTTPException(status, str(e), headers={"X-AO-Op": op} if op else None) from e
+        sent = bool(e.data.get("sent"))
+        status = 503 if op and sent else 409 if e.data.get("conflict") else 400
+        # `X-AO-Sent` says something may have been written, which a 503 alone does not (the host agent being down is
+        # one too); a repeat of a press cut short or failed carries it with no operation (§4.5 *Not sent*, TD-3496)
+        headers = {**({"X-AO-Op": op} if op else {}), **({"X-AO-Sent": "1"} if sent else {})}
+        raise HTTPException(status, str(e), headers=headers or None) from e
 
 
 def _lift_builds(body: dict[str, Any]) -> list[str]:

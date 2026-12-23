@@ -2181,3 +2181,52 @@ def test_the_inbox_row_draws_the_same_in_full_fold_and_the_find_box_keeps_its_wo
 
     body = templates.get_template("fold_body.html").render(kind="board", e=rows[0])
     assert 'data-fold="full:board:' in body and "<summary>in full</summary>" in body
+
+
+@pytest.mark.unit
+def test_a_decide_carries_its_hand_off_and_a_cut_short_press_says_it_may_have_written(tmp_path, monkeypatch):
+    """TD-3496 (§4.5 screen 12 *After an answer*): the route gives a live look's `hand` the repo's teams before the
+    decide, or the reason it could not, and a refusal the home marks `sent` says so in a header, with or without an
+    operation — a 503 alone also means the host agent is down."""
+    repo = tmp_path / "r"
+    (repo / "docs").mkdir(parents=True)
+    host(tmp_path, monkeypatch, [repo])
+    from shiftlead.ui import app as uiapp
+
+    calls: list[dict] = []
+    refuse: list[dict] = []
+
+    class Fake:
+        def __init__(self, *a, **k):
+            self.ignored: list[str] = []
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def call(self, method, **kw):
+            if method == "board_edit":
+                calls.append(kw)
+                if refuse:
+                    raise uiapp.AgentError("look before you press again", data=refuse[0])
+                return {}
+            return {"list": [], "repos": {"repos": {}}, "inbox": {"entries": [], "trail": []}}.get(method, {})
+
+    monkeypatch.setattr(uiapp, "LocalClient", Fake)
+    body = {"action": "decide", "board": str(repo / "docs/user_attention.md"), "line": 4, "text": "x",
+            "answer": "Not right: amber", "answers": ["Works", "Not right: <what>"], "form": 1,
+            "hand": {"head": "The keys", "repo": "r"}}  # fmt: skip
+    with TestClient(uiapp.create_app()) as c:
+        r = c.post("/api/person/board", json=body)
+        assert r.status_code == 200
+        hand = calls[0]["hand"]
+        assert hand["head"] == "The keys" and hand["type"] == "debt" and "team" in hand and "to" in hand, hand
+        assert c.post("/api/person/board", json={**body, "hand": {"head": "h", "repo": "nowhere"}}).status_code == 200
+        assert "nowhere" in calls[1]["hand"]["error"]
+        refuse.append({"sent": True, "repeat": True})
+        r = c.post("/api/person/board", json=body)
+        assert r.headers.get("X-AO-Sent") == "1" and r.status_code == 400
+        refuse[0] = {}
+        assert "X-AO-Sent" not in c.post("/api/person/board", json=body).headers
