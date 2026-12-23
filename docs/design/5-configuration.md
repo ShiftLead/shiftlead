@@ -273,6 +273,8 @@ board: docs/user_attention.md         # the person's board (*The seams*); unset:
                                       # `hydrate_command`'s: a pinned repo's pinned tree's, else the checkout's own
                                       # executable copy. Set it only to a command the checkout holds: in a pinned
                                       # repo with no copy, this line as written fails every create
+# worktree_disposable: [frontend/build]   # ignored paths a build or an install makes again, which a finished worktree
+                                      # may be removed with (*The seams*; designed, not built, TD-3783)
 held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
 
 settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over settings.yml's settle:, key by key
@@ -433,6 +435,20 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     (TD-1044), and a pin the launcher refuses fails the create in its words; unset and
     absent, nothing runs and the Repo page says *no worktree setup* (TD-589). A setup that fails
     leaves the worktree and fails the create with its own words.
+  - **`worktree_disposable:`** (TD-3548; *designed, not built*, TD-3783) — a list of the ignored paths a build or an
+    install makes again, so a finished worktree is removed with them inside (§4.1 *What a repo says a build makes
+    again*, which says how it is matched and read). Unset, nothing is listed and the reap is as it was. An entry is a
+    directory or a file as a path from the repo's root, `/` between its parts, a trailing `/` dropped. Refused, by
+    name: a value that is not a list; an entry that is not a string, or is empty; one that starts with `/` or has a
+    `.`, `..`, `.git` or empty part; one whose first part is `.claude`, where a session's own settings and worktrees
+    lie; and one that holds `*`, `?`, `[` or a backslash, since an entry is a path and never a pattern. One function
+    in `sessionorc` checks an entry, and both readers call it: `repoconfig` refuses the file with its words, as for any other bad
+    key, and the host agent's own read takes a list with a refused entry as no list.
+    **What belongs in it**: only what a command in the repo makes again from tracked files or a download. A file
+    somebody wrote or filled in (a `.env`, a `.dev.vars`, notes) never does, since the reap deletes what is listed
+    without asking and nothing brings it back. The pull request that changes the list is where that is judged.
+    **When a repo may write it**: a live copy older than TD-3783 does not know the key and refuses the whole file, so a
+    repo writes it only once the live copy that serves it carries that build, on its node as well as on the home.
   - **`ledger:`** carries, beside the ledger, the `{ledger_check}` the briefs name: agent-cadence's `ledger.py
     --check`, which every tree at or after `OLDEST` ships — in a pinned repo the resolver's command as the session
     types it (`cadence.typed`, said *agent-cadence run ledger.py --check*), and only in a repo that keeps synced
@@ -565,7 +581,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   them, and the clients (`shiftlead.doctor`, the Repo page) compare them with each adapter's own
   vintages — its `cadence_hook_line` and `cadence_hook_lines_past` (a tuple, `()` where an adapter has none), so
   core names no tool — which the host agent never imports. **Who reads them**: the host
-  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` and the three
+  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` (and `worktree_disposable:`,
+  *designed, not built*, TD-3783, which a node's host agent reads too, for the closes it runs) and the three
   requirements as it reads `promote:` (`sessionorc`'s own readers, each its key alone) — for the repo facts (§4.4: the
   seam state and the lacks the Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the
   write-back (§4.4: the board's path), a worktree's creation, the repo's held key (`sessionorc.held.repo_key`, §4.4
