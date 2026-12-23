@@ -1739,8 +1739,9 @@ is agent code and needs no grant; a session doing the same work does.
              the pull request, so it reads *<TD-n> waits for its parts, and nothing takes its pull request*
              (`parts`);
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
-             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763): not
-             read, whether its team is started or not, since nothing is to act until the gate lifts;
+             wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763), or
+             behind an entry that still blocks it (*designed, not built*, TD-3768): not
+             read, whether its team is started or not, since nothing is to act until the wait ends;
            - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
              (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
              (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
@@ -3352,13 +3353,14 @@ is agent code and needs no grant; a session doing the same work does.
   what main actually holds. It is also the one run of the whole suite on a docs-only change: a PR whose every file matches a glob
   of `docs/cadence.toml`'s `[precheck-paths]` is prechecked by that table's narrower command (`pdm run test-docs`, the host-log
   validation, the ledger check and lint; TD-1483), so its `cadence/precheck` green says those passed, not the suite.
-  `test-docs` holds every test that reads a file those globs match, `docs/synopses/*` among them, and
+  `test-docs` holds every test that reads a file those globs match, `docs/synopses/*`, `README.md` and `AGENTS.md` among them, and
   `tests/test_docs_list.py` keeps the list from drifting by reading each test file's text: it fails one that imports
   `design_doc` or a conftest helper that reads the checkout's docs, or that has a way to the checkout (its own
   `__file__`; a conftest constant, imported by name or read as `conftest.X`; `Path.cwd()`, `os.getcwd()`, or a docs path
   handed straight to `Path`, `open`, `os.listdir`, `os.walk` or `glob`) and names a docs path a glob could match, each
   docs literal read on its own as well as joined to the pieces after it, and is neither in the list nor excused there
-  with its reason (TD-2667). A test that reaches the docs only through code under
+  with its reason (TD-2667). It fails one too that joins `README.md` or `AGENTS.md` to the checkout's
+  path (`ROOT`, `REPO`, `Path(__file__).parents[1]`, or a name it gave that path) and is neither. A test that reaches the docs only through code under
   `src/`, or through a path it builds with no docs literal, is beyond that reading: an audit of the suite finds it and
   it joins the list by hand.
   - **When.** On the readings' pass, for a repo whose block has `promote:` and which sets `precheck`

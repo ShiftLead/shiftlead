@@ -22,6 +22,13 @@ person's session is in them. `manifest.json` names each fixture with what the ad
   2026-10-21, TD-785 slice 5), kept for the tool's own *Usage limit reached for gemini-3.8-flash* dialog,
   read as `limited`.
 
+  `busy-503.txt` (0.66.0, 2026-12-23, TD-3611) is the tool's answer to an overloaded server, the manifest's
+  `limit.busy` (`limit.capped` is `6-a-doorbell.txt`): the real tool on a private tmux server, a scratch `HOME`, a
+  made-up API key and `GOOGLE_GEMINI_BASE_URL` set to a local stub that answers every request 503 `UNAVAILABLE`,
+  on one prompt. It was still retrying after ten minutes and drew no dialog.
+  The fixture itself is a minute into the retry spinner, in 256 colours as the walk's are; this screen paints the
+  input box as a filled background with no border rows, so its `composer` reads `null`.
+
 - `transcripts/`: two chats the live walks wrote on the `gemini-conformance` home (0.64.0, TD-786 slice 1),
   copied unchanged from its `.gemini/tmp/<slug>/chats/` (`read_transcript`, `context`, `links`, `spend`):
   `walk-limit` (2026-10-21, the walk that met the quota at the doorbell: a prompt, a shell call, the
