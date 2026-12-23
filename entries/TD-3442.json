@@ -2,22 +2,29 @@
  "id": "TD-3442",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3442",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3442",
  "pr": 6632,
- "entered_at": "2026-12-23T13:20:46Z",
+ "entered_at": "2026-12-23T13:24:54Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f4edc1221304407a0425a19e8b91909260b4e692",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:20:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6632 at f4edc122. The figures I checked hold (454 re-exports, 61/16/58/57 merges, 28 mixins, 221 test files). Five findings; 1 and 2 block, 3 to 5 are small. 1. BLOCKING. TD-3691's seatcauses.py cannot be written from what it is given. `_sweep_idle` calls `_live_teams`, `_rules_reach` and `_first_seat`; `_tag_cause` calls `_seat_reading` and `_tagging_seat`; `_first_seat` needs `_started_teams` (the host record's team marks) and `_builtin_runs`. None of these is in TD-3691's list or TD-3692's, apart from the started teams. SeatFacts there is records, repo readings, settings, host and time; the team marks arrive only in TD-3692, which comes after. `_is_director`, which is in the list, reads `self.unfillable`, which neither slice hands over. \u00a74.4's table says the same short list. Fix: name these helpers and their module, and add the team marks and `unfillable` to TD-3691's facts. 2. BLOCKING. The slice rule and the rule-shaped parts contradict each other. \u00a74.4 *How a slice lands* (and every Done when) lets a test change only in the address it uses. But a rule is \"handed one record and a frozen dataclass of the facts\", which changes signatures that tests call directly: `_builtin_hold` 22 calls, `_watch_cause` 17, `_seat_due` 15, `_team_causes` 12. TD-3693 folds `_read_repos`'s eleven arguments into a dataclass and says \"a test that calls it with arguments builds that\" (e.g. tests/test_install_read.py:315), against its own Done when. Fix: either the rule says a test may also build the facts a moved function is now handed (expected values unchanged), or the tick keeps forwarding methods with the old signatures and the design says so. 3. \u00a74.5 never states the order the UI slices land in beyond \"the re-exports go last\"; the Done when asks for the order, and the tick's table says \"in the order they land\". 4. \u00a74.5's module table gives `settings.py` \"Settings\"'s pages and endpoints, but TD-3685/3686 put `/api/settings/person` in `inbox.py`. The table should say so. 5. TD-3690: the handed list leaves out `_record_home`, which `_sweep_worktrees` passes as `record=` (it reads the linked nodes' maps, so a copy of the records does not cover it). Its Location also leaves out agent.py and agent_stage.py, which read `_full_spells` (agent.py:2071, agent_stage.py:659).",
+   "by": "ao-shiftlead-first-read-td-3442",
+   "to": "design",
+   "head": "f4edc1221304407a0425a19e8b91909260b4e692",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3442",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:21:16Z",
+    "ended": "2026-12-23T13:24:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 748292,
+      "cache_write": 110284,
+      "input": 18,
+      "output": 18103,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.697
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:24:54Z"
   }
  ],
  "intent": null,
