@@ -302,7 +302,7 @@ def test_td_2544_config_sample_says_it_is_not_built():
 # is in the ledger and not archived. Each build removes its own marks and archives its entry in the same pull request;
 # the other build's marks stay until it lands.
 _UNBUILT_1920 = [
-    ("4.4", "the same for every repo the home reads (TD-1920", "TD-1951"),
+    ("4.4", "the same for every repo the home reads (TD-1920", "TD-3486"),
     ("4.4", "an open entry the person owns that nothing holds, *The card's status*; TD-1920", "TD-1951"),
     ("4.4", "where the blocker is a person's step (*The card's status*, TD-1920", "TD-1951"),
     ("4.4", "(*yours*, a person's step, TD-1920, below", "TD-1951"),
@@ -314,7 +314,7 @@ _UNBUILT_1920 = [
     ("4.4", "its colour is its own, **indigo** (`--yours`, §4.5 screen 1 *Colour*", "TD-1952"),
     ("4.4", "and each person's step (*The card's status*, TD-1920", "TD-1951"),
     ("4.4", "else its first person's step by key (*The card's status*, TD-1920", "TD-1951"),
-    ("4.4", "the person's owner words of *The page's kinds*, TD-1920", "TD-1951"),
+    ("4.4", "the person's owner words of *The page's kinds*, TD-1920", "TD-3486"),
     ("4.5", "that nothing holds and nothing asks (§4.4 *The card's status*, TD-1920", "TD-1952"),
     ("4.5", "for a *yours* status (a person's step, §4.4 *The card's status*, TD-1920", "TD-1952"),
     ("4.5", "(*yours*, indigo, TD-1920", "TD-1952"),
