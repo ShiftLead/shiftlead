@@ -2,22 +2,29 @@
  "id": "TD-3589",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3589",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3589",
  "pr": 6672,
- "entered_at": "2026-12-23T19:00:12Z",
+ "entered_at": "2026-12-23T19:05:26Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c6b8a356be4987fc4e7b36b985c3d8f0f48e0372",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T19:00:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c6b8a356. The build itself holds; one design statement that this pin makes false must be corrected here. 1. BLOCKING (build-changing). docs/design/4.4-host-agent.md:715, end of \"The same pass records a design's Go\", says: \"A by-hand `gate_sweep.py --apply` writes no record; the home's next pass does.\" At the new pin 4fbb6ad that is false: files/scripts/gate_sweep.py's apply calls `_record_go` for each of `unrecorded_gos()` and opens a pull request on `record/TD-n/go-<date>` (agent-cadence TD-344). Lines 632-634 (\"It keeps `gate_sweep.py`'s branch names and rules, so a by-hand sweep and the home never write twice\") no longer hold for records either. The pull request found this and filed TD-3759 for the behaviour, but leaves the design saying the opposite of what the pinned script does, and TD-3759 does not name line 715. This repo's rule is that a behaviour change's design is in the same pull request. Fix: in those two places say what is true at this pin (the by-hand sweep opens one record pull request a design on `record/TD-n/go-<date>`, which `sweep_of` does not read, until TD-3759 settles it), and add it to docs/history/TD-3589.md under \u00a74.4. The code settlement can stay in TD-3759. 2. Minor. AGENTS.md, Session Hygiene rule 1, still says \"Due items are printed into the context of every session started in a repo that wires the SessionStart hook\". At this pin an unattended session (CADENCE_ATTENTION_SCOPE=own, which every unattended launch sets) is given only the items a session can act on, and a count of those that wait on the person (agent-cadence TD-351; cadence_hooks.sh passes --unattended). The seed's \"First, every session\" paragraph gained words for this; copy the sense into AGENTS.md. Checked and sound: the pin holds the five guides, and their text is unchanged from 8c767f4 to 4fbb6ad; `agent-cadence rule 4.8.2` prints the rule in a clone at the head; AGENTS.md names the guides and carries the seed's lift paragraph word for word; the measure's caller-owned `Use` is never begun or finished, so it writes nothing, and a `take()` without `use` still gives a slot (an existing test covers it); how a run ended is told right for pass, failure, -x, keyboard interrupt and collection error. The three changed test files pass (108). With the measure's `use` removed its new test fails, and with the `_end_suite_slot` call removed all five run cases fail. ruff and the ledger check are clean, and cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-review-td-3589",
+   "to": "build",
+   "head": "c6b8a356be4987fc4e7b36b985c3d8f0f48e0372",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3589",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T19:01:03Z",
+    "ended": "2026-12-23T19:05:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 654996,
+      "cache_write": 139194,
+      "input": 16,
+      "output": 7571,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.396
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:05:26Z"
   }
  ],
  "intent": null,
