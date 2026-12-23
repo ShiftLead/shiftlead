@@ -2,17 +2,18 @@
  "id": "TD-3439",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3439",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3439",
  "pr": 6637,
- "entered_at": "2026-12-23T14:41:54Z",
+ "entered_at": "2026-12-23T14:43:23Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f9854440b2e68e59d35cfb621b1c38f1daa28a85",
+   "head": "9db47368a4a8fe824221373f6631091392db818c",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:41:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 9db47368. Both earlier findings are answered; two new ones, neither blocking. 1. docs/design/4.9c-flows.md, 'It leaves a finding only to an audit that runs': a finding of another kind is left where a docs or tests audit's touching: takes 'the merge the finding came from', but a path match does not mean that audit reads that merge. The repo-wide search for other copies reaches old files (as 'Old code is not read through' says), so a wrong document or weak test met there, from a merge before that audit's range, is left by this run and never read by the other. Cure: leave it only where the merge is also one of this run's own range, else file it (TD-3703 builds from this bullet). 2. Same section, 'Old code is not read through': 'shiftlead's older code has been searched for repeated rules alone, twice' is not so: TD-3445's Why records a pilot on 2026-12-17 that read about 18% of agent.py and agent_tick.py for defects and found TD-3443 and TD-3444, the trial the same bullet takes its eleven million tokens from. Cure: drop that sentence or name the pilot.",
+   "by": "ao-shiftlead-first-read-td-3439",
+   "to": "second-read",
+   "head": "9db47368a4a8fe824221373f6631091392db818c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3439",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:42:06Z",
+    "ended": "2026-12-23T14:43:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 364409,
+      "cache_write": 82992,
+      "input": 12,
+      "output": 3290,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4013
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 14797,
+      "cache_read": 1114538,
+      "cache_write": 120650,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7421
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:43:23Z"
   }
  ],
  "intent": null,
