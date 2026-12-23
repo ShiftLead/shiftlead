@@ -3,7 +3,7 @@
    rows, folds nothing and keeps every entry it holds as data (`data-entries`); the card's own page keeps today's
    card (`queue_card.html`) until TD-3495. `.qhead` is the heading (`data-qid` the top entry's, what the card's ⋯
    acts on), `data-lead` the entry it is headed by. `ui/ticket.py` reads the block, the lead and the bars. #}
-{% from "queue_row.html" import controls, open_item, go_attrs %}
+{% from "queue_row.html" import controls, open_item, go_attrs, synopsis %}
 
 {% macro block(v, up) %}{% set b = v.block %}
   <div class="qblock b-{{ b.css }}"{% if b.title %} title="{{ b.title }}"{% endif %}>
@@ -21,14 +21,14 @@
 
 {% macro ticket(c, repo='') %}{% set v = ticket_view(c) %}{% set t = c.top %}{% set up = c.group == 'up_next' %}
 {%- set w = c.wants or {} %}{% set n = w.n or {} %}{% set lead = v.lead %}{% set href = card_path(c.id) %}
-{%- set secs = [('decide', w.decide or []), ('do', w.do or []), ('with_you', (w.with_you or []) + (w.answered or []))] %}
+{%- set secs = [('decide', w.decide or []), ('do', w.do or []), ('with_you', (w.with_you or []) + (w.answered or []) + v.acted)] %}
 {%- set asked = (secs[0][1] | length) + (secs[1][1] | length) + (secs[2][1] | length) %}
 {%- set drawn = [] %}{% for sec, ms in secs %}{% for m in ms %}{% set _ = drawn.append((sec, m, ticket_item(m.html, 'do' if sec == 'do' else 'decide', href))) %}{% endfor %}{% endfor %}
 <div class="qcard tkt b-{{ v.block.css }} edge-{{ c.edge or 'ended' }} g-{{ c.group or 'new' }} st-{{ (c.status or '') | replace(' ', '-') }}{% if n.decide or n.do %} wants{% endif %}{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}"{% if up %} data-up="1"{% endif %} data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if c.lneed %} data-lneed{% endif %}{% if w.director %} data-director{% endif %} data-lead="{{ lead.qid }}" data-after='{{ v.after | tojson }}' data-entries='{{ v.entries | tojson }}'{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
   {{ block(v, up) }}
   <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}"{% if t.archived %} data-done{% endif %} tabindex="-1">
     <div class="qmain">
-      <span class="qtitle"><a href="{{ href }}" data-cardhref{{ help_attr('card-open-card') }}>{{ md(lead.title, inline=True) }}</a></span>
+      <span class="qtitle"><a href="{{ href }}" data-cardhref{{ help_attr('card-open-card') }}>{{ md(lead.title, inline=True) }}</a>{% if lead.qid == t.qid %}{{ synopsis(t.synopsis, ' ') }}{% endif %}</span>
       <span class="qright">
         {%- set ss = c.session or {} %}{% set sp = (ss.start or '').split('#') %}
         {%- if c.items_n != 1 %}
@@ -58,7 +58,7 @@
         </div></details>{% endif %}
       </span>
       <span class="qbreak"></span>
-      <span class="qid mono">{{ lead.show }}</span><span class="qheldw" aria-hidden="true"{{ help_attr('card-held') }}>held</span><span class="qpword p-{{ v.pcls }}">{{ v.priority }}</span>
+      {% set rp, hash, tid = (lead.show or '').rpartition('#') %}<span class="qid mono">{{ rp }}{% if hash %}<wbr><span class="qtid">#{{ tid }}</span>{% else %}{{ tid }}{% endif %}</span><span class="qheldw" aria-hidden="true"{{ help_attr('card-held') }}>held</span><span class="qpword p-{{ v.pcls }}">{{ v.priority }}</span>
       {%- if v.why %}<b class="qwhy1">{{ v.why }}</b>{% endif %}
       {%- if not v.leads %}{% if v.of > 1 %}<a class="qcount" href="{{ href }}" data-cardhref>{{ v.done }} of {{ v.of }} done</a>{% endif %}
       {%- if v.notes %}<a class="qnotesn" href="{{ href }}" data-cardhref>{{ v.notes }} note{{ '' if v.notes == 1 else 's' }}</a>{% endif %}{% endif %}

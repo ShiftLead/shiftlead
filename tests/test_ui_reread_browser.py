@@ -83,7 +83,8 @@ INIT = r"""
   T.card = (id, root) => [...(root || document).querySelectorAll(".qgroup .qcard[data-card]")].find((c) => c.dataset.card === id);
   T.row = (c, msg) => [...c.querySelectorAll(".mailrow")].find((r) => r.dataset.msg === msg);
   T.msgs = (c) => [...c.querySelectorAll(".qsec-decide .mailrow")].map((r) => r.dataset.msg);
-  T.look = (c) => { const p = c.querySelector(".qwpill"), h = c.querySelector(".qsec-decide .qsech span[data-n]");
+  // the Queue's ticket card (TD-3494) has no pill and no section heading: its block's word is what says it wants you
+  T.look = (c) => { const p = c.querySelector(".qwpill") || (c.matches(".tkt.b-you") && c.querySelector(".qblock .qbword")), h = c.querySelector(".qsec-decide .qsech span[data-n]");
     return { pill: p ? p.textContent : "", hd: h ? h.textContent : "", status: c.dataset.status || "", wants: c.classList.contains("wants"),
       needs: c.classList.contains("edge-needs") }; };
   // a card's Decide block in the reading set to these items, its heading and pill the server's words for their number
@@ -91,14 +92,16 @@ INIT = r"""
     const s = c.querySelector(".qsec-decide"), rows = [...s.querySelectorAll(".mailrow")], like = rows[0], box = like.parentElement;
     const made = msgs.map((m) => { const n = (rows.find((r) => r.dataset.msg === m) || like).cloneNode(true); n.dataset.msg = m; return n; });
     rows.forEach((r) => r.remove()); made.forEach((n) => box.appendChild(n));
+    if (c.matches(".tkt")) return;
     const h = s.querySelector(".qsech span[data-n]"); h.dataset.n = msgs.length; h.textContent = AO.qCountWords("decide", msgs.length);
     c.querySelector(".qwpill").textContent = AO.qPillText(msgs.length, 0);
   };
   // a reading that brings a plain card its first Decide item, as the card `from` draws one
   T.firstDecide = (d, id, from, msg) => {
     const c = T.card(id, d), f = T.card(from, d), s = f.querySelector(".qsec-decide").cloneNode(true);
-    c.querySelector(".qhead .qmain").appendChild(s);
-    c.querySelector(".qhead .qright").appendChild(f.querySelector(".qwpill").cloneNode(true));
+    c.querySelector(".qbody").insertBefore(s, c.querySelector(".qbody > .qmatch"));
+    c.querySelector(".qblock").replaceWith(f.querySelector(".qblock").cloneNode(true));
+    [...c.classList].filter((x) => x.startsWith("b-")).forEach((x) => c.classList.remove(x)); c.classList.add("b-you");
     c.dataset.status = "needs you"; [...c.classList].filter((x) => /^(edge|st)-/.test(x)).forEach((x) => c.classList.remove(x));
     c.classList.add("edge-needs", "st-needs-you", "wants"); T.decides(c, [msg]);
   };
@@ -221,13 +224,6 @@ def press_then_new_ask(pg):
         off(pg)
         out[key] = [pressed, pg.evaluate("async (id) => { await T.settle(); return T.look(T.card(id)); }", card)]
     return out
-
-@case
-def folded(pg):
-    load(pg)
-    card = pg.evaluate('''() => { const c = document.querySelector("#qcards > .qcard.hasrows[data-card], .qgroup .qcard.hasrows[data-card]"); c.querySelector(".qhead .qtitle").click(); return c.dataset.card; }''')
-    load(pg)
-    return pg.evaluate("async (id) => { const was = T.card(id).classList.contains('folded'); await T.read(); return { was, gone: T.gone(), still: T.card(id).classList.contains('folded') }; }", card)
 
 BACK = '''async () => { const cs = (r) => [...r.querySelectorAll("#qcards > .qcard[data-card]")], c = cs(document);
   const ids = T.ids = { on: c[3].dataset.card, other: c[4].dataset.card }; T.el = c[3];
@@ -374,11 +370,13 @@ def _look(pill: str, hd: str, on: bool = True) -> dict:
 
 
 D1, D2 = _look("Decide 1", "One decision for you"), _look("Decide 2", "2 decisions for you")
+YOU = _look("You", "")  # the Queue's ticket card: its block, and no section heading
 CHANGED = {"one": True, "again": []}
 PATCHED = {"same": True, "waits": True, "on": False, "other": True, "moved": True, "wholes": 0}
 LET_GO = {**PATCHED, "waits": False, "on": True}
 WHOLE = {"same": False, "waits": False, "on": True, "other": True, "moved": False, "wholes": 1}
 NEVER = {"was": "Decide 2", "within": ["Decide 1", False], "past": ["Decide 2", True, True], "back": True}
+TKT_NEVER = {"was": "You", "within": ["You", False], "past": ["You", True, True], "back": True}
 
 EXPECTED = {
     "unchanged": {"first": [], "minute": []},
@@ -392,21 +390,20 @@ EXPECTED = {
     "held": {"waits": "1", "drawn": False, "after": "held words"},
     "stub_status": {"stub": "stalled", "changed": True, "back": True},
     # the pill and the look are the reading's; the item and its block are drawn by Refresh
-    "first_decide": {"same": True, "look": {**D1, "hd": ""}, "again": [], "still": "Decide 1"},
-    "decide_queue": {"n": 2, "looks": [D1, D1, D1], "drawn": True},
+    "first_decide": {"same": True, "look": YOU, "again": [], "still": "You"},
+    "decide_queue": {"n": 2, "looks": [YOU, YOU, YOU], "drawn": True},
     "decide_card": {"n": 3, "looks": [D2, D2, D2], "drawn": True},
-    # the new ask waits for Refresh, so the block's heading stays the number drawn, as the items under it do
+    # the new ask waits for Refresh, and the block says You while the reading has one
     "press_then_new_ask": {
-        "two": [D1, {**D2, "hd": D1["hd"]}],
-        "only": [_look("", "No decision left for you", False), {**D1, "hd": "No decision left for you"}],
+        "two": [YOU, YOU],
+        "only": [_look("", "", False), YOU],
     },
-    "folded": {"was": True, "gone": [], "still": True},
     "one_return": {
         "plain": {"sent": 1, "wholes": 1, "top": 300},
         "own_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
         "rest_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
     },
-    "done_never_lands": {"queue": NEVER, "card": NEVER},
+    "done_never_lands": {"queue": TKT_NEVER, "card": NEVER},
     "decide_never_lands": {"same": True, "answers": True, "again": []},
     "pressed_then_stub": {"stands": True, "pill": ""},
     "held_refusal": {"drawn": True, "ended": True, "again": True, "gone": []},

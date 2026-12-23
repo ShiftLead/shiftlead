@@ -2494,8 +2494,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt > .qblock a { color: inherit; }
 .tkt > .qblock .qplace { font-size: var(--t-small); font-weight: 400; opacity: 1; color: inherit; text-align: center; line-height: inherit; }
 .tkt > .qblock .qbword.qplace { font-size: calc(var(--t-head) * 1.4); font-weight: 600; }
-.tkt > .qblock .qgrip { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); opacity: 0; color: inherit; }
-.qcard.tkt:hover > .qblock .qgrip { opacity: .6; }
+.tkt > .qblock .qgrip { position: absolute; left: 3px; top: 50%; transform: translateY(-50%); color: transparent; }
+.qcard.tkt:hover > .qblock .qgrip { color: inherit; }
 @media (hover: none), (pointer: coarse) { .tkt > .qblock .qgrip { display: none; } }
 .qcard.tkt > .qhead, .qcard.tkt.wants > .qhead { grid-column: 2; display: block; padding: 10px 14px 0; background: none; min-width: 0; }
 .qcard.tkt > .qhead:target { background: var(--alarm-bg); }
@@ -2540,9 +2540,8 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qabar .qrule { display: none; }
 .tkt .qanswers .qans { display: contents; }
 .tkt .qanswers .btn.answer { border-width: 1px; }
-.tkt .qanswers .btn.answer.rec { background: var(--primary); border-color: transparent; color: var(--primary-fg); }
+.tkt .qanswers .btn.answer.rec { --btn-wash: var(--primary-hover); background: var(--primary); border-color: transparent; color: var(--primary-fg); }
 .tkt .qask:not(:has(.mailrow)) { display: none; }
-.tkt .qanswers .btn.answer.rec:hover { background: var(--primary-hover); }
 .tkt .qabar .qabarright { margin-left: 0; }
 .qsay { display: grid; gap: 6px; margin-top: 4px; }
 .qsay label { font-size: var(--t-small); font-weight: 600; }

@@ -14,10 +14,8 @@ from typing import Any
 from markupsafe import Markup
 
 from shiftlead.ui.common import _clock, templates
-from shiftlead.ui.queue import note_ids
+from shiftlead.ui.queue import ANSWERED_CASES, acted_on, note_ids
 
-# the states of an *answered* item that a session has yet to act on (§4.5 screen 12 *The block*)
-_ANSWERED_CASES = ("waiting", "handed", "applying")
 PRIORITIES = {"high": "High", "medium": "Medium", "low": "Low"}
 
 
@@ -52,7 +50,8 @@ def _with(r: Mapping[str, Any]) -> bool:
 
 
 def _answered(c: Mapping[str, Any]) -> bool:
-    if any(m.get("case") in _ANSWERED_CASES for m in (c.get("wants") or {}).get("answered") or ()):
+    w = c.get("wants") or {}
+    if any(m.get("case") in ANSWERED_CASES for m in [*(w.get("answered") or ()), *acted_on(w)]):
         return True
     for r in _open(c):
         a = r.get("answered")
@@ -258,7 +257,8 @@ def view(c: Mapping[str, Any]) -> dict[str, Any]:
         "of": int(c.get("of") or 0),
         "done": int(c.get("done") or 0),
         "note_ids": note_ids(c.get("wants") or {}),
-        "notes": int(((c.get("wants") or {}).get("n") or {}).get("read") or 0),
+        "acted": acted_on(c.get("wants") or {}),
+        "notes": int(((c.get("wants") or {}).get("n") or {}).get("read") or 0) - len(acted_on(c.get("wants") or {})),
     }
 
 

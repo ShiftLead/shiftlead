@@ -31,15 +31,17 @@ with sync_playwright() as p:
     sent = []
 
     def reads(route):
-        got = route.fetch()
+        # no validator sent, so every read is answered whole, never 304 (TD-3481)
+        got = route.fetch(headers={k: v for k, v in route.request.headers.items() if k != "if-none-match"})
         body = got.text()
-        if moved["on"]:  # the reading heads the first card by another entry, under another title
+        if moved["on"] and 'class="qcard tkt' in body:  # another entry heads card 1
             i = body.index('class="qcard tkt')
             j = body.index('data-lead="', i) + len('data-lead="')
             body = body[:j] + "other#" + body[j:]
             k = body.index('data-cardhref', body.index('<span class="qtitle">', i))
             k = body.index(">", k) + 1
             body = body[:k] + "ANOTHER HEADING " + body[k:]
+            out["moved_reads"] = out.get("moved_reads", 0) + 1
         route.fulfill(response=got, body=body)
 
     def answer(route):
@@ -128,4 +130,4 @@ def test_the_words_box_the_address_and_the_heading(got):
     replies = [json.loads(x) for x in got["sent"] if "reply_to" in x]  # beside the page's press timing
     assert replies == [{"reply_to": got["msg"], "text": "take the short way"}]
     assert got["landed"] is True
-    assert got["after"] == got["before"]
+    assert got["moved_reads"] >= 1 and got["after"] == got["before"]

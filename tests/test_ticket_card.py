@@ -164,3 +164,13 @@ def test_one_button_is_filled():
     asked, do = ticket.item(bar, "decide"), ticket.item(bar, "do")
     assert "answer rec" in asked["html"] and "primary" not in asked["html"]
     assert "answer rec" not in do["html"] and "primary btn sm qstart" in do["html"]
+
+
+def test_a_board_line_landing_is_no_note_and_its_card_says_answered():
+    """A line the person has answered is *waiting on them* to the Inbox; the card draws it, says **Answered**, and
+    counts no note for it."""
+    landing = {"html": "<div></div>", "case": "applying"}
+    plain = {"html": "<div></div>"}
+    c = {"wants": {"read": {"waiting": [landing, plain]}, "n": {"read": 2}}, "group": "up_next", "place": 1}
+    v = ticket.view(c)
+    assert v["block"]["word"] == "Answered" and v["acted"] == [landing] and v["notes"] == 1
