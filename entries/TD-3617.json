@@ -2,22 +2,29 @@
  "id": "TD-3617",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3617",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3617",
  "pr": 6652,
- "entered_at": "2026-12-23T16:49:32Z",
+ "entered_at": "2026-12-23T16:53:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5ac07a9307f8fa40d173042d142742fcd743d9f9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:49:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5ac07a930. The cache measurement, the `gemini` row and its tests are sound as read. The reason given for the `never` is not. 1. BLOCKING. Design \u00a74.3 (*What a Gemini start reads from the prompt cache*) says \"The start context cannot be the tool's system prompt\" and \"a launch has no setting that adds to the system prompt\"; docs/history/TD-3617.md says \"the only way to the system prompt is GEMINI_SYSTEM_MD\"; TD-3611's Fix and Log repeat it. The installed 0.66.0 source shows an additive, per-launch road (bundle/chunk-HJ5KJXNZ.js and chunk-G5X4CDQU.js): - `getSystemInstructionMemory` puts global memory in the system instruction, appended after the tool's own prompt by `renderFinalShell`. - `getGlobalMemoryPaths` loads every name in `context.fileName` from `<home>/.gemini/`, not GEMINI.md alone. - `resolveSettings` expands `$VAR` in settings strings, the system settings file's included. So the one root-owned layer could list `\"$SOME_VAR\"` beside AGENTS.md and GEMINI.md, and each launch could name its own file through its environment. The tool's prompt stays the tool's. - The same function also adds `<home>/.gemini/tmp/<project>/memory/MEMORY.md`, a per-project file the paragraph does not mention. This is read from the source, not run: my attempt to run it against a local stub was refused by a permission hook. Please confirm it with one start through the capture proxy. Why it blocks: the entry's Fix turns on this question (if the start context can be the system prompt, file the build and name it in `gaps`; if not, `never`), and \u00a74.3 defines `never` as why the tool cannot give it, \"read from the tool and not assumed\". As written, a wrong \"cannot\" is archived and handed to TD-3611. What must change: correct the paragraph, the history line, TD-3611's Fix and Log, the archive line of TD-3617 and the PR body. Then either file the entry that builds or decides it and name that as the gap, or, if the run shows the road does not work, keep `never` with that reason. \"No read could be measured\" is a reason not to build now, not a reason the tool cannot. If it helps the decision: this memory comes after the skills list, whose absolute paths already differ between worktrees, so a brief there would not be a shared prefix across worktrees while those paths stay. 2. Minor. scripts/cache_capture.py line 16, in the module docstring, is 161 characters; the repo's limit is 120. `pdm run lint` does not see it because scripts/ is excluded. Rewrap it.",
+   "by": "ao-shiftlead-review-td-3617",
+   "to": "build",
+   "head": "5ac07a9307f8fa40d173042d142742fcd743d9f9",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3617",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:50:21Z",
+    "ended": "2026-12-23T16:53:22Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 950000,
+      "cache_write": 120782,
+      "input": 20,
+      "output": 8224,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3208
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:53:22Z"
   }
  ],
  "intent": null,
