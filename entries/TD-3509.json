@@ -2,22 +2,29 @@
  "id": "TD-3509",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3509",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3509",
  "pr": 6598,
- "entered_at": "2026-12-23T08:06:17Z",
+ "entered_at": "2026-12-23T08:09:07Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f8b87a2230f4bd6b7dffba7be538d5eb06242aa8",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:06:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f8b87a22. Five findings; 1 and 2 block. All are about design \u00a74.4 \"The sweep's lifts land together\" unless said. 1 (blocking). The home would run another login's code. \"The home lands it\" takes any open pull request on a lifts/ head that is \"not a draft and not a fork's\", and starts its precheck. It leaves out another login's pull request not handed over, and an unread home login (\u00a74.4 \"Another login's PR is no work order either\"; the sync pass declines these through reports.outside). A branch named lifts/... from a collaborator is then prechecked on this host, running that head's own tree, before any merge check has looked at its shape; TD-3632 points the builder at start_precheck_pr, which checks neither. Say the landing takes only the org's own (and whether a handed one), and judge the one-commit, open-entries-only shape before starting the precheck. 2 (blocking). The home closes and deletes a pull request a session is working on. Neither \"The home lands it\" nor \"What stops it\" asks whether a live session or a job holds it; only the daily pass does. After the hour a session takes it. Until a review comment is posted the merge check refuses anything that is not the verdict's exact shape, and a refusal is \"cured\" by closing the pull request and deleting its branch. TD-3632's own instruction to the taker (take a lift out, give its entry a new gate, in the same pull request) makes exactly such a head: two commits, not lift_gate()'s bytes. Once its precheck is green the home deletes it, the new gate is lost and the lift is made again. Say the home stands off a pull request that is held, or whose head it did not write (no landing, no close), and add that to TD-3632's Done when. 3. \"One older that nobody holds it closes\" also hits the ones meant to stay open for a session or the person: a red precheck, or a pin with no verdict. Every later pass (daily, and after each live-ref push) closes it and opens a new one. In a repo no team services the Inbox row then goes away for another hour, its snooze is lost, and a pull request the person is reading closes under them. This also goes against \"A red precheck leaves it open ... since writing it again would read the same\". 4. Synopsis. \"asks the event's check a second time\" is not so for a host-log check, which is taken on its evidence. It also leaves out that held: paths have no say over the unread merge. Both are choices the person would weigh before a far-reaching Go. 5. The merge rules change (the home merges a pull request nobody read), and docs/briefs/techlead-context.md is not updated in this pull request (this repo's review rule).",
+   "by": "ao-shiftlead-first-read-td-3509",
+   "to": "design",
+   "head": "f8b87a2230f4bd6b7dffba7be538d5eb06242aa8",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3509",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:06:35Z",
+    "ended": "2026-12-23T08:09:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 925236,
+      "cache_write": 144316,
+      "input": 20,
+      "output": 12373,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7936
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:09:07Z"
   }
  ],
  "intent": null,
