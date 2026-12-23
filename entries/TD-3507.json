@@ -2,17 +2,17 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3507",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-23T06:16:54Z",
+ "entered_at": "2026-12-23T06:53:31Z",
  "counts": {
-  "design:work-pushed": 2,
+  "design:work-pushed": 3,
   "first-read:changes-wanted": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -205,6 +205,55 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:16:54Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "The second read's five findings are answered in the text; two builds added, TD-3622 and TD-3623",
+   "by": "ao-shiftlead-design-td-3507",
+   "to": "first-read",
+   "head": "adf49870ec1d64e1d17b275744226f6081f98ddb",
+   "run": {
+    "session": "ao-shiftlead-design-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:20:38Z",
+    "ended": "2026-12-23T06:53:31Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 3651303,
+      "cache_write": 212835,
+      "input": 42,
+      "output": 29272,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0186
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 96,
+      "output": 80282,
+      "cache_read": 9154510,
+      "cache_write": 472113,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.2138
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:53:31Z"
   }
  ],
  "intent": null,
