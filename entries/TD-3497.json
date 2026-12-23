@@ -2,22 +2,29 @@
  "id": "TD-3497",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3497",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3497",
  "pr": 6629,
- "entered_at": "2026-12-23T13:16:15Z",
+ "entered_at": "2026-12-23T13:21:42Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "cd4eac29e7b1f07bc91fb9abd2602e31609c14a9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:16:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at cd4eac29e. Changes wanted: two faults, both reproduced in headless Chromium on the PR's own seeded test home (26 lines). The rule, the start road, the fold, the address, and the counts and needs-you filter (compared with the grouping off) all hold; the new tests pass and the precheck is green. BLOCKING 1. All done closes lines a find has hidden. app.js, the [data-steps-all] click handler: it takes every `.qstep .mailrow[data-msg]` and skips only qgone/pending, never `.qoff`. Typing one entry's id in the find box leaves ONE line drawn in the box; All done then asked \"Check off all 26 of these?\" and sent 26 closes. The PR's own design sentence says the picks hide a line as they hide a card, and only the folded lines are said to be included, so 25 board items not on the screen are closed, each by its own pull request. The heading still reads 26 under the find, and Start session's data-steps also carries all 26 (read from the code). Fix: act on the lines the picks pass (heading, confirm and both buttons agreeing), or have the design say hidden lines are taken and the confirm say how many are not shown. Add a browser test with a find on; there is none. 2. The box outlives its last line, saying something false. After All done with one refusal, pressing that line's own Done closes it, but the box stays with no line in it, reading \"26 finished entries each wait for one step of yours\" and \"1 of 26 not closed: the tree is locked Try again\". The design text this PR adds says \"the box goes with its last line\". Cause: AO.qSteps[repo].left is never pruned when a line leaves by its own Done, and the CSS hide rule needs .qsteps-said hidden. Fix: drop a line from `left` when it closes any other way and redraw; add it to the browser test. NOT BLOCKING 3. The heading's count never moves: with 25 of 26 closed it still says 26 entries \"each wait\" (visible in 2026-12-23-td3497-refused.png). Count the lines left, or say in the design that it stands until Refresh. 4. AO.qStepsClosed (app.js) is a second copy of app.py's _no_line rule, looser (\"was closed \" without the MOVED words), with no reason beside it and no test that fails when the two differ (cadence 7.9). The browser test types the refusal words by hand, so a reworded workorders.NO_LINE would pass the tests and turn every already-closed line into \"not closed\".",
+   "by": "ao-shiftlead-review-td-3497",
+   "to": "build",
+   "head": "cd4eac29e7b1f07bc91fb9abd2602e31609c14a9",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3497",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:17:10Z",
+    "ended": "2026-12-23T13:21:42Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1353375,
+      "cache_write": 159436,
+      "input": 24,
+      "output": 12706,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8004
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:21:42Z"
   }
  ],
  "intent": null,
