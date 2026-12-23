@@ -85,17 +85,17 @@ Opus 5.5.
 | **Can someone else use this?** | A format for writing flows, about to be written up and reviewed | Smaller models were asked to write flows from the description alone. The first trial exposed gaps; after fixes, all six attempts worked ([record](history/TD-1954.md)) |
 | **How will I run this?** | Rules for which team's settings the shared support sessions should follow | "I will likely use the same set of logins/models for the built-in seats across all of my teams". They got a page of their own, and the rules went ([record](history/TD-1153.md)) |
 | **Can I still see the rest?** | A new card layout, through many mock-ups with the person and four review rounds | On 8 of 10 cards in progress that day, it would have hidden the work still under way. An *Under way* line was added ([record](history/TD-3492.md)) |
-| **Does anyone use it?** | A fix to a team setting, through four review rounds, with a recommendation to approve | No team had ever set it. The plan is now to remove the setting; that is decided, not built ([record](ledger/TD-2544.md)) |
+| **Does anyone use it?** | A fix to a team setting, through four review rounds, with a recommendation to approve | No team here had set it. The plan is now to remove the setting; that is decided, not built ([record](ledger/TD-2544.md)) |
 
-**The pattern:** the models were good at making a design consistent and complete. The person asked whether it was needed,
-what using it would be like, and whether "ready" meant ready. Once asked, the models usually worked out the answer
-themselves. That takes experience of running the thing more than it takes reading code.
+**The pattern:** the models were good at making a design consistent and complete. The person asked whether it was
+needed, what using it would be like, and whether "ready" meant ready. Once asked, the models usually worked out the
+answer themselves. That takes experience of running the thing more than it takes reading code.
 
 **What this does not show.** It is one person on one project, picked from their messages for cases that helped, so it is
-no measure of how often a person helps. A second agent tried to refute each case, and about half of the first list proved
-overstated and was corrected or dropped. The person was also wrong at times: they asked for a pull request for every
-step of work, then dropped the idea the same day. And the card layout's reviews found many defects the person had not.
-Both were needed.
+no measure of how often a person helps. A second agent tried to refute each case, and about half of the first list
+proved overstated and was corrected or dropped. The person was also wrong at times: they asked for a pull request for
+every step of work, then dropped the idea the same day. And the card layout's reviews found many defects the person had
+not. Both were needed.
 
 ## Is it what you want?
 
