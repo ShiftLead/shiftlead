@@ -437,7 +437,7 @@
     Object.values(starts).forEach((s) => {
       const line = () => {
         const el = document.createElement("div");
-        el.className = "startline note"; el.setAttribute("role", "status");
+        el.className = "startline note";  // no live role: it is drawn again at each delta and re-read
         el.textContent = `starting ${s.name}…`;
         return el;
       };
@@ -450,8 +450,10 @@
       if (!s.entry) return;
       document.querySelectorAll(".qcard[data-ids]").forEach((c) => {
         // under the title's line, above the questions the header draws, so a long card shows it at its top
-        const title = c.dataset.ids.split(" ").includes(s.entry) && c.querySelector(".qhead .qright");
+        if (!c.dataset.ids.split(" ").includes(s.entry)) return;
+        const title = c.querySelector(".qhead .qright"), rows = !title && c.querySelector(".brows");
         if (title) title.after(line());
+        else if (rows) rows.prepend(line());  // a Repo page board's card has no header: above its rows
       });
     });
   };

@@ -110,13 +110,16 @@ const section = (team, repo) => ({ dataset: { team, repo, key: team || "repo" },
 const sections = [section("ao-grind", "w"), section("", "w")];
 const box = { querySelectorAll: () => sections, prepend: put("top") };
 const card = { dataset: { ids: "w#TD-007 w#TD-009" }, querySelector: () => ({ after: put("card") }) };
+// a Repo page board's card has no header: its rows alone
+const bcard = { dataset: { ids: "w#TD-007" },
+  querySelector: (s) => (s === ".brows" ? { prepend: put("rows") } : null) };
 let page = null, answer = [];
 const el = () => ({ dataset: {}, style: {}, classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
   addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop });
 global.document = {
   cookie: "", documentElement: el(), body: el(), addEventListener: noop, createElement: line,
   querySelector: (s) => (s === "#groups" ? box : s === "#repopage" ? page : null),
-  querySelectorAll: (s) => (s === ".startline" ? lines.slice() : s === ".qcard[data-ids]" ? [card] : []),
+  querySelectorAll: (s) => (s === ".startline" ? lines.slice() : s === ".qcard[data-ids]" ? [card, bcard] : []),
   getElementById: () => null,
 };
 global.window = global; global.addEventListener = noop;
@@ -158,8 +161,8 @@ def test_a_page_draws_the_start_in_its_group_and_on_its_card(tmp_path):
     run = subprocess.run([node, str(script), str(APP)], capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stderr
     got = json.loads(run.stdout)
-    assert got["heard"] == ["group:ao-grind: starting td-7…", "card: starting td-7…"]
+    assert got["heard"] == ["group:ao-grind: starting td-7…", "card: starting td-7…", "rows: starting td-7…"]
     assert got["done"] == [] and got["stale"] == []
     assert got["noteam"] == ["group:none:w: starting w…"]
     assert got["elsewhere"] == 2 and got["repopage"] == 1, "a Repo page draws its own repo's alone"
-    assert got["asked"] == ["group:ao-grind: starting td-7…", "card: starting td-7…"]
+    assert got["asked"] == ["group:ao-grind: starting td-7…", "card: starting td-7…", "rows: starting td-7…"]
