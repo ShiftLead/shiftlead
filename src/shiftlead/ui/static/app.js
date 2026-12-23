@@ -7734,7 +7734,8 @@
       if (b) { b.setAttribute("aria-expanded", String(on)); b.textContent = on ? "Show less" : "Show the rest"; }
     }
     function openFolds(root) {
-      $$("details.qread", root).forEach((d) => { d.open = true; });
+      // a fold the person shut stays shut: its own toggle is a re-read's cue, which would open it again (TD-3495)
+      $$("details.qread", root).forEach((d) => { if (!AO.shutFold(d.dataset.fold)) d.open = true; });
       $$(".qdline .qdbody", root).forEach((b) => { b.hidden = false; });
       $$(".qaboutp", root).forEach((p) => { if (synOpen.has(p.dataset.about)) synShow(p, true); });
     }

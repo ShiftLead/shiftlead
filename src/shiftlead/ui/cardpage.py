@@ -13,6 +13,7 @@ from typing import Any
 from markupsafe import Markup
 
 from sessionorc.synopsis import DIR
+from shiftlead.ui.queue import acted_on
 from shiftlead.ui.render import render
 
 SHA = re.compile(r"[0-9a-f]{7,64}")
@@ -47,11 +48,12 @@ def synopsis(src: Mapping[str, Any]) -> dict[str, Any] | None:
 
 
 def synopses(card: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:
-    """`{item id: synopsis}` for each question on `card` about a design. Run off the event loop: it reads git."""
+    """`{item id: synopsis}` for each question on `card` about a design, one answered and still landing among them
+    (`acted_on`), as the ticket draws it. Run off the event loop: it reads git."""
     wants = (card or {}).get("wants") or {}
     out: dict[str, dict[str, Any]] = {}
-    for sec in ("decide", "do", "with_you", "answered"):
-        for m in wants.get(sec) or ():
-            if isinstance(src := m.get("synopsis_src"), Mapping) and (got := synopsis(src)):
-                out[str(m.get("id") or "")] = got
+    drawn = [m for sec in ("decide", "do", "with_you", "answered") for m in wants.get(sec) or ()]
+    for m in [*drawn, *acted_on(wants)]:
+        if isinstance(src := m.get("synopsis_src"), Mapping) and (got := synopsis(src)):
+            out[str(m.get("id") or "")] = got
     return out

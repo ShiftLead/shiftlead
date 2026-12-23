@@ -32,7 +32,7 @@
     it. Its heading names the entry where the card holds two questions or more, and the question's own sentence where
     two are about one entry -#}
 {% macro about(drawn, syn, v) %}
-  {%- for sec, m, ti in drawn if sec != 'with_you' or ti.context %}{% set words = syn.get(m.id) %}
+  {%- for sec, m, ti in drawn if sec != 'with_you' or ti.context or m.id in syn %}{% set words = syn.get(m.id) %}
   {%- if words or ti.context or ti.full %}
   {%- set ns = namespace(n=0) %}{% for _, other, _ in drawn if other.on_row == m.on_row %}{% set ns.n = ns.n + 1 %}{% endfor %}
   {%- set e = (v.entries | selectattr('q', 'equalto', m.on_row) | first) if drawn | length > 1 else none %}

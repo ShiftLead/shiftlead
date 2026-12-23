@@ -4,7 +4,7 @@ panel's node, and a selection in it, alone; a changed one swaps it and puts the 
 opened stays shut once the person shuts it.
 
 The panel's *full notes* fold, its synopsis and the *n done* fold are put into the server's answers, which the seeded
-home draws none of."""
+home draws none of; the notes fold is the page's own."""
 
 from __future__ import annotations
 
@@ -67,14 +67,19 @@ with sync_playwright() as p:
     pg.click('details[data-fold="t:done:all"] > summary')
     pg.click(".qaboutp .qsynmore")
     pg.click(".qaboutp details.infull > summary")
+    note = "() => document.querySelector('.qnotesp details.qread').open"
+    out["note_words"] = pg.inner_text(".qnotesp details.qread > summary")
+    pg.click(".qnotesp details.qread > summary")
+    pg.wait_for_timeout(300)  # shutting it is a re-read's cue
+    out["note_shut"] = pg.evaluate(note)
     pg.evaluate('''() => { const box = document.querySelector('.qaboutp .qpbox'); box.__kept = 1;
       const g = document.createRange(); g.selectNodeContents(box.querySelector('details.infull .body'));
       const s = getSelection(); s.removeAllRanges(); s.addRange(g); }''')
     reread()
-    out["unchanged"], out["done_unchanged"] = state(), pg.evaluate(done)
+    out["unchanged"], out["done_unchanged"], out["note_unchanged"] = state(), pg.evaluate(done), pg.evaluate(note)
     words["v"] = "NOTES TWO"
     reread()
-    out["changed"], out["done_changed"] = state(), pg.evaluate(done)
+    out["changed"], out["done_changed"], out["note_changed"] = state(), pg.evaluate(done), pg.evaluate(note)
     b.close()
 print(json.dumps(out))
 """
@@ -84,6 +89,7 @@ def test_what_the_person_opened_or_shut_is_kept_through_a_reread(served_context,
     p = subprocess.run([browser_python, "-c", SCRIPT, served_context], capture_output=True, text=True, timeout=240)
     assert p.returncode == 0, p.stderr
     got = json.loads(p.stdout)
+    assert got["note_words"].startswith("1 note"), got  # the page's own notes fold, nothing put into it
     assert got["ringed"] is True, got  # the address's row, in the *n done* fold, is opened to at load
     assert got["unchanged"] == {
         "kept": True,
@@ -97,3 +103,4 @@ def test_what_the_person_opened_or_shut_is_kept_through_a_reread(served_context,
     assert (changed["kept"], changed["words"]) == (False, "NOTES TWO"), got
     assert (changed["notes"], changed["more"], changed["expanded"]) == (True, "Show less", "true"), got
     assert got["done_unchanged"] is False and got["done_changed"] is False, got
+    assert [got[k] for k in ("note_shut", "note_unchanged", "note_changed")] == [False, False, False], got

@@ -87,6 +87,25 @@ def test_a_designs_own_question_draws_its_context_under_the_synopsis(tmp_path, m
     assert panel.index("head&#x27;s words") < panel.index("quokka")
 
 
+def _src(design: dict) -> dict:
+    s = design["s#TD-20"]["synopsis"]
+    return {"root": s["root"], "sha": s["sha"], "path": s["path"], "pr": 12}
+
+
+def test_an_answered_question_still_landing_keeps_its_synopsis(design):
+    item = {"id": "m1", "case": "applying", "synopsis_src": _src(design)}
+    assert list(cardpage.synopses({"wants": {"read": {"waiting": [item]}}})) == ["m1"]
+
+
+@pytest.mark.parametrize("where", ["with_you", "waiting"])
+def test_a_design_question_with_no_context_still_draws_its_synopsis(design, where):
+    html = '<div class="mailrow" data-msg="m1"><p>Shall the design go?</p></div>'
+    m = {"id": "m1", "html": html, "on_row": "s#TD-20", "synopsis_src": _src(design), "case": "applying"}
+    wants = {"with_you": [m]} if where == "with_you" else {"read": {"waiting": [m]}}
+    c = _card("s#TD-20", wants=wants)
+    assert "the design in plain words" in _render(c, page=True, syn=cardpage.synopses(c))
+
+
 def test_two_questions_on_one_entry_are_each_named_by_their_sentence(tmp_path, monkeypatch):
     asks = [
         mail("m1", "Shall the first go?\n\nWhy one.", about="TD-21"),
