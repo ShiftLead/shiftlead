@@ -493,25 +493,29 @@ PRESS_PROBE = """
 const fs = require("fs");
 const js = fs.readFileSync(process.argv[2], "utf8");
 const block = js.slice(js.indexOf('if (action === "ledger_start") {'), js.indexOf('if (action === "board_add")'));
-const press = new Function("b", "row", "fetch", "navigator", "location", "AO", "pressed", "say",
+const press = new Function("b", "row", "fetch", "navigator", "location", "AO", "pressed", "say", "opPress",
   "return (async () => { const action = 'ledger_start'; " + block + " })();");
 (async () => {
   const out = {}, posted = {};
   for (const [name, focus, item, refuse, card = "s#TD-20"] of [
     ["copied", "ao-p", "m-41", false], ["refused", "ao-p", "m-41", true], ["started", "", "m-41", false],
-    ["entry", "ao-p", "", false], ["bare", "ao-p", "", false, ""],
+    ["entry", "ao-p", "", false], ["bare", "ao-p", "", false, ""], ["lost", "", "", false],
   ]) {
     const seen = [], loc = { href: "/queue" };
     const clip = { writeText: async (t) => {
       seen.push(`clip ${t} at ${loc.href}`);
       if (refuse) throw new Error("no");
     } };
-    const ao = { poppedId: "", unPend: () => seen.push("unpend"),
+    // the press is sent as an operation (TD-3195); answered at once here, so `startedOr` hands the answer back
+    const ao = { poppedId: "", OP_WAIT: 0.15, mintKey: () => "op-1", opMineAdd: () => {},
+      startedOr: async (r) => (name === "lost" ? { ok: false, lost: true, why: "the page lost its answer" } : r),
+      unPend: () => seen.push("unpend"),
       toast: (t, bad, to) => seen.push(`toast ${t} → ${to}`) };
     const got = { ok: true, json: async () => (focus ? { ok: true, focus } : { ok: true, id: "ao-n", name: "td-9" }) };
     const b = { dataset: { repo: "s", ref: "TD-9", ...(card ? { card } : {}), ...(item ? { item } : {}) } };
     const post = async (url, opts) => { posted[name] = [url, JSON.parse(opts.body)]; return got; };
-    await press(b, { isConnected: true }, post, { clipboard: clip }, loc, ao, () => {}, (t) => seen.push(`say ${t}`));
+    await press(b, { isConnected: true }, post, { clipboard: clip }, loc, ao, () => {},
+      (t) => seen.push(`say ${t}`), {});
     out[name] = [...seen, `href ${loc.href}`];
   }
   console.log(JSON.stringify({ out, posted }));
@@ -545,12 +549,14 @@ def test_an_items_open_session_copies_its_id_and_the_toast_shows_it_where_refuse
         "started": ["say started td-9 on m-41", "href /focus/ao-n"],
         "entry": ["href /focus/ao-p"],
         "bare": ["href /focus/ao-p"],
+        "lost": ["say the page lost its answer", "href /queue"],
     }
     # the item's press names its item and card, so the prompt names the item and the road checks the card's start
-    item = {"repo": "s", "id": "TD-9", "card": "s#TD-20", "item": "m-41"}
+    op = {"op": "op-1", "wait": 0.15}
+    item = {"repo": "s", "id": "TD-9", **op, "card": "s#TD-20", "item": "m-41"}
     assert got["posted"]["copied"] == got["posted"]["started"] == ["/api/ledger/start", item]
-    assert got["posted"]["entry"] == ["/api/ledger/start", {"repo": "s", "id": "TD-9", "card": "s#TD-20"}]
-    assert got["posted"]["bare"] == ["/api/ledger/start", {"repo": "s", "id": "TD-9"}]
+    assert got["posted"]["entry"] == ["/api/ledger/start", {"repo": "s", "id": "TD-9", **op, "card": "s#TD-20"}]
+    assert got["posted"]["bare"] == ["/api/ledger/start", {"repo": "s", "id": "TD-9", **op}]
 
 
 def test_the_queue_page_draws_an_asks_start_session_on_its_card_and_none_in_the_header(tmp_path, monkeypatch):
@@ -563,3 +569,35 @@ def test_the_queue_page_draws_an_asks_start_session_on_its_card_and_none_in_the_
     assert 'data-act="ledger_start"' not in head, "the item draws its own: none in the header"
     btn = html[html.index('class="btn sm qstart qistart"') :]
     assert btn.index('data-item="m-1"') < btn.index(">") and 'data-ref="TD-009"' in btn[: btn.index(">")]
+
+
+def test_a_start_that_runs_past_the_pages_wait_is_waited_on_and_never_started_twice(tmp_path, monkeypatch):
+    """§4.4 *A press is an operation* (TD-3195): the create answered *running*, the route answers the page the
+    operation and the form a failure lands on; a second press while it runs answers the same operation."""
+    from shiftlead.ui import app as ui
+
+    repo, c, created = _start_world(tmp_path, monkeypatch, fleet=[MANAGER], queue=_q())
+    under_way = {"state": "running"}
+    fake = ui.LocalClient
+
+    class Running(fake):
+        async def call(self, method, **kw):
+            if method == "create":
+                created.append(kw)
+                return {"op": kw["op"], "state": "running", "started": "S1"}
+            if method == "ops":
+                return {"ops": [{"id": kw["ids"][0], **under_way}]}
+            return await super().call(method, **kw)
+
+    monkeypatch.setattr(ui, "LocalClient", Running)
+    monkeypatch.setattr(ui, "_STARTING", {})
+    body = {"repo": "samscrape", "id": "TD-009", "card": "samscrape#TD-020", "op": "op-1", "wait": 0.15}
+    got = c.post("/api/ledger/start", json=body).json()
+    assert (got["op"], got["state"], got["name"]) == ("op-1", "running", "td-9")
+    assert created[0]["op"] == "op-1" and created[0]["wait"] == 0.15
+    assert got["form_on_fail"].startswith("/new?") and "why=" not in got["form_on_fail"]
+    again = c.post("/api/ledger/start", json={**body, "op": "op-2"}).json()
+    assert again == got and len(created) == 1, "the second press waits on the first's operation"
+    under_way["state"] = "done"  # ended: the next press is a press of its own again
+    c.post("/api/ledger/start", json={**body, "op": "op-3"})
+    assert len(created) == 2

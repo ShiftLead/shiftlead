@@ -2435,6 +2435,9 @@ class HostAgent(
                     f"({ARG_LIMIT:,}): put text that long in a file and tell the session to read it "
                     "(design §4.3, TD-068)"
                 )
+        # a page's start is an operation from here (§4.4, TD-3195), on the record its name is taken for: the
+        # worktree, the room test, the name's holder and the pane run behind it. Argument refusals are above
+        self._op_start("create", f"session:{naming.base_id(directory, repo, name) if name.strip() else 'new'}")
         if not (starts or held) and (why := await asyncio.to_thread(self._server_refusal)):
             # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
             # `_start` asks it again (design §4.1, TD-2514)
@@ -3815,6 +3818,9 @@ class HostAgent(
             raise RpcError("a close's reap why is the home's word: a session closes with reap true or false")
         if if_ended and not mail.is_person(caller):
             raise RpcError("a close's if_ended is the home's word: a session closes without it")
+        self._get(id)  # an unknown id is refused at once: no operation
+        # a page's **Close** is an operation from here (§4.4, TD-3195): the reap after the `closed` save may run long
+        self._op_start("close", f"session:{id}")
         return await self._close(id, caller, closer, reap, restart, if_ended=if_ended)
 
     def _unread_refused(self, s: Session, by: Mapping[str, Any] | None) -> None:
