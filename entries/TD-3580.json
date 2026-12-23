@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3580",
+ "holder": null,
  "branch": "build-td-3580",
  "pr": 6577,
  "entered_at": "2026-12-23T05:38:09Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "b07731f89c4db047e20b783fb622abc5af90c0f8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b07731f89c4db047e20b783fb622abc5af90c0f8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T05:38:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b07731f89. Ready: every Done when is met. Run in a clone: the new tests and the queue, press, rank and count suites next to them pass; taking out one_reading, the pass before the repos events, or q's test for a difference each fails its own new test. The derivation has no await, and what its shared indexes are keyed on (boards, linked, the lines) is not changed while it reads. A pass that raises is caught, the repos events still go out, and the next tick tries it again. Two findings, neither blocking, both words left behind: (1) docs/design/4.4-host-agent.md, The home's loop is held by the Queue's pass, still says 'the pass opens none, so each of 208 rows reads every board line again', which this change makes untrue (also the last review's finding); (2) the docstring of _queue_pass in src/sessionorc/agent_tick.py says it runs when the tick finds it due and in a press's own call, and leaves out the repos' reading, which now runs it too.",
+   "by": "ao-shiftlead-protected-read-td-3580",
+   "to": "merge",
+   "head": "b07731f89c4db047e20b783fb622abc5af90c0f8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3580",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T05:38:27Z",
+    "ended": "2026-12-23T05:41:06Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 311129,
+      "cache_write": 86197,
+      "input": 10,
+      "output": 4221,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8363
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T05:41:06Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3580": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b07731f89c4db047e20b783fb622abc5af90c0f8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
