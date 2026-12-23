@@ -569,3 +569,15 @@ def test_a_run_the_machine_ended_is_offered_again_free_and_its_session_told_why(
     assert w.started == [("t", "docs", "beef", "killed by the machine")]
     run = store.audit("t", "docs")
     assert (run["holder"], run["offers"], run["killed"]) == ("s-1", 1, True)
+
+
+def test_an_audits_holder_a_full_disk_stopped_is_sent_the_disk_line(store):
+    """TD-3461, §4.9c act 4: the spell's end sends it at once, through the pass."""
+    store.put_audit("t", "docs", stage_audit.started("s-9", "beef", NOW - timedelta(hours=5)))
+    w, sent = World(), []
+    s = session("s-9", state="idle", idle=timedelta(minutes=5))
+    s.confidence = "hook"
+    reach = replace(w.reach(), nudge=lambda *a: sent.append(a) or {"answer": "sent"})
+    full = {"": [{"since": "2000-01-01T00:00:00Z", "until": stamp(NOW)}]}
+    (got,) = stage_audit_pass.audit_pass(store, facts(sessions={"s-9": s}, disk_full=full), reach)
+    assert got.act.name == "nudge" and "disk was full" in sent[0][2]
