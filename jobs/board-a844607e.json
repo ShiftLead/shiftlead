@@ -8,7 +8,7 @@
  "holder": null,
  "branch": "job-board-a844607e",
  "pr": 6529,
- "entered_at": "2026-12-23T01:20:20Z",
+ "entered_at": "2026-12-23T01:20:35Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
@@ -16,13 +16,17 @@
  },
  "moves": 4,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "08753a371a525d773fa15b719fb53d6fa9ba4440",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "08753a371a525d773fa15b719fb53d6fa9ba4440",
+   "passed": true
   }
  },
  "history": [
@@ -61,7 +65,21 @@
    "to": "protected-read",
    "head": "08753a371a525d773fa15b719fb53d6fa9ba4440",
    "at": "2026-12-23T01:20:20Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "08753a371a525d773fa15b719fb53d6fa9ba4440",
+   "at": "2026-12-23T01:20:35Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "08753a371a525d773fa15b719fb53d6fa9ba4440",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
