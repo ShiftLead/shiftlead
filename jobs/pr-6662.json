@@ -5,19 +5,26 @@
  "object": "6662",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6662",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3650/live",
  "pr": 6662,
- "entered_at": "2026-12-23T18:13:43Z",
+ "entered_at": "2026-12-23T18:15:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b1ae635778c3eba9efcff74237d96c51c203c3e0",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "b1ae635778c3eba9efcff74237d96c51c203c3e0",
    "at": "2026-12-23T18:13:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b1ae63577: the diff is TD-3650 alone, event (live) dropped and its lift Log line added. event_checks.py re-run from origin/main: passed, evidence shiftlead@7b7b3b4dc6a1, which is origin's promote/live tag now. #6607's merge commit 802e08db9 is an ancestor of it, so the build is live. Main's entry still carries the gate, and the branch merges cleanly.",
+   "by": "ao-shiftlead-review-job-pr-6662",
+   "to": "protected-read",
+   "head": "b1ae635778c3eba9efcff74237d96c51c203c3e0",
+   "at": "2026-12-23T18:15:11Z"
   }
  ],
  "closed_at": null
