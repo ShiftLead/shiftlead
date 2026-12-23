@@ -29,7 +29,7 @@ from pathlib import Path
 
 import yaml
 
-from sessionorc import identity, paths
+from sessionorc import paths
 from sessionorc.adapters import (
     HANDOFF_TURNS,
     Conversation,
@@ -43,13 +43,15 @@ from sessionorc.adapters import (
     oldest_first,
     read_version,
     same_home,
+    shell_tasks,
+    tool_below,
 )
 from sessionorc.identity import ProcReader
 from sessionorc.models import Confidence, Pending, State
 from sessionorc.screen import Manifest, Match, painted_text
 from sessionorc.tmux import PaneInfo
 from shiftlead import profiles as profiles_mod
-from shiftlead.adapters.claude_code import SHELL_CMD_LEN, SHELL_WALK_NODES, _resolves, write_context_file
+from shiftlead.adapters.claude_code import _resolves, write_context_file
 from shiftlead.adapters.gemini import transcript as transcript_mod
 from shiftlead.adapters.gemini.hook import START_CONTEXT_ENV, WAKES_ENV
 from shiftlead.profiles import Profile
@@ -437,31 +439,16 @@ class GeminiAdapter:
         """The tool's live shell tasks under the pane's process `pid` (design §4.3 `background`, §4.2 *A
         background shell task*): `[{pid, start, cmd}]`. From `pid`, its own included, down to the first
         `node` — the pane's own for an ao launch, a descendant under a hand-started shell — bounded as
-        Claude Code's walk is; then the children of it and of its `node` children (the tool relaunches
+        every adapter's walk is (`tool_below`); then the children of it and of its `node` children (the tool relaunches
         itself as one; a launch that does not keeps its shells, beside any node MCP server) that are the
         tool's shell wrapper (`SHELL_WRAPPER`), `cmd` the
         argv of the wrapper's first child, joined and cut to `SHELL_CMD_LEN`. Read only while the session
         is idle, so each is a command moved to the background. None when no `node` is found."""
-        level, seen, tool = [int(pid)], 0, None
-        for _ in range(identity.WALK_LIMIT):
-            tool = next((p for p in level if proc.comm(p) == "node"), None)
-            if tool is not None or not level or seen > SHELL_WALK_NODES:
-                break
-            seen += len(level)
-            level = [c for p in level for c in proc.children(p) or ()]
+        tool = tool_below(pid, proc, "node")
         if tool is None:
             return None
         parents = [tool, *(c for c in proc.children(tool) or () if proc.comm(c) == "node")]
-        out = []
-        for child in (c for p in parents for c in proc.children(p) or ()):
-            argv = proc.cmdline(child) or []
-            st = proc.stat(child)
-            if st is None or len(argv) < 3 or argv[1] != "-c" or SHELL_WRAPPER not in argv[2]:
-                continue
-            kids = [(k.start, k.pid) for c in proc.children(child) or () if (k := proc.stat(c)) is not None]
-            first = proc.cmdline(min(kids)[1]) if kids else None
-            out.append({"pid": child, "start": st.start, "cmd": " ".join(first or [])[:SHELL_CMD_LEN]})
-        return out
+        return shell_tasks(parents, proc, lambda argv: len(argv) >= 3 and argv[1] == "-c" and SHELL_WRAPPER in argv[2])
 
     # -- account ---------------------------------------------------------------------------------
 
