@@ -176,6 +176,7 @@ html.phonefocus body { padding: 0; }
    `--primary-hover`, which covers its own colour (its border is transparent, so the edge takes it too), and a disabled one keeps its dimmed look and takes neither */
 .btn { --btn-wash: var(--hover); --btn-shade: brightness(1); }
 .btn.primary { --btn-wash: var(--primary-hover); }
+.btn.tko { --btn-wash: transparent; --btn-shade: brightness(.9); }  /* Hand back, filled too: its orange darkens, never covered */
 .btn.light { --btn-wash: rgba(255, 255, 255, .12); }
 .btn:hover:not(:disabled) { background-image: linear-gradient(var(--btn-wash), var(--btn-wash)); filter: var(--btn-shade); }
 .btn:active:not(:disabled) { background-image: linear-gradient(var(--btn-wash), var(--btn-wash)); filter: var(--btn-shade) brightness(.94); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .28); }
