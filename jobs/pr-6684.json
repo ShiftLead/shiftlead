@@ -5,19 +5,26 @@
  "object": "6684",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6684",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3758/live",
  "pr": 6684,
- "entered_at": "2026-12-23T20:41:44Z",
+ "entered_at": "2026-12-23T20:43:03Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0e27cd77c6249e85b35bb6b38b3144c4a46309d9",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "0e27cd77c6249e85b35bb6b38b3144c4a46309d9",
    "at": "2026-12-23T20:41:44Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Check re-run: promote/live on origin is 55a9381c, whose docs/ledger/TD-3758.md holds the Event (live) text; build #6667 (09d68b04) is an ancestor of it and ao doctor reads 55a9381 as live. The diff only removes the Blocked by line and adds the lift's Log line; entry stays Open. Head read 0e27cd77.",
+   "by": "ao-shiftlead-review-job-pr-6684",
+   "to": "protected-read",
+   "head": "0e27cd77c6249e85b35bb6b38b3144c4a46309d9",
+   "at": "2026-12-23T20:43:03Z"
   }
  ],
  "closed_at": null
