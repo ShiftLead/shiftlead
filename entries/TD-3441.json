@@ -2,17 +2,17 @@
  "id": "TD-3441",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3441",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3441",
  "pr": 6623,
- "entered_at": "2026-12-23T12:43:32Z",
+ "entered_at": "2026-12-23T12:46:36Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "38dd0d0534a0199a0d21ec28a09e405e37e3a22b",
+   "head": "62ac8053607e26e3e1c2577ea43ece0e20ef8e83",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:43:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 62ac8053607e. The design meets the entry's Done when. 189,155 / 133,777 / 61,968 / 6,590 reproduce by git, and ruff 0.16.6 runs both named rules in 0.1 s each and counts a nested function into its holder. vulture's counts and the transcript sampling were not re-run. One thing to change, two minors. 1 (blocking). \u00a74.9c *Nothing twice*, last sentence: \"A file whose *From the size figures:* entry is archived is filed again only once it has grown by a quarter since the commit that archived it.\" It is per file and takes no account of what the archived entry asked for. So after one small entry from the figures on app.js (13,935 lines: a dead function, one copy), no division and no other removal there can be filed from the figures until it gains about 3,500 lines; agent_tick.py needs about 2,600. A file with several jobs, where the entry names \"which one leaves first\", cannot have the second one filed after the first has left until it regrows by a quarter from its smaller size. The files this silences are the large, busy ones the design puts first, and it undoes the narrowing made for open entries. The synopsis also says otherwise: \"A file is passed over only where an open entry already asks for the same thing, or came from these figures\". Narrow the rule to the same ask (the same code or the same division, a won't-do included), or, if the per-file quiet is meant, say so with its effect in the design and the synopsis. 2 (minor). The design has a run count open entries by grep for the words over docs/ledger, not the archive. docs/ledger/TD-3441.md holds \"From the size figures:\" in its Worth keeping line, and stays open until its last build (TD-693), so that grep counts one that is no such entry and can halve the cap of two. Say the count is of entries whose Why line opens with the words, and give the grep that does that. 3 (minor). docs/decisions/2026-12-23-what-reading-source-costs.md: the table's \"tests, share of input\" column is not produced by the committed reading_share.py, which keeps src/ paths only (F, s1, s2), so TD-3442's repeat cannot reproduce it. Print it from the script, or say how it was counted.",
+   "by": "ao-shiftlead-first-read-td-3441",
+   "to": "design",
+   "head": "62ac8053607e26e3e1c2577ea43ece0e20ef8e83",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3441",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T12:44:30Z",
+    "ended": "2026-12-23T12:46:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 764213,
+      "cache_write": 110201,
+      "input": 18,
+      "output": 11429,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6316
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 13034,
+      "cache_read": 846822,
+      "cache_write": 114269,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6721
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T12:46:36Z"
   }
  ],
  "intent": null,
