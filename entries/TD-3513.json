@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3513",
+ "holder": null,
  "branch": "design-td-3513",
  "pr": 6605,
  "entered_at": "2026-12-23T10:13:54Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "2dac5dfdd424b3ca6c44867401eee05890318ee9",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "2dac5dfdd424b3ca6c44867401eee05890318ee9",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T10:13:54Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 2dac5dfdd. Ready. Four minor findings, none blocking. One is new. (1) With list:, the team page's next run is left unsaid. stage_audit.next_round says 'due now' for an audit with no run record, and for one whose clock has passed, so a young project and an audit whose last list is unanswered would both read 'due now' while nothing starts, for weeks. \u00a74.9c 'When it starts', \u00a74.5a's route map row and TD-3645 should say what is drawn in those two states; the synopsis says the team page says when the next run comes. Three from the earlier reads still stand at this head. (2) Rule 10 refuses touching: beside days (flow3.py), so 'every: 180 days' on the docs or tests audit needs 'touching: null' too; neither \u00a74.9c nor TD-3644's Done when says so. (3) TD-3513's 'Worth keeping' says one session every 60 days 'for each team', but \u00a74.9c makes the clock the repo's. (4) The synopsis's 'What it assumes' leaves out that a reader on the repo's fact-check model is enough to catch a wrong finding from the Opus run.",
+   "by": "ao-shiftlead-fact-check-td-3513",
+   "to": "merge",
+   "head": "2dac5dfdd424b3ca6c44867401eee05890318ee9",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3513",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T10:14:19Z",
+    "ended": "2026-12-23T10:16:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 899437,
+      "cache_write": 125022,
+      "input": 20,
+      "output": 10196,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.692
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T10:16:16Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3513": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2dac5dfdd424b3ca6c44867401eee05890318ee9",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
