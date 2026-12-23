@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, Holder
+from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, STAGE_NUDGE_AFTER, Holder
 from shiftlead.stage_audit import (
     AuditAct,
     AuditReading,
@@ -319,7 +319,8 @@ def test_an_audit_turned_off_never_starts(record) -> None:
 
 def test_a_run_under_way_at_never_may_end_and_one_that_would_be_offered_again_is_dropped() -> None:
     assert choose(run(), OFF, AuditReading(holder=Holder(), **GO), NOW) is None
-    assert choose(run(), OFF, AuditReading(holder=Holder(nudge_due=True), **GO), NOW) == AuditAct("nudge")
-    for holder in (Holder(ended=True), Holder(idle_for=SILENT_AFTER), Holder(ended_by_stop=True)):
+    resting = Holder(told=True, at_composer=True, nudgeable=True, idle_for=STAGE_NUDGE_AFTER)
+    assert choose(run(), OFF, AuditReading(holder=resting, **GO), NOW) == AuditAct("nudge")
+    for holder in (Holder(ended=True), Holder(idle_for=SILENT_AFTER), Holder(ended=True, stopped=True)):
         assert choose(run(), OFF, AuditReading(holder=holder, **GO), NOW).name == "drop"
     assert choose(run(), OFF, AuditReading(holder=Holder(ended=True)), NOW) is None, "the team may not start"
