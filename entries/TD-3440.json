@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3440",
+ "holder": null,
  "branch": "build-td-3440",
  "pr": 6625,
  "entered_at": "2026-12-23T12:40:22Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "4184f3f9658fbbbc3bdd98e040e3b8613abd17d3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4184f3f9658fbbbc3bdd98e040e3b8613abd17d3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:40:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 4184f3f96. The one held file, src/sessionorc/mail.py, only renames orphan_standing's confirm to title and drops \"Go with it?\"; its only readers are the two orphaned-row templates, changed with it. Fix 2 to 6 act on one press, the live refresh clears the Close confirm, and Grant, a shell's Close, Close kills, an idle Restart and every lift of a hold still ask. Design, control rows and history agree; the eight changed test files pass in a clone (287) and the precheck is green. The two minor findings of the first review still stand, neither blocking: (1) src/shiftlead/ui/cards.py, the comment above restartable says a press with no restart mark confirms, now true only on an idle record; (2) tests/test_ui_orphaned.py, test_a_build_looks_row_names_no_holder_and_its_go_with_it_confirms_by_its_default keeps \"confirms\" in its name and docstring though it holds the title.",
+   "by": "ao-shiftlead-protected-read-td-3440",
+   "to": "merge",
+   "head": "4184f3f9658fbbbc3bdd98e040e3b8613abd17d3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3440",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:01:55Z",
+    "ended": "2026-12-23T13:06:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 663506,
+      "cache_write": 119885,
+      "input": 18,
+      "output": 6506,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.222
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:06:53Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3440": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4184f3f9658fbbbc3bdd98e040e3b8613abd17d3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
