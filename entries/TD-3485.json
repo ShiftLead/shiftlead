@@ -2,18 +2,19 @@
  "id": "TD-3485",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3485",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3485",
  "pr": 6543,
- "entered_at": "2026-12-23T04:07:14Z",
+ "entered_at": "2026-12-23T04:11:35Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -287,6 +293,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T04:07:14Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 3db9d6ff6. Ready: the entry's three Done-when lines are met, and the design's claims hold against the code at that head. Checked: readcount.at_or_past takes an unnamed count as reached, so the stricter met test is needed (readcount.py:69-86); the build reads repos and queue by RPC, never from the event, so a queue event heard first is safe (app.py:2339-2366); after _refresh_repos runs the pass the tick finds it not due and the queue event always goes, since the counts moved (agent_tick.py:6578-6659); _queue_pass opens no one_reading and covered_by_open_line gathers once only inside one (queue.py:1288-1302); a held reading names no counts (agent.py:1740-1745); press marks ride on kept rows, so rev still moves for a mark set with q unchanged (inbox.py:3095, 4399). Synopsis: five sections, 35 non-blank lines, its figures match the design. Three minor findings, none blocks. (1) I agree with the first read: section 4.4 line 2797 still says a repos or queue event asks a build at once, and line 4216 lists the queue event's counts without q; neither TD-3580's nor TD-3581's Fix names those two passages, so name them there. (2) A move is told once its Queue is derived names the writers that still tell repos first as inside the tick. The sync is a detached task (agent_promote.py:81), and three more senders are not named: _join_orders (agent_tick.py:3303), _reread_board (agent_inbox.py:2066) and _stamp_handed (agent_sync.py:141). One build per move is shown for _refresh_repos alone; TD-3218's count of second builds will show the rest. (3) Synopsis: its heading drops \"on the live copy\" from the entry's title, and What it assumes leaves out that the second is counted from when the page process hears of a change, so the home's own delay before it tells (its reading of the repo and the Queue's pass) is outside the limit, which the design says in The rows line gains told_ms.",
+   "by": "ao-shiftlead-second-read-td-3485",
+   "to": "fact-check",
+   "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3485",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T04:08:08Z",
+    "ended": "2026-12-23T04:11:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1400103,
+      "cache_write": 117137,
+      "input": 30,
+      "output": 13273,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6854
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T04:11:35Z"
   }
  ],
  "intent": null,
