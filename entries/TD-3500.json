@@ -2,17 +2,17 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3500",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-23T21:29:21Z",
+ "entered_at": "2026-12-23T21:32:28Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "daac1e0f3b7645382d7884d292aff17cd9c8206b",
+   "head": "db2e00ccc274a8cdc81f4f73db99915da0b757de",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T21:29:21Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at db2e00ccc. 7 findings: 4 build-changing, 3 minor. All are in docs/design/4.9f-adding-entries.md unless named. 1. [build-changing] A part's words carry the note's own file paths. *The form* keeps Attach's road unchanged, and \u00a74.5a \"Add entry form: Attach / drop / paste\" writes each file's absolute path into What at the caret. So the note's words hold paths under the note's draft folder. *The hand-off* then sends \"the part's words\" plus the paths of the copies, \"since the note's folder would show its other pictures\": the old path, folder and all, is still in the words. Also, a path is no filler, so one that no quote holds is raised as a \"This was not sorted\" part, and one quoted by a neighbouring part hands that part another's file name, which TD-3635's Done-when forbids. Say what happens to a path in the words: at the home's check, in the part's words and in the hand-off. 2. [build-changing] An unsorted note has no part, yet every act on it takes one. Parts come from the sorter; only a repo-named note gets <note>.1 without it. *The calls* give `intake_act {part, act}`, with `sort_again` among the acts, and the Not sorted yet card has Sort again, Fix it, Drop it, Start session and (in the mockup) Priority. Earlier and the 14 days are also defined over parts only, so a dropped unsorted note can be neither listed, brought back nor aged out. Either give an unsorted note a whole-words part, or let the calls and those rules take a note. 3. [build-changing] Nothing returns a note from `sorting`. The seat is due only while a note is `new`, and \u00a74.9d makes no crash replay of a built-in seat. A sorter that is killed, exits or is lost to a restart before answering leaves its notes in `sorting` for good: no refill, no \"gave no usable answer\". Say what a fill that ends with no answer does, and add the case to TD-3636's Done-when. 4. [build-changing] One fill \"takes every new note in one turn\" and gives one JSON object, but the checks say \"leaves the note unsorted\" and \"at most 40 parts\". It is not said whether one note's fault fails the other notes in that answer, or whether 40 is per note or per answer. One builder rejects all five notes for one bad quote, another only that one. 5. [minor] docs/ledger/TD-3640.md is Blocked by 3635, 3636, 3638 only, but it builds Personal in Goes to (the form, TD-3637), and \"Not filed yet\" with Try again and the parts made ready (the section, TD-3639). 6. [minor] \u00a74.5a lacks two controls the design adds: the sorter's Model pick on the default set's Built-in seats page (the row \"Built-in seats page: the seats\" still names five), and Try again on a \"Not filed yet\" part, which is also no `act` of `intake_act`. 7. [minor] \"A repo whose team is stopped has a techlead\" is not so for a team never started: the home writes techlead-<team> only while the team is started (\u00a74.9d), and `_question_seat` reads records (\"a team never started has none\"). Such a repo would draw \"has no techlead\" and no Approve. Say so, or say how a team never started is read. Checked and holding: the entry_add facts (HAND_KEY_RE, the second-line subject, the two-team refusal after the cut-over), the Claude Code 2.1.357 arguments, and the two states shots against states.html.",
+   "by": "ao-shiftlead-first-read-td-3500",
+   "to": "design",
+   "head": "db2e00ccc274a8cdc81f4f73db99915da0b757de",
+   "findings": {
+    "all": 7,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T21:29:41Z",
+    "ended": "2026-12-23T21:32:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1379583,
+      "cache_write": 169238,
+      "input": 24,
+      "output": 9754,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9125
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 14184,
+      "cache_read": 980150,
+      "cache_write": 122004,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7279
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T21:32:28Z"
   }
  ],
  "intent": null,
