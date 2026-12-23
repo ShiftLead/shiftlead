@@ -7,10 +7,12 @@
   "reason": "TD-3774 (ao rank help describes the old order), TD-3775 (job briefs and appended mechanics contradict on reviewing); wording fixes in #6692"
  },
  "filing": 6695,
- "filing_head": "396c9420a1e7a1467e127710f20b62c7b240b62e",
- "filing_merge": {
-  "since": "2026-12-23T22:14:19Z"
+ "filing_gate": {
+  "at": "2026-12-23T22:14:30Z",
+  "outcome": "merged",
+  "reason": "merged at 396c9420a1e7"
  },
+ "filing_head": "396c9420a1e7a1467e127710f20b62c7b240b62e",
  "fix_pr": 6692,
  "handed": [
   {
