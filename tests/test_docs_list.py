@@ -106,21 +106,31 @@ def under_a_glob(path: str, globs: list[str]) -> bool:
     )
 
 
-# the checkout's own README.md or AGENTS.md, joined to the constant a test names the checkout by (`ROOT / "README.md"`);
-# a scratch repo's path is a lower-case name, and another constant's README is a directory's own
-_TOP_FILE = re.compile(r"""\b(?:ROOT|REPO|REPO_ROOT)\s*/\s*["'](README\.md|AGENTS\.md)["']""")
+# the checkout's own README.md or AGENTS.md: joined to `ROOT` or `REPO`, to a module's `.parents[n]`, or to a name the
+# file gave a path of `__file__`; a scratch repo's is joined to none of these, nor is a directory's own README
+_TOP = r"""\s*/\s*["'](README\.md|AGENTS\.md)["']"""
+_TOP_FILE = re.compile(rf"(?:\b(?:ROOT|REPO|REPO_ROOT)|\.parents\[\d\]\)?|\.parent\.parent\)?){_TOP}")
+_NAMED_ROOT = re.compile(r"^\s*(\w+)\s*(?::[^=\n]+)?=\s*[^\n]*__file__", re.M)
+
+
+def top_files(text: str) -> set[str]:
+    """Which of the checkout's README.md and AGENTS.md a file's text joins to the checkout's path."""
+    out = set(_TOP_FILE.findall(text))
+    for name in set(_NAMED_ROOT.findall(text)):
+        out |= set(re.findall(rf"(?<![\w.]){name}{_TOP}", text))
+    return out
 
 
 def reads_docs(text: str, globs: list[str] | None = None) -> bool:
     """Whether a test file's text may read the checkout's docs/ under a docs glob: it imports `design_doc`, or a
-    conftest helper of DOCS_HELPERS, or it joins README.md or AGENTS.md to `ROOT` or `REPO`, or it
-    has a way to the checkout and names a docs path a glob could match."""
+    conftest helper of DOCS_HELPERS, or it joins README.md or AGENTS.md to the checkout's path
+    (`top_files`), or it has a way to the checkout and names a docs path a glob could match."""
     globs = _globs() if globs is None else globs
     if re.search(r"^\s*(from|import)\s+design_doc\b", text, re.M):
         return True
     if any(set(DOCS_HELPERS) & set(re.findall(r"\w+", m.group(1))) for m in _CONFTEST.finditer(text)):
         return True
-    if any(under_a_glob(name, globs) for name in _TOP_FILE.findall(text)):
+    if any(under_a_glob(name, globs) for name in top_files(text)):
         return True
     return bool(_ROOTED.search(text)) and any(under_a_glob(p, globs) for p in docs_paths(text))
 
@@ -179,6 +189,8 @@ def test_the_files_the_review_named_are_flagged():
 
 
 SEES = {
+    "a module's parents": 'x = (Path(cli.__file__).parents[2] / "README.md").read_text()\n',
+    "a lower-case root": 'root = Path(__file__).parents[1]\n(root / "AGENTS.md").read_text()\n',
     "the readme": 'ROOT = Path(__file__).parents[1]\n(ROOT / "README.md").read_text()\n',
     "the agents file": 'REPO = Path(__file__).parents[1]\n(REPO / "AGENTS.md").read_text()\n',
     "design_doc": "from design_doc import section\n",

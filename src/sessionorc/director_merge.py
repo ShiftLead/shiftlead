@@ -32,9 +32,9 @@ NOT_DOCS = (
     "docs/design/**",
     "docs/briefs/**",
     "docs/decisions/**",
-    "AGENTS.md",
-    "CLAUDE.md",
-    "GEMINI.md",
+    "**/AGENTS.md",
+    "**/CLAUDE.md",
+    "**/GEMINI.md",
 )
 # a PR of this many files or more is never ready (§4.4 *The director's ready fields*: what one read lists)
 MANY_FILES = 100

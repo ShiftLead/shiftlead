@@ -3359,8 +3359,8 @@ is agent code and needs no grant; a session doing the same work does.
   `__file__`; a conftest constant, imported by name or read as `conftest.X`; `Path.cwd()`, `os.getcwd()`, or a docs path
   handed straight to `Path`, `open`, `os.listdir`, `os.walk` or `glob`) and names a docs path a glob could match, each
   docs literal read on its own as well as joined to the pieces after it, and is neither in the list nor excused there
-  with its reason (TD-2667). It fails one too that joins `README.md` or `AGENTS.md` to the constant it
-  names the checkout by (`ROOT / "README.md"`) and is neither. A test that reaches the docs only through code under
+  with its reason (TD-2667). It fails one too that joins `README.md` or `AGENTS.md` to the checkout's
+  path (`ROOT`, `REPO`, `Path(__file__).parents[1]`, or a name it gave that path) and is neither. A test that reaches the docs only through code under
   `src/`, or through a path it builds with no docs literal, is beyond that reading: an audit of the suite finds it and
   it joins the list by hand.
   - **When.** On the readings' pass, for a repo whose block has `promote:` and which sets `precheck`
