@@ -2,18 +2,19 @@
  "id": "TD-3536",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3536",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3536",
  "pr": 6687,
- "entered_at": "2026-12-23T21:29:27Z",
+ "entered_at": "2026-12-23T21:36:44Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "519ed4a8f9affab03a53d4a5cef5a4bf76576744",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "519ed4a8f9affab03a53d4a5cef5a4bf76576744",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T21:29:27Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 519ed4a8f, the head the first read saw. Ready: the design covers TD-3536's Done when, and what it says of the code holds (the store adds Something else in record_intent; land_intent and asked_from already leave a waiting move out of the lifts and the answer map; the reading's blocked_by leaves out entries archived done and keeps unknown, retired and unreadable items; the sweep puts off its ask while a blocker is open; TD-3495 and TD-3625 were archived before #6671, #6685 and #6680 were opened). No build-changing finding. Three minor, beside the first read's four, which stand unchanged at this head. (1) \u00a74.9c 'Each answer applied writes it afresh': after an offered answer passed a blocker, a later Something else or Lift the hold on the same record writes answer_over empty, so the hold the person pressed past is back and their words reach no session until the blocker lands, with no question raised. The synopsis says typed words do not override a hold, not that they undo an earlier press: say it there, or keep the earlier list on such an answer. (2) A form the question offered (Hold: <note>) is both 'an answer the question offered' and 'an answer in the person's own words'; \u00a74.9c does not say which rule it takes. TD-3768 gives it the blockers (the answer map gave the move, as stagerecord.answer_move matches a form by its head), against the design's reason that typed words may be the hold itself. Name the form's case in \u00a74.9c. (3) The added answer's words, 'you are asked again in 30 days', are not so where the entry is also behind an open entry, the very case of a hold: the same section says it is then asked only once that entry has landed.",
+   "by": "ao-shiftlead-second-read-td-3536",
+   "to": "fact-check",
+   "head": "519ed4a8f9affab03a53d4a5cef5a4bf76576744",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3536",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T21:29:48Z",
+    "ended": "2026-12-23T21:36:44Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2826295,
+      "cache_write": 131518,
+      "input": 52,
+      "output": 22142,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5556
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T21:36:44Z"
   }
  ],
  "intent": null,
