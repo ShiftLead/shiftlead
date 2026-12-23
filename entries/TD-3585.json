@@ -1,0 +1,26 @@
+{
+ "id": "TD-3585",
+ "team": "ao-grind",
+ "flow": "design-wise-shiftlead",
+ "stage": "build",
+ "holder": "ao-shiftlead-build-td-3585",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-23T12:48:03Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": null,
+ "verdicts": {},
+ "history": [],
+ "intent": null,
+ "closed_at": null,
+ "spent_before": {
+  "ao-shiftlead-build-td-3585": {}
+ },
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+}
