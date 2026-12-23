@@ -2,22 +2,29 @@
  "id": "TD-3513",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3513",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3513",
  "pr": 6605,
- "entered_at": "2026-12-23T09:31:50Z",
+ "entered_at": "2026-12-23T09:35:12Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "b9d483a47fd6da0024e3373ae2183f90a349f718",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T09:31:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b9d483a47. 4 findings, 1 blocking. 1 (blocking). The check on the third 'Worth keeping' answer is built by no entry. \u00a74.9c 'A design says what would make it not worth keeping' says the Waste audit reads the third answers of designs built since its last run and looks up what each names. That sentence is not among the bullets of 'An audit looks for work that earns too little', and it is not one of the brief's four areas. TD-3646 builds only that section's bullets ('every bullet the other two builds leave', with a list that omits this). TD-3647 covers only stage_start and designer.md. So waste.md would never ask for it, although TD-3513's own third answer and the synopsis ('where the audit later looks up whether the third one came true') rely on it. Fix: add it to the Waste audit's section as something a run does, and to TD-3646's Fix and Done when (or to TD-3647's). 2. 'Every one of them lifts' is not held by anything. A decision gate lifts only on a label in the entry's **Lifts:** section ('Go' where there is none). The design never names that section, and the end check asks for the gate, an Ask and Answers only. ledger.py refuses Answers where none lifts, but accepts a Lifts that names just some of them. A list whose Lifts leaves out 'None' (or 'Keep it as it is') stays gated after that press, so the list stays open and the audit never starts again. Fix: name Lifts in 'The list is one entry', have the end refuse any answer label that is not in Lifts (the form included), and add that refusal to TD-3645's Done when. 3. \u00a74.5a row 'Flows page: a stage, an audit / brief' still says 'for an audit the three, docs, tests and code'. This design adds a fourth standard brief, 'waste', and neither that row nor TD-3646's Fix mentions it. 4. \u00a74.5a: two appended sentences have no full stop before them: 'Team page: the route map' ('no longer has An audit at every: never') and 'Flows page: Audits' ('could not be read* *Designed, not built*').",
+   "by": "ao-shiftlead-first-read-td-3513",
+   "to": "design",
+   "head": "b9d483a47fd6da0024e3373ae2183f90a349f718",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3513",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T09:32:51Z",
+    "ended": "2026-12-23T09:35:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 745990,
+      "cache_write": 107680,
+      "input": 18,
+      "output": 10102,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6064
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T09:35:12Z"
   }
  ],
  "intent": null,
