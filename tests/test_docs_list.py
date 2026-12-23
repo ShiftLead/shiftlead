@@ -1,4 +1,4 @@
-"""`pdm run test-docs` holds every test that reads this checkout's docs/ (TD-1483, TD-2667).
+"""`pdm run test-docs` holds every test that reads this checkout's docs/ (TD-1483, TD-2667), README.md or AGENTS.md.
 
 `docs/cadence.toml`'s `[precheck-paths]` runs `test-docs` in place of the suite for a pull request whose every file
 matches its docs globs, so a test that reads such a file and is not in `pyproject.toml`'s list lets a docs-only pull
@@ -106,13 +106,21 @@ def under_a_glob(path: str, globs: list[str]) -> bool:
     )
 
 
+# the checkout's own README.md or AGENTS.md, joined to the constant a test names the checkout by (`ROOT / "README.md"`);
+# a scratch repo's path is a lower-case name, and another constant's README is a directory's own
+_TOP_FILE = re.compile(r"""\b(?:ROOT|REPO|REPO_ROOT)\s*/\s*["'](README\.md|AGENTS\.md)["']""")
+
+
 def reads_docs(text: str, globs: list[str] | None = None) -> bool:
     """Whether a test file's text may read the checkout's docs/ under a docs glob: it imports `design_doc`, or a
-    conftest helper of DOCS_HELPERS, or it has a way to the checkout and names a docs path a glob could match."""
+    conftest helper of DOCS_HELPERS, or it joins README.md or AGENTS.md to `ROOT` or `REPO`, or it
+    has a way to the checkout and names a docs path a glob could match."""
     globs = _globs() if globs is None else globs
     if re.search(r"^\s*(from|import)\s+design_doc\b", text, re.M):
         return True
     if any(set(DOCS_HELPERS) & set(re.findall(r"\w+", m.group(1))) for m in _CONFTEST.finditer(text)):
+        return True
+    if any(under_a_glob(name, globs) for name in _TOP_FILE.findall(text)):
         return True
     return bool(_ROOTED.search(text)) and any(under_a_glob(p, globs) for p in docs_paths(text))
 
@@ -171,6 +179,8 @@ def test_the_files_the_review_named_are_flagged():
 
 
 SEES = {
+    "the readme": 'ROOT = Path(__file__).parents[1]\n(ROOT / "README.md").read_text()\n',
+    "the agents file": 'REPO = Path(__file__).parents[1]\n(REPO / "AGENTS.md").read_text()\n',
     "design_doc": "from design_doc import section\n",
     "inline": 'x = (Path(__file__).parents[1] / "docs/design/4.8.md").read_text()\n',
     "segments": 'ROOT = Path(__file__).resolve().parents[1]\nTEXTS = (ROOT / "docs" / "briefs").glob("*.md")\n',
@@ -207,6 +217,8 @@ SEES = {
 }
 
 MISSES = {
+    "a directory's readme": 'BRIEFS = ROOT / "x"\n(BRIEFS / "README.md").read_text()\n',
+    "a scratch readme": '(tmp_path / "README.md").write_text("x")\n',
     "a scratch repo": '(tmp_path / "docs" / "ledger").mkdir(parents=True)\n',
     "no docs read": 'ROOT = Path(__file__).parent\nsrc = ROOT / "src"\nrel = "docs/cadence.toml"\n',
     "a module's file": '(Path(ui.__file__).parent / "static").glob("*")\n(tmp / "docs/ledger").mkdir()\n',
