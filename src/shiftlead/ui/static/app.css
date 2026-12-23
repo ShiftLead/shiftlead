@@ -1583,6 +1583,7 @@ a.qstate:hover, a.qstatus:hover { text-decoration: none; color: var(--link); }
 .qownpage { font-size: var(--t-small); color: var(--link); opacity: .8; text-decoration: none; white-space: nowrap; }
 .qownpage:hover { text-decoration: underline; }
 details.qdots { display: inline-block; }
+details.qdots[hidden] { display: none; }
 .qdotsbtn[aria-disabled="true"] { pointer-events: none; opacity: .4; }  /* off while its press is out (TD-1321) */
 .qdotsbtn { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 4px; color: var(--muted); cursor: pointer; font-weight: 600; letter-spacing: .05em; user-select: none; }
 .qdotsbtn:hover, .qdotsbtn:focus-visible, details.qdots[open] > .qdotsbtn { background: var(--hover); color: var(--fg); }

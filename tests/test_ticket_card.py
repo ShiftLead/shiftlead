@@ -4,6 +4,8 @@ keeps of the entries it does not draw, and the controls it draws or puts in a �
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from test_ui_queue import client, fake, mail, queue
 from test_ui_queue_picks import _node
@@ -174,3 +176,62 @@ def test_a_board_line_landing_is_no_note_and_its_card_says_answered():
     c = {"wants": {"read": {"waiting": [landing, plain]}, "n": {"read": 2}}, "group": "up_next", "place": 1}
     v = ticket.view(c)
     assert v["block"]["word"] == "Answered" and v["acted"] == [landing] and v["notes"] == 1
+
+
+BAR_CONTROL = re.compile(r"<(button|a)\b[^>]*>(.*?)</\1>", re.S)
+
+
+def _labels(markup):
+    return sorted(" ".join(re.sub(r"<[^>]+>", " ", body).split()) for _, body in BAR_CONTROL.findall(markup))
+
+
+def _kinds(tmp_path, monkeypatch):
+    """One drawn item of each kind a ticket card holds besides a plain mail ask, `(name, html, want)`."""
+    from test_queue_card_verbs import _fold_world
+    from test_queue_item_shape import card as drawn
+    from test_ui_board import item, look_item, report
+    from test_ui_inbox import PERMISSION, answered, entry, rec, state_rows_of
+
+    from shiftlead.ui.app import board_rows, ledger_for_you
+
+    rs, _ = _fold_world(tmp_path, monkeypatch)
+    led = rs[next(iter(rs))]["ledger"]["entries"][0]
+    led.update(owner="paul", answers=["now", "later"], default=1)
+    ledger = {**next(r for g in ledger_for_you(rs, [], {})["groups"] for r in g["rows"]), "home": "queue"}
+    root = tmp_path / "samscrape"
+    (act,) = board_rows(report(root, item(9, "press the button. Due: 2026-09-20.", "2026-09-20", "2d")))
+    (look,) = board_rows(report(root, look_item()))
+    red = {"row": "red_pr", "sid": "red_pr:s:14", "id": "red_pr:s:14", "name": "s", "repo": "s", "pr": 14,
+           "url": "https://x/14", "title": "t", "subject": "red PR s #14", "team": "", "at": "2026-09-19T01:00:00Z",
+           "age": "11h 0m", "text": "s #14 · red 11h 0m · test · eye", "parts": ["s #14", "red 11h 0m"]}  # fmt: skip
+    (perm,) = state_rows_of([rec("ao-p", "needs-you", pending=PERMISSION, team="ao-grind")])
+    steer = entry("m-s", "steer", text="I will merge it.", default="Merge it", bound=3600)
+    blocked = answered("m-b", outcome={"state": "blocked", "text": "needs a token", "at": "2026-09-19T11:30:00Z"})
+    return [
+        ("board decide", drawn(look, "decide"), "decide"),
+        ("board act", drawn(act, "do"), "do"),
+        ("ledger decision", drawn(ledger, "decide"), "decide"),
+        ("steer", drawn(steer, "decide"), "decide"),
+        ("blocked outcome", drawn(blocked, "do"), "do"),
+        ("permission", drawn(perm, "decide"), "decide"),
+        ("red PR", drawn(red, "do"), "do"),
+    ]
+
+
+def test_every_kind_of_item_keeps_its_controls_on_the_card_or_in_a_menu(tmp_path, monkeypatch):
+    """The card rewrites the renderer's HTML: of every kind, no control is lost, and each one hidden there is in a ⋯
+    under its name (an **Answer…** beside its item's **Something else** box is that button)."""
+    hid = 0
+    for name, before, want in _kinds(tmp_path, monkeypatch):
+        got = ticket.item(before, want, "/card/x")
+        after = str(got["html"])
+        assert _labels(before), name
+        assert _labels(after.replace(">Details</a>", "></a>")) == sorted([*_labels(before), ""]), name
+        for tag in re.findall(r"<(?:button|a)\b[^>]*qhid[^>]*>", after):
+            px = re.search(r'data-px="(\d+)"', tag)
+            if px is None:
+                assert "Something else" in after, (name, tag)
+                continue
+            hid += 1
+            assert any(x["n"] == px.group(1) and x["label"] for x in got["more"]), (name, tag)
+    assert hid  # at least one kind has controls behind the ⋯

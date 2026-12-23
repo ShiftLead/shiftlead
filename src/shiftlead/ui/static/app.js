@@ -1447,6 +1447,9 @@
   function formOf(c) {
     clockless(c);
     c.querySelectorAll(".qhead > .qplace").forEach((x) => x.remove());
+    // a ticket card's are in its block: emptied, not removed, so a number arriving or leaving still differs
+    c.querySelectorAll(".qblock .qplace").forEach((x) => { x.textContent = ""; });
+    [c, ...c.querySelectorAll(".qblock.b-waiting[title]")].filter((x) => x.matches(".qblock.b-waiting")).forEach((x) => x.removeAttribute("title"));
     [c, ...c.querySelectorAll(PICKED)].filter((x) => x.matches(PICKED)).forEach((x) => x.classList.remove("qoff"));
     return c.outerHTML;
   }
@@ -1766,10 +1769,12 @@
     box.append(foot);
     if (bar) { bar.hidden = true; bar.after(box); } else row.append(box);
     text.focus();
+    AO.sayHold();
     return new Promise((resolve) => {
       const close = (got) => {
         if (!got && text.value.trim()) AO.keptWords[keep] = text.value;
         box.remove();
+        AO.sayHold();
         if (bar) bar.hidden = false;
         resolve(got);
       };
@@ -1784,6 +1789,11 @@
         else text.focus();
       });
     });
+  };
+  // **Refresh** cannot be pressed while a box is open, the one in a card among them (§4.5 screen 12)
+  AO.sayHold = function () {
+    const r = document.querySelector("#qrefresh");
+    if (r) r.disabled = !!document.querySelector(".qsay");
   };
   AO.compose = function (o) {
     const inCard = o.row ? document.querySelector(`.qcard.tkt .mailrow[data-msg="${CSS.escape(o.row)}"]`) : null;
@@ -2454,6 +2464,38 @@
     if (menu) menu.open = false;
     x.click();
   });
+  // a ticket card's ⋯ menus after a patch (TD-3494): a patch swaps an item's row, or the header, from a reading whose
+  // card may hold other questions than the drawn one, so each menu's proxies are rebuilt from the rows it stands for.
+  // A boxed question's ⋯ is its row's; the header's is the unboxed one's. A *gone* row has none; a menu already
+  // right is left as it is
+  AO.qTktMenus = function (card) {
+    const want = (rows) => rows.filter((r) => !r.classList.contains("qgone")).flatMap((r) =>
+      [...r.querySelectorAll("[data-px]:not(.qproxy)")].map((x) =>
+        ({ msg: r.dataset.msg, n: x.dataset.px, label: x.dataset.pxl || "", title: x.getAttribute("title") || "" })));
+    const key = (x) => [x.msg, x.n, x.label, x.title].join("\n");
+    const drawn = (b) => ({ msg: b.dataset.pxMsg, n: b.dataset.px, label: b.textContent.trim(), title: b.getAttribute("title") || "" });
+    const set = (dots, rows) => {
+      const menu = dots && dots.querySelector(":scope > .menu"), mark = dots && dots.querySelector(":scope > summary");
+      if (!menu || !mark) return;
+      const next = want(rows), had = [...menu.querySelectorAll(":scope > .qproxy")];
+      if (JSON.stringify(next.map(key)) === JSON.stringify(had.map((b) => key(drawn(b))))) return;
+      had.forEach((b) => b.remove());
+      menu.prepend(...next.map((x) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "qproxy"; b.setAttribute("role", "menuitem");
+        b.dataset.pxMsg = x.msg; b.dataset.px = x.n; b.textContent = x.label;
+        if (x.title) b.title = x.title;
+        return b;
+      }));
+      let own = [];
+      try { own = JSON.parse(mark.dataset.own || "[]"); } catch (e) { own = []; }
+      const names = [...next.map((x) => x.label), ...own];
+      mark.title = names.join(" · "); mark.setAttribute("aria-label", `more: ${names.join(", ")}`);
+      dots.hidden = !names.length;
+    };
+    card.querySelectorAll(".qask.boxed").forEach((q) => set(q.querySelector(":scope > details.qdots"), [...q.querySelectorAll(".mailrow[data-msg]")]));
+    set(card.querySelector(":scope > .qhead .qright > details.qdots"), [...card.querySelectorAll(".qask:not(.boxed) .mailrow[data-msg]")]);
+  };
   // **Go now**'s held builds as the button drew them (`data-builds`, §4.4 *Go now lifts the design and its builds*,
   // TD-2027): every lift press sends them, an empty list under a plain **Lift the hold**
   const liftBuilds = (d) => String((d && d.builds) || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -8976,6 +9018,7 @@
         });
         const head = [...c.children].find((x) => x.classList.contains("qhead"));
         if (head) AO.qHeadDone(head, heads.has(c.dataset.card));
+        if (c.classList.contains("tkt")) AO.qTktMenus(c);
       });
       patchLines();
       patchPromote(pd, own);
@@ -9036,6 +9079,7 @@
         barWords.appendChild(sp);
       });
       refreshBtn.hidden = !parts.length;
+      AO.sayHold();
       AO.qbarFloat(bar, !!parts.length);
     }
     // a reading that fails is not a reading: the bar says how old the last one is, and nothing is drawn
@@ -9053,7 +9097,8 @@
     // first card in view kept where it is on the screen (the top of the page stays at the top). `slide` (Refresh):
     // each card whose old or new place is in view slides between them in 200 ms (FLIP), at once under
     // `prefers-reduced-motion`, presses during the slide ignored. `keepOpen` (a hidden page): a card with a menu or a
-    // box open keeps its node, placed where the reading puts it, else where it was
+    // box open keeps its node, placed where the reading puts it, else where it was. A card with a words box in it keeps
+    // its node in every whole draw, the boot's too: no reading holds the box (TD-3494)
     const SLIDE_MS = 200;
     let sliding = 0;
     lists.addEventListener("click", (e) => { if (Date.now() < sliding) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -9071,13 +9116,15 @@
       firstById(before).forEach((c, id) => was.set(id, c.getBoundingClientRect().top));
       const focusCard = cardId(document.activeElement);
       const focusIn = !!(document.activeElement && lists.contains(document.activeElement));
-      // a hidden page's draw keeps the node of a card with a menu or a box open, and nothing else held
-      const kept = opts.keepOpen ? before.filter((c) => c.querySelector("details.more[open], details.qdots[open], .qsay")
-        || (c.dataset.card === boxOn && !!document.querySelector("dialog[open]"))).map((c) => {
-        let p = c.previousElementSibling; while (p && !p.matches(".qcard[data-card]")) p = p.previousElementSibling;
-        const g = c.closest(".qgroup");
-        return { node: c, prev: p ? p.dataset.card : "", group: g ? g.dataset.group : "" };
-      }) : [];
+      // a hidden page's draw keeps the node of a card with a menu or a box open, and nothing else held; a words box in
+      // a card keeps its node in any draw
+      const kept = before.filter((c) => c.querySelector(".qsay") || (opts.keepOpen
+        && (c.querySelector("details.more[open], details.qdots[open]") || (c.dataset.card === boxOn && !!document.querySelector("dialog[open]")))))
+        .map((c) => {
+          let p = c.previousElementSibling; while (p && !p.matches(".qcard[data-card]")) p = p.previousElementSibling;
+          const g = c.closest(".qgroup");
+          return { node: c, prev: p ? p.dataset.card : "", group: g ? g.dataset.group : "" };
+        });
       passed = kept.length > 0;  // a kept node is not the reading's copy
       drawing = true;
       kept.forEach((k) => k.node.remove());
@@ -9164,6 +9211,7 @@
       setTimeout(() => moving.forEach((c) => { c.style.transition = ""; }), SLIDE_MS + 20);
     }
     if (refreshBtn) refreshBtn.addEventListener("click", () => {
+      if ($(".qsay", lists)) return;  // Refresh cannot be pressed while a box is open
       $$("details.more[open], details.qdots[open]", lists).forEach((d) => { d.open = false; });  // Refresh closes menus first
       drawWhole({ slide: true });
     });

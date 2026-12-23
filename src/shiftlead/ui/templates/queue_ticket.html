@@ -17,7 +17,9 @@
   <button type="button" role="menuitem" class="qproxy" data-px-msg="{{ x.msg }}" data-px="{{ x.n }}"{% if x.title %} title="{{ x.title }}"{% endif %}>{{ x.label }}</button>
 {%- endfor %}{% endmacro %}
 
-{% macro dots(names) %}<details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}">⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>{{ caller() }}</div></details>{% endmacro %}
+{#- a ⋯'s proxies are rebuilt from its rows after a patch (`AO.qTktMenus`, app.js): `data-own` keeps the names the
+    mark reads beside them, and a ⋯ with nothing in it is drawn hidden, so the patch always has its place #}
+{% macro dots(names) %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own="[]">⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>{{ caller() }}</div></details>{% endmacro %}
 
 {% macro ticket(c, repo='') %}{% set v = ticket_view(c) %}{% set t = c.top %}{% set up = c.group == 'up_next' %}
 {%- set w = c.wants or {} %}{% set n = w.n or {} %}{% set lead = v.lead %}{% set href = card_path(c.id) %}
@@ -46,11 +48,12 @@
         {%- if live and (t.page in ('pickable', 'live-check') or (t.page == 'blocked' and t.blocked_open)) %}{% set _ = names.append('Back to design…') %}{% endif %}
         {%- if live and t.needs != 'owner' and not t.builds_open %}{% set _ = names.append('Done…') %}{% endif %}
         {%- if t.id %}{% set _ = names.append('Open') %}{% endif %}
+        {%- set own = names[(drawn[0][2].more | length if single else 0):] %}
         {#- the card's own Done…, Back to design… and Open are filled on the first open from the page's template
             (`AO.fillMenu`), as a header card's are; a lift draws them whole beside it #}
         {%- set keys = [] %}
         {%- if not t.lift_here or t.archived %}{% for name in names %}{% if name in ('Back to design…', 'Done…', 'Open') %}{% set _ = keys.append({'Back to design…': 'design', 'Done…': 'done', 'Open': 'open'}[name]) %}{% endif %}{% endfor %}{% endif %}
-        {%- if names %}<details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}"{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
+        {%- if names or drawn %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own='{{ own | list | tojson }}'{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
           {%- if single %}{{ proxies(drawn[0][2]) }}{% endif %}
           {%- if up %}<button type="button" role="menuitem" class="qmove" data-move="top">Move to top</button><button type="button" role="menuitem" class="qmove" data-move="up">Move up</button><button type="button" role="menuitem" class="qmove" data-move="down">Move down</button>{% endif %}
           {%- if live and t.lift_here %}<button role="menuitem" type="button" data-act="ledger" data-id="person" data-repo="{{ t.repo }}" data-ref="{{ t.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ go_attrs(t.id, t.go_builds) }}>{{ go_now(t.id, t.go_builds).label }}</button>
@@ -72,7 +75,7 @@
     <div class="qsec qwant qsec-{{ sec }}" data-sec="{{ sec }}">
       {%- for s2, m, ti in drawn if s2 == sec %}
       <section class="qask{% if drawn | length > 1 %} boxed{% endif %}" data-want="{{ sec }}">
-        {%- if drawn | length > 1 and ti.more %}{% call dots(ti.more | map(attribute='label') | list) %}{{ proxies(ti) }}{% endcall %}{% endif %}
+        {%- if drawn | length > 1 %}{% call dots(ti.more | map(attribute='label') | list) %}{{ proxies(ti) }}{% endcall %}{% endif %}
         {%- if m.on_row and m.on_row != lead.qid %}{% set e = v.entries | selectattr('q', 'equalto', m.on_row) | first %}{% if e %}<div class="qabout"><a href="{{ href }}" data-cardhref>{{ md(e.t, inline=True) }}</a> <span class="mono">{{ e.s }}</span></div>{% endif %}{% endif %}
         <div class="qmail inboxrows">{{ ti.html }}</div>
       </section>

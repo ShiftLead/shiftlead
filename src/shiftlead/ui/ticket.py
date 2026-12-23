@@ -336,7 +336,7 @@ def item(markup: str, want: str = "decide", href: str = "") -> dict[str, Any]:
             label = "Answer in your own words…"
         n = str(len(more))
         more.append({"n": n, "msg": msg, "label": label, "title": html.unescape(attrs.get("title", ""))})
-        return f'<{tag} data-px="{n}">{body}</{tag.split()[0]}>'
+        return f'<{tag} data-px="{n}" data-pxl="{html.escape(label)}">{body}</{tag.split()[0]}>'
 
     def control(mm: re.Match[str]) -> str:
         whole = mm.group(0)
