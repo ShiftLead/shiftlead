@@ -331,11 +331,26 @@ sandbox that needs it.
 | Claude Code, subscription | Yes | On the host. The sandbox's `.credentials.json` holds placeholders, and a root search for a real token found none | Answers; new expiry, the same placeholders |
 | Grok Build, subscription | Yes | **Inside the sandbox**: the real access and refresh tokens, in `~/.grok/auth.json` | Answers; both tokens changed, inside |
 | Gemini CLI | Yes, on `gemini-3.5-flash-lite`; `gemini-3.8-flash` got Google's 503 *high demand* | It ended on an **API key**, not the Google login, kept in a file **inside the sandbox**. `sbx`'s `google` secret is made for an API key and would keep it out; not tried | An API key has none |
-| Codex, subscription | Not signed in yet | The sign-in runs on the host and answers on `localhost:1455`, which a browser on another machine cannot reach | |
+| Codex, subscription | Yes, in a sandbox created after the sign-in; one created before it said *Not logged in* | On the host. The sandbox has a placeholder in `OPENAI_API_KEY`, and a root search for a real token found none | Not tested: the host holds the expiry |
 
-So the guard covers Claude's subscription, GitHub, and any API key sent in a header; a Grok subscription login is not covered.
+So the guard covers Claude's and Codex's subscriptions, GitHub, and an API key sent in a header; a Grok subscription login is not covered.
+Codex's sign-in answers on the host's `localhost:1455`, which a browser on another machine cannot reach; the address was carried over by hand.
 
-Not tried yet: Codex's login, two logins of one service side by side, `ao`, a container node's image as the template.
+**The rest.**
+
+- **The link.** A raw two-way connection from the sandbox to a port on the host's loopback, by `CONNECT` through the sandbox's
+  proxy, stayed open across 40 s of silence and carried data both ways after it. That is the shape a TCP link needs. `ao` itself
+  was not run: it needs that transport, which is not built.
+- **Our own image.** A small image built here (Debian, tmux, a user `agent` at uid 1000) loaded with `sbx template load`, started,
+  ran tmux and had the network and the GitHub placeholder. A container node's real image, 3.6 GB, was not tried.
+- **One login per service.** A second Claude sandbox answered at once on the first one's login, with no sign-in. `sbx`'s help
+  offers a login (OAuth) for the whole install only, never for one sandbox. shiftlead keeps several logins of one service, one
+  per profile, so **this does not fit as it stands**; a separate `sbx` home for each login is a way out nobody has tried.
+
+**Outcome.** The pass conditions this record set (items 2, 3 and 4: tmux, the attach, a hook) are met, and item 7, the secret
+guard, holds for everything but a Grok subscription. `srt` as tried leaks the real values and does not swap git's token.
+Open for a design round: several logins of one service, Grok, the memory a sandbox takes, and the TCP link.
+Not tried: Gemini's key as `sbx`'s `google` secret, Codex's refresh, Doppler's own command, the Focus page.
 
 ## Questions for Paul
 
