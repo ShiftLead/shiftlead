@@ -327,7 +327,8 @@ def _charge(
         m["unweighed"] = int(m.get("unweighed") or 0) + 1
         fig = 0.0
     m["figure"] = round(float(m.get("figure") or 0.0) + fig, 6)
-    context = tokens["input"] + tokens["cache_read"] + tokens["cache_write"]
+    # a turn that sums several calls says its own context size; any other's is its input (§4.3 *Spend per turn*)
+    context = turn["context"] if "context" in turn else tokens["input"] + tokens["cache_read"] + tokens["cache_write"]
     for mark in PAST:
         if context > mark:
             key = f"past_{mark // 1000}k"

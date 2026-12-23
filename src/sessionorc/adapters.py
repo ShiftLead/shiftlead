@@ -230,7 +230,9 @@ class Adapter(Protocol):
     #                                                      per turn*, TD-151): {"turns": [Turn], "cursors":
     #                                                      {transcript: byte offset}, "reason": "ok" | why};
     #                                                      a Turn is {at, id, source, offset, response, model,
-    #                                                      input, output, cache_read, cache_write, cost} —
+    #                                                      input, output, cache_read, cache_write, cost} and,
+    #                                                      where a turn sums several calls, `context`, its
+    #                                                      largest one call's size (0 unknown) —
     #                                                      `response` the API response's id, so the home
     #                                                      counts a response once across reads; four token
     #                                                      kinds, never folded; `cost` None where the tool does

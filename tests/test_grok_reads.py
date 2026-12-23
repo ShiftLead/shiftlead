@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -97,3 +98,29 @@ def test_a_metered_grok_profile_is_still_refused_at_load(tmp_path, monkeypatch):
     )
     with pytest.raises(ValueError, match="k is metered, but grok reports no spend"):
         profiles.load()[0]
+
+
+@pytest.mark.parametrize("read_before", [0, 2])
+def test_a_turn_of_several_calls_is_marked_by_one_calls_context_not_their_sum(home, read_before):
+    """`summed.jsonl` is a captured turn of 8 calls: 1.4M input summed, 188,609 tokens at its largest. The
+    readings an earlier pass already read still count (`read_before` lines of the log behind the cursor)."""
+    log = _session(home, "s1", "tools")
+    lines = (FIXTURES / "transcripts" / "summed.jsonl").read_bytes().splitlines(keepends=True)
+    log.write_bytes(b"".join(lines))
+    cursor = sum(len(x) for x in lines[:read_before])
+    result = grok.GrokAdapter().spend("t", {str(log): cursor})
+    [turn] = result["turns"]
+    assert turn["input"] + turn["cache_read"] + turn["cache_write"] == 1_399_012
+    assert turn["context"] == 188_609
+    ledger: dict = {}
+    now = datetime.fromisoformat(turn["at"]) + timedelta(minutes=1)
+    seats.take(ledger, "h", result, [], None, seats.WEIGHTS, now)
+    [row] = [m for day in ledger["days"].values() for r in day.values() for m in r["models"].values()]
+    assert row["figure"] > 0 and row["past_200k"] == 0 and row["past_300k"] == 0
+
+
+def test_a_summed_turn_no_update_sizes_is_past_no_mark(home):
+    log = _session(home, "s1", "tools")
+    log.write_bytes((FIXTURES / "transcripts" / "summed.jsonl").read_bytes().splitlines(keepends=True)[-1])
+    [turn] = grok.GrokAdapter().spend("t", {})["turns"]
+    assert turn["context"] == 0

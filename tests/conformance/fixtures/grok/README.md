@@ -70,3 +70,6 @@ through the state feed's `translate` as well.
   printing a URL, a message and the `turn_completed`. `prompt-pasted`, `-run`, `-question` and `-poem` are the runs of
   `panes.jsonl` from one `user_message_chunk` to the next, each drawn on the pane the same session painted.
   `models_cache.json` is the `models` map of `grok-conformance`'s.
+- `captured/transcripts/summed.jsonl` (TD-3614): three whole, unchanged lines of one turn's `updates.jsonl` from a
+  review seat's Grok home on kmaster: two thought chunks (the second the turn's largest `_meta.totalTokens`) and its
+  `turn_completed`, 8 model calls summed. `tests/test_grok_reads.py` reads it.

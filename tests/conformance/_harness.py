@@ -164,7 +164,9 @@ def pane_row(row: str) -> str:
 def check_spend(got: object, tool_fields: frozenset[str]) -> None:
     assert isinstance(got, dict) and {"turns", "cursors", "reason"} <= set(got), f"spend returned {got!r}"
     for turn in got["turns"]:
-        assert set(turn) == TURN_FIELDS, f"a turn's fields are {sorted(turn)}, not the neutral ones"
+        assert set(turn) - {"context"} == TURN_FIELDS, f"a turn's fields are {sorted(turn)}, not the neutral ones"
+        context = turn.get("context", 0)  # only a turn that sums several calls says its own (§4.3 *Spend per turn*)
+        assert isinstance(context, int) and context >= 0, f"context is {context!r}"
         for kind in TOKEN_KINDS:
             n = turn[kind]
             assert isinstance(n, int) and not isinstance(n, bool) and n >= 0, f"{kind} is {n!r}"

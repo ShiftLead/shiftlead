@@ -408,18 +408,40 @@ def prompts(path: Path, cursor: int = 0) -> tuple[list[Prompt], str | None, int]
     return out, leading, after
 
 
+def _peak(records: list[tuple[int, dict]]) -> int:
+    """The largest `_meta.totalTokens` of the updates that end `records`, back to the `turn_completed` before."""
+    peak = 0
+    for _offset, rec in reversed(records):
+        up = _update(rec)
+        if up.get("sessionUpdate") == "turn_completed":
+            break
+        meta = rec["params"].get("_meta") if isinstance(rec.get("params"), dict) else None
+        peak = max(peak, _count(meta.get("totalTokens")) if isinstance(meta, dict) else 0)
+    return peak
+
+
 def turns(path: Path, cursor: int, conversation: str, cwd: str) -> tuple[list[dict], int]:
     """The turns past byte `cursor` (`spend`, design §4.3 *Spend per turn*): one per model of each
     `turn_completed` that carries a `usage`, `input` the input less the cached and cache-creation tokens it
     counts, `output` the output (the reasoning tokens are in it), `cost` the tool's own `costUsdTicks`, its id
-    the turn's prompt id (with the model where a turn ran several). Raises OSError."""
+    the turn's prompt id (with the model where a turn ran several). A turn sums a prompt's calls, so it carries
+    `context`, the largest one call had (`_peak`), read from before the cursor too. Raises OSError."""
     data, start, after = _whole(path, cursor)
     out: list[dict] = []
-    for offset, rec in _records(data, start):
+    records = _records(data, start)
+    earlier: list[tuple[int, dict]] | None = None  # what an earlier read passed, read once a turn needs it
+    for i, (offset, rec) in enumerate(records):
         up = _update(rec)
         usage = up.get("usage")
         if up.get("sessionUpdate") != "turn_completed" or not isinstance(usage, dict):
             continue
+        since = records[:i]
+        if start and not any(_update(r).get("sessionUpdate") == "turn_completed" for _o, r in since):
+            if earlier is None:
+                with path.open("rb") as f:
+                    earlier = _records(f.read(start), 0)
+            since = earlier + since
+        peak = _peak(since)
         by_model = usage.get("modelUsage")
         by_model = by_model if isinstance(by_model, dict) and by_model else {model(path) or "": usage}
         for name, u in by_model.items():
@@ -449,4 +471,6 @@ def turns(path: Path, cursor: int, conversation: str, cwd: str) -> tuple[list[di
                     "subagent": False,
                 }
             )
+            if peak or _count(usage.get("modelCalls")) > 1:  # one call's input is its context
+                out[-1]["context"] = peak
     return out, after
