@@ -2,17 +2,18 @@
  "id": "TD-3456",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3456",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3456",
  "pr": 6665,
- "entered_at": "2026-12-23T18:35:49Z",
+ "entered_at": "2026-12-23T18:39:18Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "82fe340491a8e1cb535a1687576f35ad0fe21e27",
+   "head": "452b953be40034def538016d94c43d921f04e516",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:35:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 452b953be. Ready: 1 minor finding, not blocking. The earlier read's three findings are fixed, and TD-3456's Done when is met. Minor: a case is left out of 'about its work' (\u00a74.9c Which questions hold a holder; TD-3755 'The pass's OnRow'). A board job's and an audit's own pull request is not among the work's numbers while the holder is live: the audit record gets fix_pr only at the end (stage_audit.py), and a job's record gets pr only at its end (stage_tick / stage_pass: 'never a job's, which wait for their own end'). So a question to the person sent '--about #<n>' on that pull request reads as about anything else: the holder is nudged at 20 minutes and replaced at 2 hours while the person has not answered. Today any open question holds it. The brief sentence the design adds ('name your work or its pull request') tells that session the opposite. A plain question with no --about is held, so the case is narrow. Cure in TD-3755: count the open pull request from the run's fix branch (and a job's own branch) among the work's numbers, or tell those sessions to leave --about out.",
+   "by": "ao-shiftlead-first-read-td-3456",
+   "to": "second-read",
+   "head": "452b953be40034def538016d94c43d921f04e516",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3456",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:36:24Z",
+    "ended": "2026-12-23T18:39:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1681661,
+      "cache_write": 151114,
+      "input": 28,
+      "output": 20749,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9802
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 13659,
+      "cache_read": 1148124,
+      "cache_write": 131188,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7762
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:39:18Z"
   }
  ],
  "intent": null,
