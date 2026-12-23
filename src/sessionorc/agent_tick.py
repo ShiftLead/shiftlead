@@ -8893,10 +8893,13 @@ class TickMixin:
     def _usage_limits(self, live: list[Session], metered: set[str]) -> bool:
         """The `limited` rule over the readings `_usage` holds (§4.2), for the poll and for a report
         between polls alike (TD-233 slice 2): a session's cap is marked when it is read, not on the
-        next poll. A `limited` a modal screen rule set is never lifted: only its screen ends it (§4.3). Says
-        whether any record moved."""
+        next poll. A `limited` a modal screen rule set is never lifted: only its screen ends it (§4.3). A
+        `scheduled` record is passed by: it has no turn for a cap to stop, and `limited` with no pane reads
+        `gone` (TD-3573). Says whether any record moved."""
         moved = False
         for s in live:
+            if s.state == "scheduled":
+                continue
             found = None if s.profile in metered else agent_common.cap_window(self._usage.get(s.profile))
             cap = found[0] if found else None
             if found and s.state == "limited" and s.limited_hook_at is not None:
