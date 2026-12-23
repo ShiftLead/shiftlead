@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3523",
+ "holder": null,
  "branch": "build-td-3523",
  "pr": 6556,
  "entered_at": "2026-12-23T06:15:52Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "4fca68e0c3c0d701b76d2e43c2bf1c91307cc641",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "4fca68e0c3c0d701b76d2e43c2bf1c91307cc641",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:15:52Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 4fca68e0c3c0d701b76d2e43c2bf1c91307cc641. The held part (src/sessionorc: _op_start's about, taken from the create's own checked arguments, for a page's press alone) is display data only and changes no start; Start session, Resume and Open a session all pass the repo, team and lane the line is placed by. Design, history, the two 4.5a rows, screenshots and UI check match the code. Ran tests/test_start_drawn.py and tests/test_ui_press_twins.py: 26 passed; undoing the placing fix makes the order probe give b c d a, so that test holds it.",
+   "by": "ao-shiftlead-protected-read-td-3523",
+   "to": "merge",
+   "head": "4fca68e0c3c0d701b76d2e43c2bf1c91307cc641",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3523",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:16:28Z",
+    "ended": "2026-12-23T06:18:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 674617,
+      "cache_write": 130295,
+      "input": 16,
+      "output": 6254,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3024
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:18:50Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-3523": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4fca68e0c3c0d701b76d2e43c2bf1c91307cc641",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
