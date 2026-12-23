@@ -2,22 +2,29 @@
  "id": "TD-3485",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3485",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3485",
  "pr": 6543,
- "entered_at": "2026-12-23T02:39:13Z",
+ "entered_at": "2026-12-23T02:41:49Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "fbd412a635f21f0a8f8ea786d5888f4e8ad60bc1",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -114,6 +121,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T02:39:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6543 at fbd412a63. 1 (blocking). \u00a74.4 \"An event the kept rows already hold asks for no build\": \"at or past\" is not safe for dropping events as the code defines it, and the text does not say otherwise. readcount.at_or_past treats a count the kept reading does not name as met, compares only n, rev and rank, and skips a repo root the kept counts lack. made_from builds {n, rev, rank} with no q, and rank None when the queue reading names no counts (held after a restart). So a builder reusing it, as rows.py ready() does, drops: a queue event that only moves q (claims, a stalled holder, the doing log); the first counted queue event after a held reading (same n and rev, rank unnamed), leaving held cards until the minute; an event for a repo new to the roster. TD-3581's Done when would pass with all three. Wanted: the design says the kept counts carry q, and that an event naming a count or root the kept reading does not name is not met (or what else it is); TD-3581's Done when holds a q-only queue event and an event after a held reading asking a build. 2. Synopsis, What it assumes: \"about one in five took over two seconds\" is in no design text or history (docs/synopses/README.md: says nothing the design does not). Put the figure in \u00a74.4 or drop it. 3. \u00a74.4 \"The budget is what a move waits\": \"Over the 598 builds above ... 473 of 600 were followed within 1.5 s\". 600 cannot be drawn from those 598; TD-3580's Why and the history repeat it. Name the second sample or correct the figure. 4. Same section and TD-3581's Done when: the other asks that must still run the waiting build are listed as press, session delta, inbox, operation's end, minute. The keeper also asks from a request waiting on counts (get), a settings write (stir), gone and a re-subscription (rows.py). Since the builder now has to tell an event's ask from any other to cancel the waiting build, name these too or say every ask that is not a repos or queue event.",
+   "by": "ao-shiftlead-first-read-td-3485",
+   "to": "design",
+   "head": "fbd412a635f21f0a8f8ea786d5888f4e8ad60bc1",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3485",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T02:39:57Z",
+    "ended": "2026-12-23T02:41:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 580222,
+      "cache_write": 108104,
+      "input": 16,
+      "output": 9318,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5836
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T02:41:49Z"
   }
  ],
  "intent": null,
