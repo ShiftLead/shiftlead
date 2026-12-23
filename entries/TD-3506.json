@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3506",
+ "holder": null,
  "branch": "td3506-short-name-ids",
  "pr": 6568,
  "entered_at": "2026-12-23T06:25:24Z",
@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -409,6 +414,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:25:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 5856804b8. Ready. 1 finding, not blocking, the earlier read's, confirmed: design 4.4 'The merge check of an older pin' says this repo's precheck covers a stale-checkout merge check because it runs ledger.py --check at the branch's pin and is red on the refusal. docs/cadence.toml's full precheck runs hostlog validate, lint and the suite, and no ledger.py --check (only the docs-only [precheck-paths] command does), and a branch declaring version 4 carries the pin that reads it, so nothing is refused. What covers the gap is ledger.py --check on main or in a docs-only PR. Reword the sentence, or have a build add the check to the full precheck. No build depends on it. Spot-checked against the code and the pinned tree with no further finding: ledgerboard FORMAT_MAJOR 2 and board 3, its entry-file pattern matching TD- alone, the merge check's note on a newer version, normalize_ref's limits, the functions TD-3603 names, the promote/live tag TD-3619's gate reads. No code or page changes, so no UI check is owed.",
+   "by": "ao-shiftlead-fact-check-td-3506",
+   "to": "merge",
+   "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3506",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:25:35Z",
+    "ended": "2026-12-23T06:26:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 548212,
+      "cache_write": 112132,
+      "input": 14,
+      "output": 4759,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.551
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:26:47Z"
   }
  ],
  "intent": null,
@@ -456,5 +502,10 @@
   "ao-shiftlead-fact-check-td-3506": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
