@@ -2,17 +2,18 @@
  "id": "TD-3419",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3419",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3419",
  "pr": 6617,
- "entered_at": "2026-12-23T11:51:48Z",
+ "entered_at": "2026-12-23T11:54:56Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "12e1a3f199f3cc3b5f4d2751397f444f88880eba",
+   "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:51:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ship at e3f85e099. The four findings of the read at 12e1a3f19 are fixed, and the design meets TD-3419's Done when. Two findings, neither blocking. 1. Design \u00a74.4 'A move names one card and a repo', and TD-3668: a one-neighbour intent has no cover when its neighbour is gone at the flush. rank.intent remembers only cards BEYOND the neighbour (next only: the cards after it; prev only: the cards before it, less the moved card). rank.derive, finding none, then takes a next-only intent (prev is None) to the TOP of the whole order, and a prev-only one to the END. The Queue's two neighbours cover each other today. Example: a drop just before the repo's last card, that card archived before the flush (60 s, longer while a failed rank PR retries), so the moved card becomes the repo's 1. Say that the intent remembers the repo's cards on both sides of the place, and give TD-3668 a test where the neighbour is the repo's last (or first) card. 2. docs/synopses/TD-3419.md: 'Moving a card changes its place among its own repo's cards and nothing else' is not so for a card of several repos. The design moves it in one repo, and its one key may change its numbers in the others (\u00a74.5 'Which repo a card moves in'). The synopsis leaves that out, and only Move to top mentions more than one repo. Add it to the several-repos bullet.",
+   "by": "ao-shiftlead-first-read-td-3419",
+   "to": "second-read",
+   "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3419",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:52:22Z",
+    "ended": "2026-12-23T11:54:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 827001,
+      "cache_write": 133024,
+      "input": 18,
+      "output": 13816,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7529
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 16,
+      "output": 15131,
+      "cache_read": 743503,
+      "cache_write": 148291,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8189
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:54:56Z"
   }
  ],
  "intent": null,
