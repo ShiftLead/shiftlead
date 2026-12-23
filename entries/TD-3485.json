@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3485",
+ "holder": null,
  "branch": "design-td-3485",
  "pr": 6543,
  "entered_at": "2026-12-23T04:11:35Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -334,6 +339,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T04:11:35Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 3db9d6ff6. Ready. Checked against the code: every repos broadcast moves its n and the press-mark, rank and pass paths move n, rank or q, so the met test drops no change I could find; rank, inbox rev and n serials all start at the clock, so a restart does not make an old kept reading meet a new event; the repos pass is home-only; one_reading covers covered_by_open_line; TD-3580/3581 ids do not collide with main and the branch merges cleanly. Live rows file, read only: the 598 builds after 2026-12-18 04:24 reproduce 236/816/178 ms, 1.19 s, 56% and 21%, 471 followed within 1.5 s, the pair at 2.6 s. Three minor findings, none blocks. (1) New: the one second ends where the rows are kept, but the Queue's and a card's page then space an unasked re-read 5 s after the last read or the first paint (design 4.5 Unasked reads are spaced, built as TD-3482: a move is drawn within some 7 s of its build). So 4.5 'how long a move waits to be drawn' and the synopsis overstate what the second holds for those pages; What it assumes should say the pages may wait some seconds more. (2) Still open from the earlier reads: 4.4 The rows a page draws still says any repos or queue event asks a build at once, and The Queue lists the queue event's counts without q; neither TD-3580's nor TD-3581's Fix names them. (3) Still open: the sync pass is a detached task, not inside the tick, and it, _join_orders, _reread_board and _stamp_handed also tell repos before any pass, so some moves may still take two builds; TD-3218's count of second builds would show it.",
+   "by": "ao-shiftlead-fact-check-td-3485",
+   "to": "merge",
+   "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3485",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T04:13:14Z",
+    "ended": "2026-12-23T04:16:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 823958,
+      "cache_write": 126014,
+      "input": 18,
+      "output": 8980,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6763
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T04:16:03Z"
   }
  ],
  "intent": null,
@@ -380,5 +426,10 @@
   "ao-shiftlead-fact-check-td-3485": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
