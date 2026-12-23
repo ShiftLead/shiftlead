@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3535",
+ "holder": null,
  "branch": "design-td-3535",
  "pr": 6675,
  "entered_at": "2026-12-23T19:52:16Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "72d1edc5b1d306a2d1fe4c356a9221c1a711c7d4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "72d1edc5b1d306a2d1fe4c356a9221c1a711c7d4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T19:52:16Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 72d1edc5b. Design claims on the offer (stage_acts.choose), room counting holders only, job liveness by open rows, pr_waits order and the Queue word match the code. 6 findings, none blocking. (1) 4.5a team card 'Repo facet' row lists the hover's whose words and not 'no order: <why>', which org.py will show from teamrun.red_prs. (2) 4.9c 'on 2026-12-23 three open records ... were' is a dated line in the design; history already has it. (3) TD-3762 Done-when asserts 'no note to an idle holder' in a case 'nobody holding it', so it passes without the change; no test holds a held, record-less PR (no note, no stuck row). (4) stage_tick.unteamed_pr_waits calls pr_waits with no entries, so in a repo no team names a gated record reads 'stopped', not 'gate', against 6 'whether its team is started or not'; TD-3763 does not name it. (5) Synopsis says nothing was assumed; the design assumes a hand-over is a later word than any wait, even one put on after the press. (6) workorders.gate_wait repeats queue.gate_waits' until/event test; TD-3763 should say to call or replace it (cadence 7.9).",
+   "by": "ao-shiftlead-fact-check-td-3535",
+   "to": "merge",
+   "head": "72d1edc5b1d306a2d1fe4c356a9221c1a711c7d4",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3535",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T19:53:10Z",
+    "ended": "2026-12-23T19:55:11Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1495363,
+      "cache_write": 150226,
+      "input": 26,
+      "output": 12881,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8793
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:55:11Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3535": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "72d1edc5b1d306a2d1fe4c356a9221c1a711c7d4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
