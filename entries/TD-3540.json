@@ -2,18 +2,19 @@
  "id": "TD-3540",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3540",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3540",
  "pr": 6691,
- "entered_at": "2026-12-23T22:27:01Z",
+ "entered_at": "2026-12-23T22:31:08Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:27:01Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at d13e28bf2. Ready: the design meets the entry's Done when through TD-3771's tests, and what it says of today's code holds (build_base, generate_base's re-anchoring, Runner.cancelled, _remove_tree, the supervisor's backoff in agent_link.py, gitinfo.worktree_path, the backup's fixed members). The devcontainer CLI 0.89.0 on kmaster takes the Dockerfile's directory as the context where none is named and writes Dockerfile-with-features elsewhere, as the design says; docker here is 28.2.2 with no buildx. I agree with the first read's four findings and do not count them again. Five more, all minor. 1. minor, \u00a74.4a \"Three words here\": the worktree directories are read from \"the checkout\", the node's devcontainer folder. ShiftLead makes worktrees under the repo's main checkout, found by git's common directory (gitinfo.py:112). A node whose devcontainer folder is a subdirectory of its repo, with a context that reaches the repo's root, has no .claude/worktrees of its own, so no copy is made and every worktree is sent. Reading both directories from the main checkout, as worktree_path does, closes it; TD-3771 has no test for it. 2. minor, synopsis \"What it assumes\": it leaves out the one thing the design took without running it. The pull request's body says BuildKit's behaviour was not run here, yet the two-file rule (\"the other must agree\") and the synopsis' \"and with newer ones\" rest on BuildKit reading the Dockerfile's own ignore file first and keying its cache on content and mode. 3. minor, synopsis \"What it assumes\": \"its build would fail, naming the missing file\" is true only of a COPY that names the path. A COPY of the whole context builds without it and says nothing. The design does not say it either. 4. minor, synopsis \"The copy also skips large things the repo plainly ignores, so it stays small\": in the entry's own case, a repo with no .dockerignore, nothing is left out for certain, so the copy holds everything but the worktrees, .git included, on every build. The design's \"What is accepted\" says the cost; the synopsis' line reads as if the copy were always small. 5. minor, \u00a74.4a \"One build of a node at a time\" and TD-3771: nothing removes <name>.lock, at forget or at --purge, and the forget text further down (line 821) still lists only the container, the link directory and the nodes entry. Node names are not checked (hosts.nodes), so a node named x.lock would have its copy at the path of node x's lock. TD-3771's Done when has no test for the two log lines of \"What is said\".",
+   "by": "ao-shiftlead-second-read-td-3540",
+   "to": "fact-check",
+   "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3540",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:27:09Z",
+    "ended": "2026-12-23T22:31:08Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1426708,
+      "cache_write": 90034,
+      "input": 34,
+      "output": 17910,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4426
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:31:08Z"
   }
  ],
  "intent": null,
