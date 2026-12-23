@@ -2,19 +2,20 @@
  "id": "TD-3614",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3614",
+ "stage": "build",
+ "holder": null,
  "branch": "td-3614-grok-reads",
  "pr": 6607,
- "entered_at": "2026-12-23T12:50:20Z",
+ "entered_at": "2026-12-23T13:11:19Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
   "review:ship": 2,
-  "protected-read:refused": 1
+  "protected-read:refused": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "c89a7e208a5994cc24ab33752685d3a280717ddd",
+   "head": "1c67263834ac3a4729175bd26bb1f67e96c5c245",
    "stage": "protected-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -419,6 +420,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:50:20Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1c6726383. Two findings, one blocking. 1 (blocking, a regression this branch makes). A Grok login can now be made metered on a switched host; on main it is refused. The metered refusal has two homes, and only one learned metered_spend. profiles._adapter_rules (src/shiftlead/profiles.py:185) reads it, but it runs only on profiles declared in profiles.yml. A login in logins.yml goes through _from_logins, which no adapter rule checks; its only refusal is the login writer's, and rpc_login_set (src/sessionorc/agent_logins.py:217) still passes spends = callable(getattr(ad, 'spend', None)). Grok now has a spend, so that is True. Reproduced by calling rpc_login_set(login=g, key=billing, value=metered) on a grok:g login in a scratch home: at the merge base ac0125518 it answers 'grok:g cannot be metered: its tool reports no spend, so an amount would bind nothing'; at this head it answers 'grok:g billing set', and profiles.load() then returns that login with metered = True. The Tools page's billing pick and ao login set both use this call. Grok has no billing_for, so agent_spend._metered_of never sees the login as metered and its amount would bind nothing, which is what the refusal is for; and the launch clears the API key. The entry asks that a metered Grok profile stay refused, and design 4.3 *Sign-in* says it is. Wanted: the login writer reads metered_spend too, best as one shared helper that profiles.py and agent_logins.py both call, so the rule has one home. A test that login_set billing metered is refused for a Grok login (the present test covers profiles.yml alone). Design 4.3 *Sign-in* names only the load: say there that the login writer refuses it too, and bring 4.2a's sentence (a metered profile of an adapter that reports no spend) in line with metered_spend. 2 (minor, not blocking, carried from the last read). A forked Grok session's copied turns would be counted twice in seat spend. TD-3649's Why says so; its Done when and design 4.3 *Reads* do not. Add a line to each while the branch is open. Checked and sound: the log reads, the turn's own context for the 200k and 300k marks, figure_of's bill flag. test_grok_reads, test_seats, test_login_verbs and the conformance suite: 186 passed, 13 skipped; none of them sees finding 1. cadence/precheck is green on this head and it merges cleanly with main. No page changed, so no UI check is owed.",
+   "by": "ao-shiftlead-protected-read-td-3614",
+   "to": "build",
+   "head": "1c67263834ac3a4729175bd26bb1f67e96c5c245",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3614",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:09:03Z",
+    "ended": "2026-12-23T13:11:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 680598,
+      "cache_write": 121271,
+      "input": 16,
+      "output": 5624,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2189
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 14,
+      "output": 5365,
+      "cache_read": 575944,
+      "cache_write": 114086,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1352
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:11:19Z"
   }
  ],
  "intent": null,
