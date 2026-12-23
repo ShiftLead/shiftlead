@@ -187,7 +187,10 @@ def hook_reading(params: dict[str, Any] | None) -> dict[str, Any]:
 
 def check_hook_reading(got: dict[str, Any]) -> None:
     check_state(got["state"])
-    assert got.get("pending") in (None, "permission", "question"), f"pending kind {got.get('pending')!r}"
+    if got["state"] == "limited":
+        assert got.get("pending") == "limit", f"a limited reading's pending kind {got.get('pending')!r}"
+    else:
+        assert got.get("pending") in (None, "permission", "question"), f"pending kind {got.get('pending')!r}"
 
 
 def check_background(got: object) -> None:

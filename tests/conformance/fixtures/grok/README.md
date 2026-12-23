@@ -84,3 +84,12 @@ through the state feed's `translate` as well.
   marker); a `GROK.md` beside it was not sent.
   `external/active_sessions_fork.json` is a second run's list, the same way and in a scratch git directory, after a
   prompt and `/fork --worktree`: both sessions under one pid, the fork's `cwd` its worktree under the home.
+- `captured/hooks-limit.jsonl`, `captured/hooks-busy.jsonl` and `captured/panes/limit-dialog-{tall,short}.txt` (Grok
+  Build 1.0.116 on kmaster, 2026-12-23, TD-3625): a scratch `GROK_HOME` and `HOME` with no sign-in, the model a local
+  stub (`[model.stub]`, and `GROK_CLI_CHAT_PROXY_BASE_URL` to it too), and the same capture-only hook file. `limit` is
+  an interactive session (160×45, `--session-id 70000000-8888-4999-8aaa-bbbbbbbbbbbb`, `--permission-mode default`),
+  the stub answering every request 402 `{"error": "Grok Build usage balance exhausted"}`: after one prompt, a
+  `Notification` `agent_error`, a `StopFailure` (`error` `invalid_request`), and about a minute later a `Notification`
+  `idle_prompt` with the dialog still up. The two panes are that dialog (`capture-pane -p -e`), at 160×45 and after a
+  resize to 97×20. `busy` is two headless runs (`-p`, `--always-approve`), the stub answering 429 and then, in a
+  second home, 503, with `Retry-After: 1`, each left until the tool gave up (`error` `rate_limit`).

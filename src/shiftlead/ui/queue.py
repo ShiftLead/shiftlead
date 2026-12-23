@@ -23,6 +23,7 @@ from sessionorc import entryid
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
+from sessionorc import rank as rank_mod
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant
 from sessionorc.models import entry_closed, is_ended
@@ -670,8 +671,14 @@ def design_link(
     hit = index.get(DESIGN_KEY + ref)
     if not hit or not hit[0].isdigit():
         return {}
-    syn = synopsis_view(index.get(SYNOPSIS_KEY + ref))
+    raw = index.get(SYNOPSIS_KEY + ref)
+    syn = synopsis_view(raw)
     out: dict[str, Any] = {"synopsis": syn} if syn else {}
+    # where a card's page reads its words (§4.5 screen 12, TD-3495): a design's own alone. A build's question, linked
+    # to its `Part of:` parent's design, keeps its own *context* there
+    if raw and len(raw) > 5 and raw[4] and raw[5]:
+        url = review_mod.pr_url(hit[1], int(hit[0])) if hit[1] else ""
+        out["synopsis_src"] = {"root": raw[3], "sha": raw[4], "path": raw[2], "pr": int(hit[0]), "pr_url": url}
     own = str(e.get("pr") or "").strip().lstrip("#")
     if (n := int(hit[0])) == (int(own) if own.isdigit() else None):
         return out  # its own `#n` is the design's: the number is not repeated, the synopsis is drawn (TD-1536)
@@ -1347,6 +1354,7 @@ def attach(
                 # the design PR it links, *· design #n* (TD-1531), and its synopsis (TD-1536)
                 **({"design_pr": e["design_pr"]} if e.get("design_pr") else {}),
                 **({"synopsis": e["synopsis"]} if e.get("synopsis") else {}),
+                **({"synopsis_src": e["synopsis_src"]} if e.get("synopsis_src") and not raw else {}),
                 **({"row": dict(e), "tied": e.get("tied"), "repo": _repo_of(e)} if raw else {}),
             }
         )
@@ -1956,7 +1964,9 @@ def queue_view(
       `would_be`, TD-918) are drawn each with its repo;
     - `other`: the *other work* lines, each hold that names no open entry, with its holder;
     - `promote`: Recently completed's promote lines (`promote_lines`, TD-2406), in no count;
-    - `upnext`: the whole Up next order, each card's id (a move's neighbours, §4.4 *A move lands*);
+    - `upnext`: the whole Up next order as it is drawn, in turns, each card's id; `uprank`: the same cards in key
+      order, which the numbers, a card's mates and a move's place are read from (§4.5 screen 12 *The repos take
+      turns*);
     - `waits`: the whole Waiting order, each card's id (`#qwaiting`'s `data-waiting`, where a stub is placed);
     - `n`: the counts — cards (the whole Queue, the summary's *of m*), in progress, waiting and up next (the
       group headings), and those whose status is *needs you* (drawn nowhere; the summary counts the cards shown,
@@ -2010,7 +2020,9 @@ def queue_view(
         )
     in_progress = [c for c in shaped if c.get("group") == "in_progress"]
     waiting = [c for c in shaped if c.get("group") == "waiting"]
-    up_next = [c for c in shaped if c.get("group") == "up_next"]
+    # Up next as it is drawn, the repos taking turns, and its key order (§4.5 screen 12 *The repos take turns*)
+    keyed = [c for c in shaped if c.get("group") == "up_next"]
+    up_next = rank_mod.in_turns(keyed)
     attached = (mail or {}).get("cards") or {}
     kept = [
         k
@@ -2135,6 +2147,7 @@ def queue_view(
         "up_next": up_next,
         "other": other,
         "upnext": [str(c["id"]) for c in up_next],
+        "uprank": [str(c["id"]) for c in keyed],
         "waits": [str(c["id"]) for c in waiting],
         "n": n,
         "one_repo": one_repo,
@@ -2655,9 +2668,10 @@ _CUTS = {"up_next": (UP_NEXT_SHOWN, "past", "more"), "waiting": (WAITING_SHOWN, 
 
 def cut_group(view: dict[str, Any], group: str, picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
     """One group cut to what the first paint draws (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*),
-    after `apply_picks` has counted it whole: its first n cards in key order (`UP_NEXT_SHOWN`, `WAITING_SHOWN`) — the
+    after `apply_picks` has counted it whole: its first n cards in the drawn order, Up next's in turns (`UP_NEXT_SHOWN`,
+    `WAITING_SHOWN`) — the
     first n a team chip or the switch passes (`team=`, `filter=needs-you`), each at its place, where the request
-    carries one — and a stub (`up_next_stub`) for every other card of the group in key order, under `past` (Up next)
+    carries one — and a stub (`up_next_stub`) for every other card of the group in that order, under `past` (Up next)
     or `wpast` (Waiting), None where nothing is past the n; `more` / `wmore` the stubs the picks pass (the group's
     *+n more* line, a find leaving every stub). The group's whole order (`upnext`, `waits`) is kept."""
     shown, past_key, more_key = _CUTS[group]

@@ -14,6 +14,18 @@ import functools
 import json
 from dataclasses import dataclass
 
+# the fixed sentences beside a card page's buttons (design §4.5 screen 12 *The ticket card's page*, TD-3495), each
+# under the button's own label; an answer whose writer gave a consequence says that instead. Written here once, and
+# `tests/test_card_page_ticket.py` holds them to the design's passage
+BUTTON_SENTENCES: dict[str, str] = {
+    "Go": "Lifts the hold, so the work goes ahead.",
+    "Not yet": "Keeps it waiting.",
+    "Done": "Closes this item, once you have done it.",
+    "Something else…": "Type what you want instead. A session takes your words back to the stage that asked.",
+    "Start session": "Opens a session of your own on this, to talk it through or do it together.",
+    "Open session": "Takes you to the session you already have on this.",
+}
+
 
 @dataclass(frozen=True)
 class Help:
@@ -835,7 +847,8 @@ HELP: tuple[Help, ...] = (
         (
             "Is the card's place among the Up next cards with an entry in its repo, from 1, so two repos' first "
             "cards both read 1; where the home reads more than one repo each number carries its repo's name, and "
-            "a card whose entries span repos carries one per repo. Read it as the order that repo's lanes pick in, "
+            "a card whose entries span repos carries one per repo. Up next is drawn by it, every repo's 1, then "
+            "every repo's 2, a card spanning repos at its smallest. Read it as the order that repo's lanes pick in, "
             "the lowest number first — on a card spanning repos you never moved, a lane's own order can differ. "
             "It is not a control: a card moves by its grip or ⤒ ↑ ↓, and a Waiting or In progress card has no "
             "number."

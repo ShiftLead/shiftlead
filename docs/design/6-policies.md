@@ -1724,7 +1724,11 @@ is agent code and needs no grant; a session doing the same work does.
              holder has an open `ask` or `steer` of its own (in its `outbox`) about the record's entry or the
              pull request, by the same match as a question to the person (*Left to the person*, below), the pull
              request is not read: the question is the work, an `ask` read as one above and a `steer` lapsing to
-             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522);
+             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry in
+             another repo is not such a question, here or for a session ahead (*It waits for a place*, below): it
+             holds nothing of its sender's (§4.9c *Which questions hold a holder*; TD-3456, *designed, not built*,
+             TD-3755). One the holder adopted (§4.10) is in the person inbox, so the pull request is left to the
+             person already;
            - **the person's own live session holds it** (`persons_own`, by the holder test below): not read,
              since the person is already there. Any other session that test finds is no actor here: a record with
              no holder is read by its own reason below, which an idle session's old claim never replaces;
@@ -1824,7 +1828,9 @@ is agent code and needs no grant; a session doing the same work does.
          **Left to the person.** A pull request is not read while the person already has it, on its entry's card or
          on an Inbox row: one need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
-         names none has only its own number. It is left to the person while any of these holds:
+         names none has only its own number (from TD-3632, *designed, not built*, a pass's lifts pull request reads the
+         entry its Queue item is drawn on, §4.4 *The sweep's lifts land together*, so its stuck row is never the Inbox's
+         while it holds an entry up). It is left to the person while any of these holds:
          - the record that carries it waits on the person;
          - an open `ask` or `steer` in the person inbox is about its entry or about the pull request itself,
            filtered by repo and snooze as a line's are (*Never stuck*, below). It is about the entry when its
@@ -1844,7 +1850,8 @@ is agent code and needs no grant; a session doing the same work does.
              pull request is then read as the org's own;
            - it has an ***Inbox row: red PR*** (§4.5a): an order the reading lists for it, but a filing one, in a repo
              no team services (`teamrun.serviced`) — red or conflicting past `ORPHAN_AFTER`, a sync, one the gate
-             sweep opened, or one handed over. One function says which orders have that row, over the repo's reading
+             sweep opened (a pass's lifts pull request has a Queue item there in its place, which counts the same), or one
+             handed over. One function says which orders have that row, over the repo's reading
              and the home's records, and the row and this rule both call it, so the two never disagree. One there that has no such row yet (red
              for less than the hour, green, or a filing one, which draws none) is read as any, and its stuck row
              goes when the red row comes. In a repo a team services such an order is the seat's, and is read;
@@ -3541,6 +3548,10 @@ is agent code and needs no grant; a session doing the same work does.
   it green, and the *green* test applies after it (TD-1033). Only one that is
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
+
+  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509; *designed, not
+  built*, TD-3632), by step 4's precheck and with entries of their own, whether or not this policy is on for
+  the repo and whether or not a team services it, and in no unserved one.
 
   It waits on *pending*, leaves a `not_run` PR alone with no verdict (§4.4 *CI that never started
   is the person's*: it waits for the person, with no timeout), and leaves red, conflicting and draft

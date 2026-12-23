@@ -122,9 +122,11 @@
    uncounted, never colouring the card; inside, each Inbox section it gathers its own line, *answered for you*
    and *fyi* each with **Dismiss all** over the ids on screen in that line of that card; a line at 0 is not drawn;
    a re-read keeps it as the person's press left it (`data-fold`, `AO.reopenFolds`, TD-1315) #}
-{% macro read(c, words=False, own='') %}{% set rd = (c.wants or {}).get('read') or {} %}{% if rd %}
-  <details class="qread" data-fold="{{ c.id }}:read"><summary class="qsech">{% if words %}<span data-n="{{ c.wants.n.read }}">{{ count_words('read', c.wants.n.read) }}</span>{% else %}Read ({{ c.wants.n.read }}){% endif %}</summary>
-  {%- for sec, label in {'answered': 'answered for you', 'waiting': 'waiting on them', 'fyi': 'fyi'}.items() %}{% set ms = rd.get(sec) %}{% if ms %}
+{#- `title` in the heading's place and `skip` items left out: a card's page's *4 notes*, open, which the items it
+    draws on the card are not (§4.5 screen 12 *The ticket card's page*, TD-3495) -#}
+{% macro read(c, words=False, own='', title='', skip=()) %}{% set rd = (c.wants or {}).get('read') or {} %}{% if rd %}
+  <details class="qread" data-fold="{{ c.id }}:read"{% if title %} open{% endif %}><summary class="qsech">{% if title %}<span>{{ title }}</span>{% elif words %}<span data-n="{{ c.wants.n.read }}">{{ count_words('read', c.wants.n.read) }}</span>{% else %}Read ({{ c.wants.n.read }}){% endif %}</summary>
+  {%- for sec, label in {'answered': 'answered for you', 'waiting': 'waiting on them', 'fyi': 'fyi'}.items() %}{% set ms = [] %}{% for m in rd.get(sec) or [] if m not in skip %}{% set _ = ms.append(m) %}{% endfor %}{% if ms %}
     <div class="qsec qsec-{{ sec }}" data-sec="{{ sec }}">
       <div class="qsech">{% if words %}<span data-n="{{ ms | length }}">{{ count_words(sec, ms | length) }}</span>{% else %}<span>{{ label }} ({{ ms | length }})</span>{% endif %}{% if sec in ('answered', 'fyi') %}<button type="button" class="btn sm ghost qdismissall" title="dismiss the ones on screen in this line of this card — never one that arrived after the page was drawn">Dismiss all</button>{% endif %}</div>
       {{ items(ms, words, own) }}
@@ -163,11 +165,13 @@
 {%- endif %}
 {%- endmacro %}
 
-{% macro row(r, repo='', words=False, own='') %}
+{#- `pword`: a card's page's row says its priority in words and *Needs you* for a need (§4.5 screen 12 *The ticket
+    card's page*, TD-3495) -#}
+{% macro row(r, repo='', words=False, own='', pword=False) %}
   <div class="qrow{% if r.archived %} archived{% endif %}{% if r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by) %} needsyou{% endif %}{% if r.state == 'stalled' %} stalled{% endif %}" style="--qd: {{ r.depth or 1 }}"{% if r.anchor %} id="{{ r.anchor }}"{% endif %} data-qid="{{ r.qid }}">
     {%- for b in r.rails or [] %}{% if b %}<span class="qrail b-{{ b }}" style="--ql: {{ loop.index }}" aria-hidden="true"></span>{% endif %}{% endfor %}
-    <span class="qid mono">{{ r.show }}</span>{{ pbadge(r.priority) }}<span class="qtitle">{{ md(r.title, inline=True) if words else r.title }}{{ synopsis(r.synopsis, ' ') }}</span>
-    <span class="qright">{{ extras(r.ext, repo) }}{{ meter(r.meter) }}{{ state(r, words) }}{{ afters(r, words, own) }}{% if not (r.state or '').startswith(('held by', 'with you in')) and not r.with_you %}{{ holder(r.holder, r.state == 'limited') }}{% endif %}{% if not r.ext %}{{ menu(r) }}{% endif %}</span>
+    <span class="qid mono">{{ r.show }}</span>{% if pword %}<span class="qpword p-{{ (r.priority or 'none') | lower }}">{{ (r.priority or 'no priority') | capitalize }}</span>{% else %}{{ pbadge(r.priority) }}{% endif %}<span class="qtitle">{{ md(r.title, inline=True) if words else r.title }}{{ synopsis(r.synopsis, ' ') }}</span>
+    <span class="qright">{{ extras(r.ext, repo) }}{{ meter(r.meter) }}{% if pword and r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by or r.archived) %}<span class="qstate needs">Needs you</span>{% else %}{{ state(r, words) }}{% endif %}{{ afters(r, words, own) }}{% if not (r.state or '').startswith(('held by', 'with you in')) and not r.with_you %}{{ holder(r.holder, r.state == 'limited') }}{% endif %}{% if not r.ext %}{{ menu(r) }}{% endif %}</span>
     {{ builds(r.ext) }}
     {{ mentioned(r, words) }}
   </div>
