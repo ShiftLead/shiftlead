@@ -88,8 +88,6 @@ CONTEXT_WINDOWS = (
     ("claude-sonnet-4-6", 200_000),
     ("claude-haiku-4-5", 200_000),
 )
-# The background-shell read (design §4.2 *A background shell task*, TD-766): how many processes the walk
-# down from the pane reads before it gives up, and how much of a task's command its `cmd` keeps.
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 SKIP_FLAG = "--dangerously-skip-permissions"  # added to an unattended launch under `permission_prompts: skip`
 # the mode that asks every permission, added under `permission_prompts: all` (§4.2a, §4.3 `asking_args`, TD-823):

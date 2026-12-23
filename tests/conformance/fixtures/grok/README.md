@@ -82,3 +82,5 @@ through the state feed's `translate` as well.
   `panes/sign-in.txt` is an empty home's first screen (`capture-pane -p -e`), its device code replaced by
   `XXXX-XXXX`. `instructions.json` is the message of the model request that carried the home's `AGENTS.md` (the
   marker); a `GROK.md` beside it was not sent.
+  `external/active_sessions_fork.json` is a second run's list, the same way and in a scratch git directory, after a
+  prompt and `/fork --worktree`: both sessions under one pid, the fork's `cwd` its worktree under the home.

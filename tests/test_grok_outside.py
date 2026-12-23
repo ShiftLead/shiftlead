@@ -98,3 +98,15 @@ def test_the_instructions_file_is_the_one_the_tool_sent():
     sent = json.loads(fixture("grok", "captured/instructions.json").read_text(encoding="utf-8"))["content"]
     text = sent if isinstance(sent, str) else json.dumps(sent)
     assert f"MARK-{GrokAdapter.instructions_file}-MARK" in text and "MARK-GROK.md-MARK" not in text
+
+
+def test_one_process_with_a_session_in_each_of_two_directories_names_both(tmp_path, monkeypatch):
+    """The captured list after a `/fork --worktree`: one pid, two rows, two directories."""
+    rows = fixture("grok", "captured/external/active_sessions_fork.json").read_text(encoding="utf-8")
+    listed = json.loads(rows)
+    assert len({(r["pid"], r["pid_start"]) for r in listed}) == 1 and len({r["cwd"] for r in listed}) == 2
+    _home(tmp_path, monkeypatch, rows, logged=False)
+    stat = {"ppid": 1, "sid": 1, "tty_nr": 0, "start": listed[0]["pid_start"]}
+    proc = RecordedProc({str(listed[0]["pid"]): {"stat": stat}})
+    got = GrokAdapter(proc=proc).external_sessions()
+    assert sorted((e.cwd, e.tool_id) for e in got) == sorted((r["cwd"], r["session_id"]) for r in listed)

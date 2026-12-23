@@ -1,0 +1,16 @@
+[
+  {
+    "session_id": "01a2a36d-4ffa-75b3-b884-dce2ee025268",
+    "pid": 3989560,
+    "pid_start": 7094867,
+    "cwd": "/tmp/shiftlead-1000/b6ee2310/gk/work",
+    "opened_at": "2026-12-23T15:03:00.183392243Z"
+  },
+  {
+    "session_id": "01a2a36d-8ffb-73b0-8fdd-8630380a1c90",
+    "pid": 3989560,
+    "pid_start": 7094867,
+    "cwd": "/tmp/shiftlead-1000/b6ee2310/gk/gh/worktrees/gk-work/2026-12-23-2def3002",
+    "opened_at": "2026-12-23T15:03:16.401107854Z"
+  }
+]

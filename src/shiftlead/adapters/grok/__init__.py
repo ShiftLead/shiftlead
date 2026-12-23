@@ -366,13 +366,14 @@ class GrokAdapter:
         """Live Grok sessions on this host, whatever started them (design §4.3 *Reads*): each home's
         `active_sessions.json` — every profile's, and the tool's own default, where a hand-started `grok` runs.
         A row whose process is gone, or is now another (`pid_start` is its start in clock ticks), is dropped.
-        One per process, the last opened: a `/clear` leaves the conversation before it listed beside the new
-        one, and only the new one's id is a record's. Raises on a list that cannot be read, so the core holds
-        this adapter blind rather than see nobody."""
+        One per process and directory, the last opened: a `/clear` leaves the conversation before it listed
+        beside the new one, in its directory, and only the new one's id is a record's; one process holds other
+        sessions open in other directories (`/fork --worktree`), each its own row here. Raises on a list that
+        cannot be read, so the core holds this adapter blind rather than see nobody."""
         profs, _ = profiles_mod.load()
         homes = [Path(p.config_dir).expanduser() for p in profs.values() if p.adapter == self.name and p.config_dir]
         homes.append(self.default_home(os.environ))
-        open_by_process: dict[tuple[int, int], tuple[str, Path, dict]] = {}
+        newest: dict[tuple[int, int, str], tuple[str, Path, dict]] = {}
         seen: set[Path] = set()
         for home in homes:
             if home.resolve() in seen:
@@ -390,11 +391,11 @@ class GrokAdapter:
                 if st is None or st.start != start:
                     continue
                 opened = str(row.get("opened_at") or "")
-                held = open_by_process.get((pid, start))
-                if held is None or opened > held[0]:
-                    open_by_process[(pid, start)] = (opened, home, row)
+                key = (pid, start, str(row["cwd"]))
+                if key not in newest or opened > newest[key][0]:
+                    newest[key] = (opened, home, row)
         out = []
-        for opened, home, row in open_by_process.values():
+        for opened, home, row in newest.values():
             sid = row["session_id"]
             log_path = transcript_mod.find(transcript_mod.sessions_root(home), sid)
             title = transcript_mod.summary(log_path).get("generated_title") if log_path else None
