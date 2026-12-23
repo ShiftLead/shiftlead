@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from test_ui_inbox import entry
 from test_ui_queue import card, client, fake, queue, row
 
 from shiftlead.ui import app as ui
@@ -110,3 +111,68 @@ def test_a_ticket_cards_heading_on_a_phone_is_the_strip_the_title_then_the_id_li
             assert at["pri"]["r"] <= at["card"]["r"] + 0.5, said
             if cid.startswith("db#"):
                 assert at["id"]["n"] == 1 and at["pri"]["y"] < at["id"]["b"], "a short id shares its line: " + said
+
+
+WIDE_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='500'%3E%3C/svg%3E"
+LONG_WAIT = "waits on " + "docs/a/path/that/never/breaks/" * 6 + " and then words that go on " * 14
+
+# the page's width past its window, the why line's right edge past its card's, and each look's thumbnail
+LONG = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+JS = '''() => ({
+  over: document.documentElement.scrollWidth - innerWidth,
+  why: [...document.querySelectorAll(".qwhy1")].map((e) =>
+    e.getBoundingClientRect().right - e.closest(".qcard").getBoundingClientRect().right),
+  shots: [...document.querySelectorAll(".qcard a.shot")].map((a) => ({target: a.target,
+    w: a.querySelector("img").getBoundingClientRect().width,
+    h: a.querySelector("img").getBoundingClientRect().height})),
+})'''
+f, widths = sys.argv[1], json.loads(sys.argv[2])
+out = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for w in widths:
+        c = b.new_context(viewport={"width": w, "height": 800}, has_touch=w < 1101, is_mobile=w < 721)
+        pg = c.new_page()
+        pg.set_content(open(f, encoding="utf-8").read())
+        pg.wait_for_load_state("load")
+        out.append([w, pg.evaluate(JS)])
+        c.close()
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@pytest.mark.integration
+def test_a_long_why_line_and_a_wide_screenshot_leave_the_queue_no_wider_than_its_window(
+    tmp_path, monkeypatch, browser_python
+):
+    """TD-3699: the why line wraps inside its card, and a look's screenshots on the Queue are thumbnails that open in
+    a new tab (§4.5a **Inbox row: a look**)."""
+    q = queue()
+    wait = card(row("shiftlead", "TD-50", "A card that waits on an event"), group="waiting", status="waiting")
+    wait["wait"] = {"id": wait["id"], "column": "event", "phrase": LONG_WAIT}
+    q["cards"] = [wait]
+    ask = entry("m-1", "ask", about="TD-50", answers=["Works", "Not right: <what>"], shots=["a.png"])
+    monkeypatch.setattr(ui, "look_shots", lambda *a: [{"name": "a.png", "url": WIDE_IMG}])
+    records = [{"id": "ao-w1", "name": "w1", "repo": "/x/shiftlead", "state": "working", "adapter": "shell"}]
+    Fake = fake(q, entries=[ask])
+
+    class Listed(Fake):
+        async def call(self, method, **kw):
+            return records if method == "list" else await super().call(method, **kw)
+
+    html = client(monkeypatch, tmp_path, Listed).get("/queue").text
+    assert 'class="qwhy1"' in html and 'class="shot"' in html
+    p = subprocess.run(
+        [browser_python, "-c", LONG, _page(html, tmp_path / "queue.html"), json.dumps([360, 390, 721, 1101, 1440])],
+        capture_output=True, text=True, timeout=120,
+    )  # fmt: skip
+    assert p.returncode == 0, p.stderr
+    for width, got in json.loads(p.stdout):
+        assert got["over"] <= 0, (width, got)
+        assert got["why"] and all(x <= 0.5 for x in got["why"]), (width, got)
+        assert got["shots"] and all(
+            s["target"] == "_blank" and 0 < s["w"] <= 180.5 and s["h"] <= 120.5 for s in got["shots"]
+        ), (width, got)
