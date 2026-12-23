@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-3504",
  "branch": "build-td-3504",
  "pr": 6634,
  "entered_at": "2026-12-23T15:46:49Z",
@@ -12,7 +12,7 @@
   "review:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -170,7 +170,19 @@
     }
    }
   },
-  "ao-shiftlead-review-td-3504": {}
+  "ao-shiftlead-review-td-3504": {
+   "claude-opus-5-6": {
+    "input": 28,
+    "output": 19923,
+    "cache_read": 1512400,
+    "cache_write": 140695,
+    "turns": 14,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.8266
+    }
+   }
+  }
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null
