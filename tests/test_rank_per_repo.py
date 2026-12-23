@@ -108,6 +108,7 @@ async def test_rank_move_takes_the_scope_and_the_reading_serves_places(agent, tm
         await agent.rpc_rank_move(ids=["a#TD-005"], prev="a#TD-001", next="a#TD-003")
     got = await agent.rpc_rank_move(ids=["a#TD-005"], prev="a#TD-001", next="a#TD-003", scope="a")
     assert got["moved"] and got["place"] == 2
+    assert got["places"] == [{"repo": "a", "n": 2}]  # what `ao rank` prints after the move
     assert agent.rank_store.load()["intents"][0]["scope"] == "a"
     q = await agent.rpc_queue()
     moved = next(c for c in q["cards"] if c["id"] == "a#TD-005")

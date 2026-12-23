@@ -205,6 +205,11 @@ def test_with_every_remembered_card_gone_the_card_keeps_its_key_and_the_named_on
     later = _cards(_world(tmp_path, _two_repos()))
     rank.derive(it, later, keys := {})
     assert _short(_ups(later, keys))[:4] == ["a1", "b2", "a3", "a9"]
+    # a named `next` decides too, with a remembered card above still there: just before it, past b4
+    above = _move(later, "a9", next_="a5")
+    assert _short(above["prevs"]) == ["a3", "a1"]
+    rank.derive(above, later, keys := {})
+    assert _short(_ups(later, keys)) == ["a1", "b2", "a3", "b4", "a9", "a5", "b6", "a7", "b8", "b10"]
 
 
 @pytest.mark.unit
