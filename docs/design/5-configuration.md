@@ -516,9 +516,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   - **How long the older words stay**: until `OLDEST` (*Which agent-cadence*, below) is raised to a commit that holds
     all five guides. The pull request that raises it takes out the *no guide* row and the *not read here* row's last
     sentence. The *synced copies* row goes when a repo that keeps copies is no longer served. Once both have gone every
-    session is given a guide, and the later of the two changes also takes out the brief sentences that only repeat one:
-    in the standard `build` brief, *then check the code as it stands, since an entry can lag it*; in the grinder's
-    template, *verify the current code state first (entries lag reality — grep before building)*. A comment beside
+    session is given a guide, and the later of the two changes also takes out the words of a brief that only repeat one:
+    in the standard `build` brief, *since an entry can lag it*; in the grinder's template, *(entries lag reality — grep
+    before building)*. The step each belongs to, checking the code first, stays. A comment beside
     `OLDEST` in the code keeps this list, and gains what TD-3590 finds in the other roles' briefs.
   Convention notices (§6 rule 12) run in every served repo. The SessionStart line (§4.3) is carried by
   ShiftLead's launch for every session it starts (`CADENCE_HOOK_LINE`), so a repo whose own
