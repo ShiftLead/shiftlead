@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3452",
+ "holder": null,
  "branch": "td3452-design-role-guides",
  "pr": 6564,
  "entered_at": "2026-12-23T06:41:04Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "72743c0ac91544ba4e301ad8984febc9f9f0d418",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "72743c0ac91544ba4e301ad8984febc9f9f0d418",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:41:04Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 72743c0a: ship, 4 minor findings, none blocking. The code and guide claims checked hold (ten templates, LAYOUT_SLOTS, the replay, which role a job and its review run in, five guides at 8c767f4 under 4,000 characters, the launcher's rule word). The session-transcript and build-review counts were not recounted. 1) TD-3588's builder words the audit sentence 'Of your fix pull request, ...', since \u00a74.9c's quoted words name no pull request and could be read as covering a filing one. 2) TD-3588 item 4 and its Done when leave out that a route no review stage always reads is also told the home merges (\u00a74.9c asks for it): the builder adds those words and a test. 3) Synopsis, What you will see: 'those sessions' points at nothing there; name them. 4) Synopsis, What it assumes, leaves out that the 15-in-100 bar takes the builds after to be work of the same kind as those before.",
+   "by": "ao-shiftlead-fact-check-td-3452",
+   "to": "merge",
+   "head": "72743c0ac91544ba4e301ad8984febc9f9f0d418",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3452",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:41:57Z",
+    "ended": "2026-12-23T06:44:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1666748,
+      "cache_write": 133760,
+      "input": 30,
+      "output": 12268,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8245
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:44:06Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-3452": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "72743c0ac91544ba4e301ad8984febc9f9f0d418",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
