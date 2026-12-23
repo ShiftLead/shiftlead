@@ -2,18 +2,19 @@
  "id": "TD-3442",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3442",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3442",
  "pr": 6632,
- "entered_at": "2026-12-23T14:31:44Z",
+ "entered_at": "2026-12-23T14:38:46Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:31:44Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at 550d47a7a: ready. I checked the design against the code: all 85 routes of ui/app.py have a home in \u00a74.5's table or stay in the app, overlapping paths stay in one module, every function the 18 build entries name exists where they say, HostAgent has 28 mixins, and the figures (1,365, 1,241, 454, the three 200-to-400-line functions) hold. Seven small findings, none blocking; each is a wording fix to the design or one build entry, best made before that entry is built. (1) I confirm the first read's finding on quiet patches in the tick. Tests patch three names on the agent_tick module that the slices move: _log_stamp_now (TD-3689), SWEEP_DRY_S (TD-3690), merge_prompts (TD-3697). If agent_tick still imports the name after the move, the patch succeeds and reaches nothing, and no check fails: tests/patch_sites.py is asked for the UI's modules only (TD-3680, \u00a74.5), and the HostAgent guard covers only names set on the host agent. TD-3689 should ask for the tool and its check over the tick's modules, or the synopsis's 'a new check fails on one left behind' should narrow to the pages. (2) I confirm the first read's finding on \u00a74.4's 'making it is cheap'. Today only _watch_cause and _director_notes build _graph(), and six places load settings, each for one trigger. TD-3691's SeatFacts builds both for every seat on every tick, and \u00a74.4 forbids keeping the facts over an await, so once per pass is not open. TD-3691 should have those two fields read only when a rule asks, and \u00a74.4 should drop the claim. (3) I confirm TD-3683's 740 and 730 lines sum to more than the 1,241-line function they are said to be in. (4) \u00a74.4 says a keeper with memory by session has forget(sid), which _scrub calls in place of popping that memory. _scrub today pops only the model, context, links and prompts tables and _prompts_due. It never clears _shells_saved (TD-3697's keeper) or _log_failed and _log_told (TD-3689's, where no forget is asked). Read as written, forget would start dropping these for a reused id, a behaviour change in slices that may make none. Say that forget drops exactly what _scrub pops today. (5) memwatch.py does not pass \u00a74.4's own test of ten lines for each name handed or given back. The memory part is 78 lines, and TD-3689 keeps _memory_pass, _start_walk and _walk, 60 of them, as the tick's methods; the decisions are already in memory.py's Watch and LeftWatch. About 40 lines would move, with seven pieces of state the tick must then reach through methods. The Queue's pass was left at 97 lines for 15 names. Say why this one moves anyway, or leave it. (6) \u00a74.4 calls the reading of a pane's state, with agent.py, the next cut to look at, while TD-3698 and the synopsis propose cli.py first. The entry's item 4 asks the design to say whether what it learns goes to cli.py, agent.py and app.js; \u00a74.4 names neither cli.py nor app.js, only the history and TD-3698 do. Also TD-3696's facts leave out the cut-over's marker, which the stuck readers still read, where TD-3691 names it. (7) Synopsis, What it assumes: neither bullet is filler. It leaves out one assumption the design rests on: that the suite passing shows a move changed nothing. A branch no test covers moves unchecked, where TD-3449 asks for the test first; if coverage of the moved code is thin, a slice can change behaviour unseen. No control, page or src file changes, so no UI check or \u00a74.5a row is owed, and the primer names nothing this changes.",
+   "by": "ao-shiftlead-second-read-td-3442",
+   "to": "fact-check",
+   "head": "550d47a7a768b3f940a3138d245da9eaa5b4eac8",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3442",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:32:43Z",
+    "ended": "2026-12-23T14:38:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2715932,
+      "cache_write": 195985,
+      "input": 36,
+      "output": 33170,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.006
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:38:46Z"
   }
  ],
  "intent": null,
