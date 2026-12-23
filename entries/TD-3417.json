@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3417",
+ "holder": null,
  "branch": "design-td-3417",
  "pr": 6437,
  "entered_at": "2026-12-23T03:45:35Z",
@@ -16,7 +16,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "4b6b9da54a9294f15e75ce71e1e82c048efb9459",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "4b6b9da54a9294f15e75ce71e1e82c048efb9459",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -691,6 +696,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T03:45:35Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 4b6b9da54a9294f15e75ce71e1e82c048efb9459: ship. Checked against the code: the synopsis's 17 December numbers (agent-cadence d260018, 10 open, read by hand through the design's table: 0 pickable, 1 design, 7 for you, 2 blocked); TD-3486's list of owner compares names the functions that make them; the table's waiting row against settle.mark_waits (a passed until gate is stripped, so what is offered stays); today's lane_kinds, ao repo withheld sum, in_lanes and the unserved move are as the text describes them. Four minors, none blocking. (1) docs/design/4.4-host-agent.md *for_page stays what the entry is* says the stage board's columns read for_page as before, but For you is a board column and the same section, \u00a74.5 screen 11 and TD-3488 move it (and the fold) to classify's counts: say the board's other columns. Still open at this head, from the second read: (2) glossary *person's step* ('nothing asked and nothing counted') and \u00a74.4 *The card's status* ('enters no count ... a repo's count') contradict the bar counting a person's step for you; (3) TD-3487 changes a member's own count but does not name src/shiftlead/team_skill.md, whose lines 471-472 say that count still takes an Owner: paul build; (4) the _UNBUILT_1920 comment in tests/test_design_doc.py still says TD-1951 builds the owner predicate, and \u00a74.7 still says the first line names seven kinds after the cut-over, where under way makes eight from TD-3530.",
+   "by": "ao-shiftlead-fact-check-td-3417",
+   "to": "merge",
+   "head": "4b6b9da54a9294f15e75ce71e1e82c048efb9459",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3417",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T03:46:37Z",
+    "ended": "2026-12-23T03:48:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2010042,
+      "cache_write": 130407,
+      "input": 38,
+      "output": 12405,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8468
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T03:48:50Z"
   }
  ],
  "intent": null,
@@ -760,5 +806,10 @@
   "ao-shiftlead-fact-check-td-3417": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4b6b9da54a9294f15e75ce71e1e82c048efb9459",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
