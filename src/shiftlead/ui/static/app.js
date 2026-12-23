@@ -491,6 +491,7 @@
   AO.opEndsLines = function (op) {
     if (typeof document === "undefined" || !document.querySelectorAll) return;
     const ts = [op.target, ...(op.also || [])].filter(Boolean);
+    if (AO.answersEnds) AO.answersEnds(op, ts);
     document.querySelectorAll(".mailrow[data-msg]").forEach((r) => {
       // a board row's `data-msg` ends with its target; a ledger row names its own in `data-target` (its `data-msg`,
       // `ledger:<repo>:TD-n`, is not the operation's `ledger:<repo>#TD-n`), and a mail row its `mail:<entry id>`, with
@@ -2855,7 +2856,10 @@
     if (!row && !t) return false;
     const key = row ? row.dataset.msg : `q:${AO.qKey(t)}`;
     const had = AO.answers[key];
-    if (had && had.state !== "failed") return true;  // an item has no second answer while it has one
+    if (had && had.state !== "failed") {  // an item has no second answer while it has one: its ⋯ says so
+      AO.toast(`Not sent: an answer here is already on its way — ${had.words}`);
+      return true;
+    }
     const menu = b.closest("details.more"); if (menu) menu.open = false;
     AO.answerPress(b).then((got) => {
       if (!got) return;
@@ -2928,7 +2932,8 @@
     else if (rec.state === "writing") line.append("You answered: ", strong, ". Being written.");
     else if (rec.state === "sent") line.append("You answered: ", strong, `. ${rec.said}`);
     else {
-      line.append("Not sent: ", strong, `. ${rec.why}${/[.?!]$/.test(rec.why) ? "" : "."}`);
+      const why = rec.why.charAt(0).toUpperCase() + rec.why.slice(1);
+      line.append("Not sent: ", strong, `. ${why}${/[.?!]$/.test(rec.why) ? "" : "."}`);
       if (!rec.changed) {
         line.append(" ");
         if (!rec.noretry) line.append(button("btn sm primary", "answerRetry", "Try again"), " ");
@@ -3023,7 +3028,14 @@
       rec.state = "failed"; rec.why = `the hold is lifted; telling its asker failed: ${res.failed}`;
       rec.noretry = rec.wrote = true;
     }
-    AO.drawAnswer(rec);
+    const el = itemOf(rec.key);
+    if (rec.state === "sent" && rec.body.action === "done" && el && el.closest(".qstep")) {
+      // a grouped step's line closed leaves the box, as **All done** takes it (TD-3497)
+      AO.inflight[rec.key] = { leaves: true, verb: AO.pressVerb("board_done"), kind: "left", until: Date.now() + 60000 };
+      delete AO.answers[rec.key];
+      el.remove();
+      AO.qStepsDraw();
+    } else AO.drawAnswer(rec);
     if (res.handed) AO.toast(res.handed.words, res.handed.ok);
     else if (res.note) AO.toast(res.note, true);
     else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${res.lifted.split("#").pop()}`, true);
@@ -3048,21 +3060,36 @@
     Object.values(AO.answers).forEach((rec) => {
       if (rec.key.startsWith("q:")) { AO.drawAnswer(rec); return; }
       const el = itemOf(rec.key);
+      // an item the re-read holds as gone was answered elsewhere under the person
+      const gone = !!el && el.classList.contains("qgone");
       const open = !!el && answerable(el);
+      if (open && !gone) rec.stood = rec.state;
       if (rec.state === "held") {
-        if (!open) {
+        if (!open || gone) {
           forget(rec);
           AO.toast(`Not sent: ${rec.words}. It was already answered.`);
           return;
         }
       } else if (rec.state === "failed") {
-        if (!open) { if (el) forget(rec); return; }  // the item no longer asks: the line goes
+        // the item no longer asks: the line goes — once it has been seen asking since the failure, since the row
+        // may still read the person's own press until the failure is read back
+        if (!open && rec.stood === "failed") { if (el) forget(rec); return; }
+        if (!open) { AO.drawAnswer(rec); return; }
         rec.changed = !!rec.sig && !!el.dataset.sig && el.dataset.sig !== rec.sig;  // the new question's own buttons
       } else if (el && el.querySelector(".qpress:not(.qhold):not(.qp-err)")) {
-        forget(rec);  // the reading says it now, in the same words
+        // the reading says it now, in the same words; one still being written is kept, since it may yet fail
+        if (rec.state === "sent") forget(rec); else unDrawAnswer(rec);
         return;
       }
       AO.drawAnswer(rec);
+    });
+  };
+
+  // a *Not sent* line ends at its item's next operation, by whoever's press, as a refused line does (TD-3199)
+  AO.answersEnds = function (op, targets) {
+    Object.values(AO.answers).forEach((rec) => {
+      if (rec.state === "failed" && rec.id !== op.id
+        && targets.some((t) => rec.key === t || rec.key.endsWith(`:${t}`))) forget(rec);
     });
   };
 

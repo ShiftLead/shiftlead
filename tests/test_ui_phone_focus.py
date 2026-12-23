@@ -16,6 +16,10 @@ from conftest import scratch_dir
 UI = pathlib.Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui"
 QUERY = "(max-width: 720px), (pointer: coarse) and (max-height: 500px)"
 
+# the press handler's confirm; a Dismiss on the Queue and a card's page asks nothing (TD-3496)
+ASKS = 'if (b.dataset.confirm && !(action === "dismiss" && AO.onAnswerPage()) && !confirm(b.dataset.confirm)) return;'
+
+
 pytestmark = pytest.mark.unit
 
 
@@ -542,7 +546,7 @@ def test_the_focus_delta_sets_and_clears_take_overs_confirm():
     js = (pathlib.Path(__file__).parent.parent / "src/shiftlead/ui/static/app.js").read_text(encoding="utf-8")
     assert 'for (const el of [ma, $("#fwatchgo")]) {' in js
     assert "if (v.mode_confirm) el.dataset.confirm = v.mode_confirm; else delete el.dataset.confirm;" in js
-    click = js.index('if (b.dataset.confirm && !(action === "dismiss" && AO.onAnswerPage()) && !confirm(b.dataset.confirm)) return;')
+    click = js.index(ASKS)
     assert click < js.index('if (action === "mode") body = {', click)
 
 
@@ -628,9 +632,9 @@ def test_the_ending_banners_resume_carries_the_confirm_through_esc_and_restart_n
     assert line in banner
     restart = banner[banner.index('data-act="restart"') :]
     assert "resume_confirm" not in restart and "member_hold" not in restart
-    click = js.index('if (b.dataset.confirm && !(action === "dismiss" && AO.onAnswerPage()) && !confirm(b.dataset.confirm)) return;')
+    click = js.index(ASKS)
     assert click < js.index('if (action === "resume" || action === "reopen-push") {', click)
-    assert js.count('if (b.dataset.confirm && !(action === "dismiss" && AO.onAnswerPage()) && !confirm(b.dataset.confirm)) return;') == 1
+    assert js.count(ASKS) == 1
     # the esc the banner's line calls escapes a quote, so a name with one cannot end the attribute
     assert """'"': "&quot;\"""" in js[js.index("function esc(t)") :][:200]
 

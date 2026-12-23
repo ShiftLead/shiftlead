@@ -70,6 +70,10 @@ console.log(JSON.stringify(out));
 )
 
 
+# the press handler's confirm; a Dismiss on the Queue and a card's page asks nothing (TD-3496)
+ASKS = 'if (b.dataset.confirm && !(action === "dismiss" && AO.onAnswerPage()) && !confirm(b.dataset.confirm)) return;'
+
+
 @pytest.fixture(scope="module")
 def marked(tmp_path_factory) -> dict:
     if shutil.which("node") is None:
@@ -127,7 +131,7 @@ def _handler() -> str:
 def test_the_handler_sends_nothing_from_a_marked_control_before_it_asks_anything():
     h = _handler()
     guard = h.index("if (AO.pressMarked(b)) { ev.preventDefault(); return; }")
-    assert guard < h.index('if (b.dataset.confirm && !(action === "dismiss" && AO.onAnswerPage()) && !confirm(b.dataset.confirm)) return;')
+    assert guard < h.index(ASKS)
     assert guard < h.index("const notClear =")
 
 

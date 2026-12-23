@@ -232,8 +232,8 @@ def test_the_click_handler_and_the_queue_are_wired():
     pressed = JS[JS.index("const pressed = (text) => {") :]
     assert pressed.index('if (r4 && key !== "board_reply") AO.qcardOff(row, msgOf);') < pressed.index("row.remove()")
     assert "AO.qcardOff(r, qled); AO.handRing(r); AO.qPressDrawn(r); r.remove();" in JS  # the ⋯ road, per removed row
-    # the two refusal branches give the press's one back, a lift whose reply failed after it (TD-1843 step 5), and a held
-    # answer that failed or was taken back (TD-3496)
+    # the two refusal branches give the press's one back, a lift whose reply failed after it (TD-1843 step 5), and a
+    # held answer that failed or was taken back (TD-3496)
     assert JS.count("AO.qcardBack(") == 4
     assert (
         "AO.pressErrs[qled] = AO.pressErr(words, AO.maySent(e), atSig, e && e.op); delete AO.inflight[qled];\n"

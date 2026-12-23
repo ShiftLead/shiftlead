@@ -50,17 +50,18 @@ STATE = r'''(sel) => {
   // the operations this page waits on, answered *running* (`ao.ops`): a step opens the gate only past the press's wait
   const waits = Object.keys(JSON.parse(sessionStorage.getItem("ao.ops") || "{}")).length;
   if (!r) return {row: false, loads: window.__loads, waits};
-  const line = [...r.querySelectorAll(".qpress.qp-err, .rowerr")].filter(seen).map((e) => e.innerText.trim()).join(" ");
+  const line = [...r.querySelectorAll(".qpress.qp-err, .qpress.qhold.qp-stalled, .rowerr")].filter(seen).map((e) => e.innerText.trim()).join(" ");
   return {row: true, loads: window.__loads, waits, go: seen(r.querySelector('button[data-answer="Go"]')), line,
           text: r.innerText.replace(/\s+/g, " ").trim()};
 }'''
 WHEN = {  # each step's condition on (A, B)
-  "held_a": "(a, b) => /landing on the board/.test(a.text) && a.waits && !a.go && !b.go",
+  "held_a": "(a, b) => /landing on the board|Being written/.test(a.text) && a.waits && !a.go && !b.go",
   # the failure within A's wait: A's call is still out, so A waits on no operation yet
-  "held_a_within": "(a, b) => /landing on the board/.test(a.text) && !a.go && !b.go",
-  "failed": "(a, b) => a.go && b.go && a.line && b.line",
-  "held_b": "(a, b) => /landing on the board/.test(b.text) && b.waits && !b.go && !a.go && !a.line",
-  "done": "(a, b) => /decided: Go/.test(b.text) && !/landing/.test(b.text) && !a.go && !a.line && !b.line",
+  "held_a_within": "(a, b) => /landing on the board|Being written/.test(a.text) && !a.go && !b.go",
+  # A gave the answer here, so its line is *Not sent* in the refused one's place, its buttons giving way (TD-3496)
+  "failed": "(a, b) => !a.go && b.go && a.line && b.line",
+  "held_b": "(a, b) => /landing on the board|Being written/.test(b.text) && b.waits && !b.go && !a.go && !a.line",
+  "done": "(a, b) => /decided: Go|You answered: Go\\. A session/.test(b.text) && !/landing|Being written/.test(b.text) && !a.go && !a.line && !b.line",
 }
 HELD = ("held_a", "held_a_within", "held_b")
 def say(**kw):
@@ -81,6 +82,8 @@ with sync_playwright() as p:
     pages, errors = {}, []
     for who in ("A", "B"):
         ctx = b.new_context(viewport={"width": 1300, "height": 900})
+        # this file reads what another page draws of a press, not the undo wait (TD-3496): sent at once
+        ctx.add_init_script("addEventListener('DOMContentLoaded', () => { document.body.dataset.undo = '0'; })")
         ctx.add_init_script("window.__loads = (Number(sessionStorage.getItem('loads')) || 0) + 1;"
                             "sessionStorage.setItem('loads', window.__loads)")
         pg = ctx.new_page()
@@ -175,7 +178,11 @@ async def test_two_browsers_on_one_row_draw_each_others_press_and_end_the_same(
         got = await next_step()
         assert got["met"], got
         a, b = got["A"], got["B"]
-        assert a["line"].startswith(FAILED) and b["line"].startswith(a["line"]), (a["line"], b["line"])
+        why = FAILED.removeprefix("Not decided: ")  # the home's own words, the refused line's prefix the page's
+        assert a["line"].startswith(f"Not sent: Go. {why[0].upper()}{why[1:]}") and b["line"].startswith(FAILED), (
+            a["line"],
+            b["line"],
+        )
         assert a["loads"] == b["loads"] == 1
         home.hold_again()  # the next write held, and going through
         await go_on()

@@ -91,7 +91,10 @@ def test_the_route_sends_mail_back_and_records_one_press_from_its_reply(tmp_path
     assert got.status_code == 200 and got.json()["writer"] == "tl"
     # the press names its witness, which the home records as it lands, filling the gaps from its result (TD-3496)
     assert calls == [
-        ("inbox_not_clear", {"msg": "m-abc", "witness": {"word": "not-clear", "target": "{kind} {repo}:m-abc {writer}"}}),
+        (
+            "inbox_not_clear",
+            {"msg": "m-abc", "witness": {"word": "not-clear", "target": "{kind} {repo}:m-abc {writer}"}},
+        ),
     ]
 
 
