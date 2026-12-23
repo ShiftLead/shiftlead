@@ -44,6 +44,16 @@
    "file": "captured/panes/sign-in.txt",
    "state": "needs-you",
    "composer": null
+  },
+  {
+   "file": "captured/panes/limit-dialog-tall.txt",
+   "state": null,
+   "composer": null
+  },
+  {
+   "file": "captured/panes/limit-dialog-short.txt",
+   "state": null,
+   "composer": null
   }
  ],
  "titles": [
@@ -378,6 +388,70 @@
    "file": "captured/hooks-stop-failure.jsonl",
    "at_composer": true,
    "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "idle"
+    },
+    {
+     "state": "exited"
+    },
+    {
+     "state": null
+    }
+   ]
+  },
+  {
+   "file": "captured/hooks-limit.jsonl",
+   "at_composer": true,
+   "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "limited",
+     "pending": "limit"
+    },
+    {
+     "state": "idle"
+    }
+   ]
+  },
+  {
+   "file": "captured/hooks-busy.jsonl",
+   "at_composer": true,
+   "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "idle"
+    },
+    {
+     "state": "exited"
+    },
+    {
+     "state": null
+    },
     {
      "state": "idle"
     },
