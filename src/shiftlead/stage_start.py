@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from sessionorc import builtinstore, logins, naming, teamstore
+from sessionorc import builtinstore, entryid, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.models import is_ended
 from shiftlead import flow3, repoconfig, teams
@@ -80,8 +80,12 @@ DESIGN_PR = (
     "not appended again.\n"
     "- Write the design's synopsis, `docs/synopses/{id}.md`, last, after the design's text: the design in plain words "
     "for the person, in the present tense, a `# {id}: <the entry's title>` heading, the title with its backticks "
-    "dropped, and then four `##` sections in this order, *What it does*, *The key choices, and why*, *What it rules "
-    "out* and *What you will see*, at most 40 non-blank lines wrapped at 120 columns. Its writing rule: plain words, "
+    "dropped, and then five `##` sections in this order, *What it does*, *The key choices, and why*, *What it rules "
+    "out*, *What it assumes* and *What you will see*, at most 40 non-blank lines wrapped at 120 columns. *What it "
+    "assumes* holds only what you took as true without being told it or able to check it, and that would change the "
+    "design if it were wrong: one bullet each, the assumption and what changes if it is wrong, about five at most, "
+    "and with none, one line saying so; nothing you could have looked up, and no choice already under *The key "
+    "choices, and why*. Every design writes it. Its writing rule: plain words, "
     "no finding id, function, file, path, line reference or backtick, and a ledger id only where it names other work "
     "the person knows by it. A pass sent back by a review rewrites it whole, so it says what the design says at the "
     "pull request's head. Where the repo has `docs/synopses/README.md`, its shape and rule are the ones to follow. A "
@@ -95,6 +99,33 @@ TO_PERSON = (
     "goes to them, the shape of the question's file, the moves its answers may make, those one answer at least must "
     "make, and each round to account for. Write the file in your scratch directory, for someone who has read nothing "
     "of the work, and run the same command again with `--question <file>`. You need not foresee it."
+)
+
+
+# Where the flow does a step the cadence gives the session, the mechanics say so (design §4.9c, TD-3588): the words name
+# the cadence and never a guide, so they read the same for a session whose brief holds none
+READ_BY_REVIEW = (
+    "\nA review stage reads this work after you, and that is the independent review the cadence asks for: run none of "
+    "your own{but}. The home merges."
+)
+BUT_CHECK_WAITS = ", but for the fact-check a `check-waits` end asks for"
+RUN_THE_REVIEW = (
+    "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
+    "cadence's review model), fix what it finds, and post its `cadence-review:` comment on the pull request: "
+    "no review stage reads this work on every route to merge. The home merges."
+)
+DESIGN_ROUNDS = (
+    "\nThis design's rounds are the flow's: its review stages' passes over the pull request, as many as it takes, and "
+    "they are over when it merges. So of the cadence's steps for a design's rounds, take none: no round of your own, "
+    "none of a round's readings (its fact-checks, the closing read, the judge), no verdict from `review_stats.py` and "
+    "no `next:` step of its, no end-of-rounds item, and no Go asked for because the rounds ended. What is yours is the "
+    "design, the head of its review record (its class and its reach, with `Verdict:`, `Decided:` and `Go by:` left "
+    "`pending`), its synopsis and its builds. Where the entry or this repo's rules hold the design for the person, you "
+    "write that gate and its question."
+)
+REVIEW_LINE = (
+    "\nThe home posts the cadence's `cadence-review:` line, from your outcome: post none. A finding the cadence calls "
+    "`build-changing` is one that `--blocking` counts."
 )
 
 
@@ -236,14 +267,16 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
         lines.append(LIVE_CHECK)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
-    if work.entry.startswith("TD-"):  # a job's end goes to the person as a plain line, and takes no question
+    if entryid.has_prefix(work.entry):  # a job's end goes to the person as a plain line, and takes no question
         lines.append(TO_PERSON)
-    if adds_review:
-        lines.append(
-            "\n**Before `work-pushed`, run the cadence's independent review** of your work (a fresh subagent on the "
-            "cadence's review model), fix what it finds, and post its `cadence-review:` comment on the pull request: "
-            "no review stage reads this work on every route to merge."
-        )
+    if kind == "review":
+        lines.append(REVIEW_LINE)
+    elif adds_review:
+        lines.append(RUN_THE_REVIEW)
+    else:
+        lines.append(READ_BY_REVIEW.format(but=BUT_CHECK_WAITS if check else ""))
+    if kind == "design" and not check:
+        lines.append(DESIGN_ROUNDS)
     return "\n".join(lines)
 
 
@@ -679,10 +712,17 @@ def close_ended(call: Any, holder: str, why: str) -> bool:
 NudgeKind = Literal["stage", "job", "audit"]
 
 
-def nudge_line(kind: NudgeKind, ref: str, minutes: int, stage: str | None = None) -> str:
+def nudge_line(kind: NudgeKind, ref: str, minutes: int, stage: str | None = None, *, disk: bool = False) -> str:
     """The one line a holder at rest is sent (design §4.9c act 4 *Nudged before it is replaced*, TD-3459): a stage's
     session names its entry `ref` and `stage`, a job's its key, an audit's its key. `minutes` are its rest's. Nothing in
-    it is a session's words."""
+    it is a session's words. `disk`: a holder a full temporary disk stopped, sent the second line once the disk has
+    space (*A full temporary disk holds the act*, TD-3461)."""
+    if disk:
+        named = f"`{ref}`, stage `{stage}`" if kind == "stage" else f"`{ref}`"
+        return (
+            "[shiftlead] this machine's temporary disk was full and has space again, so commands start. Carry on from "
+            f"where you stopped with {named}, and run `ao stage end` when its work is done."
+        )
     what = {
         "stage": f"your stage is not ended: `{ref}`, stage `{stage}`",
         "job": f"your job is not ended: `{ref}`",
@@ -715,14 +755,14 @@ Nudge = Callable[[str, datetime, str], Mapping[str, Any]]
 
 def nudge_holder(
     send: Nudge | None, holder: str, rest: datetime | None, minutes: timedelta, kind: NudgeKind, ref: str,
-    stage: str | None = None,
+    stage: str | None = None, *, disk: bool = False,
 ) -> Mapping[str, Any]:  # fmt: skip
     """A pass's nudge act (§4.9c act 4, TD-3459) on the holder `holder` at rest since `rest` for `minutes`, through
     `send` (a reach's `nudge`): the host's answer. With no `send` or no rest, nothing is asked and the answer is
     `left`; a failure is logged and answered `left`, so the next pass asks again."""
     if send is None or rest is None:
         return {"answer": "left"}
-    line = nudge_line(kind, ref, int(minutes.total_seconds() // 60), stage)
+    line = nudge_line(kind, ref, int(minutes.total_seconds() // 60), stage, disk=disk)
     try:
         return send(holder, rest, line)
     except Exception:  # noqa: BLE001 — one nudge's failure is the next pass's to try again

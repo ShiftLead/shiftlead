@@ -130,6 +130,27 @@ async def test_kill_cancels_it_and_switch_to_interactive_is_refused(agent, tmp_p
         assert agent.sessions[sid].suspended is None
 
 
+async def test_a_capped_account_leaves_it_scheduled_and_it_starts_at_its_instant(agent, tmp_path, hookstub):
+    """TD-3573, §4.2: a cap stops a turn and a scheduled record runs none. Marked `limited`, it had no pane to
+    read, so the tick wrote it `exited`, `gone`, and its start never came."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        start = _later()
+        sid = (await _scheduled(person, tmp_path, adapter="hookstub", start_at=start))["id"]
+        rec = agent.sessions[sid]
+        rec.created = _iso(datetime.now(UTC) - timedelta(hours=1))  # past the grace a new session's pane has
+        agent._usage[rec.profile] = {"windows": [{"label": "wk", "pct": 100, "resets": None}], "reason": "ok"}
+        agent._usage_limits(agent._usage_live(), set())
+        await agent.tick()
+        rec = agent.sessions[sid]
+        assert (rec.state, rec.start_at, rec.ended) == ("scheduled", start, None)
+        await agent._keep_running(datetime.now(UTC) + timedelta(minutes=31))
+        new = agent.sessions[sid]
+        assert new.state not in ("scheduled", "exited") and new.run_log
+        assert [r["why"] for r in new.restarts] == ["start"] and "error" not in new.restarts[0]
+        await person.call("kill", id=sid)
+
+
 async def test_a_start_that_fails_counts_up_to_the_ceiling(agent, tmp_path):
     await park_ticks(agent)
     async with LocalClient() as person:

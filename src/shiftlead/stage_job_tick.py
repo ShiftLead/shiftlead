@@ -479,6 +479,7 @@ def run(
     reread: Head | None = None,
     root: Path | str | None = None,
     protected: Collection[str] | None = None,
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
@@ -523,6 +524,7 @@ def run(
         may_start=may_start,
         root=root,
         protected=protected,
+        disk_full=disk_full,
     )
     out: dict[str, tuple[JobStep, ...] | None] = {}
     for seat in stage_job.SEATS:

@@ -1,8 +1,8 @@
 # ADR 2026-12-14: Docker Sandboxes — a microVM for an unattended agent, and what it would take to run shiftlead's sessions in one
 
-Status: decided 2026-12-14 — **a future feature, after the release** (Paul; *Decision* below). **Nothing here changes the design by itself.** It says what
+Status: decided 2026-12-14 as a future feature; **tried 2026-12-22, and it goes to a design round** (Paul; *Decision*, *Addition, 2026-12-22* and *Outcome* below). **Nothing here changes the design by itself.** It says what
 Docker Sandboxes is, which of shiftlead's problems it touches, where it does not fit, and what a first
-trial would be. Research was read-only: nothing was installed or run, and no docker, tmux or `ao`
+trial would be. The research of 2026-12-14 was read-only: nothing was installed or run then, and no docker, tmux or `ao`
 command was issued. Every fact about Docker is from the vendor's own pages (read 2026-12-14) and is
 a vendor claim until a trial shows it. What could not be confirmed is marked **unconfirmed**.
 
@@ -22,7 +22,7 @@ because the box, not the prompt, is the safety.
 | | |
 |---|---|
 | Shape | The `sbx` CLI. **A microVM per sandbox**, with its own kernel and its own private Docker Engine; *"No, these aren't containers"* ([product page](https://www.docker.com/products/docker-sandboxes/)). Docker's own VMM over each OS's hypervisor: Hypervisor.framework (macOS), Windows Hypervisor Platform, **KVM on Linux** ([why microVMs](https://www.docker.com/blog/why-microvms-the-architecture-behind-docker-sandboxes/)). Firecracker was rejected there as having no macOS or Windows support; gVisor is not discussed. |
-| Where it runs | Locally on macOS, Windows and Linux, and as Cloud Sandboxes on Docker's infrastructure (`sbx move <name> --to cloud`). Docker Desktop is not required; `sbx` installs as its own CLI ([product page](https://www.docker.com/products/docker-sandboxes/)). The older Desktop-integrated `docker sandbox` commands are **deprecated** for `sbx` ([docs](https://docs.docker.com/ai/sandboxes/docker-desktop/)). Linux install is an apt package (`docker-sbx`) from Docker's repo ([one-pager](https://www.docker.com/guide/Docker-Sandboxes-OnePager/), via search result; not opened). |
+| Where it runs | Locally on macOS, Windows and Linux, and as Cloud Sandboxes on Docker's infrastructure (`sbx move <name> --to cloud`). Docker Desktop is not required; `sbx` installs as its own CLI ([product page](https://www.docker.com/products/docker-sandboxes/)). The older Desktop-integrated `docker sandbox` commands are **deprecated** for `sbx` (its docs page, read 2026-12-14, is gone). Linux install is an apt package (`docker-sbx`) from Docker's repo ([one-pager](https://www.docker.com/guide/Docker-Sandboxes-OnePager/), via search result; not opened). |
 | Headless Linux | The [FAQ](https://docs.docker.com/ai/sandboxes/faq/) says secrets are kept in a permission-protected file where no Secret Service runs. Whether a headless server needs `/dev/kvm` and nested virtualization where the host is itself a VM: the 0.56.0 release notes add a `/dev/kvm` error message, the requirements page was not found. **Unconfirmed.** |
 | Agents | Claude Code, Codex, Copilot, Cursor, Devin, Docker Agent, Droid, Kiro, OpenCode, and a bare `shell` sandbox ([agents](https://docs.docker.com/ai/sandboxes/agents/)). Gemini and Grok are not on that list; the product page names Gemini, Warp and NanoClaw. The two pages disagree. |
 | Launch | `sbx run claude [path] [-- args]` starts the VM and attaches the agent to the terminal. With no args it runs `claude --dangerously-skip-permissions`; args after `--` are passed to Claude, and one starting with `-` goes after the default flag ([Claude Code page](https://docs.docker.com/ai/sandboxes/agents/claude-code/)). `sbx create` makes one without running it; `sbx ls`, `stop`, `rm`. |
@@ -33,7 +33,7 @@ because the box, not the prompt, is the safety.
 | What is not isolated | A direct mount is read-write, so git hooks and `package.json` scripts run by the agent land on the host tree; local stdio MCP servers run on the host, outside the VM ([security](https://docs.docker.com/ai/sandboxes/security/)). |
 | Persistence | A sandbox keeps its images, packages and agent state until `sbx rm`; stopping the agent keeps the VM. Files in a direct mount stay on the host ([architecture](https://docs.docker.com/ai/sandboxes/architecture/)). Behaviour across a host reboot: **unconfirmed**. |
 | Price | The CLI and local compute are **free, including for commercial work**; cloud is metered by the second ($0.07/h micro to $1.12/h XL); model inference is the person's own key; organisation policy management is paid ([docs](https://docs.docker.com/ai/sandboxes/), [product page](https://www.docker.com/products/docker-sandboxes/)). Sign-in to Docker is expected: it gives each sandbox a verified identity, and the account id goes into telemetry unless turned off with `sbx settings set telemetry.disabled true` and then `sbx daemon restart` ([FAQ](https://docs.docker.com/ai/sandboxes/faq/)). Whether a local sandbox runs with no sign-in at all: **unconfirmed**. |
-| Maturity | Young and moving fast: release notes begin at 0.54.0 (2026-11-16) and reach 0.56.0 (2026-12-09), with **breaking changes in 0.54 and 0.55** (credential substitution, rm refusing a running sandbox, clone-mode remote transport) ([release notes](https://docs.docker.com/ai/sandboxes/release-notes.md)). The product page shows `sbx v0.53.0` and a *New* badge. No stability promise was found. Independent write-ups and security reviews: none credible found; this is vendor material only. |
+| Maturity | Young and moving fast: release notes begin at 0.54.0 (2026-11-16) and reach 0.56.0 (2026-12-09), with **breaking changes in 0.54 and 0.55** (credential substitution, rm refusing a running sandbox, clone-mode remote transport) ([release notes](https://docs.docker.com/sandboxes-cli/release-notes/)). The product page shows `sbx v0.53.0` and a *New* badge. No stability promise was found. Independent write-ups and security reviews: none credible found; this is vendor material only. |
 
 **Alternatives, in one paragraph.** A devcontainer or plain `docker run` is a shared-kernel container: cheap and what shiftlead's
 container node already is, but the agent has no engine of its own without mounting the socket or running
@@ -243,6 +243,119 @@ read 2026-12-18 through a summarising fetch; nothing was run.
   generated definition keeps today, are not, so the home would run or translate them. The repo's own mounts are dropped
   already, on purpose (§4.4a); shiftlead's two would need a sandbox's equivalent.
 
+## Addition, 2026-12-22: the trial is on, and the guard has to work for every CLI
+
+Paul: the trial runs now, for the secrets protection above all. The wait for the release and the wait for `sbx` to
+settle are both dropped; the trial pins a version (0.57.0). Better secret guards are considered too, and the one taken
+has to cover every CLI shiftlead runs or is to run (Codex, Grok Build, Gemini CLI), so it sits outside the CLI. From the vendors'
+docs, read 2026-12-22; nothing had been run:
+
+| Tool | Verdict |
+|---|---|
+| **Docker Sandboxes** | The main candidate. Any CLI runs in its `shell` sandbox. |
+| **[`srt`](https://github.com/anthropics/sandbox-runtime)** (Anthropic's sandbox runtime, Apache-2.0) | Tried beside it. It wraps any command with bubblewrap on Linux and swaps placeholders in environment variables and files for hosts it is given. Same kernel, so a weaker wall; a *beta research preview*, and the TLS termination the swap needs is experimental. It would wrap a launch, with no new node type. |
+| **[Infisical Agent Vault](https://infisical.com/docs/documentation/platform/agent-vault/overview)** | The fallback. Not tied to one agent, but a proxy to run and a second secret store beside Doppler. Its standalone open-source version is no longer recommended by its makers. |
+| **Claude Code's own [`sandbox.credentials`](https://code.claude.com/docs/en/settings-reference.md)** | Out. It covers Claude Code's shell commands alone: no other CLI, and not its hooks or MCP servers ([what runs outside](https://code.claude.com/docs/en/sandbox-reference.md)). |
+
+### Trial, first results (2026-12-22, kmaster, made-up secrets only)
+
+**`sbx` 0.57.0, unpacked from its release archive under a scratch home: not started yet.** `sbx ls` refuses without a
+Docker sign-in, so it does not run signed out. Local sandboxes need `/dev/kvm`, which exists on kmaster (a KVM guest),
+but the session's user is not in the `kvm` group, and Docker's package brings an AppArmor profile. Both need root.
+
+**`srt` 0.0.84**, with `socat` and `ripgrep` unpacked beside it. Its unix-socket filter does not start on Ubuntu 25.04 while
+`kernel.apparmor_restrict_unprivileged_userns` is 1; changing that, or adding a profile, needs root. So everything
+below ran with the filter off (`allowAllUnixSockets`):
+
+| Check | Result |
+|---|---|
+| Placeholder in the environment and in a masked file | Yes, both |
+| `Authorization: Bearer <placeholder>` to a chosen host | Swapped for the real value |
+| The same to another allowed host | Stays a placeholder |
+| `Authorization: Basic`, the form a token in a git URL takes | **Not swapped**: the placeholder is base64 inside it. `git push` with a real token was not tried |
+| The real value found inside | **Yes: `/proc/1/environ` holds every masked variable's real value**, readable by any command in the sandbox. The filter's own process namespace may close this; not tested |
+| A host that echoes a request | The real value comes back in the response, unmasked |
+| A refused host | `403 host is not on the allow list`, with `X-Proxy-Error: blocked-by-allowlist` |
+| tmux | A server starts on a socket under a writable path; `/tmp` is read-only |
+| Claude Code, Codex 0.180.0, Gemini CLI 0.74.1 with a made-up API key | Each starts and gets an invalid-key answer; Codex's shows the swapped value reached OpenAI |
+| Grok Build with a made-up `XAI_API_KEY` | *Not signed in*, the same outside `srt`, so nothing learned |
+
+Not tried on either: a real login and its refresh, hooks, `ao`, the Focus terminal, Doppler.
+
+### Trial, `sbx` signed in (2026-12-22, a plain `shell` sandbox, made-up secrets only)
+
+A Docker account is needed; telemetry was off throughout. `/dev/kvm` has to be opened by the `kvm` group: a one-off
+`setfacl` was reset within minutes, since Ubuntu's `uaccess` rule rewrites the device's permissions, and the
+sandbox then could not start again.
+
+| Check | Result |
+|---|---|
+| Placeholder in the environment, and as `sudo` root a search of every process's environment, `/home`, `/etc`, `/run`, `/var`, `/tmp` and the workspace | No real value found |
+| `Basic`, the form git uses, against a server that checks the password | **Swapped**: 200 with the right value, 401 for the control |
+| A secret from a host command (`--command`), the slot Doppler would take | Swapped, the same check |
+| The placeholder to another allowed host | Not swapped |
+| A host that echoes the request | The real value is put back to the placeholder in the response |
+| A stored GitHub secret | `gh` sends the made-up token (*Bad credentials*). A bare `git` in the shell sandbox asked for a username, so it needs a credential helper or a token in the URL |
+| A refused host | `403`, *Approval required for example.com:443*, naming the command that answers it |
+| A port on the host's loopback | Refused until allowed for that one sandbox, then reached by plain HTTP at `host.docker.internal` |
+| tmux | The server outlives the `sbx exec` that started it, and `sbx exec -it … tmux attach` draws |
+| Lifetime | The daemon defers an automatic stop by 30 s once the last session disconnects, and the sandbox was found stopped |
+| Cost | 45 s for the first create, a 233 MB image download included; about 1.3 GB resident for one sandbox soon after |
+
+The four CLIs, with the user in the `kvm` group and the sandbox started by `sbx run -d` (10 s to restart it stopped):
+
+| Check | Result |
+|---|---|
+| Claude Code 2.1.356, Gemini CLI 0.74.1, made-up API key | Each starts and gets its service's invalid-key answer |
+| Codex 0.180.0, the same | OpenAI's refusal quotes the real (made-up) value, so the swap reached it |
+| Grok Build 1.0.116, made-up `XAI_API_KEY` | Starts, says *Not signed in*, as it does outside any sandbox: its network path is untested |
+| A Claude Code `SessionStart` hook, from `--settings`, with `CLAUDE_CONFIG_DIR` set in the sandbox's shell | Its JSON reached a listener on the host's loopback, by `curl` through the policy |
+| The Focus terminal's path (`sbx exec -it … tmux`, from a pty) | Typing echoed within 0.1 s, a resize was seen, tmux's detach key ended the exec. The Focus page itself was not used |
+| tmux across a stop | Gone: after the sandbox stopped and `sbx run -d` started it, the old session was not there |
+| Background mode with nothing connected for 40 s | Still running, the tmux sessions alive |
+
+**Real logins, from the docs and `sbx`'s help alone.** Claude Code: `/login` inside, the token kept outside the sandbox.
+Codex: `sbx secret set openai --oauth` on the host, stored globally only. Gemini and Grok: `google` and `xai` are API-key
+services, and no login flow for either was found, so a subscription login there would probably leave its token inside the
+sandbox. How several logins of one service (shiftlead's profiles) live beside each other is open.
+
+**A real push works with only a placeholder inside.** With a throwaway fine-grained token stored as the `github` secret, in the
+`codex` sandbox: `gh api`, `gh repo clone` and `git push` over HTTPS (`gh auth git-credential` as the credential helper) to a
+private scratch repo all worked. A root search of the sandbox's files and process environments found no token.
+The balanced policy refuses Grok's hosts (`*.x.ai`, `*.grok.com`) and `accounts.google.com`; each was allowed for the one
+sandbox that needs it.
+
+**Real logins** (Paul signed in; a refresh was forced by back-dating the stored expiry; no token was printed):
+
+| CLI | Answers a prompt | Where the credential is | After a forced refresh |
+|---|---|---|---|
+| Claude Code, subscription | Yes | On the host. The sandbox's `.credentials.json` holds placeholders, and a root search for a real token found none | Answers; new expiry, the same placeholders |
+| Grok Build, subscription | Yes | **Inside the sandbox**: the real access and refresh tokens, in `~/.grok/auth.json` | Answers; both tokens changed, inside |
+| Gemini CLI | Yes, on `gemini-3.5-flash-lite`; `gemini-3.8-flash` got Google's 503 *high demand* | It ended on an **API key**, not the Google login, kept in a file **inside the sandbox**. `sbx`'s `google` secret is made for an API key and would keep it out; not tried | An API key has none |
+| Codex, subscription | Yes, in a sandbox created after the sign-in; one created before it said *Not logged in* | On the host. The sandbox has a placeholder in `OPENAI_API_KEY`, and a root search for a real token found none | Not tested: the host holds the expiry |
+
+So the guard covers Claude's and Codex's subscriptions, GitHub, and an API key sent in a header; a Grok subscription login is not covered.
+Codex's sign-in answers on the host's `localhost:1455`, which a browser on another machine cannot reach; the address was carried over by hand.
+
+**The rest.**
+
+- **The link.** A raw two-way connection from the sandbox to a port on the host's loopback, by `CONNECT` through the sandbox's
+  proxy, stayed open across 40 s of silence and carried data both ways after it. That is the shape a TCP link needs. `ao` itself
+  was not run: it needs that transport, which is not built.
+- **Our own image.** A small image built here (Debian, tmux, a user `agent` at uid 1000) loaded with `sbx template load`, started,
+  ran tmux and had the network and the GitHub placeholder. A container node's real image, 3.6 GB, was not tried.
+- **One login per service.** A second Claude sandbox answered at once on the first one's login, with no sign-in. `sbx`'s help
+  offers a login (OAuth) for the whole install only, never for one sandbox. shiftlead keeps several logins of one service,
+  each its own folder (§4.2b), so **this does not fit as it stands**; a separate `sbx` home for each login is a way out nobody has tried.
+
+**Outcome.** The pass conditions this record set (items 2, 3 and 4) are met as far as tried: tmux outlives the exec that
+started it (not a stop of the sandbox, after which the session is gone), the attach works from a pty (not through the Focus bridge, its scroll commands not tried), and a `--settings` hook
+reaches the host. Item 7, the secret guard, held for Claude's and Codex's subscriptions, GitHub, and a value read by a host
+command. It does not cover a Grok subscription, and Gemini's real API key sat in a file inside the sandbox. `srt` as tried leaks the real values and does not swap git's token.
+Open for a design round: several logins of one service, Grok, the memory a sandbox takes, and the TCP link.
+Not tried: Gemini's key as `sbx`'s `google` secret, Codex's refresh, Doppler's own command, the Focus page, a variable passed by
+`sbx exec -e`, and item 6's write to the mounted tree's `.git/hooks`.
+
 ## Questions for Paul
 
 1. Is the goal a **safer skip flag for unattended workers** or **egress control** or both? If neither is felt
@@ -254,7 +367,7 @@ read 2026-12-18 through a summarising fetch; nothing was run.
    interface the home would open; today every path to the home is a `0600` unix socket or ssh.
 5. Which work is worth the wall first: audits of other people's code and fork PRs (which a session never
    prechecks, AGENTS.md), or the ordinary grind?
-6. May the trial run on kmaster itself (it takes `/dev/kvm` and installs an apt repo), or on a separate machine?
+6. May the trial run on kmaster itself (it takes `/dev/kvm` and installs an apt repo), or on a separate machine? (It ran on kmaster, 2026-12-22.)
 
 ## What was checked
 
@@ -262,7 +375,7 @@ read 2026-12-18 through a summarising fetch; nothing was run.
 [get started](https://docs.docker.com/ai/sandboxes/get-started/) · [architecture](https://docs.docker.com/ai/sandboxes/architecture/) ·
 [security](https://docs.docker.com/ai/sandboxes/security/) · [agents](https://docs.docker.com/ai/sandboxes/agents/) ·
 [Claude Code](https://docs.docker.com/ai/sandboxes/agents/claude-code/) · [FAQ](https://docs.docker.com/ai/sandboxes/faq/) ·
-[sbx exec](https://docs.docker.com/reference/cli/sbx/exec/) · [release notes](https://docs.docker.com/ai/sandboxes/release-notes.md) ·
+[sbx exec](https://docs.docker.com/reference/cli/sbx/exec/) · [release notes](https://docs.docker.com/sandboxes-cli/release-notes/) ·
 [why microVMs](https://www.docker.com/blog/why-microvms-the-architecture-behind-docker-sandboxes/). Each was read through a
 summarising fetch, not in full, so a figure that matters (a price, a flag) is read again at the vendor before it is acted on.
 The January 2026 launch post and Docker's KVM/Linux requirements page were found but not read; independent

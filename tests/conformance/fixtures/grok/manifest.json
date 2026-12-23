@@ -39,6 +39,23 @@
    "file": "captured/panes/question.txt",
    "state": null,
    "composer": null
+  },
+  {
+   "file": "captured/panes/sign-in.txt",
+   "state": "needs-you",
+   "composer": null
+  },
+  {
+   "file": "captured/panes/limit-dialog-tall.txt",
+   "state": null,
+   "composer": null,
+   "limit_dialog": "X"
+  },
+  {
+   "file": "captured/panes/limit-dialog-short.txt",
+   "state": null,
+   "composer": null,
+   "limit_dialog": "X"
   }
  ],
  "titles": [
@@ -52,7 +69,7 @@
     "Tmux essay and remove a.txt command",
     "Tmux essay and remove a.txt command",
     "Write 400-word essay about tmux",
-    "Tmux essay, shell command, color poll, t…"
+    "Tmux essay, shell command, color poll, t\u2026"
    ]
   }
  ],
@@ -392,6 +409,70 @@
      "state": null
     }
    ]
+  },
+  {
+   "file": "captured/hooks-limit.jsonl",
+   "at_composer": true,
+   "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "limited",
+     "pending": "limit"
+    },
+    {
+     "state": "idle"
+    }
+   ]
+  },
+  {
+   "file": "captured/hooks-busy.jsonl",
+   "at_composer": true,
+   "reads": [
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "idle"
+    },
+    {
+     "state": "exited"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "idle"
+    },
+    {
+     "state": "working"
+    },
+    {
+     "state": null
+    },
+    {
+     "state": "idle"
+    },
+    {
+     "state": "exited"
+    },
+    {
+     "state": null
+    }
+   ]
   }
  ],
  "life": {
@@ -412,7 +493,13 @@
     "thought",
     "tool",
     "text"
-   ]
+   ],
+   "context": {
+    "tokens": 19192,
+    "window": 256000
+   },
+   "links": [],
+   "spend_turns": 2
   },
   {
    "file": "captured/transcripts/panes.jsonl",
@@ -422,7 +509,46 @@
     "thought",
     "tool",
     "text"
-   ]
+   ],
+   "context": {
+    "tokens": 21041,
+    "window": 256000
+   },
+   "links": [],
+   "spend_turns": 5
+  },
+  {
+   "file": "captured/transcripts/failed.jsonl",
+   "turns": 1,
+   "kinds": [
+    "prompt",
+    "thought",
+    "tool",
+    "text"
+   ],
+   "context": {
+    "tokens": 17933,
+    "window": 256000
+   },
+   "links": [],
+   "spend_turns": 1
+  },
+  {
+   "file": "captured/transcripts/urls.jsonl",
+   "turns": 1,
+   "kinds": [
+    "prompt",
+    "tool",
+    "text"
+   ],
+   "context": {
+    "tokens": 147124,
+    "window": 256000
+   },
+   "links": [
+    "https://github.com/ShiftLead/agent-cadence"
+   ],
+   "spend_turns": 1
   }
  ],
  "sequences": [
@@ -630,6 +756,88 @@
      "pending": null,
      "subagents": 0
     }
+   ]
+  }
+ ],
+ "prompts": [
+  {
+   "file": "captured/transcripts/prompt-pasted.jsonl",
+   "pane": "captured/panes/working-empty.txt",
+   "prompts": [
+    {
+     "text": "line one\nWrite a 400-word essay about tmux, then say done. Do not use any tools.",
+     "reply": "Tmux is a terminal multiplexer: a program that lets one terminal window hold many sessions, windows, and panes, and keeps them alive after you detach. For people who live in the shell, it turns a frag"
+    }
+   ]
+  },
+  {
+   "file": "captured/transcripts/prompt-run.jsonl",
+   "pane": "captured/panes/needs-you.txt",
+   "prompts": [
+    {
+     "text": "Run this exact shell command with your terminal tool: rm a.txt && mkdir made",
+     "reply": "I'll run that command exactly as given."
+    }
+   ]
+  },
+  {
+   "file": "captured/transcripts/prompt-question.jsonl",
+   "pane": "captured/panes/question.txt",
+   "prompts": [
+    {
+     "text": "Use your ask_user_question tool to ask me whether I prefer red or blue. Nothing else.",
+     "reply": "You prefer blue."
+    }
+   ]
+  },
+  {
+   "file": "captured/transcripts/prompt-poem.jsonl",
+   "pane": "captured/panes/working-queued.txt",
+   "prompts": [
+    {
+     "text": "Write a 400-word poem about terminals. No tools.",
+     "reply": "The cursor blinks like a patient lighthouse"
+    }
+   ]
+  }
+ ],
+ "failed_calls": [
+  {
+   "file": "captured/transcripts/failed.jsonl",
+   "errors": [
+    true
+   ]
+  }
+ ],
+ "conversations": [
+  {
+   "files": [
+    "captured/transcripts/tools.jsonl",
+    "captured/transcripts/failed.jsonl"
+   ],
+   "conversations": [
+    {
+     "id": "11111111-2222-4333-8444-555555555555",
+     "first_at": "2026-11-14T00:47:13Z",
+     "last_at": "2026-11-14T00:49:12Z",
+     "size": 16740
+    },
+    {
+     "id": "01a1d92e-d6ee-7403-8cc1-c8bd1788df13",
+     "first_at": "2026-11-14T08:31:28Z",
+     "last_at": "2026-11-14T08:31:31Z",
+     "size": 7669
+    }
+   ]
+  }
+ ],
+ "procs": [
+  {
+   "file": "captured/procs/background.json",
+   "background": [
+    "sleep 301",
+    "sleep 302",
+    "tail -f /dev/null"
    ]
   }
  ]

@@ -25,7 +25,7 @@ REPO = Path(__file__).resolve().parents[1]
 NAMED = {
     "grinder": {
         "{board}",
-        "{cadence_rules}",
+        "{cadence_guide}",
         "{design_dir}",
         "{gate}",
         "{ledger_check}",
@@ -33,14 +33,14 @@ NAMED = {
         "{merge}",
         "{test}",
     },
-    "hunter": {"{board}", "{cadence_rules}", "{design_dir}", "{gate}", "{ledger}", "{merge}", "{test}"},
-    "manager": {"{board}", "{cadence_rules}", "{design_dir}", "{gate}", "{merge}", "{test}"},
+    "hunter": {"{board}", "{cadence_guide}", "{design_dir}", "{gate}", "{ledger}", "{merge}", "{test}"},
+    "manager": {"{board}", "{cadence_guide}", "{design_dir}", "{gate}", "{merge}", "{test}"},
     "techlead": {"{board}", "{design_dir}", "{gate}", "{ledger}", "{merge}"},
-    "auditor": {"{cadence_rules}", "{design_dir}", "{gate}", "{ledger}", "{merge}", "{test}"},
-    "sweeper": {"{board}", "{cadence_rules}", "{gate}", "{merge}", "{test}"},
+    "auditor": {"{cadence_guide}", "{design_dir}", "{gate}", "{ledger}", "{merge}", "{test}"},
+    "sweeper": {"{board}", "{cadence_guide}", "{gate}", "{merge}", "{test}"},
     "fact-checker": set(),
-    "designer": {"{board}", "{cadence_rules}", "{merge}"},
-    "reviewer": {"{cadence_rules}"},
+    "designer": {"{board}", "{cadence_guide}", "{merge}"},
+    "reviewer": {"{cadence_guide}"},
 }
 ROLES = tuple(NAMED)
 
@@ -71,11 +71,11 @@ def test_a_bare_repos_brief_says_each_seam_in_its_own_words(tmp_path, role):
     # brief, TD-1011); outside the slots the text names no layout
     rest = text
     # `{merge}` first: its line holds `{gate}`'s text
-    for slot in ("{merge}", "{gate}", "{board}", "{ledger}", "{ledger_check}", "{cadence_rules}"):
+    for slot in ("{merge}", "{gate}", "{board}", "{ledger}", "{ledger_check}", "{cadence_guide}"):
         if slot in made["slots"]:
             rest = rest.replace(made["slots"][slot]["text"].replace("{pr}", "<n>"), slot)
     assert not LITERALS.search(rest), LITERALS.search(rest)
-    assert not re.search(r"\{(gate|merge|board|ledger|ledger_check|test|lint|design_dir|cadence_rules|pr)\}", text)
+    assert not re.search(r"\{(gate|merge|board|ledger|ledger_check|test|lint|design_dir|cadence_\w+|pr)\}", text)
     named = {s for s in repoconfig.LAYOUT_SLOTS if s in made["slots"]}
     assert named == NAMED[role]
     if "{gate}" in named:
@@ -94,10 +94,11 @@ def test_this_repos_brief_reads_its_own_layout(role):
         "{lint}": "pdm run lint",
         "{board}": "docs/user_attention/",  # split into its directory (ledgerboard v3.0, TD-1881)
         "{design_dir}": "docs/design/",
-        "{cadence_rules}": f"read the file `{cadence.typed('path', 'cadence.md')}` prints, §1–§4",
     }.items():
         if slot in given:
             assert given[slot] == words and words in text, slot
+    if "{cadence_guide}" in given:  # the guide where this repo's pin has one, else the file its launcher prints
+        assert given["{cadence_guide}"] in text and cadence.typed("path", "cadence.md").split()[1] in text
     if "{gate}" in given:
         assert f"{cadence.typed('run', 'check_cadence.py')} --pr <n>" in text
     if "{merge}" in given:
@@ -211,7 +212,10 @@ def test_the_designer_brief_states_the_synopsis_shape_and_rule_itself():
     designer = resources.files("shiftlead").joinpath("briefs", "designer.md").read_text(encoding="utf-8")
     for words in (
         "a `# TD-<design>: <the entry's title>` heading, the title with its backticks dropped",
-        "*What it does*, *The key choices, and why*, *What it rules out* and *What you will see*",
+        "*What it does*, *The key choices, and why*, *What it rules out*, *What it assumes* and *What you will see*",
+        "took as true without being told it or able to check it",
+        "would change the design if it were wrong",
+        "with none, one line saying so",
         "at most 40 non-blank lines wrapped at 120 columns",
         "no finding id, function, file, path, line reference or backtick",
         "a ledger id only where it names other work the person knows by it",

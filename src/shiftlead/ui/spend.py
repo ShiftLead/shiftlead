@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
+from sessionorc import entryid
 from sessionorc.instants import instant
 from sessionorc.models import is_ended, tokens_short
 
@@ -487,7 +488,7 @@ def spend_view(
         out["entries"].append(
             {
                 "ref": ref,
-                "href": f"/queue#{ref}" if ref.startswith("TD-") else "",
+                "href": f"/queue#{ref}" if entryid.has_prefix(ref) else "",
                 "title": (titles or {}).get(ref, ""),
                 "roles": [
                     f"{r} {money(v, unit)}" for r, v in sorted((e.get("by_role") or {}).items(), key=lambda kv: -kv[1])

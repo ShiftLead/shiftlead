@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from sessionorc import naming
+from sessionorc import entryid, naming
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant
 
@@ -101,6 +101,21 @@ CLOSED_REASONS = (
     "work_off",
     "done",
 )
+
+
+def entry_closed(e: Any) -> bool:
+    """Whether something has closed a mail entry, `e` the record or its dict (design §4.10 *One way of being
+    closed*): a `closed_reason`, or, on an entry written before 2026-09-19, a `closed_by` or an `expired_at`."""
+    get = e.get if isinstance(e, Mapping) else lambda k: getattr(e, k, None)
+    return bool(get("closed_reason") or get("closed_by") or get("expired_at"))
+
+
+def entry_open(e: Any) -> bool:
+    """Whether a mail entry is an **open question** (§4.10 *One place decides open*, TD-3436): an `ask` or a
+    `steer` that nothing has closed. `e` is the record or its dict; every surface asks this."""
+    kind = e.get("kind") if isinstance(e, Mapping) else e.kind
+    return kind in ASK_KINDS and not entry_closed(e)
+
 
 # the closes whose `system` note is an answer waiting in a seat's mailbox (§4.9b, TD-1051; `not_clear` TD-1853)
 NOTE_ENDS = ("lapsed", "go_with_it", "declined", "not_clear")
@@ -739,11 +754,7 @@ class MailEntry:
         the person inbox's depths and the FYI list all read. Entries written before 2026-09-19
         carry no `closed_reason` and read as closed when `closed_by` or `expired_at` is set, which
         is the rule until then."""
-        if self.kind not in ASK_KINDS:
-            return False
-        if self.closed_reason:
-            return False
-        return not (self.closed_by or self.expired_at)
+        return entry_open(self)
 
     @property
     def passed_to(self) -> str | None:
@@ -956,7 +967,7 @@ def reference_of(about: str | None) -> str | None:
     (design §4.10 *A question about a reference outlives its asker*): `normalize_ref` passes any
     other text through, so the test is the shape, not the call. A session's id or prose is None."""
     r = " ".join(str(about or "").split())
-    if re.fullmatch(r"(?i)[a-z]{2,6}-\d{1,4}", r) or re.fullmatch(r"#?\d{1,6}", r):
+    if re.fullmatch(entryid.ANY_ID, r, re.I) or re.fullmatch(r"#?\d{1,6}", r):
         return normalize_ref(r)
     return None
 
@@ -987,8 +998,8 @@ def normalize_ref(ref: str) -> str:
     r = " ".join(str(ref).split())
     if not r:
         raise ValueError("a report entry needs a reference (a TD id, a PR number, a board line)")
-    if m := re.fullmatch(r"(?i)([a-z]{2,6})-(\d{1,4})", r):
-        return f"{m[1].upper()}-{int(m[2]):03d}"
+    if re.fullmatch(entryid.ANY_ID, r, re.I):
+        return entryid.norm_any(r)
     if m := re.fullmatch(r"#?(\d{1,6})", r):
         return f"#{m[1]}"
     return r

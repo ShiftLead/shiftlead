@@ -74,13 +74,14 @@ class RankMixin:
         caller: Any = None,
     ) -> dict[str, Any]:
         """`ao rank` and the Queue's move (design §4.4 *A move lands*, §4.7, §4.5a *Queue page, Up next*): the
-        card holding `ids` (`<repo>#TD-n` each) goes between the Up next cards holding `prev` (none: the top)
-        and `next` (none: the end), kept as an intent and landed by the flush `RANK_FLUSH` after the last move.
-        A move from a Repo page carries `scope`, the repo: its neighbours are adjacent among that repo's Up
-        next cards, not the whole order's (`rank.intent`, TD-901). Refused to an unattended session; refused
-        for an id no open card holds, a card In progress, or a neighbour not in Up next. Returns `{moved, card,
-        entries, place, prev, next, flush}` — `moved` false for a move that leaves the card where it is, which
-        lands nothing."""
+        card holding `ids` (`<repo>#TD-n` each) goes just after the Up next card holding `prev`, else just
+        before the one holding `next`, kept as an intent and landed by the flush `RANK_FLUSH` after the last
+        move. `scope` is the repo the move is made in, judged among that repo's Up next cards (`rank.intent`,
+        §4.4 *A move names one card and a repo*), and a move without it is refused. Refused to an unattended
+        session; refused for an id no open
+        card holds, a card In progress, or a neighbour not in Up next. Returns `{moved, card, entries, place,
+        places, prev, next, flush}` — `places` the card's number in each of its repos, `moved` false for a move
+        that changes nothing, which lands nothing."""
         by = self._rank_caller(caller)
         # the order as the page draws it, the moves not yet landed applied: the neighbours are that order's
         shown = list(self._queue_ranked(self._queue or {}).get("cards") or [])
@@ -112,6 +113,7 @@ class RankMixin:
             "card": card.get("id"),
             "entries": len(card.get("order") or ()),
             "place": rank_mod.place(cards, str(card.get("id")), keys),
+            "places": rank_mod.places(cards, str(card.get("id")), keys),
             "prev": prev or None,
             "next": next or None,
             "flush": rank_mod.RANK_FLUSH,

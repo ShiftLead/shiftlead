@@ -18,4 +18,4 @@ design open for ever, entries a single Go would have started early. The design t
 that round reads them. Otherwise run a short round scoped to the diff since the READY commit, asking the
 reviewer to write out the dependency graph from the entries' own headers (Part of, Blocked by, the
 archive rule) and to say what each board answer starts. Say plainly in the report what no round has read.
-See [[hold-a-design-until-its-round-ends]] and [[designed-entry-needs-blocked-by]].
+See the person's §2.4 rule on a held design and the designer's brief on `Part of:`.

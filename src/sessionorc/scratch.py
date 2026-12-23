@@ -18,11 +18,12 @@ import stat
 import subprocess
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from sessionorc import diskbook
+from sessionorc.instants import instant
 
 MAX_ROOT = 48  # bytes: a scratch home's `agent.sock` at `$SHIFTLEAD_SCRATCH/home` binds within 107 (§4.6)
 OWNER = "owner.json"
@@ -793,6 +794,10 @@ PRESSURE_KEEP_HOURS = 1.0  # rule 2's keep in place of `scratch_keep_hours`
 PRESSURE_TELL = 0.15  # under this share free, once reclaimed from, a pool is *low* (TD-2083)
 PRESSURE_WALK_S = 30.0  # the one walk that names a low pool's largest holders
 PRESSURE_HOLDERS = 3
+PRESSURE_FULL = 0.05  # under this share free a full spell begins: no command starts (§4.6, TD-3460)
+PRESSURE_USABLE = 0.10  # at or over this it ends
+FULL_KEEP = 86_400  # seconds an ended spell is kept
+FULL_LEAD = 120  # seconds before a spell's start that still count as in it (both edges in)
 # told when memory runs short (§4.6, TD-2127, built by TD-2136): read every `PRESSURE_EVERY` too (`sessionorc.memory`)
 MEMORY_LOW = 0.10  # two readings running under this share free make a half *turning*
 MEMORY_CLEAR = 0.20  # the first reading over this ends it
@@ -1657,6 +1662,45 @@ def same_fs(a: str | Path, b: str | Path) -> bool:
         return dev(a) == dev(b)
     except OSError:
         return False
+
+
+def step_full(spells: list[dict[str, str]], share: float | None, now: str) -> list[dict[str, str]]:
+    """The pool's full spells after one reading (§4.6 *A full pool stops every command*, TD-3460), each
+    `{since, until}` with `until` absent while open. One begins at the first reading under `PRESSURE_FULL` and ends at
+    the first at or over `PRESSURE_USABLE`; one ended `FULL_KEEP` ago is dropped. No reading changes nothing."""
+    if share is None:
+        return spells
+    at = instant(now)
+    out = []
+    for one in spells:
+        until = instant(one.get("until"))
+        if until is None or at is None or (at - until).total_seconds() < FULL_KEEP:
+            out.append(dict(one))
+    if out and "until" not in out[-1]:
+        if share >= PRESSURE_USABLE:
+            out[-1]["until"] = now
+    elif share < PRESSURE_FULL:
+        out.append({"since": now})
+    return out
+
+
+def open_spell(spells: list[dict[str, str]]) -> dict[str, str] | None:
+    """The spell still open, else None."""
+    return spells[-1] if spells and "until" not in spells[-1] else None
+
+
+def full_spell_at(spells: list[dict[str, Any]], when: datetime) -> dict[str, Any] | None:
+    """The spell an instant falls in (§4.6, §4.9c act 4), from `FULL_LEAD` before its start to its end, both edges
+    in; an open one has no end. None where it falls in none."""
+    lead = timedelta(seconds=FULL_LEAD)
+    for one in spells:
+        since = instant(one.get("since"))
+        if since is None or when < since - lead:
+            continue
+        until = instant(one.get("until"))
+        if "until" not in one or (until is not None and when <= until):
+            return one
+    return None
 
 
 def step_low(

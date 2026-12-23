@@ -43,6 +43,11 @@ SOURCE_GATE = f"python3 {SOURCE_SCRIPT} --pr {{pr}} --json"
 # `cadence_layer.py --json` lists the person's layers for `shiftlead.layers` (§4.8 *The person's own additions*,
 # TD-1016). Raised only by the PR that needs a newer one, and only once every registered consumer's lock is at or
 # after it (a raise past the roster unserves it).
+# What goes once every session is given a guide (design §5 *How long the older words stay*, TD-3588). The change that
+# raises this to a commit holding all five guides takes out `repoconfig.cadence_guide`'s *no guide* row and the *not
+# read here* row's last sentence; the *synced copies* row goes when a repo that keeps copies is no longer served; the
+# later of those two also takes out *since an entry can lag it* (`briefs/standard/build.md`) and *(entries lag reality
+# — grep before building)* (`briefs/grinder.md`).
 OLDEST = "611d911b1d88cc492ef849aa226d90f47a60a7bd"
 # The oldest agent-cadence commit that reads a v2 ledger, a directory (§4.4 *Either layout*, §5 *Which agent-cadence*,
 # TD-1144): dev-cadence #405, where `ledger_next_id.py` first reads one and `ledger.py` gains `layout_at`

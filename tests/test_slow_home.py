@@ -22,7 +22,8 @@ from test_ask_lift import _worker
 from test_ledger_lift_reply import _stopped
 
 from sessionorc import agent_ops, board
-from sessionorc.client import LocalClient
+from sessionorc.client import AgentError, LocalClient
+from sessionorc.tmux import ARG_LIMIT
 
 pytestmark = pytest.mark.integration
 
@@ -89,7 +90,34 @@ async def _inbox_go_with_it(agent, tmp_path, monkeypatch, forge, me) -> dict[str
     return {"msg": await _orphaned(agent, tmp_path, monkeypatch, forge, me, "steer", default="the DIU one")}
 
 
+def _shell(tmp_path: Path, name: str) -> dict[str, Any]:
+    where = tmp_path / name
+    where.mkdir()
+    return {"name": name, "dir": str(where), "adapter": "shell", "argv": ["bash", "--norc"]}
+
+
+async def _create(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return _shell(tmp_path, "w")
+
+
+async def _close(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return {"id": (await me.call("create", **_shell(tmp_path, "w")))["id"]}
+
+
+# what each session press waits in, held beside the board's writes: a start's tmux pane, a close's kill
+HOLDS = {"create": "_start", "close": "tmux.kill_session"}
+
+
+def _held(agent, kind: str) -> tuple[tuple[Any, str], ...]:
+    if kind not in HOLDS:
+        return ()
+    obj, _, name = HOLDS[kind].rpartition(".")
+    return ((getattr(agent, obj) if obj else agent, name),)
+
+
 CASES: dict[str, Case] = {
+    "create": _create,
+    "close": _close,
     "board_edit": _board_edit,
     "board_reply": _board_reply,
     "ledger_decide": _ledger_decide,
@@ -120,7 +148,7 @@ async def test_a_press_answers_before_its_write_and_the_home_reads_meanwhile(age
     async with LocalClient() as me:
         params = await CASES[kind](agent, tmp_path, monkeypatch, forge, me)
         agent._broadcast = tap
-        home = SlowHome(monkeypatch)
+        home = SlowHome(monkeypatch, also=_held(agent, kind))
         oid = f"op-slow-{kind}"
         call = asyncio.ensure_future(me.call(kind, **params, op=oid, wait=0.15))
         try:
@@ -145,3 +173,49 @@ async def test_a_press_answers_before_its_write_and_the_home_reads_meanwhile(age
             await asyncio.sleep(0.01)
         end = [o for o in heard if o["id"] == oid][-1]
         assert end["state"] == "done", end
+
+
+@pytest.mark.parametrize("kind", ["create", "close"])
+async def test_a_session_press_that_names_no_wait_keeps_no_operation(agent, tmp_path, monkeypatch, forge, kind):
+    """`ao`, a session and the home's own starts and closes are answered at the end, and leave no record (§4.4)."""
+    async with LocalClient() as me:
+        params = await CASES[kind](agent, tmp_path, monkeypatch, forge, me)
+        got = await me.call(kind, **params)
+        assert got["id"] and (await me.call("ops"))["ops"] == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"prompt": "x" * ARG_LIMIT},
+        {"adapter": "no-such-tool"},
+        {"start_context": "a shell carries none"},
+        {"held": True},
+        {"start_of": "ao-nothing"},
+        {"draft": "no-such-draft"},
+        {"seat": {}},
+    ],
+    ids=lambda bad: next(iter(bad)),
+)
+async def test_a_start_its_arguments_refuse_is_no_operation(agent, tmp_path, bad):
+    """A refusal from the call's own arguments is answered at once and leaves no failed line behind (§4.4)."""
+    async with LocalClient() as me:
+        with pytest.raises(AgentError):
+            await me.call("create", **{**_shell(tmp_path, "w"), **bad}, op="op-refused", wait=0.15)
+        assert (await me.call("ops", ids=["op-refused"]))["ops"] == []
+
+
+async def test_a_start_that_fails_after_running_ends_failed_in_the_homes_words(agent, tmp_path, monkeypatch, forge):
+    params = _shell(tmp_path, "w")
+    home = SlowHome(monkeypatch, fail=RuntimeError("tmux would not start"), also=_held(agent, "create"))
+    async with LocalClient() as me:
+        got = await me.call("create", **params, op="op-fails", wait=0.15)
+        assert got["state"] == "running"
+        home.open()
+        for _ in range(3000):
+            (op,) = (await me.call("ops", ids=["op-fails"]))["ops"]
+            if op["state"] != "running":
+                break
+            await asyncio.sleep(0.01)
+    assert op["state"] == "failed" and "tmux would not start" in op["error"] and op["sent"] is True
+    assert op["target"].startswith("session:ao-") and op["target"].endswith("w")

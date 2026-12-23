@@ -44,7 +44,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import board, gitinfo
+from sessionorc import board, entryid, gitinfo
 from sessionorc import ledger as ledger_mod
 from sessionorc.agent_ids import origin_key
 from sessionorc.ledgerboard import parse_part_of
@@ -62,9 +62,9 @@ WAITS = (None, "person", "parts", "merging")
 OTHER = "Something else: <what>"
 OTHER_ANSWER = f"{OTHER} — a session takes your words back to the stage that asked"
 
-_ID = re.compile(r"TD-\d+")
+_ID = re.compile(entryid.ID)
 CLOSED = "closed"
-_COPY = re.compile(rf"{CLOSED}/(?P<id>TD-\d+)@(?P<day>\d{{4}}-\d\d-\d\d)(?:-(?P<n>[2-9]|[1-9]\d+))?\.json")
+_COPY = re.compile(rf"{CLOSED}/(?P<id>{entryid.ID})@(?P<day>\d{{4}}-\d\d-\d\d)(?:-(?P<n>[2-9]|[1-9]\d+))?\.json")
 JOB_KEY = re.compile(r"board-[0-9a-f]{8}|pr-[1-9]\d{0,6}")  # a built-in seat's job (§4.9d *How each one runs*)
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
@@ -643,8 +643,9 @@ class StageStore:
         tip = self.tip()
         got = self._json(tip, self._entry_path(tid))
         if got is None:
-            n = int(tid[3:])  # `_entry_path` has checked it is TD-<digits>
-            same = [p for p in self._list(tip, "entries") if _ID.fullmatch(Path(p).stem) and int(Path(p).stem[3:]) == n]
+            n = entryid.number(tid)  # `_entry_path` has checked it is TD-<digits>
+            kept = (p for p in self._list(tip, "entries") if _ID.fullmatch(Path(p).stem))
+            same = [p for p in kept if entryid.number(Path(p).stem) == n]
             got = self._json(tip, same[0]) if len(same) == 1 else None
         return got
 

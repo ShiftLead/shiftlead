@@ -607,11 +607,13 @@ def test_waiting_until_is_the_earliest_instant_when_every_actor_names_one():
         return stuck.Actor("ao-x", "", "x", until=until, **kw)
 
     soon, later = NOW + timedelta(minutes=10), NOW + timedelta(minutes=40)
-    assert stuck.waiting_until([a(later), a(soon)], NOW, WAIT) == soon
-    assert stuck.waiting_until([a(soon), a()], NOW, WAIT) is None, "one with no instant is a need"
-    assert stuck.waiting_until([a(soon), a(own=True)], NOW, WAIT) == soon, "a person's own session passed over"
-    assert stuck.waiting_until([a(NOW + WAIT + timedelta(minutes=1))], NOW, WAIT) is None, "further than the wait"
-    assert stuck.waiting_until([a(NOW - timedelta(minutes=1))], NOW, WAIT) is None, "the instant passed"
+    assert stuck.waiting_until([a(later), a(soon)], NOW, WAIT) == (True, soon)
+    assert stuck.waiting_until([a(soon), a()], NOW, WAIT) == (False, None), "one with no instant is a need"
+    assert stuck.waiting_until([a(soon), a(own=True)], NOW, WAIT) == (True, soon), "a person's own session passed over"
+    assert stuck.waiting_until([a(NOW + WAIT + timedelta(minutes=1))], NOW, WAIT) == (False, None), (
+        "further than the wait"
+    )
+    assert stuck.waiting_until([a(NOW - timedelta(minutes=1))], NOW, WAIT) == (False, None), "the instant passed"
     lim = rec("lim", "limited", limited_reset=_z(soon))
     assert stuck.comes_back({"state": "limited"}, lim) == soon
     assert stuck.comes_back({"state": "limited"}, rec("l2", "limited")) is None, "no reset known"

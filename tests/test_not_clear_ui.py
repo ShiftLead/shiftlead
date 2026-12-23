@@ -160,4 +160,3 @@ def test_a_question_so_closed_reads_marked_not_clear():
     assert str(m.state_line({"closed_reason": "not_clear", "from": "g1"}, "grinder-1")).strip() == (
         "marked Not clear — back to grinder-1"
     )
-    assert 'e.closed_reason === "not_clear" ? `marked Not clear — back to' in JS

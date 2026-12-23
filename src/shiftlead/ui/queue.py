@@ -19,12 +19,14 @@ from typing import Any
 from urllib.parse import quote
 
 from sessionorc import board as board_mod
+from sessionorc import entryid
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
+from sessionorc import rank as rank_mod
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant
-from sessionorc.models import is_ended
+from sessionorc.models import entry_closed, is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
@@ -53,6 +55,7 @@ from sessionorc.queue import refs as _refs
 from shiftlead import review as review_mod
 from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
+from shiftlead.ending import limit_words
 from shiftlead.org import DIRECTOR_TRIGGER
 
 from .common import _age, card_path, clauses, close_state, editor_file_link, promote_reading, said_text, stalled_title
@@ -499,7 +502,7 @@ def director_senders(fleet: Iterable[Mapping[str, Any]] | None) -> set[str]:
 def _mail_open(e: Mapping[str, Any]) -> bool:
     """A mail row that stands open (§4.10 *One way of being closed*): no `closed_reason`, `closed_by` or
     `expired_at`; a note stands open until it leaves the Inbox."""
-    return not (e.get("closed_reason") or e.get("closed_by") or e.get("expired_at"))
+    return not entry_closed(e)
 
 
 def mark_director(sections: Mapping[str, list[dict[str, Any]]], senders: Collection[str]) -> bool:
@@ -668,8 +671,14 @@ def design_link(
     hit = index.get(DESIGN_KEY + ref)
     if not hit or not hit[0].isdigit():
         return {}
-    syn = synopsis_view(index.get(SYNOPSIS_KEY + ref))
+    raw = index.get(SYNOPSIS_KEY + ref)
+    syn = synopsis_view(raw)
     out: dict[str, Any] = {"synopsis": syn} if syn else {}
+    # where a card's page reads its words (§4.5 screen 12, TD-3495): a design's own alone. A build's question, linked
+    # to its `Part of:` parent's design, keeps its own *context* there
+    if raw and len(raw) > 5 and raw[4] and raw[5]:
+        url = review_mod.pr_url(hit[1], int(hit[0])) if hit[1] else ""
+        out["synopsis_src"] = {"root": raw[3], "sha": raw[4], "path": raw[2], "pr": int(hit[0]), "pr_url": url}
     own = str(e.get("pr") or "").strip().lstrip("#")
     if (n := int(hit[0])) == (int(own) if own.isdigit() else None):
         return out  # its own `#n` is the design's: the number is not repeated, the synopsis is drawn (TD-1536)
@@ -934,7 +943,18 @@ def _show(q: str, one_repo: bool) -> str:
     return q.rpartition("#")[2] if one_repo else q
 
 
-def _row(r: Mapping[str, Any], one_repo: bool, mentioned: Mapping[str, Any] | None = None) -> dict[str, Any]:
+def limited_holder(holder: Any, now: datetime | None = None) -> Any:
+    """A row's holder with `limit`, `limit_words`' word and hover, where a limit holds it (§4.5a *Queue card:
+    holder's word*, TD-3209); any other holder as it is."""
+    if not isinstance(holder, Mapping):
+        return holder
+    words = limit_words(holder, now)
+    return {**holder, "limit": words} if words else holder
+
+
+def _row(
+    r: Mapping[str, Any], one_repo: bool, mentioned: Mapping[str, Any] | None = None, now: datetime | None = None
+) -> dict[str, Any]:
     """A card's row (or its top entry) as the partials take it: `show`, `afters` (its `after`, TD-1130),
     `anchor` (the id a `/queue#TD-n` finds, its open rows alone), no `ext` — the Repo page's extras are not the
     Queue's — and `mentioned`, the first words of each item that names it beside another row, one per item
@@ -950,6 +970,7 @@ def _row(r: Mapping[str, Any], one_repo: bool, mentioned: Mapping[str, Any] | No
         "anchor": "" if r.get("archived") else _show(q, one_repo),
         "ext": None,
         "synopsis": synopsis_view(r.get("synopsis")),  # a design entry's own line ends its title with it (TD-1536)
+        "holder": limited_holder(r.get("holder"), now),
     }
 
 
@@ -998,11 +1019,7 @@ def stuck_line(e: Mapping[str, Any]) -> bool:
     entry's (slice 4): a board or handed row carrying `stuck` outside *Waiting on them* — drawn as the stuck row (its
     Open, no Start session, kind *stuck* in `ao card`), never a second row."""
     st = e.get("stuck")
-    return (
-        (e.get("row") == "board" or bool(e.get("handed_row")))
-        and isinstance(st, Mapping)
-        and not st.get("waiting_until")
-    )
+    return (e.get("row") == "board" or bool(e.get("handed_row"))) and isinstance(st, Mapping) and not st.get("waiting")
 
 
 def answered_case(e: Mapping[str, Any]) -> str:
@@ -1306,10 +1323,18 @@ def attach(
                 "html": drawn({**e, "want": want, "start": go, **({"with_you": mine} if mine else {})}, drawn_as),
                 "kind": kind,
                 "want": want,
+                # which grey kind an *answered* item is: the ticket card's block reads it (TD-3494)
+                **(
+                    {"case": answered_case(e)}
+                    if want == "answered" or (sec == "waiting" and (e.get("applying") or e.get("answered")))
+                    else {}
+                ),
                 # on a loose card its first words, the card's head (TD-1468); `_cut_item` drops them from a read
                 # with no words
                 **({"subject": _head_words(e, 12, whole_subject=True)} if card.startswith(LOOSE) else {}),
                 "red": e.get("row") == "red_pr",
+                # a board line's own kind, which the grouped steps read (§4.5 screen 12 *The grouped steps*, TD-3497)
+                **({"board_kind": str(e.get("kind") or "")} if e.get("row") == "board" else {}),
                 # a fork's PR or another login's: no Start session, as a red PR's (TD-1292, TD-3151)
                 "fork": e.get("row") in ("fork_pr", "login_pr"),
                 # a stopped holder's state row: its own controls, no Start session and outside the header's count
@@ -1329,6 +1354,7 @@ def attach(
                 # the design PR it links, *· design #n* (TD-1531), and its synopsis (TD-1536)
                 **({"design_pr": e["design_pr"]} if e.get("design_pr") else {}),
                 **({"synopsis": e["synopsis"]} if e.get("synopsis") else {}),
+                **({"synopsis_src": e["synopsis_src"]} if e.get("synopsis_src") and not raw else {}),
                 **({"row": dict(e), "tied": e.get("tied"), "repo": _repo_of(e)} if raw else {}),
             }
         )
@@ -1555,36 +1581,38 @@ def _line_find(rows: list[Mapping[str, Any]]) -> str:
 def _finds(w: str, text: str) -> bool:
     """A find word in a card's or line's find text: an id whole — `TD-7` never finds TD-70 or TD-77 — and a
     title's words as written, anywhere."""
-    if re.fullmatch(r"(?:[\w.-]+#)?td-\d+", w):
+    if entryid.FIND_RE.fullmatch(w):
         return any(t == w or t.endswith("#" + w) for t in text.split())
     return w in text
 
 
 def _find_word(w: str) -> str:
     """A find word as `_find_text` writes it: lower-cased, an id with its number as the ledger writes it."""
-    w = re.sub(r"(?i)\btd-(?=\d)", "TD-", w)
+    w = entryid.upper(w)
     refs = _refs(w) if TD_REF.fullmatch(w) else []
     return (refs[0] if refs else w).lower()
 
 
-def same_td(a: Any, b: Any) -> bool:
-    """Two ids one entry, by number where both are `TD-n` (`TD-9` and a card's `TD-009`), else as written."""
-    a, b = str(a or ""), str(b or "")
-    if re.fullmatch(r"TD-\d+", a, re.I) and re.fullmatch(r"TD-\d+", b, re.I):
-        return int(a[3:]) == int(b[3:])
-    return a == b
-
-
-# the name of the person's own session started **beside another holder** (§4.5 screen 12 *Beside another holder*,
-# TD-1984): `with-td-<n>`, else `with-td-<n>-<k>` for the second to the ninth, tested on the lower-cased name
-BESIDE_RE = re.compile(r"^with-td-(\d+)(?:-[2-9])?$")
+BESIDE_RE = entryid.BESIDE_RE
+same_td = entryid.same  # two ids one entry, by number (`TD-9` and a card's `TD-009`), else as written
 
 
 def beside_td(name: Any, ref: Any) -> bool:
     """`name` is a `with-td-` name (`BESIDE_RE`) on `ref`, its digits compared through `same_td` as `TD-<digits>`
     (so `with-td-1` never meets `TD-12`, and `with-td-012` is `TD-12`)."""
     m = BESIDE_RE.fullmatch(str(name or "").lower())
-    return bool(m) and same_td(f"TD-{m.group(1)}", ref)
+    return bool(m) and same_td(entryid.written(m.group(1)), ref)
+
+
+def started_on(name: Any, lane: Iterable[Any]) -> str:
+    """The entry a session being started is on (§4.4 *A start under way is drawn on every page*, TD-3523): the first
+    `TD-n` of its lane, else the one its `td-<n>` or `with-td-` name names, else none."""
+    for ref in lane:
+        if re.fullmatch(entryid.ID, str(ref), re.I):
+            return str(ref)
+    low = str(name or "").lower()
+    m = BESIDE_RE.fullmatch(low) or entryid.NAME_RE.fullmatch(low)
+    return entryid.written(m.group(1)) if m else ""
 
 
 def claim_on(s: Mapping[str, Any], ref: str) -> Mapping[str, Any] | None:
@@ -1682,7 +1710,7 @@ def card_session(card: Mapping[str, Any], fleet: Iterable[Mapping[str, Any]] | N
 def _norm_qid(q: Any) -> str:
     """A `<repo>#TD-n` as a `qid`, padded (`TD-3` and `TD-003` one entry); anything else as written."""
     name, _, tid = str(q or "").partition("#")
-    return qid(name, tid) if re.fullmatch(r"TD-\d+", tid) else str(q or "")
+    return qid(name, tid) if entryid.ID_RE.fullmatch(tid) else str(q or "")
 
 
 def item_start(
@@ -1902,8 +1930,18 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
         main = f"main {main7 or 'unknown'}" + (f", {ahead} ahead" if isinstance(ahead, int) and ahead else "")
         live = str(r.get("live") or "")[:7] or "unknown"
         said = clauses(str(repo), f"live {live}", main, part, green_said(green, subject=True))
+        # the changes the press would bring live, the promote line's block (§4.5 screen 12 *The block*, TD-3494)
+        behind = green["behind"]
+        ready = ahead - behind if isinstance(ahead, int) and isinstance(behind, int) and ahead > behind else None
         out.append(
-            {"repo": str(repo), "qid": f"promote-{repo}", "text": said_text(said), "parts": said, "green": green}
+            {
+                "repo": str(repo),
+                "qid": f"promote-{repo}",
+                "text": said_text(said),
+                "parts": said,
+                "green": green,
+                "ready": ready,
+            }
         )
     return out
 
@@ -1926,7 +1964,9 @@ def queue_view(
       `would_be`, TD-918) are drawn each with its repo;
     - `other`: the *other work* lines, each hold that names no open entry, with its holder;
     - `promote`: Recently completed's promote lines (`promote_lines`, TD-2406), in no count;
-    - `upnext`: the whole Up next order, each card's id (a move's neighbours, §4.4 *A move lands*);
+    - `upnext`: the whole Up next order as it is drawn, in turns, each card's id; `uprank`: the same cards in key
+      order, which the numbers, a card's mates and a move's place are read from (§4.5 screen 12 *The repos take
+      turns*);
     - `waits`: the whole Waiting order, each card's id (`#qwaiting`'s `data-waiting`, where a stub is placed);
     - `n`: the counts — cards (the whole Queue, the summary's *of m*), in progress, waiting and up next (the
       group headings), and those whose status is *needs you* (drawn nowhere; the summary counts the cards shown,
@@ -1949,8 +1989,8 @@ def queue_view(
     mentioned = (mail or {}).get("mentioned") or {}
     shaped: list[dict[str, Any]] = []
     for c in cards:
-        top = _row(c["top"], one_repo, mentioned)
-        drawn = _tree([_row(r, one_repo, mentioned) for r in c.get("rows") or []], top)
+        top = _row(c["top"], one_repo, mentioned, now)
+        drawn = _tree([_row(r, one_repo, mentioned, now) for r in c.get("rows") or []], top)
         rows = [r for ln in drawn for r in (ln["fold"] if "fold" in ln else [ln["row"]])]
         wants = card_wants(((mail or {}).get("cards") or {}).get(str(c["id"])), str(top.get("qid") or ""), one_repo)
         status = _mail_status(str(c.get("status") or ""), wants)
@@ -1980,7 +2020,9 @@ def queue_view(
         )
     in_progress = [c for c in shaped if c.get("group") == "in_progress"]
     waiting = [c for c in shaped if c.get("group") == "waiting"]
-    up_next = [c for c in shaped if c.get("group") == "up_next"]
+    # Up next as it is drawn, the repos taking turns, and its key order (§4.5 screen 12 *The repos take turns*)
+    keyed = [c for c in shaped if c.get("group") == "up_next"]
+    up_next = rank_mod.in_turns(keyed)
     attached = (mail or {}).get("cards") or {}
     kept = [
         k
@@ -2105,6 +2147,7 @@ def queue_view(
         "up_next": up_next,
         "other": other,
         "upnext": [str(c["id"]) for c in up_next],
+        "uprank": [str(c["id"]) for c in keyed],
         "waits": [str(c["id"]) for c in waiting],
         "n": n,
         "one_repo": one_repo,
@@ -2246,6 +2289,8 @@ def _kept_card(
     return {
         "id": cid,
         "group": "kept",
+        # when its top entry closed: the grouped steps' *oldest first* (TD-3497)
+        "closed": str((by.get(cid) or {}).get("closed") or c.get("closed") or ""),
         "status": _side_status(wants),
         "edge": card_edge("kept", _side_status(wants), wants),
         "top": top,
@@ -2498,7 +2543,7 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     for o in view.get("other") or ():
         o["off"] = status_pick or bool(repos) or bool(words)
     view["find_miss"] = None
-    ref = next(iter(_refs(re.sub(r"(?i)\btd-(?=\d)", "TD-", str(picks.get("find") or "")))), "")
+    ref = next(iter(_refs(entryid.upper(str(picks.get("find") or "")))), "")
     if ref:
         held = {x for c in cards for r in [c.get("top") or {}, *(c.get("rows") or ())] if not r.get("archived")
                 for q in _refs(r.get("qid")) for x in (q, q.rpartition("#")[2])}  # fmt: skip
@@ -2553,15 +2598,33 @@ def _item_tag(m: Mapping[str, Any]) -> tuple[str, bool]:
     return html_unescape(attrs.get("msg") or ""), "page" in attrs
 
 
+# the states of an item the person answered that a session has yet to act on (§4.5 screen 12 *The block*)
+ANSWERED_CASES = ("waiting", "handed", "applying")
+
+
+def acted_on(wants: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The items the person answered that the Inbox lists as *waiting on them* (a board line landing, TD-3494): no
+    note, since the Queue's card draws each with its press line until it leaves."""
+    xs = (wants.get("read") or {}).get("waiting") or ()
+    return [m for m in xs if isinstance(m, Mapping) and m.get("case") in ANSWERED_CASES]
+
+
+def note_ids(wants: Mapping[str, Any]) -> list[str]:
+    """The Read notes on a card, by the message page's id: none is drawn on the Queue (§4.5 screen 12, TD-3494)."""
+    xs = [m for sec in READ_LINES for m in (wants.get("read") or {}).get(sec) or () if isinstance(m, Mapping)]
+    xs = [m for m in xs if m not in acted_on(wants)]
+    return [k for m in xs for k, page in [_item_tag(m)] if k and page]
+
+
 def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
     """A card past the thirty as its stub (§4.5 screen 12 *Up next*: *Only what is shown*): its id, its open members
     (`ids`), every archived row it draws (`done`: its ✓ n done fold's, and an archived parent drawn in place), every
     mail item it draws that opens a message page (`msgs`, in the card's order: Decide, Do, the person's own and the
-    answered, then Read's lines), its repos, its status, whether it carries the director's open mail, the keys of
-    its Decide and Do items (`keys`), and its *stalled* link (`stalled`, `{id, title}`) only where it has one."""
+    answered), every Read note it holds and does not draw (`notes`, TD-3494: `/queue#<id>` lands on the card), its
+    repos, its status, whether it carries the director's open mail, the keys of its Decide and Do items (`keys`), and
+    its *stalled* link (`stalled`, `{id, title}`) only where it has one."""
     w = c.get("wants") or {}
-    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered")]
-    blocks += [(w.get("read") or {}).get(sec) for sec in READ_LINES]
+    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered"), acted_on(w)]
     msgs = [k for b in blocks for m in b or () if isinstance(m, Mapping) for k, page in [_item_tag(m)] if k and page]
     asks = [m for b in ("decide", "do") for m in w.get(b) or () if isinstance(m, Mapping)]
     keys = [k for m in asks if (k := _item_tag(m)[0])]
@@ -2575,6 +2638,8 @@ def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
         "director": bool(w.get("director")),
         "keys": keys,
     }
+    if notes := note_ids(w):
+        out["notes"] = notes
     # the card's *stalled* as the server draws it, a link to its holder with its title (§4.5a *Queue card: stalled's
     # hover*, TD-3421): only on a card that has one, so every other stub keeps its bytes
     if c.get("status") == "stalled" and isinstance(sh := c.get("stalled_holder"), Mapping):
@@ -2603,9 +2668,10 @@ _CUTS = {"up_next": (UP_NEXT_SHOWN, "past", "more"), "waiting": (WAITING_SHOWN, 
 
 def cut_group(view: dict[str, Any], group: str, picks: Mapping[str, Any], teams: Mapping[str, str]) -> dict[str, Any]:
     """One group cut to what the first paint draws (§4.5 screen 12 *Up next* and *Waiting*: *Only what is shown*),
-    after `apply_picks` has counted it whole: its first n cards in key order (`UP_NEXT_SHOWN`, `WAITING_SHOWN`) — the
+    after `apply_picks` has counted it whole: its first n cards in the drawn order, Up next's in turns (`UP_NEXT_SHOWN`,
+    `WAITING_SHOWN`) — the
     first n a team chip or the switch passes (`team=`, `filter=needs-you`), each at its place, where the request
-    carries one — and a stub (`up_next_stub`) for every other card of the group in key order, under `past` (Up next)
+    carries one — and a stub (`up_next_stub`) for every other card of the group in that order, under `past` (Up next)
     or `wpast` (Waiting), None where nothing is past the n; `more` / `wmore` the stubs the picks pass (the group's
     *+n more* line, a find leaving every stub). The group's whole order (`upnext`, `waits`) is kept."""
     shown, past_key, more_key = _CUTS[group]

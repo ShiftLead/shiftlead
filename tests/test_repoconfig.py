@@ -160,9 +160,10 @@ def test_built_in_briefs_fill_the_lane_and_plain_has_none(tmp_path):
     # design §4.9a *A wind-down is announced* (TD-053 step 5): the note to the person comes before the close (TD-125)
     assert orc.index("ran out of work at <t>. Merged this run") < orc.index("ao close $SHIFTLEAD_SESSION")
     assert repoconfig.resolve_role(cfg, "plain").brief_text() is None
-    # one screen each, *The path* and *Your own rules* included (§4.9c, TD-1016)
+    # one screen each, *The path*, *The cadence's rules* and *Your own rules* included (§4.9c, TD-1016, TD-3588): here
+    # with the one paragraph a repo with no guide is given
     for name in ("grinder", "hunter", "manager"):
-        assert len(repoconfig.resolve_role(cfg, name).brief_text().splitlines()) < 50
+        assert len(repoconfig.resolve_role(cfg, name).brief_text().splitlines()) < 55
 
 
 def test_a_repo_brief_is_read_relative_to_the_repo(tmp_path):
@@ -219,7 +220,7 @@ def test_a_brief_names_the_repos_layout_through_its_slots(tmp_path):
         "text": "python3 scripts/check_cadence.py --pr {pr}"
     }  # `gate:` is read by nothing
     assert made["slots"]["{pr}"] == {"text": "<n>"}
-    assert list(made["slots"])[-1] == "{pr}"  # after `{gate}`, so a replay fills it the same way
+    assert list(made["slots"])[-2:] == ["{pr}", "{cadence_guide}"]  # `{pr}` after `{gate}`; the guide's text after it
     # a brief naming none reads nothing for them and records none: a role with no package template,
     # whose brief is its whole text (every built-in template names some since TD-588 slice 2)
     (tmp_path / "briefs" / "g.md").write_text("plain words\n")

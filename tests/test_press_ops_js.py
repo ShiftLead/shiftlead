@@ -161,6 +161,52 @@ async function run() {
   const other = row("m7", { op: "op-elsewhere", words: "not done: no", sent: "1", actor: "person" });
   AO.restoreRowErrs(root([other]), {});
   out.other = other.er.textContent;
+  // a session's Close is an operation too, its end the call's answer (TD-3195); any other session press is not
+  opsAnswer = { started: "S1", ops: [] };
+  answer = { state: "running", started: "S1" };
+  const c1 = settle(AO.act("ao-r-w", "close", {}, { was: "", msg: "" }));
+  await tick(); await tick();
+  const closing = posted[posted.length - 1];
+  AO.opHeard({ id: closing.body.op, state: "done", result: { id: "ao-r-w", state: "closed" } });
+  out.close = { path: closing.path, wait: closing.body.wait, got: await c1 };
+  answer = { ok: true };
+  await AO.act("ao-r-w", "kill", {}, { was: "", msg: "" });
+  out.kill_body = posted[posted.length - 1].body;
+  // a start answered *running*: its operation's result names the session, and a failure lands on the form
+  const run = { ok: true, op: "op-s", state: "running", started: "S1", name: "td-9", form_on_fail: "/new?name=td-9" };
+  const s1 = AO.startedOr(run, { msg: "" });
+  AO.opHeard({ id: "op-s", state: "done", result: { id: "ao-r-td-9", name: "td-9" } });
+  out.started = await s1;
+  const s2 = AO.startedOr({ ...run, op: "op-t" }, { msg: "" });
+  AO.opHeard({ id: "op-t", state: "failed", error: "no room & more", sent: false });
+  out.unstarted = await s2;
+  out.at_once = await AO.startedOr({ ok: false, form: "/new", why: "taken" }, {});
+  // the operation no longer kept and the home not restarted: no session to name, so no Focus page to go to
+  const s3 = AO.startedOr({ ...run, op: "op-old" }, { msg: "" });
+  opsAnswer = { started: "S1", ops: [] };
+  while (timers.length) { await timers.shift()(); await tick(); }
+  out.lost = await s3;
+  // …and **Resume** and **Reopen and push**, run as themselves over the real `act` and `startedOr`
+  const js = fs.readFileSync(process.argv[2], "utf8");
+  const block = js.slice(js.indexOf('if (action === "resume" || action === "reopen-push") {'),
+    js.indexOf("// §4.5a **Have a session do it** on a line naming"));
+  const press = new Function("action", "act", "id", "AO", "pressed", "say", "opPress", "location",
+    "return (async () => { let moving = false; " + block + " })();");
+  const resume = async (action, end) => {
+    answer = { ok: true, state: "running", started: "S1", name: "w", form_on_fail: "/new?name=w" };
+    opsAnswer = { started: "S1", ops: [] };
+    const said = [], loc = { href: "/" };
+    const done = settle(press(action, AO.act, "ao-r-w", AO, noop, (t) => said.push(t), { msg: "" }, loc));
+    await tick(); await tick();
+    const sent = posted[posted.length - 1];
+    if (end) AO.opHeard({ id: sent.body.op, ...end });
+    else while (timers.length) { await timers.shift()(); await tick(); }
+    const got = await done;
+    return { path: sent.path, push: sent.body.push, ok: got.ok, said, href: loc.href };
+  };
+  out.resumed = await resume("resume", { state: "done", result: { id: "ao-r-w", name: "w" } });
+  out.unresumed = await resume("reopen-push", { state: "failed", error: "no room", sent: false });
+  out.lost_resume = await resume("resume", null);
   console.log(JSON.stringify(out));
 }
 run().catch((e) => { console.error(e); process.exit(1); });
@@ -219,3 +265,26 @@ def test_the_page_waits_on_its_operation_and_draws_the_homes_line(tmp_path):
     again = "It now reads as above; press again to answer it."
     assert got["match"]["drawn"] == f"Not decided: fresh. Nothing was sent. {again}"
     assert got["other"] == "Not done: no. Pressed by you, on another page."
+
+
+def test_a_sessions_close_and_start_wait_on_their_operation(tmp_path):
+    got = _run(tmp_path)
+    assert got["close"]["path"] == "/api/sessions/ao-r-w/close" and got["close"]["wait"] == 0.15
+    assert got["close"]["got"] == {"ok": True, "v": {"id": "ao-r-w", "state": "closed"}}
+    assert got["kill_body"] == {}, "a control the home does not run as an operation is sent as before"
+    assert got["started"]["id"] == "ao-r-td-9" and got["started"]["name"] == "td-9"
+    assert got["unstarted"] == {"ok": False, "form": "/new?name=td-9&why=no%20room%20%26%20more",
+                                "why": "no room & more"}  # fmt: skip
+    assert got["at_once"] == {"ok": False, "form": "/new", "why": "taken"}
+    words = "started — the page lost its answer: it is on Sessions"
+    assert got["lost"] == {"ok": False, "lost": True, "why": words}
+    path = "/api/sessions/ao-r-w/resume"
+    assert got["resumed"] == {
+        "path": path, "push": False, "ok": True, "href": "/focus/ao-r-w",
+        "said": ["resumed — same name, same record, its mail came with it"],
+    }  # fmt: skip
+    assert got["unresumed"] == {
+        "path": path, "push": True, "ok": True, "href": "/new?name=w&why=no%20room",
+        "said": ["resume needs the form: no room"],
+    }  # fmt: skip
+    assert got["lost_resume"] == {"path": path, "push": False, "ok": True, "href": "/", "said": [words]}

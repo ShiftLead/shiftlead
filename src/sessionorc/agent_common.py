@@ -119,6 +119,8 @@ SEND_STALL_SECONDS = 5.0  # `send(wait=True)`: no sign of the prompt being taken
 PASTE_SHOW_SECONDS = 1.0  # `send`: how long the pasted text gets to appear in the composer before Enter (TD-027)
 SUBMIT_SECONDS = 1.5  # `send`: how long the composer gets to empty after Enter, per try (TD-027)
 COMPOSER_LINES = 12  # raw rows an adapter's `composer` reads (the composer sits above a status line or two)
+LIMIT_DIALOG_LINES = 20  # raw rows an adapter's `limit_dialog` reads (§4.3 *The limit's dialog*, TD-3626)
+LIMIT_DIALOG_TRIES = 3  # the tick's closing keys for one dialog, one a tick, before it is left to the person
 FIRST_PROMPT_TRIES = 3  # the brief typed at the composer (§4.1 *No prose in the argv*, TD-339), then marked
 # §4.1 *A brief whose first hook is lost* (TD-348): with no hook since the launch, the brief is sent once
 # on a scraped `idle` after the first, and the record is marked *no hook since launch* at the second
@@ -1528,6 +1530,20 @@ def on_its_own(s: Session, now: datetime) -> bool:
     return subagents_live(s, now) or shells_live(s, now)
 
 
+def gate_holds(rec: Any, now: datetime) -> bool:
+    """**The one test** of the usage gate's pause (design §4.2 *Limited by your line*, TD-3209): `state` is `idle`, the
+    record carries the gate's `gated` mark (a dict) and none of its own work is live — on a record, not `on_its_own`;
+    on a view mapping, neither `subagents_live` nor `shells_live`. Nothing else reads `gated` to decide the pill or the
+    stall."""
+    if isinstance(rec, Mapping):
+        if rec.get("state") != "idle" or not isinstance(rec.get("gated"), dict):
+            return False
+        return not (rec.get("subagents_live") or rec.get("shells_live"))
+    if getattr(rec, "state", None) != "idle" or not isinstance(getattr(rec, "gated", None), dict):
+        return False
+    return not on_its_own(rec, now)
+
+
 def idle_from(s: Session) -> datetime | None:
     """When an idle stretch counts from (§6 rules 3 and 4, TD-734, TD-766): the later of `since`,
     `subagent_at` and `shells_at`, so a session whose last subagent or shell has just ended is not read
@@ -1556,6 +1572,31 @@ def stage_rest(s: Session, closed: datetime | None = None) -> datetime | None:
     nudge and its Silent for a holder reading `idle` read it. None where no instant is readable."""
     times = _own_instants(s) + ([closed] if closed is not None else [])
     return max(times) if times else None
+
+
+def own_question(s: Session, tid: str) -> tuple[bool, datetime | None]:
+    """A holder's own questions about `tid` (design §4.9c *Lost*: a question of its own holds the lease, TD-2898):
+    whether an `ask` or `steer` in its outbox about `tid` is open, and the newest instant one of them closed — its
+    `expired_at` where an `ask` expired at its bound, else its `closed_at` (an answer, a Go with it, a withdrawal, a
+    `steer`'s lapse, which writes no `expired_at`). The stage pass's and the Queue's reader of the close `stage_rest`
+    takes."""
+    is_open, closed = False, None
+    for e in s.outbox:
+        if e.kind not in ("ask", "steer") or not _same_ref(e.about, tid):
+            continue
+        if e.open:
+            is_open = True
+        elif (at := instant(e.closed_at or e.expired_at)) is not None and (closed is None or at > closed):
+            closed = at
+    return is_open, closed
+
+
+def _same_ref(about: str | None, tid: str) -> bool:
+    """Whether a message's `about` names `tid`, both read as `normalize_ref` writes a claim's reference."""
+    try:
+        return bool(about) and normalize_ref(str(about)) == normalize_ref(tid)
+    except ValueError:
+        return False
 
 
 def rest_moved(s: Session, rest: datetime) -> bool:

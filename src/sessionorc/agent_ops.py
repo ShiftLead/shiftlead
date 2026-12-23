@@ -1,10 +1,10 @@
 """A press is an operation (design §4.4 *A press is an operation*, §4.5 *Responsiveness* rule 2; TD-3193).
 
 The host agent's one record of a press under way, **`ops`**, in memory: `{id, actor, kind, target, root, state,
-words, answer, error, sent, was, n, rev, counts, at, ended}`. An RPC a press calls (`PRESS_RPCS`) runs its body as the
-operation's task (`OpsMixin._press_call`); the operation itself is opened where the body's checks that read nothing
-but the home's memory have passed — where it takes its first mark (`_applying_mark`) — so a press those checks
-refuse is answered at once and is no operation.
+words, answer, error, sent, was, n, rev, counts, at, ended}`, a start's with `about` (TD-3523). An RPC a press calls
+(`PRESS_RPCS`) runs its body as the operation's task (`OpsMixin._press_call`); the operation itself is opened where
+the body's checks that read nothing but the home's memory have passed — where it takes its first mark
+(`_applying_mark`) — so a press those checks refuse is answered at once and is no operation.
 
 **Two ways to wait, one path.** A page's call names a wait (`wait`, seconds: the page's 150 ms): work that ends in
 time answers as it always has, and otherwise the call answers `{op, state: "running", started}` and the task goes on
@@ -44,7 +44,9 @@ log = logging.getLogger(__name__)
 # Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply; and an orphaned
 # question's answer — a Reply or a suggested answer (`msg`), or Go with it (`inbox_go_with_it`) — which opens one on
 # its mail entry alone (TD-3242): any other `msg` or Go with it opens none and is answered at its end, as before
-PRESS_RPCS = frozenset({"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply", "msg", "inbox_go_with_it"})
+PRESS_RPCS = frozenset(
+    {"board_edit", "board_reply", "ledger_decide", "ledger_lift_reply", "msg", "inbox_go_with_it", "close", "create"}
+)
 WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms
 DONE_KEPT = 600.0  # seconds a done operation is kept, for a page that asks after it
 FAILED_KEPT = 86400.0  # …and a failed one of a page's press: the row's error line for a day at most
@@ -210,7 +212,9 @@ class OpsMixin:
 
     # ---- the record ----
 
-    def _op_open(self, root: str, target: str, act: str, answer: str) -> tuple[Press, dict[str, Any]]:
+    def _op_open(
+        self, root: str, target: str, act: str, answer: str, about: dict[str, Any] | None = None
+    ) -> tuple[Press, dict[str, Any]]:
         """The press's operation on `target`, opened at its first mark (the checks from memory passed): a new one,
         or the press's own with `target` added where it marks several (a lift with its builds). A failed operation
         on the same target ends here (§4.4: *it ends at its target's next operation*). A mark with no press around
@@ -257,11 +261,22 @@ class OpsMixin:
             "_t": time.monotonic(),
             "_c0": self._op_counts_now(),  # the readings' counts as it opens, before its first mark
         }
+        if about is not None:
+            op["about"] = about  # what a start is of, told with its first `op` event (TD-3523)
         self._ops_of()[press.id] = op
         press.op = op
         press.opened.set()
         self._op_tell(op)
         return press, op
+
+    def _op_start(self, kind: str, target: str, about: dict[str, Any] | None = None) -> None:
+        """A session's **Close** or start (§4.4 *A press is an operation*, TD-3195), on `target`, `session:<id>`:
+        opened for a page's press of that kind alone, once, by the RPC the press calls, so a call that names no wait
+        (`ao`, a session, the home's own creates and closes) keeps no operation. `about` is a start's
+        `{name, team, repo, lane}`, by which a page draws it under way (TD-3523)."""
+        press = PRESS.get()
+        if press is not None and press.kind == kind and press.page and press.op is None:
+            self._op_open("", target, kind, "", about)
 
     def _op_end(self, press: Press, err: BaseException | None, result: Any) -> None:
         op = press.op

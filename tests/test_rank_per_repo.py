@@ -66,10 +66,11 @@ def test_a_repo_page_move_names_the_repos_own_neighbours_and_lands_past_the_othe
     cards = _two(tmp_path)
     at = NOW.isoformat()
     # up one on repo a's page: a#TD-005 between a#TD-001 and a#TD-003, which the whole order does not hold adjacent
-    with pytest.raises(rank.Refused, match="not adjacent"):
+    with pytest.raises(rank.Refused, match="a move names the repo it is made in"):
         rank.intent(cards, ["a#TD-005"], "a#TD-001", "a#TD-003", "person", at)
     it = rank.intent(cards, ["a#TD-005"], "a#TD-001", "a#TD-003", "person", at, scope="a")
-    assert it["scope"] == "a" and it["prevs"] == [] and it["nexts"] == ["b#TD-006"]  # the cards remembered: a's
+    # the cards remembered: a's, beyond the named ones
+    assert it["scope"] == "a" and it["prevs"] == [] and it["nexts"] == ["b#TD-006"]
     rank.derive(it, cards, keys := {})
     assert _ups(cards, keys) == ["a#TD-001", "a#TD-005", "b#TD-002", "a#TD-003", "b#TD-004", "b#TD-006"]
     # ⤒ on repo b's page: prev the whole-order card just before b's first, so it lands directly above b#TD-002
@@ -103,10 +104,11 @@ async def test_rank_move_takes_the_scope_and_the_reading_serves_places(agent, tm
     agent._repos = {ra: a, rb: b}
     agent._archived = archives(agent._repos)  # what the ledger reads hand the Queue
     await agent._queue_pass(NOW)
-    with pytest.raises(RpcError, match="not adjacent"):
+    with pytest.raises(RpcError, match="a move names the repo it is made in"):
         await agent.rpc_rank_move(ids=["a#TD-005"], prev="a#TD-001", next="a#TD-003")
     got = await agent.rpc_rank_move(ids=["a#TD-005"], prev="a#TD-001", next="a#TD-003", scope="a")
     assert got["moved"] and got["place"] == 2
+    assert got["places"] == [{"repo": "a", "n": 2}]  # what `ao rank` prints after the move
     assert agent.rank_store.load()["intents"][0]["scope"] == "a"
     q = await agent.rpc_queue()
     moved = next(c for c in q["cards"] if c["id"] == "a#TD-005")

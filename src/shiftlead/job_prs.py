@@ -27,7 +27,7 @@ def numbers(jobs: Mapping[str, Mapping[str, Any]]) -> frozenset[int]:
         if r.get("waits") == "person":
             continue
         try:
-            out.add(int(str(key)[3:]))
+            out.add(int(str(key).removeprefix("pr-")))
         except ValueError:
             continue
     return frozenset(out)

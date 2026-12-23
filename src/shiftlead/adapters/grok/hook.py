@@ -13,15 +13,17 @@ captured from the installed 1.0.77 (`tests/conformance/fixtures/grok/captured/ho
   captured on 1.0.77, TD-1840); `PostToolUse`, `PostToolUseFailure` and
   `PermissionDenied` → `working`, clearing a pending. A tool event carries its call (`tool_use_id`, `call`).
 - `Notification` `permission_prompt` → `needs-you`, a permission, its text the payload's `message`;
-  `idle_prompt` → `idle`, the backstop.
+  `idle_prompt` → `idle`, the backstop (`backstop: true`), which the core does not let end a `limited`.
 - `Stop` with `reason` `end_turn`, `StopFailure` and `StopCancelled` → `idle`, a turn-end report (`turn_end`,
   its `promptId` as `turn` where it carries one); a `Stop` of any other `reason` (the session end's
   `shutdown`) is dropped.
+- A `StopFailure` whose `errorDetails` is the plan's limit (`limit_text`: a 402, a 403 that says *run out of
+  credits*, or a free plan's used-up allowance) → `limited` instead, the `limit` pending, still the turn's end.
 - `SessionEnd` → `exited` with its `reason`, but a clear's, which is dropped.
 
-A `StopFailure`'s `error`, `promptId` and `errorDetails`, which `translate` drops, are captured under the walk's
-`--capture` and otherwise appended by `main` to the home's `hook-errors.log` (`failure_entry`, §4.3 *No `limited`
-yet*, TD-2965), so a first limit leaves a trace outside a capture run.
+A `StopFailure`'s `error`, `promptId` and `errorDetails`, which the report does not carry, are captured under the
+walk's `--capture` and otherwise appended by `main` to the home's `hook-errors.log` (`failure_entry`, §4.3 *The
+plan's limit*, TD-2965), so a limit the three texts miss leaves a trace.
 
 A subagent's payload (one carrying `subagentType`) is forwarded only where it can end a prompt or moves the count
 (§4.3 *A subagent's events*, TD-1817): its `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` and a
@@ -75,6 +77,11 @@ PERMISSION_STOPS = {"permission_rejected", "permission_cancelled"}
 KILL_TOOL = "kill_command_or_subagent"  # its `PostToolUse` names the task it stopped (`toolInput.task_id`)
 TEXT_CAP = 200
 DETAIL_CAP = 2000  # a failed turn's `errorDetails`, as logged outside a capture run
+# the plan's limit, told by the status in `errorDetails` and never by `error`, which files the 402 under
+# `invalid_request` and a throttle under `rate_limit` (§4.3 *The plan's limit*): the tool's own test for its dialog
+LIMIT_STATUS = "API error (status 402"
+CREDIT_STATUS, CREDIT_WORDS = "API error (status 403", "run out of credits"
+FREE_ALLOWANCE = "subscription:free-usage-exhausted"
 SHELL_TOOL = "run_terminal_command"  # the tool's shell tool, both guards' (§4.3 *The kill guard and the wait guard*)
 # tools whose `toolInput.command` runs a shell command unasked under `--always-approve`: the kill guard's
 COMMAND_TOOLS = {SHELL_TOOL, "monitor"}
@@ -125,13 +132,29 @@ def translate(payload: dict[str, Any]) -> dict[str, Any] | None:
             text = str(payload.get("message") or "a tool asks for permission")[:TEXT_CAP]
             return {**out, "state": "needs-you", "pending": {"kind": "permission", "text": text}}
         if kind == "idle_prompt":
-            return {**out, "state": "idle", "pending": None, **_turn(turn, start=False)}
+            return {**out, "state": "idle", "pending": None, "backstop": True, **_turn(turn, start=False)}
         return None
     if ev == "Stop" and payload.get("reason") != END_TURN:
         return None  # the observe-only stop at the session's end, whatever its `promptId`
+    if ev == "StopFailure" and (said := limit_text(payload)):
+        pending = {"kind": "limit", "text": f"Grok Build: {said[:TEXT_CAP]}"}
+        return {**out, "state": "limited", "pending": pending, **_turn(turn, start=False)}
     if ev == "Stop" or ev in TURN_ENDS:
         return {**out, "state": "idle", "pending": None, **_turn(turn, start=False)}
     return None
+
+
+def limit_text(payload: dict[str, Any]) -> str | None:
+    """A `StopFailure`'s `errorDetails`, on one line, where it says the plan is used up (§4.3 *The plan's limit*):
+    a 402 whatever its words, a 403 that says the credits ran out, or a free plan's allowance. None for every
+    other, a missing one among them."""
+    details = _get(payload, "errorDetails", "error_details")
+    if not isinstance(details, str):
+        return None
+    limit = details.startswith(LIMIT_STATUS) or FREE_ALLOWANCE in details
+    if not limit and not (details.startswith(CREDIT_STATUS) and CREDIT_WORDS in details):
+        return None
+    return " ".join(details.split())
 
 
 def _child(payload: dict[str, Any], ev: str) -> dict[str, Any] | None:
@@ -256,8 +279,8 @@ def report(params: dict[str, Any], session: str) -> Any:
 
 
 def failure_entry(payload: dict[str, Any]) -> str | None:
-    """A `StopFailure`'s entry for the hook's log (§4.3 *No `limited` yet*, TD-2965): `error`, the turn's
-    `promptId` and `errorDetails` (cut to `DETAIL_CAP`), the fields `translate` drops. None for any other event."""
+    """A `StopFailure`'s entry for the hook's log (§4.3 *The plan's limit*, TD-2965): `error`, the turn's
+    `promptId` and `errorDetails` (cut to `DETAIL_CAP`), limit or not. None for any other event."""
     if payload.get("hook_event_name") != "StopFailure":
         return None
     error = payload.get("error")

@@ -54,6 +54,8 @@ from shiftlead.ending import (
     ending_hover,
     ending_unnamed,
     exit_words,
+    gate_move,
+    gate_number,
     own_work,
     pill_of,
     restart_words,
@@ -811,11 +813,9 @@ def view(
     # a record with no agent is closed without the checks (§4.5a *A record with no agent*): Close is
     # offered wherever it is drawn, and closing it kills the shell and reaps nothing
     d["ready_ok"] = (bool(d["ready"]) and all(ok for _, ok in d["ready"])) or not d["agent"]
-    d["close_confirm"] = (
-        f"Close {s.get('name')}? It is killed and its worktree reaped unless that would lose something."
-        if d["agent"]
-        else f"Close {s.get('name')}? The shell is killed; the directory is left as it is."
-    )
+    # §4.5 *What asks first* (TD-3440): an agent's close asks nothing; a shell's has no conversation to resume
+    shell_ask = f"Close {s.get('name')}? The shell is killed; the directory is left as it is."
+    d["close_confirm"] = "" if d["agent"] else shell_ask
     d["not_ready"] = [name for name, ok in d["ready"] if not ok]  # what *more ▾ → Close* says it waits on
     # §4.2 *A shell that never ends*, §4.5a *Close session* (TD-761): on the person's own session, a
     # checklist whose only failing row is a shell past `SHELL_WAIT` offers *more ▾ → Close*, its confirm
@@ -987,7 +987,7 @@ def brief_unsent(s: Mapping[str, Any]) -> dict[str, str] | None:
     return {"text": text, "full": full}
 
 
-def gated_view(raw: Any) -> dict[str, str] | None:
+def gated_view(raw: Any, now: datetime | None = None) -> dict[str, str] | None:
     """design §4.5a **paused · usage** mark (§6 *Usage gate*, TD-100 slice 3): the record's `gated`
     as the words a card's slot and the Focus header show — *paused · usage — grind week 75% ≥ 70%,
     line moves 14:00 · pause sent* — composed from the mark's own fields, never from anything the
@@ -998,16 +998,14 @@ def gated_view(raw: Any) -> dict[str, str] | None:
     pct, line = raw.get("pct"), raw.get("line")
     if any(isinstance(n, bool) or not isinstance(n, int | float) for n in (pct, line)):
         return None  # a bool is an int to isinstance, and `True%` is no reading
-    prof = str(raw.get("profile") or "default")
     # under a team's reserve priority (§6, TD-146) the line is the team's, and the words say whose
     te = raw.get("team_extra") if isinstance(raw.get("team_extra"), dict) else {}
     n = te.get("n")
     team = f" ({te.get('team')} +{n})" if te.get("team") and isinstance(n, int) and not isinstance(n, bool) else ""
-    text = f"paused · usage{team} — {prof} {raw.get('label') or '?'} {pct:g}% ≥ {line:g}%"
-    if nxt := _clock(raw.get("next")):
-        # a flat reserve's line moves only at the reset, where the honest word is *resets* (§4.5a)
-        same = instant(raw.get("next")) is not None and instant(raw.get("next")) == instant(raw.get("resets"))
-        text += f", {'resets' if same else 'line moves'} {nxt}"
+    text = f"paused · usage{team} — {gate_number(raw, now)}"
+    # a flat reserve's line moves only at the reset, where the honest word is *resets* (§4.5a)
+    if move := gate_move(raw, now):
+        text += f", {move}"
     if raw.get("sent_at"):
         text += " · pause sent"
     since = _clock(raw.get("since"))

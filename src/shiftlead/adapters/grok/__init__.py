@@ -30,7 +30,11 @@ from sessionorc import logins as logins_mod
 from sessionorc import settings as settings_mod
 from sessionorc.adapters import (
     HANDOFF_TURNS,
+    Conversation,
+    ExternalSession,
     LaunchSpec,
+    Link,
+    Prompt,
     Transcript,
     account_match,
     handoff_turns,
@@ -38,9 +42,13 @@ from sessionorc.adapters import (
     plain_name,
     read_version,
     same_home,
+    shell_tasks,
+    tool_below,
 )
+from sessionorc.identity import LinuxProc, ProcReader
+from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
-from sessionorc.screen import painted_text
+from sessionorc.screen import Manifest, Match, painted_text
 from sessionorc.tmux import PaneInfo
 from shiftlead import profiles as profiles_mod
 from shiftlead.adapters.grok import launch_home as launch_home_mod
@@ -48,6 +56,12 @@ from shiftlead.adapters.grok import transcript as transcript_mod
 from shiftlead.profiles import Profile
 
 NAME = "grok"
+RULES_FILE = Path(__file__).with_name("screen_rules.toml")  # what no hook tells (§4.3, TD-3615)
+INSTRUCTIONS_FILE = "AGENTS.md"  # in the tool's home (read on 1.0.116: a marker in it reaches the model)
+ACTIVE_SESSIONS = "active_sessions.json"  # under each home: the sessions a running `grok` holds open
+# a shell command's wrapper, a child of the `grok` process: `<shell> … -c <script>`, the script reading the command
+# into this name (captured on 1.0.116)
+SHELL_WRAPPER = "__grok_user_cmd"
 ADAPTER_FLAG = "--adapter"  # `shiftlead-hook --adapter grok`, read from argv before any import (§4.1)
 OWN_HOME = Path("~/.grok")  # the tool's own default home, never written (§4.2a `own_home`)
 BINARY = OWN_HOME / "bin" / "grok"  # the install's link, by absolute path (§4.3 `launch`)
@@ -151,6 +165,16 @@ ENV_KEYS = ("HOME", "GROK_", "XAI_")
 # history above with the same `❯` and no box, and a permission or question dialog takes the box's place (`┃` rows).
 COMPOSER_TOP, COMPOSER_BOTTOM = "╭", "╰"
 COMPOSER_ROW = re.compile(r"^\s*│\s*❯ ?")
+# The usage-limit dialog (design §4.3 *The limit's dialog*, TD-3626; captured on 1.0.116): a `┃` row that is one of its
+# four headings and, below it, the foot naming Shift+x, both in the last `LIMIT_DIALOG_ROWS` rows. `X` closes it with
+# nothing chosen; an Enter would take *Upgrade tier*
+LIMIT_DIALOG_ROWS = 20
+LIMIT_HEADING = re.compile(
+    r"┃\s*(?:You hit your weekly limit\.|You['’]ve hit your spending cap\."
+    r"|You['’]ve hit the credit limit for your plan\.|You hit your free usage limit\.)"
+)
+LIMIT_FOOT = re.compile(r"Shift\+x\s*:\s*dismiss")
+LIMIT_DISMISS_KEY = "X"
 # The terminal title (read 2026-11-14 on 1.0.77): `<name> - grok` at rest, `grok` before the tool names the session,
 # `<spinner> - <activity> - <name> - grok` in a turn (a braille spinner glyph) and `⚠  Action Required - <spinner> -
 # <activity> - <name> - grok` while a permission waits. A question tool's wait shows the spinner, so the title is
@@ -202,17 +226,22 @@ class GrokAdapter:
     label = "Grok"  # the tool's display name: the usage chip's first word, never a key (§4.3, TD-122)
     state_source: Confidence = "hook"
     scratch_env: str | None = None  # Grok Build names no temp variable of its own: `TMPDIR` (§4.3, §4.6)
+    instructions_file = INSTRUCTIONS_FILE  # what a login with its own folder does not load (§4.9e, TD-3418)
     own_home = OWN_HOME.expanduser()  # a profile names a config_dir of its own (§4.2a, TD-1550)
     permission_channel = False  # a Grok hook cannot answer a prompt (§4.3 *No permission channel*)
     start_context = False  # no Grok hook hands the model context at the start (§4.3 `start_context`)
     asking_args = ASKING_ARGS  # added to an unattended launch under `permission_prompts: all` (§4.3, TD-823)
     skip_args = ALWAYS_APPROVE  # an unattended launch's own, which skip its prompts (§4.3 `skip_args`, TD-2071)
-    # the optional methods it has, tested by the conformance suite (design §4.3, TD-112): the reads of its
-    # transcript come with TD-1637's later slices
+    marks_errors = True  # a tool call's `status` `failed` (design §4.3 `read_transcript`, TD-3614)
+    # its `spend` reads a subscription's turns, priced by the tool itself; a metered profile (an API key) has no
+    # launch here, so the load refuses one (§4.3 *Sign-in, and the subscription*)
+    metered_spend = False
+    # the optional methods it has, tested by the conformance suite (design §4.3, TD-112)
     implements: frozenset[str] = frozenset(
         {
             *("composer", "title", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
             *("models", "model_family", "model_arg", "new_home", "make_home", "handoff", "credentials_ok"),
+            *("background", "context", "conversations", "links", "prompts", "spend", "limit_dialog"),
         }
     )
     # its title does not tell a question tool's wait from a turn's spinner (§4.3 *The title as the check*)
@@ -221,9 +250,17 @@ class GrokAdapter:
     # the spinner line (a braille glyph) with its elapsed timer, and a running tool's `◆ <what>… 11s` line
     volatile_rows = (r"^\s*[\u2800-\u28ff]\s", r"^\s*◆ .*…\s+(\d+[hm]\s*)*\d+(\.\d+)?m?s\s*$")
 
-    def __init__(self, binary: str | None = None, hook_cmd: str | None = None):
+    def __init__(
+        self,
+        binary: str | None = None,
+        hook_cmd: str | None = None,
+        rules: Path | str | None = None,
+        proc: ProcReader | None = None,
+    ):
         self.binary = binary or str(BINARY.expanduser())
         self._hook_cmd = hook_cmd
+        self.rules = Manifest.load(rules or RULES_FILE)
+        self.proc = proc or LinuxProc()  # whether a listed session's process is alive
 
     def tool_version(self, env: Mapping[str, str]) -> str | None:
         """The tool's version at a seat's launch (§4.3 *An upgraded seat tool asks for the smoke*, TD-1650)."""
@@ -285,6 +322,15 @@ class GrokAdapter:
     def classify(self, pane: PaneInfo | None, tail: list[str]) -> State | None:
         return None  # hook-fed: the state comes from the hooks
 
+    def explain(self, tail: list[str]) -> Match | None:
+        """The screen-rule verdict on what no hook reports (design §4.3 *The third adapter: Grok Build*, TD-3615):
+        the sign-in screen. Blank rows under the last painted one are dropped, so a rule's `region` counts from
+        there."""
+        rows = [painted_text(r).rstrip() for r in tail]
+        while rows and not rows[-1]:
+            rows.pop()
+        return self.rules.explain(rows)
+
     def composer(self, tail_raw: list[str]) -> str | None:
         """The text in the composer (design §4.3 `composer`): the `❯` row of the last box on screen, its right
         border and padding stripped; "" when it holds nothing; None when no box is on screen (a permission or
@@ -299,6 +345,19 @@ class GrokAdapter:
             if m := COMPOSER_ROW.match(row):
                 return row[m.end() :].rstrip().removesuffix("│").strip("\xa0 ")
         return None
+
+    def limit_dialog(self, tail_raw: list[str]) -> str | None:
+        """The key that closes the usage-limit dialog with nothing chosen (design §4.3 `limit_dialog`), where the
+        dialog is on screen: a `┃` row that is one of its headings and, below it, its foot's *Shift+x:dismiss*. None
+        otherwise, so prose that quotes it in the transcript, which carries neither on such a row, matches nothing."""
+        rows = [painted_text(r).strip() for r in tail_raw]
+        while rows and not rows[-1]:
+            rows.pop()
+        rows = rows[-LIMIT_DIALOG_ROWS:]
+        head = next((i for i in reversed(range(len(rows))) if LIMIT_HEADING.fullmatch(rows[i])), None)
+        if head is None or not any(LIMIT_FOOT.search(r) for r in rows[head + 1 :]):
+            return None
+        return LIMIT_DISMISS_KEY
 
     def title(self, pane_title: str) -> str | None:
         """The session's name as the tool holds it (design §4.3 `title`): the title less its ` - grok` suffix and
@@ -315,6 +374,66 @@ class GrokAdapter:
         return text.strip() or None
 
     # -- reads (design §4.3 *Reads*) ---------------------------------------------------------------
+
+    def background(self, pid: int, proc: ProcReader) -> list[dict] | None:
+        """The tool's live background commands and monitors under the pane's process `pid` (design §4.3
+        `background`, §4.2 *A background shell task*): `[{pid, start, cmd}]`, the shell wrappers that are
+        children of the first `grok` from there (`tool_below`). A foreground command's looks the same, so the
+        core reads only at rest. None when no `grok` is found."""
+        tool = tool_below(pid, proc, os.path.basename(self.binary)[:15])
+        if tool is None:
+            return None
+        return shell_tasks([tool], proc, _is_wrapper)
+
+    def external_sessions(self) -> list[ExternalSession]:
+        """Live Grok sessions on this host, whatever started them (design §4.3 *Reads*): each home's
+        `active_sessions.json` — every profile's, and the tool's own default, where a hand-started `grok` runs.
+        A row whose process is gone, or is now another (`pid_start` is its start in clock ticks), is dropped.
+        One per process and directory, the last opened: a `/clear` leaves the conversation before it listed
+        beside the new one, in its directory, and only the new one's id is a record's; one process holds other
+        sessions open in other directories (`/fork --worktree`), each its own row here. Raises on a list that
+        cannot be read, so the core holds this adapter blind rather than see nobody."""
+        profs, _ = profiles_mod.load()
+        homes = [Path(p.config_dir).expanduser() for p in profs.values() if p.adapter == self.name and p.config_dir]
+        homes.append(self.default_home(os.environ))
+        newest: dict[tuple[int, int, str], tuple[str, Path, dict]] = {}
+        seen: set[Path] = set()
+        for home in homes:
+            if home.resolve() in seen:
+                continue
+            seen.add(home.resolve())
+            try:
+                rows = json.loads((home / ACTIVE_SESSIONS).read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                continue
+            for row in rows:
+                pid, start, sid = row.get("pid"), row.get("pid_start"), row.get("session_id")
+                if not (isinstance(pid, int) and isinstance(sid, str) and row.get("cwd")):
+                    continue
+                st = self.proc.stat(pid)
+                if st is None or st.start != start:
+                    continue
+                opened = str(row.get("opened_at") or "")
+                key = (pid, start, str(row["cwd"]))
+                if key not in newest or opened > newest[key][0]:
+                    newest[key] = (opened, home, row)
+        out = []
+        for opened, home, row in newest.values():
+            sid = row["session_id"]
+            log_path = transcript_mod.find(transcript_mod.sessions_root(home), sid)
+            title = transcript_mod.summary(log_path).get("generated_title") if log_path else None
+            at = instant(opened)
+            out.append(
+                ExternalSession(
+                    adapter=self.name,
+                    cwd=str(row["cwd"]),
+                    name=title if isinstance(title, str) and title else sid,
+                    tool_id=sid,
+                    status=None,  # the list says nothing of what the session is doing
+                    started=at.timestamp() if at else None,
+                )
+            )
+        return out
 
     def transcript_roots(self) -> list[Path]:
         """Every directory Grok Build keeps transcripts under (design §4.3, §9 invariant 16, TD-1945): each of its
@@ -368,6 +487,81 @@ class GrokAdapter:
         names its model; None where there is no log or it names none."""
         p = self.transcript_path(session_id, cwd, profile)
         return None if p is None else transcript_mod.model(p)
+
+    def context(self, session_id: str, cwd: Path, profile: str = "") -> dict | None:
+        """The session's context size now (design §4.3 `context`, §6 rule 5). None when it cannot tell."""
+        p = self.transcript_path(session_id, cwd, profile)
+        if p is None:
+            return None
+        prof = _profile(profile)
+        return transcript_mod.context(p, Path(prof.config_dir).expanduser())
+
+    def conversations(self, cwd: Path, profile: str = "") -> list[Conversation] | None:
+        """Every session the profile's home holds for `cwd`, oldest first, a subagent's left out (design §4.3
+        `conversations`). None when the profile is unknown or names no home, [] when there are none."""
+        prof = _profile(profile)
+        if prof is None or not prof.config_dir:
+            return None
+        return transcript_mod.conversations(transcript_mod.sessions_root(Path(prof.config_dir).expanduser()), cwd)
+
+    def links(self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0) -> tuple[list[Link], int] | None:
+        """The http/https URLs the session printed past byte `cursor` and the new cursor (design §4.3 `links`).
+        None when there is no log, or the profile is unknown."""
+        p = self.transcript_path(session_id, cwd, profile)
+        if p is None:
+            return None
+        try:
+            return transcript_mod.links(p, cursor)
+        except OSError:
+            return None
+
+    def prompts(
+        self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0
+    ) -> tuple[list[Prompt], str | None, int] | None:
+        """The prompts the log holds past byte `cursor`, the first reply line before any of them and the new
+        cursor (design §4.3 `prompts`). None when there is no log, or the profile is unknown."""
+        p = self.transcript_path(session_id, cwd, profile)
+        if p is None:
+            return None
+        try:
+            return transcript_mod.prompts(p, cursor)
+        except OSError:
+            return None
+
+    def spend(self, profile: str, cursors: dict[str, int] | None = None) -> dict:
+        """Spend per turn for a profile (design §4.3 *Spend per turn*): `{turns, cursors, reason}`, every log under
+        the profile's home read from its cursor, sessions ShiftLead did not start included; a subagent's log is
+        skipped, its usage being in its parent's turn. `reason` is `ok`, or why nothing could be read, with the
+        cursors unchanged."""
+        before = {str(k): int(v) for k, v in (cursors or {}).items() if isinstance(v, int) and v >= 0}
+        prof = _profile(profile)
+        if prof is None or not prof.config_dir:
+            return {"turns": [], "cursors": before, "reason": "no_profile"}
+        root = transcript_mod.sessions_root(Path(prof.config_dir).expanduser())
+        if not root.is_dir():
+            return {"turns": [], "cursors": before, "reason": f"no sessions under {root}"}
+        try:
+            files = sorted(root.glob(f"*/*/{transcript_mod.LOG}"))
+        except OSError as e:
+            return {"turns": [], "cursors": before, "reason": f"unreadable: {root}: {type(e).__name__}"}
+        turns: list[dict] = []
+        after: dict[str, int] = {}
+        for p in files:
+            key = str(p)
+            try:
+                if p.stat().st_size == before.get(key, -1):
+                    after[key] = before[key]
+                    continue
+                doc = transcript_mod.summary(p)
+                if transcript_mod.is_subagent(doc):
+                    continue
+                got, after[key] = transcript_mod.turns(p, before.get(key, 0), p.parent.name, transcript_mod.cwd_of(doc))
+            except OSError:
+                if key in before:
+                    after[key] = before[key]
+                continue
+            turns.extend(got)
+        return {"turns": turns, "cursors": after, "reason": "ok"}
 
     def account_for(self, profile: str) -> str | None:
         """The account a profile naming this adapter runs under (§4.2a); None for any other (TD-1581)."""
@@ -554,6 +748,11 @@ class GrokAdapter:
             "GROK_HOME=<its config_dir> grok login (design §4.3)."
         )
         return {"key": f"missing:{self.binary}", "text": text}
+
+
+def _is_wrapper(argv: list[str]) -> bool:
+    """Whether a child's argv is the tool's command wrapper (§4.3 `background`): the script after `-c`."""
+    return "-c" in argv[:-1] and SHELL_WRAPPER in argv[argv.index("-c") + 1]
 
 
 def _has_rules(doc: dict) -> bool:
