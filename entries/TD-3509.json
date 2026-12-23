@@ -2,16 +2,17 @@
  "id": "TD-3509",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3509",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3509",
  "pr": 6598,
- "entered_at": "2026-12-23T17:20:05Z",
+ "entered_at": "2026-12-23T17:25:15Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d896dc551209551e8185da224d61897af6f46711",
+   "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T17:20:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Fifth read of #6598 at 0505f19a: ready. The fourth read's two findings are answered: lifts/ heads get an order of their own that the filing and red rules pass over, and the synopsis says only a reviewer's verdict comment stops the merge. Paul's answer is carried into the design and TD-3632's Done when. 3 minor findings, none blocking. (1) docs/design/6-policies.md rule 13 'Left to the person' counts a lifts PR's Queue item and keeps its stuck row out of the Inbox only 'while it holds an entry up'. A lifts PR holding none has no item, so rule 13 as written would read it and, after a day, draw a stuck row in the Inbox (it names no entry). \u00a74.4, \u00a74.5, \u00a74.5a, the synopsis and TD-3632's Done when say it is drawn nowhere and never in the Inbox. TD-3632's Fix has red_row_orders count the order as left to the person, which reads the other way. Say in rule 13 that such an order is left to the person, card or not. (2) docs/design/4.4-host-agent.md, the event runner paragraph (about lines 625-640: 'each lift its own PR', 'The home opens those PRs and merges none', 'a lift PR closed unmerged never reopened') carries no TD-3509 mark, though the PR body says old text stays marked. TD-3633's Fix does name it. (3) docs/design/4.9c-flows.md 'Pull requests nobody holds' names the kind lifts, but its list of the kinds the job record keeps (red, filing, handed, sync, lift, sweep, record, fix) and its brief-by-kind sentence leave it out.",
+   "by": "ao-shiftlead-first-read-td-3509",
+   "to": "second-read",
+   "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3509",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T17:20:58Z",
+    "ended": "2026-12-23T17:25:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1761800,
+      "cache_write": 139604,
+      "input": 34,
+      "output": 12768,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8624
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 134,
+      "output": 80188,
+      "cache_read": 8526553,
+      "cache_write": 656109,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2792
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T17:25:15Z"
   }
  ],
  "intent": null,
