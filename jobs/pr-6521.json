@@ -6,21 +6,21 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6521",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261222T220058Z",
  "pr": 6521,
- "entered_at": "2026-12-23T00:00:14Z",
+ "entered_at": "2026-12-23T00:02:24Z",
  "counts": {
   "fact-check:refused": 1,
   "build:work-pushed": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "3cd9365bbf29a069449cf90644d8d0741faa6278",
+   "head": "81b245e1755f017cc7259cafb9c2d537b68c0848",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -52,6 +52,15 @@
    "to": "fact-check",
    "head": "81b245e1755f017cc7259cafb9c2d537b68c0848",
    "at": "2026-12-23T00:00:14Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-fact-check-job-pr-6521",
+   "to": "merge",
+   "head": "81b245e1755f017cc7259cafb9c2d537b68c0848",
+   "at": "2026-12-23T00:02:24Z"
   }
  ],
  "closed_at": null,
@@ -62,5 +71,9 @@
   "README.md"
  ],
  "opened_at": "2026-12-22T22:32:06Z",
- "merging": null
+ "merging": {
+  "head": "81b245e1755f017cc7259cafb9c2d537b68c0848",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
