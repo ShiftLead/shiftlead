@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "design",
- "holder": "ao-shiftlead-design-td-3343",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-22T17:35:12Z",
@@ -18,7 +18,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Park: close #6283 unmerged, and hold TD-3343 behind TD-3507. Once TD-3507's design is written, re-read this against it and keep only what is left.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "f74b31e1bbb7501f1e7594058db9212b271f0f37",
@@ -774,9 +774,96 @@
    "to": "design",
    "head": null,
    "at": "2026-12-22T17:35:12Z"
+  },
+  {
+   "from": "design",
+   "outcome": "other",
+   "reason": "TD-3507's design is not written (Open, no stage record, no pull request), and Paul's words hold this entry until it is. Nothing was designed and no pull request was opened for it. The home offered the entry although it is Blocked by TD-3507, since an open stage record's offer does not read blockers; noted on TD-3536 in #6537.",
+   "by": "ao-shiftlead-design-td-3343",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-design-td-3343",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T01:32:59Z",
+    "ended": "2026-12-23T01:34:48Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 769108,
+      "cache_write": 107148,
+      "input": 18,
+      "output": 6917,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1494
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 11162,
+      "output": 159672,
+      "cache_read": 23741519,
+      "cache_write": 1067041,
+      "turns": 185,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 16.5227
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T01:34:48Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should the design for counting each question once on a Queue card keep waiting for the design that keeps your questions in one place?",
+  "context": "TD-3507's design is not written (Open, no stage record, no pull request), and Paul's words hold this entry until it is. Nothing was designed and no pull request was opened for it. The home offered the entry although it is Blocked by TD-3507, since an open stage record's offer does not read blockers; noted on TD-3536 in #6537.",
+  "answers": {
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Design it now \u2014 a session writes the design at once against how things work at that moment, and reviews read it again": "design",
+   "Drop it \u2014 nobody designs it, and the home closes the entry": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A Queue card can show one question twice, as the entry's own question and as its copy on the board, and count both. You parked this behind TD-3507, which would keep each question on its entry alone. A session was started on it early by mistake and has changed nothing in the design.",
+   "rounds": [],
+   "open": "Whether anything is left to fix once TD-3507 is designed, most likely a session's question and the item filed from it. Once that design is written, press Design it now.",
+   "links": [],
+   "full": "TD-3507's design is not written (Open, no stage record, no pull request), and Paul's words hold this entry until it is. Nothing was designed and no pull request was opened for it. The home offered the entry although it is Blocked by TD-3507, since an open stage record's offer does not read blockers; noted on TD-3536 in #6537.",
+   "recommend": "Not yet",
+   "because": "You asked for this wait, the other design is not written yet, and it will probably remove most of this problem.",
+   "by": "ao-shiftlead-design-td-3343"
+  },
+  "at": "2026-12-23T01:34:48Z",
+  "nonce": "89edeb21133e-e9ed2b7204c39810",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3343": {
