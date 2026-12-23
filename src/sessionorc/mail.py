@@ -27,6 +27,7 @@ from sessionorc import reading as reading_mod
 from sessionorc.instants import instant, must
 from sessionorc.models import (
     ALL_GRANTS,
+    ASK_KINDS,
     DEAD,
     PERSON,
     SYSTEM,
@@ -34,6 +35,7 @@ from sessionorc.models import (
     Session,
     clean_shots_at,
     clean_shots_ref,
+    entry_closed,
     has_control,
     has_permit,
     start_note,
@@ -761,6 +763,45 @@ def settled_words(e: Any) -> str | None:
     return None
 
 
+_CLOSED_WORDS = {
+    "lapsed": "lapsed · the sender went with its default",
+    "go_with_it": "closed · go with it",
+    "declined": "declined · the sender was told",
+    "asker_gone": "closed · the asker is gone",
+}
+
+
+def closed_words(e: Any, *, sent: bool = False, sender: str = "", replier: str = "") -> str | None:
+    """What became of a closed question, in the words every surface draws (§4.10 *One place decides open, and one
+    gives a closed question's words*, TD-3436); None while nothing has closed it. `e` is an entry or its dict.
+    `sent` says the reader is its sender (the **Sent** card, `ao inbox --sent`), else a recipient (the Inbox row,
+    the Focus **Inbox**, `ao inbox`). `sender` names who asked, for a recipient; `replier` who answered, for the
+    sender. A close that is no question's (a director note's) is None."""
+    if not entry_closed(e):
+        return None
+    reason = _get(e, "closed_reason")
+    who = sender or _get(e, "from") or _get(e, "from_")
+    if reason in ("merged", "settled"):
+        return settled_words(e)
+    if reason in _CLOSED_WORDS:
+        return _CLOSED_WORDS[reason]
+    if reason == "withdrawn":
+        return "withdrawn" if sent else f"withdrawn by {who}"
+    if reason == "asked_person":
+        return "passed to the person" if sent else "closed · the asker took it to the person"
+    if reason == "rerouted":
+        return "routed around" if sent else "closed · routed around a seat that could not answer"
+    if reason == "not_clear":
+        return f"marked Not clear — back to {'be rewritten' if sent else who}"
+    if reason == "replied" or _get(e, "closed_by"):
+        if sent:
+            return f"answered by {replier}" if replier else "answered"
+        return f"answered by {_get(e, 'closed_by') or 'your reply'}"
+    if reason == "expired" or _get(e, "expired_at"):
+        return "expired"
+    return str(reason) if _get(e, "kind") in ASK_KINDS else None
+
+
 def self_decide_refusal(caller: Any) -> str:
     """TD-119, design §4.8: whatever it holds, a session never answers its own permission prompt."""
     return f"{caller} cannot decide itself: a session does not answer its own permission prompt (design §4.8)"
@@ -1363,10 +1404,10 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
             )
         else:
             text = "its session has ended: Works closes it; any other answer needs a board, and it named no repo"
-        confirm = (
-            "Go with it? Works closes it: nothing is written and nobody is told."
+        title = (
+            "Works closes it: nothing is written and nobody is told."
             if is_works(e.get("default"))
-            else "Go with it? Its default is written on the board, where a session picks it up."
+            else "Its default is written on the board, where a session picks it up."
         )
         return {
             "ref": ref,
@@ -1375,7 +1416,7 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
             "holders": [],
             "text": text,
             "build": True,
-            "confirm": confirm,
+            "title": title,
         }
     held = lease_holders(ref, records, now) if ref else []
     holders = [{"id": str(r.get("id") or ""), "name": str(r.get("name") or r.get("id") or "")} for r in held]

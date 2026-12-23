@@ -46,7 +46,7 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
     # a handed entry's the same, its id its own (TD-1497 slice 4)
     moves = which == "board" or bool(row.get("handed_row"))
     st = row.get("stuck") if moves and isinstance(row.get("stuck"), Mapping) else None
-    stuck = st if st is not None and not st.get("waiting_until") else None
+    stuck = st if st is not None and not st.get("waiting") else None
     kind = "stuck" if stuck else PR_KINDS.get(which) or str(row.get("kind") or "")
     head = [str(x.get("item") or row.get("id") or "")]
     if kind:
@@ -107,6 +107,9 @@ def _card_row_line(r: Mapping[str, Any]) -> str:
     """One row of the card's `Part of:` tree (§4.7 *The rows*), indented by its depth."""
     holder = r.get("holder") if isinstance(r.get("holder"), Mapping) else None
     state = str(r.get("state") or "")
+    limit = holder.get("limit") if holder and state == "limited" else None
+    if isinstance(limit, Mapping) and limit.get("word"):
+        state = str(limit["word"])  # the drawn word, *limited · 80%* (§4.4 *A holder a limit holds*, TD-3209)
     rest = [state] if state else [f"needs you ({r['needs']})"] if r.get("needs") else []
     name = str(holder.get("name") or holder.get("id") or "") if holder else ""
     if name and name not in state:

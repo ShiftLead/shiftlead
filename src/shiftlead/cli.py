@@ -65,6 +65,7 @@ from sessionorc.models import (
     Session,
     context_over,
     context_reading,
+    entry_open,
     is_ended,
     is_live,
     now_iso,
@@ -5829,17 +5830,6 @@ def _left(iso: str) -> str:
     return f"{secs // 86400}d"
 
 
-def _open_entry(e: dict[str, Any]) -> bool:
-    """Design §4.10 *One way of being closed*, for the dicts the RPC hands this command: open
-    exactly when it is an `ask` or a `steer` with no `closed_reason` — and, for entries
-    written before 2026-09-19, with no `closed_by` and no `expired_at`."""
-    if e.get("kind") not in ("ask", "steer"):
-        return False
-    if e.get("closed_reason"):
-        return False
-    return not (e.get("closed_by") or e.get("expired_at"))
-
-
 def _picked_text(e: dict[str, Any]) -> str:
     """The words of the answer an entry's `answer` index names (design §4.10 *Suggested answers*): a
     reply's own text, which the home checked is that answer word for word; on the question it
@@ -5853,20 +5843,16 @@ def _picked_text(e: dict[str, Any]) -> str:
     return text.split("\n", 1)[0] if isinstance(idx, int) else text
 
 
-def _inbox_status(e: dict[str, Any]) -> str:
+def _inbox_status(e: dict[str, Any], names: dict[str, str] | None = None) -> str:
     """What an entry's line says about where it stands (design §4.10 "One way of being closed"):
-    its `closed_reason` when it has one — `lapsed` for a `steer` whose bound passed, where nothing
-    failed — else how long is left on its bound, or that the person has paused its clock. An `ask`
+    a closed question's words (`mail.closed_words`, its asker named from `names`) with the time it
+    closed, else how long is left on its bound, or that the person has paused its clock. An `ask`
     to the person carries no bound at all, and says so."""
     parts = ["read" if e.get("read_at") else "unread"]
     if e.get("kind") in ("ask", "steer"):
-        when = e.get("closed_at") or e.get("expired_at") or ""
-        if e.get("closed_reason") == "replied" or e.get("closed_by"):
-            parts.append(f"closed by {e.get('closed_by') or 'a reply'}")
-        elif e.get("closed_reason"):
-            parts.append(f"{e['closed_reason']} {when}".strip())
-        elif e.get("expired_at"):
-            parts.append(f"expired {e['expired_at']}")
+        who = str(e.get("from") or "")
+        if words := mailmod.closed_words(e, sender=(names or {}).get(who, who)):
+            parts.append(f"{words} {e.get('closed_at') or e.get('expired_at') or ''}".strip())
         elif e.get("paused_at"):
             parts.append(f"open, paused by the person {_age(e['paused_at'])} ago")
         elif e.get("bound"):
@@ -5878,6 +5864,11 @@ def _inbox_status(e: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def _names() -> dict[str, str]:
+    """Each session's name by its id, as the pages name a sender and a recipient."""
+    return {str(s.get("id")): str(s.get("name") or s.get("id")) for s in call_sync("list")}
+
+
 def _sent(args: argparse.Namespace) -> int:
     """`ao inbox --sent` (design §4.9b, TD-075 step 4): this session's own outbox, oldest first —
     what it asked and answered, so a techlead answers this batch the way it answered the last."""
@@ -5886,13 +5877,20 @@ def _sent(args: argparse.Namespace) -> int:
     got = call_sync("inbox", sent=True)
 
     def prose() -> None:
+        # who answered is the reply's sender, and the reply sits in this session's own inbox: `hold` reads it
+        # stamping nothing (§4.10), as the **Sent** card's read does
+        answered: dict[str, str] = {}
+        if any(e.get("closed_by") for e in got["entries"]):
+            names = _names()
+            for r in call_sync("inbox", hold=True).get("entries") or ():
+                answered[r["id"]] = names.get(r["from"], r["from"])
         print(f"{got['id']}: {len(got['entries'])} sent")
         for e in got["entries"]:
             reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
             about = f" about {e['about']}" if e.get("about") else ""
-            state = f" · {e['closed_reason']}" if e.get("closed_reason") else ""
-            if words := mailmod.settled_words(e):  # the work settled it (§4.10, TD-1469): the FYI's words
-                state = f" · {words}"
+            words = mailmod.closed_words(e, sent=True, replier=answered.get(e.get("closed_by") or "", ""))
+            state = words or e.get("closed_reason")
+            state = f" · {state}" if state else ""
             to = ", ".join(e.get("to") or [])
             print(f"\n→ {to} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}{about}{state}")
             for line in str(e["text"]).splitlines() or [""]:
@@ -6150,6 +6148,9 @@ def cmd_inbox(args: argparse.Namespace) -> int:
         print(f"{whose}: {len(got['entries'])} shown, {got['unread']} unread")
         if got["id"] != "person" and (model := _own_model()):  # a seat's reply line, no command of its own (TD-1889)
             print(f"{MODEL_LINE}{model}")
+        # a withdrawn or Not clear question's words name its asker (§4.10, TD-3436), so only they ask for the names
+        closes = {e.get("closed_reason") for e in got["entries"]}
+        names = _names() if closes & {"withdrawn", "not_clear"} else {}
         for e in got["entries"]:
             about = f" about {e['about']}" if e.get("about") else ""
             reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
@@ -6157,7 +6158,7 @@ def cmd_inbox(args: argparse.Namespace) -> int:
             about += f" · for {e['direct_for']}" if e.get("direct_for") else ""
             head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}"
             head += f"{_folds(e)}{about}"
-            print(f"\n{head} · {_inbox_status(e)}")
+            print(f"\n{head} · {_inbox_status(e, names)}")
             if e["kind"] == "ask" and e.get("entry") is not None:  # what a seat's brief branches on (§4.7, TD-1576)
                 print(f"  {CARRIES_ENTRY}")
             if st := standing.get(e["id"]):
@@ -6189,7 +6190,7 @@ def cmd_inbox(args: argparse.Namespace) -> int:
             # design §4.10 *Suggested answers* (TD-070): an open question's answers, **numbered
             # from 1**, which is the number `ao msg --reply-to <id> --pick <n>` takes. The one that
             # is a `steer`'s default word for word is marked, since doing nothing takes it anyway.
-            if _open_entry(e):
+            if entry_open(e):
                 # the reading's labels, each with what it leads to, the recommended one marked (§4.10, TD-913)
                 leads = e.get("consequences") or []
                 for i, a in enumerate(e.get("answers") or [], 1):

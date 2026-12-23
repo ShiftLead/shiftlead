@@ -25,7 +25,7 @@ from sessionorc import ledgerboard as lb
 from sessionorc import mail as mail_mod
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant
-from sessionorc.models import is_ended
+from sessionorc.models import entry_closed, is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
@@ -54,6 +54,7 @@ from sessionorc.queue import refs as _refs
 from shiftlead import review as review_mod
 from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
+from shiftlead.ending import limit_words
 from shiftlead.org import DIRECTOR_TRIGGER
 
 from .common import _age, card_path, clauses, close_state, editor_file_link, promote_reading, said_text, stalled_title
@@ -500,7 +501,7 @@ def director_senders(fleet: Iterable[Mapping[str, Any]] | None) -> set[str]:
 def _mail_open(e: Mapping[str, Any]) -> bool:
     """A mail row that stands open (§4.10 *One way of being closed*): no `closed_reason`, `closed_by` or
     `expired_at`; a note stands open until it leaves the Inbox."""
-    return not (e.get("closed_reason") or e.get("closed_by") or e.get("expired_at"))
+    return not entry_closed(e)
 
 
 def mark_director(sections: Mapping[str, list[dict[str, Any]]], senders: Collection[str]) -> bool:
@@ -935,7 +936,18 @@ def _show(q: str, one_repo: bool) -> str:
     return q.rpartition("#")[2] if one_repo else q
 
 
-def _row(r: Mapping[str, Any], one_repo: bool, mentioned: Mapping[str, Any] | None = None) -> dict[str, Any]:
+def limited_holder(holder: Any, now: datetime | None = None) -> Any:
+    """A row's holder with `limit`, `limit_words`' word and hover, where a limit holds it (§4.5a *Queue card:
+    holder's word*, TD-3209); any other holder as it is."""
+    if not isinstance(holder, Mapping):
+        return holder
+    words = limit_words(holder, now)
+    return {**holder, "limit": words} if words else holder
+
+
+def _row(
+    r: Mapping[str, Any], one_repo: bool, mentioned: Mapping[str, Any] | None = None, now: datetime | None = None
+) -> dict[str, Any]:
     """A card's row (or its top entry) as the partials take it: `show`, `afters` (its `after`, TD-1130),
     `anchor` (the id a `/queue#TD-n` finds, its open rows alone), no `ext` — the Repo page's extras are not the
     Queue's — and `mentioned`, the first words of each item that names it beside another row, one per item
@@ -951,6 +963,7 @@ def _row(r: Mapping[str, Any], one_repo: bool, mentioned: Mapping[str, Any] | No
         "anchor": "" if r.get("archived") else _show(q, one_repo),
         "ext": None,
         "synopsis": synopsis_view(r.get("synopsis")),  # a design entry's own line ends its title with it (TD-1536)
+        "holder": limited_holder(r.get("holder"), now),
     }
 
 
@@ -999,11 +1012,7 @@ def stuck_line(e: Mapping[str, Any]) -> bool:
     entry's (slice 4): a board or handed row carrying `stuck` outside *Waiting on them* — drawn as the stuck row (its
     Open, no Start session, kind *stuck* in `ao card`), never a second row."""
     st = e.get("stuck")
-    return (
-        (e.get("row") == "board" or bool(e.get("handed_row")))
-        and isinstance(st, Mapping)
-        and not st.get("waiting_until")
-    )
+    return (e.get("row") == "board" or bool(e.get("handed_row"))) and isinstance(st, Mapping) and not st.get("waiting")
 
 
 def answered_case(e: Mapping[str, Any]) -> str:
@@ -1968,8 +1977,8 @@ def queue_view(
     mentioned = (mail or {}).get("mentioned") or {}
     shaped: list[dict[str, Any]] = []
     for c in cards:
-        top = _row(c["top"], one_repo, mentioned)
-        drawn = _tree([_row(r, one_repo, mentioned) for r in c.get("rows") or []], top)
+        top = _row(c["top"], one_repo, mentioned, now)
+        drawn = _tree([_row(r, one_repo, mentioned, now) for r in c.get("rows") or []], top)
         rows = [r for ln in drawn for r in (ln["fold"] if "fold" in ln else [ln["row"]])]
         wants = card_wants(((mail or {}).get("cards") or {}).get(str(c["id"])), str(top.get("qid") or ""), one_repo)
         status = _mail_status(str(c.get("status") or ""), wants)

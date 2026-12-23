@@ -49,6 +49,7 @@ from sessionorc.models import (
     PERSON,
     clean_shots_at,
     clean_shots_ref,
+    entry_open,
     has_control,
     is_ended,
     permission_entry,
@@ -217,6 +218,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     checkout_of,  # noqa: F401
     clauses,  # noqa: F401
     close_state,  # noqa: F401
+    closed_words,  # noqa: F401
     disk_title,  # noqa: F401
     editor_file,  # noqa: F401
     editor_file_link,  # noqa: F401
@@ -254,7 +256,6 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     rpc,  # noqa: F401
     run_log_name,
     said_text,  # noqa: F401
-    settled_by_work,  # noqa: F401
     shaped,  # noqa: F401
     short_date,  # noqa: F401
     stalled_title,  # noqa: F401
@@ -334,7 +335,6 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _board_split,  # noqa: F401
     _civil,  # noqa: F401
     _decided,  # noqa: F401
-    _entry_open,  # noqa: F401
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
     _gh_user_type_read,  # noqa: F401
@@ -2018,7 +2018,7 @@ def _reply(_p: Mapping[str, Any], b: Mapping[str, Any], kept: Any) -> list[tuple
         e = next((x for x in sections.get(sec) or () if not x.get("row") and str(x.get("id") or "") == ref), None)
         if e is None:
             continue
-        if e.get("kind") in (*PERSON_ASK_KINDS, "steer") and _entry_open(e):
+        if e.get("kind") in (*PERSON_ASK_KINDS, "steer") and entry_open(e):
             return [("id", ref)]
         if sec == "needs" and blocked_unreplied(e):
             return [("id", ref)]
@@ -6037,6 +6037,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         origin = page_origin(request)
         for e in got["entries"]:
             e["from_name"] = "person" if e["from"] == "person" else names.get(e["from"], e["from"])
+            e["closed_words"] = mail.closed_words(e, sender=e["from_name"])  # the pages draw what they are sent
             # the Reply dialog's line (§4.10 *When it is read*, TD-168): a reply reads as a note does
             e["reply_when"] = str(((records.get(e["from"]) or {}).get("read_when") or {}).get("note") or "")
             s = shaped(e.get("text"), origin)
@@ -6053,6 +6054,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             e["to_names"] = [name(x) for x in e.get("to") or ()]
             by = repliers.get(e.get("closed_by") or "")
             e["answered_by"] = name(by) if by else None
+            e["closed_words"] = mail.closed_words(e, sent=True, replier=e["answered_by"] or "")
             s = shaped(e.get("text"), origin)
             e["lead_html"], e["rest_html"] = str(s["lead"]), str(s["rest"])
         return got
