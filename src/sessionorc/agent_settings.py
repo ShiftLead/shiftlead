@@ -277,12 +277,14 @@ class SettingsMixin:
 
     async def _tools_gauges(self, read: dict[str, Any]) -> dict[str, Any]:
         """This host's `tools` read as it is answered (design §4.2b *The read*): `_tools_fill` with this host's lists,
-        and each login's `ended_records`, its own count of the records a Forget would leave reading nothing (TD-2288).
+        each login's `ended_records`, its own count of the records a Forget would leave reading nothing (TD-2288), and
+        `moved_while_running` where a session of this host runs on the login under another account (TD-2726).
         A read of a host not switched has none of them to fill."""
         if not read.get("switched"):
             return read
         filled = await self._tools_fill(read, self._login_lists_on(self.host))
         for card in filled["tools"]:
+            card["logins"] = [self._login_moved(str(card.get("adapter")), lg) for lg in card["logins"]]
             for lg in card["logins"]:
                 lg["ended_records"] = self._login_ended(f"{card.get('adapter')}:{lg.get('name')}")
         return filled

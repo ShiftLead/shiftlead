@@ -74,6 +74,23 @@ class LoginsMixin:
             if not is_ended(s) and logins.record_key(s.adapter, getattr(s, "login", None), s.profile) == lk
         ]
 
+    def _login_moved(self, adapter: str, lg: dict[str, Any]) -> dict[str, Any]:
+        """A card's login with `moved_while_running` among its `warnings` where a session of this host still runs on it
+        under another account than the login's (§4.2b *A running session follows its login*, TD-2726): matched by
+        `logins.record_key`, as `_login_users` does, but a `scheduled` record runs nothing yet. None where either has
+        no account to differ. A new dict and list, so the kept read is never written."""
+        account, lk = lg.get("account"), f"{adapter}:{lg.get('name')}"
+        if not account or not any(
+            s.account
+            and s.account != account
+            and not is_ended(s)
+            and s.state != "scheduled"
+            and logins.record_key(s.adapter, s.login, s.profile) == lk
+            for s in self.sessions.values()
+        ):
+            return lg
+        return {**lg, "warnings": [*(lg.get("warnings") or []), "moved_while_running"]}
+
     def _login_ended(self, lk: str) -> int:
         """This host's ended records (closed or exited, a suspended one among them) whose login key is the login's
         (§4.9e *A record's `profile`*, TD-2288): what a Forget leaves reading nothing until the folder is added again.
