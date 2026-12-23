@@ -2,17 +2,18 @@
  "id": "TD-3485",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3485",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3485",
  "pr": 6543,
- "entered_at": "2026-12-23T04:03:34Z",
+ "entered_at": "2026-12-23T04:07:14Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "fbd412a635f21f0a8f8ea786d5888f4e8ad60bc1",
+   "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -233,6 +234,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T04:03:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 3db9d6ff6. Ready: the met test, q, one build per event and the Queue-first order hold against rows.py, readcount.py and agent_tick.py. Two minor findings, neither blocks. (1) Older text in \u00a74.4 was not brought along: *The rows a page draws* (line 2797) still says a repos or queue event asks a build at once, with no exception for one the kept rows hold; *The Queue* (line 4216) still lists the queue event's counts as n, inbox rev and rank, without q. TD-3580/3581 should fix both. (2) *A move is told once its Queue is derived* counts the sync among writers inside the tick. It is a detached task (agent_promote.py:81 starts _sync_pass), and its repos events (agent_sync.py:267, and :359-362) go out before any Queue pass, so those moves can still take two builds.",
+   "by": "ao-shiftlead-first-read-td-3485",
+   "to": "second-read",
+   "head": "3db9d6ff6d6c7888ffb3d6539b5591b41aa0a735",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3485",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T04:03:58Z",
+    "ended": "2026-12-23T04:07:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1742698,
+      "cache_write": 158027,
+      "input": 30,
+      "output": 20277,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0092
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 13311,
+      "cache_read": 846880,
+      "cache_write": 123920,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7135
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T04:07:14Z"
   }
  ],
  "intent": null,
