@@ -371,7 +371,9 @@ def test_the_queue_page_strips_a_held_members_block_on_another_card(tmp_path, mo
     design = card(row("r", "TD-050", "the design"), [row("r", "TD-051", "build one", depth=1, parent="r#TD-050")])
     other = card(row("r", "TD-053", "build three"), place=2)
     q = {"cards": [design, other], "completed": [], "other_work": []}
-    html = _client(tmp_path, monkeypatch, due=False, queue=q).get("/queue").text
+    c = _client(tmp_path, monkeypatch, due=False, queue=q)
+    html = c.get("/queue").text
     on = html[html.index('data-card="r#TD-053"') :]
     assert 'data-answer="Keep"' not in on, "TD-053 draws no block of its own on its card"
-    assert "One more round on TD-050?" in on, "it is named as covered by the line on TD-050's card"
+    # *mentioned in n items* is the card's page's (§4.5 screen 12 *⋯*, TD-3494)
+    assert "One more round on TD-050?" in c.get("/card/r%23TD-053").text
