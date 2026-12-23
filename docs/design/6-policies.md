@@ -1799,6 +1799,13 @@ is agent code and needs no grant; a session doing the same work does.
            entry's work here: one the seat has an order for reads *no team of <repo> is started*, and any other
            the last, which is as true of it.
 
+         **One whose entry waits is not read** (*designed, not built*, TD-3762). A pull request no record carries that
+         the reading's `pr_orders.entry_waits` names (§4.4 *A pull request whose entry waits is no work order*), held by
+         a session or not, whatever its checks, is parked until its entry's gate lifts. It would otherwise read
+         *no session holds it and no flow carries it* and make the card *needs you* over a date the person set. Its
+         `stuck_open` entry is kept with `asked` set, as while it is left to the person (below), so the lift gives it a
+         whole wait. One a record carries is read by its record, as above.
+
          **Its clock.** Its open time is the latest of:
          - the pull request's **`updated`**: the forge's own, which a push, a comment and a review move —
            GitHub's `updatedAt` (`reports.OPEN_PR_FIELDS`) and GitLab's `updated_at`, which
