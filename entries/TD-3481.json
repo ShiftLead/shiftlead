@@ -2,22 +2,29 @@
  "id": "TD-3481",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3481",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3481",
  "pr": 6550,
- "entered_at": "2026-12-23T03:13:02Z",
+ "entered_at": "2026-12-23T03:22:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "00e1f232739e07ec2fd2b5f3c1e27d7cef89f9da",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T03:13:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 00e1f2327. The behaviour is right: I found no fault in the server's validator, the page's 304 handling, or the bar's recount. The changed and new tests pass in a clone (117), and on the seeded home the pages' own first reads, with their real queries, are answered 304. One thing blocks, and it is in the pull request's evidence, not its code. 1. BLOCKING - the UI check says \"Nothing is drawn differently, so there is no screenshot\", and that is not so. Folding or opening a group, and making or dropping a pick or a find, now redraws the Queue's bar at once: with an ask that arrived while its group was folded, opening the group turns \"up to date\" into \"1 new ask for you\" with Refresh, floating. On main toggleGroup calls applyGroups() alone and the bar stays as it was until the next read's patch. The UI check has no line for this, the one change a person can see. This repo's rule (docs/briefs/reviewer.md, design 4.9b \"A UI change is verified by its builder\") wants a line per check and its screenshots under docs/mockups/reviews/. Wanted: a UI check line for the bar over a fold and a pick, read on the scratch home, a cropped screenshot or two of it (before and after opening the group), and the \"nothing is drawn differently\" line taken out. 2. Not blocking - a Done-when clause is claimed and not tested. \"The menu closed, that card is drawn from the held reading with no read\": test_a_hidden_draw_that_keeps_a_menu_card_owes_it closes the menu and in the same step shows the page again, which asks a read that brings the words anyway. With `passed ||` taken out of the Queue's release() that test still passes. The code is right: closing the menu while the page stays hidden draws the card with 0 reads, and with that mutation it does not. Close the menu without T.hide(false), and assert the words and T.log.length === 0. Two smaller gaps of the same list: the `rest` case never asserts that Up next's rest is read with no If-None-Match, and the hidden card's page whose id left is only read asked whole, never by a plain hidden read. 3. Not blocking - the digest's time is in no named step. part_etag runs in part_page outside timing.step(\"render\"), on the UI's loop, on every Queue and card read and page load. The entry reckoned the hash at a millisecond; the regex pass makes it about 30 ms on the seeded 600 KB part and about 85 ms on the seeded whole one of 1.9 MB (measured on this machine under load). Design 4.5 \"Measured on every load\" wants no wait in no named step: time it, under render or a step of its own.",
+   "by": "ao-shiftlead-review-td-3481",
+   "to": "build",
+   "head": "00e1f232739e07ec2fd2b5f3c1e27d7cef89f9da",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3481",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T03:14:24Z",
+    "ended": "2026-12-23T03:22:15Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 730139,
+      "cache_write": 143868,
+      "input": 16,
+      "output": 12158,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5402
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T03:22:15Z"
   }
  ],
  "intent": null,
