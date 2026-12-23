@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3611",
+ "holder": null,
  "branch": "build-td-3611",
  "pr": 6690,
  "entered_at": "2026-12-23T22:53:47Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "952ddceeb302f85dec1755a19d8e09a61ae32081",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "952ddceeb302f85dec1755a19d8e09a61ae32081",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -264,6 +269,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:53:47Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 952ddceeb. Both findings of the first review are fixed; the conformance suite (gap test included), contract-doc, docs-list and history tests pass, and lint is clean. The entries the gaps name are open on main today. One minor finding, not blocking: docs/history/TD-3611.md's last line says 'no shipped tool lacks both', and TD-3612's Done when says the same, but by this pull request's own gaps Claude Code lacks both usage and limited until TD-3770 lands. It is true by the time TD-3612 can be built, since that waits on TD-3770, so no builder is misled.",
+   "by": "ao-shiftlead-protected-read-td-3611",
+   "to": "merge",
+   "head": "952ddceeb302f85dec1755a19d8e09a61ae32081",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3611",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:54:54Z",
+    "ended": "2026-12-23T23:07:01Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 507605,
+      "cache_write": 91892,
+      "input": 14,
+      "output": 5294,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9426
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T23:07:01Z"
   }
  ],
  "intent": null,
@@ -299,6 +345,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "952ddceeb302f85dec1755a19d8e09a61ae32081",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
