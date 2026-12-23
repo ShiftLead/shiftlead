@@ -2,17 +2,18 @@
  "id": "TD-3617",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3617",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3617",
  "pr": 6652,
- "entered_at": "2026-12-23T18:03:41Z",
+ "entered_at": "2026-12-23T18:06:56Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5ac07a9307f8fa40d173042d142742fcd743d9f9",
+   "head": "8ec9409192679cc4d2f811457c5ab56657003048",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -185,6 +186,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:03:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 8ec940919. The earlier blocking finding is fixed: \u00a74.3, the history, TD-3611 and TD-3617's archive line now say a launch can add to the system prompt, and TD-3752 is filed for the build. Checked against the installed 0.66.0 source: getGlobalMemoryPaths loads every context.fileName name from <home>/.gemini/, resolveEnvVarsInString expands $NAME and ${NAME:-default} and leaves an unset one literal, and the memory is appended after the tool's own prompt. The docstring line is rewrapped. tests/test_cache_capture.py passes at this head (22 passed), and the precheck is green on it. The capture's own figures were read, not run again.",
+   "by": "ao-shiftlead-review-td-3617",
+   "to": "protected-read",
+   "head": "8ec9409192679cc4d2f811457c5ab56657003048",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3617",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:03:48Z",
+    "ended": "2026-12-23T18:06:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 410381,
+      "cache_write": 82873,
+      "input": 14,
+      "output": 3280,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8107
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 10408,
+      "cache_read": 1235571,
+      "cache_write": 128481,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4832
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:06:56Z"
   }
  ],
  "intent": null,
