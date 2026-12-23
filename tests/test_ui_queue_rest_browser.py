@@ -336,8 +336,9 @@ def test_a_back_load_with_qrest_and_a_stored_place_lands_on_the_place_whole(road
 
 # TD-3276 (review of #6101): what reads Up next's rest where its picks span two team chips. A home of these tests'
 # own: the seeded home and a second repo, `contractmatch` (a chip of its own, no team serving it), whose four open
-# entries all rank past Up next's first thirty and are in no other group, so on a load with no pick its every card is
-# a stub. (`test_ui_page_bytes`' seed stays as its size test measures it.)
+# entries all rank past Up next's first thirty in key order and are in no other group; the repos taking turns (TD-3669),
+# each is among the first thirty drawn, as every repo's 1 to 4 are.
+# (`test_ui_page_bytes`' seed stays as its size test measures it.)
 SECOND = "contractmatch"
 
 
@@ -430,8 +431,8 @@ with sync_playwright() as p:
                       "shown": pg.eval_on_selector(on, "(c) => !c.closest('.qoff')"),
                       "ring": pg.eval_on_selector(on, "(c) => c.matches('.qring') || !!c.querySelector('.qring')")}
 
-    # on a stubbed page with no pick, the second repo's chip pressed: none of its cards is drawn, but its stubs pass
-    # the chip, so the note no open card fits stays hidden while the rest is out and after it has failed
+    # on a stubbed page with no pick, the second repo's chip pressed: its four cards are drawn in the first turns, and
+    # the note no open card fits stays hidden while the rest is out and after it has failed
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
@@ -477,16 +478,16 @@ def test_a_chip_hiding_a_loads_drawn_target_reads_the_rest_then_drops_and_rings(
     assert {**d, "whole": 1} == {"rest": 1, "whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
 
 
-def test_stubs_the_chip_passes_keep_the_no_card_note_hidden_while_the_rest_is_out_and_after_it_fails(chips):
+def test_a_chips_cards_are_drawn_in_the_first_turns_while_the_rest_is_out_and_after_it_fails(chips):
     before = chips["before"]
     assert before["stubbed"] and before["line"] == "+198 more up next" and before["none"] is False, before
     held = chips["out"]
     assert held["held"] >= 1 and held["search"] == f"?team={SECOND}", held
-    assert held["stubbed"] and held["shown"] == 0 and held["none"] is False, held  # no card drawn, four stubs pass
-    assert held["line"] == "reading…", held
+    assert held["stubbed"] and held["shown"] == 4 and held["none"] is False, held  # the second repo's 1 to 4
+    assert held["line"] == "", held  # no stub passes the chip, so its line is not shown
     failed = chips["failed"]
-    assert failed["stubbed"] and failed["shown"] == 0 and failed["none"] is False, failed
-    assert failed["line"] == "could not read — press again", failed
+    assert failed["stubbed"] and failed["shown"] == 4 and failed["none"] is False, failed
+    assert failed["line"] == "", failed
 
 
 # TD-3330 (design TD-3324): Waiting is cut as Up next is, on the seeded home with the live Queue's groups and 45

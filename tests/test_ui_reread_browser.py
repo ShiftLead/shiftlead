@@ -110,6 +110,8 @@ INIT = r"""
     const cs = () => [...d.querySelectorAll("#qcards > .qcard[data-card]")], q = d.querySelector("#qcards"), c = cs();
     const a = c[from], b = c[to], order = JSON.parse(q.dataset.upnext).filter((x) => x !== a.dataset.card);
     order.splice(order.indexOf(b.dataset.card), 0, a.dataset.card); q.dataset.upnext = JSON.stringify(order);
+    const rank = JSON.parse(q.dataset.uprank).filter((x) => x !== a.dataset.card);  // its key moved, so its place counts
+    rank.splice(rank.indexOf(b.dataset.card), 0, a.dataset.card); q.dataset.uprank = JSON.stringify(rank);
     b.before(a); cs().forEach((x, i) => x.querySelectorAll(".qhead > .qplace, .qblock .qplace").forEach((p) => { p.textContent = p.textContent.replace(/\d+/, String(i + 1)); }));
   };
   T.plain = () => [...document.querySelectorAll("#qcards > .qcard[data-card]")].find((c) => !c.querySelector(".qsec-decide, .qsec-do, .qwpill")).dataset.card;

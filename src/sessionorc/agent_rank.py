@@ -77,8 +77,8 @@ class RankMixin:
         card holding `ids` (`<repo>#TD-n` each) goes just after the Up next card holding `prev`, else just
         before the one holding `next`, kept as an intent and landed by the flush `RANK_FLUSH` after the last
         move. `scope` is the repo the move is made in, judged among that repo's Up next cards (`rank.intent`,
-        §4.4 *A move names one card and a repo*); without it, as the Queue's page still sends, the two
-        neighbours are adjacent in the whole order. Refused to an unattended session; refused for an id no open
+        §4.4 *A move names one card and a repo*), and a move without it is refused. Refused to an unattended
+        session; refused for an id no open
         card holds, a card In progress, or a neighbour not in Up next. Returns `{moved, card, entries, place,
         places, prev, next, flush}` — `places` the card's number in each of its repos, `moved` false for a move
         that changes nothing, which lands nothing."""

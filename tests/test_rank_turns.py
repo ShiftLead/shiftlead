@@ -215,8 +215,10 @@ def test_with_every_remembered_card_gone_the_card_keeps_its_key_and_the_named_on
 @pytest.mark.unit
 def test_an_intent_with_no_scope_still_derives(tmp_path):
     cards = _cards(_world(tmp_path, _two_repos()))
-    it = rank.intent(cards, ["a#TD-009"], None, "a#TD-001", "person", AT)
-    assert it and "scope" not in it
+    it = rank.intent(cards, ["a#TD-009"], None, "a#TD-001", "person", AT, scope="a")
+    assert it and it.pop("scope") == "a"  # one kept from before every move named its repo, which remembered every
+    ups = [c["id"] for c in rank.up_next(cards) if c["id"] != "a#TD-009"]  # repo's cards around the place
+    it["nexts"] = ups[ups.index("a#TD-001") + 1 :][:5]
     later = _gone(tmp_path, "a1")
     rank.derive(it, later, keys := {})
     assert _ups(later, keys)[0] == "a#TD-009"

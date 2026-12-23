@@ -146,11 +146,11 @@ def test_a_waiting_card_refuses_a_move_and_is_no_neighbour(tmp_path):
         _entry(3, "medium", Priority="Medium"),
     ]).values())  # fmt: skip
     with pytest.raises(rank.Refused, match="r#TD-002's card is Waiting, which does not move"):
-        rank.intent(cards, ["r#TD-002"], None, "r#TD-001", "person", NOW.isoformat())
+        rank.intent(cards, ["r#TD-002"], None, "r#TD-001", "person", NOW.isoformat(), scope="r")
     with pytest.raises(rank.Refused, match="r#TD-002's card is Waiting, not in Up next"):
-        rank.intent(cards, ["r#TD-003"], "r#TD-002", None, "person", NOW.isoformat())
+        rank.intent(cards, ["r#TD-003"], "r#TD-002", None, "person", NOW.isoformat(), scope="r")
     # moving past it in the whole Up next order: TD-001 and TD-003 are adjacent there
-    assert rank.intent(cards, ["r#TD-003"], None, "r#TD-001", "person", NOW.isoformat()) is not None
+    assert rank.intent(cards, ["r#TD-003"], None, "r#TD-001", "person", NOW.isoformat(), scope="r") is not None
 
 
 def test_an_old_clock_held_mark_is_no_status_and_no_need(tmp_path):
