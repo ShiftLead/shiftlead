@@ -5,19 +5,26 @@
  "object": "6610",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6610",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "record/2026-12-23",
  "pr": 6610,
- "entered_at": "2026-12-23T10:10:01Z",
+ "entered_at": "2026-12-23T10:11:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4daaa1d16fc6fac2828ba07943737320ea1a3cac",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "4daaa1d16fc6fac2828ba07943737320ea1a3cac",
    "at": "2026-12-23T10:10:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 4daaa1d16 against origin/main 70d03133d. The diff touches docs/reviews/ alone, only the Decided: and Go by: lines of TD-2609, TD-3417 and TD-3506. Each matches its body line and its entry's newest decision gate line on main (a Go lift by paul, 2026-12-23, 2026-12-17 and 2026-12-22); none is gated again or already written on main. gatesweep.record_owed and write_record, run on the PR's base and on origin/main, name exactly these three records and reproduce the head's files byte for byte. It merges cleanly. One finding, not blocking, about the rule and not this PR: the Go on TD-3417 (2026-12-17) and on TD-3506 (2026-12-22) was given before the design was written (their Logs say Designed 2026-12-18 and 2026-12-23), so with no review rows and Verdict: pending, Decided: and Go by: paul read as approval of a design text the person had not seen when answering. Design 4.4 'The same pass records a design's Go' owes the record on the newest Go lift whatever its date, so the PR is right as the rule stands; whether a Go from before the design should count is a question for that section.",
+   "by": "ao-shiftlead-review-job-pr-6610",
+   "to": "protected-read",
+   "head": "4daaa1d16fc6fac2828ba07943737320ea1a3cac",
+   "at": "2026-12-23T10:11:33Z"
   }
  ],
  "closed_at": null
