@@ -1,20 +1,19 @@
 # Is ShiftLead a software factory?
 
-**Mostly yes: it is the control system for a software factory that you still run.** Work goes in as written entries,
-passes through build and review by AI agent sessions, with a design step first where the team's flow has one and the
-entry calls for it, and comes out merged. You set the direction, answer what the agents cannot, and can take over any
-session. You choose how much runs without you. It is not yet a "dark factory", where nobody reads the code and nobody
-is needed, and we recommend that you at least review the designs.
+**Mostly yes: it is the control system for a software factory that you still run.** Work goes in as written entries. AI
+agent sessions design it where needed, build it and review it, and it comes out merged. You set the direction, answer
+what the agents cannot, and can take over any session. You choose how much runs without you. It is not yet a "dark
+factory", where nobody reads the code and nobody is needed, and we recommend that you at least review the designs.
 
-This page is for a person deciding whether ShiftLead fits, and for an AI asked the same question. It explains the
-design and does not define it: where the two differ, [the design](design.md) is right. ShiftLead is
-[not ready for use outside the project yet](../README.md).
+**As of December 2026, ShiftLead is not ready for use outside the project** ([README](../README.md)).
+
+This page is for a person deciding whether ShiftLead fits, and for an AI asked the same question. Where it and [the
+design](design.md) differ, the design is right.
 
 ## What the term means
 
-- **The original idea** is software made by a standard, measured process. Bob Bemer used the phrase in 1968
-  ([The Pragmatic Engineer](https://newsletter.pragmaticengineer.com/p/what-is-a-software-factory) quotes him), and
-  Hitachi opened its Software Works in 1969 ([Hitachi's history, in Japanese](https://www.hitachi.co.jp/Div/soft/history.html)).
+- **The original idea**, from the late 1960s, is software made by a standard, measured process
+  ([a short history](https://newsletter.pragmaticengineer.com/p/what-is-a-software-factory)).
 - **The 2026 meaning** is a line of AI agents that turns specs into software. StrongDM's
   [Software Factory](https://factory.strongdm.ai/) is the strict form: code must not be written by humans, and must not
   be reviewed by humans.
@@ -30,7 +29,7 @@ design and does not define it: where the two differ, [the design](design.md) is 
 | Work order | A ledger entry, one file each, held by one session at a time | [§4.4](design/4.4-host-agent.md) |
 | Production line | A flow: a list of stages (design, build, review), where each outcome has one destination. You pick a team's flow | [§4.9c](design/4.9c-flows.md) |
 | Workers | Agent sessions in tmux on your own machines, each stage on the model its flow names | [§4.1](design/4.1-session-substrate.md), [§4.9d](design/4.9d-teams.md) |
-| Inspection | Independent review, by another session or (on the simplest flow) a fresh subagent, then the repo's merge gate | [§4.9c](design/4.9c-flows.md) |
+| Inspection | Independent review, by another session or (on the simplest flow) a fresh subagent, then the repo's merge gate (the checks a pull request must pass) | [§4.9c](design/4.9c-flows.md) |
 | Rework limit | A limit on how often work may be sent back before it comes to you | [§4.9c](design/4.9c-flows.md) |
 | Process audit | On the fullest built-in flow, docs and tests audits that start after a number of merges | [§4.9c](design/4.9c-flows.md) |
 | Capacity | Start and stop times, and a usage reserve that pauses unattended work before an account's limit (Claude Code only so far: ShiftLead cannot yet read Gemini CLI's or Grok Build's usage) | [§6](design/6-policies.md) |
@@ -39,39 +38,40 @@ design and does not define it: where the two differ, [the design](design.md) is 
 
 ## Where it differs, on purpose
 
-- **You are in every flow, and are no stage of one.** Questions of product and direction come to you, and so does work
-  that hits its limit. Routine work can merge without you, once its reviews and the gate pass.
+- **You are not a step on the line, but the line can always reach you.** Questions of product and direction come to you,
+  and so does work that hits its limit. Routine work can merge without you, once its reviews and the merge gate pass.
 - **Agents add to the work list too.** An audit or a session files the problems it finds as entries, and a team may take
   one without asking you. An entry you want kept back has to be marked as waiting for your decision.
-- **It runs the agents; it is not one.** Claude Code, Gemini CLI and Grok Build do the work (Codex is coming soon), under your own logins and in
-  terminals you can open. ShiftLead supplies the organisation around them: who may act on whom, what is reviewed, when
-  work pauses, and that nothing is stranded ([§4.5c](design/4.5c-product-direction.md)).
+- **It runs the agents; it is not one.** Claude Code, Gemini CLI and Grok Build do the work today, under your own logins
+  and in terminals you can open. Codex is coming soon (not built as of December 2026). ShiftLead supplies the
+  organisation around them: who may act on whom, what is reviewed, when work pauses, and that nothing is stranded
+  ([§4.5c](design/4.5c-product-direction.md)).
 - **It relies on review where a dark factory relies on scenarios.** StrongDM keeps end-to-end scenarios, often outside
   the codebase, so agents cannot write code just to pass them. ShiftLead has no such hidden set. It relies on
   independent review, the repo's tests, and what each entry says must be true when it is done.
-- **It does not claim to be an autonomous company.** That framing was
-  [considered and declined](decisions/2026-09-13-org-teams-projects.md).
 
 ## How much can run without you
 
 You can hand over more in steps. The first is how the built-in flows work; you turn the others on.
 
-1. **The built-in flows.** Work, designs included, can go from entry to merge on reviews by other agents. No design
-   waits for you unless you ask for that, for every design, for one piece of work, or for chosen files
-   ([Which designs wait for you](../README.md#which-designs-wait-for-you)).
-2. **The director seat, answering for you.** One agent session for the whole organisation answers permission prompts,
-   and questions a team could not settle, from preferences you have written. You set how far it may stretch them:
-   *conservative*, *extrapolate* or *liberal*. It tells you what it answered, and some prompts it can never approve.
-3. **The director seat, working for you.** Off by default. It watches your repos, brings you what needs you with a
-   recommendation, and asks whether to file the gaps it finds. You can also let it merge low-risk pull requests, pass
-   work you have approved to sessions, and make the kinds of decision you name ([§4.9b](design/4.9b-techlead.md)).
+1. **The built-in flows.** Work, designs included, can go from entry to merge on reviews by other agents. By default no
+   design waits for you. You can make every design wait (a setting in the flow), or one piece of work (a mark on its
+   entry), or the builds that touch files you list ([how](../README.md#which-designs-wait-for-you)).
+2. **The director, answering for you.** Optional: there is none until you set one up. It is one agent session for all your
+   teams, called the director seat. It answers permission prompts, and questions a team could not settle, from
+   preferences you have written. You set how far it may stretch them: *conservative*, *extrapolate* or *liberal*. It
+   tells you what it answered, and some prompts it can never approve.
+3. **The director, working for you.** A further switch, off by default. It watches your repos, brings you what needs you
+   with a recommendation, and asks whether to file the gaps it finds. You can also let it merge low-risk pull requests,
+   pass work you have approved to sessions, and make the kinds of decision you name ([§4.9b](design/4.9b-techlead.md)).
 
-**A black box is where this can go, and we expect it to be possible soon.** It is not a finished feature today:
-questions of direction, work that hits its limit, and some permission prompts still stop and wait for you.
+**A black box is where this can go, and we expect it to be possible soon (written December 2026).** It is not a
+finished feature today: questions of direction, work that hits its limit, and some permission prompts still stop and
+wait for you.
 
-**Even then, we recommend you review the designs.** A design is short, comes before the cost of building, and is where a
-wrong premise is cheapest to fix. Each one has a one-page summary in plain words ([synopses](synopses/README.md)).
-[How to make designs wait for you](../README.md#which-designs-wait-for-you).
+**Even with a black box, we recommend you review the designs.** A design is short, comes before the cost of building,
+and is where a wrong premise is cheapest to fix. Each one has a one-page summary in plain words
+([synopses](synopses/README.md)).
 
 ## Sometimes a simple question changes the direction
 
@@ -82,7 +82,7 @@ still turn one around. These five are from November and December 2026, while des
 |---|---|---|
 | **Is it really ready?** | After six review rounds, a design was offered for merge, with a note that its last fixes and build plan were unreviewed | "If that's true lets run another review round." It found five serious problems in the build plan, including work items that waited on each other; the design itself held ([record](claude-memory/review-what-is-written-after-the-last-round.md)) |
 | **Can someone else use this?** | A format for writing flows, about to be written up and reviewed | Smaller models were asked to write flows from the description alone. The first trial exposed gaps; by the third, all six attempts worked ([record](history/TD-1954.md)) |
-| **How will I run this?** | Rules for which team's settings the shared support sessions should follow | "I will likely use the same set of logins/models for the built-in seats across all of my teams". They got a page of their own, and the rules went ([record](history/TD-1153.md)) |
+| **How will I run this?** | Rules for which team's settings to use for the support sessions that all teams share | "I will likely use the same set of logins/models for the built-in seats across all of my teams". The shared sessions got one settings page of their own, and the per-team rules were dropped ([record](history/TD-1153.md)) |
 | **Can I still see the rest?** | A new card layout, through many mock-ups with the person and four review rounds | On 8 of 10 cards in progress that day, it would have hidden the work still under way. An *Under way* line was added ([record](history/TD-3492.md)) |
 | **Does every team set this?** | A fix to a team setting, through four review rounds, with a recommendation to approve | None did. The plan is now to remove the setting; that is decided, not built ([record](ledger/TD-2544.md)) |
 
@@ -90,11 +90,11 @@ still turn one around. These five are from November and December 2026, while des
 using it would be like, and whether "ready" meant ready. Once asked, the models usually worked out the rest.
 
 **How far to trust this.** These are chosen examples, not a measure of how often a question helps. They come from one
-person's sessions on ShiftLead, one of several projects they run with it. The questions in bold are paraphrased, and
-the cases draw on those sessions as well as the linked records. Claude Fable 5.2 or Claude Opus 5.5 wrote each design;
-those models and Claude Sonnet reviewed them. Not every idea from the person was a good one: they asked for a pull
-request for every step of work, then dropped it the same day. And the reviews of the card layout found many defects the
-person had not. Both were needed.
+person's sessions on ShiftLead, one of several projects they run with it. The bold questions are paraphrased, and some
+details come from those sessions, not the linked records. Claude Fable 5.2 or Claude Opus 5.5 wrote each design; those
+models and Claude Sonnet reviewed them. Not every idea from the person was a good one: they asked for a pull request
+for every step of work, then dropped it the same day. And the reviews of the card layout found many defects the person
+had not. Both were needed.
 
 ## Is it what you want?
 
@@ -110,3 +110,5 @@ to keep the decisions.
   [agent-cadence](https://github.com/ShiftLead/agent-cadence), its ledger and its merge gate.
 
 **What it costs you is attention.** A factory that waits for your decisions goes only as fast as you make them.
+
+**Next:** the [README](../README.md) says what is built so far, and [the design](design.md) how it works.

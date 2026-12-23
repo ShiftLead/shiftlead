@@ -287,22 +287,24 @@ choose what waits, in any of three ways:
 
 | To hold | Do this | What waits |
 |---|---|---|
-| Every design | On the Flows page, press **Copy** on a built-in flow that has a design stage, and on its last design review set **Next** for *ship* to *you*. Then have the team use your copy | The design, before it merges |
+| Every design | On the Flows page, press **Copy** on `design-wise`, and on its last stage before a design merges (*Fact-check*) set **Next** for *ship* to *you*. Then have the team use your copy | The design, before it merges |
 | One piece of work | Mark its ledger entry as waiting for your decision (`Blocked by: decision (<you>)`), or ask a session to | The entry: no team takes it until you answer |
-| Any design that touches certain files | List them in `docs/cadence.toml`, below | Each build that changes a listed file, before it merges |
+| Any design that touches certain files | List them in `docs/cadence.toml`, below | Each build of a design that changes a listed file, before it merges |
 
 ```toml
 [far-reaching]
 paths = ["docs/briefs/**", "docs/glossary.md"]
 ```
 
-**With no `[far-reaching]` table, that step is skipped.** A designer still marks each design *routine* or *far-reaching*
-in its review record, but the mark is information and stops nothing. With the table, the design still merges on its
-reviews; a build from it that changes a listed file comes to you to read and merge, unless the record already names you
-on its `Go by:` line.
+**With no `[far-reaching]` table, that step is skipped.** With one, the design still merges on its reviews, and a build
+from it that changes a listed file comes to you to read and merge, unless your Go is already recorded. A designer also
+marks each design *routine* or *far-reaching* in its review record. The mark stops nothing, with the table or without:
+only the listed files do.
 
-**You can give a Go on the card or in a session.** The button records it for you. When you say "go" to a session
-instead, it counts once that session writes it down, so ask it to record your Go.
+**A Go counts once it is written down.** Where an entry waits on your decision, the card's button writes it for you. If
+you say "go" to a session instead, ask it to record your answer. For a `[far-reaching]` build, the Go is the design's
+review record (`docs/reviews/`) naming you on its `Go by:` line, as your board's `People:` line spells you; a build
+already open then has to be rebased.
 
 ## Review seats' transcripts for friction
 
