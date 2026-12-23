@@ -2,17 +2,18 @@
  "id": "TD-3614",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3614",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3614-grok-reads",
  "pr": 6607,
- "entered_at": "2026-12-23T11:56:48Z",
+ "entered_at": "2026-12-23T11:59:29Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "84b17373c3ec5dd81f5243dbda49a3de96f678b8",
+   "head": "c89a7e208a5994cc24ab33752685d3a280717ddd",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -185,6 +186,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:56:48Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c89a7e208. The earlier blocking finding is fixed: a Grok turn carries context, the largest one call had, and seats._charge marks by it; design 4.3 and 4.4 say so. Measured with this head over both Grok homes: 234 turns, $281.94, past 300k 0%, past 200k 42.6% on grok-reader, largest context 209,859, no turn without a context or a cost, and a read from a cursor just before each turn gives the same context as a whole read. The context key survives a node's seat_spend road by reading the code (_take_seat_spend replaces only cost); no test covers that road. Grok, seats and spend tests: 82 passed, 5 skipped; the head's cadence/precheck is green; it merges cleanly with main. Noted, no finding: a signed-out home has no models_cache.json, so its context shows no window, as the design says; the subagent fact rests on the tool's source, filed as TD-3649, and the live look is TD-3650.",
+   "by": "ao-shiftlead-review-td-3614",
+   "to": "protected-read",
+   "head": "c89a7e208a5994cc24ab33752685d3a280717ddd",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3614",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:57:37Z",
+    "ended": "2026-12-23T11:59:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 415800,
+      "cache_write": 114624,
+      "input": 12,
+      "output": 4285,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0859
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 9666,
+      "cache_read": 842526,
+      "cache_write": 126733,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3758
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:59:29Z"
   }
  ],
  "intent": null,
