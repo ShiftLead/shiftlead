@@ -5,19 +5,26 @@
  "object": "6608",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6608",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3218/live-td3581",
  "pr": 6608,
- "entered_at": "2026-12-23T09:57:32Z",
+ "entered_at": "2026-12-23T09:58:53Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f99356df01d6a6dcf89fa0ca3dec20fa6e89f983",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "f99356df01d6a6dcf89fa0ca3dec20fa6e89f983",
    "at": "2026-12-23T09:57:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f99356df0. The diff is the one gate line and its Log line. event_checks.py re-run at origin/main 3ce1cab06: event (live-td3581) passed, shiftlead@8db08fb0b, which is what promote/live names now. That commit holds #6577 (TD-3580) and #6585 (TD-3581), both Resolved, as the Done when asks. Merges cleanly with main; precheck green.",
+   "by": "ao-shiftlead-review-job-pr-6608",
+   "to": "protected-read",
+   "head": "f99356df01d6a6dcf89fa0ca3dec20fa6e89f983",
+   "at": "2026-12-23T09:58:53Z"
   }
  ],
  "closed_at": null
