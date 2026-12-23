@@ -589,6 +589,32 @@ def _take_suite_slot(config: pytest.Config) -> None:
                 say(f"suite slot: took slot {slot.n} after waiting {slot.waited:.0f}s")
 
 
+# set where the run's interrupt is the keyboard's: pytest's exit status 2 is also a collection error's and, under
+# xdist, a `-x` run's (the hook has no config to keep it on)
+_keyboard_interrupted = False
+
+
+def pytest_keyboard_interrupt(excinfo: pytest.ExceptionInfo) -> None:
+    """Tell a keyboard's interrupt from pytest's own `Interrupted`, a subclass: this process's own, or a worker's."""
+    global _keyboard_interrupted
+    if excinfo.type is KeyboardInterrupt or "keyboard-interrupt" in str(excinfo.value):
+        _keyboard_interrupted = True
+
+
+def _end_suite_slot(config: pytest.Config) -> None:
+    """Tell the run's suite slot, where it took one, how the run ended, so its usage line says so (design §6
+    *Suites at once*): exit 0 *passed*, a keyboard interrupt *stopped*, anything else *failed*. The slot stays held,
+    and nothing here changes the run's exit status."""
+    slot = getattr(config, "_suite_slot", None)
+    if slot is None or not hasattr(slot, "ended"):  # an older pin's slot has none
+        return
+    how = "passed" if getattr(config, "_suite_exit", None) == 0 else "failed"
+    try:
+        slot.ended("stopped" if _keyboard_interrupted else how)
+    except Exception as e:  # noqa: BLE001 — the record never fails a run
+        print(f"suite slot: how this run ended is not recorded ({e})", file=sys.stderr)
+
+
 RUN_LOCK = ".test-run.lock"  # in the session's scratch (design §6 *A session runs one test run at a time*, TD-2871)
 RUN_LOCK_POLL = 5.0  # seconds between looks while another run of the session holds it
 RUN_LOCK_SAY_EVERY = 60.0  # a waiting line each minute
@@ -724,6 +750,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Note a run that passed, for `pytest_unconfigure` to release (TD-2098)."""
     session.config._release_base_temp = exitstatus == 0
+    session.config._suite_exit = int(exitstatus)
 
 
 NEAR_FUTURE_S = 366 * 86_400  # the suite's deliberate far dates (2033, 2065) lie past it, and count as no write
@@ -764,6 +791,7 @@ def pytest_unconfigure(config: pytest.Config) -> None:
     (`redate_near_future`)."""
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
+    _end_suite_slot(config)  # first: the workers have ended, and the tree's removal below is no part of the run
     factory = getattr(config, "_tmp_path_factory", None)
     base = getattr(factory, "_basetemp", None)
     if base is None:
