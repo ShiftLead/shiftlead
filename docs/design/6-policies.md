@@ -3434,9 +3434,11 @@ is agent code and needs no grant; a session doing the same work does.
       adds one: a new function over ten is made simpler or given the other form.
     - `# noqa: C901 — whole: <reason>`: it stays, for the reason given.
   - **What holds it.** `tests/test_complexity.py` fails on a mark of any other shape, on a `whole:` with no reason, and on a mark that names
-    an entry which is not open. So an entry cannot be archived while a function still waits for it. `RUF100` (TD-3447) fails on
-    a mark whose function has come down to ten, so what is done stays done. A reviewer reads each new `whole:` as part of the change, asks
-    about a new `TD-<n>`, and looks for the moves under *What is no cure*, which no test sees.
+    an entry which is not open. So an entry cannot be archived while a function still waits for it. Ruff's `RUF100` fails on
+    a mark whose function has come down to ten, so what is done stays done. It is asked about these marks alone from the day the limit is turned on, by a
+    second ruff command in `pdm run lint` (TD-3710); TD-3447 asks it about every rule's, and that command then goes. What no test sees is a reviewer's:
+    whether a new `whole:` holds, a new `TD-<n>`, and the moves under *What is no cure*. `docs/briefs/reviewer.md`, which every review here is given,
+    lists the three as findings (TD-3710).
   - **What a good cut is.** The part has a name that says what it answers or does, is handed what it reads, and can be understood without the
     function it left:
     - *one item of a loop*: `_heal_carries` in `agent.py` walks every record's old records and, five levels in, mends one. The
