@@ -2,17 +2,17 @@
  "id": "TD-3522",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3522",
  "pr": 6576,
- "entered_at": "2026-12-23T07:07:25Z",
+ "entered_at": "2026-12-23T07:11:05Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4e1a9e0b5b548030a3d4a76bd7d7d6feefdbdf52",
+   "head": "2b240b2cce1bbb0a25a4136e66bb2d60399ce650",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T07:07:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2b240b2cc. The design meets the rest of the Done when. The gap lists for the three adapters match the code, and the builds cover each missing offer. One thing must change. 1 (blocking). The run of Adding a tool over the three adapters leaves out a step Gemini has not passed: step 6, the seat smoke. The history says Gemini lacks usage, prompts and a cache capture (Gemini also lacks four offers it cannot give). No passing Gemini seat smoke is in the ledger or history. TD-1648 (archived) records Claude Code passing, and Gemini 0.66.0 failing: once on the quota, and once at needs-you with the pre-TD-1582 brief, a run chosen to fail. No open entry asks for a run with today's brief. Once Paul allows Gemini for usage, nothing keeps an unsmoked Gemini seat from running unattended, though step 6 says the smoke comes before any seat or stage. The section's own rule is that a line that cannot be done is a gap with its answer, and the entry asks to file what is missing. Fix: file the run (or put it in the Done when of TD-3616 or TD-3617), or cite a pass if there is one, and correct the Gemini summary in the history and the PR body. 2. Step 8 (prices) can end up unowned for Grok. TD-3614 allows spend with cost none where the log's unit cannot be read, sessionorc/seats.py has no Grok weight, and only TD-3616 (Gemini) adds weights. Say in TD-3614 that with no cost it adds the Grok weights. 3. The OK cannot be given when a node's adapter lacks more than the home's (an older node after the home gains a reading). The node refuses with \"Allow it on Tools\", but a node's card takes `unattended` from the home, and `set_settings` refuses lacks that are not the home tool's. So the page draws no Allow and `ao tools allow` is refused as lacking nothing. Either accept what any linked host reports, or say that the cure is updating the node. 4. Wording is given for only some of the three cases. The 4.3 refusal sentence says ShiftLead \"cannot read its usage or tell when it has met its limit\", which is wrong for Gemini: it reads its limit dialog and lacks usage alone. The 4.2b line after Allow is worded only for a missing usage reading, though TD-3613 tests all three cases before and after.",
+   "by": "ao-shiftlead-first-read-td-3522",
+   "to": "design",
+   "head": "2b240b2cce1bbb0a25a4136e66bb2d60399ce650",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3522",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T07:07:33Z",
+    "ended": "2026-12-23T07:11:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2114081,
+      "cache_write": 169933,
+      "input": 34,
+      "output": 22080,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.112
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 34,
+      "output": 15304,
+      "cache_read": 1753161,
+      "cache_write": 130283,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8496
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T07:11:05Z"
   }
  ],
  "intent": null,
