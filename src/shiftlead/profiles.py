@@ -182,7 +182,7 @@ def _adapter_rules(profiles: dict[str, Profile]) -> None:
             )
             if mine is None or mine == Path(own).expanduser().resolve() or shared:
                 raise ValueError(f"profiles.yml: {p.name} needs a config_dir of its own ({p.adapter} writes into it)")
-        if p.metered and (not callable(getattr(ad, "spend", None)) or not getattr(ad, "metered_spend", True)):
+        if p.metered and not adapters.meters_spend(ad):
             raise ValueError(f"profiles.yml: {p.name} is metered, but {p.adapter} reports no spend")
         if p.metered and p.config_dir is not None and _default_home(p.adapter, p.config_dir):
             raise ValueError(

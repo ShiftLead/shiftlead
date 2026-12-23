@@ -426,6 +426,13 @@ def implements(adapter: object) -> frozenset[str]:
     return frozenset(getattr(adapter, "implements", None) or ())
 
 
+def meters_spend(adapter: object) -> bool:
+    """Whether an amount would bind anything on this adapter, so a metered profile or login of it is taken (design
+    §4.3 *Sign-in, and the subscription*): it has a `spend`, and does not say `metered_spend = False`. The load of
+    `profiles.yml` and the login writer both ask here."""
+    return callable(getattr(adapter, "spend", None)) and bool(getattr(adapter, "metered_spend", True))
+
+
 def marks_errors(adapter: object) -> bool:
     """Whether the adapter's `read_transcript` marks a failed call's `error` (design §4.3, TD-1491); False
     where unset."""
