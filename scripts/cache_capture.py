@@ -13,8 +13,8 @@ Two commands, standard library only:
 - `show FILE…`: each request's layout — the tool count, each system and message block with its length and cache
   marker — and the first request's cache figures from its response (the `NNNN-response.txt` beside it). It reads
   the shape from a small provider table (`--provider`: Anthropic's Messages the first row, OpenAI's Responses,
-  which Grok sends, the second, the Gemini API's `generateContent` the third); for a provider with no row it prints the top-level block sizes and the raw `usage`
-  alone.
+  which Grok sends, the second, the Gemini API's `generateContent` the third); for a provider with no row it prints
+  the top-level block sizes and the raw `usage` alone.
 """
 
 from __future__ import annotations
