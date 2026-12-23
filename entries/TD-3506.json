@@ -2,22 +2,29 @@
  "id": "TD-3506",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3506",
+ "stage": "design",
+ "holder": null,
  "branch": "td3506-short-name-ids",
  "pr": 6568,
- "entered_at": "2026-12-23T04:26:50Z",
+ "entered_at": "2026-12-23T04:29:44Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "6a7198233426bf384f9d8364705974d3f21bf54b",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T04:26:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of TD-3506 at 6a7198233: changes wanted. 3 findings, 2 blocking. 1 (blocking). The builds wait on each other in a circle. TD-3604 is `Blocked by: ledgerboard#TD-373`. ledgerboard#TD-373, on ledgerboard's origin/main, is `Blocked by: shiftlead#TD-3506, shiftlead#TD-3507`. TD-3506 is now the parent of TD-3603 to TD-3606 and stays open until the last of them archives. So TD-373 waits on TD-3506, which waits on TD-3604, which waits on TD-373. It never lifts, and TD-3605 and TD-3606 queue behind it. No check sees it, being across two repos. To fix: gate TD-3604 on something that does not wait on this entry, or have ledgerboard re-gate TD-373 and say so in the handover and on TD-3604. 2 (blocking). \u00a74.4 *An older tool reads nothing, never half* says that for a ledger declaring `Ledgerboard: 4` \"the merge check fails\" on older releases. It does not at the pinned agent-cadence 57a661a. I ran its `row_ledger` on a scratch repo whose PR adds `Ledgerboard: 4`, `Prefix: SL` and `SL-002.md`: the status was `na`, not `fail`, with two notes, \"ledger fields not checked\" and \"ids not checked\". In the code, `ledger_edit_check` returns no errors on FormatTooNew, and `row_ledger` turns the ids one into a warning. A title naming a TD would read `pass`. So an older pin lets a PR merge with its new ids and fields unchecked, and agent-cadence's part may be handed over on the belief that nothing needs changing there. To fix: state what the pinned check does, and either accept it in the design or make failing part of agent-cadence's handed-over work. 3. TD-3604's `Blocked by` names ledgerboard's release only, but the design's order (step 2) also needs agent-cadence's scripts to read and give such ids, which TD-3604 itself says it moves the pin to get. When the release lands the entry becomes pickable even if agent-cadence's work is not done, and moving the pin cannot help. To fix: once agent-cadence's entry is filed, add it to `Blocked by`, or gate on an event that checks the pin's script. Checked and holding: a home built before 4.0 marks such a ledger unserved (`seams.ledger` answers `newer`); the pinned id script reads main through the version check; the synopsis has its five sections and matches the design apart from nothing I would raise. No code changes, so no UI check is owed.",
+   "by": "ao-shiftlead-first-read-td-3506",
+   "to": "design",
+   "head": "6a7198233426bf384f9d8364705974d3f21bf54b",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3506",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T04:27:44Z",
+    "ended": "2026-12-23T04:29:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1352488,
+      "cache_write": 128758,
+      "input": 26,
+      "output": 11604,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7664
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T04:29:44Z"
   }
  ],
  "intent": null,
