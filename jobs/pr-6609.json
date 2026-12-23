@@ -5,19 +5,26 @@
  "object": "6609",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6609",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3583/live",
  "pr": 6609,
- "entered_at": "2026-12-23T10:04:00Z",
+ "entered_at": "2026-12-23T10:05:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5df1c435cee93481bfc065788a89d4d9bc796e1c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "5df1c435cee93481bfc065788a89d4d9bc796e1c",
    "at": "2026-12-23T10:04:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5df1c435c. Re-ran event_checks: TD-3583 live passed, evidence 8db08fb0b, which is origin's promote/live tag now. That commit contains #6550's merge (7b02b8248), the entry's Event (live) section and part_etag; the installed live copy has part_etag too. The diff is the gate line removed and one Log line, the same form as #6608, and main's entry is unchanged since the branch.",
+   "by": "ao-shiftlead-review-job-pr-6609",
+   "to": "protected-read",
+   "head": "5df1c435cee93481bfc065788a89d4d9bc796e1c",
+   "at": "2026-12-23T10:05:24Z"
   }
  ],
  "closed_at": null
