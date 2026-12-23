@@ -2,22 +2,29 @@
  "id": "TD-3522",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3522",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3522",
  "pr": 6576,
- "entered_at": "2026-12-23T05:36:13Z",
+ "entered_at": "2026-12-23T05:38:35Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "4e1a9e0b5b548030a3d4a76bd7d7d6feefdbdf52",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T05:36:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #6576 at 4e1a9e0b5. Changes wanted: 3 findings, 1 blocking. The adapter gap lists match the adapters' code. 1. BLOCKING. The metered exemption leaves a way onto a watched-by-nobody run. \u00a74.3 *Unattended work needs a usage reading and a limit* (also \u00a74.9d, TD-3612's Done when, the synopsis) says a metered login lacks neither and needs no OK, \"its amount bounds it\". (a) There may be no amount: \u00a76 *Usage gate* says a metered profile with no reserve has no line and pauses nothing, so such a login runs unattended with nothing to bound it and nobody asked. (b) The Gemini adapter reads a key sign-in as metered (SELECTED_BILLING: gemini-api-key and vertex-ai), and the key login is the one TD-959 is about. So \"each needs an Allow\" and the synopsis's line under Gemini with Allow hold only for a login whose billing is recorded as subscription (this home's are); set it to metered and the OK is skipped. Fix: exempt a metered login only where its account has an amount reserve (or drop the exemption), say whether that also waives `limited`, and make the Gemini sentences in \u00a74.3 and the synopsis say which logins need the Allow. 2. Restart closes before it creates. \u00a74.3 refuses a restart, replay or move at `create`, \"before anything is made\", but the person's restart (agent.py, the close then rpc_create) and the tick's restarts close the running session first. After a Withdraw, or a lack added by a later version, an automatic restart ends the session, is then refused, and counts toward the restart limit. The restart needs to ask before the close, as it already does for the tmux server's refusal (TD-2514); say so in \u00a74.3 and add the restart paths (agent_tick.py) and a test to TD-3612. 3. Minor. \u00a74.3 defines a gap's `entry` as the open entry that will build it, but TD-3611 gives `mail` (Claude Code and Grok) to TD-2598, which only tries whether Claude Code's hooks can do it, and files a design only if worth having. It builds nothing, and Grok's mail rides on a Claude trial. When it archives, the test goes red. Either file a build or design entry for mail, or word `entry` to allow an entry that decides it.",
+   "by": "ao-shiftlead-first-read-td-3522",
+   "to": "design",
+   "head": "4e1a9e0b5b548030a3d4a76bd7d7d6feefdbdf52",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3522",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T05:36:22Z",
+    "ended": "2026-12-23T05:38:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1319691,
+      "cache_write": 122548,
+      "input": 28,
+      "output": 11347,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7357
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T05:38:35Z"
   }
  ],
  "intent": null,
