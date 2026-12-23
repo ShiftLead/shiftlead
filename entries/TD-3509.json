@@ -2,17 +2,18 @@
  "id": "TD-3509",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3509",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3509",
  "pr": 6598,
- "entered_at": "2026-12-23T17:25:15Z",
+ "entered_at": "2026-12-23T17:30:01Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T17:25:15Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #6598 at 0505f19a: ready. Read against TD-3509's Done when, the code at the head and the pinned agent-cadence tree. The table of which changes to the books get a pull request is there, each point the entry lists is settled, the synopsis keeps the README's shape (five sections, 35 lines, no code), the four builds are filed, and the primer, glossary and history are updated. What I checked and found true: every function and constant the design names exists as it says (reports.outside, SYNC_TRIES 3, ORPHAN_AFTER an hour, workorders.fetch_origin, cadence.composes, seams.unserved, gate_head, is_gate_order, stage_merge.gate_and_land, the shiftlead.home_calls group, rank.prunes); a host-log check's evidence is the N-th record by time, so it reads the same at the merge as the design claims; the pinned queue-edit row does not compare the subject's ids with the lines, so TD-3631's tidy passes it; my own recount of the window gives 1,690 book-only merges and 53 prunes, as written. 5 minor findings, none blocking; the first three are the first read's, which I confirm. (1) docs/design/6-policies.md rule 13 'Left to the person' counts a lifts pull request only by its Queue item and keeps its stuck row from the Inbox only 'while it holds an entry up'; one holding none would be read and draw a stuck row under its own number, against section 4.4, 4.5 and 4.5a ('no item and no row', 'never the Inbox'). TD-3632's Fix and Done when settle it the right way (the order is left to the person; drawn and counted nowhere), so say the same in rule 13. (2) docs/design/4.4-host-agent.md, the event runner paragraph ('each lift its own PR', 'opens those PRs and merges none', 'a lift PR closed unmerged never reopened') has no TD-3509 mark, though the body says old text stays marked; TD-3633 does name it. (3) docs/design/4.9c-flows.md 'Pull requests nobody holds' names the kind lifts in its trigger, but the list of kinds the job record keeps (red, filing, handed, sync, lift, sweep, record, fix) and the brief-by-kind sentence leave it out. (4) docs/history/TD-3509.md, its section 4.7 line says ao repo's count of lift orders 'ends with TD-3633'; section 4.7 as changed and TD-3633's Fix say the count stays and then counts lifts/ heads alone, and the line does not say what this pull request added there (the lifts line and its count). (5) docs/synopses/TD-3509.md leaves out one choice the person would weigh: a stuck lifts pull request that holds up no entry on any card, in a repo with no team, is shown nowhere but the Repo page's Review list, so nothing tells him it is open. The design and the pull request body say it; the synopsis says only where it shows.",
+   "by": "ao-shiftlead-second-read-td-3509",
+   "to": "fact-check",
+   "head": "0505f19a738ae6003c0162dd0ec5f9b4a7ae04ec",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3509",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T17:25:50Z",
+    "ended": "2026-12-23T17:30:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2604157,
+      "cache_write": 177503,
+      "input": 36,
+      "output": 18376,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0962
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T17:30:01Z"
   }
  ],
  "intent": null,
