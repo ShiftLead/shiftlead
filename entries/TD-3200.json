@@ -10,10 +10,36 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Wait until 31 December": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "8f10934c3d91-e1b9edec5a9c5d8c",
+  "ask": "Should the live speed readings wait until 31 December, when every speed change will have been live for a week?",
+  "context": "Fix step 0: not every build has been live a week (TD-3195, #6476, is not on promote/live yet), so no readings were taken. PR #6539 gates TD-3200 until 2026-12-31; it needs merging and the entry stays open.",
+  "answers": {
+   "Wait until 31 December \u2014 you merge pull request 6539, which holds the work until then; a session then takes the readings": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A design set out to make every press and page answer within a second. This last step reads the running copy and records whether it does.",
+   "rounds": [],
+   "open": "The last change merged tonight and was not yet running when checked, so no readings were taken. Pull request 6539 only records the date to wait for; its checks pass.",
+   "links": [],
+   "full": "Fix step 0: not every build has been live a week (TD-3195, #6476, is not on promote/live yet), so no readings were taken. PR #6539 gates TD-3200 until 2026-12-31; it needs merging and the entry stays open.",
+   "recommend": "Wait until 31 December",
+   "because": "The work was planned to read the running copy only after a week of every change being live.",
+   "by": "ao-shiftlead-build-td-3200"
+  },
+  "at": "2026-12-23T01:57:48Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,31 +81,7 @@
    "at": "2026-12-23T01:57:48Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should the live speed readings wait until 31 December, when every speed change will have been live for a week?",
-  "context": "Fix step 0: not every build has been live a week (TD-3195, #6476, is not on promote/live yet), so no readings were taken. PR #6539 gates TD-3200 until 2026-12-31; it needs merging and the entry stays open.",
-  "answers": {
-   "Wait until 31 December \u2014 you merge pull request 6539, which holds the work until then; a session then takes the readings": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A design set out to make every press and page answer within a second. This last step reads the running copy and records whether it does.",
-   "rounds": [],
-   "open": "The last change merged tonight and was not yet running when checked, so no readings were taken. Pull request 6539 only records the date to wait for; its checks pass.",
-   "links": [],
-   "full": "Fix step 0: not every build has been live a week (TD-3195, #6476, is not on promote/live yet), so no readings were taken. PR #6539 gates TD-3200 until 2026-12-31; it needs merging and the entry stays open.",
-   "recommend": "Wait until 31 December",
-   "because": "The work was planned to read the running copy only after a week of every change being live.",
-   "by": "ao-shiftlead-build-td-3200"
-  },
-  "at": "2026-12-23T01:57:48Z",
-  "nonce": "8f10934c3d91-e1b9edec5a9c5d8c",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3200": {}
