@@ -6592,7 +6592,8 @@ class TickMixin:
         """Whether the tick derives the Queue's reading (§4.4 *One owner*, TD-2589): where the home holds none, ten
         seconds after the last reading that succeeded (`_queue_ok`, which one that raised clears, so it is tried at
         the next tick), and sooner where a repo's reading is not the one last derived from, the person inbox was
-        saved since, or the graph's claims changed. A press derives it in its own call, whatever this says
+        saved since, the graph's claims changed, or a full disk
+        spell began or ended. A press derives it in its own call, whatever this says
         (`_applying_push`)."""
         if self._queue is None or self._queue_ok is None or now - self._queue_ok >= QUEUE_EVERY:
             return True
@@ -6607,6 +6608,8 @@ class TickMixin:
         if self._queue_counts is not None and any(
             self._queue_counts["n"].get(r) != self._repos.n.get(r) for r in self._repos
         ):
+            return True
+        if queue_mod.spells_key(self._disk_full()) != self._queue_spells:
             return True
         return queue_mod.claims_key(self._graph().values()) != self._queue_claims
 
@@ -6624,6 +6627,8 @@ class TickMixin:
         held = False
         try:
             claims = queue_mod.claims_key(self._graph().values())
+            disk_full = self._disk_full()
+            spells = queue_mod.spells_key(disk_full)
             # each holder's own questions are read by the reading itself, from its `outbox` and the person inbox by
             # its address (§4.4 *When a holder is stuck*, TD-3421)
             graph = list(self._graph().values())
@@ -6648,7 +6653,7 @@ class TickMixin:
                 with reading_mod.one_reading():
                     got = queue_mod.reading(
                         applied, graph, now, doing=doing, questions=list(self.person_inbox),
-                        archived=self._archived, host=self.host, handed=handed,
+                        archived=self._archived, host=self.host, handed=handed, disk_full=disk_full,
                     )  # fmt: skip
                 self._queue_read = got
         except Exception as e:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
@@ -6661,6 +6666,7 @@ class TickMixin:
         self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = (
             (None, {}, None, frozenset()) if held else (now, from_, rev, claims)
         )
+        self._queue_spells = frozenset() if held else spells
         # the counts it names (TD-3217): none for a reading held back, which holds no re-read back
         said = self._queue_counts
         self._queue_counts = None if held else {"n": from_n, "rev": rev}

@@ -247,6 +247,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _reported,  # noqa: F401
     _restart_reading,  # noqa: F401
     _review,  # noqa: F401
+    _same_ref,  # noqa: F401
     _scale,  # noqa: F401
     _slices,  # noqa: F401
     _source,  # noqa: F401
@@ -274,6 +275,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     log,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
+    own_question,  # noqa: F401
     permission_word,
     person_only,  # noqa: F401
     pushed_ceiling_words,  # noqa: F401
@@ -1266,6 +1268,7 @@ class HostAgent(
         self._queue_from: dict[str, Any] = {}
         self._queue_rev: int | None = None
         self._queue_claims: frozenset[Any] = frozenset()
+        self._queue_spells: frozenset[Any] = frozenset()  # the full disk spells it was derived from (TD-3462)
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None

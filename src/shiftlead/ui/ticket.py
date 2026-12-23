@@ -13,7 +13,8 @@ from typing import Any
 
 from markupsafe import Markup
 
-from shiftlead.ui.common import _clock, templates
+from sessionorc.queue import DISK_WORD
+from shiftlead.ui.common import _clock, disk_title, templates
 from shiftlead.ui.queue import ANSWERED_CASES, acted_on, note_ids
 
 PRIORITIES = {"high": "High", "medium": "Medium", "low": "Low"}
@@ -35,14 +36,14 @@ def _asks(c: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def _words(r: Mapping[str, Any]) -> str:
     """The state word a row draws, "" where it says none the card reads (*with you in*, *held by*, *in review*, a red
-    PR's words, *stalled*)."""
+    PR's words, *stalled*, *waiting for disk space*)."""
     s = str(r.get("state") or "")
-    return s if s.startswith(("with you in", "held by", "in review", "red PR")) or s == "stalled" else ""
+    return s if s.startswith(("with you in", "held by", "in review", "red PR")) or s in ("stalled", DISK_WORD) else ""
 
 
 def _holder_row(c: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """The entry whose word the header draws: the top entry's first (§4.5 screen 12 *The block*)."""
-    return next((r for r in _open(c) if _words(r) and _words(r) != "stalled"), None)
+    return next((r for r in _open(c) if _words(r) and _words(r) not in ("stalled", DISK_WORD)), None)
 
 
 def _with(r: Mapping[str, Any]) -> bool:
@@ -110,6 +111,10 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:
             word = "no output" if h.get("state") == "stalled?" else "idle"
             lines = [_line(f"{word} since {at}", f"/focus/{h.get('id')}", f"open {h.get('name') or h.get('id')}")]
         return {**out, "css": "stalled", "word": "Stalled", "lines": lines, "read": str((row or {}).get("qid") or "")}
+    if disk := next((r for r in _open(c) if _words(r) == DISK_WORD), None):  # in *stalled*'s place, grey (TD-3462)
+        lines = [_line(_name(disk), _focus(disk), disk_title(disk.get("holder")))]
+        word = DISK_WORD.capitalize()
+        return {**out, "css": "waiting", "word": word, "lines": lines, "read": str(disk.get("qid") or "")}
     held = _holder_row(c)
     if held is not None and _with(held):
         lines = [_line(f"in {_name(held)}", _focus(held))]
@@ -173,8 +178,9 @@ def under_way(c: Mapping[str, Any], read: str = "") -> dict[str, Any] | None:
         if not w or str(r.get("qid") or "") == read:
             continue
         kind = (
-            "stalled" if w == "stalled" else "in review" if w.startswith(("in review", "red PR")) else "being worked on"
-        )
+            w if w in ("stalled", DISK_WORD)
+            else "in review" if w.startswith(("in review", "red PR")) else "being worked on"
+        )  # fmt: skip
         counted.append((kind, r))
     if not counted:
         return None
@@ -186,7 +192,7 @@ def under_way(c: Mapping[str, Any], read: str = "") -> dict[str, Any] | None:
             "stalled": kind == "stalled",
         }
     parts = []
-    for kind in ("being worked on", "in review", "stalled"):
+    for kind in ("being worked on", "in review", "stalled", DISK_WORD):
         if k := sum(1 for x, _ in counted if x == kind):
             parts.append((f"{k} {kind}", kind == "stalled"))
     return {"parts": parts, "one": None, "stalled": False}
