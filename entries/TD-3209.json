@@ -2,19 +2,19 @@
  "id": "TD-3209",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3209",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3209",
  "pr": 6600,
- "entered_at": "2026-12-23T11:49:02Z",
+ "entered_at": "2026-12-23T11:54:28Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
   "review:ship": 2,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "7fe189fc3d7233c553eb33bc2856a7ace3aca4a8",
+   "head": "711f6a3f89f04f408e9188a6ddd8f9adeba8048f",
    "stage": "protected-read",
    "outcome": "changes-wanted"
   }
@@ -355,6 +355,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:49:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 711f6a3f89f04f408e9188a6ddd8f9adeba8048f. The work at this head does what the entry says, and the last protected read's three findings are answered. I found nothing wrong in its behaviour; the one thing in the way is a conflict with main that needs decisions in the page code. The limit, stuck, clock-word and ticket tests gave 218 passed and 1 failed: test_ticket_card_browser.py::test_the_words_box_the_address_and_the_heading, which then passed alone, twice here and once on the base e6f4fb0cc (load average about 30). Precheck is green, both screenshots match their lines, and I rendered the block and Under way for limited alone, beside held by in both orders, and several limited: all right. BLOCKING 1. The pull request conflicts with main and cannot merge. TD-3462 (#6616, waiting for disk space) landed after this branch last merged main and changes the same lines. git merge-tree against origin/main conflicts in src/shiftlead/ui/ticket.py (_words, under_way), src/shiftlead/ui/templates/queue_row.html (the state macro), docs/design/4.5-ui.md (Under way) and docs/design/4.5a-controls.md (the stuck row, holder's word and disk rows). Taking either side whole loses a word: a card would fall back to Working, or lose its link and hover. Merge main and keep both: - ticket._words and under_way's kinds take stalled, limited and DISK_WORD; keep under_way's titles, href and title for limited; keep main's disk block and its _holder_row, which skips DISK_WORD but not limited. - queue_row.html's state macro: opens on stalled, limited and DISK_WORD; keep main's s-disk class and disk_title, and this branch's lim word and hover. - 4.5-ui.md's Under way sentence names both words. In 4.5a keep this branch's \"built by TD-3209\" on its two rows and main's whole disk row (\"built by TD-3462\"). sessionorc/queue.py merges by itself and I read the result: the disk word is taken from stalled before limited is tested, the order the entry's Fix item 4 asks for. Add a test with both words on one card (a disk row and a limited row: the block and the Under way line), since neither pull request has one, then re-run page_widths.py on the changed pages and the precheck at the new head. NOT BLOCKING 2. src/sessionorc/agent.py line 1899, the RPC's docstring, still says each stuck entry is served with its waiting_until where this tick read one; it now carries waiting too, and waiting_until only where an instant is known.",
+   "by": "ao-shiftlead-protected-read-td-3209",
+   "to": "build",
+   "head": "711f6a3f89f04f408e9188a6ddd8f9adeba8048f",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3209",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:49:18Z",
+    "ended": "2026-12-23T11:54:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 686956,
+      "cache_write": 129615,
+      "input": 16,
+      "output": 6688,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3081
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 11113,
+      "cache_read": 1218739,
+      "cache_write": 158637,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7352
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:54:28Z"
   }
  ],
  "intent": null,
