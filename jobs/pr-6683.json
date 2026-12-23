@@ -9,20 +9,24 @@
  "holder": null,
  "branch": "lift/TD-3753/live",
  "pr": 6683,
- "entered_at": "2026-12-23T20:15:15Z",
+ "entered_at": "2026-12-23T20:15:46Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
+   "passed": true
   }
  },
  "history": [
@@ -43,7 +47,21 @@
    "to": "protected-read",
    "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
    "at": "2026-12-23T20:15:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
+   "at": "2026-12-23T20:15:46Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
