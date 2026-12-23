@@ -2,22 +2,29 @@
  "id": "TD-3494",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3494",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3494",
  "pr": 6563,
- "entered_at": "2026-12-23T06:10:45Z",
+ "entered_at": "2026-12-23T06:15:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "fcae102131b56db04d8377c32aa1225b13aa0b05",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:10:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at fcae102131b56db04d8377c32aa1225b13aa0b05. The block's table, the heading rule, the design text, the ledger and the screenshots hold up. The new markup breaks four things in the Queue's in-place redraw. Each was reproduced in Chromium on the seeded home of tests/test_ui_reread_browser.py, with edited part=1 readings. BLOCKING 1. Refresh throws away words typed in the in-card box. The dialog was modal; the new `.qsay` box is not, so Refresh can be pressed while it is open. Its handler calls `drawWhole({slide: true})`, which keeps no open box (only `keepOpen` does), and nothing saves the text to `AO.keptWords`. Seen: type words, a reading brings a change, press Refresh: the box is gone, keptWords is `{}`, and the box reopens empty. Design \u00a74.5 says the box \"keeps its words through every redraw\" and that \"Refresh cannot be pressed while a box is open, on this page and on the Queue alike\". The new test only covers a re-read that the box holds off, so it misses this. Hold Refresh as the card's page does (`refreshBtn.disabled = boxOpen()`) or save and restore the box, with a test. 2. When a second question reaches a one-question card, the drawn question loses its \u22ef controls. The reading's header menu has no proxies once there are two questions, and `.qhead .qright` is patched from it, while the drawn question gets no \u22ef of its own until Refresh. Seen: Not clear, Answer in your own words\u2026, Open, Done, Open board before; none after, with the question still drawn. Design: \"nothing on a card today is lost\". 3. A \u22ef item can press a different control from the one it names. Proxies are matched by position (`data-px`). On a card drawn unit by unit the item's row is swapped but its box's own \u22ef is not (it is in neither HEAD_PARTS nor a unit). Seen, with a simulated extra control put first in one row while another question arrived: \"Not clear\" pointed at Lift the hold, \"Answer in your own words\u2026\" at Not clear, \"Open\" at Answer\u2026. Patch the menu with its row, or key a proxy by what the control is, with a test. 4. One changed place number redraws every numbered card. `formOf` leaves out only `.qhead > .qplace`, but a ticket's number is in `.qblock .qplace`. Seen: raising the Up next numbers by one replaced all 15 numbered cards whole; it should replace none (\u00a74.5 Responsiveness rule 4, which leaves the place number out of the compared form). The existing reorder test no longer catches it: `T.move` in tests/test_ui_reread_browser.py still renumbers `.qhead > .qplace`, which a ticket does not have, so it changes no number. Fix `formOf`, the design's \"(its header's `.qplace`\u2026)\" wording, and `T.move`. NOT BLOCKING 5. The Done-when test \"every control today's card draws is on the new card\" covers one plain mail ask. Since `ticket.item()` rewrites HTML by regex, run it over the other kinds too: a board decide and act line, a ledger decision, a steer, a blocked outcome, a permission, a red PR.",
+   "by": "ao-shiftlead-review-td-3494",
+   "to": "build",
+   "head": "fcae102131b56db04d8377c32aa1225b13aa0b05",
+   "findings": {
+    "all": 5,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3494",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:11:31Z",
+    "ended": "2026-12-23T06:15:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1057047,
+      "cache_write": 191705,
+      "input": 18,
+      "output": 13699,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0191
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:15:23Z"
   }
  ],
  "intent": null,
