@@ -1886,9 +1886,11 @@ is agent code and needs no grant; a session doing the same work does.
        absent and errored read alike, below).
        An actor is **acting** when `unanswered.read` (§4.9b *Why it did not answer*,
        TD-1423 — called, never copied; its `question_at` the work's open time, below, and its other
-       inputs gathered as `MailMixin._unanswered` gathers them) gives `working` — or `idle` with a live
+       inputs gathered as `MailMixin._unanswered` gathers them, but for the usage row of a record in a state of its
+       own, *The usage gate's pause is never a need*, below) gives `working` — or `idle` with a live
        subagent or background shell, which rule 4 counts as working (`agent_common.on_its_own`, §4.2
-       *Working on its own*, bounded by `STALL_AFTER` and `SHELL_WAIT`) —, unless its
+       *Working on its own*, bounded by `STALL_AFTER` and `SHELL_WAIT`) —, or `gated` while it is still at work
+       (*The usage gate's pause is never a need*, below), unless its
        `stalled_ticks` is at least 2 (TD-1443's test, `agent_mail.seat_unable`). An actor is also
        **acting** when it is a supervised, unattended seat whose record is not live and for which
        `unfillable` holds no word this tick and that is not held (`stop_held`, rule 3 *A stopped team's seats are held*,
@@ -2056,10 +2058,56 @@ is agent code and needs no grant; a session doing the same work does.
        for a team's. The sentence and the `+n` are made at render. Kept on
        disk, so a home restart keeps the row standing, and time the home was down counts: nothing
        could act then either.
+     - **The usage gate's pause is never a need** (TD-3207, *designed, not built*, TD-3209: until it lands a paused
+       actor is read by *A reason that names its own end waits*, below, so a week's line days off makes a need of
+       every pull request and question its sessions hold). The gate resumes a session by itself, and the person reads
+       the pause where it is said (§4.5a *team card: limited mark*), so work that waits on it asks them for nothing.
+       - **Who is paused.** An unattended actor **whose record is `idle`**, and either `agent_common.gate_holds` reads
+         it (§4.2 *Limited by your line*) or its `unanswered.read` gives `gated`. Both are asked, since either can stand
+         alone for a while: the mark can outlast the reading, when `read` gives `idle` (it stands until `RESUME_MIN` after
+         the pause began, and until the resume prompt is taken), and
+         the profile can be over its line a tick before the mark is written. It is read only where `read` gives `gated`
+         or `idle`, so a state that comes before `gated` there (`suspended`, `unreachable`, `taken_over` and the rest)
+         keeps its own reason, and after this rule's own `stalled` and `restart`, which want the person's press
+         whatever the gate does.
+       - **A record in a state of its own is read by that state, not by the gate.** `read` puts `gated` before
+         `limited` and `needs_you`, and a profile the tool has capped is nearly always over the person's line too (a
+         capped window reads 100%), so its `gated` would hide a cap, or a permission, that the person can act on. So
+         **for this rule `read` is called with no usage row (`over` none) where the record's state is `limited`,
+         `needs-you` or `stalled?`**: a `limited` actor reads `limited`, its reset `limited_reset`; a `needs-you` one
+         `needs_you`; a `stalled?` one not yet two ticks old `working`, as on a profile under its line. None of them is
+         ever paused. The stamp on a question taken up to the person (§4.9b *Why it did not answer*) keeps its own
+         order. An ended seat that reads `gated` is not paused either, having no session for the gate to resume: its
+         reason is read by *A reason that names its own end waits*, below, alone.
+       - **One still at work is acting.** An actor that `read` gives `gated` is **acting** while its record is
+         `working` (it is finishing its step before it takes the pause) or its own subagent or background shell is live
+         (`on_its_own`), as its pill and its Queue row read it (§4.2: held to no reader).
+       - **Otherwise it is not acting, and its reason waits**, however far off the reset is and whether or not one is
+         known. The reason is `{state: "gated", gate}` in `words`' own sentence, `gate` the stamp's, or, where only the
+         mark says it, the mark's `profile` and `resets`. Its clock is what it would be with no pause. Stuck work whose
+         every actor not acting is so paused is drawn at *waiting*. Beside others, a paused actor counts as one whose
+         reason ends by itself, within the wait: with a `limited` one whose reset is days off the work is at
+         *waiting*, since either can move it, and with an `idle` one it is a need, as below.
+       - **What this covers** is every kind of work this rule reads against a session: an open question's addressee, a
+         decided line's holder, a pull request's holder, and the sessions one waits behind for a place. **It covers no
+         reason that is not a session's pause.** An empty seat that is not filled (`unfillable`: *profile gated*, *no
+         login usable*) and work with no session at all, whose next one has no login to start on (`next`), stay needs
+         past the wait: no session is there for the gate to resume, and another login is the person's to give. The
+         tool's own `limited` is no pause, whether or not its profile is over the person's line as well: its reason
+         waits only where its reset is within the wait (*A reason that names its own end waits*, below). It asks the
+         person for **Switch profile…** or **Wait** already, on the holder's state row (§4.5 screen 6), and the stuck
+         words are a line under that row, or a row of their own where the two are on different surfaces.
+       - **How it is served.** Stuck work drawn at *waiting*, for this reason or the next bullet's, carries `waiting:
+         true` in the reading, the one key every reader tests, and `waiting_until` beside it only where an instant
+         ahead is known (the earliest one named, a pause's `gate.resets` among them), which only the words *its reason
+         ends in 3d* read; with none the row says *waiting* alone. Neither is stored. When the pause ends the work can
+         read as a need for one reading, until the resume prompt's turn begins, as a Queue row can read *stalled*
+         (§4.4 *When a holder is stuck*).
      - **A reason that names its own end waits.** (A person's own live session, passed over above, is
        neither acting nor a reason here, nor in `more`.) Where **every** actor not acting has a reason that
        carries an instant when it comes back — `scheduled`'s `start_at`, `limited`'s `limited_reset` on
-       the record, `gated`'s `gate.resets` (the `unanswered` stamp's, from the profile's usage row), a team held `early` (its last start
+       the record, `gated`'s `gate.resets` (the `unanswered` stamp's, from the profile's usage row; a paused
+       session's reason waits with none, above), a team held `early` (its last start
        plus `WORK_EARLY`) or `usage` with a `resets` (one without is a need; a team held `until` is one too, its stop time
        already passed and held until the person clears it or starts the team) — and the **earliest** of them
        (any one actor is enough) is ahead of now by no more than the kind's wait, the stuck work is drawn
@@ -2067,7 +2115,7 @@ is agent code and needs no grant; a session doing the same work does.
        words the same; one actor whose reason carries no instant makes it a need, as does the earliest
        instant passing with the work still stuck. It is recomputed every tick from each actor's own reading,
        never from the stored `reason` (the first actor's alone), served
-       with the reading as `waiting_until` (that earliest instant), and never stored. Nothing is the
+       with the reading as `waiting_until` (that earliest instant; `waiting` beside it, above), and never stored. Nothing is the
        person's to do while the work's own reason says when it ends.
      - **What the person sees.** A stuck work's **stuck row** is a need of the person's (§4.4 *The card's
        status*: it makes its card *needs you*), drawn once (§4.5 screen 6 *One place for each thing
@@ -3706,8 +3754,9 @@ teams:
   confirmed, on a reading with none) and a metered profile's spend are read as they are. **When the
   projection reaches the line** — the account's, less a team's reserve priority where the session is under one
   (*A team's reserve priority*, below) — **the gate
-  pauses as it pauses on a reading**, the mark saying which it was — *paused · usage (projected
-  week 96% ≥ 95%, last read 6h ago)* — and one `system` note tells the person, FYI, *pausing on a
+  pauses as it pauses on a reading**, the mark saying which it was — *paused · usage — claude-code:paul
+  week projected 96% ≥ 95%, last read 6h ago* (§4.2 *Limited by your line*; TD-3207, *designed, not built*, TD-3209:
+  until it lands the mark's words do not say it) — and one `system` note tells the person, FYI, *pausing on a
   projection: no reading of Claude · paul for 6h*, once per account while a pause on a projection
   stands. **A pause on a projection ends** when a reading shows every window under its line (paused
   sessions report nothing, so that reading is the endpoint's, asked for as §4.4 says), when the
@@ -3853,7 +3902,9 @@ teams:
   you have, then stop and wait for a resume* — which a working session takes as its next prompt
   (§4.3: a busy session queues the text), and marks the record `gated: {profile, label, pct, line,
   since, next, resets, sent_at}` — `next` being when the line next moves or the window resets,
-  whichever is sooner, `resets` the window's reset, and `sent_at` when the pause prompt **landed**,
+  whichever is sooner, `resets` the window's reset, `account` the key of the account whose reserve was read, `switched`
+  whether the gate's host is switched and, on a projection, `read_at` when the window was last read (what each is for:
+  §4.2 *Limited by your line*; TD-3207, *designed, not built*, TD-3209), `team_extra` and `projected` where they apply (below), and `sent_at` when the pause prompt **landed**,
   as `wrapup_sent_at` is to `wrapup_at` (§4.4a): the mark is written the tick the line is crossed,
   the send is retried on every tick until it lands, and a card reads the two apart — *paused ·
   usage* once the mark exists, *· pause sent* once it landed. A session sitting on a permission or a
@@ -3865,12 +3916,17 @@ teams:
   `ao send` directly (a person is not a session, §9 invariant 11), from the person's own shell
   (§4.8, TD-801), or from Focus after **Take over**
   (the composer of an unattended session is closed), which makes the session interactive and out of
-  the gate's reach altogether (§9 invariant 5). The card's slot reads ***paused · usage** — grind
-  week 71% ≥ 70%, line moves Thu 07:00* as *what explains a stop* (§4.5 *The card's anatomy*, row 5
+  the gate's reach altogether (§9 invariant 5). The card's slot reads ***paused · usage** —
+  claude-code:paul week 71% ≥ 70%, line moves Thu 07:00* as *what explains a stop* (§4.5 *The card's anatomy*, row 5
   (a)), and row 5's rule stands, **one text, the first that applies**: a pending permission or
   question, a `limited` reset or a `stalled?` note wins the slot, since each needs a person and the
   pause does not, and the mark is drawn once that clears; the Focus header shows the mark whatever
-  the slot shows. A mark, not a state — the session still reads `idle`. **Resume** is the record's
+  the slot shows. A mark, not a state — the session still reads `idle` in every payload, and its pill is drawn
+  ***limited · 70%***, the line after the word (*working* while its own subagent or background shell runs), so a paused
+  session reads as one a limit holds, whichever limit (§4.2 *Limited by your line*; TD-3207, *designed, not built*,
+  TD-3209, TD-3210, TD-3211); its team's header says the gate holds it (§4.5a *team card: limited mark*), and a Queue
+  row whose every holder a limit holds reads *limited*, never *stalled* (§4.4 *A row's state*); work that waits on a
+  paused session is never a need of the person's (rule 13 *The usage gate's pause is never a need*). **Resume** is the record's
   `resume_prompt` — *resume: carry on from where you paused* — sent once when every window of the
   profile is under its line and no sooner than `RESUME_MIN` (ten minutes) after the pause; the mark
   goes with it. A manager on the profile is paused like any worker (this section's opening
