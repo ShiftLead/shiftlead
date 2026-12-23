@@ -2,22 +2,29 @@
  "id": "TD-3603",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3603",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3603",
  "pr": 6594,
- "entered_at": "2026-12-23T07:51:37Z",
+ "entered_at": "2026-12-23T07:54:55Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "25497f22faf3fdafdda61e1938202d5dd811e7d9",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T07:51:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 25497f22f. Ready. Every changed reader was read against its old pattern; 300,000 random strings gave the same answers from the old and new prose reader, typed-word rewrite, compare, spelling and name forms. The entry's three test files pass, and the head's precheck is green. The guard test flags 103 places in the code before this change and none after. Two minor findings, neither blocking. (1) tests/test_entryid_one_place.py script_faults does not see an id built in a JavaScript template literal (`TD-${n}`, since ID_PATTERN has no $ after the hyphen) or a slice(3) in the script, and python_faults sees a [3:] only directly inside int() or an f-string, not n = tid[3:]; no such place exists in src today, but a later one would pass, short of the entry's item 4. (2) The committed screenshot shows '1 of 5 cards' for the find td-2 but is cropped above the card, so it does not show that the card kept is repo#TD-002, as the UI check's line says.",
+   "by": "ao-shiftlead-review-td-3603",
+   "to": "protected-read",
+   "head": "25497f22faf3fdafdda61e1938202d5dd811e7d9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3603",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T07:52:20Z",
+    "ended": "2026-12-23T07:54:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 307529,
+      "cache_write": 78413,
+      "input": 10,
+      "output": 4370,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7763
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T07:54:55Z"
   }
  ],
  "intent": null,
