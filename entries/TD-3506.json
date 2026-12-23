@@ -2,19 +2,20 @@
  "id": "TD-3506",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3506",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td3506-short-name-ids",
  "pr": 6568,
- "entered_at": "2026-12-23T06:22:50Z",
+ "entered_at": "2026-12-23T06:25:24Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "d2f003e4d849f7adddda630f02808095fc66f501",
+   "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +356,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:22:50Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 5856804b8. Ready. The blocking finding of the earlier second read is answered: \u00a74.4 'Whose prefixes a bare id is read by', \u00a74.10, the synopsis, TD-3604 and TD-3605 give one rule (prose reads TD and its own repo's prefixes alone; only an id typed as an id reaches the one other repo that lists it), and both builds test it with LB-4. Its other five are answered too: \u00a74.5a's find row carries the rule, \u00a74.4 holds whichever of #6568 and #6570 merges first, a number claimed before its entry merges is compared by number and respelled, and the synopsis names the unbounded wait on ledgerboard. Checked against the code: normalize_ref has two to six letters and a four-digit limit as TD-3604 says; ids.json keeps 'given'; the vendored ledgerboard is v3.5 and held equal to the pin's; the ledger declares version 2 and the board 3; the primer says nothing of an id's form, so it is not left behind. The synopsis has its five sections, 38 non-blank lines, 119 columns at most, no code, and says nothing the design does not. No code and no page changes, so no UI check is owed. 1 finding, not blocking, the first read's, which I confirm: \u00a74.4 'The merge check of an older pin' says this repo's precheck covers a merge check run from a stale checkout because it 'runs ledger.py --check at the branch's own pin and is red on the refusal'. docs/cadence.toml's full 'precheck' runs hostlog validate, lint and the suite, and no ledger.py --check; only the [precheck-paths] docs command runs it. And a branch that declares 4 carries the pin that reads 4, so there is no refusal to be red on. What does cover the gap is main's, or a docs pull request's, ledger.py --check. Reword the sentence, or have one of the builds add the check to the full precheck. No build depends on it.",
+   "by": "ao-shiftlead-second-read-td-3506",
+   "to": "fact-check",
+   "head": "5856804b8e8fd0077f10e3b2208341c1c60b7e4d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3506",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:23:32Z",
+    "ended": "2026-12-23T06:25:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 523469,
+      "cache_write": 89229,
+      "input": 14,
+      "output": 8658,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8788
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 32,
+      "output": 19464,
+      "cache_read": 1438936,
+      "cache_write": 107545,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7873
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:25:24Z"
   }
  ],
  "intent": null,
