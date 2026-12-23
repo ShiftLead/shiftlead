@@ -18,6 +18,7 @@ from typing import Any
 
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
+from sessionorc.models import entry_open
 
 from .queue import started_on
 
@@ -80,7 +81,7 @@ def answers_drawn(row: Mapping[str, Any]) -> bool:
     if row.get("row") == "board":
         return not row.get("decided")
     if row.get("row") not in ("ledger",):  # a mail row: an open question draws its answers
-        return not row.get("closed_reason") and row.get("kind") in ("ask", "steer")
+        return entry_open(row)
     return bool(row.get("answers") or row.get("lift_item")) or not row.get("answered")
 
 

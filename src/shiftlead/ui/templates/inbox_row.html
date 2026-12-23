@@ -580,18 +580,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 
 {# What became of a question, in the words §4.10 gives each close path. Never a control. #}
 {% macro state_line(e, sender='') -%}
-{%- if e.closed_reason in ('merged', 'settled') %}{{ settled_by_work(e) }}
-{%- elif e.closed_reason == 'withdrawn' %}withdrawn by {{ sender or e['from'] }}
-{%- elif e.closed_reason == 'lapsed' %}lapsed · the sender went with its default
-{%- elif e.closed_reason == 'go_with_it' %}closed · go with it
-{%- elif e.closed_reason == 'declined' %}declined · the sender was told
-{%- elif e.closed_reason == 'asker_gone' %}closed · the asker is gone
-{%- elif e.closed_reason == 'asked_person' %}closed · the asker took it to the person
-{%- elif e.closed_reason == 'rerouted' %}closed · routed around a seat that could not answer
-{%- elif e.closed_reason == 'not_clear' %}marked Not clear — back to {{ sender or e.from_name or e['from'] }}
-{%- elif e.closed_reason == 'replied' or e.closed_by %}answered by {{ e.closed_by or 'your reply' }}
-{%- elif e.closed_reason == 'expired' or e.expired_at %}expired
-{%- endif %}
+{{ closed_words(e, sender=sender or e.from_name or e['from']) or '' }}
 {%- endmacro %}
 
 {# design §4.5a **Inbox row: passed up** (§4.9b; TD-075 step 3): the asker's own question, under

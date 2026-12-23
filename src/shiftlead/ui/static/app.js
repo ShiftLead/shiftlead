@@ -3587,17 +3587,7 @@
     const ask = e.kind === "ask" || e.kind === "steer";
     let st = "";
     if (ask) {
-      st = e.closed_reason === "lapsed" ? "lapsed · the sender went with its default"
-        : e.closed_reason === "go_with_it" ? "closed · go with it"
-        : e.closed_reason === "declined" ? "declined"
-        : e.closed_reason === "asker_gone" ? "closed · the asker is gone"
-        : e.closed_reason === "asked_person" ? "closed · the asker took it to the person"
-        : e.closed_reason === "rerouted" ? "closed · routed around a seat that could not answer"
-        : e.closed_reason === "not_clear" ? `marked Not clear — back to ${esc(e.from_name || e.from)}`
-        : e.closed_reason === "withdrawn" ? "withdrawn"
-        : e.closed_reason === "merged" || e.closed_reason === "settled" ? esc(AO.settledWords(e))
-        : e.closed_by ? `answered by ${esc(e.closed_by)}`
-        : e.expired_at ? "expired"
+      st = e.closed_words ? esc(e.closed_words)
         : e.paused_at ? "paused · the clock is stopped"
         : (e.pending || []).length ? "addressee exited · pending"
         : e.bound ? `${e.kind === "steer" ? "lapses" : "open · bound"} ${esc(new Date(e.bound).toLocaleString())}`
@@ -10313,35 +10303,11 @@
     if (!sent) return "";
     return waiting ? `${sent} sent<span class="waiting">, ${waiting} waiting</span>` : `${sent} sent`;
   };
-  // a question the work settled (§4.10 *A question the work settled closes itself*, TD-1469), in
-  // `sessionorc.mail.settled_words`'s words: *settled — #164 merged*, *settled — TD-221 archived (#164)*
-  AO.settledWords = function (e) {
-    const about = String(e.about || "").trim();
-    if (e.closed_reason === "merged") {
-      const m = /^#(\d{1,6})$/.exec(about);
-      const pr = e.kind === "ask" && Number.isInteger(e.pr) ? e.pr : m ? Number(m[1]) : null;
-      return pr !== null ? `settled — #${pr} merged` : "settled — merged";
-    }
-    return `settled — ${about || "its entry"} archived (${e.settled_by ? `#${e.settled_by}` : "no PR"})`;
-  };
-  // what became of a sent question, in the words the Inbox page's FYI section gives each close path
-  // (§4.5 screen 6): *waiting* while it is open, *answered by <name>* once a reply closed it
+  // what became of a sent question, in the home's words (§4.10 *One place decides open, and one gives a closed
+  // question's words*, TD-3436): *waiting* while nothing has closed it
   AO.sentState = function (e) {
     if (e.kind !== "ask" && e.kind !== "steer") return "";
-    const r = e.closed_reason;
-    return r === "replied" || (!r && e.closed_by) ? (e.answered_by ? `answered by ${e.answered_by}` : "answered")
-      : r === "expired" || (!r && e.expired_at) ? "expired"
-      : r === "lapsed" ? "lapsed · the sender went with its default"
-      : r === "go_with_it" ? "closed · go with it"
-      : r === "declined" ? "declined · the sender was told"
-      : r === "asker_gone" ? "closed · the asker is gone"
-      : r === "withdrawn" ? "withdrawn"
-      : r === "asked_person" ? "passed to the person"
-      : r === "rerouted" ? "routed around"
-      : r === "not_clear" ? "marked Not clear — back to be rewritten"
-      : r === "merged" || r === "settled" ? AO.settledWords(e)
-      : r ? r
-      : "waiting";
+    return e.closed_words || "waiting";
   };
   // One entry of the Sent card: its recipients (ids on hover), kind, subject, `about` and age, the
   // body folded as an Inbox entry's is, and a question's state. Display only: no Reply, no Delete.

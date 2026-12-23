@@ -237,13 +237,13 @@ def routed_around(e: Any) -> str | None:
 templates.env.globals["routed_around"] = routed_around
 
 
-def settled_by_work(e: Any) -> str | None:
-    """A question the work settled (§4.10 *A question the work settled closes itself*, TD-1469): `sessionorc.mail.
-    settled_words` — *settled — #164 merged*, *settled — TD-221 archived (#164)* — a template global as above."""
-    return mail.settled_words(e) if isinstance(e, Mapping) else None
+def closed_words(e: Any, sender: str = "") -> str | None:
+    """A closed question's words as its recipient reads them (§4.10 *One place decides open, and one gives a closed
+    question's words*, TD-3436): `mail.closed_words`, a template global as above."""
+    return mail.closed_words(e, sender=sender) if isinstance(e, Mapping) else None
 
 
-templates.env.globals["settled_by_work"] = settled_by_work
+templates.env.globals["closed_words"] = closed_words
 
 
 def lifts_hold(e: Any, answer: Any) -> str:
