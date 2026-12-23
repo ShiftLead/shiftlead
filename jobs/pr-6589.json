@@ -5,22 +5,22 @@
  "object": "6589",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6589",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T062830Z",
  "pr": 6589,
- "entered_at": "2026-12-23T07:51:01Z",
+ "entered_at": "2026-12-23T07:53:35Z",
  "counts": {
-  "fact-check:changes-wanted": 1,
+  "fact-check:changes-wanted": 2,
   "build:work-pushed": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "c4d02f02ff968dcf13d103947886174e4f008a4b",
+   "head": "bc646beabd9da80c8328b43181e219be525d2fe5",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -43,6 +43,15 @@
    "to": "fact-check",
    "head": "bc646beabd9da80c8328b43181e219be525d2fe5",
    "at": "2026-12-23T07:51:01Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at bc646beab. One sentence says what the code does not (wording only; no code to change). docs/design/4.2-state-feed.md, 'Limited by your line': 'Until TD-3207's builds ... a compact card, which draws no slot, shows the pause in no visible mark of its own, only in its line's hover.' Not so for a paused member that has declared out_of_work or restart_wanted: compact_line (src/shiftlead/ui/org.py:1127-1130) uses slot.text there, card_slot (src/shiftlead/ui/cards.py, the gated branch) sets that to the pause's words, and the gate marks such records too (agent_tick.py gate step skips no declared record). Run with compact_line at this head: 'Grinder \u00b7 paused \u00b7 usage \u2014 paul week 82% \u2265 80%' on the visible line. Say e.g.: a compact card has no mark for the pause; its line's hover says it, and the line itself shows the pause's words only where the member has declared (out of work, or restart wanted). The other changed sentences match the code; none would change what the code should do.",
+   "by": "ao-shiftlead-fact-check-job-pr-6589",
+   "to": "build",
+   "head": "bc646beabd9da80c8328b43181e219be525d2fe5",
+   "at": "2026-12-23T07:53:35Z"
   }
  ],
  "closed_at": null,
