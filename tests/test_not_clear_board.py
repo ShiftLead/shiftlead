@@ -89,9 +89,9 @@ def test_the_route_sends_mail_back_and_records_one_press_from_its_reply(tmp_path
     c, calls, _ui = _route(tmp_path, monkeypatch, {"writer": "tl", "kind": "steer", "repo": "-"})
     got = c.post("/api/person/notclear", json={"msg": "m-abc"})
     assert got.status_code == 200 and got.json()["writer"] == "tl"
+    # the press names its witness, which the home records as it lands, filling the gaps from its result (TD-3496)
     assert calls == [
-        ("inbox_not_clear", {"msg": "m-abc"}),
-        ("witness_press", {"word": "not-clear", "target": "steer -:m-abc tl", "dir": ""}),
+        ("inbox_not_clear", {"msg": "m-abc", "witness": {"word": "not-clear", "target": "{kind} {repo}:m-abc {writer}"}}),
     ]
 
 
@@ -110,16 +110,14 @@ def test_the_route_decides_a_board_line_with_the_fixed_answer_and_records_it(tmp
 
 
 @pytest.mark.unit
-def test_a_keyless_board_press_is_recorded_by_the_route_once_its_call_succeeds(tmp_path, monkeypatch):
-    """A row that sent no key opens no operation, so its call ends with its act: the route records the press itself
-    after it, with the written line's key from the reply, and names no witness to the home (§4.10 rule 6, TD-3193)."""
+def test_a_keyless_board_press_names_its_witness_and_the_home_fills_its_key(tmp_path, monkeypatch):
+    """A row that sent no key names its witness too, the written line's key a gap the home fills (TD-3496)."""
     c, calls, ui = _route(tmp_path, monkeypatch, {"key": "board:0a1b2c3d", "id": "x"})
     body = {"action": "decide", "not_clear": True, "board": "/r/b.md", "text": "Go?", "kind": "decide",
             "answers": ["Go", "Not yet"], "line": 3}  # fmt: skip
     assert c.post("/api/person/board", json=body).status_code == 200
-    (m1, kw1), (m2, kw2) = calls
-    assert m1 == "board_edit" and "witness" not in kw1
-    assert (m2, kw2) == ("witness_press", {"word": "not-clear", "target": "decide -:board:0a1b2c3d -", "dir": ""})
+    ((method, kw),) = calls
+    assert method == "board_edit" and kw["witness"] == {"word": "not-clear", "target": "decide -:{key} -"}
 
 
 @pytest.mark.unit

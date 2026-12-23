@@ -1272,15 +1272,12 @@ def test_not_right_opens_the_composer_begun_decides_then_hands_an_entry_on():
     block = js[at : js.index('if (action === "board_add") {', at)]
     assert 'const begun = at.begun || "Not right: ";' in block and "text: begun" in block
     assert '$("#mailtext").value = o.text || "";' in js
-    decide, hand = block.index('action: "decide"'), block.index("AO.handOn(at.repo, at.head, answer)")
-    assert decide < hand and "if (!at.pair)" in block and "form: Number(at.form || 1)" in block
+    decide, said = block.index('action: "decide"'), block.index("AO.handSaid(res)")
+    assert decide < said and "if (!at.pair)" in block and "form: Number(at.form || 1)" in block
     assert "const answer = res.decided || said;" in block
-    helper = js[js.index("AO.handOn = async function") : js.index("AO.compose = function")]
-    assert 'type: "debt"' in helper and "words: `${head} — ${answer}`" in helper
-    assert "no entry was handed on" in helper and 'board_notright: "Not right…"' in js
-    assert "say(`decided: ${answer} — landed on the board on origin · ${handed}`, ok);" in block
-    assert "/^not right" not in js  # the form's head is the agent's to put back, never matched here
-    assert 'text: ["Go with it", "Go with it: Works"]' in js
+    # the entry is handed on by the decide's own press (TD-3496): it carries `hand`, and the answer says what came of it
+    assert "...(at.pair ? { hand: { repo: at.repo, head: at.head } } : {})" in block
+    assert "no entry was handed on" in js and 'board_notright: "Not right…"' in js
 
 
 @pytest.mark.unit

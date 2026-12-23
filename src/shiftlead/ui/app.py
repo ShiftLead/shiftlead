@@ -211,6 +211,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     asked_once_words,  # noqa: F401
     bare_id,  # noqa: F401
     build_chip,  # noqa: F401
+    answer_said,  # noqa: F401
     cap_first,  # noqa: F401
     card_path,  # noqa: F401
     card_shape,  # noqa: F401

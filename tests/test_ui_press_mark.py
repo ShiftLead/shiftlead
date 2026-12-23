@@ -127,7 +127,7 @@ def _handler() -> str:
 def test_the_handler_sends_nothing_from_a_marked_control_before_it_asks_anything():
     h = _handler()
     guard = h.index("if (AO.pressMarked(b)) { ev.preventDefault(); return; }")
-    assert guard < h.index("if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;")
+    assert guard < h.index('if (b.dataset.confirm && !(action === "dismiss" && AO.onAnswerPage()) && !confirm(b.dataset.confirm)) return;')
     assert guard < h.index("const notClear =")
 
 

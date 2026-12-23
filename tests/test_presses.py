@@ -1,0 +1,154 @@
+# ruff: noqa: F811
+"""A press sent twice is carried out once (design §4.4, §4.5 screen 12 *After an answer*; TD-3496): the day's file of
+presses, a repeat answered from it, the witness recorded once, and a live look's hand-off filed with its decide."""
+
+from __future__ import annotations
+
+import pytest
+import test_board
+import test_ledger_lift_press as lift
+from test_ask_lift import _worker
+
+from sessionorc import presses, witness
+from sessionorc.client import AgentError, LocalClient
+
+pytestmark = pytest.mark.integration
+
+
+def _restart(agent) -> None:
+    """What a new start of the home holds of the presses: the file alone."""
+    agent._presses_file = presses.Presses()
+    agent._taken = {}
+    agent._ops = {}
+
+
+def test_the_file_keeps_a_day_and_reads_back(tmp_path, monkeypatch):
+    kept = presses.Presses(tmp_path / "p.jsonl")
+    kept.begin("a", "msg", "mail:m-1", "now")
+    kept.done("a", {"x": 1})
+    kept.begin("b", "msg", "mail:m-2", "now")
+    again = presses.Presses(tmp_path / "p.jsonl")
+    assert again.get("a")["result"] == {"x": 1} and "state" not in again.get("b")
+    again.drop("a")
+    assert presses.Presses(tmp_path / "p.jsonl").get("a") is None
+    monkeypatch.setattr(presses, "KEPT", -1.0)
+    assert again.get("b") is None
+
+
+async def test_a_ledger_answer_sent_twice_is_written_once(agent, tmp_path, monkeypatch, forge):
+    repo = lift.make_repo(tmp_path, forge)
+    root = await lift._home(agent, repo, monkeypatch, [lift._entry(190, gated=False)])
+    async with LocalClient() as me:
+        kw = {"repo": root, "id": "TD-190", "words": "Keep it", "op": "op-one", "wait": 5}
+        first = await me.call("ledger_decide", **kw)
+        head = lift.git(repo, "ls-remote", "origin", "main")
+        second = await me.call("ledger_decide", **kw)
+        _restart(agent)
+        third = await me.call("ledger_decide", **kw)
+        (told,) = (await me.call("ops", ids=["op-one"]))["ops"]
+    assert second == {**first, "repeat": True} == third
+    assert told["state"] == "done"
+    assert lift.git(repo, "ls-remote", "origin", "main") == head
+
+
+async def test_a_press_begun_and_never_ended_is_refused_after_a_restart(agent, tmp_path, monkeypatch, forge):
+    repo = lift.make_repo(tmp_path, forge)
+    root = await lift._home(agent, repo, monkeypatch, [lift._entry(190, gated=False)])
+    presses.Presses().begin("op-cut", "ledger_decide", "ledger:repo#TD-190", "now")
+    _restart(agent)
+    head = lift.git(repo, "ls-remote", "origin", "main")
+    async with LocalClient() as me:
+        with pytest.raises(AgentError, match="look before you press again"):
+            await me.call("ledger_decide", repo=root, id="TD-190", words="Keep it", op="op-cut", wait=5)
+        (told,) = (await me.call("ops", ids=["op-cut"]))["ops"]
+    assert told["state"] == "failed" and told["sent"] and "restarted" in told["error"]
+    assert lift.git(repo, "ls-remote", "origin", "main") == head
+
+
+async def test_a_refused_press_may_be_sent_again_under_its_id(agent, tmp_path, monkeypatch, forge):
+    repo = lift.make_repo(tmp_path, forge)
+    root = await lift._home(agent, repo, monkeypatch, [lift._entry(190, gated=False)])
+    async with LocalClient() as me:
+        with pytest.raises(AgentError):
+            await me.call("ledger_decide", repo=root, id="TD-999", words="x", op="op-ref", wait=5)
+        assert presses.Presses().get("op-ref") is None
+        got = await me.call("ledger_decide", repo=root, id="TD-190", words="Keep it", op="op-ref", wait=5)
+    assert got["decided"]
+
+
+async def test_a_reply_to_a_question_reaches_its_asker_once_and_a_new_reply_again(agent, tmp_path, monkeypatch, forge):
+    repo = lift.make_repo(tmp_path, forge)
+    async with LocalClient() as me:
+        w = await _worker(me, repo)
+        async with LocalClient(caller=w) as s:
+            q = (await s.call("msg", to="person", kind="ask", text="Which one?"))["entry"]["id"]
+        kw = {"text": "this", "kind": "reply", "reply_to": q, "op": "op-mail", "wait": 5}
+        first = await me.call("msg", **kw)
+        assert await me.call("msg", **kw) == {**first, "repeat": True}
+        _restart(agent)
+        await me.call("msg", **kw)
+        await me.call("msg", **{**kw, "text": "and that", "op": "op-mail-2"})
+    got = [e.text for e in agent._graph()[w].inbox if e.kind == "reply"]
+    assert got == ["this", "and that"]
+
+
+async def test_not_clear_sent_twice_is_counted_once_under_its_writer(agent, tmp_path, monkeypatch, forge):
+    repo = lift.make_repo(tmp_path, forge)
+    async with LocalClient() as me:
+        w = await _worker(me, repo)
+        async with LocalClient(caller=w) as s:
+            q = (await s.call("msg", to="person", kind="ask", text="Which one?"))["entry"]["id"]
+        kw = {"msg": q, "op": "op-nc", "wait": 5,
+              "witness": {"word": "not-clear", "target": "{kind} {repo}:" + q + " {writer}"}}  # fmt: skip
+        await me.call("inbox_not_clear", **kw)
+        await me.call("inbox_not_clear", **kw)
+        _restart(agent)
+        await me.call("inbox_not_clear", **kw)
+    await lift.park_ticks(agent)
+    texts = [r["text"] for r in witness.records() if r["text"].startswith("not-clear ")]
+    assert len(texts) == 1 and texts[0].endswith(f":{q} w"), texts
+
+
+async def test_a_board_decide_and_a_filled_reply_write_once_and_hand_on_once(agent, tmp_path, monkeypatch, forge):
+    repo = test_board.make_repo(tmp_path, forge)
+    test_board._gated(repo)
+    await test_board._registered(agent, repo, tmp_path, monkeypatch)
+    item = next(
+        it for b in agent._repos[str(repo)]["boards"]["boards"] for it in b["items"] if it.get("kind") == "decide"
+    )
+    from sessionorc import board
+
+    path = str(repo / board.BOARD)
+    filed: list[dict] = []
+
+    async def entry_add(**kw):
+        filed.append(kw)
+        return {"id": "m-handed", "to": "techlead@x"}
+
+    monkeypatch.setattr(agent, "rpc_entry_add", entry_add)
+    hand = {"head": "Which window?", "type": "debt", "teams": [], "team": "", "to": "techlead@x", "name": "techlead"}
+    base = {"board": path, "key": item["key"], "text": item["text"]}
+    async with LocalClient() as me:
+        # a decide that fails files nothing
+        with pytest.raises(AgentError):
+            await me.call("board_edit", **base, action="decide", answer="Nope", answers=["Keep it"], hand=hand)
+        # a Reply that decides nothing files nothing
+        await me.call("board_reply", **base, reply="a word", hand=hand, op="op-r", wait=5)
+        await me.call("board_reply", **base, reply="a word", hand=hand, op="op-r", wait=5)
+        assert not filed
+        kw = {**base, "action": "decide", "answer": "Keep it", "answers": ["Keep it", "Lift it"], "op": "op-d"}
+        first = await me.call("board_edit", **kw, wait=5, hand=hand)
+        again = await me.call("board_edit", **kw, wait=5, hand=hand)
+    assert first["handed"] == {"ok": True, "words": "handed to techlead · m-handed"}
+    assert again == {**first, "repeat": True}
+    assert len(filed) == 1 and filed[0]["text"] == "Which window? — Keep it"
+    assert filed[0]["key"] == f"{repo.name}:{item['key']}"
+    assert test_board.origin_item(repo, item["key"].split(":")[-1]).replies.__len__() == 1
+
+
+@pytest.mark.parametrize("bad", [-1, 31, 2.5, True, "5"])
+async def test_an_undo_wait_outside_its_bounds_is_refused(agent, bad):
+    async with LocalClient() as me:
+        with pytest.raises(AgentError, match="answer_undo"):
+            await me.call("set_settings", person={"answer_undo": bad})
+        await me.call("set_settings", person={"answer_undo": 0})

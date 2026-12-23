@@ -402,7 +402,7 @@ class OpsMixin:
             "rank": now.get("rank") if now.get("rank") != was.get("rank") else None,
         }
 
-    def _op_witness(self, press: Press, result: Any) -> None:
+    def _op_witness(self, press: Press, result: Any = None) -> None:
         """The press witnessed as it lands, with or without an operation (§4.4: recorded after the act succeeds; a
         refused or failed act sends nothing): the person's alone, at the home, in a task of its own; a refusal is
         swallowed, since the act stands whether or not it is recorded. A gap in the target (`{kind}`, `{repo}`,

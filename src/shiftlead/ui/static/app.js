@@ -2768,16 +2768,16 @@
     const label = String((b.querySelector(".alabel") || b).textContent || "").replace(/^✓\s*/, "").trim();
     const compose = async (opts) => AO.compose({ reply: true, item: AO.answerItem(b), row: AO.answerRow(b), ...opts,
       text: AO.takeBack(row, b) || opts.text || "" });
-    const notClear = a === "not-clear" ? d.via || "mail" : "";
+    const unclear = a === "not-clear" ? d.via || "mail" : "";
     const lineNo = () => (d.line === undefined ? null : Number(d.line));
     let url = "", body = {}, words = label;
-    if (notClear === "mail" || a === "gowithit") {
+    if (unclear === "mail" || a === "gowithit") {
       url = `/api/person/${a === "gowithit" ? "gowithit" : "notclear"}`; body = { msg: d.msg };
-    } else if (notClear === "board" || a === "board") {
+    } else if (unclear === "board" || a === "board") {
       url = "/api/person/board";
       body = { action: d.boardAct, board: d.board, line: Number(d.line), text: line, key: d.key || "" };
       if (body.action === "decide") { body.answer = d.answer; body.answers = JSON.parse(d.answers || "[]"); }
-      if (notClear) { body.not_clear = true; body.kind = d.kind || "decide"; }
+      if (unclear) { body.not_clear = true; body.kind = d.kind || "decide"; }
       if (body.action === "done") words = "Done";
     } else if (a === "answer") {
       url = "/api/person/reply"; body = { reply_to: d.msg, answer: Number(d.index) };
@@ -2829,14 +2829,14 @@
         if (d.liftReply) body.lift_reply = d.liftReply; else body.lift = true;
         // what the confirm said, every entry the press lifts, the press line says
         words = `${label.split(" — ")[0]}, lifts ${[d.ref, ...body.builds].join(", ")}`;
-      } else if (notClear) body.not_clear = true;
+      } else if (unclear) body.not_clear = true;
       else if (d.words) body.words = d.words;
       else if (d.go) body.go = true;
       else body.answer = Number(d.index);
       if (body.words === "done" && !body.road) words = "Done";
     }
     if (a === "gowithit") words = "Go with it";
-    if (notClear) words = "Not clear";
+    if (unclear) words = "Not clear";
     return { url, body, words };
   };
   // the words put back in the box by **Undo** and **Change answer**, for the box that wrote them
@@ -2849,6 +2849,7 @@
 
   // whether `b`'s press is one of these: claimed here, and carried from here on
   AO.heldPress = function (b) {
+    AO.answersListen();
     if (!AO.onAnswerPage() || !AO.holdKind(b) || !b.closest(".qcard") || b.closest(".staterow")) return false;
     const row = b.closest(".mailrow"), t = row ? null : b.closest(".qrow[data-qid]") || b.closest(".qhead[data-qid]");
     if (!row && !t) return false;
@@ -3002,9 +3003,8 @@
     if (had) AO.answerFocus(rec, ".qistart");
     try {
       await AO.timePress(rec.control, async (clock) => {
-        clock.sent = clock.sent || ((f) => f());
-        const r = await clock.sent(() => fetch(rec.url, { method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify(rec.body), keepalive: !!leaving }));
+        const r = await clock.fetch(rec.url, { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify(rec.body), keepalive: !!leaving });
         AO.pressKeep(r.headers && r.headers.get ? r.headers.get("X-Rows-Press") : null);
         if (!r.ok) {
           let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
@@ -3107,9 +3107,15 @@
   AO.answersFlush = function () {
     Object.values(AO.answers).forEach((r) => { if (r.state === "held") AO.sendAnswer(r, true); });
   };
-  if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("pagehide", () => AO.answersFlush());
-  if (typeof document !== "undefined" && document.addEventListener) {
+  // heard from the first answer held: a page with none held has nothing to send as it goes
+  let listening = false;
+  AO.answersListen = function () {
+    if (listening || typeof window === "undefined" || !window.addEventListener) return;
+    listening = true;
+    window.addEventListener("pagehide", () => AO.answersFlush());
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") AO.answersFlush(); });
+  };
+  if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("click", (ev) => {
       const x = ev.target && ev.target.closest && ev.target.closest("[data-answer-undo], [data-answer-retry], [data-answer-change]");
       if (!x) return;
@@ -6289,6 +6295,7 @@
       const m = r.dataset.msg, f = AO.inflight[m];
       if (f && f.until && Date.now() > f.until) { delete AO.inflight[m]; return; }
       if (!f) return;
+      if (f.kind === "said") return;  // a sent answer: its line is `AO.answersRedraw`'s (TD-3496)
       if (f.kind === "decided" || f.kind === "reply") { if (!AO.redraw(r, f) && f.until) delete AO.inflight[m]; return; }
       if (f.leaves) { AO.qPressDrawn(r); r.remove(); } else AO.markPending(r, f.verb);
     });

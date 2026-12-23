@@ -228,7 +228,7 @@ def test_an_answered_item_draws_lift_answer_and_start_session_then_open(tmp_path
     assert 'data-name="designer"' in ans
     assert 'data-msg="ledger:' in html.split("<button")[0], "the row's own key, where AO.pressErrs keeps a refusal"
     # the press line is its only status sentence: the heading names no state
-    assert press(html) == ("qp-idle: You answered “Yes” in designer's ask, 30m ago — the hold goes when its PR merges.")
+    assert press(html) == ("qp-idle: You answered: <strong>Yes</strong>. A session picks this up next.")
     assert "answered — waiting on" not in html and 'class="row gap wrap mfoot"' not in html
     bare_heading(html)
     # an `Owner: paul` entry: its Done answers it, so no Lift the hold (TD-1829)
@@ -279,7 +279,7 @@ def test_a_handed_item_and_an_applying_item(tmp_path):
     bare_heading(html)
     applying = _render(_pressed(tmp_path), mode="card", home="queue")
     assert slots(applying) == [RIGHT, "Open"], "Open alone"
-    assert press(applying) == "qp-idle: Answered — applying: you answered &ldquo;Yes&rdquo; — landing on r's board."
+    assert press(applying) == "qp-idle: You answered: <strong>Yes</strong>. Being written."
     bare_heading(applying)
 
 
