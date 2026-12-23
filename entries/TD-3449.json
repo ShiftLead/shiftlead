@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3449",
+ "holder": null,
  "branch": "design-td-3449",
  "pr": 6642,
  "entered_at": "2026-12-23T16:41:59Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "a6b1ace369880fffe2e3654ce50f7ed1b838bb1a",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "a6b1ace369880fffe2e3654ce50f7ed1b838bb1a",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:41:59Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready. Read at a6b1ace36. Re-counted with ruff 0.16.3 at 726c1b530: 487 functions (468 in src), every slice's count matches but for one Why line below, no function is in two slices or in none; ESLint 10.17.0 gives the JavaScript entries' figures. Five minors, none blocking. (1) TD-3712's Why says four mail functions are between 24 and 34; six are (34, 29, 26, 25, 24, 24), four over 24. (2) The same line says 30 merges touched these files in a month; that is agent_mail.py alone, the five files had about 50. (3) Re-tried: a bare '# noqa' on a def line and a file-level '# ruff: noqa: C901' pass both lint commands; \u00a76 'What holds it' and TD-3710 step 4 should have tests/test_complexity.py fail on both. (4) TD-3736 (and TD-3737 behind it) holds no function of 11 to 15 yet is Blocked by TD-3720; drop it or say in \u00a76 why. (5) The synopsis' 'What it assumes' leaves out that the tests catch a changed behaviour when some 480 functions are cut.",
+   "by": "ao-shiftlead-fact-check-td-3449",
+   "to": "merge",
+   "head": "a6b1ace369880fffe2e3654ce50f7ed1b838bb1a",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3449",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:42:08Z",
+    "ended": "2026-12-23T16:45:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1782917,
+      "cache_write": 121205,
+      "input": 36,
+      "output": 18517,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8484
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:45:07Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3449": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a6b1ace369880fffe2e3654ce50f7ed1b838bb1a",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
