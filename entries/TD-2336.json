@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2336",
+ "holder": null,
  "branch": "design-td-2336",
  "pr": 6515,
  "entered_at": "2026-12-23T00:44:04Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T00:44:04Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of 16c537bb: ship. The design's claims on compose's fill order, the repo file's order, the audit sample and the templates hold; merge-tree with main is clean. 7 findings, none blocking. New: (1) TD-3550 step 2 has the 'Added to every brief' band answered by layers.person, which returns only layers that have the file (path, ref, root, head), so it gives no 'none' path, commit, word count or own/followed: it needs layers.listing; and 4.9c does not say what the band draws with no layer set or no agent-cadence, when there is no path to name. (2) A layer the listing marks with an error, or whose file is unreadable, is dropped silently (layers.listing, layers.read), so Your own rules would say 'none: no layer of yours has the file' when one may. Confirmed from earlier reads: (3) TD-3549's join test writes {gate} and {stage}, both filled after those parts, so a build filling every slot in every piece passes; add {repo} in a layer's file, and have step 1 give a piece only the later fills. (4) 4.5a says all parts start closed but the brief; screen 16 and the mockup keep Also open. (5) An own brief or Also naming a slot word is drawn unfilled on the page and filled in the prompt. (6) Both mockups add 'changed by a pull request to contractmatch' to the repo part's head, which the design's source column lacks. (7) The synopsis says the Briefs page shows the same, though it has no Also and only one line for the stage, and Also's 'none' names no file.",
+   "by": "ao-shiftlead-fact-check-td-2336",
+   "to": "merge",
+   "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2336",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T00:44:46Z",
+    "ended": "2026-12-23T00:46:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1501460,
+      "cache_write": 148764,
+      "input": 26,
+      "output": 11344,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8587
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T00:46:44Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-2336": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "16c537bb0aa1182eca71723149a191d27a0364c7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
