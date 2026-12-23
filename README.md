@@ -98,7 +98,7 @@ python3 -m virtualenv ~/.local/share/shiftlead-venv          # (pipx works the s
 ~/.local/share/shiftlead-venv/bin/ao service install          # units now run the stable copy; restarts them
 # first time only: close sessions, `tmux kill-server`, then the sudo line it printed (above):
 sudo ~/.local/share/shiftlead-venv/bin/ao service install --system
-# after a merge you want live:
+# only where no Promote press runs (the host agent does not answer, or neither the Inbox row nor `ao promote` runs):
 ~/.local/share/shiftlead-venv/bin/pip install --upgrade '/path/to/shiftlead[ui]' && ~/.local/share/shiftlead-venv/bin/ao service install
 ```
 
