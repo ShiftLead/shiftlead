@@ -1307,6 +1307,12 @@ def attach(
                 "html": drawn({**e, "want": want, "start": go, **({"with_you": mine} if mine else {})}, drawn_as),
                 "kind": kind,
                 "want": want,
+                # which grey kind an *answered* item is: the ticket card's block reads it (TD-3494)
+                **(
+                    {"case": answered_case(e)}
+                    if want == "answered" or (sec == "waiting" and (e.get("applying") or e.get("answered")))
+                    else {}
+                ),
                 # on a loose card its first words, the card's head (TD-1468); `_cut_item` drops them from a read
                 # with no words
                 **({"subject": _head_words(e, 12, whole_subject=True)} if card.startswith(LOOSE) else {}),
@@ -1905,8 +1911,18 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
         main = f"main {main7 or 'unknown'}" + (f", {ahead} ahead" if isinstance(ahead, int) and ahead else "")
         live = str(r.get("live") or "")[:7] or "unknown"
         said = clauses(str(repo), f"live {live}", main, part, green_said(green, subject=True))
+        # the changes the press would bring live, the promote line's block (§4.5 screen 12 *The block*, TD-3494)
+        behind = green["behind"]
+        ready = ahead - behind if isinstance(ahead, int) and isinstance(behind, int) and ahead > behind else None
         out.append(
-            {"repo": str(repo), "qid": f"promote-{repo}", "text": said_text(said), "parts": said, "green": green}
+            {
+                "repo": str(repo),
+                "qid": f"promote-{repo}",
+                "text": said_text(said),
+                "parts": said,
+                "green": green,
+                "ready": ready,
+            }
         )
     return out
 
@@ -2556,15 +2572,33 @@ def _item_tag(m: Mapping[str, Any]) -> tuple[str, bool]:
     return html_unescape(attrs.get("msg") or ""), "page" in attrs
 
 
+# the states of an item the person answered that a session has yet to act on (§4.5 screen 12 *The block*)
+ANSWERED_CASES = ("waiting", "handed", "applying")
+
+
+def acted_on(wants: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The items the person answered that the Inbox lists as *waiting on them* (a board line landing, TD-3494): no
+    note, since the Queue's card draws each with its press line until it leaves."""
+    xs = (wants.get("read") or {}).get("waiting") or ()
+    return [m for m in xs if isinstance(m, Mapping) and m.get("case") in ANSWERED_CASES]
+
+
+def note_ids(wants: Mapping[str, Any]) -> list[str]:
+    """The Read notes on a card, by the message page's id: none is drawn on the Queue (§4.5 screen 12, TD-3494)."""
+    xs = [m for sec in READ_LINES for m in (wants.get("read") or {}).get(sec) or () if isinstance(m, Mapping)]
+    xs = [m for m in xs if m not in acted_on(wants)]
+    return [k for m in xs for k, page in [_item_tag(m)] if k and page]
+
+
 def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
     """A card past the thirty as its stub (§4.5 screen 12 *Up next*: *Only what is shown*): its id, its open members
     (`ids`), every archived row it draws (`done`: its ✓ n done fold's, and an archived parent drawn in place), every
     mail item it draws that opens a message page (`msgs`, in the card's order: Decide, Do, the person's own and the
-    answered, then Read's lines), its repos, its status, whether it carries the director's open mail, the keys of
-    its Decide and Do items (`keys`), and its *stalled* link (`stalled`, `{id, title}`) only where it has one."""
+    answered), every Read note it holds and does not draw (`notes`, TD-3494: `/queue#<id>` lands on the card), its
+    repos, its status, whether it carries the director's open mail, the keys of its Decide and Do items (`keys`), and
+    its *stalled* link (`stalled`, `{id, title}`) only where it has one."""
     w = c.get("wants") or {}
-    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered")]
-    blocks += [(w.get("read") or {}).get(sec) for sec in READ_LINES]
+    blocks = [w.get("decide"), w.get("do"), w.get("with_you"), w.get("answered"), acted_on(w)]
     msgs = [k for b in blocks for m in b or () if isinstance(m, Mapping) for k, page in [_item_tag(m)] if k and page]
     asks = [m for b in ("decide", "do") for m in w.get(b) or () if isinstance(m, Mapping)]
     keys = [k for m in asks if (k := _item_tag(m)[0])]
@@ -2578,6 +2612,8 @@ def up_next_stub(c: Mapping[str, Any]) -> dict[str, Any]:
         "director": bool(w.get("director")),
         "keys": keys,
     }
+    if notes := note_ids(w):
+        out["notes"] = notes
     # the card's *stalled* as the server draws it, a link to its holder with its title (§4.5a *Queue card: stalled's
     # hover*, TD-3421): only on a card that has one, so every other stub keeps its bytes
     if c.get("status") == "stalled" and isinstance(sh := c.get("stalled_holder"), Mapping):

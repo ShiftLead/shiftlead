@@ -225,7 +225,7 @@ def test_the_queue_draws_the_line_at_the_head_of_recently_completed_keyed_and_un
     bare = client(monkeypatch, tmp_path, _Host(queue(), {})).get("/queue?part=1").text
     html = client(monkeypatch, tmp_path, _Host(queue(), {"s": reading()})).get("/queue?part=1").text
     g = _completed(html)
-    line = f'<div class="qpromote row gap wrap" data-qid="promote-s" data-repo="s" data-sha="{GREEN}">'
+    line = f'<div class="qpromote tkt row gap wrap" data-qid="promote-s" data-repo="s" data-sha="{GREEN}">'
     assert line in g and html.count('data-qid="promote-s"') == 1
     assert g.index(line) < g.index('class="rlist qdone"')  # at the panel's head, above the lines
     assert "s · live 4444444 · main 9999999, 3 ahead · checks pending · passed precheck: 7777777 TD-1: a fix" in g

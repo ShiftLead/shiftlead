@@ -208,9 +208,10 @@ def test_the_queue_page_draws_no_reply_word_and_the_headers_dots(tmp_path, monke
     body = re.sub(r"<script.*?</script>", "", html, flags=re.S)
     assert not re.search(r"\bReply\b", body) and ">Snooze" not in body
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
-    head = card20[: card20.index('class="qgap"')]
+    head = card20[: card20.index('<div class="qbody">')]
     # the top entry's, its mark alone, and the items it is filled from sent once (TD-3299)
-    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head and 'role="menuitem"' not in head
+    assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head
+    assert ">Done…<" not in head and ">Open<" not in head  # filled on the first open (the moves alone are drawn)
     assert html.count('<template id="qmenutpl">') == 1
     assert ">Answer…</button>" in card20
     inbox_page = c.get("/inbox").text
