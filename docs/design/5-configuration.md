@@ -461,27 +461,27 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
   and the board's own reader says the Inbox is then the channel), `{ledger}` (the resolved ledger, a file or a
-  v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (*What the cadence's rules slot holds*, below) —
+  v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (a phrase: *read docs/cadence.md §1–§4*), `{cadence_guide}` (a block: *What the cadence's guide slot holds*, below; designed: TD-3588) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —
   and the repo's own, each with its sentence: `{test}` (*no test command: run what the repo's README
   says*), `{lint}` (*no lint command: keep to the style of the code around the change*) and
   `{design_dir}` (`docs/design/` where the checkout holds it, else *no design directory: the README and
-  the code say what is true*). In a pinned repo (below) `{gate}`, `{merge}` (its two scripts), `{ledger_check}` and
-  `{cadence_rules}` name what the resolver gives, as a session types it (`cadence.typed`): the vendored
+  the code say what is true*). In a pinned repo (below) `{gate}`, `{merge}` (its two scripts), `{ledger_check}`,
+  `{cadence_rules}` and `{cadence_guide}` name what the resolver gives, as a session types it (`cadence.typed`): the vendored
   launcher under the host agent's own Python, its argv without `-C`, so the session's own checkout
   resolves — a worktree's ledger is the one checked, a bump branch runs its own pin — as
-  `<python> <launcher> run check_cadence.py --pr {pr}`, `… run forge.py squash-message {pr} …` (only the launcher's words through `cadence.typed`; `{pr}`, `$m` and the rest of the line are appended as text, as `{gate}` appends ` --pr {pr}`, since `typed` quotes what it is given), `… run ledger.py --check` and, for the rules, `… rule <number>` and `… path <file>`. A session started on a container node, a team's member or the New
+  `<python> <launcher> run check_cadence.py --pr {pr}`, `… run forge.py squash-message {pr} …` (only the launcher's words through `cadence.typed`; `{pr}`, `$m` and the rest of the line are appended as text, as `{gate}` appends ` --pr {pr}`, since `typed` quotes what it is given), `… run ledger.py --check`, *read the file `… path cadence.md` prints, §1–§4* and, in the guide's block, `… rule <number>` and `… path <file>`. A session started on a container node, a team's member or the New
   session form's, is told the node's own launcher instead, `/shiftlead/venv/bin/agent-cadence` (the console script over the same launcher in the
   node's venv, §4.4a), since the home's paths are not the node's; a lock beside the pin keeps the copy's paths, and agent-cadence's own source its `files/` ones. They are read only when the brief
   being composed names one — a node's files are asked across the link, where a directory or a file
   past the cap is refused by name and is there, and any other failure stops the start rather than tell
   the brief a seam is absent — after every other slot, and fill a supplement's text as they fill the
   template's. `commands:` is also read in its older list form, `[{name, run}]`.
-  **What the cadence's rules slot holds** (TD-3452; *designed, not built*: TD-3588. Until then it is *read the file
-  `… path cadence.md` prints, §1–§4*, inside the brief's first sentence). `{cadence_rules}` is a block with a section
-  of its own, **The cadence's rules**, in each of the ten templates that carry it: in the stage, audit, job and
-  reviewer templates just before how the work ends, in the others just before *Your own rules*. The brief's first
-  sentence no longer names it. `<launcher>` below is the resolver as the session types it, a container node's own
+  **What the cadence's guide slot holds** (TD-3452; *designed, not built*: TD-3588. Until then the ten templates carry
+  `{cadence_rules}` in their first sentence). `{cadence_guide}` is a block with a section of its own, **The cadence's
+  rules**, in each of those ten: in the stage, audit, job and reviewer templates just before how the work ends, in the
+  others just before *Your own rules*. Their first sentence no longer names the rules, and no built-in template carries
+  `{cadence_rules}`. `<launcher>` below is the resolver as the session types it, a container node's own
   there. The block is the first of these that applies:
 
   | Where | The block |
@@ -491,6 +491,12 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   | **no guide**: the tree is read here and holds no such guide (an older pin) | *The rules work here goes by are §1–§4 of the file `<launcher> path cadence.md` prints. Read them in parts: they are longer than one command shows. Where this brief says otherwise, follow the brief.* |
   | **not read here**: the tree cannot be read here (a checkout read across the link, a pin that does not resolve) | *Run `cat "$(<launcher> path guides/<name>.md)"` and work by the guide it prints. Where this brief says otherwise, follow the brief. Read a rule's page with `<launcher> rule 4.8.2`. If the first command is refused, this repo's agent-cadence has no such guide:* and then the *no guide* row's words |
 
+  - **Outside the built-ins.** `{cadence_rules}` keeps the meaning it has: a phrase that fits inside a sentence. A
+    repo's supplement or a role directory's template that names it reads as before, and never receives the block. A role
+    directory's template that wants the guide puts `{cadence_guide}` on a line of its own under a heading of its own;
+    its role's `guide:` picks which, and does nothing in a template without the slot. A supplement has no use for
+    `{cadence_guide}`, since the template around it holds the block already and it would stand there twice:
+    `team_skill.md` says so of both slots.
   - **Synced copies have no tree and no launcher**: the launcher refuses a checkout with no pin, so that row names the
     file alone. They hold no guide, since agent-cadence stopped syncing copies before it wrote one. Which repo is one
     is decided as the slot's other commands decide it, by the lock and the pin (`{gate}`, above).
@@ -505,10 +511,15 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     so that no heading of the guide's stands level with a section of the brief. Nothing else of it is changed.
   - **It never fails a start.** A guide that cannot be read falls to the *not read here* row.
   - **A replay** (§6 rule 7) gives a session the block its launch recorded, as for any layout slot, so a pin that
-    moves marks no brief changed and reaches the next session started.
+    moves marks no brief changed and reaches the next session started. A record launched before the slot existed does not
+    name it, so its replay is the prompt it was started with, as for any layout slot a brief gained since.
   - **How long the older words stay**: until `OLDEST` (*Which agent-cadence*, below) is raised to a commit that holds
     all five guides. The pull request that raises it takes out the *no guide* row and the *not read here* row's last
-    sentence. The *synced copies* row goes when a repo that keeps copies is no longer served.
+    sentence. The *synced copies* row goes when a repo that keeps copies is no longer served. Once both have gone every
+    session is given a guide, and the later of the two changes also takes out the brief sentences that only repeat one:
+    in the standard `build` brief, *then check the code as it stands, since an entry can lag it*; in the grinder's
+    template, *verify the current code state first (entries lag reality — grep before building)*. A comment beside
+    `OLDEST` in the code keeps this list, and gains what TD-3590 finds in the other roles' briefs.
   Convention notices (§6 rule 12) run in every served repo. The SessionStart line (§4.3) is carried by
   ShiftLead's launch for every session it starts (`CADENCE_HOOK_LINE`), so a repo whose own
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
