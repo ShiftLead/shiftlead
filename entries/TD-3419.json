@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3419",
+ "holder": null,
  "branch": "design-td-3419",
  "pr": 6617,
  "entered_at": "2026-12-23T11:58:33Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:58:33Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of e3f85e099 against rank.py, design 4.4, 4.5 screen 12 and 4.7: the drag examples, the key rule and the builds' tests bear out; 5 findings, none blocking. (1) Still open: 4.4 'The cards an intent remembers are the scope's' - rank.intent keeps only cards beyond the named neighbour, so a one-neighbour move whose neighbour is gone at the flush finds nothing: derive sends a prev-only move to the end of the order and a next-only one to the top. Remember cards on both sides and test it in TD-3668. (2) Still open: synopsis 'changes its place among its own repo's cards and nothing else' is not so for a card of several repos, whose numbers in its other repos may change. (3) Still open: 4.7 takes the first shared repo by name as scope, so --above/--below can land nothing where another shared repo's order would change. (4) New: 4.5 'A move stays among its repo's cards', bullet Elsewhere, still says ao rank names its place in the whole order, which the new 4.7 text contradicts, and 'Once the repos take turns' says that passage stands without naming this change. (5) New: the PR is CONFLICTING with origin/main at ac0125518 in docs/design/4.7-cli.md (TD-3462, #6616, added sentences to the same ao rank --list paragraph). The rebase must keep both, including the waiting-for-disk-space word; findings 1-4 can be fixed in the same push.",
+   "by": "ao-shiftlead-fact-check-td-3419",
+   "to": "merge",
+   "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3419",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:59:42Z",
+    "ended": "2026-12-23T12:01:02Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 136276,
+      "cache_write": 52057,
+      "input": 6,
+      "output": 1210,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.234
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T12:01:02Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3419": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
