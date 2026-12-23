@@ -2,19 +2,19 @@
  "id": "TD-3520",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3520",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3520",
  "pr": 6593,
- "entered_at": "2026-12-23T08:50:40Z",
+ "entered_at": "2026-12-23T08:54:33Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "71cff0714ae7516cdce605b40917ce279c570ce1",
+   "head": "a2f4b6165aaa44ca4e65cc16f8e60021bdd16cd2",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -308,6 +308,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:50:40Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "SHIP at a2f4b6165, three findings, none blocking. The design meets the Done when: how a Grok session reads limited (the 402 in errorDetails), where the usage comes from (the tool's billing method over agent stdio), and TD-3625, TD-3626, TD-3627 filed. Checked against the head's code and the tool's own logs on kmaster: the 402 text and the 99, 99, 100 billing replies; the stdio probe's emptied auth.json on grok-reader (no leader kill, no session); _hook_lift_due and _usage_limits bear out the lift at USAGE_FRESH and a mark set later holding off early readings; the doorbell waits where composer reads None; the synopsis keeps the shape and says nothing the design does not. 1. First read's finding stands at this head and is in no build's text: a main-thread limited that lands under an open prompt goes through _keep_beneath, which stores pending None, so _usage_limits (pending.kind == 'limit') never lifts it, and the new backstop skip removes the idle_prompt that would have. TD-3625 should keep the limit pending in kept, with a test of that order. 2. Design 4.3 says a rate_limit StopFailure comes after the tool 'has by then retried it up to 15 times', and the decision record 'retried, up to 15 times'. ~/.grok's log of 2026-12-22 15:33:09-11Z shows 429s ending the turn (turn.terminal_failure) 2.4 seconds after attempt 1 of 15, with another text than the one quoted (Too many requests for team ... Requests per Second 2/2). The choice (idle) holds, but the reason given is not what the log shows, and TD-3625's capture of 'a 429 left to run out of retries' may end at once. 3. 4.3 Bought credits reads 99 where prepaidBalance is 'not zero', while the decision record says the balance is signed cents: a negative balance would read 99 for a used-up plan, so its 402 is lifted and met again each reading. 'Above zero' is meant; TD-3627 should say so with a test.",
+   "by": "ao-shiftlead-second-read-td-3520",
+   "to": "fact-check",
+   "head": "a2f4b6165aaa44ca4e65cc16f8e60021bdd16cd2",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3520",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:51:42Z",
+    "ended": "2026-12-23T08:54:33Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 712008,
+      "cache_write": 94808,
+      "input": 18,
+      "output": 8399,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9954
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 34,
+      "output": 14409,
+      "cache_read": 1474468,
+      "cache_write": 98993,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4554
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:54:33Z"
   }
  ],
  "intent": null,
