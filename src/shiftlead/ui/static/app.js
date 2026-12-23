@@ -12729,9 +12729,9 @@
               + `<button class="btn sm" data-act="resume-form" data-id="${id}">Resume with changes…</button> `
             : "")
           + `<a class="btn sm" href="/new?${q}" data-help-key="new-here">New session here</a> <button class="btn sm ghost" data-act="remove" data-verb="forgetting…" data-id="${id}">Forget</button>`
-          // **Restart** where the card draws it (its `restartable`), confirming as the card's does (§4.5a *card: more ▾*)
+          // **Restart** where the card draws it (its `restartable`); the record has ended, so it asks nothing (TD-3440)
           + (v.restartable
-            ? ` <button class="btn sm" data-act="restart" data-id="${id}"${v.restart_marked ? "" : ` data-confirm="Restart ${esc(v.name || id)}? It is closed if still there and started again from its launch record, in its team."`}>Restart</button>`
+            ? ` <button class="btn sm" data-act="restart" data-id="${id}">Restart</button>`
             : "");
         // §4.5a *The help text* (TD-167): each button's title its help sentence, by key from `helps.js` (§4.5 *Page
         // loads*: *Each fixed text once a page*, TD-3298), never composed here — Forget's with *forgotten by itself …*
@@ -12836,7 +12836,8 @@
       const cm = $("#fclosemenu");
       if (cm) {
         cm.disabled = !(ready || v.shell_close);
-        cm.dataset.confirm = v.shell_close || v.close_confirm || cm.dataset.confirm;
+        const ask = v.shell_close || v.close_confirm;  // cleared when empty: an agent's close asks nothing (TD-3440)
+        if (ask) cm.dataset.confirm = ask; else delete cm.dataset.confirm;
       }
       // …and the next act only on the person's own session (`own`): a team member runs itself
       $("#fready").classList.toggle("hidden", !(ready && v.own));
@@ -13027,7 +13028,7 @@
         const on = held.includes(g);
         const title = on ? `revoke ${g} — it lets this session act on other sessions` : `grant ${g}: this session could send to, kill and close other sessions`;
         return `<button class="badge${on ? "" : " off"}" data-act="grants" data-id="${id}" data-grant="${esc(g)}" title="${esc(title)}"`
-          + `${on ? ` data-confirm="Revoke ${esc(g)} from this session?"` : ` data-confirm="Grant ${esc(g)}? It lets this session send to, kill and close other sessions."`}>${esc(g)}</button>`;
+          + `${on ? "" : ` data-confirm="Grant ${esc(g)}? It lets this session send to, kill and close other sessions."`}>${esc(g)}</button>`;
       }).join("");
     }
     // The side panel's folds (design §4.5 *The Focus screen's anatomy*, TD-156): every card a
