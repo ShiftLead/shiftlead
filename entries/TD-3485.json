@@ -2,14 +2,16 @@
  "id": "TD-3485",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3485",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3485",
  "pr": 6543,
- "entered_at": "2026-12-18T20:29:03Z",
- "counts": {},
- "moves": 0,
- "offers": 2,
+ "entered_at": "2026-12-23T02:39:13Z",
+ "counts": {
+  "design:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -52,6 +54,66 @@
     "flow_hash": "bb486034f255a09f74b619d7a876d8e1f8c919c9f8fad9023cb82cfc05864695"
    },
    "at": "2026-12-22T14:04:47Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3485",
+   "to": "first-read",
+   "head": "fbd412a635f21f0a8f8ea786d5888f4e8ad60bc1",
+   "run": {
+    "session": "ao-shiftlead-design-td-3485",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T02:20:06Z",
+    "ended": "2026-12-23T02:39:13Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 7139968,
+      "cache_write": 268272,
+      "input": 78,
+      "output": 48256,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5396
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 1733,
+      "output": 9832,
+      "cache_read": 2237816,
+      "cache_write": 296531,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0234
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T02:39:13Z"
   }
  ],
  "intent": null,
@@ -71,5 +133,6 @@
    }
   }
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "check_waits": null
 }
