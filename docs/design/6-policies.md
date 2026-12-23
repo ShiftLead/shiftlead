@@ -3232,7 +3232,12 @@ is agent code and needs no grant; a session doing the same work does.
     `CADENCE_SUITE_SLOT=<n>:<pid>:<start>`, and a run that finds it takes no slot while that slot's file still names
     that live process, and its own otherwise, so a shell, a tmux server or a session that outlives the holder is
     counted. A `precheck.py` killed with `SIGKILL` leaves what it ran going and its slot free: one suite more than N
-    for that while, kept rather than a lock a dead parent could hold for good.
+    for that while, kept rather than a lock a dead parent could hold for good. Each slot's run leaves a line of its
+    wait and what it used (agent-cadence's TD-360, `suite_slot.py usage`). A run by hand says how it ended in that
+    line once its workers have, at `pytest_unconfigure`: *passed* for exit 0, *stopped* for a keyboard interrupt, and
+    *failed* for anything else, a `-x` run's interrupted exit included (TD-3751). An audit's measure, a third holder,
+    takes its slot inside the host agent, which is not the suite, so it passes a line of its own that it never begins
+    and leaves none.
   - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
     smaller of *half the memory limit over 3 GB* (`SUITE_GB`) and *the cores over 4*, rounded down, never below one.
     The limits are the sessions' unit's (`/sys/fs/cgroup/system.slice/shiftlead-tmux.service/`: `memory.max`, and
