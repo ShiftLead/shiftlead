@@ -137,6 +137,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     LANE_NEWS_NAMED,  # noqa: F401
     LAUNCH_KEYS,  # noqa: F401
     LEASE_TTL,  # noqa: F401
+    LIMIT_DIALOG_LINES,  # noqa: F401
     LINKS_EVERY,  # noqa: F401
     LOG_RETRY,  # noqa: F401
     LOG_STAMP_LEAD,  # noqa: F401
@@ -1001,6 +1002,9 @@ class HostAgent(
         # the raw composer rows the tick read this pass for a tick-set `working` or `stalled?`, which `_stall_check`
         # reads for the way back to `idle` (§4.2 *A tick's `working` at a waiting composer*, TD-1807)
         self._composer_tails: dict[str, list[str]] = {}
+        # a usage-limit dialog the tick is closing (§4.3 *The limit's dialog*, TD-3626): `{tries, text}`, `text` the
+        # pending's words from before it was left to the person. In memory only: a restart tries three more times
+        self._limit_dialogs: dict[str, dict[str, Any]] = {}
         self._git_checked: dict[str, datetime] = {}
         self._cwd_raw: dict[str, str] = {}  # the last raw hook `cwd` per record (§4.2 *The record's `cwd`*, TD-1988)
         self._cwd_asking: dict[str, str] = {}  # the newest raw `cwd` whose resolve is under way (TD-1988)
@@ -4888,6 +4892,10 @@ class HostAgent(
         reader = getattr(adapter, "composer", None)
         # A pane scrolled back is in copy mode, where the Enter would be the mode's (§4.3, TD-667).
         await asyncio.to_thread(self.tmux.leave_copy_mode, sid)
+        # Nothing is typed into the tool's usage-limit dialog: an Enter there takes its first choice (§4.3 *The
+        # limit's dialog*, TD-3626). Every typed road comes here, so it is refused here, before anything is typed.
+        if await self._limit_dialog_key(sid, adapter):
+            raise RpcError(f"{sid}: its usage-limit dialog is up")
         if lead:
             # a moved brief's line with nothing after it is the whole prompt: no space, no paste (TD-1669)
             await asyncio.to_thread(self.tmux.send_literal, sid, lead + " " if text else lead)
@@ -4919,6 +4927,15 @@ class HostAgent(
                 "send %s: the composer still shows the prompt %gs after %s", sid, agent_common.SUBMIT_SECONDS, key
             )
         raise RpcError(f"prompt-stuck: {sid} still shows the prompt in its composer after Enter and C-m")
+
+    async def _limit_dialog_key(self, sid: str, adapter: Any) -> str | None:
+        """The adapter's `limit_dialog` of a fresh reading of the pane: None where the tool has none, the dialog is
+        not up, or the pane cannot be read."""
+        ask = getattr(adapter, "limit_dialog", None)
+        if ask is None:
+            return None
+        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
+        return ask(tail) if tail else None
 
     async def _poll(self, pred: Any, timeout: float) -> bool:
         """Until `await pred()` is truthy; False on timeout."""
