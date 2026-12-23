@@ -58,6 +58,10 @@
    "limit_dialog": "X"
   }
  ],
+ "limit": {
+  "capped": {"hooks": "captured/hooks-limit.jsonl", "line": 3},
+  "busy": {"hooks": "captured/hooks-busy.jsonl", "line": 9}
+ },
  "titles": [
   {
    "file": "captured/titles.json",

@@ -318,7 +318,7 @@
         <span class="col note setdirgrants" style="gap: 2px; margin-left: 44px">{% if director.grants %}{% for g in director.grants %}<span class="setdirgrant" data-repo="{{ g.repo }}"><b>{{ g.repo }}</b> — {% for x in g.grants %}{% if not loop.first %}; {% endif %}for {{ x.person }} ({{ x.scopes | join(', ') }}){% endfor %}</span>{% endfor %}{% else %}<span class="setdirgrant">no board grants the director yet — add a <code>Delegates:</code> line to a board by PR</span>{% endif %}</span></span></div>
       <label class="setrow setdirpaths"{% if not (director.work and director.merge) %} hidden{% endif %}><span class="setlabel">merge paths</span>
         <input class="input setin" name="director_merge_paths" value="{{ director.merge_paths }}" placeholder="docs" autocomplete="off" spellcheck="false">
-        <span class="note">docs when empty: each repo's docs globs less its design and its index, briefs, decisions and held: paths · or globs, space-separated, less held:</span></label>
+        <span class="note">docs when empty: each repo's docs globs less its design and its index, briefs, decisions, instructions files (AGENTS.md and its like) and held: paths · or globs, space-separated, less held:</span></label>
       <label class="setrow"><span class="setlabel">review</span>
         <select class="input setin setdirreview" name="director_review">
           {% for r in director.reviews %}<option value="{{ r.name }}"{% if r.name == director.review %} selected{% endif %}>{{ r.name }} — {{ r.means }}</option>{% endfor %}
