@@ -46,3 +46,4 @@
 - [Gate the commit on ruff](gate-the-commit-on-ruff.md) — `&&`, never `;` or `| head`
 - [Cross-repo blocks merge in order](cross-repo-blocks-merge-in-order.md) — the other repo's PR merges first
 - [When a new Claude model ships](when-a-new-claude-model-ships.md) — check `seats.WEIGHTS` and `CONTEXT_WINDOWS`
+- [A session the person started is never rung](a-session-the-person-started-is-never-rung.md) — after an ask, watch for its reply in the background
