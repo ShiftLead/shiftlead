@@ -396,6 +396,11 @@ not mix:
   Bug, feature or debt is a detail of an entry, never its name. In a repo it is a file of the ledger, and `TD-123` is
   its number, spelled out nowhere on a screen. *Not:* task, ticket, to-do, technical debt. — **decided** 2026-12-21
   (Paul); the screens that say otherwise are TD-3505.
+- **short name** — the letters a repo puts before its entries' numbers, `SL` in `SL-3505`, kept in the repo's own
+  ledger (design §4.4 *An entry's id carries its repo's short name*). A repo that names none uses `TD`, and older entries
+  keep the letters they were filed with. It labels a number and identifies no repo: two repos may have the same one.
+  In the ledger's file and the code it is the *prefix*. *Not:* project key, code. — **decided** 2026-12-21 (Paul,
+  TD-3506; designed, not built).
 - **board item** — one file of the board: a question or a small step for the person, with a `Due:` date and no number.
   A word for sessions, files and these docs; on a screen it is a *question*, or an entry that is *yours*. —
   **decided** 2026-12-21 (Paul), as *entry*.
