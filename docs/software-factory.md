@@ -54,38 +54,39 @@ design and does not define it: where the two differ, [the design](design.md) is 
 
 ## How much can run without you
 
-You can hand over more in steps, and each step is a setting you turn on.
+You can hand over more in steps. The first is how the built-in flows work; you turn the others on.
 
-1. **The built-in flows.** Ordinary work, designs included, can go from entry to merge on reviews by other agents. A
-   far-reaching design waits for your Go: one that changes what every session reads, who decides for you or what waits
-   for you, or that cannot be undone ([§4.9c](design/4.9c-flows.md)).
+1. **The built-in flows.** Work, designs included, can go from entry to merge on reviews by other agents. A design
+   waits for you where its entry or your repo's rules hold it, or where your flow sends it to you
+   ([§4.9c](design/4.9c-flows.md)).
 2. **The director seat, answering for you.** One agent session for the whole organisation answers permission prompts,
    and questions a team could not settle, from preferences you have written. You set how far it may stretch them:
-   *conservative*, *extrapolate* or *liberal*. It tells you what it answered, and some prompts always reach you.
+   *conservative*, *extrapolate* or *liberal*. It tells you what it answered, and some prompts it can never approve.
 3. **The director seat, working for you.** Off by default. It watches your repos, brings you what needs you with a
-   recommendation, and asks whether to file the gaps it finds. You can also let it merge low-risk pull requests, send
-   sessions instructions on your behalf, and make the kinds of decision you name ([§4.9b](design/4.9b-techlead.md)).
+   recommendation, and asks whether to file the gaps it finds. You can also let it merge low-risk pull requests, pass
+   work you have approved to sessions, and make the kinds of decision you name ([§4.9b](design/4.9b-techlead.md)).
 
 **A black box is where this can go, and we expect it to be possible soon.** It is not a finished feature today:
-far-reaching designs, some permission prompts and acts kept for you still stop and wait.
+questions of direction, work that hits its limit, and some permission prompts still stop and wait for you.
 
 **Even then, we recommend you review the designs.** A design is short, comes before the cost of building, and is where a
-wrong premise is cheapest to fix. Each one has a one-screen summary in plain words ([synopses](synopses/README.md)). To
+wrong premise is cheapest to fix. Each one has a one-page summary in plain words ([synopses](synopses/README.md)). To
 make every design wait for you, use a flow of your own whose last design review sends it to you instead of to merge.
 
 ## Where a person still makes the difference
 
-ShiftLead is built with ShiftLead, and its designs are written and reviewed by leading models. These are cases from
-November and December 2026 where the person running it changed a design. The models were Claude Fable 5.2 and Claude
-Opus 5.5.
+ShiftLead is built with ShiftLead, and leading models write its designs. These are cases from November and December 2026
+where a question from the person running it changed a design or the plan to build it. Claude Fable 5.2 or Claude Opus 5.5
+wrote each design; those models and Claude Sonnet reviewed them. The questions in bold are paraphrased, and the cases
+draw on past sessions as well as the linked records.
 
 | The person asked | What the models had | What changed |
 |---|---|---|
-| **Is it really ready?** | After six review rounds, a design was offered for merge, with a note that its last fixes and build plan were unreviewed | "If that's true lets run another review round." It found five serious problems, including work items that waited on each other ([record](claude-memory/review-what-is-written-after-the-last-round.md)) |
-| **Can someone else use this?** | A format for writing flows, about to be written up and reviewed | Smaller models were asked to write flows from the description alone. The first trial exposed gaps; after fixes, all six attempts worked ([record](history/TD-1954.md)) |
+| **Is it really ready?** | After six review rounds, a design was offered for merge, with a note that its last fixes and build plan were unreviewed | "If that's true lets run another review round." It found five serious problems in the build plan, including work items that waited on each other; the design itself held ([record](claude-memory/review-what-is-written-after-the-last-round.md)) |
+| **Can someone else use this?** | A format for writing flows, about to be written up and reviewed | Smaller models were asked to write flows from the description alone. The first trial exposed gaps; by the third, all six attempts worked ([record](history/TD-1954.md)) |
 | **How will I run this?** | Rules for which team's settings the shared support sessions should follow | "I will likely use the same set of logins/models for the built-in seats across all of my teams". They got a page of their own, and the rules went ([record](history/TD-1153.md)) |
 | **Can I still see the rest?** | A new card layout, through many mock-ups with the person and four review rounds | On 8 of 10 cards in progress that day, it would have hidden the work still under way. An *Under way* line was added ([record](history/TD-3492.md)) |
-| **Does anyone use it?** | A fix to a team setting, through four review rounds, with a recommendation to approve | No team here had set it. The plan is now to remove the setting; that is decided, not built ([record](ledger/TD-2544.md)) |
+| **Does every team set this?** | A fix to a team setting, through four review rounds, with a recommendation to approve | None did. The plan is now to remove the setting; that is decided, not built ([record](ledger/TD-2544.md)) |
 
 **The pattern:** the models were good at making a design consistent and complete. The person asked whether it was
 needed, what using it would be like, and whether "ready" meant ready. Once asked, the models usually worked out the
