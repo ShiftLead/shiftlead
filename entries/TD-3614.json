@@ -2,20 +2,20 @@
  "id": "TD-3614",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3614",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3614-grok-reads",
  "pr": 6607,
- "entered_at": "2026-12-23T13:36:37Z",
+ "entered_at": "2026-12-23T13:40:13Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 1,
-  "review:ship": 2,
+  "review:ship": 3,
   "protected-read:refused": 1,
   "protected-read:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "1c67263834ac3a4729175bd26bb1f67e96c5c245",
+   "head": "ea26e371173ae3ae0fbbee8da0b07a1e58119247",
    "stage": "review",
    "outcome": "ship"
   },
@@ -544,6 +544,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:36:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ea26e3711, no findings. Both findings of the last protected read are fixed. (1) The metered refusal has one home, adapters.meters_spend, which the profiles.yml load and rpc_login_set both call, so a metered Grok login is refused; test_login_set_refuses_a_metered_grok_login holds it, and design 4.2a and 4.3 Sign-in say it. No other caller decides it. (2) A forked session's double count is stated in design 4.3 Reads and is in TD-3649's Done when. Checked again: a turn's own context sets the 200k and 300k marks, and by reading the code it survives a node's seat_spend; no test covers that road. A subscription's own cost weighs and is no bill, a metered profile's still is. Measured with this head over both Grok homes: 234 turns, $281.94, every turn with a cost and a context, largest context 209,859, no turn id repeated. test_grok_reads, test_seats, test_login_verbs, test_spend and the conformance suite: 211 passed, 13 skipped. cadence/precheck is green on this head and it merges cleanly with main. The subagent fact rests on the tool's source (TD-3649); the live look is TD-3650. No page changed, so no UI check is owed.",
+   "by": "ao-shiftlead-review-td-3614",
+   "to": "protected-read",
+   "head": "ea26e371173ae3ae0fbbee8da0b07a1e58119247",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3614",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:37:48Z",
+    "ended": "2026-12-23T13:40:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 134587,
+      "cache_write": 65832,
+      "input": 6,
+      "output": 2356,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6008
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 48,
+      "output": 20523,
+      "cache_read": 2061563,
+      "cache_write": 337022,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5191
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:40:13Z"
   }
  ],
  "intent": null,
