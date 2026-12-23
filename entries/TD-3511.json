@@ -2,22 +2,29 @@
  "id": "TD-3511",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3511",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3511",
  "pr": 6533,
- "entered_at": "2026-12-23T01:29:32Z",
+ "entered_at": "2026-12-23T01:32:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f3ea04f36d154f6deb641f96f9909da7793a827b",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T01:29:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f3ea04f36. The core holds: AGENTS.md + MEMORY.md are 17,096 + 5,441 bytes (under 25 KB), docs/promote.md carries TD-2486's rewording, BY_HAND, its test and the design agree, no link to a retired memory is left, the agent-cadence hand-over landed (its PR #360), and cadence/precheck is green. One thing to change before it ships, three smaller ones. BLOCKING 1. docs/briefs/designer-ao-1.md:13 adds a rule the design contradicts: \"A design PR touches no protected path: a new row of the tech lead's primer is a slice of the build entry.\" Design \u00a74.9b (Its standing context: a primer, \"When\") says the primer is updated \"in the PR that changes the architecture, a standing decision or the merge rules\", and docs/briefs/reviewer.md:11 makes a pull request that leaves the primer behind a finding (\"updated in the same pull request\"). So a designer who follows the new line gets that finding from their reviewer. The retired memory (primer-is-a-held-path) itself said \"the two collide\"; the fold dropped that. The entry asks for lessons to be folded in only where they still hold. Either leave the sentence out, or settle it: change \u00a74.9b's \"When\" and reviewer.md's line in this PR to say a design PR's primer row goes with its build. NOT BLOCKING 2. Two rules that are not about promoting left AGENTS.md with the promote text, and the pointer to docs/promote.md does not mention them: a session's PATH carries no live interpreter, so the venv's tools are never found by name and `pdm use` names a Python by its path (\u00a74.1, TD-3344); and a role's brief is read from the team's checkout as it stands at launch (\u00a74.9d). The entry says a hazard stays where every session reads it. What AGENTS.md still says on the first (lines 68-70, \"the live install's `pytest` on `PATH`\") is the wording TD-3422 calls wrong, and TD-3422's Why cites the moved sentence as AGENTS.md's. Keep one line of each in AGENTS.md, and point TD-3422 at wherever the text ends up. 3. Pointers left at CLAUDE.md for text that moved: docs/design/6-policies.md:2755-2756 (\"a branch is never promoted, CLAUDE.md\"; \"Never promote from a feature branch\" is now only in docs/promote.md), the comment at src/sessionorc/build.py:21-22 (\"with `main` clean and current\"), and tests/test_promote.py:674 and 1903 (\"CLAUDE.md's pair\"). 4. Two rows of the PR body's memory table name a place that does not hold the whole rule. \"Gate a merge on the check's exit code\": the cadence procedure's step 5 has the `&&` line but not the lesson that a check read through `| head` hides its failure (only docs/briefs/auditor.md:13 says it, for audits). \"A reviewer can detach your HEAD\": cadence \u00a74.8 says where a reviewer reads, but not to compare HEAD with origin's branch after a push. Put each in a surviving memory (gate-the-commit-on-ruff, design-review-loop-with-sonnet), or say in the table that it is dropped.",
+   "by": "ao-shiftlead-review-td-3511",
+   "to": "build",
+   "head": "f3ea04f36d154f6deb641f96f9909da7793a827b",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3511",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T01:29:49Z",
+    "ended": "2026-12-23T01:32:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 683964,
+      "cache_write": 146898,
+      "input": 14,
+      "output": 9292,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4979
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T01:32:46Z"
   }
  ],
  "intent": null,
