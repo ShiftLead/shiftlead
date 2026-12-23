@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "design",
- "holder": "ao-shiftlead-design-td-3499",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-23T17:36:21Z",
@@ -16,11 +16,77 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "design",
+   "outcome": "other",
+   "reason": "Nothing is left to design or build. The design merged on 2026-12-19 in #6448 and its one build, TD-3504, merged on 2026-12-23 in #6634, which did not archive this entry; the entry only needs archiving.",
+   "by": "ao-shiftlead-design-td-3499",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-design-td-3499",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T17:36:20Z",
+    "ended": "2026-12-23T17:37:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 364974,
+      "cache_write": 103472,
+      "input": 10,
+      "output": 2610,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.953
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T17:37:23Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Moving a Queue card past only its own repo's cards is designed and built: should the entry for it now be closed?",
+  "context": "Nothing is left to design or build. The design merged on 2026-12-19 in #6448 and its one build, TD-3504, merged on 2026-12-23 in #6634, which did not archive this entry; the entry only needs archiving.",
+  "answers": {
+   "Close the entry \u2014 the home archives the entry, and nobody does any more work on it": {
+    "archive": true
+   },
+   "Design more \u2014 a session takes the entry back to design, for something the finished work does not do": "design",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "On the Queue, the arrows and dragging now move a card past the cards of its own repo, and other repos' cards fade during a drag. A phone has the arrows on the card itself. You tried this in the mockup on 19 December and said Go. The build merged on 23 December but did not close this entry.",
+   "rounds": [],
+   "open": "Nothing in the design. The phone's arrows were tested in a desktop browser acting as a phone, not on a real one. Anything wrong there would be a new entry.",
+   "links": [],
+   "full": "Nothing is left to design or build. The design merged on 2026-12-19 in #6448 and its one build, TD-3504, merged on 2026-12-23 in #6634, which did not archive this entry; the entry only needs archiving.",
+   "recommend": "Close the entry",
+   "because": "The design you said Go to is merged, its only build is merged with tests, and nothing the entry asked for is left.",
+   "by": "ao-shiftlead-design-td-3499"
+  },
+  "at": "2026-12-23T17:37:23Z",
+  "nonce": "fa4b711724c6-a05b847f9aa51478",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3499": {}
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "check_waits": null
 }
