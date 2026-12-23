@@ -163,7 +163,7 @@ def rank(pg):
 def keep_lapses(pg):
     load(pg)
     read(pg)
-    msg = ev(pg, '''() => { const r = [...document.querySelectorAll(".qgroup .qsec-read .mailrow[data-msg], .qgroup details.qread .mailrow[data-msg]")][0];
+    msg = ev(pg, '''() => { const r = [...document.querySelectorAll(".qgroup .qsec-decide .mailrow[data-msg]")][0];
       const id = r.dataset.msg; AO.inflight[id] = { leaves: true, verb: 'done…', kind: 'left', until: Date.now() + 60000 }; r.remove(); return id; }''')
     live = read(pg)
     again = read(pg)
