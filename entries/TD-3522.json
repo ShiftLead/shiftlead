@@ -2,18 +2,19 @@
  "id": "TD-3522",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3522",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3522",
  "pr": 6576,
- "entered_at": "2026-12-23T08:11:35Z",
+ "entered_at": "2026-12-23T08:15:31Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:11:35Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at e4650bd56: the Done when is met. I re-derived the three adapters' gaps from the code at this head (the contract block's 67 members split into the design's three lists, each offer tested against the adapter): Claude Code lacks mail alone; Gemini CLI lacks usage, prompts, start_context_system and four it cannot give; Grok Build lacks usage, six log reads, four smaller ones, mail and five it cannot give. Each matches \u00a74.3, TD-3611 and the pull request's body, and each has an entry, a reason or Paul's decision. No list, set or live session on this home is on Gemini or Grok. The first read's four minor findings still stand at this head and I agree with them. Four more, all minor: 1. History: docs/design/4.5-ui.md changes (the Tools screen's new line) and docs/history/TD-3522.md has no \u00a74.5 section; AGENTS.md wants the dated fact under the same section. 2. \u00a74.3 \"the pull request that archives it declares the offer or gives the gap its next answer\": an entry the home archives in a pull request of its own (as #6595 did, with no precheck status), or one dropped or superseded, breaks the gap test on main's precheck and holds the promote, not on the archiving pull request. Suggest saying that a gap's entry is archived only by a pull request that runs the docs precheck, or that the home's archive asks the test first. 3. \u00a74.3 says every member of the contract block is in one of three lists, and TD-3611 adds `gaps` to the block, but `gaps` is in none of the lists as written, so by \"every other member\" it reads as an offer. Suggest naming it among the facts. 4. Synopsis, What it assumes, an assumption left out: a reading counts as working on captured replies, so the design takes it that the live tool keeps answering as its capture did; if a tool's usage source goes away, the test stays green and no OK is asked. The one bullet there is not filler.",
+   "by": "ao-shiftlead-second-read-td-3522",
+   "to": "fact-check",
+   "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3522",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:11:46Z",
+    "ended": "2026-12-23T08:15:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1380117,
+      "cache_write": 167433,
+      "input": 22,
+      "output": 14285,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5265
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:15:31Z"
   }
  ],
  "intent": null,
