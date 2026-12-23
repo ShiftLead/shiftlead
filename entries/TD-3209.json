@@ -2,19 +2,19 @@
  "id": "TD-3209",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3209",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3209",
  "pr": 6600,
- "entered_at": "2026-12-23T12:32:31Z",
+ "entered_at": "2026-12-23T12:37:18Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 1,
-  "review:ship": 2,
+  "review:ship": 3,
   "protected-read:changes-wanted": 2
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "711f6a3f89f04f408e9188a6ddd8f9adeba8048f",
+   "head": "bcc30ab92c41826332bbc1cb95c299af32d792a4",
    "stage": "review",
    "outcome": "ship"
   },
@@ -457,6 +457,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:32:31Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at bcc30ab92c41826332bbc1cb95c299af32d792a4. The protected read's two findings are answered. Main is merged with both words kept: ticket._words, under_way and the row's state macro each carry limited and waiting for disk space, with their own link, class and hover; design 4.5 (Under way) and 4.5a say so; and the served stuck's docstring now says waiting. I rendered the block and Under way for limited with a disk-stopped, a working and a stalled entry in several orders: each keeps its word, as the design's table orders them. No reader still tells a need from waiting by waiting_until, and no design line calls TD-3209 not built. At this head the limit and clock-word tests (27), stuck tests (177), queue, ticket and disk tests (690) and usage gate tests (21) pass, ruff is clean, precheck is green, and it merges cleanly onto main. The three screenshots match their lines. page_widths.py is as the PR body reports; I did not re-run it. Not shot, as the body says: the Inbox's waiting row, the paused usage words, and an Under way line with a limited entry; tests cover them.",
+   "by": "ao-shiftlead-review-td-3209",
+   "to": "protected-read",
+   "head": "bcc30ab92c41826332bbc1cb95c299af32d792a4",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3209",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T12:33:21Z",
+    "ended": "2026-12-23T12:37:18Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 396828,
+      "cache_write": 106557,
+      "input": 12,
+      "output": 4819,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0283
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 72,
+      "output": 33082,
+      "cache_read": 4645884,
+      "cache_write": 497393,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.5702
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T12:37:18Z"
   }
  ],
  "intent": null,
