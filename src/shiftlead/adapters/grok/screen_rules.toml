@@ -1,0 +1,15 @@
+# Screen rules for Grok Build (design §4.3 *The third adapter: Grok Build*, TD-3615): what no hook reports.
+# Read off the panes captured from 1.0.116 (tests/conformance/fixtures/grok/captured/panes/).
+tool = "grok"
+version = 1
+
+[[rules]]
+# The sign-in screen (a device code to approve in a browser): no hook fires at it. The tool centres it, so on a
+# pane taller than 24 rows the tail holds its last row alone. Every other captured screen ends in a row of key
+# hints, and a session's text is never the last row, the composer being drawn under it.
+id = "sign-in"
+state = "needs-you"
+priority = 90
+region = 1
+all = ["^\\s*ctrl\\+q\\s+quit\\s*$"]
+pending = { kind = "question", text = "Grok is at its sign-in screen (sign in from the terminal)" }

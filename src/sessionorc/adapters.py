@@ -18,6 +18,8 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from sessionorc import identity
+from sessionorc.identity import ProcReader
 from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.tmux import PaneInfo
@@ -25,6 +27,41 @@ from sessionorc.tmux import PaneInfo
 log = logging.getLogger("shiftlead.adapters")
 
 SHELLS = {"bash", "zsh", "sh", "fish", "dash", "ksh"}
+
+# the walk every `background` reads by (design §4.3 `background`): how many processes it passes looking for the tool,
+# and how much of a task's command line it keeps
+SHELL_WALK_NODES = 256
+SHELL_CMD_LEN = 120
+
+
+def tool_below(pid: int, proc: ProcReader, comm: str) -> int | None:
+    """The first process from the pane's `pid`, its own included, whose `comm` is `comm` — the pane's own for an ao
+    launch, a descendant under a hand-started shell — breadth first, bounded by `identity.WALK_LIMIT` levels and
+    `SHELL_WALK_NODES` processes. None where there is none."""
+    level, seen = [int(pid)], 0
+    for _ in range(identity.WALK_LIMIT):
+        found = next((p for p in level if proc.comm(p) == comm), None)
+        if found is not None or not level or seen > SHELL_WALK_NODES:
+            return found
+        seen += len(level)
+        level = [c for p in level for c in proc.children(p) or ()]
+    return None
+
+
+def shell_tasks(parents: list[int], proc: ProcReader, is_wrapper: Callable[[list[str]], bool]) -> list[dict]:
+    """The direct children of `parents` that are a tool's command wrapper — `is_wrapper` given the child's argv — as
+    `[{pid, start, cmd}]`, `cmd` the argv of the wrapper's first child, joined and cut to `SHELL_CMD_LEN`."""
+    out = []
+    for child in (c for p in parents for c in proc.children(p) or ()):
+        argv = proc.cmdline(child) or []
+        st = proc.stat(child)
+        if st is None or not is_wrapper(argv):
+            continue
+        kids = [(k.start, k.pid) for c in proc.children(child) or () if (k := proc.stat(c)) is not None]
+        first = proc.cmdline(min(kids)[1]) if kids else None
+        out.append({"pid": child, "start": st.start, "cmd": " ".join(first or [])[:SHELL_CMD_LEN]})
+    return out
+
 
 # how long a tool's `--version` may take (design §4.3 *An upgraded seat tool asks for the smoke*, TD-1650): one bound
 # for every adapter's `tool_version` and the seat smoke's read

@@ -39,6 +39,11 @@
    "file": "captured/panes/question.txt",
    "state": null,
    "composer": null
+  },
+  {
+   "file": "captured/panes/sign-in.txt",
+   "state": "needs-you",
+   "composer": null
   }
  ],
  "titles": [
@@ -747,6 +752,16 @@
      "last_at": "2026-11-14T08:31:31Z",
      "size": 7669
     }
+   ]
+  }
+ ],
+ "procs": [
+  {
+   "file": "captured/procs/background.json",
+   "background": [
+    "sleep 301",
+    "sleep 302",
+    "tail -f /dev/null"
    ]
   }
  ]
