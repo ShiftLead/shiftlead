@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from slow_home import SlowHome
+from test_ui_org_plus import PROBE as DOM
 
 from sessionorc.client import LocalClient
 from shiftlead.ui import ops as opsmod
@@ -166,3 +167,48 @@ def test_a_page_draws_the_start_in_its_group_and_on_its_card(tmp_path):
     assert got["noteam"] == ["group:none:w: starting w…"]
     assert got["elsewhere"] == 2 and got["repopage"] == 1, "a Repo page draws its own repo's alone"
     assert got["asked"] == ["group:ao-grind: starting td-7…", "card: starting td-7…", "rows: starting td-7…"]
+
+
+# four team groups with summaries, under the fake DOM of the + card's test, whose `insertBefore` moves nodes
+ORDER = r"""
+El.prototype.replaceWith = function (n) { const p = this.parentElement; p.insertBefore(n, this); this.remove(); };
+["count", "empty", "badges"].forEach((id) => body.appendChild(new El("div", { id })));
+body.appendChild(new El("input", { id: "filter" })).value = "";
+const groups = body.appendChild(new El("div", { id: "groups" }));
+const gs = (teams) => teams.map((t) => ({ team: t, key: t, kind: "team", repo: "r", manager: "", ids: [], html: "",
+  summary: `<div class="tsum" data-team="${t}"></div>` }));
+const strip = { team: "", key: "strip:s", kind: "strip", repo: "s", manager: "", ids: [], html: "" };
+const order = () => groups.children.map((c) => (c.classes.has("startline") ? "line" : c.dataset.key));
+const start = (id, repo) => ({ id, state: "running", starting: { name: "w", team: "", repo, entry: "" } });
+const out = {};
+AO.orgGroupsEvent({ event: "groups", groups: gs(["a", "b", "c", "d"]) }, "");
+AO.opHeard(start("x", "none")); out.top = order();
+AO.orgGroupsEvent({ event: "groups", groups: gs(["a", "b", "c", "d"]) }, ""); out.again = order();
+AO.opHeard({ id: "x", state: "done" }); out.done = order();
+// the delta brings the start's own new strip
+AO.opHeard(start("y", "s"));
+AO.orgGroupsEvent({ event: "groups", groups: [...gs(["a", "b", "c", "d"]), strip] }, "");
+out.strip = order();
+out.lines = groups.querySelectorAll(".startline").map((l) => l.parentElement.dataset.key);
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.mark.unit
+def test_a_start_line_at_the_top_keeps_the_groups_order(tmp_path):
+    """A redrawn summary re-marks its presses, which draws the start lines: never while the groups are being placed."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
+    script = tmp_path / "start_order_probe.js"
+    script.write_text(DOM.split("// the page:")[0] + ORDER)
+    run = subprocess.run([node, str(script), str(APP)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    teams = ["a", "b", "c", "d"]
+    assert json.loads(run.stdout) == {
+        "top": ["line", *teams],
+        "again": ["line", *teams],
+        "done": teams,
+        "strip": [*teams, "strip:s"],
+        "lines": ["strip:s"],
+    }

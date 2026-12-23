@@ -305,7 +305,9 @@ def test_the_handler_begins_and_answers_a_press_with_no_row():
 def test_every_swap_that_can_redraw_a_marked_control_marks_it_again():
     src = _src()
     assert "old.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);" in src
-    assert src.count("AO.remarkPresses(fresh);") == 2  # a session card's swap, a team summary's
+    # a session card's swap; a team summary's, marked once the groups are placed (TD-3523)
+    assert src.count("AO.remarkPresses(fresh);") == 1
+    assert "redrawn.push(fresh);" in src and "redrawn.forEach((sum) => AO.remarkPresses(sum));" in src
     assert "render(s); AO.remarkPresses(document); phone.render(s);" in src
     # the Focus page's load, its delta, and the mode switch's answer drawn as a delta (TD-2444)
     assert src.count("AO.remarkPresses(document);") == 3

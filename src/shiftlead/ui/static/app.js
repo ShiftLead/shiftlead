@@ -4281,7 +4281,7 @@
     // What the last swap kept and no summary took back (a team whose summary went) is dropped first.
     Object.keys(scrollKept).forEach((k) => delete scrollKept[k]);
     $$(".tsum", box).forEach((sum) => (scrollKept[sum.dataset.team] = AO.scrolls(sum)));
-    const keep = [];
+    const keep = [], redrawn = [];
     let at = 0;  // where the next element goes among `#groups`' children: headings and lines count too
     const lines = $$("#groups .phead, #groups .rline"), kept = [];
     wanted.forEach((g) => {
@@ -4322,7 +4322,7 @@
         if (sum) {
           const kept = AO.denyWhys(sum);
           sum.replaceWith(fresh); AO.restoreDenyWhys(fresh, kept);
-          AO.remarkPresses(fresh);  // a press out on it marked again, ended where it draws the effect (TD-1997)
+          redrawn.push(fresh);
         }
         else { const h = $(".ghead", sec); if (h) h.after(fresh); else sec.prepend(fresh); }
       } else if (sum) sum.remove();
@@ -4360,6 +4360,9 @@
       const ids = new Set(wanted.flatMap((g) => g.ids || []));
       $$("#groups .sc:not(.plus)").forEach((c) => { if (!ids.has(c.dataset.id)) { AO.handRing(c); c.remove(); } });
     }
+    // a press out on a redrawn summary marked again, ended where it draws the effect (TD-1997). After the placing: the
+    // re-mark draws the start lines again, and a line put among `#groups`' children would shift every later place
+    redrawn.forEach((sum) => AO.remarkPresses(sum));
   }
   // The Repo page's items among a delta's groups (§4.5 screen 11, TD-740): the repo's line, its teams'
   // cards and its no-team strip — `repo_items`' test, on what the stream sends. `undefined` for the
