@@ -2,18 +2,19 @@
  "id": "TD-3456",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3456",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3456",
  "pr": 6665,
- "entered_at": "2026-12-23T18:39:18Z",
+ "entered_at": "2026-12-23T18:41:45Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "452b953be40034def538016d94c43d921f04e516",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "452b953be40034def538016d94c43d921f04e516",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:39:18Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 452b953be. Ready: 2 minor findings, neither blocking. TD-3456's Done when is met: \u00a74.9c 'Which questions hold a holder' says an entry request holds neither the lease nor Silent and an adopted question to the person holds both, and TD-3755 and TD-3756 are filed Part of it with the tests asked for. What the design says of today's code holds at this head (queue.holds_row and own_questions, agent_common.own_question, stage_fetch.sessions_read, stuck.about_pr, models.reference_of, the reply refused 'no session', the seat's one open question counted by sender address in the seat's inbox). No control, page or primer change is owed; the synopsis keeps its shape (30 lines). Minor 1, the first read's, checked and still open at this same head: a job's and an audit's own pull request is not among the work's numbers while its holder is live (the job record takes pr and the audit record fix_pr only at the end), so a question to the person sent --about that pull request holds nothing, and the brief sentence ('name your work or its pull request') invites it. Cure in TD-3755: count the open pull request of the run's own branch, or tell those sessions to leave --about out. Minor 2: the synopsis's 'What it assumes' leaves out that a session never needs the other repo's answer (the new entry's id) to go on; \u00a74.9c states it as fact ('its sender goes on without it') and the synopsis as a reason. If it is wrong, a session waiting for that id is nudged at 20 minutes and replaced at 2 hours.",
+   "by": "ao-shiftlead-second-read-td-3456",
+   "to": "fact-check",
+   "head": "452b953be40034def538016d94c43d921f04e516",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3456",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:39:36Z",
+    "ended": "2026-12-23T18:41:45Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1057134,
+      "cache_write": 98744,
+      "input": 24,
+      "output": 8299,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1235
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:41:45Z"
   }
  ],
  "intent": null,
