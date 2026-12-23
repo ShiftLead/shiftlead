@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3603",
+ "holder": null,
  "branch": "build-td-3603",
  "pr": 6594,
  "entered_at": "2026-12-23T07:54:55Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "25497f22faf3fdafdda61e1938202d5dd811e7d9",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "25497f22faf3fdafdda61e1938202d5dd811e7d9",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T07:54:55Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 25497f22f. Ready. Each changed reader in src was read against the pattern it replaces, and none reads or writes an id differently but the page's find on an origin path, which the pull request and the history both state. The entry's two test files, the queue-hash test and the design tests pass (216), ruff is clean, and the guard's two source checks also pass on the tree merged with today's main. The head's precheck is green. Two minor findings, neither blocking, both raised by the review before and confirmed here. (1) tests/test_entryid_one_place.py misses an id built in a JavaScript template literal (TD-${n}), a slice(3) in the script, and a plain n = tid[3:] in Python; I ran each through it. A search of the scripts and pages in src finds no such template or slice today, but a later one would pass, short of the entry's item 4. (2) The committed screenshot shows 1 of 5 cards for the find td-2 but is cropped above the card, so it does not show that the card kept is repo#TD-002.",
+   "by": "ao-shiftlead-protected-read-td-3603",
+   "to": "merge",
+   "head": "25497f22faf3fdafdda61e1938202d5dd811e7d9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3603",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T07:55:19Z",
+    "ended": "2026-12-23T07:58:07Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 240357,
+      "cache_write": 100268,
+      "input": 8,
+      "output": 3656,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9234
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T07:58:07Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3603": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "25497f22faf3fdafdda61e1938202d5dd811e7d9",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
