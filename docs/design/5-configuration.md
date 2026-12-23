@@ -486,22 +486,29 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 
   | Where | The block |
   |---|---|
-  | the checkout's agent-cadence tree is read here and holds the role's guide | *These are the rules work here goes by: agent-cadence's one-page guide for your role. Where this brief says otherwise, follow the brief. Read a rule's page with `<launcher> rule 4.8.2`, and find a procedure with `<launcher> path procedures/cadence.md`.* Then the guide's text |
-  | the tree is read here and holds no such guide (an older pin, a repo that keeps synced copies) | *The rules work here goes by are §1–§4 of the file `<launcher> path cadence.md` prints. Read them in parts: they are longer than one command shows. Where this brief says otherwise, follow the brief.* In a repo with synced copies the file is `docs/cadence.md` |
-  | the tree cannot be read here (a checkout read across the link, a pin that does not resolve) | *Run `cat "$(<launcher> path guides/<name>.md)"` and work by the guide it prints. Where this brief says otherwise, follow the brief. Read a rule's page with `<launcher> rule 4.8.2`. If the first command is refused, this repo's agent-cadence has no such guide:* and then the row above's words |
+  | **synced copies**: the repo keeps agent-cadence's files in its own checkout (a lock, or no pin; agent-cadence's own source is not one), read here or across the link | *The rules work here goes by are §1–§4 of `docs/cadence.md`. Read them in parts: they are longer than one command shows. Where this brief says otherwise, follow the brief.* |
+  | **the guide**: the checkout's agent-cadence tree is read here and holds the role's guide | *These are the rules work here goes by: agent-cadence's one-page guide for your role. Where this brief says otherwise, follow the brief. Read a rule's page with `<launcher> rule 4.8.2`, and find a procedure with `<launcher> path procedures/cadence.md`.* Then the guide's text |
+  | **no guide**: the tree is read here and holds no such guide (an older pin) | *The rules work here goes by are §1–§4 of the file `<launcher> path cadence.md` prints. Read them in parts: they are longer than one command shows. Where this brief says otherwise, follow the brief.* |
+  | **not read here**: the tree cannot be read here (a checkout read across the link, a pin that does not resolve) | *Run `cat "$(<launcher> path guides/<name>.md)"` and work by the guide it prints. Where this brief says otherwise, follow the brief. Read a rule's page with `<launcher> rule 4.8.2`. If the first command is refused, this repo's agent-cadence has no such guide:* and then the *no guide* row's words |
 
+  - **Synced copies have no tree and no launcher**: the launcher refuses a checkout with no pin, so that row names the
+    file alone. They hold no guide, since agent-cadence stopped syncing copies before it wrote one. Which repo is one
+    is decided as the slot's other commands decide it, by the lock and the pin (`{gate}`, above).
   - **The tree** is the one the pin in the team's checkout resolves to, as every other reader gets it
-    (`cadence.tree`, answered from the launcher's cache). In agent-cadence's own source it is the checkout's `files/`:
-    a rule's page is `python3 files/scripts/cadence_rule.py 4.8.2` and a procedure is under `files/docs/`. The session's
+    (`cadence.tree`, answered from the launcher's cache). In agent-cadence's own source it is the checkout's `files/`,
+    and its rows name files where the others name the launcher: a rule's page is
+    `python3 files/scripts/cadence_rule.py 4.8.2`, a procedure is under `files/docs/`, the rulebook is
+    `files/docs/cadence.md`, and across the link the guide is `cat files/docs/guides/<name>.md`. The session's
     worktree may hold a newer pin than the checkout; it then has the guide of the older one until the checkout is
     pulled, and every page it reads is its own pin's.
   - **The guide's text** is the file without its opening comment, its headings moved two levels down (`#` to `###`),
     so that no heading of the guide's stands level with a section of the brief. Nothing else of it is changed.
-  - **It never fails a start.** A guide that cannot be read falls to the third row.
+  - **It never fails a start.** A guide that cannot be read falls to the *not read here* row.
   - **A replay** (§6 rule 7) gives a session the block its launch recorded, as for any layout slot, so a pin that
     moves marks no brief changed and reaches the next session started.
   - **How long the older words stay**: until `OLDEST` (*Which agent-cadence*, below) is raised to a commit that holds
-    all five guides. The pull request that raises it takes the second row's words, and the third's last sentence, out.
+    all five guides. The pull request that raises it takes out the *no guide* row and the *not read here* row's last
+    sentence. The *synced copies* row goes when a repo that keeps copies is no longer served.
   Convention notices (§6 rule 12) run in every served repo. The SessionStart line (§4.3) is carried by
   ShiftLead's launch for every session it starts (`CADENCE_HOOK_LINE`), so a repo whose own
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
