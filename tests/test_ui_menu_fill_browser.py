@@ -87,7 +87,9 @@ def roads(pg, sel, out):
     pg.evaluate(CLOSE)
     pg.mouse.move(1, 1)
     pg.click(sel)
-    pg.wait_for_function(f"() => document.querySelector({json.dumps(sel)}).parentElement.open")
+    # open, and placed: `toggle`, which places it, is a task after `open` is set
+    pg.wait_for_function(f"() => {{ const d = document.querySelector({json.dumps(sel)}).parentElement;"
+                         " return d.open && d.querySelector('.menu').style.top !== ''; }")
     out["press"] = pg.evaluate(OPEN, sel)
     for key in ("Enter", "ArrowDown", "ArrowUp"):
         pg.evaluate(CLOSE)
