@@ -1236,11 +1236,11 @@ def test_the_foot_is_quiet_and_only_allow_is_filled(tmp_path, monkeypatch):
     assert 'class="btn sm link" href="/focus/ao-w"' in asking  # Focus is not the next act here
     # the default card is dirty: Close in more is disabled, and says why
     why = "not ready to close — agent working — wait or Wrap up, tree clean"
-    assert f'data-confirm="Close w?" disabled title="{why}' in working
+    assert f'data-id="ao-w" disabled title="{why}' in working
     assert f'<span class="offwhy">{why}' in working  # a touch screen shows no title (§4.5 *Widths*)
     clean = {"branch": "w", "dirty": 0, "unpushed": 0}
     closes = 'data-tip="close">Close</button>'  # TD-167, TD-979; the sentence by key, TD-3298
-    assert f'data-confirm="Close w?" {closes}' in foot(_card(git=clean))
+    assert f'data-act="close" data-id="ao-w" {closes}' in foot(_card(git=clean))
 
 
 def test_the_header_says_where_once_and_counts_by_state_and_no_team_says_its_count():
@@ -1946,8 +1946,11 @@ def test_a_shell_past_shell_wait_still_fails_ready_to_close_and_offers_close_on_
     assert v_old["not_ready"] == ["1 background shell running — python -m http.server 8000"]
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     assert "cm.disabled = !(ready || v.shell_close)" in js
-    # after a live refresh the confirm is this line's alone: the template draws `data-confirm` once (TD-779)
-    assert "cm.dataset.confirm = v.shell_close || v.close_confirm" in js
+    # a live refresh sets the confirm, and clears it where the close asks nothing (TD-779, TD-3440)
+    assert "const ask = v.shell_close || v.close_confirm;" in js
+    assert "if (ask) cm.dataset.confirm = ask; else delete cm.dataset.confirm;" in js
+    # Revoke is one press and Grant still asks (TD-3440)
+    assert 'on ? "" : ` data-confirm="Grant ${esc(g)}?' in js and "Revoke ${esc(g)} from this session?" not in js
 
 
 def test_a_shells_cmd_cut_at_a_words_end_keeps_the_word():

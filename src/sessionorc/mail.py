@@ -1404,10 +1404,10 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
             )
         else:
             text = "its session has ended: Works closes it; any other answer needs a board, and it named no repo"
-        confirm = (
-            "Go with it? Works closes it: nothing is written and nobody is told."
+        title = (
+            "Works closes it: nothing is written and nobody is told."
             if is_works(e.get("default"))
-            else "Go with it? Its default is written on the board, where a session picks it up."
+            else "Its default is written on the board, where a session picks it up."
         )
         return {
             "ref": ref,
@@ -1416,7 +1416,7 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
             "holders": [],
             "text": text,
             "build": True,
-            "confirm": confirm,
+            "title": title,
         }
     held = lease_holders(ref, records, now) if ref else []
     holders = [{"id": str(r.get("id") or ""), "name": str(r.get("name") or r.get("id") or "")} for r in held]

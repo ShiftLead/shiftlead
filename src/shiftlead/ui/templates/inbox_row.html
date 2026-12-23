@@ -312,7 +312,7 @@ the hold stays{% if e.home == 'queue' and e.lift_item %}; {{ 'Go now' if e.go_bu
   {%- endif %}
   {%- endif %}{% endfor %}
   {%- endif %}
-  {%- if gwi %}<button class="btn sm ghost" type="button" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" data-confirm="{{ gwi }}">Go with it</button>{% endif %}
+  {%- if gwi %}<button class="btn sm ghost" type="button" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" title="{{ gwi }}">Go with it</button>{% endif %}
   {%- if how == 'ledger' and e.home == 'queue' and e.why == 'yours' %}
   <button class="btn sm ghost" type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="done" data-answer="done" title="written on {{ e.name }}'s board as your decision on {{ e.id }}: done — its session archives the entry, or asks you what was done" data-confirm="Done? &ldquo;done&rdquo; is written on {{ e.name }}'s board as your decision on {{ e.id }}.">Done</button>
   {%- elif how == 'ledger' and e.home == 'queue' and e.lift_item %}
@@ -420,7 +420,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <button class="btn sm ghost" data-act="dismiss" data-id="person" data-msg="{{ e.id }}"{% if who %} data-confirm="Dismiss this? It says you do not need to hear back: the debt ends and {{ who }} is told.{% if draft %} A draft PR it opened stays open.{% endif %}"{% endif %}>Dismiss</button>
 {%- endmacro %}
 {% macro fyi_dismiss(e) -%}
-<button class="btn sm ghost" data-act="unmail" data-id="person" data-msg="{{ e.id }}" data-confirm="Dismiss this entry? It leaves your inbox; the sender keeps its copy.">Dismiss</button>
+<button class="btn sm ghost" data-act="unmail" data-id="person" data-msg="{{ e.id }}">Dismiss</button>
 {%- endmacro %}
 
 {% macro answer_given(e) -%}
@@ -724,7 +724,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="grow"></span>
   {{ reply_btn(e) }}
   {%- if mode != 'card' %}{{ not_clear(e, 'mail', 'btn sm ghost') }}{% endif %}
-  <button class="btn sm ghost" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" data-confirm="Go with it? The sender takes its default now instead of waiting out the clock.">Go with it</button>
+  <button class="btn sm ghost" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" title="The sender takes its default now instead of waiting out the clock.">Go with it</button>
   {%- if e.paused_at %}
   <button class="btn sm ghost" data-act="resume" data-id="person" data-msg="{{ e.id }}" title="give back the time that was left">Resume</button>
   {%- else %}
@@ -737,7 +737,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- if whole %}{% set right %}{{ open_focus(e.from_open, e.from_name) }}{% call qrow.dots(['Resume' if e.paused_at else 'Pause']) %}
   {%- if e.paused_at %}<button role="menuitem" type="button" data-act="resume" data-id="person" data-msg="{{ e.id }}" title="give back the time that was left">Resume</button>
   {%- else %}<button role="menuitem" type="button" data-act="pause" data-id="person" data-msg="{{ e.id }}" title="stop the clock: the sender is told not to take its default yet">Pause</button>{% endif %}
-  {%- endcall %}{% endset %}{{ bar(answer_row(e, 'mail', 'Go with it? The sender takes its default now instead of waiting out the clock.'), right) }}{% endif %}
+  {%- endcall %}{% endset %}{{ bar(answer_row(e, 'mail', 'The sender takes its default now instead of waiting out the clock.'), right) }}{% endif %}
 {%- endmacro %}
 
 {# §4.5a **Inbox row: orphaned question** (§4.10 *A question about a reference outlives its asker*;
@@ -748,10 +748,10 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    and mail it to the holder; the toast repeats the standing as a result, and a refused write is
    drawn on the row (`.rowerr`), which stays. **No Pause** — there is no session to hold — and
    **no Open** — none to open (`from_open` is empty). **Snooze** once no clock runs. #}
-{#- **Go with it**'s confirm on an orphaned row (§4.5a): a build stage's look's by its default's label (TD-2562), every
+{#- **Go with it**'s title on an orphaned row (§4.5a): a build stage's look's by its default's label (TD-2562), every
     other row's as before -#}
-{% macro orphan_confirm(e) -%}
-{%- if e.standing and e.standing.confirm %}{{ e.standing.confirm }}{% else %}Go with it? Its default is written on the board as your answer, and sent to whoever holds {{ e.about }}.{% endif %}
+{% macro orphan_title(e) -%}
+{%- if e.standing and e.standing.title %}{{ e.standing.title }}{% else %}Its default is written on the board as your answer, and sent to whoever holds {{ e.about }}.{% endif %}
 {%- endmacro %}
 
 {% macro orphaned(e, section) -%}
@@ -776,7 +776,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if mode != 'card' %}{{ not_clear(e, 'mail', 'btn sm ghost') }}{% endif %}
   {{ review_btn(e) }}
   {%- if e.kind == 'steer' %}
-  <button class="btn sm ghost" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" data-confirm="{{ orphan_confirm(e) }}">Go with it</button>
+  <button class="btn sm ghost" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" title="{{ orphan_title(e) }}">Go with it</button>
   {%- endif %}
   {%- if not (e.kind == 'steer' and e.bound) %}{{ snooze_btn(e) }}{% endif %}
   <button class="btn sm ghost" data-act="unmail" data-id="person" data-msg="{{ e.id }}" data-confirm="Delete this question? That declines it: nothing is written, and there is nobody to tell.">Delete</button>
@@ -787,7 +787,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- if whole %}{% set right %}{% call qrow.dots(['Delete'] + (['Send to reviewer'] if e.review_seat else [])) %}
   <button role="menuitem" type="button" data-act="unmail" data-id="person" data-msg="{{ e.id }}" data-confirm="Delete this question? That declines it: nothing is written, and there is nobody to tell.">Delete</button>
   {%- if e.review_seat %}<button role="menuitem" type="button" data-act="hand_look" data-id="person" data-msg="{{ e.id }}" data-team="{{ e.team or '' }}" data-name="{{ e.review_name }}" title="hand this look to {{ e.review_name }}, {{ e.team }}'s techlead, to read: it is set aside until the seat reports, and comes back with its reading above the answers">Send to reviewer</button>{% endif %}
-  {%- endcall %}{% endset %}{{ bar(answer_row(e, 'mail', orphan_confirm(e) if e.kind == 'steer' else ''), right) }}{% endif %}
+  {%- endcall %}{% endset %}{{ bar(answer_row(e, 'mail', orphan_title(e) if e.kind == 'steer' else ''), right) }}{% endif %}
 {%- endmacro %}
 
 {# §4.5a **Inbox row: FYI** → **Put on the board** (TD-140): the one door from mail to a board, on
@@ -1412,7 +1412,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if not waits %}{{ not_clear(e, 'board', 'btn sm ghost') }}{% endif %}
   {#- §4.5a **Go with it** on a board row (TD-255): drawn when one answer is the default, in the
       steer row's words and place; the one press records the default — the same `decide`. -#}
-  {%- if gwi %}<button class="btn sm ghost boardgo" data-act="board" data-id="person" data-board-act="decide" data-answer="{{ e.default }}" data-answers='{{ e.answers|tojson }}' data-board="{{ e.board }}" data-key="{{ e.key or '' }}"{% if e.line is not none %} data-line="{{ e.line }}"{% endif %}{{ help_attr('board-go-with-it') }} data-confirm="Go with it? &ldquo;{{ e.default }}&rdquo; is written on {{ e.repo_name or e.repo }}'s board as your decision.">Go with it</button>{% endif %}
+  {%- if gwi %}<button class="btn sm ghost boardgo" data-act="board" data-id="person" data-board-act="decide" data-answer="{{ e.default }}" data-answers='{{ e.answers|tojson }}' data-board="{{ e.board }}" data-key="{{ e.key or '' }}"{% if e.line is not none %} data-line="{{ e.line }}"{% endif %}{{ help_attr('board-go-with-it') }}>Go with it</button>{% endif %}
   {%- if not waits %}
   {%- if not drawn_on_queue %}
   <details class="more"><summary class="btn sm ghost" title="hide it until a date: its Hide until: on the board, its Due: left as it is">Snooze</summary>
@@ -2052,7 +2052,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <button class="btn sm ghost" data-act="ledger_reply" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-quote="{{ e.id }} {{ e.title }}" data-name="{{ e.name }}'s board" title="your words written on {{ e.name }}'s board as your decision on {{ e.id }}, one line landed on origin by shiftlead's own pull request">Reply</button>
   {{ not_clear(e, 'ledger', 'btn sm ghost') }}
   {%- if e.default %}
-  <button class="btn sm ghost" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-go="1" data-answer="{{ e.default }}" title="{{ hold_stays(e) }}" data-confirm="Go with it? &ldquo;{{ e.default }}&rdquo; is written on {{ e.name }}'s board as your decision on {{ e.id }}.">Go with it</button>
+  <button class="btn sm ghost" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-go="1" data-answer="{{ e.default }}" title="{{ hold_stays(e) }}">Go with it</button>
   {%- endif %}
   {#- on its Queue card (§4.5 screen 12 *What needs the person*, §4.5a *Queue card: what needs the person*,
       TD-771): **Done** on *yours to do* and **Lift the hold** on a decision, each the Reply road with its
