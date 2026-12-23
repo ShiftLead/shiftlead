@@ -5222,6 +5222,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "attach": attach,  # why **Attach** refuses, or "" (§4.5a *Add entry form: Attach / drop / paste*)
         }, node_cfg
 
+    h.entry_plan = entry_plan  # the Inbox's routes hand a live look's entry on by it (TD-3496)
+
     @app.get("/api/entry/plan")
     async def api_entry_plan(repo: str = "", type: str = "debt", name: str = "", team: str = ""):
         """The Add entry form's line under **Open a session** (§4.5a), read as the Type changes, the
@@ -7933,10 +7935,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if not isinstance(attach, dict) or not set(attach) <= {"max"}:
                 raise HTTPException(400, "you: attach takes max")
             change["attach"] = attach
+        if "answer_undo" in body:  # **undo an answer for** (§4.5a, TD-3496); `set_settings` refuses a bad value
+            change["answer_undo"] = body["answer_undo"]
         if "composer" in body:  # **the bar** (§4.5a *Focus composer*, TD-500); `set_settings` refuses a bad value
             change["composer"] = body["composer"]
         if not change:
-            raise HTTPException(400, "you: send open_in, file_link, terminal, inbox, attach or composer")
+            raise HTTPException(400, "you: send open_in, file_link, terminal, inbox, attach, composer or answer_undo")
         return answer(await call("set_settings", person=change))
 
     @app.post("/api/settings/notify")
@@ -8474,6 +8478,29 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         h.counts.stir()  # the counts move with the person's settings (TD-616)
         return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
 
+    async def hand_of(body: Mapping[str, Any]) -> dict[str, Any]:
+        """A live look's **Not right** hands its entry on in the same press (§4.5 screen 12 *After an answer*, *What
+        follows an answer*; TD-3496): the page sends `hand: {repo, head}`, and this adds the repo's teams, as the Add
+        entry form's **Hand to the techlead** does; where they cannot be read, the reason in its place."""
+        sent = body.get("hand")
+        if not isinstance(sent, dict):
+            return {}
+        try:
+            plan = await h.entry_plan(str(sent.get("repo") or ""), "debt")
+            team = hand_team(plan, await asyncio.to_thread(teamstore.first_shape_off))
+        except HTTPException as e:
+            return {"hand": {"error": str(e.detail)}}
+        return {
+            "hand": {
+                "head": str(sent.get("head") or ""),
+                "type": plan["type"],
+                "teams": [{"team": t["team"], "seat": t["seat"]} for t in plan["teams"]],
+                "team": team,
+                "to": plan["hand"]["to"],
+                "name": plan["hand"]["name"],
+            }
+        }
+
     @app.post("/api/person/{action}")
     async def api_person_action(action: str, request: Request):
         """design §4.5a Sessions top bar **person inbox** → Reply and delete (§4.10): a person's reply
@@ -8495,11 +8522,12 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 got = await call("inbox_snooze", msg=ref, until=until)
             else:
                 # an orphaned steer's Go with it is a press as an operation (§4.4, TD-3242): `op`, `wait` and `was`
-                more = _press_args(body) if action == "gowithit" else {}
+                more = _press_args(body) if action in ("gowithit", "notclear") else {}
+                if action == "notclear":  # the count (§4.10 rule 6), `<kind> <repo>:<ref> <writer>`, the home's to
+                    # record as the press lands, once for its `id` (§4.4 *A press sent twice*, TD-3496)
+                    target = f"{{kind}} {{repo}}:{ref} {{writer}}"
+                    more["witness"] = {"word": "not-clear", "target": target}
                 got = await call(PERSON_ACTS[action], msg=ref, **more)
-            if action == "notclear":  # the count (§4.10 rule 6): `<kind> <repo>:<ref> <writer>`, no `dir`
-                kind, repo, writer = (str(got.get(k) or "-") for k in ("kind", "repo", "writer"))
-                await press_witnessed(call, "not-clear", f"{kind} {repo}:{ref} {writer}")
             return JSONResponse({"ok": True, **got})
         if action == "hand_look":
             # design §4.5a **Send to reviewer** (§4.10 *A look*, TD-292 slice 4b): one press, no
@@ -8544,6 +8572,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     refs=refs,
                     key=key,
                     **_press_args(body),
+                    **await hand_of(body),
                 )
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if what == "add":
@@ -8606,19 +8635,16 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                         raise HTTPException(409, why)
             key = str(body.get("key") or "").strip()  # the row's id (§4.4 *A board line's id*, TD-603)
             more.update(_press_args(body))  # an operation, answered *running* past the page's wait (TD-3193)
-            unclear = ""  # the count's target: `<decide|act> <repo>:<key> -`
             if what == "decide" and body.get("not_clear"):
+                # the count's target, `<decide|act> <repo>:<key> -`, recorded by the home as the press lands (§4.4,
+                # TD-3496): a line pressed without a key leaves it the gap the written line's key fills
                 kind = "act" if str(body.get("kind") or "").lower() == "act" else "decide"  # the row's, for the count
                 name = await asyncio.to_thread(_repo_of_board, board)
-                unclear = f"{kind} {name}:%s -"
-                if key:  # witnessed by the home once the operation ends done, never before (§4.4, TD-3193)
-                    more["witness"] = {"word": "not-clear", "target": unclear % key}
+                target = f"{kind} {name}:{key or '{key}'} -"
+                more["witness"] = {"word": "not-clear", "target": target}
+            if what == "decide":
+                more.update(await hand_of(body))
             got = await call("board_edit", board=board, line=line, text=text, action=what, due=due, key=key, **more)
-            if unclear and not key:
-                # a press with no key opens no operation, so its call ends with its act: witnessed here, after it
-                # succeeds, with the written line's key (§4.10 rule 6, TD-3193)
-                wrote = str((got if isinstance(got, dict) else {}).get("key") or "-")
-                await press_witnessed(call, "not-clear", unclear % wrote)
             return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "ledger":
             # design §4.5a **Inbox row: ledger entry** (§4.5 screen 6, TD-565): an answer by its index,

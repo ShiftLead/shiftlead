@@ -1622,6 +1622,23 @@ def paths_ctx(e: dict[str, Any]) -> str:
 templates.env.globals["editor_link"] = editor_link
 templates.env.globals["paths_ctx"] = paths_ctx  # every row's `data-paths-ctx` (§4.6, TD-1108)
 templates.env.globals["editor_file_link"] = editor_file_link  # every file button (§4.6, §4.5a; TD-689)
+templates.env.globals["answer_undo"] = uiconf.answer_undo
+
+
+def answer_said(how: str = "", e: Any = None, answer: Any = "", index: int | None = None, lift: bool = False) -> str:
+    """What becomes of an answer once it is sent (§4.5 screen 12 *After an answer*, **Sent**; TD-3496): the sentence
+    each answer's button carries (`data-said`), so the page at the send and the reading after it say the same."""
+    if how == "done":
+        return "It is closed."
+    if str(answer or "").strip() == "Archive the entry":
+        return "The home archives it."
+    e = e or {}
+    if how == "ledger" and not lift and e.get("why") != "yours" and not (e.get("gate_pair") and index == 0):
+        return "It stays waiting."
+    return "A session picks this up next."
+
+
+templates.env.globals["answer_said"] = answer_said
 templates.env.globals["person_terminal"] = uiconf.terminal  # every page hands it to its terminals (goal 12)
 
 
