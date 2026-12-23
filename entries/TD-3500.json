@@ -2,22 +2,29 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3500",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-23T20:24:46Z",
+ "entered_at": "2026-12-23T20:27:28Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "daac1e0f3b7645382d7884d292aff17cd9c8206b",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T20:24:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of TD-3500 at daac1e0f (design + synopsis + builds; no code). The entry's open points are each answered; four rules need fixing before builders take them. File: docs/design/4.9f-adding-entries.md unless said. BUILD-CHANGING 1. Words are still dropped in silence. *What the home checks* raises only a run of FOUR words or more that no part quotes, so an unquoted \"renew the passports\"/\"call the dentist\" (3 words) or \"buy milk\" vanishes unseen, against that bullet's own heading, the history line (\"nothing said is dropped by a model unseen\"), the synopsis (\"Anything you said that it left out comes back to you as a question\") and the entry's aim that each thing said is handled. TD-3636 tests only a 4-word run. Fix: a threshold that cannot hide a short item (e.g. any unquoted run holding a non-filler word), or keep the whole words visible on the note's cards and correct the claims. 2. A `seen` part's \"No, send it\" has no effect. The effects listed are a place, Personal, `drop`, `as_is`, `words`; `as_is` is \"File it, decide later\" and writes the question into the hand-off as still open, so \"Is this TD-214?\" would be handed on as open. A part also has one `question`/`answers`, so one with `seen` AND no place cannot be asked both, and \"No, send it\" has nowhere to send (TD-3635: a part with no place cannot be approved). 3. A note naming Personal contradicts itself. \"every part is Personal's and none has a question\", \"filed there, with nothing to approve\" \u2014 but \"A part with `seen` is always asked\", and an unquoted run \"becomes a part of its own, in Please clarify\". Say which wins for a Personal-named note. 4. A part the SORTER (or Fix it, or `entry back --looks`) places in a repo with no techlead has no rule. \"a repo the home reads that has a ledger\" includes such repos; the no-techlead rule (Start session in place of Approve) is written only for \"A repo named\" on the form. Entries to review gives every Ready-to-send card Approve and Approve all, and *The road* sends an approved part to the techlead, which `entry_add` refuses (\"has no techlead seat\"). Say the rule by the part's place, and that Approve all skips these. MINOR 5. A Personal file over 10 MB \"stays on the home, named\", but only a hand-off's outcome writes `entries` into claimed.json, so its draft folder goes with the note 14 days after filing while the entry is open (synopsis: \"A picture is kept while its entry is open\"). Name the claim for a direct Personal filing. 6. The hand-off's `key` `intake:<part id>` is refused by today's `entry_add`: \u00a74.10 and HAND_KEY_RE (agent_inbox.py) allow only `<repo>:board:<8 hex>`, the page's hand-off alone, and a keyed send takes its subject from the text's SECOND line. \u00a74.10's new paragraph and TD-3635 say nothing of either; say the key grammar widens and the subject rule does not apply. 7. A sixth built-in seat leaves \"five\" standing: docs/glossary.md *built-in seat* and *built-in set*, \u00a74.9d (intro, \"for each of the five\", the page's \"a row for each of the five\"); docs/briefs/techlead-context.md is not updated for the new seat or for a repo the home pushes to with no PR (repo rule on the primer).",
+   "by": "ao-shiftlead-first-read-td-3500",
+   "to": "design",
+   "head": "daac1e0f3b7645382d7884d292aff17cd9c8206b",
+   "findings": {
+    "all": 7,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T20:25:10Z",
+    "ended": "2026-12-23T20:27:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 714250,
+      "cache_write": 109422,
+      "input": 18,
+      "output": 10052,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6097
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T20:27:28Z"
   }
  ],
  "intent": null,
