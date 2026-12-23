@@ -5,19 +5,26 @@
  "object": "6660",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6660",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3585/live-td3699",
  "pr": 6660,
- "entered_at": "2026-12-23T17:50:51Z",
+ "entered_at": "2026-12-23T17:52:19Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
    "at": "2026-12-23T17:50:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Head d01be4c61 only drops event (live-td3699) from TD-3585 and adds its Log line. event_checks.py re-run reads the gate passed at shiftlead@7b7b3b4dc6a1ca8ebcad2c0ec39738b9b2c17155 (promote/live), which holds the event line and has #6639's merge 08692d732 as an ancestor. No blocker remains, the head merges cleanly with main, precheck is green.",
+   "by": "ao-shiftlead-review-job-pr-6660",
+   "to": "protected-read",
+   "head": "d01be4c61689c8fef63a209b59740074d84ee27f",
+   "at": "2026-12-23T17:52:19Z"
   }
  ],
  "closed_at": null
