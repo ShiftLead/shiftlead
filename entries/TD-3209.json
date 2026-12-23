@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3209",
+ "holder": null,
  "branch": "build-td-3209",
  "pr": 6600,
  "entered_at": "2026-12-23T12:37:18Z",
@@ -15,7 +15,7 @@
  },
  "moves": 10,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "711f6a3f89f04f408e9188a6ddd8f9adeba8048f",
+   "head": "bcc30ab92c41826332bbc1cb95c299af32d792a4",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -510,6 +510,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:37:18Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at bcc30ab92c41826332bbc1cb95c299af32d792a4. No findings. The code does what TD-3209's Done when says: gate_holds is the one test, limit_words the one composer, limited comes after stalled and waiting for disk space and before the PR words, rule 13 serves waiting with an instant only where one is known, and every reader tests waiting. The last protected read's conflict and docstring are answered: both words are kept in the ticket, the row macro and the design, with a test of both on one card. The design is in the same PR and matches. The three screenshots match their lines. At this head the limit, stuck, queue, ticket, disk, gate, card and inbox tests pass, ruff is clean and precheck is green. Main gained #6624 in the same files since: it merges cleanly, and on that merged tree (main at 37a9e0044) the limit, stuck, ticket, disk, queue, inbox and usage gate tests pass. page_widths.py is as the PR body reports; I did not re-run it. Not shot, as the body says: the Inbox's waiting row, the paused usage words, and an Under way line with a limited entry; tests cover them.",
+   "by": "ao-shiftlead-protected-read-td-3209",
+   "to": "merge",
+   "head": "bcc30ab92c41826332bbc1cb95c299af32d792a4",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3209",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T12:40:27Z",
+    "ended": "2026-12-23T13:00:40Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1383313,
+      "cache_write": 167456,
+      "input": 22,
+      "output": 9087,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7982
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 42,
+      "output": 19887,
+      "cache_read": 2206419,
+      "cache_write": 293419,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1865
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:00:40Z"
   }
  ],
  "intent": null,
@@ -556,5 +609,10 @@
   }
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bcc30ab92c41826332bbc1cb95c299af32d792a4",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
