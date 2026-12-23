@@ -99,6 +99,12 @@ BRIEF_ENV = "SHIFTLEAD_GEMINI_BRIEF"
 BRIEF_NAME = f"${{{BRIEF_ENV}:-GEMINI.md}}"
 BRIEF_DIR = "shiftlead"  # under `<home>/.gemini/`, outside `tmp/`, which the tool's chats are in
 BRIEF_KEEP_S = 30 * 24 * 3600  # a brief file no launch has asked for this long is removed at the next
+# What the tool's loader takes as a file import in a context file (its `processImports`, read on 0.66.0 and
+# 0.74.1): an `@` at the start or after a space, tab or line end, before a letter, `.` or `/`, outside a
+# backtick span. The `@word` of a brief would be replaced by the file, or by an *Import failed* comment.
+IMPORT_AT = re.compile(r"(?<![^ \t\r\n])@(?=[A-Za-z./])")
+CODE_SPAN = re.compile(r"(`+)[\s\S]*?\1")
+WORD_JOINER = "\u2060"  # no width, and none of the loader's four spaces, so an `@` after it is not one
 LAYER_SETTINGS["context"] = {"fileName": ["GEMINI.md", "AGENTS.md", BRIEF_NAME]}
 # The title's leading glyph and the state it means (design §4.3 *Two gaps*): `◇  Ready`, `✦  Working…`
 # responding, `⏲  Working…` its shell quiet with no output, `✋  Action Required` a confirmation or that
@@ -296,11 +302,23 @@ def layer_takes_brief(path: Path | None = None) -> bool:
     return isinstance(names, list) and BRIEF_NAME in names
 
 
+def no_imports(text: str) -> str:
+    """`text` with a word joiner before each `@` the tool would read as an import, so the system prompt holds the
+    text as written; a backtick span, which the tool leaves alone, is left as it is (§4.3, TD-3752)."""
+    spans = [m.span() for m in CODE_SPAN.finditer(text)]
+
+    def joined(m: re.Match[str]) -> str:
+        return "@" if any(a <= m.start() < b for a, b in spans) else WORD_JOINER + "@"
+
+    return IMPORT_AT.sub(joined, text)
+
+
 def write_brief(gemini_home: Path, text: str) -> str:
     """`text` as a context file under `gemini_home`'s `.gemini/`, named by its content, so two starts with one
-    brief write one name into the tool's prompt; the name, relative to `.gemini/`, for `BRIEF_ENV`. Brief files
-    older than `BRIEF_KEEP_S` are removed; this one's time is renewed."""
-    data = text.encode("utf-8", errors="surrogateescape")
+    brief write one name into the tool's prompt; the name, relative to `.gemini/`, for `BRIEF_ENV`. No `@` in the
+    file is an import (`no_imports`). Brief files older than `BRIEF_KEEP_S` are removed; this one's time is
+    renewed."""
+    data = no_imports(text).encode("utf-8", errors="surrogateescape")
     gem = Path(gemini_home) / ".gemini"
     name = f"{BRIEF_DIR}/brief-{hashlib.sha256(data).hexdigest()[:16]}.md"
     where = gem / BRIEF_DIR

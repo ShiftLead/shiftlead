@@ -224,6 +224,19 @@ def test_a_layer_that_takes_a_brief_puts_the_start_context_in_the_system_prompt(
     assert gemini.BRIEF_ENV not in bare.env and hook.START_CONTEXT_ENV not in bare.env
 
 
+def test_no_at_in_a_brief_is_read_as_a_file_import(tmp_path):
+    """§4.3 (TD-3752): the tool's loader takes `@word` in a context file as an import. A word joiner stands before
+    each it would take; a backtick span, a mail address and a bare `@` are left as they were."""
+    text = "Ping @alice and read @AGENTS.md\n@./x\t@/etc/y; `npm i @types/node` a@b.com @ 3 @1\n```\n@z\n```"
+    got = (tmp_path / ".gemini" / gemini.write_brief(tmp_path, text)).read_text(encoding="utf-8")
+    j = gemini.WORD_JOINER
+    assert got == (
+        f"Ping {j}@alice and read {j}@AGENTS.md\n{j}@./x\t{j}@/etc/y; `npm i @types/node` a@b.com @ 3 @1\n```\n@z\n```"
+    )
+    assert got.replace(j, "") == text
+    assert gemini.no_imports("@first word") == f"{j}@first word"  # at the text's start too
+
+
 def test_an_old_brief_file_is_removed_at_a_later_launch(tmp_path):
     old = tmp_path / ".gemini" / gemini.write_brief(tmp_path, "one")
     fresh = tmp_path / ".gemini" / gemini.write_brief(tmp_path, "two")
@@ -237,7 +250,8 @@ def test_an_old_brief_file_is_removed_at_a_later_launch(tmp_path):
 @pytest.mark.parametrize("installed", ["none", "older"])
 def test_an_older_layer_leaves_the_brief_typed_and_the_context_the_hooks(home, installed):  # noqa: F811
     """Until the person installs the layer that lists the name, the home moves no brief (`start_context_system`
-    False) and a resume of a kept file still hands it through the hook."""
+    False) and the start context is the hook's. A `keep_context` launch hands the kept file to the hook too; the
+    home asks for none while `start_context_system` is False (§4.3's limit on a layer gone back)."""
     ad = GeminiAdapter(binary="/opt/gemini")
     if installed == "older":
         _older_layer()

@@ -88,6 +88,8 @@ from sessionorc.agent_common import (
     LANE_NEWS_NAMED,
     LAUNCH_KEYS,
     LEASE_TTL,
+    LIMIT_DIALOG_LINES,
+    LIMIT_DIALOG_TRIES,
     MODEL_EVERY,
     OPEN_TOOL_CEILING,
     ORPHAN_AFTER,
@@ -643,6 +645,8 @@ class TickMixin:
         # after the cut-over the stop time clears the mark (TD-2065)
         await self._step("clearing the started marks at a stop time", self._team_stop_marks, now)
         await self._step("carrying a renamed lead to its nodes", self._carry_controllers)
+        # before the wrap-up and the gate's lines, which the dialog refuses (§4.3, TD-3626)
+        await self._step("closing the usage-limit dialogs", self._close_limit_dialogs)
         await self._step("stopping the sessions past their stop time", self._enforce_stop_times, now)
         # before the gate and rule 1: a move first (§4.9e, TD-2069)
         await self._step("moving a session to its next login", self._login_moves, now)
@@ -1509,6 +1513,82 @@ class TickMixin:
             if settled or now - _parse(s.wrapup_sent_at) >= agent_common.WRAPUP_GRACE:
                 log.info("%s stopped after its wrap-up (%s)", s.id, "settled" if settled else "grace ran out")
                 await self.rpc_kill(s.id, killer={"by": "tick", "why": "stop time"})
+
+    async def _close_limit_dialogs(self) -> None:
+        """Close the tool's usage-limit dialog on an unattended session (design §4.3 *The limit's dialog*, §9
+        invariant 6, TD-3626), whatever its state but `needs-you`: one key a tick, `LIMIT_DIALOG_TRIES` in all, then
+        it is left to the person. The record's state does not move, `limited` being the hook's word. A person's
+        session is never pressed."""
+        for s in list(self.sessions.values()):
+            adapter = adapters.find(s.adapter)
+            if getattr(adapter, "limit_dialog", None) is None or not self._limit_dialog_reach(s):
+                continue
+            typing = self._typing[s.id]
+            if typing.locked():
+                continue  # a typist holds the pane: the next tick looks again
+            async with typing:
+                await self._close_limit_dialog(s, adapter)
+
+    def _limit_dialog_reach(self, s: Session) -> bool:
+        """Whether the tick may press the key that closes a usage-limit dialog on this record."""
+        if not s.unattended or s.state in ("exited", "closed", "scheduled", "needs-you"):
+            return False
+        return s.id not in self._unread and not self._on_a_dialog(s)
+
+    async def _close_limit_dialog(self, s: Session, adapter: Any) -> None:
+        """One tick's look at one pane, under its typing lock: a reading with the pane out of copy mode, then the
+        key only where that reading still shows the dialog."""
+        sid = s.id
+        held = self._limit_dialogs.get(sid)
+        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
+        if not tail:
+            return  # a pane that cannot be read is no try
+        if adapter.limit_dialog(tail) is None:
+            await self._limit_dialog_gone(s)
+            return
+        if held and held["tries"] >= LIMIT_DIALOG_TRIES:
+            await self._limit_dialog_left(s, adapter, held)
+            return
+        await asyncio.to_thread(self.tmux.leave_copy_mode, sid)
+        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
+        key = adapter.limit_dialog(tail) if tail else None
+        if key is None or self.sessions.get(sid) is not s or not self._limit_dialog_reach(s):
+            return  # it moved while the screen was read: the next tick looks again
+        held = self._limit_dialogs.setdefault(sid, {"tries": 0, "text": None})
+        held["tries"] += 1
+        await asyncio.to_thread(self.tmux.send_key, sid, key)
+        log.info("%s: closing its usage-limit dialog (try %d of %d)", sid, held["tries"], LIMIT_DIALOG_TRIES)
+        reader = getattr(adapter, "composer", None)
+        if reader is None:
+            return
+
+        async def back() -> bool:
+            rows = await asyncio.to_thread(self.tmux.capture_tail, sid, COMPOSER_LINES, raw=True)
+            return reader(rows) is not None
+
+        if await self._poll(back, agent_common.SUBMIT_SECONDS):
+            await self._limit_dialog_gone(s)
+
+    async def _limit_dialog_left(self, s: Session, adapter: Any, held: dict[str, Any]) -> None:
+        """The tries spent and the dialog still up: one line logged, and a `limited` record says so."""
+        if not held.get("left"):
+            held["left"] = True
+            log.warning("%s: its usage-limit dialog did not close in %d tries", s.id, LIMIT_DIALOG_TRIES)
+        words = f"{getattr(adapter, 'label', s.adapter)}'s usage-limit dialog is up: answer it in the terminal"
+        if s.state == "limited" and s.pending and s.pending.kind == "limit" and s.pending.text != words:
+            held["text"] = s.pending.text
+            s.pending = dataclasses.replace(s.pending, text=words)
+            self._save(s)
+            await self._push_changes()
+
+    async def _limit_dialog_gone(self, s: Session) -> None:
+        """The dialog is off the screen: the count starts again, and the tool's own words come back to a record
+        that was told to answer it."""
+        held = self._limit_dialogs.pop(s.id, None)
+        if held and held["text"] and s.state == "limited" and s.pending and s.pending.kind == "limit":
+            s.pending = dataclasses.replace(s.pending, text=held["text"])
+            self._save(s)
+            await self._push_changes()
 
     async def _enforce_usage_gate(self, now: datetime) -> None:
         """Pause the unattended sessions of a profile whose usage crossed a line, and resume them
@@ -10135,6 +10215,7 @@ class TickMixin:
             self._mail_hints,
             self._asks_hints,
             self._bells,  # a ring's stretch: a reused id starts at none
+            self._limit_dialogs,
         ):
             side.pop(sid, None)
         self._lead_typed.discard(sid)  # a reused id never starts with the old run's line in the composer (TD-347)

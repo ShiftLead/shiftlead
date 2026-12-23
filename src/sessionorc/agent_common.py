@@ -119,6 +119,8 @@ SEND_STALL_SECONDS = 5.0  # `send(wait=True)`: no sign of the prompt being taken
 PASTE_SHOW_SECONDS = 1.0  # `send`: how long the pasted text gets to appear in the composer before Enter (TD-027)
 SUBMIT_SECONDS = 1.5  # `send`: how long the composer gets to empty after Enter, per try (TD-027)
 COMPOSER_LINES = 12  # raw rows an adapter's `composer` reads (the composer sits above a status line or two)
+LIMIT_DIALOG_LINES = 20  # raw rows an adapter's `limit_dialog` reads (§4.3 *The limit's dialog*, TD-3626)
+LIMIT_DIALOG_TRIES = 3  # the tick's closing keys for one dialog, one a tick, before it is left to the person
 FIRST_PROMPT_TRIES = 3  # the brief typed at the composer (§4.1 *No prose in the argv*, TD-339), then marked
 # §4.1 *A brief whose first hook is lost* (TD-348): with no hook since the launch, the brief is sent once
 # on a scraped `idle` after the first, and the record is marked *no hook since launch* at the second
