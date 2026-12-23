@@ -2,17 +2,17 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3500",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-23T22:09:16Z",
+ "entered_at": "2026-12-23T22:11:39Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "db2e00ccc274a8cdc81f4f73db99915da0b757de",
+   "head": "e87c8b3dc5b41dd10f4942dfae5a834fd0d2fc36",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:09:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6601 at e87c8b3dc. One finding must be fixed; five are minor. 1. build-changing. The sorter can get tools back through a login's `extra_args`. \u00a74.9f *It can do nothing but propose* and \u00a74.3 `no_tools_args` replace only the skip arguments and `unattended_args`. `extra_args` still go on every launch (\u00a74.2a line 59; `adapters/claude_code/__init__.py:728`, `argv += prof.extra_args`). A login carrying `--mcp-config <file>` would give the sorter MCP servers despite `--strict-mcp-config`, and `--add-dir` or a second `--tools` would also widen it. That contradicts \"launched with no tools at all\" in the design and the synopsis. Cure: say the no-tools launch passes none of `extra_args` (or passes over a login that has any), and add that case to TD-3636's Done when. While there (not checked by running it): have TD-3636's probe try an `@<path>` inside a note, since the composer may attach that file with no tool. 2. minor. \u00a74.5 *After an answer* (line 3676) still says \"Three still ask\": All done, Dismiss all, Delete. \u00a74.9f adds Approve all as a fourth, and holds Approve and Drop it, which \"What is held\" does not name. TD-3500's Fix says a rule that differs has its own passage changed; that passage is not in the diff. 3. minor. The states mockup (states.html, `2026-12-23-td3500-states.png`) draws **Sort again** as the live filled button on \"No login can run the sorting\". \u00a74.9f disables it unless the note is `unsorted`, and a note waiting on a login is not. TD-3639 is told to shoot beside these mockups. 4. minor. Build order. TD-3638 is blocked by TD-3635 alone, but its Done when needs the review section (*Ready to send*, **Start session** with no **Approve**: TD-3639) and the sorting (TD-3636). TD-3636 builds *Not sorted yet* on a section TD-3639 builds, with no block on it or on TD-3496. 5. minor. \u00a74.5a's **keys** row lists every single key and was not given `e` (the new **+ Entry** row names it; `e` is free in `AO.KEYS`). 6. minor. \u00a74.9c *Built-in seats are no part of a flow* (line 1293) still says \"Five seats stand outside every path\", with no word of the sorter or pointer to \u00a74.9d's sixth. The PR body says the counts were brought up to date.",
+   "by": "ao-shiftlead-first-read-td-3500",
+   "to": "design",
+   "head": "e87c8b3dc5b41dd10f4942dfae5a834fd0d2fc36",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:09:32Z",
+    "ended": "2026-12-23T22:11:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1462861,
+      "cache_write": 152306,
+      "input": 26,
+      "output": 13060,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8861
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 52,
+      "output": 34907,
+      "cache_read": 2939291,
+      "cache_write": 306312,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8684
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:11:39Z"
   }
  ],
  "intent": null,
