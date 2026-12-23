@@ -479,6 +479,7 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
 /* Org team groups (design §4.5a, §4.9): a header row per team over its own grid; the flat page is one headerless group */
 #groups { display: flex; flex-direction: column; gap: 22px; } .tgroup[hidden] { display: none; }
+.tgroup > .startline { margin: 0 0 8px; }  .qcard .qmain > .startline { flex-basis: 100%; margin: 4px 0 0; }  .bcard .brows > .startline { margin: 6px 14px 2px; }  /* **starting <name>…** (§4.5a, TD-3523) */
 /* A team is one card holding its sessions' cards (design §4.5a **team groups**, 2026-09-16); *No
    team* and the flat grid (`data-team=""`) stay plain sections. */
 .tgroup:not([data-team=""]) { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px 14px; background: var(--line2); }

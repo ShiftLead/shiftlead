@@ -19,6 +19,8 @@ from typing import Any
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
 
+from .queue import started_on
+
 # what a board row's and a ledger row's signature reads: its question, its state, its answers — for an entry, the
 # board line that covers it (`answered`) too
 BOARD_SIG = ("text", "kind", "answers", "decided", "default")
@@ -128,6 +130,21 @@ def op_err(op: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
     }
     out["line"] = line(out)
     return out
+
+
+def told(op: Mapping[str, Any]) -> dict[str, Any]:
+    """An operation as a page is told it: a start's carries `starting`, `{name, team, repo, entry}`, by which the
+    page draws its line in the team's group and on the entry's Queue card (§4.4 *A start under way is drawn on every
+    page*, TD-3523)."""
+    about = op.get("about")
+    if op.get("kind") != "create" or not isinstance(about, Mapping):
+        return dict(op)
+    name = str(about.get("name") or "")
+    repo = Path(str(about.get("repo") or "")).name
+    ref = started_on(name, about.get("lane") or ())
+    entry = queue_mod.qid(repo, ref) if repo and ref else ""
+    starting = {"name": name or "a session", "team": str(about.get("team") or ""), "repo": repo, "entry": entry}
+    return {**op, "starting": starting}
 
 
 def lay(rows: Iterable[dict[str, Any]], ops: Iterable[Mapping[str, Any]]) -> None:

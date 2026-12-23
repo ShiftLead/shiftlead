@@ -1593,6 +1593,17 @@ def beside_td(name: Any, ref: Any) -> bool:
     return bool(m) and same_td(f"TD-{m.group(1)}", ref)
 
 
+def started_on(name: Any, lane: Iterable[Any]) -> str:
+    """The entry a session being started is on (§4.4 *A start under way is drawn on every page*, TD-3523): the first
+    `TD-n` of its lane, else the one its `td-<n>` or `with-td-` name names, else none."""
+    for ref in lane:
+        if re.fullmatch(r"TD-\d+", str(ref), re.I):
+            return str(ref)
+    low = str(name or "").lower()
+    m = BESIDE_RE.fullmatch(low) or re.fullmatch(r"td-(\d+)", low)
+    return f"TD-{m.group(1)}" if m else ""
+
+
 def claim_on(s: Mapping[str, Any], ref: str) -> Mapping[str, Any] | None:
     """The record's live claim on `ref` (`same_td`, so `TD-9` meets `TD-009`), or None."""
     return next(

@@ -628,7 +628,7 @@ is agent code and needs no grant; a session doing the same work does.
   the design whole; a repo's supplement to it names reads for a reading, never for a round, its
   *first reads* under the readings that need them. A switched team has no manager, and this repo
   keeps no supplement for one (§4.9d *Where a switched team's repo rules are named*, TD-2522). The standing manager's brief
-  (`manager.md`, 4,200 words, reading §4.8 and §6 whole and cadence §1–§4) is `on_call: false`'s
+  (`manager.md`, 4,200 words, reading §4.8 and §6 whole and the cadence's rules, §4.8 *A brief carries its role's guide to the cadence*) is `on_call: false`'s
   alone. The wind-down is rule 9's whichever shape the manager has: a manager on call that is
   closed is not live, so the reading holds without it, the home closes the members and writes the
   announcement, and the seat is not filled for a finished team — every act the manager's last
