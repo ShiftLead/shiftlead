@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
-from sessionorc import adapters, cadence, gitinfo, held, ledger
+from sessionorc import adapters, cadence, entryid, gitinfo, held, ledger
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant
 from sessionorc.models import PR_CLOSED, FindingEntry, ProgressEntry, normalize_ref
@@ -30,7 +30,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 # A work branch is named for its ledger reference (cadence §4: `tdNNN-<slug>`). Only that one shape
 # is read: anything looser would turn `release-2` and `ui-3-fix` into ledger references.
-BRANCH_RE = re.compile(r"^td-?(\d{1,4})(?:[-_].*)?$", re.IGNORECASE)
+BRANCH_RE = entryid.BRANCH_RE
 # a record with no `ledger` (one made before the client carried it): `derive` reads it through `layout_at`,
 # so a v2 checkout's `docs/ledger` is found beside it (§4.4 *Either layout*)
 LEDGER_DEFAULT = ledger.DEFAULT
@@ -40,7 +40,7 @@ DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master")
 def branch_ref(branch: str | None) -> str | None:
     """`td028-report-channels` → `TD-028`; anything else → None."""
     m = BRANCH_RE.match((branch or "").strip())
-    return normalize_ref(f"TD-{m[1]}") if m else None
+    return normalize_ref(entryid.written(m[1])) if m else None
 
 
 def holds_directory(sessions: Iterable[Session]) -> set[str]:
@@ -424,8 +424,8 @@ LIFT_PREFIX = "lift/"  # every lift PR's head branch: lift/TD-n/<event name> | u
 SWEEP_PREFIX = "sweep/"  # the gate sweep's PR on its own repo's board: sweep/<UTC date>
 NOTICES_PREFIX = "notices/"  # its PR on another repo's board: notices/<slug>-sweep-<UTC date>
 RECORD_PREFIX = "record/"  # its PR of designs' Go on their review records: record/<UTC date> (TD-2222)
-LIFT_RE = re.compile(r"lift/(TD-\d+)/([a-z0-9-]+)")
-LIVE_GATE_RE = re.compile(r"live(?:-\d+|-td\d+)?")  # the names §4.9b reserves to a live check
+LIFT_RE = re.compile(rf"lift/({entryid.ID})/([a-z0-9-]+)")
+LIVE_GATE_RE = re.compile(entryid.LIVE_GATE)  # the names §4.9b reserves to a live check
 UNTIL_RE = re.compile(r"until-(\d{4}-\d\d-\d\d)")
 SWEEP_HEAD_RE = re.compile(r"sweep/(\d{4}-\d\d-\d\d)")
 NOTICES_HEAD_RE = re.compile(r"notices/[A-Za-z0-9._-]+-sweep-(\d{4}-\d\d-\d\d)")

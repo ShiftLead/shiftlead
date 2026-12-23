@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NamedTuple
 
-from sessionorc import adapters, board, gatesweep, held, ledger, ledgerboard, scratch, work, workorders
+from sessionorc import adapters, board, entryid, gatesweep, held, ledger, ledgerboard, scratch, work, workorders
 from sessionorc.agent_common import OPEN_TOOL_CEILING, STAGE_NUDGES, shells_live, stage_rest, subagents_live
 from sessionorc.instants import instant
 from sessionorc.killed import machine_ended
@@ -52,7 +52,7 @@ from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
 
 _ASKED = re.compile(r"asked by the stage record: (\S+)")
-_ENTRY_FILE = re.compile(r"(TD-\d+)\.md")
+_ENTRY_FILE = entryid.FILE_RE
 
 
 class EntryAnswer(NamedTuple):

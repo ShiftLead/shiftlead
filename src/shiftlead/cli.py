@@ -26,6 +26,7 @@ import yaml
 from sessionorc import agent_ids as ids_mod
 from sessionorc import (
     balance,
+    entryid,
     hosts,
     installread,
     ledgerboard,
@@ -2765,7 +2766,7 @@ def _unserved_lanes(r: dict[str, Any]) -> None:
     r["person_orders"] = [{**e, "for_page": "unserved", "pickable": "no"} for e in teamrun.person_pr_orders(r)]
 
 
-LIVE_GATE = re.compile(r"event \(live(?:-\d+|-td\d+)?\)")  # the gates §4.9b reserves to a live check
+LIVE_GATE = re.compile(rf"event \((?:{entryid.LIVE_GATE})\)")  # the gates §4.9b reserves to a live check
 
 
 def _live_gate(b: str) -> bool:
@@ -5372,12 +5373,12 @@ def _qid(item: str, repo: str) -> str:
     """`TD-12` → `<repo>#TD-012`, `<repo>#TD-12` → itself with the id written as the ledger writes it."""
     raw = str(item).strip()
     r, _, tid = raw.rpartition("#")
-    m = re.fullmatch(r"(?i)TD-(\d+)", tid)
+    m = re.fullmatch(entryid.ID_N, tid, re.I)
     if not m:
         raise AgentError(f"{raw!r} is not an entry id: TD-NNN, or <repo>#TD-NNN")
     if not (r or repo):
         raise AgentError(f"{raw} names no repo, and this directory is not in a registered one: <repo>#{tid}, or --repo")
-    return f"{r or repo}#TD-{int(m.group(1)):03d}"
+    return f"{r or repo}#{entryid.spell(m.group(1))}"
 
 
 def _short(q: str | None, repo: str | None) -> str:
