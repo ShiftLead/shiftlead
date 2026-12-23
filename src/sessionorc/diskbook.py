@@ -356,6 +356,8 @@ def write(
             out["low"] = low
         if isinstance(memory := kept.get("memory"), dict):  # and each memory half's (TD-2136)
             out["memory"] = memory
+        if isinstance(full := kept.get("full"), list):  # and the pool's full spells (TD-3460)
+            out["full"] = full
         if isinstance(left := kept.get("left_behind"), dict):  # and the left-behind spell (TD-2137)
             out["left_behind"] = left
         if seat_spells is None and isinstance(kept.get("seats_over"), dict):
@@ -386,6 +388,39 @@ def set_low(home: str | Path, host: str, low: dict[str, dict[str, Any]]) -> None
         got.pop("low", None)
         out = {"host": host, **got, **({"low": low} if low else {})}
         _atomic_write(path, json.dumps(out, indent=1) + "\n")
+
+
+def full_state(home: str | Path) -> list[dict[str, str]]:
+    """The pool's full spells in `disk.json` (§4.6 *A full pool stops every command*, TD-3460), an odd entry
+    dropped."""
+    got = _load(Path(home) / FILE).get("full")
+    return [v for v in got if isinstance(v, dict) and v.get("since")] if isinstance(got, list) else []
+
+
+def set_full(home: str | Path, host: str, full: list[dict[str, str]]) -> None:
+    """Write the full spells into `disk.json`, leaving the rest of the file as it stands."""
+    path = Path(home) / FILE
+    with _WRITE:
+        got = _load(path)
+        got.pop("full", None)
+        out = {"host": host, **got, **({"full": full} if full else {})}
+        _atomic_write(path, json.dumps(out, indent=1) + "\n")
+
+
+def full_spells(old: dict[str, Any], answers: dict[str, Any], now: str) -> dict[str, list[dict[str, Any]]]:
+    """The home's `disk_full` after one round of `disk` answers (§4.6, TD-3460): each host's list by host, as it
+    answered. A host whose answer is an error or lacks `full` (an older build) keeps what it had; a host no longer
+    asked has none."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    for host, answer in answers.items():
+        full = answer.get("full") if isinstance(answer, dict) and "error" not in answer else None
+        if not isinstance(full, list):
+            if host in old:
+                out[str(host)] = old[host]
+            continue
+        if full:
+            out[str(host)] = [v for v in full if isinstance(v, dict)]
+    return out
 
 
 def memory_state(home: str | Path) -> dict[str, dict[str, Any]]:

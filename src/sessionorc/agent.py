@@ -1058,6 +1058,12 @@ class HostAgent(
         self._pressure_task: asyncio.Task[None] | None = None
         self._pressure_at = datetime.now(UTC)
         self._pressure_backoff = scratch_mod.Backoff()
+        # the full reading (§4.6 *A full pool stops every command*, TD-3460): its own task, never the pressure pass's;
+        # the spells are kept here, `disk.json` holding a copy that a failed write leaves behind until the next reading
+        self._full_task: asyncio.Task[None] | None = None
+        self._full_at = datetime.now(UTC)
+        self._full_spells = diskbook.full_state(paths.home())
+        self._full_unwritten = False
         # the home's read of each host's low pools (§4.6 *Told before the pool is full*, TD-2083)
         self._disk_low_task: asyncio.Task[None] | None = None
         self._disk_low_at = datetime.now(UTC)
@@ -2048,6 +2054,9 @@ class HostAgent(
             share = round(avail / total, 3) if total else 0.0
             short = after < scratch_mod.MEMORY_CLEAR * total
         why = "full" if full else "memory" if short else None
+        if why is None and scratch_mod.open_spell(self._full_spells):  # its temporary disk is full (TD-3460)
+            why = "disk"
+            _pool, share = await asyncio.to_thread(self._pressure_read)
         reading = {"host": self.host, "room": why is None, "why": why, "live": live, "cap": cap, "share_free": share}
         return reading, evictable
 
@@ -2056,6 +2065,8 @@ class HostAgent(
         """The refusal's words, which nothing reads for its meaning: `stage_start.start` reads the data's `room`."""
         if room.get("why") == "full":
             return f"no-room: {room.get('host')} is full: {room.get('live')} live of {room.get('cap')}"
+        if room.get("why") == "disk":
+            return f"no-room: {roomwait.room_words(room)} (design §4.9 Room on a host)"
         share = room.get("share_free")
         pct = f"{round(share * 100)}% free" if isinstance(share, (int, float)) else "short"
         return f"no-room: {room.get('host')} is short of memory: {pct} (design §4.9 Room on a host)"

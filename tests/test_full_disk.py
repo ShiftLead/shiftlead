@@ -1,0 +1,204 @@
+"""A full pool stops every command (design §4.6, §4.9 *Room on a host*, TD-3460): the pool's full spells, kept in
+memory and `disk.json`, carried to the home by host, and no start that waits for room while the host's own is open."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import threading
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from conftest import park_ticks
+from test_room_on_a_host import SHELL, _plenty, _repo, _start
+
+from sessionorc import diskbook, roomwait, scratch
+from sessionorc.client import AgentError, LocalClient
+from shiftlead import cli
+
+T0 = datetime(2026, 12, 16, 22, 0, tzinfo=UTC)
+
+
+def _z(t: datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _run(shares, spells=None):
+    spells = spells or []
+    for i, share in enumerate(shares):
+        spells = scratch.step_full(spells, share, _z(T0 + timedelta(minutes=i)))
+    return spells
+
+
+@pytest.mark.unit
+def test_one_spell_from_the_first_reading_under_five_to_the_first_at_ten():
+    want = [{"since": _z(T0 + timedelta(minutes=1)), "until": _z(T0 + timedelta(minutes=4))}]
+    assert _run([0.06, 0.04, 0.08, 0.09, 0.10]) == want
+    held = _run([0.06, 0.04, 0.08])
+    assert scratch.step_full(held, None, _z(T0)) == held, "a failed reading changes nothing"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("shares", [[0.05, 0.06, 0.2, 0.05], [None, None]])
+def test_a_pool_that_never_reads_under_five_has_no_spell(shares):
+    assert _run(shares) == []
+
+
+@pytest.mark.unit
+def test_an_ended_spell_is_kept_a_day_and_an_open_one_for_ever():
+    done = [{"since": _z(T0), "until": _z(T0 + timedelta(minutes=1))}]
+    end = T0 + timedelta(minutes=1, hours=24)
+    assert scratch.step_full(done, 0.5, _z(end - timedelta(seconds=1))) == done
+    assert scratch.step_full(done, 0.5, _z(end)) == []
+    still = [{"since": _z(T0)}]
+    assert scratch.step_full(still, 0.0, _z(T0 + timedelta(days=3))) == still
+
+
+@pytest.mark.unit
+def test_an_instant_is_in_a_spell_from_two_minutes_before_it_to_its_end():
+    since, until = T0, T0 + timedelta(minutes=10)
+    spell = {"since": _z(since), "until": _z(until)}
+    at = lambda t: scratch.full_spell_at([spell], t)  # noqa: E731
+    assert at(since - timedelta(seconds=120)) == spell
+    assert at(since - timedelta(seconds=121)) is None
+    assert at(until) == spell
+    assert at(until + timedelta(seconds=1)) is None
+    opened = {"since": _z(since)}
+    assert scratch.full_spell_at([opened], since + timedelta(days=9)) == opened
+
+
+@pytest.mark.unit
+def test_the_homes_record_holds_each_hosts_spells_and_a_silent_node_keeps_its_own():
+    a, b = [{"since": _z(T0)}], [{"since": _z(T0), "until": _z(T0)}]
+    got = diskbook.full_spells({}, {"home": {"full": a}, "node": {"full": b}}, "now")
+    assert got == {"home": a, "node": b}
+    for silent in ({"error": "down"}, {"kinds": {}}):  # an error, and an older build
+        assert diskbook.full_spells(got, {"home": {"full": []}, "node": silent}, "now") == {"node": b}
+    assert diskbook.full_spells(got, {"home": {"full": a}}, "now") == {"home": a}, "a host no longer asked has none"
+
+
+@pytest.mark.unit
+def test_the_words_say_the_disk():
+    room = {"host": "kmaster", "why": "disk", "share_free": 0.03, "live": 3, "cap": 30}
+    assert roomwait.why_text(room) == "disk full, 3% free"
+    assert roomwait.room_words(room) == "kmaster's temporary disk is full: 3% free"
+    assert roomwait.room_line(room) == "room: 3 of 30 live, disk full, 3% free"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("seat", [False, True])
+def test_ao_disk_says_the_open_spell_on_the_pools_line(seat):
+    free = {"path": "/tmp/x", "bytes_free": 1, "bytes_total": 2}
+    entry = {"at": None, "kinds": {}, "free": free, "full": [{"since": _z(T0)}]}
+    if seat:
+        entry["seat_free"] = {**free, "path": "/tmp/seats"}
+    said = f" — full since {T0.astimezone():%H:%M}: no command starts"
+    marked = [line for line in cli.disk_lines({"h": entry}) if line.endswith(said)]
+    assert len(marked) == 1 and marked[0].startswith(f"  free under /tmp/{'seats (seats)' if seat else 'x'}:")
+    entry["full"] = [{"since": _z(T0), "until": _z(T0)}]
+    assert not any("no command starts" in line for line in cli.disk_lines({"h": entry}))
+
+
+# -- the host agent -------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def level(agent, tmp_path, monkeypatch):
+    """A pool the agent reads, its share free stubbed."""
+    root = tmp_path / "p"
+    root.mkdir()
+    level = {"share": 0.5}
+    monkeypatch.setattr(type(agent), "_scratch_root", staticmethod(lambda: str(root)))
+    monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: ""))
+    monkeypatch.setattr(diskbook, "share_free", lambda _p, *_a: level["share"])
+    return level
+
+
+async def _read(agent, level, share) -> None:
+    level["share"] = share
+    await agent._full_pass()
+
+
+def _kept() -> list[dict[str, str]]:
+    return diskbook.full_state(os.environ["SHIFTLEAD_HOME"])
+
+
+@pytest.mark.integration
+async def test_a_spell_is_written_with_no_reclaim_and_outlives_a_restart_and_the_hourly_pass(agent, level):
+    await park_ticks(agent)
+    await _read(agent, level, 0.02)
+    spells = _kept()
+    assert spells and "until" not in spells[0]
+    home = os.environ["SHIFTLEAD_HOME"]
+    assert type(agent)()._full_spells == spells  # loaded as the agent starts
+    diskbook.write(home, agent.host, {}, {}, agent.started_at, datetime.now(UTC))
+    assert _kept() == spells
+    await agent._disk_low_pass()
+    assert agent._host_rec["disk_full"] == {agent.host: spells}
+
+
+@pytest.mark.integration
+async def test_a_failed_write_leaves_the_spell_in_the_answer_and_is_tried_again(agent, level, monkeypatch):
+    await park_ticks(agent)
+    real = diskbook.set_full
+
+    def full_disk(*_a):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(diskbook, "set_full", full_disk)
+    await _read(agent, level, 0.02)
+    answer = await asyncio.to_thread(agent._disk_here)
+    assert answer["full"] and "until" not in answer["full"][0] and not _kept()
+    monkeypatch.setattr(diskbook, "set_full", real)
+    await _read(agent, level, 0.03)  # no change to the spells, and the write is owed
+    assert _kept() == answer["full"]
+
+
+@pytest.mark.integration
+async def test_a_reclaim_under_way_holds_up_no_full_reading(agent, level, monkeypatch):
+    await park_ticks(agent)
+    release = threading.Event()
+
+    def slow_reclaim(*_a):
+        release.wait(30)
+        return True
+
+    monkeypatch.setattr(agent, "_reclaim", slow_reclaim)
+    level["share"] = 0.2
+    now = datetime.now(UTC) + timedelta(seconds=scratch.PRESSURE_EVERY)
+    agent._due_pressure(now)  # the reclaim starts over five
+    await asyncio.sleep(0.05)
+    level["share"] = 0.01
+    agent._due_pressure(now + timedelta(seconds=scratch.PRESSURE_EVERY))  # no new pressure pass while it runs
+    agent._due_full(now + timedelta(seconds=scratch.PRESSURE_EVERY))
+    await agent._full_task
+    assert not agent._pressure_task.done() and scratch.open_spell(agent._full_spells)
+    level["share"] = 0.6
+    agent._due_full(now + timedelta(seconds=2 * scratch.PRESSURE_EVERY))
+    await agent._full_task
+    release.set()
+    await agent._pressure_task
+    assert [set(s) for s in _kept()] == [{"since", "until"}]
+
+
+@pytest.mark.integration
+async def test_in_an_open_spell_a_waiting_start_is_refused_and_the_persons_goes_on(agent, level, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    _plenty(monkeypatch)
+    repo = _repo(tmp_path)
+    await _read(agent, level, 0.03)
+    async with LocalClient() as person:
+        before = set(agent.sessions)
+        with pytest.raises(AgentError) as e:
+            await person.call("create", name="w", dir=str(repo), worktree="w", wait_for_room=True, **SHELL)
+        room = e.value.data["room"]
+        assert str(e.value).startswith("no-room") and room["why"] == "disk" and room["share_free"] == 0.03
+        assert set(agent.sessions) == before and not (repo / ".claude" / "worktrees").exists()
+        assert not any(agent._room_held)
+        assert (await person.call("host_room", host=agent.host))["why"] == "disk"
+        got = await person.call("create", name="mine", dir=str(repo), **SHELL)  # a seat's fill asks no wait either
+        assert got["state"] not in ("exited", "closed") and got["room"]["why"] == "disk"
+        assert roomwait.room_words(got["room"]) == f"{agent.host}'s temporary disk is full: 3% free"
+        await _read(agent, level, 0.5)
+        later = await _start(person, tmp_path, "w2", wait_for_room=True)
+        assert later in agent.sessions

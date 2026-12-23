@@ -45,6 +45,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
 from sessionorc import queue as queue_mod
+from sessionorc import scratch as scratch_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
@@ -4571,6 +4572,9 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             if b.get("kept_more"):
                 out.append(f"    and {b['kept_more']} more kept")
         free = e.get("free") or {}
+        seat = e.get("seat_free") or {}  # §4.6 *Temporary space is a pool of its own*, TD-2082
+        full = _full_words(e.get("full"))  # §4.6 *A full pool stops every command*, TD-3460: on the pool's line
+        shared_full, seats_full = ("", full) if seat else (full, "")
         if "error" in free:
             out.append(f"  free under {free.get('path')}: unreadable — {free['error']}")
         elif free:
@@ -4581,13 +4585,12 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             )
             out.append(
                 f"  free under {free.get('path')}: {_bytes(free.get('bytes_free'))} of "
-                f"{_bytes(free.get('bytes_total'))}{inodes}"
+                f"{_bytes(free.get('bytes_total'))}{inodes}{shared_full}"
             )
         for w in e.get("warnings") or []:
             out.append(f"  ⚠ {free.get('path')}: {w}")
-        seat = e.get("seat_free") or {}  # §4.6 *Temporary space is a pool of its own*, TD-2082
         if seat.get("not_mounted"):
-            out.append(f"  free under {seat.get('path')} (seats): not mounted")
+            out.append(f"  free under {seat.get('path')} (seats): not mounted{seats_full}")
         elif "error" in seat:
             out.append(f"  free under {seat.get('path')} (seats): unreadable — {seat['error']}")
         elif seat:
@@ -4598,7 +4601,7 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             )
             out.append(
                 f"  free under {seat.get('path')} (seats): {_bytes(seat.get('bytes_free'))} of "
-                f"{_bytes(seat.get('bytes_total'))}{inodes}"
+                f"{_bytes(seat.get('bytes_total'))}{inodes}{seats_full}"
             )
         for w in e.get("seat_warnings") or []:
             out.append(f"  ⚠ {seat.get('path')}: {w}")
@@ -4651,6 +4654,14 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
                 f"{notify_mod.size_text(t.get('bytes'))} in {n} process{'es' if n != 1 else ''} ({why}{gone})"
             )
     return out
+
+
+def _full_words(spells: Any) -> str:
+    """*— full since 22:29: no command starts* for the open full spell of a `disk` reading's `full`, else empty."""
+    got = spells if isinstance(spells, list) else []
+    spell = scratch_mod.open_spell([x for x in got if isinstance(x, dict)])
+    since = instant(spell.get("since")) if spell else None
+    return f" — full since {since.astimezone():%H:%M}: no command starts" if since else ""
 
 
 def cmd_disk(args: argparse.Namespace) -> int:
