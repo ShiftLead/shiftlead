@@ -36,6 +36,7 @@ from sessionorc.adapters import (
     LaunchSpec,
     Link,
     MailDelivery,
+    Prompt,
     Transcript,
     account_match,
     handoff_turns,
@@ -309,7 +310,7 @@ class GeminiAdapter:
     # with TD-786's later slices
     implements: frozenset[str] = frozenset(
         {
-            *("background", "composer", "context", "conversations", "links", "mail", "spend", "title"),
+            *("background", "composer", "context", "conversations", "links", "mail", "prompts", "spend", "title"),
             *("find", "home_env", "install_command", "signin_command", "is_home", "identity", "models"),
             *("model_family", "new_home", "make_home", "env_signin", "handoff", "credentials_ok"),
         }
@@ -704,6 +705,19 @@ class GeminiAdapter:
             return None
         try:
             return transcript_mod.read(p, before=before, turns=turns, raw=raw)
+        except OSError:
+            return None
+
+    def prompts(
+        self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0
+    ) -> tuple[list[Prompt], str | None, int] | None:
+        """The lines typed that the chat holds past byte `cursor`, the first text line past it before any, and
+        the new cursor (design §4.3 `prompts`, TD-3616). None when there is no file, or the profile is unknown."""
+        p = self.transcript_path(session_id, cwd, profile)
+        if p is None:
+            return None
+        try:
+            return transcript_mod.prompts(p, cursor)
         except OSError:
             return None
 

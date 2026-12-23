@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from shiftlead.adapters.gemini import GeminiAdapter
+from sessionorc.seats import WEIGHTS, weight_for
+from shiftlead.adapters.gemini import FAMILIES, GeminiAdapter, model_family
 from shiftlead.adapters.gemini import transcript as t
 
 pytestmark = pytest.mark.unit
@@ -340,3 +341,71 @@ def test_a_calls_status_word_marks_it_failed(tmp_path):
     tools = [e for e in t.read(path).entries if e.kind == "tool"]
     assert [e.error for e in tools] == [False, True, True, False]
     assert GeminiAdapter.marks_errors is True
+
+
+# -- `prompts` (TD-3616): the captured conversation is the conformance suite's; these are the reads it does not make
+
+FIXTURE = Path(__file__).parent / "conformance" / "fixtures" / "gemini" / "transcripts" / "prompts.jsonl"
+
+
+def test_prompts_past_a_cursor_give_the_reply_first_and_nothing_twice(tmp_path):
+    lines = FIXTURE.read_bytes().splitlines(keepends=True)
+    cut = next(i for i, b in enumerate(lines) if b'"content":"wrapped"' in b)  # the reply is not written yet
+    p = tmp_path / "chat.jsonl"
+    p.write_bytes(b"".join(lines[:cut]))
+    found, leading, cursor = t.prompts(p)
+    assert [x.reply for x in found] == ["ready", None] and leading is None
+    p.write_bytes(b"".join(lines) + b'{"id":"half')
+    later, leading, after = t.prompts(p, cursor)
+    assert leading == "wrapped" and len(later) == 7
+    assert after == len(b"".join(lines))  # the line still being written is left for the next read
+
+
+def test_the_tools_own_texts_are_no_prompt(tmp_path):
+    def user(rid, text, **more):
+        return json.dumps(
+            {"id": rid, "timestamp": "2026-12-23T00:00:00Z", "type": "user", "content": [{"text": text}], **more}
+        )
+
+    ended = "[Background command completed with exit code 0. Output saved to /tmp/x.log]"
+    p = tmp_path / "chat.jsonl"
+    p.write_text(
+        "\n".join(
+            [
+                user("a", "<hook_context>the start context</hook_context>"),
+                user("b", f"User steering update:\n<user_input>\n{ended}\n</user_input>\nInternal instruction: go on"),
+                user("c", ended),
+                user("d", "typed", displayContent=[{"text": "typed"}]),
+            ]
+        )
+        + "\n"
+    )
+    assert [x.text for x in t.prompts(p)[0]] == ["typed"]
+    assert [e.text for e in t.read(p).entries if e.kind == "prompt"] == ["typed"]
+
+
+# -- weights (TD-3616) ----------------------------------------------------------------------------------
+
+# the model ids each of the adapter's families stands for: those Gemini CLI 0.66.0 names and Google still serves
+# or routes (ai.google.dev's pricing and deprecations pages, read 2026-12-23)
+FAMILY_MODELS = {
+    "pro": ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", "gemini-2.5-pro"),
+    "flash": (
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+    ),
+    "flash-lite": ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"),
+}
+
+
+def test_every_model_the_adapters_families_name_has_a_weight():
+    assert set(FAMILY_MODELS) == set(FAMILIES)
+    for family, models in FAMILY_MODELS.items():
+        for model in models:
+            assert model_family(model) == family
+            assert weight_for(model, WEIGHTS), f"{model} is unweighed"
+    # a longer row wins over the shorter one that also opens its id
+    assert weight_for("gemini-3.5-flash-lite", WEIGHTS)["output"] < weight_for("gemini-3.5-flash", WEIGHTS)["output"]

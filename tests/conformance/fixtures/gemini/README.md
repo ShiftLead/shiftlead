@@ -45,3 +45,10 @@ person's session is in them. `manifest.json` names each fixture with what the ad
 - `conversations` (TD-1716) reads the two `transcripts/` chats placed unchanged in one project whose
   `.project_root` names the cwd; the harness puts a copy of each in another project and under a subagent's
   `chats/<parent id>/`, both of which the read leaves out.
+
+- `transcripts/prompts.jsonl` with `panes/prompts.txt` (TD-3616, `prompts`): one interactive conversation (0.66.0,
+  2026-12-23, `gemini-3.5-flash-lite`, 120×40) on the `gemini-conformance` home and its whole scrollback
+  (`capture-pane -p -J -e -S -`), with a project hook returning `additionalContext` at `SessionStart` and
+  `BeforeAgent` so the tool's `<hook_context>` records are in it: a short, a wrapped and a two-paragraph prompt,
+  an `@file`, a `!` shell line, a custom slash command, a message typed mid-turn (the steering wrapper), a
+  `/compress` (not written by the tool; its summary and kept history are) and a prompt after it.

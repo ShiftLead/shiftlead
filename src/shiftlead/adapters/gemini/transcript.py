@@ -12,8 +12,8 @@ leaves this module.
 
 What each message becomes:
 
-- a `user` record's text parts: a **prompt** — unless it is the tool's own `<session_context>` preamble,
-  which no person typed and which is left out, as Claude Code's start context is;
+- a `user` record's text: a **prompt**, as it was typed (`typed`) — the tool's own records and wrappers
+  around what was typed are left out or taken off, as Claude Code's start context is;
 - a `user` record's `functionResponse` parts: the **result** of the tool call they answer, by its id;
 - a `gemini` record: its thoughts as one **thought**, its text as **text**, each of its tool calls as a
   **tool** with the result the call carries;
@@ -24,14 +24,24 @@ and every other record (`info`, `warning`, `error`) is skipped.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
-from sessionorc.adapters import Conversation, Link, Transcript, TranscriptEntry
+from sessionorc.adapters import Conversation, Link, Prompt, Transcript, TranscriptEntry
 from sessionorc.instants import instant
-from shiftlead.adapters.claude_code.transcript import urls_in
+from shiftlead.adapters.claude_code.transcript import DRAWN_CAP, PROMPT_CAP, REPLY_CAP, urls_in
 
-PREAMBLE = "<session_context>"  # the tool's own first user record: the workspace it set up, not a prompt
+# what the tool itself writes as a `user` text, which no person typed: its first record (the workspace it set up),
+# a hook's `additionalContext` (the start context, the mail) and a `/compress`'s summary of the history
+SNAPSHOT = "<state_snapshot>"
+NOT_TYPED = ("<session_context>", "<hook_context>", SNAPSHOT, "[Background command ")
+# a message typed mid-turn is written inside the tool's steering wrapper (`experimental.modelSteering`)
+STEERED = re.compile(r"\AUser steering update:\n<user_input>\n(.*?)\n?</user_input>", re.S)
+# a `!` shell-mode line is written as a report of what it ran
+SHELL_RAN = re.compile(r"\AI ran the following shell command:\n```sh\n(.*?)\n```\n\nThis produced the following", re.S)
+# the glyph the pane draws before a line typed: the composer's prompt, a steered message's, a shell command's
+PROMPT_GLYPH, STEERED_GLYPH, SHELL_GLYPH = ">", "\U0001f4a1 Steering Hint:", "$"
 HEAD = 64 * 1024  # bytes read from a file's start for its first record
 TAIL = 256 * 1024  # bytes read from the end for the last turn (`context`, `model_in_use`)
 RESULT_CAP = 20_000  # characters of one tool result carried (the reader folds it anyway)
@@ -193,9 +203,28 @@ def _call_line(args: Any) -> str:
     return line[:CALL_CAP]
 
 
+def typed(rec: dict) -> tuple[str, str] | None:
+    """A message's line as the person typed it and the glyph its pane row opens with, or None where it holds none
+    (design §4.3 *Reads*). `displayContent` is what was typed where the tool sends the model more (an `@file`'s
+    content, a custom command's text, a hook's context), and is read in `content`'s place."""
+    if rec.get("type") != "user":
+        return None
+    shown = rec.get("displayContent")
+    if shown is None:  # no hook ran: every part but the tool's own is what was typed
+        shown = [p for p in _parts(rec.get("content")) if not str(p.get("text") or "").startswith("<hook_context>")]
+    text = _text(shown)
+    if not text.strip() or text.lstrip().startswith(NOT_TYPED):
+        return None
+    if steered := STEERED.match(text):
+        line = steered.group(1)
+        return None if not line.strip() or line.startswith(NOT_TYPED) else (line.strip("\n"), STEERED_GLYPH)
+    if ran := SHELL_RAN.match(text):
+        return "!" + ran.group(1), SHELL_GLYPH
+    return text.strip("\n"), PROMPT_GLYPH
+
+
 def _is_prompt(rec: dict) -> bool:
-    text = _text(rec.get("content"))
-    return rec.get("type") == "user" and bool(text.strip()) and not text.lstrip().startswith(PREAMBLE)
+    return typed(rec) is not None
 
 
 def _entries(records: list[dict]) -> tuple[list[TranscriptEntry], int]:
@@ -212,9 +241,9 @@ def _entries(records: list[dict]) -> tuple[list[TranscriptEntry], int]:
                     call = calls.get(str(part["functionResponse"].get("id") or ""))
                     if call is not None:
                         call.result = _response_text(part)
-            if _is_prompt(rec):
+            if line := typed(rec):
                 prompts += 1
-                out.append(TranscriptEntry(kind="prompt", at=at, text=_text(rec.get("content"))))
+                out.append(TranscriptEntry(kind="prompt", at=at, text=line[0]))
             continue
         if kind != "gemini":
             continue
@@ -463,6 +492,60 @@ def links(path: Path, cursor: int = 0) -> tuple[list[Link], int]:
         for u in _record_urls(d)
     ]
     return out, after
+
+
+def _prompt(at: str | None, line: str, glyph: str) -> Prompt:
+    """A `Prompt` of a line typed, with the pane row the tool draws for it: the glyph, a space and the first
+    line, cut at `DRAWN_CAP` — a shell command's without the `!` that the composer alone draws."""
+    drawn = line[1:] if glyph == SHELL_GLYPH else line
+    first = next((x.strip() for x in drawn.splitlines() if x.strip()), "")
+    return Prompt(
+        at=at,
+        text=line[:PROMPT_CAP],
+        drawn=f"{glyph} {first[:DRAWN_CAP]}".rstrip(),
+        whole=len(first) <= DRAWN_CAP,
+    )
+
+
+def prompts(path: Path, cursor: int = 0) -> tuple[list[Prompt], str | None, int]:
+    """The prompts past byte `cursor`, each with its reply where one is written; the first text line past the
+    cursor before any prompt; and the cursor after the last whole line (design §4.3 `prompts`, TD-3616). A
+    message written again is read once. A `/compress` appends the history it keeps as new records stamped with
+    its summary's own time: those are no new prompt and no reply. Raises OSError."""
+    data, _start, after = _whole(path, cursor)
+    out: list[Prompt] = []
+    leading: str | None = None
+    seen: set[str] = set()
+    compacted: set[str] = set()  # the times of the `/compress` summaries read
+    for line in data.splitlines():
+        if b'"user"' not in line and b'"gemini"' not in line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("type") not in ("user", "gemini"):
+            continue
+        at = str(d["timestamp"]) if d.get("timestamp") else None
+        if d["type"] == "user" and _text(d.get("content")).startswith(SNAPSHOT):
+            compacted.add(str(at))
+        if str(at) in compacted:
+            continue
+        rid = str(d.get("id") or "")
+        if d["type"] == "user":
+            if (line_typed := typed(d)) is not None and rid not in seen:
+                seen.add(rid)
+                out.append(_prompt(at, *line_typed))
+            continue
+        reply = next((x.strip() for x in _text(d.get("content")).splitlines() if x.strip()), "")[:REPLY_CAP]
+        if not reply:
+            continue
+        if out:
+            if out[-1].reply is None:
+                out[-1].reply = reply
+        elif leading is None:
+            leading = reply
+    return out, leading, after
 
 
 def turns(path: Path, cursor: int, conversation: str, cwd: str, subagent: bool) -> tuple[list[dict], int]:
