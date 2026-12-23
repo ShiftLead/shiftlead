@@ -2,18 +2,19 @@
  "id": "TD-3452",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3452",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td3452-design-role-guides",
  "pr": 6564,
- "entered_at": "2026-12-23T06:38:27Z",
+ "entered_at": "2026-12-23T06:41:04Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "72743c0ac91544ba4e301ad8984febc9f9f0d418",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "72743c0ac91544ba4e301ad8984febc9f9f0d418",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:38:27Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at 72743c0a. Read the design (4.8, 4.9c, 5, the line in 6, the glossary), the history, the synopsis, the record, the board item and the four entries against the code and agent-cadence at 8c767f4. What it names is there: ten built-in templates carry {cadence_rules}; LAYOUT_SLOTS stands in repoconfig.py and sessionorc/brief.py, whose replay takes the stored prompt for a slot a record does not name; layout decides source, pinned and copies as section 5's rows say; a job runs in the build stage's role and its review in the reviewer's; both lag clauses are in the build brief and the grinder's template; all five guides are at 8c767f4, each under 4,000 characters with an opening comment and a level-one heading, and the launcher has the rule word; the guide lines the flow's sentences answer (4.8, 4.9, 4.8.10, 4.8.12, 4.8.15, 4.8.16) say what the design says they do. No control is added, and the page row in 4.5a lists no parts. The synopsis has its five sections in 31 lines and says nothing the design does not. Three minor findings, none blocking. 1 and 2 are the first read's, still open at this head and agreed: TD-3588's builder words the audit sentence 'Of your fix pull request, ...' so it is not read as covering a filing pull request; and in the synopsis, What you will see, 'those sessions' points at nothing in that section, so name them. 3. Synopsis, What it assumes, leaves one out: the bar of 15 in 100 (TD-3591) takes the 200 builds after to be work of the same kind as the 540 before; if the mix of entries shifts, a figure over or under the bar says little about the guide. One bullet would say so.",
+   "by": "ao-shiftlead-second-read-td-3452",
+   "to": "fact-check",
+   "head": "72743c0ac91544ba4e301ad8984febc9f9f0d418",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3452",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:38:51Z",
+    "ended": "2026-12-23T06:41:04Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 564715,
+      "cache_write": 107558,
+      "input": 14,
+      "output": 9577,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2171
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:41:04Z"
   }
  ],
  "intent": null,
