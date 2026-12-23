@@ -2,17 +2,18 @@
  "id": "TD-3522",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3522",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3522",
  "pr": 6576,
- "entered_at": "2026-12-23T08:07:57Z",
+ "entered_at": "2026-12-23T08:11:35Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2b240b2cce1bbb0a25a4136e66bb2d60399ce650",
+   "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T08:07:57Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready at e4650bd56: the Done when is met. The gaps listed for Claude Code, Gemini CLI and Grok Build match what the three adapters lack at this head. Four minor findings, none blocking: 1. \u00a74.3/\u00a74.2b/TD-3612, older node: a node build from before TD-3612 sends no `unattended` and has no refusal. The pick judges its login by the node's own lacks (\"adds nothing\"), so a Grok or Gemini login there runs unattended with no Allow, although the home knows the tool lacks them. Suggest: a report with no `unattended` is judged by the home adapter's lacks. 2. \u00a74.3, `limited` works where `usage` works: that relies on the poll, which skips metered sessions (agent_tick.py `_usage_limits`). A later tool whose only limit road is the poll would run a metered login unattended with no usage reading and no `limited`, and needs no OK. None of today's three adapters is affected. 3. \u00a74.5a, row \"Team page, Built-in seats page: cannot run\": it lists each cure and its link, and does not list the new \"Allow it on Tools\" cure that \u00a74.9d and TD-3613 add. 4. Synopsis: \"A limit only counts if ShiftLead can tell it from a busy server\" is not what \u00a74.3 says. Where the usage reading works, the limit counts with no busy check (Claude Code's `rate_limit` cannot tell a cap from a throttle, hook.py).",
+   "by": "ao-shiftlead-first-read-td-3522",
+   "to": "second-read",
+   "head": "e4650bd56b522b9b658ae4ff0b40e020043de09f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3522",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T08:08:39Z",
+    "ended": "2026-12-23T08:11:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2329889,
+      "cache_write": 176258,
+      "input": 34,
+      "output": 18059,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1187
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 78,
+      "output": 41701,
+      "cache_read": 4837537,
+      "cache_write": 310792,
+      "turns": 39,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1441
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T08:11:35Z"
   }
  ],
  "intent": null,
