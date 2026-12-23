@@ -47,6 +47,12 @@ with sync_playwright() as p:
         pg.goto(url + "/queue", wait_until="load")
         pg.wait_for_selector(item, state="attached")
 
+    def posted(n):  # a send, waited on as it is made, however slow the machine
+        for _ in range(200):
+            if len(sent) >= n:
+                return
+            pg.wait_for_timeout(100)
+
     def press(n=0):
         row = pg.locator(item).nth(n)
         mid = row.get_attribute("data-msg")
@@ -76,7 +82,7 @@ with sync_playwright() as p:
     # left inside the wait: sent once
     mid, row = press()
     pg.evaluate("window.dispatchEvent(new Event('pagehide'))")
-    pg.wait_for_timeout(500)
+    posted(1)
     pg.clock.run_for(8000)
     pg.wait_for_timeout(300)
     out["left"] = len(sent)
@@ -94,7 +100,8 @@ with sync_playwright() as p:
     out["reloaded"] = line(pg.locator(f'.mailrow[data-msg="{mid}"]').first)
     how["status"] = 200
     pg.click("[data-answer-retry]")
-    pg.wait_for_timeout(800)
+    posted(2)
+    pg.wait_for_function("localStorage.getItem('ao.unsent') === '{}'")
     out["ids"] = [x["op"] for x in sent]
     out["stored"] = pg.evaluate("localStorage.getItem('ao.unsent')")
 
@@ -109,7 +116,7 @@ with sync_playwright() as p:
     how["status"] = 200
     mid, row = press()
     pg.clock.run_for(5200)
-    pg.wait_for_timeout(500)
+    posted(2)
     out["fresh"] = [x["op"] for x in sent]
 
     # one the home never heard of: *Sending* with no buttons, then *Not sent*
@@ -135,7 +142,7 @@ with sync_playwright() as p:
                 " Storage.prototype.setItem = () => { throw new Error('full') }; }")
     sent.clear()
     pg.locator(item).first.locator("[data-act='answer']").first.dispatch_event("click")
-    pg.wait_for_timeout(800)
+    posted(1)
     out["zero"] = [len(sent), pg.locator("[data-answer-undo]").count()]
     # answered elsewhere inside the wait: the held answer dropped, and said
     how["status"] = 200
@@ -157,7 +164,7 @@ with sync_playwright() as p:
     mid, row = press()
     pg.evaluate("() => { Object.defineProperty(document, 'visibilityState', {get: () => 'hidden'});"
                 " document.dispatchEvent(new Event('visibilitychange')); }")
-    pg.wait_for_timeout(500)
+    posted(1)
     pg.clock.run_for(8000)
     out["hid"] = len(sent)
 
@@ -189,7 +196,7 @@ with sync_playwright() as p:
     row.evaluate("(r) => { const t = document.createElement('span'); t.className = 'timeleft';"
                  " t.dataset.deadline = new Date(Date.now() + 2000).toISOString(); r.append(t); }")
     row.locator("[data-act='answer']").first.dispatch_event("click")
-    pg.wait_for_timeout(800)
+    posted(1)
     out["near"] = [len(sent), pg.locator("[data-answer-undo]").count()]
 
     # off the Queue and a card's page nothing is claimed: the same control is sent by the page's own handler

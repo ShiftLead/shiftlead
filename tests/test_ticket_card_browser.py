@@ -63,10 +63,13 @@ with sync_playwright() as p:
     out["kept"] = pg.input_value(".qsay textarea")
     pg.route("**/api/**", lambda r: answer(r) if r.request.method == "POST" else r.continue_())
     pg.click(".qsay button[type=submit]")
-    pg.wait_for_timeout(500)
+    pg.wait_for_selector(".qhold")
     out["held"] = [x for x in sent if "reply_to" in x]  # held for the undo wait (TD-3496)
     pg.clock.run_for(6000)
-    pg.wait_for_timeout(1000)
+    for _ in range(200):  # the send, waited on as it is made, however slow the machine
+        if any("reply_to" in x for x in sent):
+            break
+        pg.wait_for_timeout(100)
     out["sent"] = sent
     pg.unroute("**/api/**")
 
