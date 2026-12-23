@@ -62,6 +62,35 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "start-mark",
+        "Start",
+        "a switched team's card and page",
+        (
+            "Marks the team started, so the home may start its sessions as work comes: a stage for one of its "
+            "entries, one of its audits, its tech lead for a session's question, and, while any of the repo's teams "
+            "is started, the repo's own seats and jobs (the sweeper, board answers, pull requests nobody holds, and "
+            "prompts where the org has no director) and its tagging calls. Press it to let the team take work again — "
+            "after a wind-down or its stop time, or for a team never started. It starts, closes and messages no "
+            "session itself: the home starts each when its work is ready and the usage gate, and for a stage or an "
+            "audit the team's sessions-at-once limits, allow; a stop time already passed does not stop the team "
+            "again."
+        ),
+    ),
+    Help(
+        "wind-down-mark",
+        "Wind down",
+        "a switched team's card and page",
+        (
+            "Clears the team's started mark: the home starts no new session for the team's entries or audits, and "
+            "each running one finishes what it is doing, an entry then waiting where it is for the next Start. Until "
+            "the last of them has ended, the team's tech lead may still start to answer one, and the repo's prompts "
+            "seat to serve one. The repo's other seats, its jobs and its tagging calls run on while another of its "
+            "teams is started, and start nothing more once none is. Press it when the team should take no more work "
+            "once what is in hand is done; the team shows how many are still finishing until they end. It closes, "
+            "kills and messages no session, and the schedule's next start does not undo it: only Start does."
+        ),
+    ),
+    Help(
         "fold",
         "the fold",
         "*n live · m ended* on a team's card, and a click on its header",
@@ -1201,11 +1230,26 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "message",
         "who-for-what",
     ),
+    # a switched team's card (§4.9d *Start and Wind down*, TD-2717): its own Start and Wind down, and neither
+    # Stop now nor the *not concluded* line, since its card draws neither
+    "team-mark": (
+        "start-mark",
+        "wind-down-mark",
+        "definition",
+        "forget-all",
+        "fold",
+        "plus",
+        "forget",
+        "resume",
+        "close",
+        "message",
+        "who-for-what",
+    ),
     "focus": ("wrap-up", "kill", "close", "message"),
     "exited": ("resume", "resume-form", "new-here", "forget", "restart"),
 }
 # where each group's *every control → Help* lands on the Help page
-GROUP_SCREEN = {"team": "org", "focus": "focus", "exited": "focus"}
+GROUP_SCREEN = {"team": "org", "team-mark": "org", "focus": "focus", "exited": "focus"}
 
 # §4.5 screen 10: the Help page, by screen in the §4.5a table's order, each paragraph once
 SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -1216,6 +1260,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "start",
             "wind-down",
             "stop-now",
+            "start-mark",
+            "wind-down-mark",
             "fold",
             "definition",
             "not-concluded",
