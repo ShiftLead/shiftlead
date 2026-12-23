@@ -2,17 +2,18 @@
  "id": "TD-3493",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3493",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3493",
  "pr": 6483,
- "entered_at": "2026-12-23T01:42:49Z",
+ "entered_at": "2026-12-23T01:44:23Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "7f4ece4629934205a3a38625a495a2d9b4c4d09e",
+   "head": "b01aac7bd92a1e4e6bfc5873ca9595e6a0c4408c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -200,6 +201,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T01:42:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b01aac7bd. Both findings of the first read are fixed: Hand back darkens its own orange on hover (computed in a browser in both themes, words and fill kept), and the state-own icon's passage no longer names the light --working-bg. The table's pairs, --needs-word, --primary-hover, --bar and the allowed solid fills match the design; the four screenshots match their claims; tests/test_css.py and tests/test_ui_tab_icons.py pass on the head merged with current main, and cadence/precheck is green on the head.",
+   "by": "ao-shiftlead-review-td-3493",
+   "to": "protected-read",
+   "head": "b01aac7bd92a1e4e6bfc5873ca9595e6a0c4408c",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3493",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T01:43:08Z",
+    "ended": "2026-12-23T01:44:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 399558,
+      "cache_write": 89173,
+      "input": 12,
+      "output": 3816,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8697
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 10340,
+      "cache_read": 903360,
+      "cache_write": 119287,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3418
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T01:44:23Z"
   }
  ],
  "intent": null,
