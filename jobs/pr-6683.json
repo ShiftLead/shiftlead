@@ -5,19 +5,26 @@
  "object": "6683",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6683",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3753/live",
  "pr": 6683,
- "entered_at": "2026-12-23T20:13:58Z",
+ "entered_at": "2026-12-23T20:15:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
    "at": "2026-12-23T20:13:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e4f83d7e9. Re-ran the check: origin's promote/live is 55a9381cb906, as the Log line says; TD-3753.md there holds the **Event (live):** line; #6659 (merge 934070081) is an ancestor of it, so the build is live. The diff removes only the lifted gate and adds its Log line.",
+   "by": "ao-shiftlead-review-job-pr-6683",
+   "to": "protected-read",
+   "head": "e4f83d7e99f21a6c797dbac795177f4b644c767e",
+   "at": "2026-12-23T20:15:15Z"
   }
  ],
  "closed_at": null
