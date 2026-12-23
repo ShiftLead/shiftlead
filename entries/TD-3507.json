@@ -2,21 +2,21 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3507",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-23T15:51:46Z",
+ "entered_at": "2026-12-23T16:18:09Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Drop Snooze for anything on an entry; Not yet does that job. (1) Where it goes: Not yet never hides anything. The question waits until its date, 30 days unless I pick a day. If nothing else on the card can proceed, the card sits in Waiting with that date; otherwise the card stays in place and the question reads 'you said not yet, asks again <date>'. (2) Changing my mind: all the question's own answers stay on the card and can be pressed at any time before the date; it does not count as needing me until then. (3) Where it is offered: also on my to-do steps, and on answers of mine that came back because nobody acted on them. (4) Naming: call this state 'waiting', not 'hidden', wherever I can see it. (5) Due dates: sessions can still set one, to order the list printed at session start; I need no control for it, and cards still show no due dates. (6) Fix the two small points as well.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "f6f107ea25f2a611597ada95c3859e1299a4ba69",
@@ -421,6 +421,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-23T15:51:46Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3507",
+   "to": "first-read",
+   "head": "18095fb5379305a9cc499bd1c7fd55af0a637bc3",
+   "run": {
+    "session": "ao-shiftlead-design-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:02:24Z",
+    "ended": "2026-12-23T16:18:09Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2459030,
+      "cache_write": 195748,
+      "input": 36,
+      "output": 30669,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6713
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 174,
+      "output": 122381,
+      "cache_read": 14680272,
+      "cache_write": 797013,
+      "turns": 81,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.7605
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:18:09Z"
   }
  ],
  "intent": null,
