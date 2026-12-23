@@ -2,17 +2,17 @@
  "id": "TD-3207",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3207",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
- "entered_at": "2026-12-23T01:32:17Z",
+ "entered_at": "2026-12-23T01:34:34Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "bd48be02af815c1e62a4951a47155573f21149ba",
+   "head": "508b74f54da18e2cab600027a87cf8d6d63418da",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -617,6 +617,81 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T01:32:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6043 at 508b74f54 (docs only; read by refs against the code, no tests run). The two findings of the read at bd48be02a are answered. One new one, blocking, in the new rule 13 text. 1 (blocking). The tool's own limit stops being a need, though the design says it is unchanged. \u00a76 rule 13 \"The usage gate's pause is never a need\" counts as paused any unattended actor that gate_holds reads \"or whose unanswered.read gives gated\", and leaves the holder's own reason only to states \"that come before gated there\". In unanswered.read the gate branch comes BEFORE `limited` (unanswered.py: `elif gate is not None and (live or seat)` sits above `elif r.state == \"limited\"`), and `over` is _profile_over: the profile at or over a reserve line. A session the tool has capped is normally over that line too (a capped window reads 100%, and a line is 100 less the reserve), so wherever the capped window has a reserve its stamp is `gated`, not `limited`. Built as written (TD-3209 step 8: \"an unattended one whose stamp is gated ... the Actor marked paused\"), its asks, decided lines and pull requests are drawn at waiting, in no number, however far off the reset. The same bullet list, \u00a74.4, TD-3209's tests (\"a limited holder whose reset is past the wait is still a need\") and the synopsis (\"The tool's own limit still asks\") all say the opposite, and that test can only pass where the profile is under its line. Fix: exclude a record whose state is `limited` from \"paused\" (it keeps today's reading, or reads `limited`), say so in \u00a76 and TD-3209 step 8, and add the test of a limited holder on a profile also over its line. Or, if waiting is meant there, say that and correct the three claims.",
+   "by": "ao-shiftlead-first-read-td-3207",
+   "to": "design",
+   "head": "508b74f54da18e2cab600027a87cf8d6d63418da",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T01:32:53Z",
+    "ended": "2026-12-23T01:34:34Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 694019,
+      "cache_write": 145206,
+      "input": 16,
+      "output": 5585,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7061
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 148,
+      "output": 81402,
+      "cache_read": 10612337,
+      "cache_write": 701822,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7441
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 14439,
+      "cache_read": 1636399,
+      "cache_write": 294068,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4844
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T01:34:34Z"
   }
  ],
  "intent": null,
