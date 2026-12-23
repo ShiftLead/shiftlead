@@ -214,7 +214,7 @@ class LoginsMixin:
                 default = False
             acct = kept.get(lk)
             families = ((acct or {}).get("models") or {}).get("families") if acct else None
-            rules = {"default_home": default, "spends": callable(getattr(ad, "spend", None)), "families": families}
+            rules = {"default_home": default, "spends": adapters.meters_spend(ad), "families": families}
             return logins.set_setting(d, lk, str(key or ""), value, version, **rules)
 
         return await self._login_write(edit)

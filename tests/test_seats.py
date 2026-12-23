@@ -57,7 +57,8 @@ def test_the_weights_match_the_longest_prefix_and_an_unmatched_model_is_unweighe
     assert seats.weight_for("gpt-9", W) is None and seats.weight_for("", W) is None
     tokens = {"input": 1_000_000, "output": 0, "cache_read": 2_000_000, "cache_write": 0}
     assert seats.figure_of({"model": "claude-opus-4-8"}, tokens, None, W) == (pytest.approx(6.0), False)
-    assert seats.figure_of({"model": "m", "cost": 2.5}, tokens, None, W) == (2.5, True)  # the tool's own price
+    assert seats.figure_of({"model": "m", "cost": 2.5}, tokens, {}, W) == (2.5, True)  # the tool's own price
+    assert seats.figure_of({"model": "m", "cost": 2.5}, tokens, None, W) == (2.5, False)  # a subscription's: no bill
     assert seats.figure_of({"model": "m"}, tokens, {"input": 3.0}, W) == (pytest.approx(9.0), True)  # a bill
     assert seats.figure_of({"model": "m"}, tokens, {}, W) == (None, False)  # metered with no prices, no weight
     ledger: dict = {}

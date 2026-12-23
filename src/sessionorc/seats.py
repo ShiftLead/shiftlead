@@ -139,12 +139,12 @@ def weight_for(model: str, weights: dict[str, Any]) -> dict[str, float] | None:
 def figure_of(
     turn: dict[str, Any], tokens: dict[str, int], prices: dict[str, float] | None, weights: dict[str, Any]
 ) -> tuple[float | None, bool]:
-    """A turn's worth and whether it is a bill: its own `cost`, else the metered profile's prices,
-    both bills; else its tokens at the weights — a kind with no weight at `input`, as `prices:` does
-    (§4.2a) — API-equivalent; else `(None, False)`: unweighed."""
+    """A turn's worth and whether it is a bill: its own `cost`, else the metered profile's prices, both bills on a
+    metered profile (`prices` not None) and a subscription's own `cost` none; else its tokens at the weights — a kind
+    with no weight at `input`, as `prices:` does (§4.2a) — API-equivalent; else `(None, False)`: unweighed."""
     billed = spend_mod.cost_of(tokens, turn.get("cost"), prices or None)
     if billed is not None:
-        return billed, True
+        return billed, prices is not None
     w = weight_for(str(turn.get("model") or ""), weights)
     if not w:
         return None, False
@@ -327,7 +327,8 @@ def _charge(
         m["unweighed"] = int(m.get("unweighed") or 0) + 1
         fig = 0.0
     m["figure"] = round(float(m.get("figure") or 0.0) + fig, 6)
-    context = tokens["input"] + tokens["cache_read"] + tokens["cache_write"]
+    # a turn that sums several calls says its own context size; any other's is its input (§4.3 *Spend per turn*)
+    context = turn["context"] if "context" in turn else tokens["input"] + tokens["cache_read"] + tokens["cache_write"]
     for mark in PAST:
         if context > mark:
             key = f"past_{mark // 1000}k"
