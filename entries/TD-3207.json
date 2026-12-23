@@ -2,18 +2,19 @@
  "id": "TD-3207",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3207",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
- "entered_at": "2026-12-23T02:20:43Z",
+ "entered_at": "2026-12-23T02:25:31Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "061e8b358b401d5657ee19bdb233c47fb4eab4d7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "061e8b358b401d5657ee19bdb233c47fb4eab4d7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -839,6 +845,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T02:20:43Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #6043 at 061e8b358 (docs only; read by refs against queue.py, unanswered.py, stuck.py, agent_tick.py, agent_wake.py, ending.py, cards.py, cli.py, org.py, app.py and app.js at that head; no tests run beyond the head's green precheck). Ready: the design says how a paused session reads on its pill, its compact card, its team's header and the Queue, and how it is told from the tool's own limit; the three builds are filed Part of TD-3207; history, glossary, review record and synopsis are there, and the primer says nothing this changes. The code bears out what the design rests on: read() tests gated before limited and needs_you, _holder_stuck already passes a limited holder and one with a live shell or subagent, the gate's mark has no account, switched or read_at today, the doorbell skips a gated record, the title badge and folded counts read state, and /tools has login anchors but no account anchor. Five minor findings, none blocking. (1) Still CONFLICTING with main: docs/design/4.5a-controls.md, the Sessions rollup row against TD-3493 (#6483); merge main before the merge. (2) The synopsis says every hover names the account, its reading and where the line is set; the holder pill's hover and the tool-limit hover name none of them. (3) The team header's tool-limit mark 'limited \u00b7 resets 14:00' does not say whose reset it shows when held members' resets differ (4.5a row, TD-3211 step 1). (4) The Focus switcher groups by state (app.js AO.SWITCH_GROUPS), so a paused session sits under Idle; neither 4.2's list of readers nor TD-3210 says which group it takes. (5) New: ao --skill's states table (src/shiftlead/skill.md) calls limited a usage cap whose record carries the reset; once ao status prints 'limited \u00b7 80%' for an idle record a session reading the text has no row for it, and neither 4.7 nor TD-3210 step 6 names the skill text.",
+   "by": "ao-shiftlead-second-read-td-3207",
+   "to": "fact-check",
+   "head": "061e8b358b401d5657ee19bdb233c47fb4eab4d7",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T02:21:06Z",
+    "ended": "2026-12-23T02:25:31Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2774719,
+      "cache_write": 140508,
+      "input": 50,
+      "output": 18873,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5584
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T02:25:31Z"
   }
  ],
  "intent": null,
