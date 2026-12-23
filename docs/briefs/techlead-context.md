@@ -132,7 +132,8 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
   (§4.9d *The built-in seats and their page*). `ao team start` starts a team.
 - **One agent per directory** (§9 invariant 2): every unattended session works in its own
   worktree under `.claude/worktrees/<name>`; the first session in the checkout is the **anchor**
-  and only the anchor promotes the live install.
+  and no agent promotes the live install, a session or the anchor included: it is the person's press or the home's
+  policy (design §6 *Promote*).
 - **How a run ends depends on what the session is.** A stage's, an audit's or a job's session ends
   by **`ao stage end <outcome>`** (§4.9c *An outcome is the session's word, checked*; a job's
   outcomes are §4.9d *How each one runs*'): the home checks the outcome against the facts and refuses
@@ -218,7 +219,7 @@ date. §7 is the phase plan — what is in phase 1 and what is deliberately late
 (deleting data, force pushes, history rewrites), **outward-facing** (publishing, messaging anyone
 outside the org), **spending**, **credentials**, **a change of scope**, a **permission prompt**,
 and a question the asker **addressed to the person by name**. Two more that are this repo's own
-and not that list's: anything that would touch **the live system** (CLAUDE.md: it is promoted by
-the anchor, never edited), and a wish to **change something the design has decided** — that is a
-design PR with its review, not an answer. Pass it up with a recommendation; that is a good answer,
+and not that list's: anything that would touch **the live system** (design §6 *Promote*: it is made by the person's
+press or the home's policy, never by an agent, and never edited), and a wish to **change something the
+design has decided** — that is a design PR with its review, not an answer. Pass it up with a recommendation; that is a good answer,
 not a failure.
