@@ -2,17 +2,18 @@
  "id": "TD-3449",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3449",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3449",
  "pr": 6642,
- "entered_at": "2026-12-23T16:36:31Z",
+ "entered_at": "2026-12-23T16:38:20Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "919cb015cac8bde0903c5cdef2785749205d4707",
+   "head": "a6b1ace369880fffe2e3654ce50f7ed1b838bb1a",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:36:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready. Read at a6b1ace36; the second read's four fixes hold, and TD-3710's second ruff command passes on a marked tree and fails on a stale mark. One minor, not blocking, for TD-3710: a bare '# noqa' on a def line, or a file-level '# ruff: noqa: C901', passes both lint commands (tried, ruff 0.16.3). \u00a76 'What holds it' and TD-3710 step 4 speak only of a mark's shape, so tests/test_complexity.py could be built to miss both; say the test fails on them too.",
+   "by": "ao-shiftlead-first-read-td-3449",
+   "to": "second-read",
+   "head": "a6b1ace369880fffe2e3654ce50f7ed1b838bb1a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3449",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:36:56Z",
+    "ended": "2026-12-23T16:38:20Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 391323,
+      "cache_write": 64517,
+      "input": 12,
+      "output": 4726,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3445
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 50,
+      "output": 33551,
+      "cache_read": 2286690,
+      "cache_write": 208953,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4001
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:38:20Z"
   }
  ],
  "intent": null,
