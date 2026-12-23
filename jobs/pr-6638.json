@@ -5,22 +5,22 @@
  "object": "6638",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6638",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261223T141816Z",
  "pr": 6638,
- "entered_at": "2026-12-23T15:05:34Z",
+ "entered_at": "2026-12-23T15:07:50Z",
  "counts": {
-  "fact-check:changes-wanted": 1,
+  "fact-check:changes-wanted": 2,
   "build:work-pushed": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "fact-check": {
-   "head": "80f6577cd2e0d477ea939e642283cb0e6ab916a6",
+   "head": "8248c0744313512994d15b2d7fdcfa1d9dc1013b",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -43,6 +43,15 @@
    "to": "fact-check",
    "head": "8248c0744313512994d15b2d7fdcfa1d9dc1013b",
    "at": "2026-12-23T15:05:34Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8248c0744313512994d15b2d7fdcfa1d9dc1013b. One sentence says more than the code does; the other changed sentences match it. No finding asks for a code change. 1. docs/design/4.4-host-agent.md, *One place knows the form*: \"Until then every reader of prose, of branch and session names and of file names takes `TD` alone; a report's reference and a mail's `about` take any prefix.\" A lifting ask's `about` takes `TD` alone: agent_mail.py gives it to queue.lift_ask_target, which matches it against _LIFT_REF_RE = entryid.REF_RE (TD-\\d+), so `--about SL-12` is refused \"names no entry\". The Queue's matching of a claim's reference is the same REF_RE (queue.py _CLAIM_REF_RE). Neither is a prose, branch or file-name reader, so the new sentence drops them from the TD-only list, and a builder of TD-3605 would take them as done. What does take any prefix is the shape test that spells a reference: models.normalize_ref and reference_of, and mail.work_settles' _TD_ABOUT. Suggested wording: \"Until then every reader takes `TD` alone, the Queue's matching of a claim and a lifting ask's `about` among them; only the shape test that spells a report's reference or a mail's `about` takes any prefix.\"",
+   "by": "ao-shiftlead-fact-check-job-pr-6638",
+   "to": "build",
+   "head": "8248c0744313512994d15b2d7fdcfa1d9dc1013b",
+   "at": "2026-12-23T15:07:50Z"
   }
  ],
  "closed_at": null,
