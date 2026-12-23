@@ -2,19 +2,20 @@
  "id": "TD-3614",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "protected-read",
+ "stage": "build",
  "holder": null,
  "branch": "td-3614-grok-reads",
  "pr": 6607,
- "entered_at": "2026-12-23T11:59:29Z",
+ "entered_at": "2026-12-23T12:10:20Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:refused": 1
  },
- "moves": 4,
- "offers": 1,
- "waits": "merging",
+ "moves": 5,
+ "offers": 0,
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -285,6 +286,15 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:08:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "refused",
+   "reason": "the merge gate failed on gates",
+   "by": "home",
+   "to": "build",
+   "head": "c89a7e208a5994cc24ab33752685d3a280717ddd",
+   "at": "2026-12-23T12:10:20Z"
   }
  ],
  "intent": null,
@@ -331,9 +341,5 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": {
-  "head": "c89a7e208a5994cc24ab33752685d3a280717ddd",
-  "stage": "protected-read",
-  "outcome": "ship"
- }
+ "merging": null
 }
