@@ -27,6 +27,9 @@ Grew out of [samscrape](https://github.com/eyecantell/samscrape)'s `tdgrind` wor
 and the [agent-cadence](https://github.com/ShiftLead/agent-cadence) working-cadence system, which every repo it
 serves must run (*Requirements*).
 
+Is it a "software factory"? Mostly, with you still running it:
+[`docs/software-factory.md`](docs/software-factory.md) says how the parts line up and when to look elsewhere.
+
 ## Sessions outside tmux
 
 A session started outside tmux (a Claude Code session in a VS Code terminal, say) is not shown on the
