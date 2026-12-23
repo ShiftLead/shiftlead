@@ -31,6 +31,7 @@ from sessionorc.adapters import (
     HANDOFF_TURNS,
     Conversation,
     ExternalSession,
+    Gap,
     LaunchSpec,
     Link,
     Prompt,
@@ -684,6 +685,7 @@ class ClaudeCodeAdapter:
         }
     )
     marks_errors = True  # a tool result's `is_error` (design §4.3 `read_transcript`, TD-1491)
+    gaps = {"mail": Gap(entry="TD-2598")}  # what it leaves out, and why (design §4.3, TD-3522)
     usage_report = staticmethod(usage_report)  # the status line's windows, read by the hook command (§4.4 *Usage*)
 
     def __init__(self, binary: str | None = None, rules: Path | None = None):

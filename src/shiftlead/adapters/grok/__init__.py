@@ -30,6 +30,7 @@ from sessionorc import logins as logins_mod
 from sessionorc import settings as settings_mod
 from sessionorc.adapters import (
     HANDOFF_TURNS,
+    Gap,
     LaunchSpec,
     Transcript,
     account_match,
@@ -199,6 +200,18 @@ def write_hook_file(home: Path, hook_cmd: str) -> Path:
 
 class GrokAdapter:
     name = NAME
+    # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
+    gaps = {
+        **{k: Gap(entry="TD-3520") for k in ("usage", "limited")},
+        **{k: Gap(entry="TD-3614") for k in ("context", "conversations", "links", "prompts", "marks_errors", "spend")},
+        **{k: Gap(entry="TD-3615") for k in ("background", "explain", "external_sessions", "instructions_file")},
+        "mail": Gap(entry="TD-2598"),
+        "permission_channel": Gap(never="a hook can deny or force a prompt, not answer one"),
+        "start_context": Gap(never="no hook hands the model text at the start"),
+        "start_context_system": Gap(never="no hook hands the model text at the start"),
+        "usage_report": Gap(never="the status line's data carries no limit window"),
+        "rule_matches": Gap(never="with no permission channel there is no prompt a rule could answer"),
+    }
     label = "Grok"  # the tool's display name: the usage chip's first word, never a key (§4.3, TD-122)
     state_source: Confidence = "hook"
     scratch_env: str | None = None  # Grok Build names no temp variable of its own: `TMPDIR` (§4.3, §4.6)

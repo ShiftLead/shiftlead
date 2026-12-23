@@ -72,6 +72,9 @@ class Adapter(Protocol):
     name: str
     label: str  # the tool's display name ("Claude"): the usage chip's first word, never a key (§4.3, TD-122)
     state_source: Confidence
+    #   gaps: Mapping[str, Gap]                           every offer (`OFFER_NAMES`) this adapter does not give,
+    #                                                      with why (design §4.3 *What an adapter leaves out says
+    #                                                      why*, TD-3522); unset: it leaves none out
     # `scratch_env` (design §4.3, §4.6 *A session's scratch*, TD-1944): the tool's own temp-directory variable,
     # set by the core to the run's scratch directory after `launch`'s env; None where the tool has none.
     # Optional, read with getattr as `shell` and `command` are, so an adapter written before it has none.
@@ -342,6 +345,94 @@ OPTIONAL_METHODS = (
     "title",
     "usage_report",
 )
+
+
+# What an adapter leaves out says why (design §4.3, TD-3522): every member of §4.3's contract block is in one of
+# these three lists. **Required** is what every agent adapter has; a **fact**'s being unset is itself the answer
+# (the tool has no such thing), so nothing is owed; an **offer** is something ShiftLead does for a session of the
+# tool that it cannot do without, so it works or is a key of the adapter's `gaps`. `usage` and `usage_for` are one
+# offer, `usage`, and `limited` is one with no member: what the hook and screen rules tell (`OFFER_NAMES`).
+REQUIRED_MEMBERS = ("classify", "default_home", "label", "launch", "name", "state_source")
+FACT_MEMBERS = (
+    "agent",
+    "asking_args",
+    "cadence_hook_line",
+    "cadence_hook_lines_past",
+    "env_signin",
+    "gaps",
+    "implements",
+    "machine_layers",
+    "make_home",
+    "model_arg",
+    "own_home",
+    "prompt_strings",
+    "rule_problem",
+    "scratch_env",
+    "setup_note",
+    "short_model",
+    "skip_args",
+    "state_in_title",
+    "temp_entry",
+    "temp_roots",
+    "volatile_after",
+    "volatile_rows",
+)
+OFFER_MEMBERS = (
+    "account_for",
+    "background",
+    "billing_for",
+    "composer",
+    "context",
+    "conversations",
+    "credentials_ok",
+    "doctor_profiles",
+    "explain",
+    "external_sessions",
+    "find",
+    "handoff",
+    "home_env",
+    "identity",
+    "install_command",
+    "instructions_file",
+    "is_home",
+    "links",
+    "mail",
+    "marks_errors",
+    "model_family",
+    "model_in_use",
+    "models",
+    "new_home",
+    "permission_channel",
+    "profiles",
+    "prompts",
+    "read_transcript",
+    "rule_matches",
+    "signin_command",
+    "spend",
+    "start_context",
+    "start_context_system",
+    "title",
+    "tool_version",
+    "transcript_path",
+    "transcript_roots",
+    "usage",
+    "usage_for",
+    "usage_report",
+)
+# the offers as a `gaps` key names them
+OFFER_NAMES = tuple(sorted({*OFFER_MEMBERS, "limited"} - {"usage_for"}))
+
+
+@dataclass(frozen=True)
+class Gap:
+    """Why an adapter's offer is not there (design §4.3, TD-3522), exactly one of the three: `entry`, the open
+    ledger entry that will build it or decides whether it is built; `never`, why the tool cannot give it, in words
+    read from the tool; `without`, the entry, open or archived, holding the person's decision to go without it. The
+    conformance suite holds all of that; nothing is checked at import, so a bad gap never stops an adapter loading."""
+
+    entry: str = ""
+    never: str = ""
+    without: str = ""
 
 
 def account_match(salt: bytes, key: str) -> str:

@@ -33,6 +33,7 @@ from sessionorc import identity, paths
 from sessionorc.adapters import (
     HANDOFF_TURNS,
     Conversation,
+    Gap,
     LaunchSpec,
     Link,
     MailDelivery,
@@ -287,6 +288,16 @@ def title_state(pane_title: str) -> State | None:
 
 class GeminiAdapter:
     name = NAME
+    # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
+    gaps = {
+        "usage": Gap(without="TD-959"),
+        "prompts": Gap(entry="TD-3616"),
+        "start_context_system": Gap(entry="TD-3617"),
+        "permission_channel": Gap(never="no hook answers a confirmation"),
+        "external_sessions": Gap(never="the tool keeps no list of its live sessions"),
+        "usage_report": Gap(never="it has no status-line command"),
+        "rule_matches": Gap(never="with no permission channel there is no prompt a rule could answer"),
+    }
     label = "Gemini"  # the tool's display name: the usage chip's first word, never a key (§4.3, TD-122)
     marks_errors = True  # a tool call's `status` word (design §4.3 `read_transcript`, TD-1719)
     state_source: Confidence = "hook"
