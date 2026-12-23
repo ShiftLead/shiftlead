@@ -688,7 +688,9 @@ class ClaudeCodeAdapter:
         }
     )
     marks_errors = True  # a tool result's `is_error` (design §4.3 `read_transcript`, TD-1491)
-    gaps = {"mail": Gap(entry="TD-2598")}  # what it leaves out, and why (design §4.3, TD-3522)
+    # what it leaves out, and why (design §4.3, TD-3522). `usage` is read, but no real reply is saved to show it, and
+    # `limited` rests on that reading: TD-3770 captures one and takes both out
+    gaps = {"mail": Gap(entry="TD-2598"), "usage": Gap(entry="TD-3770"), "limited": Gap(entry="TD-3770")}
     usage_report = staticmethod(usage_report)  # the status line's windows, read by the hook command (§4.4 *Usage*)
 
     def __init__(self, binary: str | None = None, rules: Path | None = None):
