@@ -17,7 +17,7 @@
 # first of review-model.
 # fact-check-model = "sonnet"   # unset: the first of review-model
 
-# The cap on a design plan's review rounds (§4.8 *Design review rounds*): in-repo plans, and wide
+# The cap on a design plan's review rounds (§4.8.6): in-repo plans, and wide
 # ones (another repo, the cadence payload, a vendored or published format, anything irreversible).
 # design-rounds = 4
 # design-rounds-wide = 6
@@ -92,4 +92,4 @@ precheck-paths-suite = "on"
 # full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `sync.sh --pin`.
 [agent-cadence]
 source = "https://github.com/ShiftLead/agent-cadence"
-ref = "57a661a0f86db7d6c41caa11d0f0d418f14b2813"
+ref = "4fbb6ad55232f501960a01e9b96198d5f5dad44d"

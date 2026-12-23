@@ -341,7 +341,8 @@ def _keep_output(output: Path, stdout: Path, stderr: Path) -> str:
 
 def slot_taker(root: Path | str) -> Callable[[str], Any]:
     """A suite slot taken as the home's runs take one: agent-cadence's `suite_slot.take`, from the repo's pinned tree.
-    Where it cannot be loaded the measure runs uncounted, as a run with no slot directory does."""
+    Where it cannot be loaded the measure runs uncounted, as a run with no slot directory does. It leaves no usage
+    line (§6 *Suites at once*): the host agent is not the suite, so a line of its own figures would mislead."""
 
     def take(what: str) -> Any:
         try:
@@ -356,7 +357,10 @@ def slot_taker(root: Path | str) -> Callable[[str], Any]:
                 return None
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            kw = {"unattended": True} if "unattended" in inspect.signature(mod.take).parameters else {}
+            has = inspect.signature(mod.take).parameters  # audited repos pin different versions
+            kw: dict[str, Any] = {"unattended": True} if "unattended" in has else {}
+            if "use" in has:  # a line the caller owns, never begun or finished, is never written
+                kw["use"] = mod.Use(what, Path(root).name, True)
             return mod.take(what, repo=Path(root).name, sid="", say=log.info, **kw)  # nobody waits on it (TD-3477)
         except Exception:  # noqa: BLE001 — an uncounted measure, said once in the log
             log.exception("no suite slot could be taken for %s: it runs uncounted", what)
