@@ -5,19 +5,26 @@
  "object": "6539",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6539",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3200",
  "pr": 6539,
- "entered_at": "2026-12-23T03:26:20Z",
+ "entered_at": "2026-12-23T03:27:49Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0d968c22a30bdb2ff9625974f9083b7356abfbf4",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "0d968c22a30bdb2ff9625974f9083b7356abfbf4",
    "at": "2026-12-23T03:26:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 0d968c22a. Claims re-derived: at 797022e63 nine of the ten old blockers are archived and TD-3195 is open; #6476 merged 01:08:59Z on 2026-12-23; it is now in promote/live (673ba4acb), live since 02:38Z per TD-3524's log, so the week ends 2026-12-30 02:38Z and until 2026-12-31 is right. The gate follows Fix step 0 and Paul's answer 'Wait until 31 December'; the entry stays open; merges cleanly with main; precheck green.",
+   "by": "ao-shiftlead-review-job-pr-6539",
+   "to": "protected-read",
+   "head": "0d968c22a30bdb2ff9625974f9083b7356abfbf4",
+   "at": "2026-12-23T03:27:49Z"
   }
  ],
  "closed_at": null
