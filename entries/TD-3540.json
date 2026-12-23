@@ -2,17 +2,18 @@
  "id": "TD-3540",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3540",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3540",
  "pr": 6691,
- "entered_at": "2026-12-23T22:23:48Z",
+ "entered_at": "2026-12-23T22:27:01Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0c273af7e8480798604d29fa4ea30b2f43246e90",
+   "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T22:23:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at d13e28bf2. Ready: the design meets the entry, and its claims about today's code and the devcontainer CLI's default context hold. Four minor findings. 1. minor, \u00a74.4a \"One build of a node at a time\": the lock dies with the process that holds it, but its build may not. The agent unit is KillMode=process (service.py) and Runner.run passes no fd to the child, so after an agent crash the devcontainer build runs on, the new agent's start takes the free lock, removes the copy under it, and a second build can start. Handing the lock fd to the child (pass_fds) would hold it while the build lives. 2. minor, TD-3771 Done when: no test for \"a symlink is copied as a symlink, never followed\" (a copy that follows a link into .claude/worktrees sends it and passes every listed test), nor for sockets and pipes, or the copy's own directory, being left out. 3. minor, synopsis and \u00a74.4a \"When a copy is made\": \"names them, so no copy\" is too wide. A \"!\" line whose first name holds a wildcard (!*.md, !**/.env.example) reaches every path, so nothing is left out for certain: a copy is made on every build despite .claude/worktrees being named, and no ignored tree (node_modules and the like) is skipped in it. 4. minor, \u00a74.4a and synopsis \"Two builds of the same node no longer run at once\": the lock is released when devcontainer build ends, while devcontainer up (containers.up) still builds the node's own image, with --build-no-cache on a rebuild, outside it.",
+   "by": "ao-shiftlead-first-read-td-3540",
+   "to": "second-read",
+   "head": "d13e28bf217d3138db27c36a03880c92dc30eda8",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3540",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T22:24:30Z",
+    "ended": "2026-12-23T22:27:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 494545,
+      "cache_write": 81109,
+      "input": 14,
+      "output": 18858,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5625
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 16,
+      "output": 11104,
+      "cache_read": 558750,
+      "cache_write": 79349,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4843
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T22:27:01Z"
   }
  ],
  "intent": null,
