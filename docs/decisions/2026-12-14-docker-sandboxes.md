@@ -1,6 +1,6 @@
 # ADR 2026-12-14: Docker Sandboxes — a microVM for an unattended agent, and what it would take to run shiftlead's sessions in one
 
-Status: decided 2026-12-14 — **a future feature, after the release** (Paul; *Decision* below). **Nothing here changes the design by itself.** It says what
+Status: decided 2026-12-14 as a future feature; **the trial is on since 2026-12-22** (Paul; *Decision* and *Addition, 2026-12-22* below). **Nothing here changes the design by itself.** It says what
 Docker Sandboxes is, which of shiftlead's problems it touches, where it does not fit, and what a first
 trial would be. Research was read-only: nothing was installed or run, and no docker, tmux or `ao`
 command was issued. Every fact about Docker is from the vendor's own pages (read 2026-12-14) and is
@@ -242,6 +242,20 @@ read 2026-12-18 through a summarising fetch; nothing was run.
   once built; its lifecycle commands and `remoteUser`, which the node's
   generated definition keeps today, are not, so the home would run or translate them. The repo's own mounts are dropped
   already, on purpose (§4.4a); shiftlead's two would need a sandbox's equivalent.
+
+## Addition, 2026-12-22: the trial is on, and the guard has to work for every CLI
+
+Paul: the trial runs now, for the secrets protection above all. The wait for the release and the wait for `sbx` to
+settle are both dropped; the trial pins a version (0.57.0). Better secret guards are considered too, and the one taken
+has to cover every CLI shiftlead runs (Codex, Grok Build, Gemini CLI), so it sits outside the CLI. From the vendors'
+docs, read 2026-12-22; nothing had been run:
+
+| Tool | Verdict |
+|---|---|
+| **Docker Sandboxes** | The main candidate. Any CLI runs in its `shell` sandbox. |
+| **[`srt`](https://github.com/anthropics/sandbox-runtime)** (Anthropic's sandbox runtime, Apache-2.0) | Tried beside it. It wraps any command with bubblewrap on Linux and swaps placeholders in environment variables and files for hosts it is given. Same kernel, so a weaker wall; a *beta research preview*, and the TLS termination the swap needs is experimental. It would wrap a launch, with no new node type. |
+| **[Infisical Agent Vault](https://infisical.com/docs/documentation/platform/agent-vault/overview)** | The fallback. Not tied to one agent, but a proxy to run and a second secret store beside Doppler. Its standalone open-source version is no longer recommended by its makers. |
+| **Claude Code's own [`sandbox.credentials`](https://code.claude.com/docs/en/settings-reference.md)** | Out. It covers Claude Code's shell commands alone: no other CLI, and not its hooks or MCP servers. |
 
 ## Questions for Paul
 
