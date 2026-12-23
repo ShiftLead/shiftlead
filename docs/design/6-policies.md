@@ -3421,6 +3421,52 @@ is agent code and needs no grant; a session doing the same work does.
     head, or of the newest commit a run passed (*The newest green commit*, TD-2400, TD-2405).
     It runs on the home's machine beside the sessions' own `precheck.py --pr` runs, which it does not
     count: its load is one suite at a time per repo.
+  **No function in this repo's code is over a complexity of ten, but one marked with why** (*designed, not built*, TD-3449: the
+  limit TD-3710, the pages' JavaScript TD-3735). It is a rule of shiftlead's own code, held by `pdm run lint`, which every
+  precheck runs. Complexity is ruff's `C901`: one, and one more for each branch, loop, handler and comprehension.
+  - **The limit is ten from the day it is turned on**, for `src` and `tests`, with no file left out but the vendored ones. It
+    does not come down in steps: 124 functions of `src` passed ten in the 30 days to 2026-12-23 and 10 left, so a limit still at 40 would let
+    in more than the work takes out ([the figures](../decisions/2026-12-23-how-complex-the-functions-are.md)).
+  - **Each of the 487 functions over it that day carries a mark** at the end of its `def` line, so no work stops on a function nobody
+    has reached. A mark has one of two forms:
+    - `# noqa: C901 — TD-<n>`: still to be done, by the open entry it names. A script writes these once, and no later change
+      adds one: a new function over ten is made simpler or given the other form.
+    - `# noqa: C901 — whole: <reason>`: it stays, for the reason given.
+  - **What holds it.** `tests/test_complexity.py` fails on a mark of any other shape, on a `whole:` with no reason, and on a mark that names
+    an entry which is not open. So an entry cannot be archived while a function still waits for it. `RUF100` (TD-3447) fails on
+    a mark whose function has come down to ten, so what is done stays done. A reviewer reads each new `whole:` as part of the change, and asks
+    about a new `TD-<n>`.
+  - **What a good cut is.** The part has a name that says what it answers or does, is handed what it reads, and can be understood without the
+    function it left:
+    - *one item of a loop*: `_heal_carries` in `agent.py` walks every record's old records and, five levels in, mends one. The
+      mending of one is the part.
+    - *the refusals before an act*: `_ledger_road` in `agent_inbox.py` asks six questions before it writes. They become one function that returns the refusal's words, or
+      None.
+    - *a job after another*: `measured` in `coverage.py` counts lines, sums them, then compares them with the goals.
+    - *a table in place of a chain on one word*: `words` in `unanswered.py` has a branch for each state.
+  - **What is no cure**: a part named for its place (*the second half*); one that needs most of the function's own names handed to it, or hands
+    several back to be joined; a flag that picks which half runs; a condition packed into one line to hide a branch.
+  - **What may stay whole**: a list of refusals or cases, each a line or two that ends the function (`Gate.judge` in `ui/listener.py`); steps
+    whose order is the rule (`link_copies` in `scratch.py`); a parser's walk; a function that only holds others, as the one that registers a
+    page's routes, since each route in it is counted by itself too. Over 25, only the last kind may, or one whose reason says which cut was tried and
+    why it read worse.
+  - **How a slice lands.** A slice is one entry and one pull request, over the functions whose marks name it. It changes no behaviour, and no test's expected value
+    changes. Before a cut, the lines it moves are looked up in a coverage run of the module's own tests; a branch none of them runs gets its test first,
+    in a commit before the cut, passing on the old code. A fault found on the way is an entry of its own, never mended in the slice. A name a test patches is
+    still read where the patch is set. Where main changed a function under the slice, it is cut again from main's text. The pull
+    request says how many were cut, how many stay whole and what was found.
+  - **The order.** What is both complex and often changed comes first: mail, the Queue, the host agent's calls, the command line and the settings
+    (TD-3711 to TD-3719). TD-3720 then looks at what they cost and gave. It asks the person whether the limit should be 15 only
+    where two in three of the functions between 11 and 15 stayed whole; else the rest follow (TD-3721 to TD-3730). Slices of different files
+    may be open at once; those of one file follow each other.
+  - **`ui/app.py` and `agent_tick.py` are marked with the rest and cut after they are divided** (TD-3731 to TD-3734, after TD-3688 and TD-3697). A mark is on
+    the `def` line, so it moves with its function (§4.4 *How a slice lands*).
+  - **The pages' JavaScript the same way**, once it has a linter (TD-3448): ten from the first day, the same two forms in that linter's own comment, read by the
+    same test (TD-3735), then its slices (TD-3736 to TD-3741). Its linter counts a nested function only by itself, so the figures of the two are not compared.
+
+  Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are
+  divided** (they are two of the four files of `src` that change most, and would go on growing); **a list of today's figures in a file of its own** (every slice and every move would
+  conflict in it, where a mark is beside its function).
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
