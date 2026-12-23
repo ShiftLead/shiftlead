@@ -2,17 +2,18 @@
  "id": "TD-2515",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2515",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2515",
  "pr": 6614,
- "entered_at": "2026-12-23T11:31:38Z",
+ "entered_at": "2026-12-23T11:35:23Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f5bbc8c1dfe91dd891ae281206111e6dbb4373de",
+   "head": "e89f90d6807ac5469df024137a97c6ee57fb4022",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -185,6 +186,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T11:31:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e89f90d68. Ready; nothing blocks. The first read's four findings are answered in the design and in TD-3666's Done when. Two minor findings, both in docs/synopses/TD-2515.md: (1) it leaves out the design's choice on file limits, half of what the entry asks: no open-files limit is written for the sessions, and the agent's is already built (design 4.1 table and 'What is given no limit'); 'What it rules out' names only the per-session, MemoryHigh and UI choices. (2) 'What you will see' says a new machine warns that the sessions have no limit 'until you run the root command and install again'; by 4.1 and 4.7 that warning ends at the root command, and the second install clears a different one, the host agent's.",
+   "by": "ao-shiftlead-first-read-td-2515",
+   "to": "second-read",
+   "head": "e89f90d6807ac5469df024137a97c6ee57fb4022",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2515",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T11:33:07Z",
+    "ended": "2026-12-23T11:35:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 583992,
+      "cache_write": 110612,
+      "input": 14,
+      "output": 10941,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6103
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 13354,
+      "cache_read": 708606,
+      "cache_write": 99974,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6043
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T11:35:23Z"
   }
  ],
  "intent": null,
