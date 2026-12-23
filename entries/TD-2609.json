@@ -10,28 +10,11 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "person",
+ "waits": "parts",
  "blocked": null,
- "answers": {
-  "Back to Design": "design",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "6637b4ef42f1",
-  "ask": "Design ended as other, what next?",
-  "context": "Design PR #5180 merged after 1 review round (build-changing 0 in design reviews; the opening fact-check's 1 fixed), a closing fact-check run 4 times to clean, and the judge's RAISE (reach routine: dropping the promise is Paul's product choice): \u00a74.2b 'A running session follows its login'; build TD-2726 filed, Part of TD-2609. The design and TD-2726 hold decision (paul) on the end-of-rounds item 2026-12-03-12b60f59. Fact-check trial: both seats never filled (none lines posted).",
-  "answers": {
-   "Back to Design \u2014 a session takes it back to this stage": "design",
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "at": "2026-12-03T22:11:36Z",
-  "after_merge": false,
-  "adopted": {
-   "gate": "decision (paul)",
-   "lifts": 0
-  }
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Go",
  "verdicts": {},
  "history": [
   {
@@ -92,6 +75,15 @@
     "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148"
    },
    "at": "2026-12-03T22:11:36Z"
+  },
+  {
+   "from": "design",
+   "outcome": "answer",
+   "reason": "Go",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-23T06:13:18Z"
   }
  ],
  "intent": null,
@@ -100,5 +92,6 @@
   "ao-shiftlead-design-td-2609": {}
  },
  "flow_hash": "c4e654d9cbfc92ce598bff0331fffc5ecfbc5a0e6279ebfc8bceb43be6c47148",
- "check_waits": null
+ "check_waits": null,
+ "gate_after_merge": false
 }
