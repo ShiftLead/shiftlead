@@ -12,4 +12,5 @@ script goes on past a failing check, the commit and push land, and the precheck 
 each cost a precheck rerun.
 
 **How to apply:** `ruff check src tests && ruff format --check <files> && git commit … && git push`; read the ruff line in the
-output before starting the precheck. Same rule as [[gate-a-merge-on-the-checks-exit-code]].
+output before starting the precheck. Same rule as the cadence procedure's step 5. It holds for every gate: never read a
+check through `| head` (or any pipe), which hides its failure; capture the check's own exit.
