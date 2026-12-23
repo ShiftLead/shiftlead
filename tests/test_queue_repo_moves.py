@@ -91,15 +91,19 @@ ORDER = [f"{'ab'[i % 2]}#TD-{i}" for i in range(24)]
 ORDER.insert(12, "c#TD-99")
 
 
-def _queue() -> dict:
-    cards = [card(row(i.split("#")[0], i.split("#")[1], f"entry {i}"), place=n + 1) for n, i in enumerate(ORDER)]
+# six repos in turn: five other repos' cards between one card and its mate, all of which slide past on a press
+SIX = [f"{'abcdef'[i % 6]}#TD-{i}" for i in range(30)]
+
+
+def _queue(order: list[str]) -> dict:
+    cards = [card(row(i.split("#")[0], i.split("#")[1], f"entry {i}"), place=n + 1) for n, i in enumerate(order)]
     return {"cards": cards, "completed": [], "other_work": [], "at": "2026-12-23T00:00:00+00:00"}
 
 
 @pytest.fixture
 def served(tmp_path, monkeypatch):
     """The UI on a port of its own, its host agent a fake that records each `rank_move` and refuses while told to."""
-    said = {"moves": [], "refuse": ""}
+    said = {"moves": [], "refuse": "", "order": ORDER}
 
     class Fake:
         def __init__(self, *a, **k):
@@ -120,7 +124,7 @@ def served(tmp_path, monkeypatch):
             if method == "inbox":
                 return {"entries": []}
             if method == "queue":
-                return _queue()
+                return _queue(said["order"])
             return {"repos": {}, "doing_log": [], "list": [], "usage": {}, "host": {"name": "kmaster"}}.get(method, {})
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
@@ -199,6 +203,44 @@ print(json.dumps(out))
 """
 )
 
+# a second tap while the cards still slide: the slide is held where it starts, then set to each moment of its run
+INSIDE = (
+    HEAD
+    + r"""
+    HOLD = ("() => { const run = Element.prototype.animate; window.slides = [];"
+            " Element.prototype.animate = function (...a) { const x = run.apply(this, a);"
+            " x.pause(); window.slides.push(x); return x; }; }")
+    AT = "([t, x, y]) => { window.slides.forEach((a) => { if (a.playState === 'paused') a.currentTime = t; });" \
+         " const c = document.elementFromPoint(x, y).closest('.qcard'); return c && c.dataset.card; }"
+    for width in (400, 1000):
+        ctx, pg, sent = open_queue(b, viewport={"width": width, "height": 800}, has_touch=True, is_mobile=True)
+        pg.evaluate(HOLD)
+        up = pg.locator(CARD("d#TD-21") + " > .qblock > .qstepup")
+        up.evaluate("(e) => e.scrollIntoView({block: 'center'})")
+        at = up.bounding_box()
+        x, y = at["x"] + at["width"] / 2, at["y"] + at["height"] / 2
+        under, slid = [], []
+        for _ in range(3):
+            pg.evaluate("window.slides = []")
+            pg.touchscreen.tap(x, y)
+            pg.wait_for_function("window.slides.length > 0")
+            slid.append(pg.evaluate("window.slides.length"))
+            under += [pg.evaluate(AT, [t, x, y]) for t in range(0, 200, 5)]
+            pg.evaluate(AT, [120, x, y])  # the next tap lands here, mid-slide
+        pg.wait_for_timeout(300)
+        out[str(width)] = {"under": sorted(set(map(str, under))), "slid": slid, "sent": [m["ids"] for m in sent],
+                           "left": pg.evaluate("[...document.querySelectorAll('#qcards > .qcard')]"
+                                               ".filter((c) => c.style.pointerEvents).length")}
+        pg.evaluate("window.slides.forEach((a) => a.playState === 'paused' && a.finish())")
+        pg.wait_for_timeout(100)
+        out[str(width)]["after"] = pg.evaluate("[...document.querySelectorAll('#qcards > .qcard')]"
+                                               ".filter((c) => c.style.pointerEvents).length")
+        ctx.close()
+    b.close()
+print(json.dumps(out))
+"""
+)
+
 MOUSE = (
     HEAD
     + r"""
@@ -250,6 +292,23 @@ MOUSE = (
         for _ in range(2):
             pg.mouse.move(r["x"] + 300, r["y"] + r["height"] * part, steps=4)
         pg.wait_for_timeout(400)
+
+    # the classes a drag puts on and takes off work out no arrow again; a class of any other kind does
+    MARKS = ("() => { const run = DOMTokenList.prototype.toggle; window.marks = 0;"
+             " DOMTokenList.prototype.toggle = function (...a) {"
+             " if (a[0] === 'qnomate') window.marks++; return run.apply(this, a); }; }")
+    lift("a#TD-12")
+    pg.evaluate(MARKS)
+    for cid in ("b#TD-9", "a#TD-8", "b#TD-7", "a#TD-10"):
+        over(cid, 0.3)
+    out["drag_marks"] = pg.evaluate("window.marks")
+    pg.keyboard.press("Escape")
+    pg.mouse.up()
+    pg.wait_for_timeout(200)
+    out["end_marks"] = pg.evaluate("window.marks")
+    pg.evaluate("(s) => document.querySelector(s).classList.add('qoff')", CARD("a#TD-8"))
+    pg.wait_for_timeout(100)
+    out["pick_marks"] = pg.evaluate("window.marks")
 
     sent.clear()
     lift("a#TD-12")
@@ -314,9 +373,22 @@ def test_the_touch_arrows_keep_the_card_under_the_finger(served, browser_python)
 
 
 @pytest.mark.integration
+def test_a_second_tap_inside_the_slide_moves_the_same_card(served, browser_python):
+    url, said = served
+    said["order"] = SIX
+    got = _run(browser_python, INSIDE, url)
+    for width in ("400", "1000"):
+        assert min(got[width]["slid"]) >= 5, "other repos' cards slid past"
+        assert got[width]["under"] == ["d#TD-21"], "no sliding card takes the press"
+        assert got[width]["sent"] == [["d#TD-21"]] * 3, got[width]["sent"]
+        assert got[width]["after"] == 0, "a card takes presses again once it has slid"
+
+
+@pytest.mark.integration
 def test_the_arrows_focus_and_the_drag_with_a_mouse(served, browser_python):
     url, _ = served
     got = _run(browser_python, MOUSE, url)
+    assert got["drag_marks"] == got["end_marks"] == 0 and got["pick_marks"] > 0, "a drag's classes mark nothing"
     assert got["step_shown"] is False, "no arrows on the card with a mouse"
     assert got["first"] == [True, True, False]
     assert got["alone"] == [[True, True, True], "none"], "no mate: every arrow disabled and no grip"

@@ -7394,14 +7394,23 @@
         if (more) ["title", "aria-label"].forEach((a) => more.setAttribute(a, (more.getAttribute(a) || "").replace(/(, | · )Move (up|down)/g, "")));
       });
     }
-    // the cards slide from where they stood (`was`: id → top) to where they are
-    function slide(was) {
+    // the cards slide from where they stood (`was`: id → top) to where they are. A sliding card takes no press: it
+    // is painted over the `pressed` one on its way past, where a quick second tap would move it instead
+    function slide(was, pressed) {
       if (reduced()) return;
       upCards().forEach((c) => {
         const d = was.has(c.dataset.card) ? was.get(c.dataset.card) - c.getBoundingClientRect().top : 0;
-        if (Math.abs(d) > 1 && c.animate) c.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 200, easing: "ease" });
+        if (Math.abs(d) <= 1 || !c.animate) return;
+        const a = c.qslide = c.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 200, easing: "ease" });
+        if (c === pressed) return;
+        c.style.pointerEvents = "none";
+        a.onfinish = a.oncancel = () => { if (c.qslide === a) c.style.pointerEvents = ""; };
       });
     }
+    // a slide still running ends before the cards are moved again, so their places are read where the page lays them
+    const settle = () => upCards().forEach((c) => {
+      if (c.qslide) { c.qslide.cancel(); c.qslide = null; c.style.pointerEvents = ""; }
+    });
     // after a press the focus stays on the control pressed; disabled now, the other arrow beside it, and the ⋯ where
     // that is disabled too or the press was ⤒ (§4.5 *A second press is on the same card*)
     function refocus(card, pressed) {
@@ -7445,13 +7454,14 @@
       // after the answer either way (§4.5 *Responsiveness*, TD-3191)
       await AO.timePress("rank_move", async (clock) => {
       const was = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
+      settle();
       placeCards(m.order);
       mark();
       if (mates) {
         // the pressed card keeps its place on the screen and the others pass it; a drop does not scroll
         if (pressed) window.scrollBy(0, card.getBoundingClientRect().top - was.get(card.dataset.card));
         refocus(card, pressed);
-        slide(was);
+        slide(was, pressed && card);
       }
       if (latest) still.moved(m.latest);
       try {
@@ -7463,6 +7473,7 @@
         if (latest && still.landed) still.landed();
       } catch (err) {
         const at = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
+        settle();
         placeCards(before);
         mark();
         if (mates) slide(at);  // the card goes back, the page stays where it is
@@ -7533,11 +7544,15 @@
     });
     applyFolds();
     // a draw, a patch, a pick or a move changes which arrows have a mate: elements arriving and leaving, the picks'
-    // `qoff` and the stubs, never a clock's words
+    // `qoff` and the stubs, never a clock's words, nor the classes a drag puts on and takes off as the pointer moves
     if (mates && typeof MutationObserver === "function") {
-      new MutationObserver((ms) => {
-        if (ms.some((m) => m.type === "attributes" || [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1))) mark();
-      }).observe(lists(), { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "data-upnext", "data-past"] });
+      const DRAG = ["dragging", "dropbefore", "dropafter", "qmate", "qdg"];
+      const rest = (names) => (names || "").split(/\s+/).filter((n) => n && !DRAG.includes(n)).join(" ");
+      const changes = (m) => m.type !== "attributes"
+        ? [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeType === 1)
+        : m.attributeName !== "class" || rest(m.oldValue) !== rest(m.target.getAttribute("class"));
+      new MutationObserver((ms) => { if (ms.some(changes)) mark(); })
+        .observe(lists(), { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "data-upnext", "data-past"] });
       queueMicrotask(mark);  // once the page's own setup is done: `mates()` reads what it declares after this
     }
     return { applyFolds, toggleFold };
