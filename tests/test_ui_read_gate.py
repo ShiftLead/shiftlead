@@ -42,7 +42,8 @@ global.sessionStorage = {
 };
 global.localStorage = { getItem: () => null, setItem: noop };
 const el = () => ({ dataset: {}, style: {}, classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
-  addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, appendChild: noop });
+  addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop,
+  appendChild: noop });
 global.document = { cookie: "", documentElement: el(), body: el(), addEventListener: noop, createElement: el,
   querySelector: () => null, querySelectorAll: () => [] };
 global.window = {};
@@ -259,7 +260,7 @@ def test_an_unasked_read_just_after_a_read_waits_five_seconds_from_its_end(got, 
 
 def test_a_move_inside_the_pages_own_press_waits_its_wait_alone(got):
     assert got["press"] == [1500]
-    assert got["press_past"] == [1500, 12500]  # the press's age past: spaced again (11000 + its wait, 5 s from 1500 done)
+    assert got["press_past"] == [1500, 12500]  # past the press's age: spaced again
     assert (got["press_out"], got["press_out_end"]) == (1, 2)
     assert got["press_forward"] == [2500]
 
