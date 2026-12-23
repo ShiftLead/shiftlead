@@ -2,17 +2,17 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-23T16:54:05Z",
+ "entered_at": "2026-12-23T16:58:14Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "18095fb5379305a9cc499bd1c7fd55af0a637bc3",
+   "head": "b6ee8631b5c91454ae2f069ef1f3e43c4891e492",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:54:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6570 at b6ee8631b. Changes wanted: 1 finding, blocking. The precheck is green, the merge with main is clean, no code is changed, and the fifth read's finding (only Not yet / Keep waiting is a Not yet) is answered and matches ledgerboard's waiting_only() and decide_lift(). 1 (blocking). \u00a74.4b: a covered part's gate has no way off except a lifting answer, and the merge check as written refuses it. 'What an entry gains' says a Covers part carries the parent's person gate, needs no Ask and gives no record of its own, and that only 'the answer that lifts this entry's gate lifts theirs'. But 'The person's words go to a session' lets an answer that lifts nothing be carried out by 'ledger.py applied TD-n', which takes off TD-n's gate and names no covered part; 'ask' and 'step' rewriting an answered question drop Covers the same way. The parts then keep a decision (person) gate with no Ask and no record, so no page or session start shows it and no session is offered them. A session cannot lift them by hand either: 'What the merge check asks' lets a person's gate go only by a 'gate applied' line whose 'answered' the base held, or by the person's own road, and an answered line is written on the parent alone. The same section's 'each person's gate a pull request adds has its sentence' would also refuse a covered part's gate, which has none. Say what applied, and a rewrite that drops a part, do to covered parts' gates (lift them in the same write, logged as applied, verified against the parent's answered), exempt a covered part from the sentence rule in the merge check, and have TD-3594 and TD-3597 test an applied answer on an entry with Covers.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "design",
+   "head": "b6ee8631b5c91454ae2f069ef1f3e43c4891e492",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:54:22Z",
+    "ended": "2026-12-23T16:58:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1033452,
+      "cache_write": 111747,
+      "input": 24,
+      "output": 4366,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5941
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 134,
+      "output": 73973,
+      "cache_read": 7363050,
+      "cache_write": 675028,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1764
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:58:14Z"
   }
  ],
  "intent": null,
