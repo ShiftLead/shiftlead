@@ -2,22 +2,29 @@
  "id": "TD-3616",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3616",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3616",
  "pr": 6644,
- "entered_at": "2026-12-23T16:01:16Z",
+ "entered_at": "2026-12-23T16:05:16Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5b2b7292c5f3fb0dd1877519a4ccfaa84536f63b",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,58 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T16:01:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5b2b7292c. The Done when is met on the captured fixture (gemini transcript, conformance and spend-page tests pass; precheck green), and the weights I could read agree with Google's page of today. Two changes wanted, both in src/shiftlead/adapters/gemini/transcript.py: 1. (blocking) A `!` line holding a backslash or a backtick is not listed as typed, and its jump misses. Gemini CLI 0.66.0 escapes the command before writing the record: `safeQuery = rawQuery.replace(/\\\\/g, \"\\\\\\\\\").replace(/\\x60/g, \"\\\\`\")` (bundle interactiveCli-46HBJDMM.js, beside \"I ran the following shell command\"). `typed` returns SHELL_RAN's group as it stands, so a typed `!grep 'a\\.b' x; echo `date`` gives text `!grep 'a\\\\.b' x; echo \\`date\\``, and `drawn` holds the same doubled text, so it opens no row where the pane draws the command as typed. Design \u00a74.3 says each prompt is \"what was typed\", a `!` line as `!<command>`. Undo the two escapes (a backslash before a backslash or a backtick) and add a test with both; the fixture's `echo shellmode` cannot show it. 2. (blocking) `read_transcript` still draws a /compress's rewritten history as prompts, which the PR body says it no longer does, and design \u00a74.3 (\"`read_transcript` draws the same prompts\") and the history file say otherwise too. Only `prompts()` has the `compacted` rule; `read`/`_entries` do not. On the PR's own prompts.jsonl, `read` gives 2 prompts, the kept copy \"Then reply with the single word: steered\" and \"...compressed\", where `prompts` gives 9. The kept copies carry no `displayContent`, so where the kept turn held an `@file`, `typed` falls to its \"no hook ran\" branch and draws the file's content as typed (reproduced: \"Summarise @notes.txt\\n--- Content from referenced files ---\\n...alpha file\\n--- End of content ---\"); a kept custom command would likewise draw its expansion. Either make the reader do what the text says, or, if drawing the kept turns is wanted because the $patch removed the originals, take the line typed from the original record and say in the design, history and PR body what `read_transcript` shows after a /compress. Add a `read` assertion on prompts.jsonl: no test covers it now.",
+   "by": "ao-shiftlead-review-td-3616",
+   "to": "build",
+   "head": "5b2b7292c5f3fb0dd1877519a4ccfaa84536f63b",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3616",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T16:02:34Z",
+    "ended": "2026-12-23T16:05:16Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 11433,
+      "cache_write": 42945,
+      "input": 6,
+      "output": 5568,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0115
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 643585,
+      "cache_write": 122575,
+      "input": 16,
+      "output": 8787,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2851
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:05:16Z"
   }
  ],
  "intent": null,
