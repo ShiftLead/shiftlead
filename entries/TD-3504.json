@@ -2,17 +2,18 @@
  "id": "TD-3504",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3504",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3504",
  "pr": 6634,
- "entered_at": "2026-12-23T15:46:49Z",
+ "entered_at": "2026-12-23T16:12:31Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c98cb83df46fcfc331211466d7057f027d5c419d",
+   "head": "6ecd683fcd532df0fb125a9477ae4c612b127fb8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T15:46:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 6ecd683fcd532df0fb125a9477ae4c612b127fb8. The three findings of the first read are fixed. (1) Quick second tap: real taps 0 to 180 ms apart, up and down, at 400 and 1000 px with six repos in turn, all moved the pressed card alone; the new browser test covers it and the design says it. (2) The widths line is right: page_widths.py exits 1 with 21 found on a default scratch home, none of them the new arrows (44 px each, no sideways scroll at 360, 390 and 820 px). (3) A drag's own classes no longer recompute the arrows, with a test. The design, the control row, the history, the three screenshots and the Done when were read against the code. The PR's four test files and nine neighbouring ones pass, and lint is clean. No new findings.",
+   "by": "ao-shiftlead-review-td-3504",
+   "to": "protected-read",
+   "head": "6ecd683fcd532df0fb125a9477ae4c612b127fb8",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3504",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T15:47:44Z",
+    "ended": "2026-12-23T16:12:31Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1463237,
+      "cache_write": 121306,
+      "input": 30,
+      "output": 13395,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5311
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 28,
+      "output": 19923,
+      "cache_read": 1512400,
+      "cache_write": 140695,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8266
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T16:12:31Z"
   }
  ],
  "intent": null,
