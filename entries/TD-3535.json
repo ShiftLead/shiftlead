@@ -2,18 +2,19 @@
  "id": "TD-3535",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3535",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3535",
  "pr": 6675,
- "entered_at": "2026-12-23T19:48:13Z",
+ "entered_at": "2026-12-23T19:52:16Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "72d1edc5b1d306a2d1fe4c356a9221c1a711c7d4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "72d1edc5b1d306a2d1fe4c356a9221c1a711c7d4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T19:48:13Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 72d1edc5b, precheck green there. The clause, the stage-offer rule and rule 13 match the code: stage_acts.choose offers a holderless record on room alone, offer-again only clears the holder, pr_waits orders person, held, merging/parts before stopped, may_be_work and handed_row exclude what the text says, an until gate reads past on its UTC day as ledger pickable does, and a row gated decision (techlead) reads ready today. Both builds are filed Part of TD-3535 with the tests Done-when asks for. Four findings, none blocking. 1: the first read's case still stands unanswered: a pull request a session holds with no record, on an entry whose gate stands on main, gets no note when its holder idles and rule 13 parks it 'held by a session or not'; TD-3762 has no test for it, and the design does not say the cost is accepted. 2: section 4.5a's team card Repo facet row lists the hover's whose words (nobody's, held by, no order while a draft) and is not given 'no order: <why>', though the hover reads the same teamrun.red_prs whose; section 4.4 'What the pages say' names only the Review row and ao repo. 3: the synopsis says nothing was assumed, but the design assumes a hand-over is the person's later word than the wait: a date or decision put on the entry after the press leaves the handed pull request an order. 4: workorders.gate_wait reads until and event gates against the UTC day as queue.gate_waits already does, with the same words; TD-3763 should say it calls or replaces that one, not a second copy (cadence 7.9).",
+   "by": "ao-shiftlead-second-read-td-3535",
+   "to": "fact-check",
+   "head": "72d1edc5b1d306a2d1fe4c356a9221c1a711c7d4",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3535",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T19:49:04Z",
+    "ended": "2026-12-23T19:52:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2301699,
+      "cache_write": 130178,
+      "input": 42,
+      "output": 13247,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0734
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:52:16Z"
   }
  ],
  "intent": null,
