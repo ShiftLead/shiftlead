@@ -2,22 +2,29 @@
  "id": "TD-3614",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3614",
+ "stage": "build",
+ "holder": null,
  "branch": "td-3614-grok-reads",
  "pr": 6607,
- "entered_at": "2026-12-23T10:34:00Z",
+ "entered_at": "2026-12-23T10:37:22Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "84b17373c3ec5dd81f5243dbda49a3de96f678b8",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T10:34:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 84b17373c. One finding, blocking. 1. Grok's spend is reported as almost all \"past 200k / past 300k context\", which is false. A Grok `turn_completed` `usage` sums every model call of the prompt (`modelCalls`, up to 93 in the logs on this machine), and `transcript.turns` (src/shiftlead/adapters/grok/transcript.py) emits it as one Turn. `seats._charge` (src/sessionorc/seats.py, the `for mark in PAST` loop) takes a turn's input + cache_read + cache_write as its context size, which holds for Claude Code and Gemini, whose turns are one response each. So a prompt of 20 calls at 50k reads as a 1M context. Measured by running this head's `turns` and `seats._charge` over the grok-reader home: 187 turns, $281.47, past_200k 100%, past_300k 99.7%. Over both Grok homes the largest `_meta.totalTokens` in any log is 209,859 and the model's window is 256,000, so nothing can be past 300k. The largest summed `inputTokens` is 12,356,257. Where it shows: the Spend page's past 200k and past 300k columns, `ao status -v`, and `ao spend`. Design 4.4 *What is kept* defines those marks as the turns whose context was past the mark, and 4.3 *Reads* does not say that a Grok turn is a sum over calls. Wanted: keep the marks true for a turn that sums several calls. For example, the Turn carries its real context size (the log has `_meta.totalTokens` on the updates within the turn) and `_charge` uses it where given; or the marks are left unknown for such a turn, not 100%. Say which in design 4.3 *Spend per turn* / *Reads* and 4.4, and that a Grok turn is a prompt's calls summed. If a field is added, check it survives the node's `seat_spend` road. Add a test with a captured multi-call turn whose summed input is past 300k and whose context is not; the present tests check cost and token kinds only, so none sees this. Checked and sound: cost from costUsdTicks (all 253 usage records on this machine carry it, per model too); a subscription's own cost is no bill and a metered one's still is; metered Grok refused at load; subagent logs skipped; context after a compaction; prompts, links, failed calls and conversations against the captured logs. The Grok and seats tests pass (77 passed, 5 skipped), and the head's precheck is green.",
+   "by": "ao-shiftlead-review-td-3614",
+   "to": "build",
+   "head": "84b17373c3ec5dd81f5243dbda49a3de96f678b8",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3614",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T10:34:54Z",
+    "ended": "2026-12-23T10:37:22Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 561394,
+      "cache_write": 117697,
+      "input": 14,
+      "output": 7880,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2115
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T10:37:22Z"
   }
  ],
  "intent": null,
