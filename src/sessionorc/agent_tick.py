@@ -611,6 +611,7 @@ class TickMixin:
         await self._step("starting the reports' reading", self._due_reports, now)
         await self._step("starting the hourly sweep", self._due_sweep, now)
         await self._step("starting the temporary space's reclaim", self._due_pressure, now)
+        await self._step("starting the full reading", self._due_full, now)
         await self._step("starting the memory reading", self._due_memory, now)
         if home:
             await self._step("starting the hosts' disk reading", self._due_disk_low, now)
@@ -726,6 +727,12 @@ class TickMixin:
         if now - self._pressure_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not pressing:
             self._pressure_at = now
             self._pressure_task = asyncio.create_task(self._pressure_pass(now))
+
+    def _due_full(self, now: datetime) -> None:
+        reading = self._full_task is not None and not self._full_task.done()
+        if now - self._full_at >= timedelta(seconds=scratch_mod.PRESSURE_EVERY) and not reading:
+            self._full_at = now  # never the pressure pass's: its reclaim can run for minutes (§4.6, TD-3460)
+            self._full_task = asyncio.create_task(self._full_pass())
 
     def _due_memory(self, now: datetime) -> None:
         reading = self._memory_task is not None and not self._memory_task.done()
@@ -7342,6 +7349,20 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
             log.exception("the pressure pass failed")
 
+    async def _full_pass(self) -> None:
+        """One full reading of the pool the pressure pass reclaims from, and the spells after it (§4.6 *A full pool
+        stops every command*, TD-3460). A write that fails leaves them in memory, tried again at the next reading."""
+        try:
+            _pool, share = await asyncio.to_thread(self._pressure_read)
+            new = scratch_mod.step_full(self._full_spells, share, now_iso())
+            if new != self._full_spells:
+                self._full_spells, self._full_unwritten = new, True
+            if self._full_unwritten:
+                await asyncio.to_thread(diskbook.set_full, paths.home(), self.host, new)
+                self._full_unwritten = False
+        except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
+            log.exception("the full reading failed")
+
     def _low_pools(self) -> tuple[list[tuple[str, str, bool]], set[str]]:
         """The pools told about (§4.6 *Told before the pool is full*), each `(name, path, reclaimed from)`, and the
         names whose state is kept. No `seat_root`: `shared`, reclaimed. One on `scratch_root`'s file system: `seats`
@@ -7516,6 +7537,7 @@ class TickMixin:
                 ("disk_low", diskbook.low_spells),
                 ("memory_low", diskbook.memory_spells),
                 ("left_behind", diskbook.left_spells),
+                ("disk_full", diskbook.full_spells),
             ):
                 old = self._host_rec.get(name) or {}
                 new = spells(old, got, now_iso())
@@ -7707,6 +7729,7 @@ class TickMixin:
         else:
             out["memory"] = memory
         out["left_behind"] = self._left_view()  # §4.6 *Told what finished sessions left running*, TD-2137
+        out["full"] = list(self._full_spells)  # §4.6 *A full pool stops every command*, TD-3460: always carried
         return out
 
     async def rpc_disk(self, host: str | None = None) -> dict[str, Any]:

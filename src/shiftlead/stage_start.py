@@ -80,8 +80,12 @@ DESIGN_PR = (
     "not appended again.\n"
     "- Write the design's synopsis, `docs/synopses/{id}.md`, last, after the design's text: the design in plain words "
     "for the person, in the present tense, a `# {id}: <the entry's title>` heading, the title with its backticks "
-    "dropped, and then four `##` sections in this order, *What it does*, *The key choices, and why*, *What it rules "
-    "out* and *What you will see*, at most 40 non-blank lines wrapped at 120 columns. Its writing rule: plain words, "
+    "dropped, and then five `##` sections in this order, *What it does*, *The key choices, and why*, *What it rules "
+    "out*, *What it assumes* and *What you will see*, at most 40 non-blank lines wrapped at 120 columns. *What it "
+    "assumes* holds only what you took as true without being told it or able to check it, and that would change the "
+    "design if it were wrong: one bullet each, the assumption and what changes if it is wrong, about five at most, "
+    "and with none, one line saying so; nothing you could have looked up, and no choice already under *The key "
+    "choices, and why*. Every design writes it. Its writing rule: plain words, "
     "no finding id, function, file, path, line reference or backtick, and a ledger id only where it names other work "
     "the person knows by it. A pass sent back by a review rewrites it whole, so it says what the design says at the "
     "pull request's head. Where the repo has `docs/synopses/README.md`, its shape and rule are the ones to follow. A "
@@ -605,8 +609,9 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
 
     With `ask` (a job's and an audit's reach), whether the holder was live before the close — its record read first,
     neither `exited` nor `closed`, the host count's own rule — so an offer again knows its end freed a place
-    (`start`'s `freed`, §4.9 *Room on a host*, TD-2512); a holder already gone (`no session`) frees nothing. Without
-    it, whether a close was made."""
+    (`start`'s `freed`, §4.9 *Room on a host*, TD-2512); a holder already gone (`no session`) frees nothing. A
+    holder that already reads `closed` is sent no close: a job's record names it until a start is taken (TD-3546).
+    Without `ask`, whether a close was made."""
     live = True
     if ask:
         try:
@@ -615,6 +620,8 @@ def end(call: Any, holder: str, why: str = "its stage record no longer names it"
             raise
         except AgentError:
             was = None  # no record: the close below says whether that is a failure
+        if isinstance(was, dict) and was.get("state") == "closed":
+            return False
         live = isinstance(was, dict) and not is_ended(was)
     try:
         call("close", id=holder, closer={"by": "tick", "why": why})
