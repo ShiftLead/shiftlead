@@ -2,17 +2,18 @@
  "id": "TD-3441",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3441",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3441",
  "pr": 6623,
- "entered_at": "2026-12-23T13:35:02Z",
+ "entered_at": "2026-12-23T13:36:32Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "62ac8053607e26e3e1c2577ea43ece0e20ef8e83",
+   "head": "8548aa66e165797452beb51ec27900e3462b6d31",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:35:02Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 8548aa66e165797452beb51ec27900e3462b6d31. Ready: the second pass's three findings are answered, and the design meets the entry's Done when. Two minors, neither blocking. 1. \u00a74.9c, \"At most two entries a run\" and \"Nothing twice\": the open count is given as `grep -l '^\\*\\*Why:\\*\\* From the size figures:' docs/ledger/*.md`, and the archive is \"a directory below\". \u00a74.4 \"Either layout\" also allows a one-file ledger (docs/technical_debt.md) or a `ledger:` path of the repo's own, where this command matches nothing, so the cap of two open would read as zero. design-wise gives size: to every repo that runs it. TD-3675's builder should have the run's part name the repo's own ledger and archive. 2. \u00a74.5a \"Flows page: Audits\" adds \"measures size\" (TD-3675) to an audit's read-only line. That line is drawn by src/shiftlead/ui/static/flows.js, which TD-3675's Location does not name, and its Done when asks for no test or UI check of it, so the build can meet Done when without drawing it. Checked: the line counts in the design and the decision record agree with each other (net 55,378; five largest 26%). The test suite and reading_share.py were not run.",
+   "by": "ao-shiftlead-first-read-td-3441",
+   "to": "second-read",
+   "head": "8548aa66e165797452beb51ec27900e3462b6d31",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3441",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:35:28Z",
+    "ended": "2026-12-23T13:36:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 487616,
+      "cache_write": 86557,
+      "input": 14,
+      "output": 5384,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4489
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 42,
+      "output": 29201,
+      "cache_read": 1885621,
+      "cache_write": 232395,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4102
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:36:32Z"
   }
  ],
  "intent": null,
