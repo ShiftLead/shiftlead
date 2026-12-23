@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import types
 
 import pytest
@@ -58,6 +59,19 @@ def test_a_page_names_each_rpc_it_made_and_its_total(tmp_path, monkeypatch, rout
     assert all(steps["total"] >= ms for ms in steps.values())
     if route in ("/inbox", "/queue"):
         assert {"inbox", "board", "ledger"} <= set(steps)  # the person inbox, the board and ledger reads
+
+
+def test_a_parts_digest_is_timed_within_render(tmp_path, monkeypatch):
+    c = _client(monkeypatch, tmp_path, [])
+    from shiftlead.ui import app as ui
+
+    def slow(html: bytes) -> str:
+        time.sleep(0.2)
+        return 'W/"slow"'
+
+    monkeypatch.setattr(ui, "part_etag", slow)
+    for route in ("/queue", "/queue?part=1"):
+        assert _steps(c.get(route).headers["server-timing"])["render"] >= 200
 
 
 def test_the_last_twenty_are_kept_per_route_and_a_fragment_apart(tmp_path, monkeypatch):

@@ -62,6 +62,36 @@ class _Templates(Jinja2Templates):
             return super().TemplateResponse(*a, **k)
 
 
+# the elements the page's clock writes (`app.js`'s `CLOCKED`, which a test holds this to): each holds only its word,
+# which moves while the reading it stands in does not
+CLOCK_WORDS = (
+    ("age", "data-since"),
+    ("timeleft", "data-deadline"),
+    ("countdown", "data-deadline"),
+    ("endsin", "data-deadline"),
+    ("localtime", "data-at"),
+)
+_CLOCK_CLASSES = "|".join(c for c, _ in CLOCK_WORDS)
+_CLOCKED_TAG = re.compile(
+    rf'(<[a-z]+\s[^<>]*?(?<![\w-])class="(?:[^"]*\s)?(?:{_CLOCK_CLASSES})(?:\s[^"]*)?"[^<>]*>)'
+    r"[^<]+"
+)
+
+
+def part_etag(html: bytes) -> str:
+    """A part's validator (§4.5 *Responsiveness* rule 4, TD-3481): a weak `ETag`, the digest of its markup as the
+    server wrote it with each clock word's text emptied."""
+
+    def empty(m: re.Match[str]) -> str:
+        tag = m[1]
+        classes = re.search(r'(?<![\w-])class="([^"]*)"', tag)[1].split()
+        clocked = any(c in classes and re.search(rf"\s{a}(?=[=\s/>])", tag) for c, a in CLOCK_WORDS)
+        return tag if clocked else m[0]
+
+    text = _CLOCKED_TAG.sub(empty, html.decode())
+    return f'W/"{hashlib.blake2b(text.encode(), digest_size=16).hexdigest()}"'
+
+
 templates = _Templates(directory=str(HERE / "templates"), context_processors=[_who_ctx])
 # The role badge's picture (design §4.8 *Role presets*, TD-074): the markup lives in one place and
 # the template asks for it by name, so no config file ever carries an SVG.

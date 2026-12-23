@@ -151,9 +151,12 @@ from .cards import (  # re-exported: routes, templates and tests read these from
     waits_of,
 )
 from .common import (  # re-exported: routes, templates and tests read these from the app (TD-196)
+    _CLOCK_CLASSES,  # noqa: F401
+    _CLOCKED_TAG,  # noqa: F401
     _DICT_NAMES,  # noqa: F401
     _MONTHS,  # noqa: F401
     _WAITS_UNTIL,  # noqa: F401
+    CLOCK_WORDS,  # noqa: F401
     GO_SHOWN,  # noqa: F401
     GRANT_NOTES,  # noqa: F401
     HERE,  # noqa: F401
@@ -237,6 +240,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     org_here,  # noqa: F401
     own_repo,
     page_origin,  # noqa: F401
+    part_etag,
     passed_question,  # noqa: F401
     paths_ctx,  # noqa: F401
     promote_reading,  # noqa: F401
@@ -6641,6 +6645,27 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "build_chip": None if rd.agent_down or rd.info is None else await chip_build(call, rd.info),
         }
 
+    async def part_page(
+        request: Request, rd: SimpleNamespace, part_name: str, page_name: str, ctx: dict[str, Any], **more: Any
+    ) -> Response:
+        """A Queue or card page's answer (§4.5 *Responsiveness* rule 4, TD-3481): the part rendered once, its
+        validator the digest of it (`part_etag`). `part=1` is the part alone, `304` with no body where the request's
+        `If-None-Match` is that digest; the full page draws the same render inside it and carries the digest as
+        `data-etag`. No `Cache-Control`: a `no-store` answer to a script's request keeps a page out of the browser's
+        back-forward cache."""
+        answer = templates.TemplateResponse(request, part_name, ctx)
+        with timing.step("render"):  # the digest's pass over the whole part is no wait in no named step (TD-3481)
+            tag = part_etag(answer.body)
+        if request.query_params.get("part"):
+            if request.headers.get("if-none-match") == tag:
+                return Response(status_code=304, headers={"ETag": tag})
+            answer.headers["ETag"] = tag
+            return answer
+        page = {**ctx, **await page_chrome(request, rd, "Queue"), **{k: f() for k, f in more.items()}}
+        page["part_html"] = Markup(answer.body.decode())
+        page["part_etag"] = tag
+        return templates.TemplateResponse(request, page_name, page)
+
     @app.get("/queue", response_class=HTMLResponse)
     async def queue_page(request: Request):
         """design §4.5 screen 12 / §4.5a **Queue page** (TD-748, built by TD-771): one card per effort,
@@ -6684,9 +6709,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "agent_down": rd.agent_down,
             "rows_loading": rd.loading,  # before the first build: still loading (TD-3217)
         }
-        if request.query_params.get("part"):
-            return templates.TemplateResponse(request, "queue_part.html", ctx)
-        return templates.TemplateResponse(request, "queue.html", {**ctx, **await page_chrome(request, rd, "Queue")})
+        return await part_page(request, rd, "queue_part.html", "queue.html", ctx)
 
     @app.get("/card/{cid:path}", response_class=HTMLResponse)
     async def card_page(request: Request, cid: str):
@@ -6753,13 +6776,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "agent_down": rd.agent_down,
             "rows_loading": rd.loading,  # before the first build: still loading (TD-3217)
         }
-        if qp.get("part"):
-            return templates.TemplateResponse(request, "card_part.html", ctx)
-        return templates.TemplateResponse(
-            request,
-            "card_page.html",
-            {**ctx, "board_choices": board_choices(), **await page_chrome(request, rd, "Queue")},
-        )
+        return await part_page(request, rd, "card_part.html", "card_page.html", ctx, board_choices=board_choices)
 
     async def spend_reading(picks: dict[str, Any]) -> dict[str, Any]:
         """`seats` over the page's window, period and team (§4.4 *Spend per seat*, TD-859)."""
