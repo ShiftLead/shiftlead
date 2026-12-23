@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3461",
+ "holder": null,
  "branch": "build-td-3461",
  "pr": 6535,
  "entered_at": "2026-12-23T01:59:04Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "c7fc1f5f87dfb9d99edeceb5ae129623cfa3fd1f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c7fc1f5f87dfb9d99edeceb5ae129623cfa3fd1f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T01:59:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at c7fc1f5f8 against the entry's Done when and design \u00a74.9c act 4. The hold during a spell, the spell's end as a turn and a claim, the disk line at once, the free loss once a stage for an entry, a job and an audit, the order of the tests (stop, kill, full disk, never took), and the wiring from the home's spells to all three passes are right as written. The seven touched test files pass (327), the head's precheck is green, and it merges cleanly with main. Extra cases run by hand (two spells, a second one open, an end at the pass's own instant, a scraped idle, an interactive holder) all read as the design says. Three findings, none blocking, all raised by the first read and confirmed here. 1. src/shiftlead/stage_read.py _spell_end drops an end later than the home's now, where a node's clock runs ahead, so a pass inside that skew finds the spell neither open nor ended. Run with an end 30 s ahead: a stalled? holder 3 h quiet is offered again at once for an entry, a job and an audit, and so is an entry's idle holder whose claim is 13 h old. The window is seconds and the loss is the free one. Cure: count such an end as now, min(at, now). 2. Tests: no test holds the spells' path below stage_tick.run, in stage_fetch.facts_on, stage_job_tick.run and stage_tick._audits (read from the tests, not run by mutation here): the pass tests hand the spells to the facts and the tick test stops at repo_facts. The wiring is correct today. 3. stage_read.py _silent_from returns an instant, but its docstring still says 'How long since' and 'never negative'.",
+   "by": "ao-shiftlead-protected-read-td-3461",
+   "to": "merge",
+   "head": "c7fc1f5f87dfb9d99edeceb5ae129623cfa3fd1f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3461",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T01:59:35Z",
+    "ended": "2026-12-23T02:02:22Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 245376,
+      "cache_write": 112736,
+      "input": 8,
+      "output": 2319,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9974
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T02:02:22Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3461": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c7fc1f5f87dfb9d99edeceb5ae129623cfa3fd1f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
