@@ -2,22 +2,29 @@
  "id": "TD-3544",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3544",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3544",
  "pr": 6705,
- "entered_at": "2026-12-23T23:13:35Z",
+ "entered_at": "2026-12-23T23:16:03Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "b758b34d42a0af5745d2de0c53c6cecbf904353a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T23:13:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b758b34d4, against main 923faf761 and TD-3542's open design (#6697 at c1ce98a4d). Two build-changing, three minor. 1. build-changing: a full disk is not named, and a rebuild is offered, on a node linked but behind. TD-3542 keeps its node_disk spell while an old agent is running and has dialled in on its old build (a failed provision; \"a link on another build\" does not end it). \u00a74.7's full-disk point shows only a \"link down:\" line, and the next points give the behind node \"its line and its cure, ao host rebuild\" plus only the failed-tries clause. \"It comes before all the others\" can be read either way, and TD-3778's Done when has no such case. A builder following the behind point sends the person to a no-cache rebuild on the full disk. Say that the spell is named on the behind line too, with its cure, and add the case to TD-3778. 2. build-changing: when the last failure is dropped does not fit TD-3542's waits, which TD-3778 is built on. \u00a74.7 drops the count and last failure on \"a look that finds nothing to do\". Today that is every \"wait\" result (agent_link.py:119-126). TD-3542 looks again every 30 s during a wait, a look at a held finding \"does nothing and leaves the failure on the overlay\", and \"a look that finds only an agent about to dial in clears neither\" wait nor doubling; it also keeps a wait per finding. Read literally, TD-3544 erases the failures at such a look, so the line between tries loses the count and error, and next_at does not say whose wait it is. TD-3777's Fix only covers sharing the timing. Say which looks drop the record once waits are per finding, and which finding last and next_at describe. 3. minor: the full-disk example reads \"tried again once 45.0 GB is free, 52.3 GB free now (free some space, \u2026)\". The need is already met, so the cure is wrong in the state it shows. That state is real (need met, the finding's wait not over), and it has no words of its own. 4. minor: the route check names two cases, refused (stopped) and connection taken but unanswered or dropped (warning). A connect that itself times out, as a stuck listener with a full accept queue gives, is neither; say it reads as slow or stuck. 5. minor: \u00a74.7 cites \"\u00a74.4a's design for a failed try (TD-3542)\" and the spell node_disk as written design, but neither is on main or in this PR (#6697 is open).",
+   "by": "ao-shiftlead-first-read-td-3544",
+   "to": "design",
+   "head": "b758b34d42a0af5745d2de0c53c6cecbf904353a",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3544",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:14:20Z",
+    "ended": "2026-12-23T23:16:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 385028,
+      "cache_write": 88847,
+      "input": 12,
+      "output": 2039,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4143
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T23:16:03Z"
   }
  ],
  "intent": null,
