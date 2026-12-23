@@ -2,18 +2,19 @@
  "id": "TD-3506",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3506",
+ "stage": "design",
+ "holder": null,
  "branch": "td3506-short-name-ids",
  "pr": 6568,
- "entered_at": "2026-12-23T05:49:34Z",
+ "entered_at": "2026-12-23T05:53:28Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "d2f003e4d849f7adddda630f02808095fc66f501",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d2f003e4d849f7adddda630f02808095fc66f501",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T05:49:34Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d2f003e4d. 6 findings, 1 blocking. The facts I checked hold: ledgerboard v3.5 reads entry files by TD-digits alone and refuses a ledger above version 2, the board is version 3, the vendored copy moves with the pin, and the synopsis keeps its shape. 1. BLOCKING. \u00a74.4 gives two answers for a bare id in prose whose prefix only another repo lists (LB-4 in a shiftlead mail or title). \"Ordinary text is read for the repo's own prefixes alone\" says prose, mail among it, reads a bare id only where its prefix is TD or one on the line: so it is no reference. \"A bare id with no repo beside it\", which covers \"text a person reads\", says the context's repo where it lists the prefix, else the one repo the home reads that lists it: so it is ledgerboard's entry. The builds split on it. TD-3605 item 3 builds the second (\"a bare id no repo of the text lists by the design's rule\"). The synopsis (\"only the repo's own names are read as entries\"), ledgerboard#TD-389 and agent-cadence#TD-358 state the first. This is the point the entry asks the round to settle, that a prefix is never read out of ordinary text by mistake: under the second reading another repo's choice of name decides what this repo's prose links, and only the refused list stands in the way. Say which holds, and for which text (a file's prose, mail, a typed argument, text with no repo). Then make the synopsis and TD-3605 agree, and add a case to TD-3604's or TD-3605's Done when: its tests use UTF-8 and SHA-256, which no repo may list, so neither reading is tested. 2. Not blocking, still open from the first read, checked again today. ledgerboard#TD-389 (\"The command\": writes the line and the version together; Done when: \"writing both lines\") and agent-cadence#TD-358 (\"Taking a name\": the same) state what \u00a74.4 dropped. Both say the merged section wins, but TD-389's Done when would have a builder write 4. Send both the change before the merge lifts their gate. 3. Not blocking, still open from the first read. \u00a74.5a's row \"Queue page | filters, find\" (line 157) does not carry the find's new rule from \u00a74.5 screen 12. Add it here or in TD-3605. 4. Not blocking. \u00a74.4 rests on TD-3507's design, pull request #6570, which is open: what version 4 means, \"TD-3507 says how\" in step 4, and TD-3594, which is filed only there. Merged first, this section names an entry main's ledger does not hold and a design main does not have. Merge #6570 first, or say in this one that it follows. 5. Not blocking. A wrong prefix typed before the entry exists is \"kept as typed\" (TD-3510 claimed, the entry then filed as SL-3510). The section says no key, claim, lease or stage record holds two spellings of one entry, and does not say what becomes of that record when the entry arrives. Say it (respelled when the ledger gains the entry, or matched by number), and give TD-3604 the case. 6. Not blocking. The synopsis's \"What it assumes\" leaves out that ledgerboard files, builds and archives an LB entry: ShiftLead's own name waits on that with no bound, and on two other repos building their halves as the section says.",
+   "by": "ao-shiftlead-second-read-td-3506",
+   "to": "design",
+   "head": "d2f003e4d849f7adddda630f02808095fc66f501",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3506",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T05:49:42Z",
+    "ended": "2026-12-23T05:53:28Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 966528,
+      "cache_write": 92054,
+      "input": 24,
+      "output": 10748,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0963
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T05:53:28Z"
   }
  ],
  "intent": null,
