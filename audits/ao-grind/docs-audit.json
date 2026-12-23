@@ -7,10 +7,12 @@
   "reason": "TD-3705, TD-3706, TD-3707, TD-3708, TD-3709"
  },
  "filing": 6641,
- "filing_head": "5f31d2bf88d685525c0257b6eee82059538bc6ad",
- "filing_merge": {
-  "since": "2026-12-23T14:50:43Z"
+ "filing_gate": {
+  "at": "2026-12-23T14:51:10Z",
+  "outcome": "merged",
+  "reason": "merged at 5f31d2bf88d6"
  },
+ "filing_head": "5f31d2bf88d685525c0257b6eee82059538bc6ad",
  "fix_pr": 6638,
  "handed": [
   {
