@@ -2,22 +2,29 @@
  "id": "TD-3439",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3439",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3439",
  "pr": 6637,
- "entered_at": "2026-12-23T14:12:41Z",
+ "entered_at": "2026-12-23T14:15:18Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f9854440b2e68e59d35cfb621b1c38f1daa28a85",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T14:12:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f9854440. Two findings; the first blocks. 1 (blocking). docs/design/4.9c-flows.md, \"Old code is not read through\": \"In shiftlead the older code has had its own searches: two on 2026-12-17 for repeated rules, and TD-3445's for three kinds of defect\". TD-3445's searches have not run: docs/ledger/TD-3445.md is Status Open, its Log holds only this PR's new note (no search, count or result), and no commit or PR carries the work. The design is present tense, so it claims old-code coverage that does not exist, and it is the ground for reading no old code. Cure: say the searches are TD-3445's, still to be run (the two repeated-rule sweeps did happen). 2 (not blocking). Same section, \"The line between the audits\": \"A run that meets another audit's finding leaves it, since that audit has its own run for it\". Not so where that audit does not run: the same design has a repo turn the docs or tests audit off with every: never (TD-3644), TD-3703 makes the brief serve any flow (one may hold a code audit alone), and the Waste audit is not built (TD-3646, which TD-3704 does not wait for). The finding is then filed by nobody. Cure: leave it only where the team's flow runs that audit, else file it or name it in the end's reason. Checked and holding: the run counts (1280 and 579 merges in 30 days, so 32 and 14 runs), the first run due at once reading 24 hours back, a filing pull request that also edits an open entry passing the end's check, a notes-only pull request qualifying as a filing PR, the synopsis's shape and length.",
+   "by": "ao-shiftlead-first-read-td-3439",
+   "to": "design",
+   "head": "f9854440b2e68e59d35cfb621b1c38f1daa28a85",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3439",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T14:13:18Z",
+    "ended": "2026-12-23T14:15:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 840871,
+      "cache_write": 116481,
+      "input": 20,
+      "output": 13259,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6826
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T14:15:18Z"
   }
  ],
  "intent": null,
