@@ -110,5 +110,7 @@ to keep the decisions.
   [agent-cadence](https://github.com/ShiftLead/agent-cadence), its ledger and its merge gate.
 
 **What it costs you is attention.** A factory that waits for your decisions goes only as fast as you make them.
+ShiftLead's goal is to make each decision quick to make, well informed and recorded, so that work moves fast and in the
+right direction.
 
 **Next:** the [README](../README.md) says what is built so far, and [the design](design.md) how it works.
