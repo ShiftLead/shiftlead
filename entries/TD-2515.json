@@ -2,22 +2,29 @@
  "id": "TD-2515",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2515",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2515",
  "pr": 6614,
- "entered_at": "2026-12-23T10:43:23Z",
+ "entered_at": "2026-12-23T10:45:37Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f5bbc8c1dfe91dd891ae281206111e6dbb4373de",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -66,6 +73,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T10:43:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6614 at f5bbc8c1d (design only). Two findings block, two do not. 1. BLOCKING. Limiting the agent's unit silently removes the swap half of the \"memory low\" warning on every install. memory.read_halves adds `swap` only `if own is None` (the agent's own cgroup path has no memory limit); design \u00a74.6 \"Told when memory runs short\" says the same: \"`swap` is left out where the agent's own path has such a limit\". With MemoryMax=20% on shiftlead-agent.service that is always true. Seen live: kmaster's agent has an 8 GB drop-in and `ao disk` reads \"memory: ram 70% free\" with no swap figure, on a machine with 8 GB of swap; contractmatch, with no such limit, reads both. \u00a74.1 says of the cap, the room wait and \"memory low\": \"None of the three changes\". Fix: say in \u00a74.6 and \u00a74.1 that the agent unit's own limit does not drop `swap` (keep the leave-out for a container node), and put it, with a test, in TD-3666. 2. BLOCKING. The design covers only a machine where the tmux server is in shiftlead-tmux.service. Before the root step (every fresh install, and any machine that never runs it) the agent starts the server itself, inside shiftlead-agent.service (\u00a74.8a; README \"Once, as root\"), and `ao service install` now puts MemoryMax=20% on that unit. Where tmux puts panes in the server's cgroup (a tmux built without systemd, or a scope that fails), all sessions share 20% of the machine. Where it gives panes tmux-spawn scopes (the usual Ubuntu build), sessions have no limit, so TD-3666's Why is not met, and \u00a74.7 says nothing of an uninstalled unit, so no limits line or warning says so. The same daemon-reload applies 20% to an existing server and sessions in that cgroup with no usage test: \"it restarts the agent anyway\" does not free them, since KillMode=process leaves them there. Fix: say what this state gets (e.g. no agent MemoryMax, or a refusal, while a tmux server is in the agent's cgroup or the tmux unit is absent; a doctor row saying the sessions have no limit) and add it to TD-3666's Done when. 3. Not blocking. \"None of the three changes\" and \"It stands above what ShiftLead starts by itself\" leave out a real change for a fresh install: the room test's total becomes the sessions' unit limit (memory._limit), so counted starts wait once that unit holds about 80% of 65%, about 52% of the machine, where before they waited at about 80%; \"memory low\" likewise comes at about 58%. That is just above the default cap's 50%, and the sessions' test runs count in the same cgroup. Say it in \u00a74.1 and in the synopsis, which the person would weigh. 4. Not blocking. \u00a74.7's doctor cure \"`sudo ao service install --system`\" (and the same words in the warning row) fails as typed: root's PATH has no venv. Say the warning prints service.system_line(), as `ao service install` does. Checked and holding: 65% and 20% against kmaster's 28 and 8 GiB of 42; the percentage arithmetic; kmaster's drop-ins sit over the unit text; the synopsis keeps its shape and length.",
+   "by": "ao-shiftlead-first-read-td-2515",
+   "to": "design",
+   "head": "f5bbc8c1dfe91dd891ae281206111e6dbb4373de",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2515",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T10:43:51Z",
+    "ended": "2026-12-23T10:45:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 278180,
+      "cache_write": 77217,
+      "input": 10,
+      "output": 7133,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.408
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T10:45:37Z"
   }
  ],
  "intent": null,
