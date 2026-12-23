@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3536",
+ "holder": null,
  "branch": "design-td-3536",
  "pr": 6687,
  "entered_at": "2026-12-23T21:36:44Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "519ed4a8f9affab03a53d4a5cef5a4bf76576744",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "519ed4a8f9affab03a53d4a5cef5a4bf76576744",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T21:36:44Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 519ed4a8f, the head both earlier reads saw. Ready: what I checked holds in the code (record_intent is the road for each stage question written at stage_end and stage_make; asked_from keeps a waiting move in asked.answers and out of the answer map; neither the ledger writer nor ledgerboard showed a cap that adding Not yet would pass; no flow in this repo or shipped maps other). No build-changing finding. One new minor: \u00a74.9c 'Words that only ask to wait' tells the session to end with other and recommend Not yet, but other goes to the person only unless the flow says otherwise (\u00a74.9c 'Every stage also has other'; flow3 accepts a mapping). In a flow that maps it to a stage, no question is written and the held work moves on; say what the session does there, or give the sentence only where other goes to the person. The earlier reads' minor findings stand at this head and are not counted again.",
+   "by": "ao-shiftlead-fact-check-td-3536",
+   "to": "merge",
+   "head": "519ed4a8f9affab03a53d4a5cef5a4bf76576744",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3536",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T21:36:52Z",
+    "ended": "2026-12-23T21:38:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1708556,
+      "cache_write": 110160,
+      "input": 36,
+      "output": 11385,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7254
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T21:38:57Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3536": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "519ed4a8f9affab03a53d4a5cef5a4bf76576744",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
