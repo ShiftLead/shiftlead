@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3419",
+ "holder": null,
  "branch": "design-td-3419",
  "pr": 6617,
  "entered_at": "2026-12-23T12:42:25Z",
@@ -16,7 +16,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "e3f85e0990cede7b49bd5f90d45bff5ca9b13f9d",
+   "head": "4a15dc5798c84269a484d4861a5b3b61e6d1e055",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -464,6 +464,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T12:42:25Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ship at 4a15dc579. Checked against rank.py, rpc_rank_move, cmd_rank, app.js (rankMove, rankMoveScoped, qRankFrom, qDiff, moveCard), queue.py's cut and the passages the new text amends. Three findings, none blocking, the same three as the second read, each rechecked in the code; no new one. (1) \u00a74.5 screen 12 'Once the repos take turns', What is sent: the stand-in for a passed mate that left is 'the nearest of the repo's drawn cards above it', but a card out of turn breaks number order down the page: S1, then a card 1 in L and 6 in S, then S2 passed, sends prev = the 6. It should be the nearest mate by number in data-uprank, the moved card left out, with such a case in TD-3669's test. (2) \u00a74.4 'What a move answers' says the reading's place 'is printed and drawn nowhere'; queue_card.html, ticket.py, cardtext.py, card_where.html and ao rank still read it, and neither build names the first four. With one repo the two numbers are equal, so nothing shows wrong. (3) Synopsis 'What it assumes', first bullet: the order by repo number is what Paul asked for, and 'What it rules out' already says it, so by the README it is no assumption.",
+   "by": "ao-shiftlead-fact-check-td-3419",
+   "to": "merge",
+   "head": "4a15dc5798c84269a484d4861a5b3b61e6d1e055",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3419",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T12:43:28Z",
+    "ended": "2026-12-23T12:45:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 806713,
+      "cache_write": 137012,
+      "input": 18,
+      "output": 6471,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6935
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 12,
+      "output": 9398,
+      "cache_read": 412648,
+      "cache_write": 90843,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4986
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T12:45:33Z"
   }
  ],
  "intent": null,
@@ -524,5 +577,9 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "4a15dc5798c84269a484d4861a5b3b61e6d1e055",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
