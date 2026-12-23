@@ -50,7 +50,8 @@ STATE = r'''(sel) => {
   // the operations this page waits on, answered *running* (`ao.ops`): a step opens the gate only past the press's wait
   const waits = Object.keys(JSON.parse(sessionStorage.getItem("ao.ops") || "{}")).length;
   if (!r) return {row: false, loads: window.__loads, waits};
-  const line = [...r.querySelectorAll(".qpress.qp-err, .qpress.qhold.qp-stalled, .rowerr")].filter(seen).map((e) => e.innerText.trim()).join(" ");
+  const refused = ".qpress.qp-err, .qpress.qhold.qp-stalled, .rowerr";
+  const line = [...r.querySelectorAll(refused)].filter(seen).map((e) => e.innerText.trim()).join(" ");
   return {row: true, loads: window.__loads, waits, go: seen(r.querySelector('button[data-answer="Go"]')), line,
           text: r.innerText.replace(/\s+/g, " ").trim()};
 }'''
@@ -61,7 +62,8 @@ WHEN = {  # each step's condition on (A, B)
   # A gave the answer here, so its line is *Not sent* in the refused one's place, its buttons giving way (TD-3496)
   "failed": "(a, b) => !a.go && b.go && a.line && b.line",
   "held_b": "(a, b) => /landing on the board|Being written/.test(b.text) && b.waits && !b.go && !a.go && !a.line",
-  "done": "(a, b) => /decided: Go|You answered: Go\\. A session/.test(b.text) && !/landing|Being written/.test(b.text) && !a.go && !a.line && !b.line",
+  "done": "(a, b) => /decided: Go|You answered: Go\\\\. A session/.test(b.text)"
+          " && !/landing|Being written/.test(b.text) && !a.go && !a.line && !b.line",
 }
 HELD = ("held_a", "held_a_within", "held_b")
 def say(**kw):
