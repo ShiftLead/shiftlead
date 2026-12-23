@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3441",
+ "holder": null,
  "branch": "design-td-3441",
  "pr": 6623,
  "entered_at": "2026-12-23T13:39:48Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "8548aa66e165797452beb51ec27900e3462b6d31",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "8548aa66e165797452beb51ec27900e3462b6d31",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T13:39:48Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 8548aa66e165797452beb51ec27900e3462b6d31: ready, nothing blocking. Four minors. (1) \u00a74.9c's two-open cap greps docs/ledger/*.md, which finds nothing in a repo with a one-file ledger or its own ledger: path, so the cap reads as none there; TD-3675 should name the repo's own ledger. (2) The Flows page draws an audit's keys from src/shiftlead/ui/static/flows.js, including a hardcoded list of repo-set keys (line 54: touching, fixes, coverage), so size: would show nowhere; TD-3675 names no such file and asks no UI check. (3) The synopsis's assumptions leave out that the 9% reading share assumes four characters to a token (the decision record: may be low by a fifth). (4) \u00a74.9c says C901's limit is TD-3449's, while TD-3677 says run it at its default limit with per-file-ignores set aside; the design should say the latter, since a repo's raised limit would list next to nothing. Checked against git: source 133,777 to 189,155, 61,968 added and 6,590 removed, the 583 merges and the five files' merge counts all match exactly. Not run: the test suite and reading_share.py.",
+   "by": "ao-shiftlead-fact-check-td-3441",
+   "to": "merge",
+   "head": "8548aa66e165797452beb51ec27900e3462b6d31",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3441",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T13:40:35Z",
+    "ended": "2026-12-23T13:42:21Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 422784,
+      "cache_write": 105795,
+      "input": 12,
+      "output": 4836,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5138
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T13:42:21Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3441": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8548aa66e165797452beb51ec27900e3462b6d31",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
