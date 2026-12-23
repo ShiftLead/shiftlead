@@ -5310,6 +5310,10 @@ def cmd_rank(args: argparse.Namespace) -> int:
                 num = f"{at:>3}" if at else "  ·"
                 pr = f"{top.get('priority') or '-':<6}"
                 status = (c.get("wait") or {}).get("phrase") or c.get("status") or ""  # a Waiting card's phrase
+                # a row's *waiting for disk space* gives the card's status nothing, so the line says it (§4.7, TD-3462)
+                word, rows = queue_mod.DISK_WORD, (top, *(c.get("rows") or ()))
+                if any(r.get("state") == word and not r.get("archived") for r in rows):
+                    status = word if status in ("", "ready") else f"{status} · {word}"
                 print(
                     f"{num}  {_short(c['id'], want):<18} {pr} {(top.get('title') or '')[:70]} · "
                     f"{n} entr{'y' if n == 1 else 'ies'} · {status}"

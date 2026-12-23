@@ -410,12 +410,7 @@ class StageMixin:
             if not by_repo:
                 return
             graph = copy.deepcopy(self._graph())  # type: ignore[attr-defined]
-            # each host's full temporary disk spells (§4.9c act 4, TD-3461), the home's own as the room test reads it
-            disk_full = copy.deepcopy(self._host_rec.get("disk_full") or {})  # type: ignore[attr-defined]
-            if self._full_spells:  # type: ignore[attr-defined]
-                disk_full[self.host] = copy.deepcopy(self._full_spells)  # type: ignore[attr-defined]
-            else:
-                disk_full.pop(self.host, None)  # type: ignore[attr-defined]
+            disk_full = self._disk_full()
             snapshotted = frozenset(self._intent_sent)  # type: ignore[attr-defined]
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
             call = self._stage_call(asyncio.get_running_loop())
@@ -656,6 +651,16 @@ class StageMixin:
                 why,
                 ", ".join(str(r.get("ref")) for r in refs),
             )
+
+    def _disk_full(self) -> dict[str, list[dict[str, Any]]]:
+        """Each host's full temporary disk spells (§4.6, TD-3460), a copy, the home's own as the room test reads it:
+        what the stage pass (§4.9c act 4) and the Queue's reading (TD-3462) take."""
+        disk_full = copy.deepcopy(self._host_rec.get("disk_full") or {})
+        if self._full_spells:
+            disk_full[self.host] = copy.deepcopy(self._full_spells)
+        else:
+            disk_full.pop(self.host, None)
+        return disk_full
 
     def _stage_call(self, loop: asyncio.AbstractEventLoop) -> Callable[..., Any]:
         """The host agent's call as the pass's thread makes it: the RPC dispatched on the loop with no session caller,
