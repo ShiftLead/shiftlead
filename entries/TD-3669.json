@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3669",
+ "holder": null,
  "branch": "build-td-3669",
  "pr": 6659,
  "entered_at": "2026-12-23T18:57:22Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "9285e8542156818cf8cbc686a96fc04f40fb6449",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9285e8542156818cf8cbc686a96fc04f40fb6449",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:57:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9285e8542, the head the last review read. The turns, the numbers, the moves and the refusal of a move with no scope do what TD-3669's Done when and design 4.4 and 4.5 say. I ran 339 tests in the 18 test files nearest the change, and lint: all pass. The precheck is green, main merges without a conflict, and the four screenshots show what their lines claim. Four findings, none blocking; 1 and 2 are the last review's, still open at this head. 1. (By reading; the last review saw it in a browser.) app.js restIn draws the stubs' cards with the latest reading's numbers beside drawn cards that keep their own, so after another session's claim one repo can show a number twice until Refresh or a move. main does the same. Cure: once the stubs are drawn, renumber from data-uprank with AO.qRenumber, as placeCards does. 2. docs/design/4.5-ui.md, screen 12, the opening line of 'Up next' still says 'in key order'; it is drawn in turns. 3. New: app.js mark() is slower on a Queue drawn whole. AO.qArrow calls AO.qMovingRepo with no nums, so every card's up and down arrow counts the whole order's numbers again. Timed in node, all the arrows of 400 cards over six repos take about 115 ms against 24 ms on main; a stubbed page marks only its drawn cards. mark() runs after each pick and move, so a phone will feel it more. Cure: count AO.qNumbers once in mark() and pass it through qArrow to qMovingRepo; with the count made once, a similar 400-card run fell from about 120 ms to 40 ms. 4. New: docs/design/4.4-host-agent.md, 'A move lands', 'As built' still says rank_move's neighbours are read 'in the order the page draws'. The home reads key order, and the Queue now draws turns.",
+   "by": "ao-shiftlead-protected-read-td-3669",
+   "to": "merge",
+   "head": "9285e8542156818cf8cbc686a96fc04f40fb6449",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3669",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:57:53Z",
+    "ended": "2026-12-23T19:07:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1049981,
+      "cache_write": 166504,
+      "input": 20,
+      "output": 9424,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7306
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:07:13Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3669": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9285e8542156818cf8cbc686a96fc04f40fb6449",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
