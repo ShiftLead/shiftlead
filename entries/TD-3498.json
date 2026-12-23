@@ -2,18 +2,19 @@
  "id": "TD-3498",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3498",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
- "entered_at": "2026-12-23T19:21:39Z",
+ "entered_at": "2026-12-23T19:27:19Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "e908e72de67eb426eb6340847e52147ee2064e91",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e908e72de67eb426eb6340847e52147ee2064e91",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T19:21:39Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e908e72de67eb426eb6340847e52147ee2064e91 (design only). 5 findings, 1 blocking. The first read's three are answered in the text, and the code names the design and TD-3760 cite exist (ticket.item's leads rule, _finds, _find_word, sessionorc.queue.refs, showHash, hidden(), showLine, CARD_FROM, qy); the counts of review, browser and promote hold at the head. 1. BLOCKING. The landing rule cannot be read for a scroll offset. \u00a74.5 screen 12, \"A landing waits for the answer\", states its condition on a target (\"the page is to land on a card or a completed line that the chips and the switch pass and the find does not\") and then says it holds \"for the scroll offset a Back or Forward load restores\". An offset names no card: app.js keeps it as a bare number (pagehide writes qy: window.scrollY) and the page itself restores it on one road only (the bootRest read, window.scrollTo(0, st.qy)); on every other Back load the browser restores the scroll before any script, and app.js sets no history.scrollRestoration. So the rule either never applies to an offset or applies to every load with find=, and the design does not say which; TD-3760 step 5 repeats \"where the find alone hides the target\" for qy, and none of its tests names the offset (only the #<id> and the stored \u2039 Queue place). Say when an offset waits (for instance: where the address carries find= and an ask is out, the offset is applied once the first answer is drawn, the page taking the restore from the browser), or drop the offset from the rule; then make TD-3760's step and tests match. 2. Not blocking. TD-2418's plain-words page is left saying what this design reverses. docs/synopses/TD-2418.md, which Paul reads for the Go that TD-2429 waits on, still says \"To do it, each card carries a short list of what it names\"; on the Queue the refs are now the server's and never sent. Amend that sentence in this pull request, as TD-2429's entry was amended. 3. Not blocking. Some words a card's page draws have no place and are not in the \"Not searched\" list: the page's line (group, place, repo, team), \"Held up by your answer, one review and a date, Dec 22\", a Waiting card's \"would be 4 in <repo>\", the priority word, \"35 of 45 done\" and \"4 notes\" (screen 12, \"The body, with nothing asked\" and \"The ticket card's page\"). TD-3760's first test holds every word the card's page draws to be in its places, so the builder must choose. Name them as the card's own words or as not searched. 4. Not blocking. The box's new words are half said. The \u00a74.5a row gives the placeholder (\"find in the cards\") and TD-3760 step 4 changes \"the box's placeholder and label\", but no passage gives the label, and screen 12's find bullet still reads \"a box, an id or words of a title\". 5. Not blocking. The synopsis's \"What it assumes\" leaves out the one the design leans on most: that a pass over every card's page words answers in under 300 ms at the live counts, which nothing measured; if it does not, the words need an index kept ahead of the ask. The synopsis also never says how fast, which the entry's Done when asks. No bullet is filler; the shape and the writing rule hold (31 non-blank lines, widest 120). Checked and found sound: the \u00a74.5a rows \"Queue page: filters, find\" and \"Card page\" carry the change with \"designed, not built\"; the history has its \u00a74.5 and \u00a74.5a lines; no code or page changed, so no UI check is owed; nothing here touches the primer.",
+   "by": "ao-shiftlead-second-read-td-3498",
+   "to": "design",
+   "head": "e908e72de67eb426eb6340847e52147ee2064e91",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T19:22:23Z",
+    "ended": "2026-12-23T19:27:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2305823,
+      "cache_write": 126054,
+      "input": 44,
+      "output": 18717,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2271
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T19:27:19Z"
   }
  ],
  "intent": null,
