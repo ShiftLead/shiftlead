@@ -2,17 +2,17 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-23T06:53:31Z",
+ "entered_at": "2026-12-23T06:55:57Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "86f2a5d40176c456a8833f019913a7c0803a3590",
+   "head": "adf49870ec1d64e1d17b275744226f6081f98ddb",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T06:53:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6570 at adf49870e. Changes wanted: 5 findings, 1 blocking. The precheck is green on this head and no code is changed. The second read's five are answered. 1 (blocking). \u00a74.4b, the state table. The order is answered (under 3 days), hidden, early, returned, first that holds. So an answer three days old on an entry that also names a blocker in flight reads `early`, not `returned`. It is then no work order (only `answered` and `returned` are, and TD-3597 offers only those), what the person answered is not drawn, and the director may answer it, since \"What it may answer\" allows `early` and *you answered* refuses only `answered` and `returned`. So a delegate can write over the person's own words, which today's *you replied* bound forbids. Put `returned` above `early`, or make any gate whose newest line is `answered` refuse a delegate and stay a work order, and have TD-3595 test it. 2. The pull request now conflicts with main in docs/design/5-configuration.md (#6564 added {cadence_guide} to the same sentence as TD-3623's note). Keep both. 3. TD-3594, agent-cadence's part, rewrites cadence \u00a72 and \u00a73 and two procedures but not files/docs/guides/. Those one-page guides tell a session to write on the board (session.md \u00a73.3, auditor.md \u00a73.1), and since #6564 a brief holds the guide's text. Name the guides in the list. 4. \u00a74.4b take-board table, the row \"A step or a look whose entry the person owns\": it carries the item to the entry's Step: alone. Only the entry-of-its-own case and the decision row say that a reply or decision on the item becomes `answered` and that due, hidden days and Doer go with it. Say the same for this row, or the person's reply on such a line is dropped at the move. 5. \u00a74.4b, A live check that is the person's to judge: it allows --step \"where more is left to check\" and then says *Works* archives the check. A **Step**'s Done only takes the gate off. Say *Works* archives on a last step alone, as TD-3598 does.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "design",
+   "head": "adf49870ec1d64e1d17b275744226f6081f98ddb",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T06:54:14Z",
+    "ended": "2026-12-23T06:55:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 375384,
+      "cache_write": 82238,
+      "input": 12,
+      "output": 2808,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3946
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 33643,
+      "cache_read": 3321112,
+      "cache_write": 277757,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7797
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T06:55:57Z"
   }
  ],
  "intent": null,
