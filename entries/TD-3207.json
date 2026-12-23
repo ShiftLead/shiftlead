@@ -2,20 +2,20 @@
  "id": "TD-3207",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3207",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3207",
  "pr": 6043,
- "entered_at": "2026-12-23T02:59:23Z",
+ "entered_at": "2026-12-23T03:02:48Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "061e8b358b401d5657ee19bdb233c47fb4eab4d7",
+   "head": "ac251cc781ec93c2b62f491d6097539d4a94ed04",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -1013,6 +1013,81 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T02:59:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "First read of #6043 at ac251cc78 (docs only; read by refs against the code, no tests run beyond the head's green precheck). Ready: the design covers the pill, the compact card, the team header and the Queue, tells the two limits apart, and the three builds are filed Part of TD-3207; the last reads' minor findings are answered. Two minor findings, neither blocking. (1) The synopsis leaves out a choice the person would see: the phone's switcher keeps a paused session under Idle, with limited \u00b7 80% only on its second line, while the synopsis says the filter and counts find both kinds. (2) The Location lines of the builds lag their steps: TD-3210 omits ui/phone.py and skill.md (steps 6 and 7), and TD-3209 omits sessionorc/agent_mail.py, where step 8's flag passes through _unanswered_of and _unanswered_at.",
+   "by": "ao-shiftlead-first-read-td-3207",
+   "to": "second-read",
+   "head": "ac251cc781ec93c2b62f491d6097539d4a94ed04",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3207",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.356 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T03:00:20Z",
+    "ended": "2026-12-23T03:02:48Z",
+    "models": {
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1614769,
+      "cache_write": 140169,
+      "input": 30,
+      "output": 12486,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8471
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 148,
+      "output": 81402,
+      "cache_read": 10612337,
+      "cache_write": 701822,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7441
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 92,
+      "output": 45369,
+      "cache_read": 5705079,
+      "cache_write": 622008,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5124
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T03:02:48Z"
   }
  ],
  "intent": null,
