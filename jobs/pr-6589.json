@@ -10,14 +10,11 @@
  "branch": "audit-fix/ao-grind/docs-audit/20261223T062830Z",
  "pr": 6589,
  "entered_at": "2026-12-23T09:09:31Z",
- "counts": {
-  "fact-check:changes-wanted": 3,
-  "build:work-pushed": 3
- },
- "moves": 6,
+ "counts": {},
+ "moves": 0,
  "offers": 0,
- "waits": "person",
- "person_line": "8a241cdf",
+ "waits": null,
+ "person_line": null,
  "verdicts": {
   "fact-check": {
    "head": "8add3e4fb3184d8ef3a8c481aec7a5c13c6da6fd",
