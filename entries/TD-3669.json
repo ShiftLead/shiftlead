@@ -2,17 +2,18 @@
  "id": "TD-3669",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3669",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3669",
  "pr": 6659,
- "entered_at": "2026-12-23T18:44:28Z",
+ "entered_at": "2026-12-23T18:57:22Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e960d1577ad94c8cdb26e0fac01f0e3b9e91aa1d",
+   "head": "9285e8542156818cf8cbc686a96fc04f40fb6449",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T18:44:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 9285e8542. The two blocking findings of the last review are answered: I reverted the three pieces of app.js (the re-top of a stub, the rest drawing a stub under a new id, the in-turn filter of the drag) in an exported copy, and stub_retopped, rest_renames_a_stub and the drag test past a card of two repos each fail; at the head they pass. The three stale sentences are fixed. At the head I ran the 11 test files the change touches or leans on (244 tests) and lint: all pass. The four screenshots show what their lines claim. Two findings, neither blocking: 1. After another session claims a card, reading the rest of Up next draws the stubs' cards with the latest reading's numbers beside drawn cards that keep their own, so one repo shows a number twice. Seen in a browser: with the 2nd card claimed and re-read, +n more up next gives samscrape 28, 29, 30, 30, 31. It lasts until Refresh or a move, and main's restIn does the same, so it is not a regression; but design 4.5 'The bar compares key orders' says the drawn copy keeps its own numbers until Refresh. Cure: in restIn, once the stubs are drawn, count the numbers from the drawn data-uprank and write them with AO.qRenumber, as placeCards does. 2. docs/design/4.5-ui.md, screen 12, the opening line of 'Up next' still says its cards are 'in key order'; they are now drawn in turns.",
+   "by": "ao-shiftlead-review-td-3669",
+   "to": "protected-read",
+   "head": "9285e8542156818cf8cbc686a96fc04f40fb6449",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3669",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T18:45:26Z",
+    "ended": "2026-12-23T18:57:22Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 858985,
+      "cache_write": 163340,
+      "input": 16,
+      "output": 9262,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6638
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 12242,
+      "cache_read": 1382974,
+      "cache_write": 176054,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.93
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-23T18:57:22Z"
   }
  ],
  "intent": null,
