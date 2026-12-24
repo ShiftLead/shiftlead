@@ -2,22 +2,29 @@
  "id": "TD-3153",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3153",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3153",
  "pr": 6523,
- "entered_at": "2026-12-24T02:26:32Z",
+ "entered_at": "2026-12-24T02:28:13Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "94549ea80f3c3b58ba2df9503c002d97dbb4a35e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -204,6 +211,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:26:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 94549ea80. I recomputed the 12-21 21:41 run, the 12:20 run and the 18.3h quiet run from the journal and origin/main, and the hourly averages, the 9 and 13 MiB/h slopes, the 828-969 range and the 40 merges all match. Runs before 12-20 07:24 have rotated out of the journal, so the other 18h quiet run (856) is only partly checked. The close follows Paul's recorded answer. Two minor findings, neither blocking. (1) minor: the reading stops at 2026-12-22 14:50, but the head was committed 2026-12-23 19:12 MST, and by then the journal held runs that do meet the bar: 12-22 19:38, 6.9h, 61 merges, a merge in every hour, after-trim hourly averages 878, 962, 1014, 1096, 1103, 1096, 1119 MiB; and 12-23 05:24, 5.0h, 31 merges, 913, 1037, 1038, 1023, 1050. 'No run read met the bar' is true of its window, but 'a longer busy run stays unread' leaves out that one was there to read, and that it stood about 200 MiB above the 870-900 the close rests on. The figures belong in TD-3805's reading. (2) minor: archiving removes TD-3153's Fix, and the open TD-3805 says to read the host agent 'as TD-3153's Fix describes'; after this merge that method is only in git history, so TD-3805 should carry it.",
+   "by": "ao-shiftlead-review-td-3153",
+   "to": "protected-read",
+   "head": "94549ea80f3c3b58ba2df9503c002d97dbb4a35e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3153",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:27:05Z",
+    "ended": "2026-12-24T02:28:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 132422,
+      "cache_write": 48315,
+      "input": 6,
+      "output": 1953,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4521
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:28:13Z"
   }
  ],
  "intent": null,
