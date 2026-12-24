@@ -2,22 +2,29 @@
  "id": "TD-2427",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2427",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2427",
  "pr": 6743,
- "entered_at": "2026-12-24T02:54:20Z",
+ "entered_at": "2026-12-24T02:57:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5588facddc6d00f7213af5dbe5e418fad30e0592",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:54:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5588facdd. Minor (1): docs/design/4.5a-controls.md, row 'Inbox row: ledger entry: Start session', still quotes the opening prompt as ending at 'what you would do first', with nothing said of the naming paragraph work.md now adds after it; \u00a74.5 screen 12 has it, so the row should say so or point there. Checked and no finding: the compiled render pattern equals main's, so no page draws differently and the UI check's reason for no screenshot and no width run holds; the 180 targeted cli, queue-start, inbox, brief and render tests I ran pass; the branch merges cleanly with main.",
+   "by": "ao-shiftlead-review-td-2427",
+   "to": "protected-read",
+   "head": "5588facddc6d00f7213af5dbe5e418fad30e0592",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2427",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:54:48Z",
+    "ended": "2026-12-24T02:57:33Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 295988,
+      "cache_write": 89792,
+      "input": 10,
+      "output": 3693,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8514
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:57:33Z"
   }
  ],
  "intent": null,
