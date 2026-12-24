@@ -17,3 +17,7 @@ cards, and a priority change does not move a placed card at all.
 the person meant, `ao rank TD-n --above TD-m`, then list again and tell them the place. The order is the person's:
 move a card only where they asked for it. `ao rank` moves an *Up next* card within its own repo,
 and an unattended session is refused it (design §4.7).
+
+*Lands within a minute* is no proof: a move between two cards of one rank key is dropped with only a journal line
+(TD-3906, seen 2026-12-24 with `--top`). So read `ao rank --list` again after that minute, and where the place did not
+change, name the next card down with `--below`.
