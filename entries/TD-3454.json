@@ -2,22 +2,29 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3454",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T13:05:26Z",
+ "entered_at": "2026-12-24T13:08:42Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "c9ca9cd809653fc57b70b1a5a7c61f6e26193a8f",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T13:05:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6813 at c9ca9cd8. The bar arithmetic (91.5% / 46% / 11%) checks out and the synopsis fits its length and width. Three findings block, four are minor. 1. (build-changing) The brief's hash will not be stable. Design \u00a74.9b hashes \"the composed prompt with the case's entry id left out\". The stage template's {cadence_guide} holds the resolver command as cadence.typed() writes it, shlex.join([sys.executable, LAUNCHER, ...]) (src/sessionorc/cadence.py:167-175; used by repoconfig.cadence_guide), so the prompt carries this checkout's absolute venv and source paths. The same brief run from another worktree gets another hash: --continue, \"refused where the model, the brief or the set has changed\", refuses after a session is replaced, and rows show two briefs where there is one. Say what is normalised out of the hashed text (or hash the template, the project brief and the guide's text), and hold it in TD-3883's Done when. 2. (build-changing) The synopsis says what the design does not. docs/synopses/TD-3454.md, What it assumes, third bullet: \"if it is dear, fewer tries are made and the result says less\". The design has no such road: the bar is 20 of 24, and a run with --attempts \"is printed and recorded nowhere\", so fewer tries can never hold. Say what really follows (the set or the bar changes, the latter only on the person's answer). 3. (build-changing) \"it has a live builder's reach on this machine, but for the forge, GH_CONFIG_DIR naming an empty directory\" is not true. That variable only moves where gh looks for its login. The unsandboxed session can still read ~/.config/gh/hosts.yml or unset the variable, and SSH and glab logins are untouched (SSH_AUTH_SOCK is set in a session here). This is the safety line the person's Go rests on: say that only gh's default login is hidden, or say what else is cut. 4. (minor) The JSON record holds \"the tool and its version\", but TD-3883 step 3 creates the session with no stage or team, and the host agent reads tool_version only for a seat or stage launch (src/sessionorc/agent.py:2626). Say the judge reads the adapter's tool_version itself. 5. (minor) regression asks for \"at least one failed test\", and names only a failed import or an empty run as not counting. unittest tells a failure from an error; a correct test for a bug that raises ends as an error. Say whether an error counts, or two builders score cases 2 and 7 differently. 6. (minor) The synopsis leaves out a choice the person would weigh: models already building when TD-3885 lands stand, with no run. 7. (minor) TD-3454's Done when says the two models are run \"and the bar set from them\", while the design fixes the bar beforehand and lets only the person change it. Reword the Done when to match.",
+   "by": "ao-shiftlead-first-read-td-3454",
+   "to": "design",
+   "head": "c9ca9cd809653fc57b70b1a5a7c61f6e26193a8f",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T13:06:02Z",
+    "ended": "2026-12-24T13:08:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 446276,
+      "cache_write": 87133,
+      "input": 14,
+      "output": 8851,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4817
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T13:08:42Z"
   }
  ],
  "intent": null,
