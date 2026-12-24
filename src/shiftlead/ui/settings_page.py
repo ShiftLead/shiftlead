@@ -1203,6 +1203,7 @@ def host_card(raw: Mapping[str, Any], local: hosts.Host, home: str, nodes: Mappi
         _row("seat_root", local.seat_root or "unset", is_default="seat_root" not in raw),  # §4.6, TD-2082
         _row("copies_root", local.copies_root or "off", is_default="copies_root" not in raw),  # §4.6, TD-2626
         _row("scratch_keep_hours", local.scratch_keep_hours, is_default="scratch_keep_hours" not in raw),
+        _row("work_keep_days", local.work_keep_days, is_default="work_keep_days" not in raw),  # §4.6, TD-3856
         _row("worktree_keep_days", local.worktree_keep_days, is_default="worktree_keep_days" not in raw),
         _row("cache_keep_days", local.cache_keep_days, is_default="cache_keep_days" not in raw),
         _row("identity", identity.mode_of(local.identity), is_default="identity" not in raw),  # §4.8a, TD-2652

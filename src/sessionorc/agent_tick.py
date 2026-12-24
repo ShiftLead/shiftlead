@@ -38,6 +38,7 @@ from sessionorc import (
     homesweep,
     hosts,
     installread,
+    keptwork,
     link,
     logins,
     mail,
@@ -7723,6 +7724,13 @@ class TickMixin:
             self._host_rec.pop("seats_told", None)
         return True
 
+    def _work_saver(self, pressure: bool = False, dry: bool = False) -> keptwork.Saver | None:
+        """One pass's saver of ended runs' git work (§4.6, TD-3856), the default-path home's alone (`_work_scope` where
+        a test gives it): every home's agent walks the shared root, and a scratch home would take another's work with
+        it. None: a directory with git work is kept."""
+        scope = self._work_scope if self._work_scope is not None else cachesweep.default_home()
+        return keptwork.Saver(paths.home(), self.host, pressure=pressure, dry=dry) if scope else None
+
     def _reclaim(self, pool: str, start: float, named: dict[str, tuple[str, float | None]]) -> bool:
         """One reclaim, in a thread, under its own lock; its line in `disk.json`, weak passes folded. False where
         another holds the lock and none ran."""
@@ -7743,6 +7751,7 @@ class TickMixin:
                 lambda: diskbook.share_free(pool),
                 time.time(),
                 self._sweep_lock,
+                saver=self._work_saver(pressure=True),
             )
             end = diskbook.share_free(pool)
             weak = self._pressure_backoff.after(start, end, got["skipped"], time.time())
@@ -7862,6 +7871,8 @@ class TickMixin:
             out["no_memory"] = True
         else:
             out["memory"] = memory
+        if saved := keptwork.reading(paths.home()):  # §4.6 *Reading it back*, TD-3856
+            out["kept_work"] = saved
         out["left_behind"] = self._left_view()  # §4.6 *Told what finished sessions left running*, TD-2137
         out["full"] = list(self._full_spells)  # §4.6 *A full pool stops every command*, TD-3460: always carried
         return out
@@ -8031,6 +8042,7 @@ class TickMixin:
                     tallies["scratch"].unlisted = True
                     log.warning("scratch removal skipped: %s named no transcript roots", ", ".join(blind))
                 else:
+                    saver = self._work_saver(dry=dry)  # §4.6 *An ended run's git work is saved* (TD-3856)
                     for root in roots:
                         kept += scratch_mod.sweep(
                             root,
@@ -8043,6 +8055,7 @@ class TickMixin:
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
+                            saver=saver,
                         )
                     if croot := self._copies_root():  # §4.6 *A seat's copies lie on disk*: twins by their run's record
                         kept += scratch_mod.sweep(
@@ -8060,7 +8073,10 @@ class TickMixin:
                             dry=dry,
                             deadline=deadline,
                             size_live=True,  # `keep_alive` walks the pools alone, so a live twin is sized here
+                            saver=saver,
                         )
+                    if saver is not None:  # after every root, so the ones not tried yet go first
+                        kept += saver.flush(deadline=deadline)
                     for root in roots:  # §4.6 *A live seat's rebuildable copies*, part 3
                         kept += scratch_mod.release(
                             root, paths.home(), troots, time.time(), tallies["scratch"], dry=dry, deadline=deadline
@@ -8101,6 +8117,9 @@ class TickMixin:
                     deadline=deadline,
                     repos=lambda: list(self._repos.items()),
                     transcripts=None if blind else troots,
+                )
+                keptwork.expire(  # §4.6 *How long*: a rule of its own, which `runs_keep_days: 0` leaves on
+                    paths.home(), hosts.local_host().work_keep_days, now.timestamp(), tallies["home"], dry=dry
                 )
             except Exception:  # noqa: BLE001 — the home rule never stops the rest of the sweep
                 tallies["home"].unlisted = True
