@@ -262,7 +262,9 @@ reach:                                        # §4.5b *The setting*: the person
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
 - The person's saved prompts: `~/.shiftlead/prompts/*.md` on the home (`$SHIFTLEAD_HOME/prompts/`), one prompt a file, written in the person's
   editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247, built by TD-3248). ShiftLead
-  writes nothing there but the two prompts it makes with the folder where there is none, and **+ New**'s empty file. ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
+  writes nothing there but the two prompts it makes with the folder where there is none, **+ New**'s empty file, and,
+  on the person's press alone, a default prompt's new version or a default they do not have (§4.5 *An update is offered,
+  never made*, TD-3382; *designed, not built*, TD-3876). ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
   `agentorc`, is read by nothing; `ao org check` names a registered checkout that holds only it (TD-553):
 
