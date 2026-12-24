@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3592",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
  "entered_at": "2026-12-24T05:55:38Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "head": "6e4e0e2bd7afbd631feb2f642e0908671b4376bf",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -557,6 +557,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:55:38Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 6e4e0e2bd. Claims about today's code hold on origin/main (which has moved since the merge base, with no conflict in a merge-tree): the start reads no account, the replay takes the launch record's stop time and wrap-up words, the tick writes a passed team instant back on an earlier record, cap_window has no age test, only the home's tick starts scheduled records, and set_start does not check 'now' against the stop time. TD-3592's Done when is met: \u00a76 says what a capped or gated start does and TD-3810 builds it. 1 minor: docs/design/4.5a-controls.md line 16 (the press rule) still lacks 'and not waiting for its account', which \u00a74.5 gained; TD-3810 item 8 covers the behaviour.",
+   "by": "ao-shiftlead-fact-check-td-3592",
+   "to": "merge",
+   "head": "6e4e0e2bd7afbd631feb2f642e0908671b4376bf",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:56:09Z",
+    "ended": "2026-12-24T05:57:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 838777,
+      "cache_write": 111683,
+      "input": 20,
+      "output": 9359,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6243
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 15815,
+      "cache_read": 1709132,
+      "cache_write": 130551,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8513
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:57:49Z"
   }
  ],
  "intent": null,
@@ -616,5 +669,10 @@
   }
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6e4e0e2bd7afbd631feb2f642e0908671b4376bf",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
