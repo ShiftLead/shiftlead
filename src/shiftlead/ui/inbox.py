@@ -3558,10 +3558,8 @@ def inbox_sections(
     at = now or datetime.now(UTC)
     # each mail entry's repo, which its bare refs link by (§4.10 *The text's own repo*, TD-2428): whatever `cards` holds
     entries, handed = list(entries), list(handed)
-    # the entries alone first: one derivation with `ledger_for_you`'s, inside a build (TD-3410)
-    text_repos(entries, fleet, roots)
-    if handed:
-        text_repos(handed, fleet, roots)
+    # one derivation with `ledger_for_you`'s, inside a build: the same items in the same order (TD-3410)
+    text_repos([*entries, *handed], fleet, roots)
     out: dict[str, list[dict[str, Any]]] = {k: [] for k in INBOX_SECTIONS}
     # a stuck decided line is drawn on its own row (§6 rule 13 *What the person sees*, TD-1497 slice 2)
     states, boards = stuck_onto_boards(list(states), boards)
@@ -4155,7 +4153,9 @@ def ledger_for_you(
         if isinstance(r, dict)
     }
     # a question's bare `TD-n` is its asker's repo's, as the Queue's reading links it (TD-1509)
-    askers = queue_mod.asker_repos(questions, fleet, queue_mod.repo_roots(every if every is not None else repos))
+    askers = queue_mod.asker_repos(
+        [*questions, *handed], fleet, queue_mod.repo_roots(every if every is not None else repos)
+    )
     boards, claims, alive = _hold_inputs(readings, fleet, now)
     # what reads every repo's ledger and boards, once a build where none of them moved (TD-3245)
     held = kept if every is None else None  # the Repo page's one repo keeps nothing
