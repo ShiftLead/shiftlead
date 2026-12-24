@@ -2,19 +2,19 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3454",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T14:08:17Z",
+ "entered_at": "2026-12-24T14:11:20Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
+   "head": "55c3475eb3b2b5d81d61afaa71dd69adf44f1140",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
@@ -302,6 +302,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T14:08:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 55c3475eb. 1 build-changing, 2 minor. (1) build-changing, design \u00a74.9b 'The first complete run counts' and TD-3883: '--go' is refused where the table holds a complete row of the same tool, model, brief and set, before any session starts. But the row's model is the one the first session's record reports (a full versioned id), while before a run the judge holds only the optional '--model' family, or nothing. One builder would match by family, which refuses a new version of sonnet although the design says a new version is a new model, and leaves only '--again', kept for the person's word; another cannot refuse at all without '--model', or would start a session first. Say what is compared before the run (for example, require a full model id as '--model' and hold the reported one to it, or check the row after the first session reports and stop there, uncounted). '--continue' refusing a changed model needs the same answer. (2) minor, 'unseen' and 'The judge runs what a model wrote only in a sandbox': the design says the path check 'is all that guards' the hidden tests and references, but the judge also lays hidden tests out in its own scoring tree, and other attempts' clones and bare origins (three at once, several of one case) are on disk under paths that need not hold 'tests/judgment'. An unsandboxed session that reads one passes 'unseen'. Say where those trees lie and have the check cover them, or say they are unguarded. (3) minor, TD-3883 Done when: no test is asked for the account-limit or refused-create attempt being left uncounted and ending the run, for the sandbox's 60 s and 2 GB bounds, or for '--seat' being refused, so a build missing any of them meets it.",
+   "by": "ao-shiftlead-first-read-td-3454",
+   "to": "design",
+   "head": "55c3475eb3b2b5d81d61afaa71dd69adf44f1140",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T14:08:40Z",
+    "ended": "2026-12-24T14:11:20Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 720263,
+      "cache_write": 120778,
+      "input": 18,
+      "output": 10786,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6631
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 46,
+      "output": 37926,
+      "cache_read": 2077180,
+      "cache_write": 223363,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4805
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T14:11:20Z"
   }
  ],
  "intent": null,
