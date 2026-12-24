@@ -2,17 +2,17 @@
  "id": "TD-3841",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3841",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3841",
  "pr": 6798,
- "entered_at": "2026-12-24T08:58:31Z",
+ "entered_at": "2026-12-24T09:02:14Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b1c0852b41784651b3ecf82185ad1497dbd93dec",
+   "head": "2a27a9e08e6cf3a81d91a7e70a447d203743bddd",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:58:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2a27a9e08. 1. [build-changing] \u00a74.9c 'The act': where the record names no pull request, step 1 closes the one Ways in's match finds, but nothing writes its number on the record before step 3. If step 2 then fails (the design allows for a failed write) or the pass crashes, the next pass no longer finds an open one, and the mark's case runs ahead of found-pr. So the Log line and set_aside miss it, the design session is never told where the code is, and a stale open reading can put it back on the record. 'A pass after a crash finds what is done and goes on' is false here. Fix: put the found branch and pr on the record before closing, and have TD-3852 test a failed entry write after closing a match-found pull request. 2. [minor] 'no-design-needed sends it back to Build on a fresh branch': a stage session's worktree and branch are named build-td-<n>, and sessionorc/gitinfo.py ensure_worktree reuses an existing worktree or local branch as it stands. Where the build's was not reaped (uncommitted or unheld work), the later build starts on the set-aside code. Say so, or have TD-3852 clear it. 3. [minor] docs/synopses/TD-3841.md says Back to design will close a half-built pull request, with no condition. \u00a74.4b and TD-3853 close one only where the home writes the entry (a repo moved to Ledgerboard 4); elsewhere it closes none. The same applies to the bullet about the repo's own flow. 4. [minor] The synopsis 'What it assumes' omits what 'kept' rests on: the forge keeping a closed pull request's commits after its branch is deleted. Its only bullet, about wanting to approve the design, is not an assumption the design makes.",
+   "by": "ao-shiftlead-first-read-td-3841",
+   "to": "design",
+   "head": "2a27a9e08e6cf3a81d91a7e70a447d203743bddd",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:59:10Z",
+    "ended": "2026-12-24T09:02:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1640620,
+      "cache_write": 136780,
+      "input": 30,
+      "output": 15945,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8707
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 16550,
+      "cache_read": 1083257,
+      "cache_write": 150040,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.874
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:02:14Z"
   }
  ],
  "intent": null,
