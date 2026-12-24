@@ -2,18 +2,19 @@
  "id": "TD-3829",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3829",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3829",
  "pr": 6803,
- "entered_at": "2026-12-24T13:37:19Z",
+ "entered_at": "2026-12-24T13:41:10Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "d612a7ba175450715e55cc09ebf6422f791408be",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d612a7ba175450715e55cc09ebf6422f791408be",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T13:37:19Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at d612a7ba175450715e55cc09ebf6422f791408be, docs only, against TD-3829's Done when, \u00a74.4b and docs/synopses/README.md. \u00a74.4b now says both things the entry asks: who numbers (Giving the number) and how a move is judged (Which rules judge a pull request; The merge check on the pull request that moves a repo). Telling the two repos is TD-3868's, Part of this entry. The third read's four findings are answered in the text. The synopsis has 33 non-blank lines, 119 columns at most, five sections in order, and says nothing the design does not. No control of \u00a74.5a is added. 4 findings, all minor. 1. minor: \u00a74.4b 'gates, what has come since' with 'A move that has fallen behind'. The row fails on any change to an open board item that is no note, and each put-back changes the head, so the move is read again. On origin/main the board's item files changed in 31 commits on 12-22 and 47 on 12-23 (local days); of the 79 gaps between such commits since 12-22, 64 are under an hour and the longest is 157 minutes. This repo moves first, so its move will mostly reach the flow's limit and go to the person, and the text does not say what the person can then do (hold new asks while it merges, or merge and leave the rest to the entry of 'What lands between the check and the merge'). 'May happen more than once' understates it; say what the person does, in the design and in the synopsis's 'What you will see'. docs/history/TD-3829.md's '181 commits that day and its board in 45' is 12-23's count (186 and 47 as I count it), under a line dated 12-24. 2. minor: 'Giving the number', step 4, 'The branch is deleted once that has merged' names no lease, where step 3's delete does. A branch whose pull request was open over ten minutes can be taken over the moment it merges, and a plain delete then removes the taker's lock and closes its pull request. Nothing is numbered twice, but ids and a pass are spent; say the delete names the merged commit. 3. minor: the 'person' row says Answered by: and Not answers: are compared by value, a missing line being its default, and then 'Any difference fails it, a line the board did not have among them'. A ledger that writes 'Answered by: owner' where the board had no line passes by the first sentence and fails by the second. Say the second is for People: and Delegates:. 4. minor: I agree with the first read's finding on docs/briefs/techlead-context.md: 'Besides the home's own pull request for a press' leaves out the other pull requests the one verdict passes with no review (\u00a74.4b 'One verdict passes the tool's own pull requests').",
+   "by": "ao-shiftlead-second-read-td-3829",
+   "to": "fact-check",
+   "head": "d612a7ba175450715e55cc09ebf6422f791408be",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3829",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T13:37:45Z",
+    "ended": "2026-12-24T13:41:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 478150,
+      "cache_write": 80923,
+      "input": 14,
+      "output": 12753,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9006
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T13:41:10Z"
   }
  ],
  "intent": null,
