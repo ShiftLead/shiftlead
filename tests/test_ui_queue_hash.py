@@ -143,7 +143,7 @@ def test_a_qualified_id_takes_a_bare_tail_match_only_where_its_qid_is_it(tmp_pat
 
 def test_a_reference_press_on_the_queue_pushes_the_address_and_shows_it():
     js = JS.read_text()
-    at = js.index('e.target.closest(\'a.reflink[href^="/queue#"]\')')
+    at = js.index("e.target.closest('a.reflink[href^=\"/queue#\"]')")
     press = js[at : js.index("return;", at)]
     assert "e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1" in press
     assert "history.pushState(" in press and "showHash();" in press
