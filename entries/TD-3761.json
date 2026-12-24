@@ -2,22 +2,29 @@
  "id": "TD-3761",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3761",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3761",
  "pr": 6850,
- "entered_at": "2026-12-24T21:00:02Z",
+ "entered_at": "2026-12-24T21:06:25Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "dc445b3a1475275461fb6bf51f906b7446d286d4",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T21:00:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dc445b3a. One finding must be fixed; three are minor. 1. build-changing: in a long paragraph the page does not scroll to the match. `AO.findMark` (src/shiftlead/ui/static/app.js) calls `first.node.parentElement.scrollIntoView({ block: \"center\" })`, which centres the whole paragraph and not the matched words. Where the paragraph is taller than the window, a match near its start or end is off the screen. Measured on the PR's own fixture at 390x800, with one paragraph and the typed word at its end: at about 1,030 characters the match is in view; at about 1,550 its top is at 843 px, below the 800 px window; at about 3,900 it is at 1431 px. It is the same for `in=context` and `in=notes`. Design \u00a74.5 *The line opens the match* says the page scrolls to the match, and the entry's Done when has the line open the page at a match. Of the 673 files under docs/user_attention, 57 hold a line over 1,500 characters, so such text is real. Fix: scroll by the match's own Range rectangle, which also works without `CSS.highlights`, and add a phone-width test with a paragraph taller than the window and the word at its end. The present test passes because every fixture text is a few words long. 2. minor: typed words inside folds that stay shut are never marked. `findMark` drops the hits with no client rects after it shuts the other folds again, and marks only on the first draw, so a person who then opens another fold sees no marks there. The design says the page marks the typed words. A range in a closed fold does no harm, so the filter can go. 3. minor: no test opens a synopsis past its first section. The fixture's synopsis has one section, so the `.qsynrest` / `showRest` path and its part of the re-read comparison are untested. I ran it with two sections at 390 px: it opens, and Show less, Show the rest and re-reads all stay \"up to date\". 4. minor: the Done when asks for shots in both themes and at both widths. The four committed are desk in light and phone in dark only, and none shows a closed fold opened by the link. Checked and sound: the PR's browser test passes here, as do test_queue_card_find_drawn.py and test_ui_page_bytes.py; the precheck is green on this head; the design rows, the history and the screenshots match what is built.",
+   "by": "ao-shiftlead-review-td-3761",
+   "to": "build",
+   "head": "dc445b3a1475275461fb6bf51f906b7446d286d4",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3761",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T21:00:51Z",
+    "ended": "2026-12-24T21:06:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 608612,
+      "cache_write": 103885,
+      "input": 16,
+      "output": 8650,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1259
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:06:25Z"
   }
  ],
  "intent": null,
