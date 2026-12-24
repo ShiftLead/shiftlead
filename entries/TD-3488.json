@@ -2,17 +2,18 @@
  "id": "TD-3488",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3488",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3488",
  "pr": 6809,
- "entered_at": "2026-12-24T18:34:46Z",
+ "entered_at": "2026-12-24T18:47:58Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "faf4541ff58c9cd4106039f13caec9224366c327",
+   "head": "90425dac60019afe3fc8b1da809165e217fe0577",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T18:34:46Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 90425dac6. The four findings of the read at faf4541ff are fixed, and each has a test. The four changed test files pass here (22), the browser test among them, and the precheck is green on this head. For you, the fold and the landing places also held on a made-up ledger of owned, anchor, settling, team-less, decision-kind and blocked entries, with For you equal to the count the bar uses. 1. minor: a row in the fold *no lane takes these* for an `Owner: anchor` build still reads the kind word *pickable* (its list label, seen in the fold screenshot), beside a flag saying nobody takes it, while the bar counts it *other*. A later change could draw the counted kind word there.",
+   "by": "ao-shiftlead-review-td-3488",
+   "to": "protected-read",
+   "head": "90425dac60019afe3fc8b1da809165e217fe0577",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3488",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T18:35:29Z",
+    "ended": "2026-12-24T18:47:58Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 281437,
+      "cache_write": 65499,
+      "input": 10,
+      "output": 3482,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6499
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 11495,
+      "cache_read": 1423596,
+      "cache_write": 148281,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.701
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T18:47:58Z"
   }
  ],
  "intent": null,
