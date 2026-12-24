@@ -2,18 +2,19 @@
  "id": "TD-2418",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2418",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-2418-builds",
  "pr": 6716,
- "entered_at": "2026-12-24T01:19:48Z",
+ "entered_at": "2026-12-24T01:23:49Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -506,6 +512,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:19:48Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 1d24e9c7e178. 1 minor finding, the same one the first read raised and still open: docs/synopses/TD-2418.md no longer says two limits the design keeps and the earlier synopsis listed under What it rules out: on the Queue a number written only as code or inside a link a session wrote is not found (TD-2429's Done when; design 4.10's reference reader skips both), and 'other work' lines stay hidden during a find (4.5 screen 12). Fix: put both back under What it rules out; the page has 34 of its 40 lines. Nothing build-changing: the design, 4.5a row, 4.7, glossary, history and the four builds' text match the code at the head (entryid as the one place for an id's form, onCard's bare-tail lookup and data-qid, qIdsHave on ticket cards, stubs and completed lines, the kept Inbox rows, the archive's month files kept 90 days past month end), and the TD-3498 design (#6671) does rewrite TD-2429's step 3 as the body says.",
+   "by": "ao-shiftlead-second-read-td-2418",
+   "to": "fact-check",
+   "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:20:33Z",
+    "ended": "2026-12-24T01:23:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2125244,
+      "cache_write": 114031,
+      "input": 40,
+      "output": 13108,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7742
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:23:49Z"
   }
  ],
  "intent": null,
