@@ -314,8 +314,10 @@ def _rows():
     yield "ask", "needs", mail(**all_of())
     yield "steer", "needs", mail(kind="steer", **all_of())
     yield "note", "fyi", mail(kind="note", **all_of())
-    yield "passed up", "needs", mail(
-        passed_up=True, recommend={"by": "s-2", "text": said("go"), "question": f"Shall {n()} go?"}
+    yield (
+        "passed up",
+        "needs",
+        mail(passed_up=True, recommend={"by": "s-2", "text": said("go"), "question": f"Shall {n()} go?"}),
     )
     yield "handed", "waiting", mail(handed_row=True, holder_name=said("h"), holder_doing={"text": said()}, about=n())
     yield "waiting", "waiting", mail(asker_doing={"text": said()}, about=n(), holder_waits=said("waits:"))
