@@ -5,7 +5,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-job-board-25b2fc2d",
  "branch": "job-board-25b2fc2d",
  "pr": 6780,
  "entered_at": "2026-12-24T05:30:35Z",
@@ -13,7 +13,7 @@
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "person_line": null,
  "verdicts": {},
