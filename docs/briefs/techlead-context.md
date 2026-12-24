@@ -176,7 +176,9 @@ Every PR gets an **independent review** by the repo's `review-model` (code: roun
 or a **fact-check** by its `fact-check-model` (docs: `get fact-check-model`), recorded
 as a PR comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <model> · <code|docs> ·
 <n> findings` and which is never edited; merge only when `agent-cadence run check_cadence.py --pr
-N` exits 0. **Which PRs a review stage reads before they merge is the team's flow's to say** (design §4.9c): a
+N` exits 0. GitHub will refuse a merge too where the head carries no passing `cadence/precheck` status, on this repo,
+agent-cadence and ledgerboard, whoever merges (design §4.9c *What the forge itself refuses on main*, TD-3750; designed,
+not built, TD-3827 turns it on); it asks for nothing else, so the merge check is still run. **Which PRs a review stage reads before they merge is the team's flow's to say** (design §4.9c): a
 review stage reads every PR that comes to it, held or not, except one with `only-when: protected-files`,
 which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*); in a
 flow with no review stage, the builder's own independent review is the only read. One kind is to merge with no read
