@@ -2,69 +2,21 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T14:19:55Z",
+ "entered_at": "2026-12-24T16:08:43Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix it, one more round": {
-   "blocked": true
-  },
-  "Drop the sandbox work": {
-   "archive": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "9eb29622c3bd-10a9309c55b31942",
-  "ask": "Should the sandbox design go back once more to stop sandboxed agents starting sessions on your own machine?",
-  "context": "Read at 9a1c98c6a10737c6b0c60a7c794b68ecff30dfa5. Two findings, one build-changing. 1. build-changing: a sandbox agent can leave the sandbox by asking the home for a session. \u00a74.4a \"A node forwards; the home answers\" sends a session's `create` to the home, where \"a create lands on the node unless it names a host\". The code bears it out: `agent_remote._forwarded` only does `p.setdefault(\"host\", host)`, and its node bound applies to a person alone. The gate (`mail.py`, the `create` branch) asks for `control` and grant attenuation only, and `rpc_create` takes `argv`, `adapter: shell` and any `dir`. So a lead or tech lead in a sandbox node (or anything there acting as one: sessions in one node are one account) can run `ao new x --host <home> -d ~ --adapter shell --unattended`, then `ao send` it commands as its controller. Those run on the home with the person's rights, and `ao msg` from that shell carries any secret back. The new test in `create` (*No session the home acts for starts there*) looks only at the named checkout and its worktrees, so any other directory passes. The design's \"what it does not do\" says nothing of this, TD-3886 and TD-3879 build nothing against it, and the synopsis says agents hold placeholders. It also contradicts \u00a74.4a *A node that carries no person*: \"the home ... runs no untrusted session at all\". Fix in the text and a build's Done when: a call forwarded from a sandbox node creates, and acts, on that node's records alone (refuse a `host` that is not its own, and an act on another host's record), with a test from a session holding `control`; or say what may still cross and why it is safe, and put it in the synopsis. 2. minor: hooks are not the only way git runs a checkout's own code. A `filter.*`, `merge.*.driver`, `diff.*.textconv` or `core.fsmonitor` in the person's git config that names a script of the tree is run by the pull, a worktree add or a merge tree, and `.gitattributes` (tracked, so an agent's to change) chooses which paths reach a filter or driver. `core.hooksPath=/dev/null` stops none of them, so \"The home starts nothing for that repo that a commit to it can write\" is too wide. Close it (a lack, or an override in the same seam) or name it under what stays.",
-  "answers": {
-   "Fix it, one more round \u2014 A designer session makes the home refuse such requests from a sandbox, or says why some are safe, and it is read again.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Drop the sandbox work \u2014 The home archives the entry and closes pull request 6812, so agents keep holding real secrets as they do now; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A design for running a repo's agents in a small virtual machine, holding stand-ins instead of your real secrets, so merged or misbehaving agent work cannot read them.",
-   "rounds": [
-    "First read, 24 December: The image was built from your own folder, with its secret files, and your machine still ran some of the repo's code.",
-    "First read, 24 December: Agents' sessions could still start on your machine inside that repo's folder and run its code there.",
-    "First read, 24 December: A changed image recipe could be built unasked, git protections reached your own sessions, and the plain summary omitted the recipe.",
-    "First read, 24 December: A lead agent in the sandbox can ask your machine to start a shell outside that folder and send it commands."
-   ],
-   "open": "The design does not limit what sandboxed agents may start on your machine. A smaller point, that some personal git settings could still run the repo's code, is also open.",
-   "links": [
-    "[Pull request #6812](https://github.com/ShiftLead/shiftlead/pull/6812)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/9a1c98c6a10737c6b0c60a7c794b68ecff30dfa5/docs/synopses/TD-3270.md)"
-   ],
-   "full": "Read at 9a1c98c6a10737c6b0c60a7c794b68ecff30dfa5. Two findings, one build-changing. 1. build-changing: a sandbox agent can leave the sandbox by asking the home for a session. \u00a74.4a \"A node forwards; the home answers\" sends a session's `create` to the home, where \"a create lands on the node unless it names a host\". The code bears it out: `agent_remote._forwarded` only does `p.setdefault(\"host\", host)`, and its node bound applies to a person alone. The gate (`mail.py`, the `create` branch) asks for `control` and grant attenuation only, and `rpc_create` takes `argv`, `adapter: shell` and any `dir`. So a lead or tech lead in a sandbox node (or anything there acting as one: sessions in one node are one account) can run `ao new x --host <home> -d ~ --adapter shell --unattended`, then `ao send` it commands as its controller. Those run on the home with the person's rights, and `ao msg` from that shell carries any secret back. The new test in `create` (*No session the home acts for starts there*) looks only at the named checkout and its worktrees, so any other directory passes. The design's \"what it does not do\" says nothing of this, TD-3886 and TD-3879 build nothing against it, and the synopsis says agents hold placeholders. It also contradicts \u00a74.4a *A node that carries no person*: \"the home ... runs no untrusted session at all\". Fix in the text and a build's Done when: a call forwarded from a sandbox node creates, and acts, on that node's records alone (refuse a `host` that is not its own, and an act on another host's record), with a test from a session holding `control`; or say what may still cross and why it is safe, and put it in the synopsis. 2. minor: hooks are not the only way git runs a checkout's own code. A `filter.*`, `merge.*.driver`, `diff.*.textconv` or `core.fsmonitor` in the person's git config that names a script of the tree is run by the pull, a worktree add or a merge tree, and `.gitattributes` (tracked, so an agent's to change) chooses which paths reach a filter or driver. `core.hooksPath=/dev/null` stops none of them, so \"The home starts nothing for that repo that a commit to it can write\" is too wide. Close it (a lack, or an override in the same seam) or name it under what stays.",
-   "recommend": "Fix it, one more round",
-   "because": "The fix is a narrow rule, and without it the sandbox would not protect your secrets, which is the reason for building it.",
-   "by": "ao-shiftlead-first-read-td-3270"
-  },
-  "at": "2026-12-24T14:24:29Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix it, one more round \u2014 A designer session makes the home refuse such requests from a sandbox, or says why some are safe, and it is read again.",
  "verdicts": {
   "first-read": {
    "head": "9a1c98c6a10737c6b0c60a7c794b68ecff30dfa5",
@@ -537,6 +489,15 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T14:24:29Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix it, one more round \u2014 A designer session makes the home refuse such requests from a sandbox, or says why some are safe, and it is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-24T16:08:43Z"
   }
  ],
  "intent": null,
@@ -581,5 +542,7 @@
   }
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
