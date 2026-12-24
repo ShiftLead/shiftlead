@@ -2770,7 +2770,8 @@ def test_a_start_counts_every_lane_it_creates_by_kind_the_managers_too(world, ca
 def test_the_lanes_line_counts_only_the_teams_own_entries(world, capsys):
     """§4.4 *An entry names its team* (TD-730, TD-762; TD-773): the pre-start count reads each entry's
     `team` against the team starting — an entry tagged for another team is not its lane's, one tagged for
-    it (case-folded) or untagged is — so the line and `roles[...]["n"]` hold only the team's own."""
+    it (case-folded) or untagged is — so the line and `roles[...]["n"]` hold only the team's own. Nor does
+    it hold the person's, though the lane matches one (§4.4 *The test*, TD-3487)."""
     tmp_path, state = world
     checkout = str(tmp_path / "shiftlead")
     build = {"pickable": "yes", "kind": "build", "owner": "grinder", "for_page": "pickable"}
@@ -2782,11 +2783,14 @@ def test_the_lanes_line_counts_only_the_teams_own_entries(world, capsys):
                     {**build, "id": "TD-2"},
                     {**build, "id": "TD-3", "team": "ops"},
                     {**build, "id": "TD-4", "team": "ops"},
+                    {**build, "id": "TD-5", "owner": "person"},
                 ]
             }
         }
     }
     picks = teamrun.lanes(cli.call_sync, cli._org_here(), "ao-grind", HOST)
+    assert picks["ids"] == ["TD-1", "TD-2"]
+    assert sum(picks["roles"]["grinder"]["by_kind"].values()) == 2
     assert picks["roles"]["grinder"]["n"] == 2, "TD-3 and TD-4 are ops' entries, not ao-grind's"
     assert "grinder: 2 pickable" in picks["line"]
     assert "no_lane" not in picks  # the cached readers never compute it (TD-1687)

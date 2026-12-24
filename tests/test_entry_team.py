@@ -173,7 +173,7 @@ def test_ao_repo_says_needs_a_team_and_json_carries_the_three_fields(git_repo, m
     led = ledger.entries(_ledger(_entry(1, "db"), _entry(2), _entry(3, "qa")))
     led_reading = {
         "entries": led,
-        "by_kind": {"pickable": 3},
+        "by_kind": ledger.counts(led),
         "declared_teams": ["db", "ops"],
         "needs_team": ["TD-002", "TD-003"],
     }

@@ -514,7 +514,6 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     GREY_YOU,  # noqa: F401
     HEADS_EVERY,  # noqa: F401
     HOLDERS_WIDTH,  # noqa: F401
-    KIND_BARS,  # noqa: F401
     LEDGER_VIEWS,  # noqa: F401
     LIGHT_KEYS,
     MOTION_PRIORITIES,  # noqa: F401
@@ -550,6 +549,7 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     doing_shown,  # noqa: F401
     drawn_facets,  # noqa: F401
     entries_by_id,
+    held_titles,  # noqa: F401
     lane_count,  # noqa: F401
     lanes_line,
     motion_phases,  # noqa: F401
@@ -627,9 +627,8 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     ENTRY_PREFIX,
     ENTRY_SLUG_WHY,
     ENTRY_TRIES,
+    FLAGGED,  # noqa: F401
     FORK_TITLE,  # noqa: F401
-    LEDGER_FLAG,  # noqa: F401
-    LEDGER_FLAGS,  # noqa: F401
     LEDGER_FOLD,  # noqa: F401
     LEDGER_LISTS,  # noqa: F401
     LOCAL_ID,  # noqa: F401
@@ -3999,7 +3998,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "lanes": [
                 ln
                 for team, got in lanes.items()
-                if (ln := lanes_line(team, got, teamrun.lane_kinds(r), entries_by_id(r)))
+                if (ln := lanes_line(team, got, (r.get("ledger") or {}).get("by_kind") or {}, entries_by_id(r)))
             ],
             "team_notes": notes,
             "boards": boards,

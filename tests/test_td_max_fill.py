@@ -291,8 +291,8 @@ async def test_a_design_or_live_check_in_the_lane_is_no_pickable_entry(agent, tm
         repo, _ = await _line(agent, person, tmp_path)
         await _pass(agent)
         agent._repos[str(repo)]["ledger"]["entries"] += [
-            {**_e("TD-7"), "for_page": "design"},
-            {**_e("TD-8"), "for_page": "live-check"},
+            {**_e("TD-7"), "for_page": "design", "kind": "design-first"},
+            {**_e("TD-8"), "for_page": "live-check", "kind": "live-check"},
         ]
         await _pass(agent)
         assert not _live(agent, "grind-3")

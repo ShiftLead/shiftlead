@@ -341,7 +341,7 @@ def test_the_page_kinds_in_order():
     assert kind("**Kind:** build\n**Blocked by:** decision (techlead)") == "other"
     assert kind("**Owner:** grinder\n**Kind:** decision") == "other"
     got = ledger.entries("## TD-040: x\n\n**Blocked by:** decision (techlead)\n\n## TD-042: y\n")
-    assert ledger.flags(got) == ["TD-040: fits no page kind — check its Owner, Kind and Blocked by"]
+    assert ledger.flags(got) == ["TD-040: waits on decision (techlead), which nobody here answers"]
     got = ledger.entries("## TD-043: z\n\n**Kind:** evaluation\n")
     assert ledger.flags(got) == [
         "TD-043: no lane takes an evaluation — write it as a build whose Fix is the write-up, or as design-first"

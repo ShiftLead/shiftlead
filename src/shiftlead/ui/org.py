@@ -61,28 +61,16 @@ LIGHT_KEYS = (
 WINDOWS = ("day", "week", "month")
 LEDGER_VIEWS = ("open", *WINDOWS)  # the Technical debt selector: the open entries, or a window
 PRIORITY_BARS = (("high", "High"), ("medium", "Medium"), ("low", "Low"))
-# the page's seven kinds and *no lane* in the bar's order (§4.5a *team card: Repo facet*, §4.4 *Repo facts*, TD-418)
-KIND_BARS = (
-    ("pickable", "pickable"),
-    ("design", "design"),
-    ("for-you", "for you"),
-    ("live-check", "live check"),
-    # an entry the home marks `no_lane` (§4.4 *An entry no lane takes is marked*, TD-1573): out of its kind's count
-    ("no-lane", "no lane"),
-    ("blocked", "blocked"),
-    ("evaluation", "evaluation"),
-    ("other", "other"),
-)
 
 
 class _KindBars:
-    """`KIND_BARS` as the legend and the rollup draw it: after the cut-over without *no lane*, which nothing is
+    """`ledger.KIND_LABELS` as the legend and the rollup draw it: after the cut-over without *no lane*, which nothing is
     marked then (§4.4 *An entry no lane takes is marked*, §4.9e, TD-2604). Read on each draw, so the marker's
     write is drawn at the next render; the constant stays whole for its importers."""
 
     def __iter__(self):
         off = teamstore.first_shape_off()
-        return iter([b for b in KIND_BARS if not (off and b[0] == ledger.NO_LANE_KIND)])
+        return iter([b for b in ledger.KIND_LABELS if not (off and b[0] == ledger.NO_LANE_KIND)])
 
 
 templates.env.globals["kind_bars"] = _KindBars()  # the legend under the bar names them in its order
@@ -245,6 +233,36 @@ def no_lane_ids(entries: Mapping[str, Mapping[str, Any]] | None) -> list[str]:
     return [str(i) for i, e in (entries or {}).items() if isinstance(e, Mapping) and e.get("no_lane")]
 
 
+def held_titles(led: Mapping[str, Any]) -> dict[str, str]:
+    """The hovers of the *for you* and *blocked* segments (§4.5a *team card: Repo facet*, TD-3487): each split by
+    what holds its entries (`ledger.classify`), a part at 0 left out — *7 for you: 4 to answer, 3 yours to start*;
+    *2 blocked: 1 on another entry, 1 on a date or an event, 1 settling, 1 need a team*. A marked entry is counted
+    *no lane*, so neither says it; a segment with nothing keeps no hover."""
+    tally: dict[str, int] = {}
+    for e in led.get("entries") or ():
+        if isinstance(e, dict) and not e.get("no_lane") and not e.get("work_order"):
+            held = ledger.classify(e)["held"]
+            tally[held] = tally.get(held, 0) + 1
+    out = {}
+    for key, label, parts in (
+        ("for-you", "for you", ((("decision",), "to answer"), (("person",), "yours to start"))),
+        (
+            "blocked",
+            "blocked",
+            (
+                (("blocked", "unread"), "on another entry"),
+                (("waiting",), "on a date or an event"),
+                (("settling",), "settling"),
+                (("team",), "need a team"),
+            ),
+        ),
+    ):
+        got = [(sum(tally.get(h, 0) for h in helds), words) for helds, words in parts]
+        if total := sum(n for n, _ in got):
+            out[key] = f"{total} {label}: " + ", ".join(f"{n} {words}" for n, words in got if n)
+    return out
+
+
 def no_lane_title(led: Mapping[str, Any]) -> str:
     """The *no lane* segment's hover (§4.5a *team card: Repo facet*, TD-1573, built by TD-1687): each id the
     reading marks with its `why`, in ledger order, one a line — from the reading's own `no_lane`, so a card
@@ -326,10 +344,10 @@ def repo_facet(
             "error": led.get("error") or "",
             "history_error": led.get("history_error") or "",
             "priority": _bars(led.get("by_priority") or {}, PRIORITY_BARS),
-            # a decided board line counts *pickable* (TD-384), never in the priorities above
-            "kind": _bars(teamrun.lane_kinds(r), KIND_BARS),
+            # a work order, a decided board line among them, is in no kind's count (§4.4, TD-3487)
+            "kind": _bars(led.get("by_kind") or {}, ledger.KIND_LABELS),
             # each segment's own hover where the lanes line gives none: *no lane*'s, the marks with their whys
-            "kind_titles": {"no-lane": no_lane_title(led)},
+            "kind_titles": {**held_titles(led), "no-lane": no_lane_title(led)},
             "lanes": lanes,
             "windows": {w: _blocks((led.get("windows") or {}).get(w)) for w in WINDOWS} if led.get("windows") else None,
             # the *closed* block's hover, per window: what Recently completed lists (§4.5a, TD-604)
@@ -771,7 +789,7 @@ def team_lanes(team: str, fleet: list[dict[str, Any]], r: Mapping[str, Any] | No
     `teamrun.repo_lanes` runs over the fleet — the team's records for its lanes, every live record of
     the repo for what is held; None with no reading or no lane."""
     got = teamrun.repo_lanes(teamrun.lane_entries(r), str((r or {}).get("root") or ""), fleet).get(team)
-    return lanes_line(team, got, teamrun.lane_kinds(r), entries_by_id(r))
+    return lanes_line(team, got, ((r or {}).get("ledger") or {}).get("by_kind") or {}, entries_by_id(r))
 
 
 def entries_by_id(r: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
