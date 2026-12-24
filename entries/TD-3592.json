@@ -2,20 +2,20 @@
  "id": "TD-3592",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3592",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
- "entered_at": "2026-12-24T05:45:46Z",
+ "entered_at": "2026-12-24T05:50:12Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "aa84d0144187dba001d1576337fba81ebf3f7f14",
+   "head": "6e4e0e2bd7afbd631feb2f642e0908671b4376bf",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
@@ -451,6 +451,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:45:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-first-read-td-3592",
+   "to": "second-read",
+   "head": "6e4e0e2bd7afbd631feb2f642e0908671b4376bf",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:46:45Z",
+    "ended": "2026-12-24T05:50:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1287725,
+      "cache_write": 152724,
+      "input": 24,
+      "output": 22027,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9599
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 82,
+      "output": 44608,
+      "cache_read": 4022712,
+      "cache_write": 374386,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3461
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:50:12Z"
   }
  ],
  "intent": null,
