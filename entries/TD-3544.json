@@ -2,17 +2,17 @@
  "id": "TD-3544",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3544",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3544",
  "pr": 6705,
- "entered_at": "2026-12-24T00:48:48Z",
+ "entered_at": "2026-12-24T00:51:56Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b758b34d42a0af5745d2de0c53c6cecbf904353a",
+   "head": "27a1782abe20027f86677402689ab27a556e6a72",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T00:48:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 27a1782abe. The first read's five points are answered in the text, and the claims about today's code that I checked hold. One thing must change. 1. build-changing: the RPC cannot carry what the full-disk forms need (docs/design/4.7-cli.md, *What the RPC carries* against *A full disk is named on the node's line*). The row carries one finding's failures only: the last look's, else the newest. The disk forms need the failures and `next_at` of the finding that ran out (\"*due at* is that finding's `next_at`\"; \"the failures of the finding that ran out come before the cure where the home still holds them\"). The two can differ under a stop (read against TD-3542 at aa6cbccaa): the bare `up` of a stopped container fails (`start_held`), an agent start fails, or docker stops answering (*looking at the container*). The row then carries that finding's, so TD-3778 either drops failures and a due time the home holds, or prints another finding's time. Say that with a stop standing the row also carries the stop's finding, and have TD-3777's row shape allow it. 2. minor: on a down link with a try running, the disk section points to \"the running try's form above\", which names no disk, though it says the disk is named for as long as the stop stands. That form's cure, \"`ao host up` would do the same\", is also false when the running act under a stop is a bare start or an agent start: `ao host up` installs or builds, and is never held. 3. minor: after a try that succeeds, its failures are dropped and the finding is `decide`'s words alone (today's \": done, waiting for it to dial in\" is left out). For up to 30 s, until the next look, the *otherwise* form reads \"container exited \u2014 bringing it up (`ao host up \u2026`)\": nothing is being brought up, and the cure repeats the act just done. 4. minor: the disk check's warning example, \"9.1 GB of 157.4 free (5%)\": 9.1/157.4 is 5.8%, which rounds to 6%.",
+   "by": "ao-shiftlead-first-read-td-3544",
+   "to": "design",
+   "head": "27a1782abe20027f86677402689ab27a556e6a72",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3544",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T00:49:52Z",
+    "ended": "2026-12-24T00:51:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 763376,
+      "cache_write": 102073,
+      "input": 20,
+      "output": 12606,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6107
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 12851,
+      "cache_read": 743672,
+      "cache_write": 115240,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6639
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T00:51:56Z"
   }
  ],
  "intent": null,
