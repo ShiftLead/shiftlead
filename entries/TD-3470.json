@@ -2,17 +2,17 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3470",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-24T14:30:43Z",
+ "entered_at": "2026-12-24T14:46:18Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7eaccb379d72904c83927c9b26a2323bf6e0ca96",
+   "head": "c6fb701d4d276ee2de63ae33bfa9cbe4c674d96f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T14:30:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at c6fb701d4. 1 build-changing, 2 minor. Tried with basedpyright 1.40.2 on two- and three-line files in a clone. 1 (build-changing): with --threads, lock mode passes a stale record. 'basedpyright --baselinemode=lock' exits 3 when a recorded error is gone; with '--threads 4' it prints 'baselined errors changed ... (went down by 1)' and exits 0 (three runs each; --threads 1 exits 3; a new error still exits 1). TD-3892 Fix 2 makes 'types' exactly 'basedpyright --baselinemode=lock --threads 4' (TD-3891 Fix 1 starts 'types' with --threads 4), so design \u00a76 'it fails ... on a recorded one that is gone' and TD-3892's Done-when are not met by the command given. Cured errors would stay in the record, and a like one made later at the same columns would pass. The decision doc's exit codes hold only without --threads. Dropping --threads also undoes the 30 to 90 s cost, timed with four threads (agent-cadence's \u00a77 has 32 s with four, 105 s with one). Settle in \u00a76, TD-3891 and TD-3892 how the check keeps both: e.g. no --threads and a re-measured cost, or threads with the command failing on a changed record or on that message; and have a test or the Done-when try it with the exact command. 2 (minor): design \u00a76 says moving to agent-cadence's script 'changes a command and neither file'. That script gives the checker files by name (its design \u00a77), tests included, and a file named on the command line is checked although 'include' names src alone (tried). Unless pyrightconfig.json also excludes tests, TD-3898 has to edit it. Say in \u00a76 that the config excludes tests, or drop the claim. 3 (minor): docs/briefs/techlead-context.md is not updated, though the design adds a check to the merge gate, and TD-3892 Fix 4 does not list it among the files to change.",
+   "by": "ao-shiftlead-first-read-td-3470",
+   "to": "design",
+   "head": "c6fb701d4d276ee2de63ae33bfa9cbe4c674d96f",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T14:31:18Z",
+    "ended": "2026-12-24T14:46:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1142901,
+      "cache_write": 95405,
+      "input": 26,
+      "output": 14597,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6419
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 13834,
+      "cache_read": 659836,
+      "cache_write": 83751,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5394
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T14:46:18Z"
   }
  ],
  "intent": null,
