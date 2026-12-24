@@ -2,20 +2,20 @@
  "id": "TD-3750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3750",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
- "entered_at": "2026-12-24T08:02:06Z",
+ "entered_at": "2026-12-24T08:04:50Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "head": "149c2cd475e43c06a8294d735efdb5b7c07b64a8",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
@@ -349,6 +349,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:02:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 149c2cd4. One finding, build-changing. ShiftLead's own instructions for the sweep still say to push the stamp straight to main, and the design changes neither: docs/design/4.9b-techlead.md lines 170-175 (the sweep seat: ALLOW_MAIN_PUSH=1 git push origin <sha>:<default>) and src/shiftlead/briefs/sweeper.md:27. The new \u00a74.9c text says such a push is refused and the stamp goes by pull request, but names only agent-cadence's procedure as saying otherwise, and TD-3826 asks only agent-cadence to change its words. No build (TD-3825, 3826, 3827, 3843) touches the sweeper brief. So after turn-on a sweep seat told by \u00a74.9b and its brief to push is refused on agent-cadence (bypass gone) and on ledgerboard (newly requires a PR); shiftlead's ruleset already refuses it today. Fix: in this PR, say in \u00a74.9b that where the forge refuses a direct push the stamp goes by a pull request of its own (with the precheck and read it then owes), name the brief in \u00a74.9c beside the procedure, and give the change to sweeper.md to a build (TD-3825, or a step of TD-3827 before the rule is on). Checked and found to hold: the ci row at the pin, required_checks and at_done, _land's order of push, create and merge, the three rulesets as read today, #159's six minutes, no direct push to agent-cadence main since its ruleset.",
+   "by": "ao-shiftlead-first-read-td-3750",
+   "to": "design",
+   "head": "149c2cd475e43c06a8294d735efdb5b7c07b64a8",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:02:52Z",
+    "ended": "2026-12-24T08:04:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 599719,
+      "cache_write": 112737,
+      "input": 16,
+      "output": 7565,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5866
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 68,
+      "output": 39343,
+      "cache_read": 3776796,
+      "cache_write": 266361,
+      "turns": 34,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8367
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:04:50Z"
   }
  ],
  "intent": null,
