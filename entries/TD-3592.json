@@ -2,20 +2,20 @@
  "id": "TD-3592",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3592",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
- "entered_at": "2026-12-24T05:19:06Z",
+ "entered_at": "2026-12-24T05:22:48Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "head": "aa84d0144187dba001d1576337fba81ebf3f7f14",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
@@ -349,6 +349,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:19:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6756 at aa84d0144. The code claims checked hold. Changes wanted: one finding to fix, two minor. 1. build-changing: the wrap-up words are lost at a scheduled start, so the fix for the lost stop time is half done. \u00a76 *Start time*, *A start waits for its account* (*Its stop time can pass while it waits*) says the start is made with the record's run_until, not the launch record's; TD-3810 item 3 says the same. But set_stop writes two fields, run_until and wrapup_prompt (agent.py:5823-5825), and the replay takes wrapup_prompt from the launch record. A start scheduled with --at and no --until has none there (cli.py `_stop` and ui/common.py:1837 send it only with an Until). So: `ao new --unattended --at 20:00`, then `ao until <s> 06:00` while it waits: built as written, the session runs under 06:00 and is then killed with no wrap-up (\"reached its run_until with no wrap-up prompt; stopping it\", agent_tick.py:1496-1501), against \u00a76 *Stop time*. Say the start takes the record's run_until and wrapup_prompt, in \u00a76, in TD-3810 item 3, and in its test for a new stop time. 2. minor: \u00a76 *No room* says \"a reading past usage.max_age with no rate to project by\" holds no start. That is true of the person's line only. The cap test is cap_window over the raw reading (TD-3810 item 2), which has no age test, so an old reading at 100% with a reset ahead still holds. Say the age rule is the line's. 3. minor: a node's room is asked inline on every tick while the start is due, with a 10 s bound (START_ROOM_WAIT). `_keep_running` awaits each record in turn, so a node whose link is up but does not answer delays every later rule by 10 s per such record on every tick, for as long as the wait lasts. \u00a76 could bound it as `_carry_controllers` does (stop asking that node for the pass after one miss), or ask it detached.",
+   "by": "ao-shiftlead-first-read-td-3592",
+   "to": "design",
+   "head": "aa84d0144187dba001d1576337fba81ebf3f7f14",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:20:01Z",
+    "ended": "2026-12-24T05:22:48Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1003435,
+      "cache_write": 121893,
+      "input": 22,
+      "output": 10556,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6935
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 50,
+      "output": 26128,
+      "cache_read": 2283087,
+      "cache_write": 238150,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4423
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:22:48Z"
   }
  ],
  "intent": null,
