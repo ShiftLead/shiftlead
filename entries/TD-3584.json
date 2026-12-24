@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3584",
+ "holder": null,
  "branch": "design-td-3584",
  "pr": 6753,
  "entered_at": "2026-12-24T04:01:09Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:01:09Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 37e172f5c. The claims checked against the code hold: the mark's test matches shells_live, gate_holds and _refresh_shells; block(), under_way(), _stalled_holder, stalled_title, _people and status_line are as the text says they are today; the suite log gives 260 runs from 09:49 to 20:07, median 9.5, p90 25.6, longest 35.7 min. 1 new finding, minor: \u00a74.5a 'stalled's hover' and \u00a74.4 'The word says why' speak of any stalled holder with a shell past SHELL_WAIT, stalled? included, but old_shells (\u00a74.2, TD-3809 steps 1 and 6) answers only for state idle, so a stalled? holder never carries it; say so in one of those rows. The earlier reads' minor findings at this head are not counted again.",
+   "by": "ao-shiftlead-fact-check-td-3584",
+   "to": "merge",
+   "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:02:07Z",
+    "ended": "2026-12-24T04:03:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 599700,
+      "cache_write": 98228,
+      "input": 16,
+      "output": 3495,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4879
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:03:39Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3584": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
