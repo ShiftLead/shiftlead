@@ -2,22 +2,29 @@
  "id": "TD-3776",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3776",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3776",
  "pr": 6801,
- "entered_at": "2026-12-24T09:32:47Z",
+ "entered_at": "2026-12-24T09:35:24Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "02466776dcc4b18dea2b73f3c92e6447418a6e35",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T09:32:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6801 at 02466776d. 5 findings, 1 build-changing. Checked against stage_acts.py, stage_make.py, board.py and flows3/design-wise/flow.yml. 1. BUILD-CHANGING. \u00a74.9c \"A session finds nothing left to do on a merged design\", \"What the session is told\" (and TD-3863 Fix): the text is given wherever the record holds `merged` and the entry is a design with a part, and \"nothing else clears it\". It does not ask that the record carry no pull request. So when the design stage does make a change and ends work-pushed (design-wise: Design -> First read), every later session on that record, starting with the reviewers of the NEW pull request, is told that the merged design's parts are what is left, to read the answer against them, and that \"a review stage ends `other`\". A builder following this has reviewers told to end `other` instead of reviewing. Add the condition (no pull request on the record, or clear `merged` when a new one is recorded), and a done-when test: a review stage on the follow-up pull request is told nothing of this. 2. Minor. Same section, \"It is refused where there is work to read\": a record carrying an open pull request \"is told to end `work-pushed`\". The outcome is taken at any kind of stage, and a review stage has no work-pushed (flow3.OUTCOMES: ship, changes-wanted; the home refuses it). Name each kind's end. 3. Minor, existing code that the new text relies on. The section says an answer to the question set again in the adopted gate's place (asked.kept) reaches a session, and \u00a74.9c already says it is never \"applied to nothing\". stage_make._answer sends only asked.adopted to _adopted_answer. A kept question set again while the pull request was still open (after_merge false), merged afterwards, goes to _unapplied: no session, no note to the person, then wait-for-parts. No build fixes this (TD-3862 leaves such a record as it is; TD-3863's kept test can pass with the merge first). Put the fix and that order (gate set again, then merge, then answer) in TD-3861 or TD-3863, or file it. 4. Minor. \"A question the home settles by itself\", \"An intent not yet landed\": a session's own `other` or `design-needs-changing` reason, not yet landed when the merge is read, is dropped with no note and no Log line (today it lands and reaches the board). The person's lost words get a note; this does not, and docs/synopses/TD-3776.md does not say it (it speaks only of the home's questions). Say it in the synopsis, or log it on the entry. 5. Minor. Synopsis, \"What it assumes\": it leaves out that the session judges rightly that the answer asks for nothing the parts do not hold. The home checks only the merge, the parts and the pull requests, then nobody is told. \"A session cannot claim that only the parts are left: the home checks...\" reads as if the claim itself were checked.",
+   "by": "ao-shiftlead-first-read-td-3776",
+   "to": "design",
+   "head": "02466776dcc4b18dea2b73f3c92e6447418a6e35",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3776",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T09:33:04Z",
+    "ended": "2026-12-24T09:35:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 628175,
+      "cache_write": 124249,
+      "input": 16,
+      "output": 9522,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6551
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:35:24Z"
   }
  ],
  "intent": null,
