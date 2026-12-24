@@ -1500,7 +1500,10 @@ is agent code and needs no grant; a session doing the same work does.
      rule's *fail* — and a derived `done`; an entry still carrying `ci: pending` from before TD-658 is
      cleared by this rule's read at that head, as it was. The script's `ci` row reads an open PR as
      the declaration does: where its base branch requires checks, it judges those and `cadence/precheck`
-     alone, and a run nothing requires that failed is a note, not a *fail*. A merged PR, and an open one
+     alone, and a run nothing requires that failed is a note, not a *fail*. A base that requires
+     `cadence/precheck` and nothing else counts here as one that requires no check (§4.9c *What the forge
+     itself refuses on main*; *designed, not built*: agent-cadence's to change, TD-3826, and in this repo with
+     the pin, TD-3843; no base of the three repos requires it until then). A merged PR, and an open one
      whose base requires no check, is judged on every run on its head. With nothing required the
      declaration takes every run too and names no failure as not required, so only a merged PR can
      *fail* here on a failure its declaration named as not required: one declared while open against
@@ -1807,8 +1810,8 @@ is agent code and needs no grant; a session doing the same work does.
              holder has an open `ask` or `steer` of its own (in its `outbox`) about the record's entry or the
              pull request, by the same match as a question to the person (*Left to the person*, below), the pull
              request is not read: the question is the work, an `ask` read as one above and a `steer` lapsing to
-             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry in
-             another repo is not such a question, here or for a session ahead (*It waits for a place*, below): it
+             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry, in
+             another repo or its own, is not such a question, here or for a session ahead (*It waits for a place*, below): it
              holds nothing of its sender's (§4.9c *Which questions hold a holder*; TD-3456, *designed, not built*,
              TD-3755). One the holder adopted (§4.10) is in the person inbox, so the pull request is left to the
              person already;
