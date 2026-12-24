@@ -22,7 +22,7 @@ from shiftlead.ui.inbox import (
     OTHERS,
     QUESTION,
     drawn_text,
-    pr_refs,
+    row_pr_refs,
     row_refs,
     row_repo,
     row_words,
@@ -153,7 +153,7 @@ def _item_places(m: Mapping[str, Any], repo: str, step: bool, note: bool) -> lis
     row = _row_of(m)
     row.setdefault("repo", str(m.get("repo") or repo))
     own_repo = row_repo(row)
-    pr = pr_refs(row, own_repo)
+    pr = row_pr_refs(row, own_repo)
     out: list[Place] = []
     for place, line, searched, src in row_words(row, str(m.get("section") or ""), step):
         # a mail item's `pr` is its kind line's, so *who asked*'s, spelled as its forge spells it
@@ -177,7 +177,7 @@ def _row_places(r: Mapping[str, Any], card_repo: str, top: bool) -> list[Place]:
         out.append(_place(place, state, searched, repo))
     for a in r.get("afters") or ():
         out.append(_place(place, f"after {a}", str(a), repo))
-    if pr := pr_refs(r, repo):
+    if pr := row_pr_refs(r, repo):
         out.append((place, f"#{r.get('pr')}", "", frozenset(pr)))
     return out
 
@@ -238,7 +238,7 @@ def line_places(ln: Mapping[str, Any]) -> list[Place]:
         if e.get("resolved"):
             out.append(_place(DONE, str(e["resolved"]), str(e["resolved"]), repo))
         if e.get("pr"):
-            out.append(_place(DONE, f"#{e['pr']}", f"#{e['pr']}", repo, None, *pr_refs(e, repo)))
+            out.append(_place(DONE, f"#{e['pr']}", f"#{e['pr']}", repo, None, *row_pr_refs(e, repo)))
         for part in e.get("who") or ():
             text = "".join(str(s.get("t") or "") for s in part)
             out.append(_place(DONE, text, re.sub(r"^closed by ", "", text), repo))

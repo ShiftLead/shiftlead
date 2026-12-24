@@ -4017,7 +4017,7 @@ def text_refs(text: Any, repo: str) -> list[str]:
     return list(rendermod.named_refs(_s(text), repo))
 
 
-def pr_refs(e: Mapping[str, Any], repo: str) -> list[str]:
+def row_pr_refs(e: Mapping[str, Any], repo: str) -> list[str]:
     """A row's `pr` as its ref, drawn or not."""
     pr = e.get("pr")
     if not isinstance(pr, int) or isinstance(pr, bool):
@@ -4040,7 +4040,7 @@ def row_refs(e: Mapping[str, Any], section: str = "") -> list[str]:
     elif kind != "board":  # any other row: the text it draws
         sources += [e.get(k) for k in ("title", "text", "how", "subject", "find")]
     found = [ref for src in sources for ref in text_refs(src, repo)]
-    found += pr_refs(e, repo)
+    found += row_pr_refs(e, repo)
     if not kind and findrule.is_message(mid := _s(e.get("id")).lower()):
         found.append(mid)
     return list(dict.fromkeys(found))

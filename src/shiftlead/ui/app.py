@@ -488,14 +488,19 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     rail_picks,  # noqa: F401
     rail_rows,  # noqa: F401
     red_pr_rows,
+    refs_attr,  # noqa: F401
     restart_mark,  # noqa: F401
     restart_subject,  # noqa: F401
     review_pr,  # noqa: F401
     room_wait_rows,
     row_find,  # noqa: F401
     row_places,  # noqa: F401
+    row_pr_refs,  # noqa: F401
+    row_refs,  # noqa: F401
+    row_repo,  # noqa: F401
     row_searched,  # noqa: F401
     row_subject,  # noqa: F401
+    row_words,  # noqa: F401
     section_counts,  # noqa: F401
     sections_held,
     shot_bytes,  # noqa: F401
@@ -508,6 +513,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     stuck_onto_handed,  # noqa: F401
     stuck_onto_holders,  # noqa: F401
     stuck_rows,
+    text_refs,  # noqa: F401
     unclosed_mark,  # noqa: F401
     with_standings,
     work_finished,  # noqa: F401
