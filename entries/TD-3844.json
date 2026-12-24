@@ -2,17 +2,18 @@
  "id": "TD-3844",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3844",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3844",
  "pr": 6799,
- "entered_at": "2026-12-24T10:05:39Z",
+ "entered_at": "2026-12-24T10:09:34Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "868ce9b8b798d4447f4e13e8454034dda950de6f",
+   "head": "404c02d2d83a824098e79beb862515261acc0457",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:05:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 404c02d2d. The design answers the entry's Done when: default root, where kept work lies, measurements, builds filed (TD-3854 is the lasting record). Six findings, all minor. 1. minor: docs/history/TD-3844.md has no \"## \u00a74.9\" section, though the PR changes docs/design/4.9-org-team-project.md. 2. minor: words sent to sessions still assume a full spell stops commands, which on a disk it does not (\u00a74.6 \"A pool on a disk is read in bytes too\"): \u00a74.9c act 4 \"no command starts, the disk is full\" (the stage, job and audit briefs) and stage_start.py's nudge \"... was full and has space again, so commands start\". Neither \u00a74.9c nor TD-3855 names them. 3. minor: the synopsis leaves out two limits the person would weigh: the 500 MB cap (WORK_SAVE_MAX) beside the ten minutes, and that under low space an ended session's unsaved files go after one hour, not \"about a day\" (rule 2, PRESSURE_KEEP_HOURS), which unrelated use of the root disk can now trigger. 4. minor: \u00a74.6 \"In what order\" removes a .part only when a step fails. A host agent killed mid-save (a save may run 600 s, and promotes restart it) leaves up to 500 MB in kept-work/, and no rule is said to remove it: work_keep_days speaks of the saved file. 5. minor: a bundle leaves out commits that are \"on a remote\", including a remote that is a local path (138 of the measured stores). Reading it back then needs that other repo to still hold them, and it may be pruned or removed. Neither the design nor the synopsis says so. 6. minor: \u00a74.6 \"A seat's copies lie on disk\" now reads \"as kmaster's was\", but kmaster's scratch is still a tmpfs until TD-3857 is built.",
+   "by": "ao-shiftlead-first-read-td-3844",
+   "to": "second-read",
+   "head": "404c02d2d83a824098e79beb862515261acc0457",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3844",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:06:04Z",
+    "ended": "2026-12-24T10:09:34Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 817327,
+      "cache_write": 139514,
+      "input": 18,
+      "output": 9811,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.738
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 39751,
+      "cache_read": 3400387,
+      "cache_write": 321619,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0241
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:09:34Z"
   }
  ],
  "intent": null,
