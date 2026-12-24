@@ -2,22 +2,29 @@
  "id": "TD-3855",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3855",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3855",
  "pr": 6864,
- "entered_at": "2026-12-24T23:42:33Z",
+ "entered_at": "2026-12-24T23:46:50Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "96ca9a9715dbdef2a82eb09baeb7492b1deb0398",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T23:42:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 96ca9a971. The readings, thresholds, spell mark, wording and design sections match the entry; the 89 tests of the five touched test files pass. Two things to fix, both small. 1. build-changing: docs/glossary.md:387 (full spell) still says the disk's 2 GB to 4 GB spell is \"*designed, not built*, TD-3855\". This pull request builds it, so the line is false once merged. Drop the marker, as the design sections did. 2. build-changing: two cases the entry's Done when names have no test that fails without them. a. \"name the largest by size\": with src/sessionorc/scratch.py step_low's `walk(path, short is not None)` changed to `walk(path, False)`, tests/test_disk_bytes.py and tests/test_disk_low.py all still pass (36). holders(by_bytes=True) is tested only when called directly, and the step_low tests' walk stubs ignore the flag. Assert that a pool turning low on bytes is walked by bytes (for instance in test_a_low_disk_is_told_in_gigabytes, that the kept holders carry `bytes`), and by files where files are short. b. \"the room test refuses with disk full, 1.4 GB free\": test_a_full_spell_speaks_of_its_pool makes only the person's create, which is warned and goes ahead, and builds the waiting row from that reply. The refusal of a start that waits for room (agent.py, the `room` built just before `raise RpcError(self._no_room_words(room), room=room)`) is a separate line, tested only with a reading that has no free_bytes (tests/test_full_disk.py:195). Assert its words and its room's free_bytes on a disk. 3. minor: comments left behind. roomwait.py's module docstring and stage_start.py's NoRoom docstring list `room` without `free_bytes`; room_words' docstring gives no disk form; scratch.py's PRESSURE_FULL comment says \"no command starts\", which is untrue on a disk.",
+   "by": "ao-shiftlead-review-td-3855",
+   "to": "build",
+   "head": "96ca9a9715dbdef2a82eb09baeb7492b1deb0398",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3855",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T23:43:28Z",
+    "ended": "2026-12-24T23:46:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 456186,
+      "cache_write": 121385,
+      "input": 12,
+      "output": 6125,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1849
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T23:46:50Z"
   }
  ],
  "intent": null,
