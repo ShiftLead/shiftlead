@@ -2200,13 +2200,16 @@ REPOS_OMIT_ASK = ("ledger", "completed", "prs", "boards", "synopses")
 
 def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, str, str]]:
     """`render.set_forges`' rows from a `repos` reading (§4.10 *A reference is drawn as a link*, TD-2428): one per
-    name `repo_roots` gives, `(name, origin_path, forge, web)`; an unreadable remote has no origin path and no web."""
-    out: dict[str, tuple[str, str | None, str, str]] = {}
+    checkout, `(name, origin_path, forge, web)`, so that two that share a name are two and the name is characters.
+    Checkouts of one name and origin are one row; an unreadable remote has no origin path and no web."""
+    out: dict[tuple[str, str], tuple[str, str | None, str, str]] = {}
     for k, r in (repos or {}).items():
         if isinstance(r, Mapping):
-            name = str(r.get("name") or Path(str(r.get("root") or k)).name)
+            root = str(r.get("root") or k)
+            name = str(r.get("name") or Path(root).name)
             remote = str(r.get("remote") or "")
-            out.setdefault(name, (name, lb.origin_path(remote), reports.forge_of(remote)[0], _https(remote)))
+            path = lb.origin_path(remote)
+            out.setdefault((name, path or root), (name, path, reports.forge_of(remote)[0], _https(remote)))
     return list(out.values())
 
 

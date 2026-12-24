@@ -205,6 +205,21 @@ def test_the_forge_rows_from_a_repos_reading():
     ]
 
 
+def test_two_checkouts_of_one_name_are_two_and_the_name_is_characters():
+    def at(owner, root):
+        return {"name": "tools", "root": root, "remote": f"git@github.com:{owner}/tools.git"}
+
+    r.set_forges(forge_rows({"/s/a/tools": at("a", "/s/a/tools"), "/s/b/tools": at("b", "/s/b/tools")}))
+    assert links("tools#5 and #5", "tools") == []
+    assert [d for _, d in links("b/tools#5", "tools")] == ["https://github.com/b/tools/pull/5"]
+    # a second checkout of the same origin is the same repo
+    r.set_forges(forge_rows({"/s/a/tools": at("a", "/s/a/tools"), "/t/a/tools": at("a", "/t/a/tools")}))
+    assert [d for _, d in links("tools#5", "tools")] == ["https://github.com/a/tools/pull/5"]
+    # two with no remote to tell them apart are still two: a qualified form of that name is characters
+    r.set_forges(forge_rows({"/s/a/tools": {"name": "tools"}, "/s/b/tools": {"name": "tools"}}))
+    assert links("tools#TD-5", "other") == []
+
+
 def _mail(mid, **kw):
     return {
         "id": mid,
