@@ -319,6 +319,14 @@ def shaped(text: Any, origin: Any = None) -> dict[str, Markup]:
 templates.env.globals["shaped"] = shaped
 
 
+def drawn_leads(recommended: Collection[int], want: Any, n: int) -> set[int]:
+    """Which of an item's `n` answers have their consequence drawn on its card (§4.5 screen 12 *An item's shape*):
+    the recommended ones, or every one where none is recommended or the item is a Do item. The card's drawing
+    (`ticket.item`) and the find's places (`inbox.row_places`) both read it (TD-3760)."""
+    own = {i for i in recommended if 0 <= i < n}
+    return own if own and want != "do" else set(range(n))
+
+
 def passed_question(e: Any) -> str:
     """The passer's own question on a question passed up to the person (§4.9b, §4.5 screen 12 *An item's shape*,
     TD-1845): `recommend.question`, which TD-1846's pass-up stores; "" on any other entry, and on a pass made

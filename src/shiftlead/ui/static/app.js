@@ -9323,10 +9323,15 @@
       });
     };
     const drawMatches = () => {
-      $$(".qgroup .qcard.tkt", lists).forEach((el) => {
-        const line = $(".qmatch", el);
-        if (!line) return;
+      $$(".qgroup .qcard.tkt, .qgroup .qcard.qstep", lists).forEach((el) => {
+        let line = $(".qmatch", el);
+        const step = el.classList.contains("qstep");
         const where = hitOf("cards", el.dataset.card || "");
+        if (step) {  // a grouped step's line is made here: the page's bytes stay as they were
+          if (!(where && where.label)) { if (line) line.remove(); return; }
+          if (!line) { line = document.createElement("div"); line.className = "qmatch"; $(".qhead", el).after(line); }
+        }
+        if (!line) return;
         if (where && where.label) { line.hidden = false; drawWhere(line, where); return; }
         const hits = AO.qMatched(AO.qEntries(el), el.dataset.lead, picks.find);
         line.hidden = !hits.length;
@@ -10513,7 +10518,8 @@
     if (findNav === "back_forward" && !location.hash && findOut() && !(AO.qSess.get(CARD_FROM) || {}).card
       && typeof (history.state || {}).qy === "number") {
       waitY = history.state.qy;
-      afterFind = () => { if (waitY !== null && !findFailed) window.scrollTo(0, waitY); waitY = null; };
+      // a failed read keeps it: leaving the page fails the read too, and what is left writes the offset back
+      afterFind = () => { if (waitY === null || findFailed) return; window.scrollTo(0, waitY); waitY = null; };
     }
     apply();
     if (picks.find) askFind();

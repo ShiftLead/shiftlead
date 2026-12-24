@@ -114,13 +114,14 @@ def _items(c: Mapping[str, Any]) -> tuple[list[Mapping[str, Any]], list[Mapping[
 
 def _row_of(m: Mapping[str, Any]) -> dict[str, Any]:
     row = dict(m.get("row") or {})
-    row.setdefault("want", m.get("want"))
+    if m.get("want"):
+        row["want"] = m["want"]  # the card draws by its own item's want, never the entry's
     return row
 
 
 def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
     """A card's words by place, in the page's order. `step`: a grouped step's line, which draws no consequence and no
-    second sentence."""
+    second sentence (`inbox.row_places`)."""
     top = c.get("top") or {}
     repo = str(top.get("repo") or "")
     own: list[Place] = [(CARD, line, s, repo) for line, s in _own_words(c)]
@@ -129,9 +130,7 @@ def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
     syns: list[Place] = []
     for m in drawn:
         row, item_repo = _row_of(m), str(m.get("repo") or repo)
-        for place, line, searched in row_places(row, str(m.get("section") or "")):
-            if step and place in (OTHERS, QUESTION) and searched and line.startswith(tuple(row.get("answers") or ())):
-                place = OTHERS
+        for place, line, searched in row_places(row, str(m.get("section") or ""), step):
             by.setdefault(place, []).append((place, line, searched, item_repo))
         if isinstance(src := m.get("synopsis_src") or row.get("synopsis_src"), Mapping):
             pr = str(src.get("pr") or "")

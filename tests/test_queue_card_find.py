@@ -3,6 +3,10 @@ ShiftLead words itself names, where the *Matches* line says a match is, and the 
 
 from __future__ import annotations
 
+import re
+from datetime import UTC, datetime
+
+import pytest
 from fastapi.testclient import TestClient
 from test_ui_page_bytes import WAITING, _app
 
@@ -53,18 +57,154 @@ def test_a_do_item_and_an_ask_with_none_recommended_keep_every_consequence():
         assert _in(_places({**e, "outcome": None}), "quokka") == {inbox.QUESTION}
 
 
-def test_shiftleads_own_wording_is_in_no_searched_part():
-    steer = {**ASK, "kind": "steer", "default": "keep the old name", "asker_doing": {"text": "sorting yaks"}}
-    board = {"row": "board", "key": "k1", "due": "2026-12-19", "card": {"sentence": "Do the walrus step."},
-             "want": "do", "decided": {"text": "go", "date": "2026-12-18"}}  # fmt: skip
+# ShiftLead's own words, none of which may keep a card (§4.5 screen 12 *Of a line ShiftLead words itself*)
+OWN = ("unless", "recommends", "doing", "bound", "waiting", "handed", "lane", "block each other", "session", "acted",
+       "next", "closes", "once", "answer", "red", "precheck", "conflicting", "stalled", "answered", "stuck", "failed",
+       "restart", "needs you", "question", "permission", "limited", "cap", "output", "pickable", "stopped", "merge",
+       "review", "draft", "exited", "decided", "held", "read it", "added", "releases", "asked", "source", "fork",
+       "login", "checks", "because", "wound down")  # fmt: skip
+NOW = datetime(2026, 12, 24, tzinfo=UTC)
+
+
+def _nothing_of_ours(row, section=""):
+    text = inbox.row_searched(row, section)
+    got = [w for w in OWN if re.search(rf"\b{w}\b", text)]
+    assert got == [], (row.get("row") or row.get("kind"), got, text)
+    return text
+
+
+def _repo(**pr):
+    pr = {"number": 41, "title": "zz", "url": "https://github.com/e/r/pull/41", "author": "kit", **pr}
+    return {"/r": {"name": "r", "root": "/r", "prs": {"open": [pr]}, "pr_orders": {"orders": [{**pr, "id": "r#41",
+            "pr": 41}]}}}  # fmt: skip
+
+
+def test_no_state_rows_fallback_or_kind_words_are_searched():
+    views = [
+        {"id": "s1", "name": "kit", "state": "needs-you"},
+        {"id": "s2", "name": "kit", "state": "stalled?"},
+        {"id": "s3", "name": "kit", "state": "limited"},
+        {"id": "s4", "name": "kit", "state": "needs-you", "pending": {"kind": "question", "text": "zebra?"}},
+        {"id": "s5", "name": "kit", "state": "exited",
+         "restart_wanted": {"why": "ran out of yaks", "early": True, "decided": "repeats TD-5: reported done before"}},
+        {"id": "s6", "name": "kit", "state": "needs-you", "routed_to": "its questions go to the techlead while it "
+         "cannot answer", "pending": {"kind": "question", "text": "okapi?"}},
+    ]  # fmt: skip
+    rows = inbox.state_rows(views)
+    assert {r["row"] for r in rows} >= {"needs", "stalled", "limited", "question", "restart"}
+    text = " ".join(_nothing_of_ours(r) for r in rows)
+    for word in ("zebra", "okapi", "ran out of yaks", "techlead", "kit"):
+        assert word in text
+
+
+def test_pull_request_rows_search_only_what_they_name():
+    red = _repo(checks="red", failing=["lint"], red_since="2026-12-23T00:00:00Z")
+    rows = inbox.red_pr_rows(red, [], NOW)
+    assert rows
+    for r in rows:
+        text = _nothing_of_ours(r)
+        for word in ("#41", "lint", "kit", "zz"):
+            assert word in text
+    login = _repo(checks="red", failing=["lint"], outside="login", precheck_line="agent-cadence run precheck.py")
+    for r in inbox.login_pr_rows(login, [], "home", NOW):
+        text = _nothing_of_ours(r)
+        assert "#41" in text and "kit" in text and "precheck" not in text
+    fork = {"row": "fork_pr", "pr": 41, "title": "zz", "named": ["#41", "kit"], "text": "r #41 · fork · CI green · kit",
+            "line": "agent-cadence run precheck.py --fork-ok"}  # fmt: skip
+    assert "#41" in _nothing_of_ours(fork)
+
+
+def test_a_stuck_rows_sentence_searches_its_names():
+    mark = {"since": "2026-12-20T00:00:00Z", "actor": {"id": "a1", "name": "kit"}, "reason": {"state": "idle"},
+            "work": {"from_name": "ox", "to_names": ["kit"], "about": "TD-3", "repo": "r"}}  # fmt: skip
+    rows = inbox.stuck_rows({"ask:m-1": mark}, NOW, "r")
+    assert rows, "the producer draws a row"
+    text = _nothing_of_ours(rows[0])
+    assert "kit" in text and "ox" in text and "td-3" in text
+    under = {"row": "question", "name": "kit", "text": "zebra", "stuck_lines": [rows[0]]}
+    assert "td-3" in _nothing_of_ours(under)
+
+
+def test_a_board_lines_own_lines_search_only_what_they_name():
+    line = inbox.board_answered({"decided": {"date": "2026-12-19", "text": "go"}}, "2026-12-23")
+    assert line["stale_line"]
+    words = [
+        inbox.board_waiting_on({"repo": "r"}, [], NOW),
+        inbox.queue_mod.applying_words({"act": "decide"}),
+        "waiting on kit — holds TD-9",
+        "pickable by ao-grind · for ox · ao-grind wound down — starts on `on_work` · the start row is in Needs you",
+    ]
+    for waiting in words:
+        row = {"row": "board", "key": "k1", "card": {"sentence": "zebra"}, "stale_line": line["stale_line"],
+               "waiting_on": waiting, "early_line": "once TD-7 closes"}  # fmt: skip
+        text = _nothing_of_ours(row, "waiting")
+        assert "dec 19" in text and "td-7" in text
+    assert inbox._waiting_names(words[2]) == "kit TD-9"
+    assert inbox._waiting_names(words[3]).split() == ["ao-grind", "ox", "ao-grind"]
+    assert inbox._waiting_names(inbox.queue_mod.applying_words({"act": "decide", "actor": "kit"})) == "kit"
+    assert inbox._early_names("once its event lands") == ""
+    assert inbox._early_names("once TD-7 and 2 more close") == "TD-7"
+
+
+def test_a_mail_rows_own_lines_search_only_what_they_name():
+    steer = {**ASK, "kind": "steer", "default": "keep the old name", "asker_doing": {"text": "sorting yaks"},
+             "unanswered": {"by": "s-2", "name": "tapir", "at": "2026-12-19T10:00:00Z", "state": "exited"},
+             "early_line": "once TD-7 closes", "text": "Should the zebra change?", "outcome": None}  # fmt: skip
+    text = _nothing_of_ours(steer, "waiting")
+    assert "keep the old name" in text and "sorting yaks" in text and "tapir" in text and "did not" not in text
     ledger = {"row": "ledger", "id": "TD-9", "title": "the heron", "held": "build-td-9", "want": "decide"}
-    for e in (steer, board, ledger):
-        text = inbox.row_searched(e)
-        for word in ("unless", "recommends", "doing", "bound", "waiting", "handed", "lane", "decided:", "held by"):
-            assert word not in text, (word, text)
-    assert "keep the old name" in inbox.row_searched(steer)
-    assert "sorting yaks" in inbox.row_searched(steer)
-    assert "build-td-9" in inbox.row_searched(ledger)
+    assert "build-td-9" in _nothing_of_ours(ledger)
+    asker = "did not owe"
+    assert "did not" not in inbox.row_searched({**ASK, "outcome": None}), asker
+
+
+def test_a_grouped_step_draws_no_consequence_and_no_second_sentence():
+    board = {"row": "board", "card": {"sentence": "Do it.", "leads": "Then the walrus follows."},
+             "answers": ["Go"], "consequences": ["the narwhal goes"], "want": "do"}  # fmt: skip
+    assert _in(_places(board), "walrus") == {inbox.QUESTION}
+    step = inbox.row_places(board, step=True)
+    assert _in(step, "walrus") == {inbox.OTHERS} and _in(step, "narwhal") == {inbox.OTHERS}
+    card = {"top": {"repo": "r"}, "wants": {"do": [{"row": board, "want": "do"}]}}
+    got = cardfind.where(["walrus"], "x", cardfind.card_places(card, step=True))
+    assert got["label"] == "in the other answers' results"
+    assert cardfind.where(["walrus"], "x", cardfind.card_places(card)) == {}
+
+
+def test_a_rows_holder_is_searched_only_where_its_state_word_names_it():
+    def row(n, state, holder):
+        return {"qid": f"r#TD-{n}", "show": f"TD-{n}", "repo": "r", "state": state,
+                "holder": {"name": holder, "id": holder}}  # fmt: skip
+
+    card = {"id": "r#TD-1", "top": {"qid": "r#TD-1", "repo": "r"},
+            "rows": [row(2, "in review #5", "walrus"), row(3, "stalled", "narwhal"),
+                     row(4, "held by quokka", "quokka")]}  # fmt: skip
+    places = cardfind.card_places(card)
+    for name in ("walrus", "narwhal"):
+        assert cardfind.where([name], "x", places) is None
+    got = cardfind.where(["quokka"], "x", places)
+    assert got["label"] == "TD-4" and got["text"] == "held by quokka"
+
+
+@pytest.mark.parametrize(
+    ("card", "found", "lost"),
+    [
+        ({"group": "up_next", "places": [{"n": 7, "repo": "shiftlead"}]}, (), ("next", "shiftlead")),
+        ({"group": "up_next", "status": "blocked", "places": [{"n": 1, "repo": "shiftlead"}]}, (), ("blocked", "next")),
+        ({"group": "waiting", "status": "blocked", "wait": {"phrase": "waits on the build is live"}},
+         ("build is live",), ("waits",)),
+        ({"group": "waiting", "wait": {"phrase": "waits until Dec 23", "column": "Dec 23"}}, ("dec 23",), ("waits",)),
+        ({"group": "in_progress", "top": {"qid": "r#TD-1", "state": "held by build-td-1",
+                                          "holder": {"name": "build-td-1", "state": "working"}}},
+         ("build-td-1",), ("working", "held")),
+    ],
+)  # fmt: skip
+def test_the_blocks_own_words_find_what_the_table_says(card, found, lost):
+    card = {"id": "r#TD-1", "top": {"qid": "r#TD-1"}, **card}
+    text = " ".join(s for _, s in cardfind._own_words(card)).lower()
+    for word in found:
+        assert word in text, (word, text)
+    for word in lost:
+        assert not re.search(rf"\b{word}\b", text), (word, text)
 
 
 def test_row_find_keeps_what_it_held_and_gains_the_words_a_ledger_row_draws():
