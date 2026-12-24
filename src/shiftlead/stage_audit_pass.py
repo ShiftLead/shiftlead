@@ -586,6 +586,10 @@ def make(
             _close_fix(team, key, run, f"the run was {act.case or 'lost'} twice", reach)
             store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
             return Made(True)
+        if act.name == "drop":  # turned off (TD-3644): nothing takes the run, and its record holds nobody
+            _close_fix(team, key, run, "the audit is turned off", reach)
+            store.put_audit(team, key, stage_audit.dropped(run or {}, act, f.now))
+            return Made(True)
         if act.name in ("measure", "measure-again"):
             return _queue(store, team, key, run, act, f, reach, audit)
         if act.name == "measure-stale":

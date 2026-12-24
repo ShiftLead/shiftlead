@@ -82,6 +82,11 @@ def _maps(value: Any) -> list[Mapping[str, Any]]:
     return [x for x in value if isinstance(x, Mapping)] if isinstance(value, list) else []
 
 
+def _on(audits: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The `audits` that run: one at `every: never` needs no model (§4.9c, TD-3644)."""
+    return [a for a in audits if a.get("every") != flow3.NEVER]
+
+
 def _now_on(
     order: list[str], model: Any, rows: Mapping[str, Mapping[str, Any]], node: teamstore.HostLogins | None
 ) -> dict[str, Any]:
@@ -260,7 +265,7 @@ def view(
     good = isinstance(flow_doc, Mapping)
     stages = _maps(flow_doc.get("stages")) if good else []
     audits = _maps(flow_doc.get("audits")) if good else []
-    models = list(dict.fromkeys(str(x["model"]) for x in (*stages, *audits) if x.get("model")))
+    models = list(dict.fromkeys(str(x["model"]) for x in (*stages, *_on(audits)) if x.get("model")))
     numbers = entry.get("at_once") if isinstance(entry.get("at_once"), Mapping) else {}
     keys = [flow3.key_of(s.get("name")) for s in stages]
     held = list(records)
@@ -294,6 +299,7 @@ def view(
             "next": (rounds or {}).get(flow3.key_of(a.get("name"))) or None,
             "set_by_repo": _set_by_repo(flow_doc, a.get("name")),
             **_stop(order, a.get("model"), rows, on, node is not None),
+            **({"cure": None} if a.get("every") == flow3.NEVER else {}),  # one turned off needs no login (TD-3644)
         }
         for a in audits
     ]
@@ -706,9 +712,8 @@ def cannot_pick(
         if rows is None:
             return None
     doc = row["doc"]
-    models = list(
-        dict.fromkeys(str(x["model"]) for x in (*_maps(doc.get("stages")), *_maps(doc.get("audits"))) if x.get("model"))
-    )
+    runs = (*_maps(doc.get("stages")), *_on(_maps(doc.get("audits"))))
+    models = list(dict.fromkeys(str(x["model"]) for x in runs if x.get("model")))
     why = teamstore.cannot_run(
         team, str(row["name"]), models, [str(x) for x in entry.get("logins") or ()], rows or {},
         host=node if node != here else "",
