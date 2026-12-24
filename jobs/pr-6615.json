@@ -5,24 +5,25 @@
  "object": "6615",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6615",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td3652-tests-audit",
  "pr": 6615,
- "entered_at": "2026-12-24T12:59:18Z",
+ "entered_at": "2026-12-24T13:00:57Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "person_line": null,
  "verdicts": {
   "review": {
-   "head": "f33b7e1884adcf1b450e4068015d19845cb5ad28",
+   "head": "bf86525ea932d32239fe428b8022cf025692f38c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -52,6 +53,15 @@
    "to": "review",
    "head": "bf86525ea932d32239fe428b8022cf025692f38c",
    "at": "2026-12-24T12:59:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at bf86525ea. The last read's one finding is applied: TD-3665 drops the claim about design \u00a74.4 that #6638 corrected, is retitled to its three app.js findings, and what is left is TD-3707's on main. Every cited line was read again at 53c55281b and matches its finding; each is still in this head's code (agent_stage.py:418 moved, as TD-3657's Log says), and each Cause pull request is in the audited range. No file under src/ or tests/ changed since the last read, whose mutation runs were not repeated. The diff is the 14 entry files alone, none of whose ids is on main; the precheck is green on this head.",
+   "by": "ao-shiftlead-review-job-pr-6615",
+   "to": "protected-read",
+   "head": "bf86525ea932d32239fe428b8022cf025692f38c",
+   "at": "2026-12-24T13:00:57Z"
   }
  ],
  "closed_at": null
