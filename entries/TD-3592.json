@@ -2,22 +2,29 @@
  "id": "TD-3592",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3592",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
- "entered_at": "2026-12-24T03:37:29Z",
+ "entered_at": "2026-12-24T03:40:34Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "4a653f3fae63f939d35979e9b1b939a327a8570f",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T03:37:29Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4a653f3f. 4 findings, 2 build-changing. 1. build-changing. \u00a76 \"Its stop time can pass while it waits\" says a new stop time, or none (ao until), makes the start on the next tick with room; the synopsis says the same, and TD-3810's Done-when tests it. False for a team member whose stop time is the team's (teams.<team>.until). A scheduled record is live and was created before the instant, so _team_stop_times (src/sessionorc/agent_tick.py:1288) writes the passed instant back on the next tick when run_until is cleared or set later. It is `stopped` again and never starts until the team's stop time is cleared or moved. Say what the design means for that case (e.g. the words name `ao team until`, or a waiting record is left alone by the team's passed instant), and have the Done-when cover it. 2. build-changing (false statement). \u00a76 \"A start waits for its account\" says a start is held \"as a restart and a seat's fill are not [made]\", where no room includes the tool's own limit (cap_window at 100%). The synopsis says \"Restarts already wait for both\". Restarts and fills test only _profile_gated/_profile_over, which reads windows that have a reserve (settings.lines skips the rest). cap_window is used only by the `limited` rule (agent_tick.py _usage_limits), so with no reserve set a restart or fill goes ahead on a capped account. The person weighs \"consistent with restarts\" on that sentence. Reword in \u00a76, the synopsis, docs/history/TD-3592.md, the review record's Reach line and the PR body: restarts wait for the line; the cap hold is new for timed starts (or design it for restarts too, or file it). 3. minor. \u00a74.5a starts note: \"While it waits ... the note still moves the time\". For a start whose stop time passed, every new time is refused: _start_time rejects a run_until that is not after start_at (agent_common.py:1339). Say the stop time has to be changed first. 4. minor. docs/glossary.md \"start time\" still reads \"the instant a scheduled record becomes a session\"; it can now become one later.",
+   "by": "ao-shiftlead-first-read-td-3592",
+   "to": "design",
+   "head": "4a653f3fae63f939d35979e9b1b939a327a8570f",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:38:35Z",
+    "ended": "2026-12-24T03:40:34Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 800182,
+      "cache_write": 126403,
+      "input": 20,
+      "output": 12766,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7133
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T03:40:34Z"
   }
  ],
  "intent": null,
