@@ -2,17 +2,17 @@
  "id": "TD-3844",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3844",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3844",
  "pr": 6799,
- "entered_at": "2026-12-24T09:09:06Z",
+ "entered_at": "2026-12-24T09:15:46Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5d0de80307f9a0fce12f9c4333aaa8e96f87a3ac",
+   "head": "868ce9b8b798d4447f4e13e8454034dda950de6f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T09:09:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 868ce9b8b. 8 findings, 3 to fix before shipping. No code runs; figures checked by arithmetic, behaviour against src/sessionorc at the head. BUILD-CHANGING 1. Any home's agent can save, then delete, another home's orphaned git work into a throwaway home. scratch.sweep() sets rid=None for a directory whose owner.json names a home that no longer exists, and every home's agent does this over the shared root. With the new default, a scratch home with no scratch_root (judge.py and conformance.py name none) uses the live /var/tmp/shiftlead-<uid> and also walks the live former default /tmp. Today the git-work hold keeps such a directory whatever home looks at it. Under \u00a74.6 \"saves the work and then removes\", the file goes to <that home>/kept-work, which lies in a session's scratch and is later deleted as loose files, so the work is lost. Say who may save: e.g. only the default-path home, as caches and worktrees are guarded (cachesweep.default_home), others keeping the directory. TD-3856/TD-3857 need that test. 2. \u00a74.5a is not updated for the disk wording. Its new-session note (\"temporary disk is full: 3% free\"), the stalled-row word \"Waiting for disk space\" (defined as \"no temporary space for a command to start\", which \u00a74.6 now says is false on a disk) and the room_wait Inbox row (\"disk full, <n>% free\") still state the tmpfs form only, while \u00a74.6 *A pool on a disk is read in bytes too* and TD-3855 say a disk reads \"1.4 GB free\" and commands still start. A builder following the table writes different text. Only the temporary-space-low row changed. 3. The size figures behind the save bound contradict each other. \u00a74.6: 49 of 50 directories saved \"in place of 941,821 inodes\" of 1,590,351, so the 50th holds 648,530. The next bullet calls 214,805 \"the largest in the trial\", which \"took 34 s\", and sets WORK_SAVE_S 120 s from it. The cut directory is about three times that and was not timed to completion. It may end \"save cut short\" on every pass and stay in /tmp, against the entry's Done when (no inode of the shared pool). Correct the figures, and time that directory or say it may stay. MINOR 4. On a host whose /tmp is on disk, a run carried under the former default falls under both \"the run has none [no twin], copies/ a real directory\" (*copies/*) and \"keeps it, with its copies link and twin\" (*The former default*). Today's link_copies with copies off drops the link. Say the carried run is the exception. 5. Carried runs stay in /tmp until a fresh start, but the pressure pass leaves the former default alone and the tmp pool's full spells hold nothing \"since sessions whose scratch is elsewhere still run commands\". Those runs' scratch is in /tmp: their test runs are no longer reclaimed under pressure and a full /tmp stops their commands with no spell held. Say so or keep reclaiming there. 6. A save that exceeds WORK_SAVE_S is retried on every pass with no memory of it; five such directories use the whole WORK_SAVE_PASS_S (600 s), and rule 2 takes longest-ended first, so later directories are never saved. 7. \"What is lost\" names loose and ignored files only. Commits that only a tag, another ref or the reflog reaches are not bundled either, though the directory is kept today if it has other git work. The entry's Done when (\"nothing that held git work was deleted\") also no longer matches the design; amend it. 8. The synopsis says \"the work of 49 sessions\"; the trial counted 49 directories, scratches and twins.",
+   "by": "ao-shiftlead-first-read-td-3844",
+   "to": "design",
+   "head": "868ce9b8b798d4447f4e13e8454034dda950de6f",
+   "findings": {
+    "all": 8,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3844",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T09:10:47Z",
+    "ended": "2026-12-24T09:15:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1336799,
+      "cache_write": 155088,
+      "input": 24,
+      "output": 18098,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9351
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 16732,
+      "cache_read": 1514484,
+      "cache_write": 160203,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9596
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:15:46Z"
   }
  ],
  "intent": null,
