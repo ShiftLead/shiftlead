@@ -94,6 +94,7 @@ SKIP_FLAG = "--dangerously-skip-permissions"  # added to an unattended launch un
 # the mode that asks every permission, added under `permission_prompts: all` (§4.2a, §4.3 `asking_args`, TD-823):
 # the default, `auto`, lets its classifier allow a command before any hook sees a permission
 ASKING_ARGS = ["--permission-mode", "manual"]
+ANTHROPIC_DIR = "anthropic"  # a login folder's own `ANTHROPIC_CONFIG_DIR` (`_folder_env`)
 CACHE_TTL_ENV = "CLAUDE_CODE_PROMPT_CACHE_TTL"  # the main conversation's cache lifetime (§4.2a, TD-458)
 log = logging.getLogger("shiftlead.claude-code")
 
@@ -206,6 +207,28 @@ def repository_root(cwd: Path) -> Path | None:
     return None
 
 
+def _folder_env(folder: Path) -> dict[str, str]:
+    """The environment that keeps a sign-in in `folder` (§4.2b `home_env`): `CLAUDE_CONFIG_DIR`, and
+    `ANTHROPIC_CONFIG_DIR` inside it, since a Console sign-in with no API key is kept in Anthropic's own
+    configuration folder, `~/.config/anthropic` for every login where the variable is unset (TD-3821)."""
+    d = Path(folder).expanduser()
+    return {"CLAUDE_CONFIG_DIR": str(d), "ANTHROPIC_CONFIG_DIR": str(d / ANTHROPIC_DIR)}
+
+
+def _console_profile(folder: Path) -> dict | None:
+    """The credential of the active Anthropic profile kept in `folder` (`_folder_env`), or None."""
+    base = folder / ANTHROPIC_DIR
+    try:
+        name = (base / "active_config").read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        name = ""
+    try:
+        doc = json.loads((base / "credentials" / f"{Path(name or 'default').name}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) and doc.get("access_token") else None
+
+
 def pretrust(cwd: Path, profile: Profile) -> bool:
     """First-run quirk: mark `cwd` as trusted so the "trust this folder?" dialog never blocks a
     launched session (no hook reports it), and the root of the git repository it is in: since 2.1.347
@@ -213,6 +236,8 @@ def pretrust(cwd: Path, profile: Profile) -> bool:
     where the root's entry, one it wrote itself, says false (TD-3366). It reads both by the folder's real
     path, so where a symlink is on the way the entry is written there as well as at the path given
     (TD-3368). The home folder is never written as a root: the tool keeps no trust for it.
+    A config signed in from the shell (`claude auth login`) has never been through the tool's own first-run
+    screens, which would hold a launch at its text-style picker: where a sign-in is recorded they are marked done.
     Read-modify-write of the tool's own file, atomic replace, skipped when every flag is already set.
     Returns True when it wrote."""
     path = global_config_file(profile)
@@ -233,7 +258,9 @@ def pretrust(cwd: Path, profile: Profile) -> bool:
             fcntl.flock(lk, fcntl.LOCK_EX)
             data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
             projects = data.setdefault("projects", {})
-            wrote = False
+            wrote = bool(data.get("oauthAccount")) and "hasCompletedOnboarding" not in data
+            if wrote:
+                data["hasCompletedOnboarding"] = True
             for folder in folders:
                 entry = projects.setdefault(folder, {})
                 if entry.get("hasTrustDialogAccepted") is not True:
@@ -750,7 +777,7 @@ class ClaudeCodeAdapter:
         if not resume:
             env[AT_COMPOSER_ENV] = "1"  # every launch lands at the composer: `startup` reads idle (TD-283, TD-339)
         if prof.config_dir:
-            env["CLAUDE_CONFIG_DIR"] = str(prof.config_dir)
+            env |= _folder_env(prof.config_dir)
         # a metered profile's prompt cache lives an hour (§4.2a, TD-458): the host agent's own key is the
         # person's word and passes for either billing, as the tmux server may carry another environment
         if ttl := os.environ.get(CACHE_TTL_ENV):
@@ -1079,6 +1106,24 @@ class ClaudeCodeAdapter:
         except (OSError, ValueError, AttributeError):
             return None
 
+    def _console_elsewhere(self, folder: Path) -> bool:
+        """Whether `folder` records a Console sign-in whose credential it does not hold (TD-3821): prepaid billing, no
+        key in the record and nothing in `.credentials.json`. A launch there has nothing to sign in with. Never the
+        default home, whose credential is rightly in Anthropic's own folder."""
+        if same_home(folder, self.default_home(os.environ)):
+            return False
+        try:
+            doc = json.loads(_record(folder).read_text(encoding="utf-8"))
+            prepaid = doc["oauthAccount"]["billingType"] == "prepaid" and not doc.get("primaryApiKey")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return False
+        try:
+            return prepaid and not json.loads((folder / ".credentials.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return prepaid
+        except (OSError, ValueError):
+            return False
+
     def _folder_key(self, profile: Profile | Path) -> bool:
         """Whether the folder's own `settings.json` sets a non-empty `ANTHROPIC_API_KEY` in its `env` — the folder
         alone: not the host agent's environment nor an `apiKeyHelper`, which `_key_set` also counts for a metered
@@ -1103,10 +1148,20 @@ class ClaudeCodeAdapter:
         """Whether a sign-in can carry on without a person: a profile's config dir, or a home given as a path
         (design §4.2b, TD-1971) — True, False for a dead refresh token, None for no credential. A folder with no
         OAuth record whose own `settings.json` sets `ANTHROPIC_API_KEY` in its `env` answers True: an API key with
-        no identity, which §4.2b *A login's state* draws signed in, an account of its own (TD-2774)."""
+        no identity, which §4.2b *A login's state* draws signed in, an account of its own (TD-2774). A Console
+        sign-in with no API key is read from the folder's own Anthropic profile, and one the folder records but
+        does not hold answers False (TD-3821)."""
         c = self._creds(profile)
         if not c:
-            return True if self._folder_key(profile) else None
+            if self._folder_key(profile):
+                return True
+            d = Path(profile).expanduser() if isinstance(profile, (str, os.PathLike)) else config_dir(profile)
+            if p := _console_profile(d):
+                exp = p.get("expires_at")
+                return (
+                    bool(p.get("refresh_token")) or not exp or datetime.fromtimestamp(int(exp), UTC) > datetime.now(UTC)
+                )
+            return False if self._console_elsewhere(d) else None
         # "Recoverable", not "valid right now": a live refresh token means the tool can refresh
         # the access token itself; only a dead refresh token needs a person to log in again.
         exp = c.get("refreshTokenExpiresAt") or c.get("expiresAt")
@@ -1121,12 +1176,12 @@ class ClaudeCodeAdapter:
         return shutil.which(self.binary)
 
     def home_env(self, home: Path) -> dict[str, str]:
-        """The environment a launch on `home` sets (§4.2b): `CLAUDE_CONFIG_DIR`, and nothing for the tool's default
+        """The environment a launch on `home` sets (§4.2b): `_folder_env`, and nothing for the tool's default
         home, as a launch on a profile with no `config_dir` sets nothing (the variable set to `~/.claude` would read
         `~/.claude/.claude.json`, another sign-in record, where the unset launch reads `~/.claude.json`)."""
         if same_home(home, self.default_home(os.environ)):
             return {}
-        return {"CLAUDE_CONFIG_DIR": str(Path(home).expanduser())}
+        return _folder_env(home)
 
     def install_command(self) -> str:
         """The vendor's documented install line (§4.2b), for the person to run."""
@@ -1155,7 +1210,8 @@ class ClaudeCodeAdapter:
 
     def identity(self, home: Path, salt: bytes) -> dict | None:
         """Who `home` is signed in as (§4.2b): the `oauthAccount` of the `.claude.json` a launch on it reads —
-        `~/.claude.json` for `~/.claude`, the folder's own otherwise. `match` is the salted `accountUuid`, which never
+        `~/.claude.json` for `~/.claude`, the folder's own otherwise. `match` is the salted `accountUuid` and
+        `organizationUuid`, since one person's plan and Console account are two bills (TD-3821); neither ever
         leaves here; `display` is `displayName`, never an email; `plan` `planDisplayName`; `billing` read from
         `billingType`. None with no account recorded (signed out, or an API key alone)."""
         try:
@@ -1165,12 +1221,17 @@ class ClaudeCodeAdapter:
         key = account.get("accountUuid") if isinstance(account, dict) else None
         if not isinstance(key, str) or not key:
             return None
+        org = account.get("organizationUuid")
+        if isinstance(org, str) and org:
+            key = f"{key}\0{org}"
         billing = account.get("billingType")
+        if isinstance(billing, str):
+            billing = "metered" if billing == "prepaid" else "subscription" if "subscription" in billing else None
         return {
             "match": account_match(salt, key),
             "display": plain_name(account.get("displayName")),
             "plan": account.get("planDisplayName") if isinstance(account.get("planDisplayName"), str) else None,
-            "billing": "subscription" if isinstance(billing, str) and "subscription" in billing else None,
+            "billing": billing if isinstance(billing, str) else None,
         }
 
     def model_family(self, model: str) -> str | None:
@@ -1210,7 +1271,7 @@ class ClaudeCodeAdapter:
                 "credentials": None if prof.metered else self.credentials_ok(prof),
                 "layers": layer_reading(prof),
                 # the cure `ao doctor` prints for no credentials: the core names no tool (§4.3)
-                "login": f"CLAUDE_CONFIG_DIR={config_dir(prof)} claude",
+                "login": " ".join([*(f"{k}={v}" for k, v in self.home_env(config_dir(prof)).items()), "claude"]),
             }
             if prof.metered:
                 row["key"] = self._key_set(prof)
@@ -1218,10 +1279,16 @@ class ClaudeCodeAdapter:
         return out
 
     def _key_set(self, profile: Profile) -> bool:
-        """Whether a metered profile has an API key to run on (§4.2a): `ANTHROPIC_API_KEY` in the
-        host agent's environment, or an `env` key or `apiKeyHelper` in its config dir's settings."""
-        if os.environ.get("ANTHROPIC_API_KEY"):
+        """Whether a metered profile has something to run on (§4.2a): `ANTHROPIC_API_KEY` in the host agent's
+        environment, a Console sign-in its config dir holds (TD-3821), or an `env` key or `apiKeyHelper` in its
+        config dir's settings."""
+        if os.environ.get("ANTHROPIC_API_KEY") or _console_profile(config_dir(profile)):
             return True
+        try:
+            if json.loads(global_config_file(profile).read_text(encoding="utf-8")).get("primaryApiKey"):
+                return True  # the sign-in that makes an API key
+        except (OSError, ValueError, AttributeError):
+            pass
         try:
             doc = json.loads((config_dir(profile) / "settings.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
