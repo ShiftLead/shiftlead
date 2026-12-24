@@ -2306,6 +2306,11 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
     return list(out.values())
 
 
+# the reads made on a person's press that are held under 200 ms to their first byte: a fold's body and the Focus
+# Inbox panel's (§4.5 *Page loads*, TD-3917)
+_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox")
+
+
 def repos_omit(paths: tuple[str, ...]) -> None:
     """The `repos` reading this request asks for leaves out `paths` (TD-746): a page route says it
     before its first read; a request that says nothing, and a reader with no memo, reads it whole."""
@@ -2487,7 +2492,7 @@ class Readings:
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
         repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
-        made = {"counts": counts, "whole": whole, "repos_n": repos_n}
+        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots()}
         return {**everyone, "people": people, **made}
 
     async def person_rows(
@@ -2551,7 +2556,12 @@ class Readings:
 
     async def repo_roots(self) -> dict[str, str]:
         """`{name: root}` of the `repos` reading (`queue.repo_roots`), so a question's bare `TD-n` is linked by its
-        asker's repo as the Queue's reading names it (TD-1509); `{}` when the reading cannot be had."""
+        asker's repo as the Queue's reading names it (TD-1509); `{}` when the reading cannot be had. Where the rows
+        are kept, the last build's (§4.5 *Page loads*, TD-3917): no request waits on the `repos` RPC for it, and the
+        build set the forge table. The kept reading is peeked, never waited for or copied."""
+        kept = self.rows.peek() if self.rows is not None and rows_mod.KEEP and not _DERIVING.get() else None
+        if roots := (kept or {}).get("roots"):
+            return dict(roots)
         try:
             repos = await self.repos()
             roots = repo_roots(repos)
@@ -2983,7 +2993,7 @@ class Readings:
 
     @timing.timed("ledger")
     async def ledger_view(
-        self, fleet: list[dict[str, Any]], inbox: Any = (), handed: Any = (), rev: Any = None
+        self, fleet: list[dict[str, Any]] | None, inbox: Any = (), handed: Any = (), rev: Any = None
     ) -> dict[str, Any]:
         """The ledger's rows of *Later* (§4.5 screen 6, TD-368, TD-565) from the home's repo facts and the
         definitions' team per repo; empty when either cannot be read — nothing is then drawn. `inbox` is the
@@ -2998,6 +3008,10 @@ class Readings:
             return mine["ledger"]
         if (built := _BUILT.get()) is not None and "ledger" in built:  # the build's own, derived once (TD-3217)
             return built["ledger"]
+        if fleet is None:  # the fold's, which asks for the records only where it derives (TD-3917)
+            fleet = []
+            with contextlib.suppress(HTTPException):
+                fleet = await self.call("list")
         repos: dict[str, Any] = {}
         named: dict[str, str] = {}
         with contextlib.suppress(Exception):
@@ -3151,6 +3165,13 @@ def create_app() -> FastAPI:
         return templates.get_template("card.html").render(s=v)
 
     settings_at = {"at": 0.0}
+    settings_reads: set[asyncio.Task[None]] = set()  # the reads made beside a request: a bare task may be collected
+
+    async def read_settings() -> None:
+        try:
+            uiconf.set_read(await call("settings"))
+        except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
+            log.debug("the settings read failed; the last person: stands", exc_info=True)
 
     @app.middleware("http")
     async def person_settings(request: Request, call_next: Any) -> Any:
@@ -3179,11 +3200,17 @@ def create_app() -> FastAPI:
         rd.rows.start()
         now = time.monotonic()
         if now - settings_at["at"] > DEFS_TTL and not request.url.path.startswith("/static"):
+            # a fold's read and the panel's do not wait for a read that is only due again (§4.5 *Page loads*,
+            # TD-3917); one never made, or made stale by a write here, is waited for as a page's is (TD-174)
+            beside = bool(settings_at["at"]) and _NOT_HELD_BY_SETTINGS.fullmatch(request.url.path)
             settings_at["at"] = now
-            try:
-                uiconf.set_read(await call("settings"))
-            except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
-                log.debug("the settings read failed; the last person: stands", exc_info=True)
+            if beside:
+                # a context of its own: its RPC is no step of this request's `Server-Timing`
+                task = asyncio.create_task(read_settings(), context=contextvars.Context())
+                settings_reads.add(task)
+                task.add_done_callback(settings_reads.discard)
+            else:
+                await read_settings()
         response = None
         try:
             response = await call_next(request)
@@ -3278,7 +3305,8 @@ def create_app() -> FastAPI:
                 response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
             return response
         qp = request.query_params
-        key = timing.route_key(request.url.path, bool(qp.get("part")), qp.get("counts") == "1")
+        counts, sent = qp.get("counts") == "1", qp.get("sent") == "1"
+        key = timing.route_key(request.url.path, bool(qp.get("part")), counts, sent)
         if key is None:
             return await call_next(request)
         steps, t0 = timing.begin(lag=True), time.perf_counter()
@@ -6176,13 +6204,13 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         sent the reply that closed it, read from this session's own inbox, where that reply sits."""
         if sent:
             return await _sent_read(sid, request)
-        got = await call("inbox", id=sid)
-        fleet = await call("list")
+        repos_omit(REPOS_OMIT_INBOX)
+        # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
+        got, fleet, roots = await asyncio.gather(call("inbox", id=sid), call("list"), h.repo_roots())
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         records = {o.get("id"): o for o in fleet}
         origin = page_origin(request)
-        repos_omit(REPOS_OMIT_INBOX)
-        text_repos(got["entries"], fleet, await h.repo_roots())  # §4.10 *The text's own repo* (TD-2428)
+        text_repos(got["entries"], fleet, roots)  # §4.10 *The text's own repo* (TD-2428)
         for e in got["entries"]:
             e["from_name"] = "person" if e["from"] == "person" else names.get(e["from"], e["from"])
             e["closed_words"] = mail.closed_words(e, sender=e["from_name"])  # the pages draw what they are sent
@@ -6193,13 +6221,15 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return got
 
     async def _sent_read(sid: str, request: Request) -> dict[str, Any]:
-        got, mine, fleet = await asyncio.gather(call("inbox", id=sid, sent=True), call("inbox", id=sid), call("list"))
+        repos_omit(REPOS_OMIT_INBOX)
+        got, mine, fleet, roots = await asyncio.gather(
+            call("inbox", id=sid, sent=True), call("inbox", id=sid), call("list"), h.repo_roots()
+        )
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         name = lambda who: "person" if who == "person" else names.get(who, who)  # noqa: E731
         repliers = {e["id"]: e["from"] for e in mine.get("entries") or ()}  # the replies sit in its own inbox
         origin = page_origin(request)
-        repos_omit(REPOS_OMIT_INBOX)
-        text_repos(got["entries"], fleet, await h.repo_roots())
+        text_repos(got["entries"], fleet, roots)
         for e in got["entries"]:
             e["to_names"] = [name(x) for x in e.get("to") or ()]
             by = repliers.get(e.get("closed_by") or "")
@@ -8324,23 +8354,25 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             e = next((r for r in (await h.board_all())[0] if r.get("id") == bid), None)
             await h.repo_roots()  # the forge table its references are read against (TD-2428)
         elif key.startswith("ledger:"):
-            kind, fleet = "ledger", []
-            with contextlib.suppress(HTTPException):
-                fleet = await call("list")
-            rows = (r for g in (await h.ledger_view(fleet)).get("groups") or () for r in g.get("rows") or ())
+            kind = "ledger"
+            rows = (r for g in (await h.ledger_view(None)).get("groups") or () for r in g.get("rows") or ())
             e = next((r for r in rows if r.get("row_id") == key), None)
             await h.repo_roots()
         elif key:
             # a mail item drawn whole on a card folds its *context* (`card:<id>`, §4.5 screen 12 *An item's shape*)
             kind, mid = ("card", key.removeprefix("card:")) if key.startswith("card:") else ("mail", key)
-            got = await call("inbox", id=PERSON)
+
+            async def records() -> list[dict[str, Any]]:
+                with contextlib.suppress(HTTPException):
+                    return await call("list")
+                return []
+
+            # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
+            got, fleet, roots = await asyncio.gather(call("inbox", id=PERSON), records(), h.repo_roots())
             # a row the person handed to a seat is the seat's entry, carried as `handed` (§4.10 *A look*)
             e = next((x for x in [*(got.get("entries") or ()), *(got.get("handed") or ())] if x.get("id") == mid), None)
-            fleet = []
             if e is not None:
-                with contextlib.suppress(HTTPException):
-                    fleet = await call("list")
-                text_repos([e], fleet, await h.repo_roots())
+                text_repos([e], fleet, roots)
             if e is not None and (e.get("passed_up") or e.get("routed")):
                 # its *context* names the asker and the passer by the names they are known by, as the card does
                 names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
