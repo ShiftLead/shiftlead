@@ -2,22 +2,29 @@
  "id": "TD-3486",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3486",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3486",
  "pr": 6769,
- "entered_at": "2026-12-24T05:18:05Z",
+ "entered_at": "2026-12-24T05:24:02Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "6a62b97f199d545fbe2b8b95778e55d788172c66",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:18:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "minor: design \u00a74.4 *A person's step reads as theirs* (docs/design/4.4-host-agent.md:4428) still lists the owner predicate among what is *designed, not built*, TD-1951; this pull request builds it (ledger.is_person_owner, called by lane_gap). TD-3831 removes that passage, so it needs no fix here. Checked at 6a62b97f1: every Owner: compare with the person's words goes through is_person_owner; reverting agent_inbox, agent_mail, queue, ui/app or ui/inbox to main each fails tests/test_person_owner.py; the design-doc, owner, gate-pair, lift and Inbox tests pass on a trial merge with main; both screenshots match their lines.",
+   "by": "ao-shiftlead-review-td-3486",
+   "to": "protected-read",
+   "head": "6a62b97f199d545fbe2b8b95778e55d788172c66",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3486",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:19:11Z",
+    "ended": "2026-12-24T05:24:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 531280,
+      "cache_write": 103330,
+      "input": 14,
+      "output": 5792,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0488
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:24:02Z"
   }
  ],
  "intent": null,
